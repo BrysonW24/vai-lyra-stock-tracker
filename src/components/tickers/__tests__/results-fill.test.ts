@@ -4,23 +4,28 @@
  * The company, its figures and SEC's answers are made up.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { readNewRows } from '@/components/tickers/read-new';
+import { createElement, type FunctionComponent } from 'react';
+import { renderToPipeableStream } from 'react-dom/server';
+import { Writable } from 'node:stream';
+import { readNewRows, readRowsWithResults, resultsMayCome } from '@/components/tickers/read-new';
+import { WhatIsNew } from '@/components/tickers/WhatIsNew';
 import { SCANNED_NAMES } from '@/lib/sec/names';
+import { keptQuarters, refreshQuarters } from '@/lib/sec/read';
 
-const mocks = vi.hoisted(() => ({ kept: new Map<string, unknown>(), later: [] as (() => Promise<unknown>)[] }));
+const mocks = vi.hoisted(() => ({ kept: new Map<string, unknown>(), later: [] as (() => Promise<unknown>)[], down: false, database: null as Promise<void> | null }));
 vi.mock('@/lib/cache', () => ({
-  cacheGet: async (key: string) => mocks.kept.get(key) ?? null,
-  cacheSet: async (key: string, value: unknown) => { mocks.kept.set(key, value); return true; },
+  cacheGet: async (key: string) => (mocks.down ? null : mocks.kept.get(key) ?? null),
+  cacheSet: async (key: string, value: unknown) => { if (mocks.down) return false; mocks.kept.set(key, value); return true; },
 }));
 vi.mock('next/server', () => ({ after: (work: () => Promise<unknown>) => { mocks.later.push(work); } }));
-vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => { throw new Error('no database'); } }));
+vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => { await mocks.database; throw new Error('no database'); } }));
 
-const SYMBOL = SCANNED_NAMES[0]![0];
+const [SYMBOL, SECOND, THIRD, FOURTH] = SCANNED_NAMES.map(([symbol]) => symbol) as [string, string, string, string];
 const NOW = Date.parse('2026-12-07T00:00:00Z');
 const fact = (start: string, end: string, val: number, filed: string, accn: string) => ({ start, end, val, filed, accn, form: '10-Q', fy: 2026, fp: 'Q3' });
 const sec = vi.fn(async (url: string | URL | Request) =>
   Response.json(String(url).endsWith('company_tickers.json')
-    ? { 0: { cik_str: 11, ticker: SYMBOL } }
+    ? Object.fromEntries([SYMBOL, SECOND, THIRD, FOURTH].map((ticker) => [ticker, { cik_str: 11, ticker }]))
     : { cik: 11, facts: { 'us-gaap': { Revenues: { units: { USD: [
       fact('2025-07-01', '2025-09-30', 338_000_000, '2025-11-01', '0000000011-25-000003'),
       fact('2026-07-01', '2026-09-30', 412_000_000, '2026-11-01', '0000000011-26-000003'),
@@ -29,6 +34,8 @@ const sec = vi.fn(async (url: string | URL | Request) =>
 beforeEach(() => {
   mocks.kept.clear();
   mocks.later.length = 0;
+  mocks.down = false;
+  mocks.database = null;
   vi.stubGlobal('fetch', sec);
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
 });
@@ -44,4 +51,95 @@ it('shows on the view after the first, and the first never waits for SEC', async
   vi.setSystemTime(NOW + 25 * 3_600_000);
   expect(await readNewRows(SYMBOL)).toHaveLength(1);
   expect(mocks.later).toHaveLength(1);
+});
+
+/** The accounts read and kept while the card still waits for the database, as "How it makes money" does. */
+const readAccountsMeanwhile = async () => { await refreshQuarters(SYMBOL); expect(await keptQuarters(SYMBOL)).not.toBeNull(); };
+
+/** The page's card as the server sends it, once every read is back. */
+const page = (symbol: string) => new Promise<string>((done, fail) => {
+  let html = '';
+  const into = new Writable({ write(chunk, _encoding, next) { html += String(chunk); next(); }, final(next) { next(); done(html); } });
+  const { pipe } = renderToPipeableStream(createElement(WhatIsNew as unknown as FunctionComponent<{ symbol: string }>, { symbol }), { onAllReady: () => pipe(into), onError: fail });
+});
+
+it('shows on the first view too, from the read of the accounts the page makes anyway', async () => {
+  expect(await resultsMayCome(SYMBOL)).toBe(true);
+  expect(await page(SYMBOL)).toContain('Sales up 22% on a year earlier');
+  const asked = sec.mock.calls.length;
+  for (const work of mocks.later.splice(0)) await work();
+  expect(sec.mock.calls).toHaveLength(asked);
+  expect(await resultsMayCome(SYMBOL)).toBe(false);
+});
+
+it('ends with Everything older on the first view too, once older quarters came with the results', async () => {
+  expect(await page(SYMBOL)).not.toContain('Everything older');
+  mocks.kept.clear();
+  vi.stubGlobal('fetch', async (url: string | URL | Request) => Response.json(String(url).endsWith('company_tickers.json')
+    ? { 0: { cik_str: 11, ticker: SYMBOL } }
+    : { cik: 11, facts: { 'us-gaap': { Revenues: { units: { USD: [
+      { ...fact('2025-04-01', '2025-06-30', 200_000_000, '2025-08-01', '0000000011-25-000002'), fy: 2025, fp: 'Q2' },
+      { ...fact('2025-07-01', '2025-09-30', 338_000_000, '2025-11-01', '0000000011-25-000003'), fy: 2025 },
+      { ...fact('2026-04-01', '2026-06-30', 180_000_000, '2026-08-01', '0000000011-26-000002'), fp: 'Q2' },
+      fact('2026-07-01', '2026-09-30', 412_000_000, '2026-11-01', '0000000011-26-000003'),
+    ] } } } } }));
+  const first = await page(SYMBOL);
+  expect(first).toContain('Sales up 22% on a year earlier');
+  expect(first).not.toContain('Sales down 10% on a year earlier');
+  expect(first).toContain('Everything older');
+  expect(first).toContain(`href="/tickers/${SYMBOL}/events"`);
+});
+
+it('still shows on a first view whose database answers after SEC has been read', async () => {
+  let answer = () => {};
+  mocks.database = new Promise((done) => { answer = done; });
+  const sent = page(SYMBOL);
+  await readAccountsMeanwhile();
+  answer();
+  expect(await sent).toContain('Sales up 22% on a year earlier');
+});
+
+it('a name outside the scan waits for nothing', async () => {
+  expect(await resultsMayCome('NOT-SCANNED')).toBe(false);
+  expect(await page('NOT-SCANNED')).toBe('');
+  expect(sec).not.toHaveBeenCalled();
+});
+
+it('with the shared store down, shows on this view and the next, and SEC is read once', async () => {
+  mocks.down = true;
+  expect(await readNewRows(SECOND)).toEqual([]);
+  expect(await readRowsWithResults(SECOND)).toMatchObject([{ kind: 'results', title: 'Sales up 22% on a year earlier' }]);
+  const asked = sec.mock.calls.length;
+  expect(asked).toBe(2); // The ticker list and the company's file.
+  for (const work of mocks.later.splice(0)) await work();
+  expect(await readNewRows(SECOND)).toHaveLength(1);
+  expect(await readRowsWithResults(SECOND)).toHaveLength(1);
+  expect(sec.mock.calls).toHaveLength(asked);
+  // Held as long as the store would have kept it, and read again after a day as before.
+  vi.setSystemTime(NOW + 25 * 3_600_000);
+  expect(await readNewRows(SECOND)).toHaveLength(1);
+  expect(mocks.later).toHaveLength(1);
+  vi.setSystemTime(NOW + 8 * 86_400_000);
+  expect(await readNewRows(SECOND)).toEqual([]);
+});
+
+it('with the store down and SEC not answering, there is no row and the page asks again once an hour at most', async () => {
+  mocks.down = true;
+  const refused = vi.fn(async () => new Response('', { status: 503 }));
+  vi.stubGlobal('fetch', refused);
+  expect(await readRowsWithResults(THIRD)).toEqual([]);
+  await readNewRows(THIRD);
+  await mocks.later.pop()!();
+  const asked = refused.mock.calls.length;
+  await readNewRows(THIRD);
+  await mocks.later.pop()!();
+  expect(refused.mock.calls).toHaveLength(asked);
+});
+
+it('the store is believed again once it answers', async () => {
+  mocks.down = true;
+  await readRowsWithResults(FOURTH);
+  mocks.down = false;
+  mocks.kept.set(`sec:quarters:v1:${FOURTH}`, { readAt: new Date(NOW).toISOString(), cik: 11, quarters: [], newestEnd: null });
+  expect(await readNewRows(FOURTH)).toEqual([]);
 });

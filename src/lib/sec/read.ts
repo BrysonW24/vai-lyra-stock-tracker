@@ -37,6 +37,29 @@ const CONCURRENCY = 4;
 /** One company's last quarters (./quarters.ts). A key of its own per company, so the board's one value stays small. */
 const QUARTERS_KEY = (symbol: string) => `sec:quarters:v1:${symbol}`;
 
+/**
+ * What the shared store would not keep, held by this server instance instead, under the same key and for as long. SEC's
+ * public accounts only, never anything of a reader's. Without it a page that has just read a company's quarters loses
+ * them, and asks SEC for the same file again a moment later. Another instance does not see it.
+ */
+const held = new Map<string, { value: unknown; until: number }>();
+const MOST_HELD = 200;
+
+async function keep<T>(key: string, value: T, seconds: number): Promise<void> {
+  held.delete(key);
+  if ((await cacheSet(key, value, seconds)) !== false) return;
+  held.set(key, { value, until: Date.now() + seconds * 1000 });
+  if (held.size > MOST_HELD) held.delete(held.keys().next().value!);
+}
+
+/** What the store has, else what this instance holds. */
+async function take<T>(key: string): Promise<T | null> {
+  const stored = await cacheGet<T>(key);
+  if (stored !== null) return stored;
+  const own = held.get(key);
+  return own && Date.now() < own.until ? (own.value as T) : null;
+}
+
 export interface CompanyQuarters {
   readAt: string;
   cik: number;
@@ -67,7 +90,7 @@ async function keepQuarters(symbol: string, cik: number, readAt: string, facts: 
     quarters = quarterlyFigures(facts, accepted);
   }
   const kept: CompanyQuarters = { readAt, cik, quarters, newestEnd: facts && newestPeriodEnd(facts), years: facts ? salesYears(facts) : [], profit: facts ? profitYears(facts) : [], perShare: facts && profitAShare(facts), nineMonths: facts ? nineMonthReports(facts, quarters) : {} };
-  await cacheSet(QUARTERS_KEY(symbol), kept, KEEP_SECONDS);
+  await keep(QUARTERS_KEY(symbol), kept, KEEP_SECONDS);
   return kept;
 }
 
@@ -75,7 +98,7 @@ async function keepQuarters(symbol: string, cik: number, readAt: string, facts: 
 export async function keptQuarters(symbol: string): Promise<CompanyQuarters | null> {
   const ticker = symbol.toUpperCase();
   if (!SCANNED_NAMES.some(([scanned]) => scanned === ticker)) return null;
-  return (await cacheGet<CompanyQuarters>(QUARTERS_KEY(ticker))) ?? null;
+  return take<CompanyQuarters>(QUARTERS_KEY(ticker));
 }
 
 /** Asked for in the last hour, so a company SEC does not answer for is not asked about again on every view. */
@@ -93,8 +116,8 @@ export const quartersAreDue = (kept: CompanyQuarters | null, nowMs = Date.now())
 export async function refreshQuarters(symbol: string, { nowMs = Date.now(), fetchImpl = fetch }: Pick<ReadOptions, 'nowMs' | 'fetchImpl'> = {}): Promise<void> {
   const ticker = symbol.toUpperCase();
   if (!SCANNED_NAMES.some(([scanned]) => scanned === ticker) || !quartersAreDue(await keptQuarters(ticker), nowMs)) return;
-  if (await cacheGet<string>(ASKED_KEY(ticker))) return;
-  await cacheSet(ASKED_KEY(ticker), new Date(nowMs).toISOString(), ASK_AGAIN_SECONDS);
+  if (await take<string>(ASKED_KEY(ticker))) return;
+  await keep(ASKED_KEY(ticker), new Date(nowMs).toISOString(), ASK_AGAIN_SECONDS);
   // `money`: an annual reading kept from before the quarters began is read again too.
   await companyRead(ticker, { nowMs, fetchImpl, money: true });
 }
@@ -258,10 +281,10 @@ async function companyRead(symbol: string, { nowMs = Date.now(), fetchImpl = fet
   const name = SCANNED_NAMES.find(([scanned]) => scanned === ticker)?.[1] ?? asked;
   const rowOf = ({ readAt, figures, cik, unclear }: CompanyReading): FundamentalsRow =>
     figures ? { symbol: asked, name, state: 'ok', readAt, figures, cik } : { symbol: asked, name, state: unclear ? 'unclear' : 'none' };
-  const known = [await cacheGet<CompanyReading>(COMPANY_KEY(ticker)), (await cacheGet<Readings>(CACHE_KEY))?.[ticker]]
+  const known = [await take<CompanyReading>(COMPANY_KEY(ticker)), (await cacheGet<Readings>(CACHE_KEY))?.[ticker]]
     .filter((reading): reading is CompanyReading => Boolean(reading))
     .sort((a, b) => b.readAt.localeCompare(a.readAt))[0];
-  const kept = money ? await cacheGet<CompanyQuarters>(QUARTERS_KEY(ticker)) : null;
+  const kept = money ? await take<CompanyQuarters>(QUARTERS_KEY(ticker)) : null;
   if (known && nowMs - Date.parse(known.readAt) < FRESH_MS && (!money || !known.figures || (kept?.years && kept.profit))) return { row: rowOf(known), kept };
 
   const get = (url: string) =>
@@ -289,7 +312,7 @@ async function companyRead(symbol: string, { nowMs = Date.now(), fetchImpl = fet
         now = await keepQuarters(ticker, cik, readAt, same ? facts : null);
       }
     }
-    await cacheSet(COMPANY_KEY(ticker), reading, KEEP_SECONDS);
+    await keep(COMPANY_KEY(ticker), reading, KEEP_SECONDS);
     return { row: rowOf(reading), kept: now };
   } catch {
     // The last reading, under its own date, beats none.

@@ -82,5 +82,8 @@ export async function eventsFor(db: Db | null, symbol: string, now = new Date())
   };
 }
 
+/** Read as things stand at the call. */
+export const eventsNow = async (symbol: string): Promise<EventsRead> => eventsFor(await createSupabaseServerClient().catch(() => null), symbol);
+
 /** Read once a page view. */
-export const readEvents = cache(async (symbol: string): Promise<EventsRead> => eventsFor(await createSupabaseServerClient().catch(() => null), symbol));
+export const readEvents = cache(eventsNow);

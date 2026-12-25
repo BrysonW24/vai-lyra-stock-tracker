@@ -15,7 +15,7 @@ vi.mock('@/lib/market/daily-closes', () => ({ readDailyCloses: mocks.closes }));
 // The candles have their own tests, in candles-card.test.tsx: here their read did not come back, so nothing leaves the machine.
 vi.mock('@/lib/market/day-bars', () => ({ readDayBars: async () => ({ status: 'unread' }) }));
 vi.mock('@/lib/ingestion/sourced-reasons', () => ({ readSourcedReasons: mocks.read }));
-vi.mock('@/components/tickers/read-events', () => ({ readEvents: mocks.events }));
+vi.mock('@/components/tickers/read-events', () => ({ readEvents: mocks.events, eventsNow: mocks.events }));
 vi.mock('next/server', () => ({ after: mocks.later }));
 vi.mock('@/lib/sec/read', () => ({ keptQuarters: mocks.quarters, quartersAreDue: () => false, refreshQuarters: vi.fn() }));
 vi.mock('@/lib/sec/filings-live', () => ({ keptFilingIndex: mocks.index }));

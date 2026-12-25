@@ -1,7 +1,8 @@
+import { Suspense } from 'react';
 import { HeadlineRow, ListCard } from '@/components/ScreenKit';
 import { dotsFor, readDoing } from '@/components/tickers/read-doing';
-import { readEvents } from '@/components/tickers/read-events';
-import { readNewRows } from '@/components/tickers/read-new';
+import { eventsNow, readEvents, type EventsRead } from '@/components/tickers/read-events';
+import { readNewRows, readRowsWithResults, resultsMayCome } from '@/components/tickers/read-new';
 import type { NewItem } from '@/components/tickers/what-is-new';
 
 /**
@@ -34,11 +35,24 @@ export function WhatIsNewCard({ items, numbers = {}, olderHref }: { items: reado
  * Reads the name's sourced items when the page is opened and draws the card. Nothing is stored. The read is
  * for US names; any other name has none. A read that does not come back gives no rows, so the card is left
  * out: the read does not say which of the two happened. When the daily closes do not come back the rows have no numbers.
+ * A name whose accounts were not kept shows its other rows at once, and its results join them when the page has read them.
  */
 export async function WhatIsNew({ symbol }: { symbol: string }) {
-  const [items, all] = await Promise.all([readNewRows(symbol), readEvents(symbol).catch(() => null)]);
+  const [items, more, all] = await Promise.all([readNewRows(symbol), resultsMayCome(symbol), readEvents(symbol).catch(() => null)]);
+  const olderHref = olderPage(symbol, items, all);
+  const numbers = items.length ? dotsFor(symbol, await readDoing(symbol), items).rows : {};
+  const card = <WhatIsNewCard items={items} numbers={numbers} olderHref={olderHref} />;
+  return more ? <Suspense fallback={card}><WithResults symbol={symbol} numbers={numbers} /></Suspense> : card;
+}
+
+/** Results have no dot on the price line, so the other rows keep their numbers when it joins them. Older quarters came with them, so the full list is looked at again. */
+async function WithResults({ symbol, numbers }: { symbol: string; numbers: Record<string, number> }) {
+  const items = await readRowsWithResults(symbol);
+  return <WhatIsNewCard items={items} numbers={numbers} olderHref={olderPage(symbol, items, await eventsNow(symbol).catch(() => null))} />;
+}
+
+/** The page of every event, when it has something this card does not. */
+function olderPage(symbol: string, items: readonly NewItem[], all: EventsRead | null): string | undefined {
   const shown = new Set(items.map((item) => item.id));
-  const olderHref = all?.items.some((item) => !shown.has(item.id)) ? `/tickers/${encodeURIComponent(symbol)}/events` : undefined;
-  if (items.length === 0) return <WhatIsNewCard items={items} olderHref={olderHref} />;
-  return <WhatIsNewCard items={items} numbers={dotsFor(symbol, await readDoing(symbol), items).rows} olderHref={olderHref} />;
+  return all?.items.some((item) => !shown.has(item.id)) ? `/tickers/${encodeURIComponent(symbol)}/events` : undefined;
 }
