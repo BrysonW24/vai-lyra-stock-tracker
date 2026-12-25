@@ -99,6 +99,21 @@ describe('dividends coming', () => {
     expect(values([...quarterly(), ['2025-02-20', 15], ['2026-02-20', 15]])).toMatchObject({ keys: ['8 Feb and 19 Feb, about $1,525 in all'], notes: [] });
   });
 
+  it('leaves out a one-off beside half-yearly and yearly dividends, on its own date or the usual one', () => {
+    const yearly = (day: string, amount: number) => [2023, 2024, 2025, 2026].map((year): [string, number] => [`${year}-${day}`, amount]);
+    const halfYearly = [...yearly('02-19', 0.5), ...yearly('08-20', 0.6)];
+    const notes = ['EXA: a one-off dividend last year is left out.'];
+    expect(values(halfYearly)).toMatchObject({ keys: ['18 Feb, about $50'], notes: [] });
+    expect(values([...halfYearly, ['2026-03-12', 5]])).toMatchObject({ keys: ['18 Feb, about $50'], notes });
+    expect(values([...halfYearly, ['2026-02-19', 5]])).toMatchObject({ keys: ['18 Feb, about $50'], notes });
+    expect(values([...yearly('02-19', 1), ['2026-03-12', 9]])).toMatchObject({ keys: ['18 Feb, about $100'], notes });
+  });
+
+  it('does not call a yearly payer stopped for want of a second special', () => {
+    const yearly = [2023, 2024, 2025, 2026].map((year): [string, number] => [`${year}-02-19`, 1]);
+    expect(values([...yearly, ['2025-09-10', 9]])).toMatchObject({ keys: ['18 Feb, about $100'], notes: [] });
+  });
+
   it('does not call a new payer stopped, nor one whose date moved by a month', () => {
     expect(values([['2026-03-09', 0.25], ['2026-06-08', 0.25], ['2026-09-07', 0.25], ['2026-12-07', 0.25]])).toMatchObject({ keys: ['8 Mar, about $25'], notes: [] });
     expect(values(quarterly().map(([day, amount]): [string, number] => (day === '2026-11-09' ? ['2026-12-09', amount] : [day, amount])))).toMatchObject({ keys: ['8 Feb, about $25'], notes: [] });

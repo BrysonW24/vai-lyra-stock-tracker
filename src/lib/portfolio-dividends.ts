@@ -37,10 +37,12 @@ interface Due {
   known: boolean;
 }
 
-/** A payment this many times the middle of the year's others was not one of them. */
+/** A payment this many times the middle of the others was not one of them. */
 const ONE_OFF_TIMES = 3;
-/** Fewer other payments than this in the year have no middle to go by. */
+/** Fewer other payments than this have no middle to go by. */
 const ONE_OFF_OTHERS = 3;
+/** Three years of payments, as many as are stored: a half-yearly payer has only two others in one. */
+const ONE_OFF_DAYS = 3 * 365;
 
 const middle = (amounts: number[]) => {
   const sorted = [...amounts].sort((a, b) => a - b);
@@ -48,17 +50,18 @@ const middle = (amounts: number[]) => {
   return sorted.length % 2 ? sorted[half]! : (sorted[half - 1]! + sorted[half]!) / 2;
 };
 
-/** A special: far above the year's other payments, with nothing half its size near the same date a year before. */
-function isOneOff(payment: Dividend, year: Dividend[], past: Dividend[]): boolean {
-  const others = year.filter((each) => each !== payment).map((each) => each.amount);
+/** A special: far above the other payments of its three years, with nothing half its size near the same date a year before. */
+function isOneOff(payment: Dividend, past: Dividend[]): boolean {
+  const others = past.filter((each) => each !== payment && each.exDate >= plus(payment.exDate, -ONE_OFF_DAYS)).map((each) => each.amount);
   if (others.length < ONE_OFF_OTHERS || payment.amount <= ONE_OFF_TIMES * middle(others)) return false;
   const yearBefore = plus(payment.exDate, -YEAR_ON);
   return !past.some((each) => each.amount >= payment.amount / 2 && apart(each.exDate, yearBefore) <= SAME_PAYMENT);
 }
 
-/** True when the last date a dividend was due, going by the year before it, came and went with none. */
+/** True when the last date a usual dividend was due, going by the year before it, came and went with none. */
 function hasStopped(past: Dividend[], today: string): boolean {
   const lastDue = past
+    .filter((each) => !isOneOff(each, past))
     .map((each) => plus(each.exDate, YEAR_ON))
     .filter((day) => day <= plus(today, -SAME_PAYMENT) && day >= plus(today, -365))
     .sort()
@@ -74,7 +77,7 @@ function dueOn(actions: ActionsBySymbol, symbol: string, today: string, now: Dat
   // Every payment of the year: the year's figure leaves out an oldest one that has come round again, but for a weekly
   // payer that one is the next date due. One that has come round is dropped below, by its date.
   const recent = past.filter((dividend) => dividend.exDate >= plus(today, -365));
-  const oneOffs = new Set(recent.filter((dividend) => isOneOff(dividend, recent, past)));
+  const oneOffs = new Set(recent.filter((dividend) => isOneOff(dividend, past)));
   const paid = recent.map((dividend) => dividend.exDate).sort();
   // How far apart its usual payments are: a special beside one says nothing of that.
   const usual = recent.filter((dividend) => !oneOffs.has(dividend)).map((dividend) => dividend.exDate).sort();
