@@ -69,9 +69,9 @@ describe("Home's goal, typed in before the app has started", () => {
 });
 
 describe("the kit's boxes, typed in before the app has started", () => {
-  function Two({ heard }: { heard: (value: string) => void }) {
+  function Two({ heard, before = '' }: { heard: (value: string) => void; before?: string }) {
     const [line, setLine] = useState('');
-    const [words, setWords] = useState('One\r\ntwo');
+    const [words, setWords] = useState(before);
     return <>
       <TextField label="Email" type="email" value={line} onChange={(next) => { heard(next); setLine(next); }} />
       <TextArea label="What should change?" value={words} onChange={(next) => { heard(next); setWords(next); }} />
@@ -89,7 +89,7 @@ describe("the kit's boxes, typed in before the app has started", () => {
 
   it('nothing typed: nothing is reported as typed', async () => {
     const heard = vi.fn();
-    await typedThenStarted(<Two heard={heard} />, () => {});
+    await typedThenStarted(<Two heard={heard} before={'One\r\ntwo'} />, () => {});
     expect(heard).not.toHaveBeenCalled();
   });
 });
