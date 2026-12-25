@@ -48,11 +48,11 @@ describe('Commodities, with recorded closes', () => {
     tabs(ok(sp, gold, oil));
     open('Commodities');
     const lead = screen.getByRole('region', { name: 'Gold' });
-    expect(within(lead).getByText('$4,545')).toBeTruthy();
+    expect(within(lead).getByText('US$4,545')).toBeTruthy();
     expect(lead.textContent).toContain('+1.0%');
     expect(lead.textContent).toContain('on the day');
     expect(lead.textContent).toContain('Futures, US dollars per troy ounce · At the close Wed 23 Dec');
-    expect(within(lead).getByRole('img').getAttribute('aria-label')).toBe('Gold, from $4,400 on Mon 21 Dec to $4,545 on Wed 23 Dec');
+    expect(within(lead).getByRole('img').getAttribute('aria-label')).toBe('Gold, from US$4,400 on Mon 21 Dec to US$4,545 on Wed 23 Dec');
     expect(shownText()).not.toContain('not connected');
     expect(shownText()).not.toContain('S&P 500');
   });
@@ -62,10 +62,10 @@ describe('Commodities, with recorded closes', () => {
     open('Commodities');
     const more = screen.getByRole('region', { name: 'More commodity charts' });
     const row = within(more).getByRole('button', { name: /Crude oil/ });
-    expect(row.textContent).toContain('$57.83 -1.0%');
+    expect(row.textContent).toContain('US$57.83 -1.0%');
     fireEvent.click(row);
-    expect(screen.getByRole('region', { name: 'Crude oil' }).textContent).toContain('$57.83');
-    expect(within(screen.getByRole('region', { name: 'More commodity charts' })).getByRole('button', { name: /Gold/ }).textContent).toContain('$4,545 +1.0%');
+    expect(screen.getByRole('region', { name: 'Crude oil' }).textContent).toContain('US$57.83');
+    expect(within(screen.getByRole('region', { name: 'More commodity charts' })).getByRole('button', { name: /Gold/ }).textContent).toContain('US$4,545 +1.0%');
   });
 
   it('says on each row what the price buys and the day it is from, so an old price never passes for the lead\'s day', () => {
@@ -113,9 +113,9 @@ describe('the period switch', () => {
     expect(periods.find((p) => p.getAttribute('aria-checked') === 'true')?.textContent).toBe('3M');
     fireEvent.click(periods[0]!);
     // One month back from Wed 23 Dec is Mon 23 Nov.
-    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/^Gold, from \$4,0\d\d on Mon 23 Nov to \$4,089 on Wed 23 Dec$/);
+    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/^Gold, from US\$4,0\d\d on Mon 23 Nov to US\$4,089 on Wed 23 Dec$/);
     fireEvent.click(periods[2]!);
-    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/^Gold, from \$4,000 on /);
+    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/^Gold, from US\$4,000 on /);
   });
 
   it('has no switch when the record is shorter than a month', () => {

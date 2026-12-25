@@ -48,7 +48,7 @@ describe('/commodities', () => {
     serve(visitor([]), { status: 'ok', prices: { Gold: GOLD } });
     render(await CommoditiesPage());
     expect(screen.getByText('The raw materials behind the build-out')).toBeTruthy();
-    expect(screen.getByText('$4,545 +1.0%')).toBeTruthy();
+    expect(screen.getByText('US$4,545 +1.0%')).toBeTruthy();
   });
 
   it('shows the list with no figure when there is no database to read prices from', async () => {
@@ -85,7 +85,7 @@ describe('a material with no future', () => {
   it('keeps its page when only the recorded closes did not load', async () => {
     serve(visitor([]), { status: 'failed' }, URANIUM);
     render(await open('uranium'));
-    expect(screen.getByText('$73.20')).toBeTruthy();
+    expect(screen.getByText('US$73.20')).toBeTruthy();
     expect(screen.queryByText('Could not load')).toBeNull();
   });
 });
@@ -134,7 +134,7 @@ describe('/commodities/[slug]', () => {
     serve(visitor([]), { status: 'ok', prices: { Gold: GOLD } });
     render(await open('Gold'));
     expect(screen.getByText('Price per troy ounce')).toBeTruthy();
-    expect(screen.getByText('$4,545')).toBeTruthy();
+    expect(screen.getByText('US$4,545')).toBeTruthy();
     expect(screen.getByText('Yahoo Finance futures, US dollars · At the close Wed 23 Dec')).toBeTruthy();
     expect(screen.queryByText('Scanned companies exposed')).toBeNull();
   });

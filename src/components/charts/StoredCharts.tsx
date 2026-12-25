@@ -20,7 +20,7 @@ const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T
 function closeText(series: Pick<ChartedSeries, 'kind'>, close: number): string {
   const places = close >= 1000 ? 0 : 2;
   const level = close.toLocaleString('en-AU', { minimumFractionDigits: places, maximumFractionDigits: places });
-  return series.kind === 'commodity' ? `$${level}` : level;
+  return series.kind === 'commodity' ? `US$${level}` : level;
 }
 
 /** The last close against the one before it. Null when there is no close before it to compare. */
