@@ -10,12 +10,15 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 import { KnowsView } from '../KnowsView';
 import { KnowsWhere } from '../KnowsWhere';
+import { forgetOwner } from '@/lib/device-owner';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
 beforeEach(() => installMemoryStorage());
 afterEach(() => {
   cleanup();
+  document.cookie = 'sb-db-auth-token=; path=/; max-age=0';
+  forgetOwner();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -220,7 +223,10 @@ describe('What Lyra knows, signed in', () => {
   });
 
   it('counts what is in the account and what is on this device, a filled block and an outlined one', async () => {
-    window.localStorage.setItem('lyra.account.ai', JSON.stringify({ mode: 'byo', provider: 'openai', model: '', apiKey: 'a-secret-key' }));
+    // Signed in, this browser keeps the reader's own AI key under their account.
+    document.cookie = `sb-db-auth-token=base64-${Buffer.from(JSON.stringify({ user: { id: 'u1', email: 'u1@example.test' } })).toString('base64url')}; path=/`;
+    forgetOwner();
+    window.localStorage.setItem('lyra.account.ai:u1', JSON.stringify({ mode: 'byo', provider: 'openai', model: '', apiKey: 'a-secret-key' }));
     const facts = [{ id: '1', fact: 'You hold for five years', source: 'chat', createdAt: '2026-12-01T00:00:00Z', expiresAt: null }];
     const sections = [
       section('setup', 'Setup answers', [{ label: 'Name', value: 'Sam' }, { label: 'Currency', value: 'AUD' }]),
