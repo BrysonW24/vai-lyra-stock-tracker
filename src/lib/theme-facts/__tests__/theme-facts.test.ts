@@ -158,7 +158,11 @@ describe('what semiconductors says matches its own figures', () => {
   it('counts the funds each company is in the top five of, and their top fives, from the funds themselves', () => {
     const [counts] = chart('counts');
     expect([allFunds.length, fundCount(facts)]).toEqual([counts!.of, 12]);
-    for (const { name, count } of counts!.rows) expect(allFunds.filter(({ largest }) => largest.some((held) => held.name === name)), name).toHaveLength(count);
+    const held = new Map<string, number>();
+    for (const { largest } of allFunds) for (const { name } of largest) held.set(name, (held.get(name) ?? 0) + 1);
+    // Everyone held as often as the last one drawn is drawn too, so nobody level with it is missing.
+    const least = Math.min(...counts!.rows.map(({ count }) => count));
+    expect(Object.fromEntries(counts!.rows.map(({ name, count }) => [name, count]))).toEqual(Object.fromEntries([...held].filter(([, count]) => count >= least)));
     for (const fund of allFunds) expect(Math.abs(fund.largest.reduce((sum, { pct }) => sum + pct, 0) - fund.topFivePct!), fund.code).toBeLessThanOrEqual(1);
     const memory = allFunds.find(({ code }) => code === 'DRAM')!.largest.slice(0, 3).reduce((sum, { pct }) => sum + pct, 0);
     expect(Math.round(memory)).toBe(75);
@@ -177,5 +181,11 @@ describe('what semiconductors says matches its own figures', () => {
     expect(bubbles!.groups.map(({ name, finished, slot, items }) => [name, finished, slot, items.length])).toEqual([['Agreed, not finished', false, undefined, 3], ['Finished', true, undefined, 3], ['A licence, not the company', true, 7, 1]]);
     const spent = chart('bars').find(({ rows }) => rows.some(({ name }) => name === 'TSMC') && rows.some(({ name }) => name === 'Intel'))!;
     expect(spent.rows.every(({ text }) => text.startsWith('US$'))).toBe(true);
+  });
+
+  it('starts the five-year range at the lowest guess still standing, not at an older one', () => {
+    const standing = chart('guesses')[0]!.guesses.filter(({ older }) => !older).map(({ value }) => value);
+    const five = block('spans', slug)[0]!.spans.find(({ label }) => label === '5 years')!;
+    expect(five.value).toBe(`${Math.min(...standing).toFixed(1)} to ${Math.max(...standing).toFixed(1)}T`);
   });
 });
