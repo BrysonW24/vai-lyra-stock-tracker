@@ -493,7 +493,6 @@
     {
       "section": "Market-intel data libs",
       "paths": [
-        "src/lib/market-mood/",
         "src/lib/price-context.ts",
         "src/lib/price-context-live.ts",
         "src/lib/backing-checks.ts",
@@ -522,6 +521,7 @@
         "src/lib/market-board.ts",
         "src/lib/market-context.ts",
         "src/lib/market-context-live.ts",
+        "src/lib/market-mood/",
         "src/lib/small-cap-lifecycle.ts",
         "src/lib/small-cap-research.ts",
         "src/lib/small-caps-view.ts",
