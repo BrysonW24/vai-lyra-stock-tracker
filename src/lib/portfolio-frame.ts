@@ -11,6 +11,8 @@ import type { PortfolioHolding } from '@/types/scanner';
 
 /** The wide themes only: the AI chain steps are parts of "AI" and would repeat it. */
 const WIDE_THEMES = ['ai', 'chips', 'robotics', 'quantum', 'cybersecurity'];
+/** The wide themes a share is in, as ids of WORLD_THEMES. Empty when none is listed. */
+export const themesOf = (symbol: string): string[] => WORLD_INSTRUMENTS.find((i) => i.symbol === symbol)?.themes?.filter((id) => WIDE_THEMES.includes(id)) ?? [];
 
 export interface Share {
   name: string;
@@ -42,7 +44,6 @@ export function spread(holdings: PortfolioHolding[], audPerUsd: number | null): 
     for (const [name, aud] of rows) sums.set(name, (sums.get(name) ?? 0) + aud);
     return totalAud > 0 ? [...sums].map(([name, aud]) => ({ name, percent: (aud / totalAud) * 100 })).sort((a, b) => b.percent - a.percent) : [];
   };
-  const themesOf = (symbol: string): string[] => WORLD_INSTRUMENTS.find((i) => i.symbol === symbol)?.themes?.filter((id) => WIDE_THEMES.includes(id)) ?? [];
   return {
     totalAud,
     byName: shares(valued.map((row) => [row.symbol, row.aud])),
