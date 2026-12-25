@@ -90,10 +90,11 @@ npm run test           # if your change touches tested logic
 
 ### Pictures of the signed-in screens
 
-A pull request does not take these by itself. Add the label `pictures` and only the two picture jobs
-start, Chromium's and Safari's; the other checks are not run again. While the label is on, each new
-push takes them again. Download `signed-in-pictures` and `signed-in-pictures-safari` from the run's
-page. They use made-up accounts, and no merge waits for them.
+A pull request does not take these by itself. Add the label `pictures` and only the picture jobs
+start: Chromium's and Safari's in three parts each, and the charts. The other checks are not run
+again. While the label is on, each new push takes them again. From the run's page, download
+`signed-in-pictures-1` to `-3`, `signed-in-pictures-safari-1` to `-3` and
+`signed-in-pictures-charts`; each part holds a third of its engine's pictures. They use made-up accounts, and no merge waits for them.
 
 ## Filing a good issue
 
