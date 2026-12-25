@@ -306,7 +306,7 @@ export function WatchTriggers(props: Props) {
     return (
       <Card closeDay={null} soloMode={soloScores} awayWhileAdding>
         <div data-watchlist-empty>
-          <EmptyState line="Not watching anything yet." second="Add a ticker above." />
+          <EmptyState line="Not watching anything yet." second="Add a ticker below." />
         </div>
       </Card>
     );
