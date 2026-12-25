@@ -151,6 +151,7 @@ describe('its figures', () => {
     expect(risk('revenue', fell)).toMatchObject({ pct: -4 });
     const flat = { sales: [{ ...rows.sales[0]!, growth: null }] };
     expect(reason('revenue', flat) ?? risk('revenue', flat)).toBeUndefined();
+    expect([one(), one(fell), one(flat), one({ sales: [] }), one({ sales: [{ ...rows.sales[0]!, growth: 0 }] })].map((idea) => idea!.salesUnknown ?? false)).toEqual([false, false, true, true, false]);
   });
 
   it('takes the next results date, and none that has passed or has no source', () => {

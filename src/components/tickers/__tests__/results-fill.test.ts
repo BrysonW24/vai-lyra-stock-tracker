@@ -12,11 +12,24 @@ import { WhatIsNew } from '@/components/tickers/WhatIsNew';
 import { SCANNED_NAMES } from '@/lib/sec/names';
 import { keptQuarters, refreshQuarters } from '@/lib/sec/read';
 
-const mocks = vi.hoisted(() => ({ kept: new Map<string, unknown>(), later: [] as (() => Promise<unknown>)[], down: false, database: null as Promise<void> | null }));
+const mocks = vi.hoisted(() => ({ kept: new Map<string, unknown>(), later: [] as (() => Promise<unknown>)[], down: false, database: null as Promise<void> | null, secondLook: null as null | 'throws' | 'in part' }));
 vi.mock('@/lib/cache', () => ({
   cacheGet: async (key: string) => (mocks.down ? null : mocks.kept.get(key) ?? null),
   cacheSet: async (key: string, value: unknown) => { if (mocks.down) return false; mocks.kept.set(key, value); return true; },
 }));
+// With `secondLook` set, the first look at the full list finds something older and the second one fails.
+vi.mock('@/components/tickers/read-events', async (load) => {
+  const real = await load<typeof import('@/components/tickers/read-events')>();
+  const older = { items: [{ id: 'an-older-contract' }], failed: [], cut: false } as unknown as Awaited<ReturnType<typeof real.eventsNow>>;
+  return {
+    ...real,
+    readEvents: async (symbol: string) => (mocks.secondLook ? older : real.readEvents(symbol)),
+    eventsNow: async (symbol: string) => {
+      if (mocks.secondLook === 'throws') throw new Error('down');
+      return mocks.secondLook ? { items: [], failed: ['contracts'], cut: false } : real.eventsNow(symbol);
+    },
+  };
+});
 vi.mock('next/server', () => ({ after: (work: () => Promise<unknown>) => { mocks.later.push(work); } }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => { await mocks.database; throw new Error('no database'); } }));
 
@@ -36,6 +49,7 @@ beforeEach(() => {
   mocks.later.length = 0;
   mocks.down = false;
   mocks.database = null;
+  mocks.secondLook = null;
   vi.stubGlobal('fetch', sec);
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
 });
@@ -88,6 +102,13 @@ it('ends with Everything older on the first view too, once older quarters came w
   expect(first).not.toContain('Sales down 10% on a year earlier');
   expect(first).toContain('Everything older');
   expect(first).toContain(`href="/tickers/${SYMBOL}/events"`);
+});
+
+it.each(['throws', 'in part'] as const)('keeps Everything older when the second look at the full list fails (%s)', async (how) => {
+  mocks.secondLook = how;
+  const first = await page(SYMBOL);
+  expect(first).toContain('Sales up 22% on a year earlier');
+  expect(first).toContain('Everything older');
 });
 
 it('still shows on a first view whose database answers after SEC has been read', async () => {

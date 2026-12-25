@@ -77,6 +77,14 @@ describe('Today', () => {
     expect(line(account, 'changed').text).toContain('Largest move: AMD +0.5%.');
   });
 
+  it('gives the day of the exchange rate behind a size across two currencies', () => {
+    const mixed = input();
+    mixed.holdings[0] = { ...mixed.holdings[0], currency: 'AUD' };
+    const text = (fx: TodayInput['fx']) => { const needs = line({ ...mixed, fx, maxPositionPct: 1 }, 'needs'); return [needs.text, ...(needs.more ?? [])].join(' '); };
+    expect(text({ asOf: '24 Dec', usdPer: { AUD: 0.65 } })).toMatch(/of your holdings, above your 1% limit, at the exchange rate of 24 Dec\./);
+    expect(text(null)).not.toContain('exchange rate');
+  });
+
   it('does not claim "nothing" while a risk read is up, or when sizes could not be checked', () => {
     const risky = input();
     risky.holdings[0] = { ...risky.holdings[0], riskState: 'elevated_risk' };

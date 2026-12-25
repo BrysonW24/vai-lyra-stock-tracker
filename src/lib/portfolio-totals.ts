@@ -382,6 +382,13 @@ export function sharesOfAll(holdings: PortfolioHolding[], fx: FxRates | null): P
   return holdings.map((holding) => (worth.has(holding) ? { ...holding, portfolioWeight: ((worth.get(holding) ?? 0) / total) * 100 } : holding));
 }
 
+/** The day of the exchange rate behind those shares, or null where one currency needed none or there was no rate. */
+export const shareRateDay = (holdings: PortfolioHolding[], fx: FxRates | null | undefined): string | null =>
+  fx && sharesOfAll(holdings, null) === null && sharesOfAll(holdings, fx) !== null ? fx.asOf : null;
+
+/** "the exchange rate of 24 Dec", or "the exchange rate read 10 Dec" when only the day it was read is known. */
+export const rateInWords = (asOf: string): string => `the exchange rate ${asOf.startsWith('read ') ? asOf : `of ${asOf}`}`;
+
 /** The weight as shown: "40.0%", or "62.0% of USD" when two currencies are held, or "-". */
 export function weightText(holding: Pick<PortfolioHolding, 'portfolioWeight' | 'currencyWeight' | 'currency'> & { symbol?: string } & { splitCheck?: PortfolioHolding['splitCheck'] }): string {
   // A weight is a share of value, and value is not known until the split check is.
