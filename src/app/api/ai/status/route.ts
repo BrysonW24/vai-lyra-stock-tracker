@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAiRuntimeStatus, openFirstEnabled } from '@/lib/ai/credentials';
+import { freeDaySpent } from '@/lib/ai/free-pool';
+import { smallCompanies } from '@/lib/ai/small-company-risk';
 import { providerBreakerStatus } from '@/lib/ai/gateway';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveHostedEntitlement } from '@/lib/ai/entitlement';
@@ -21,6 +23,22 @@ async function watchesAny(supabase: Client, userId: string): Promise<boolean | u
 }
 
 /**
+ * What this reader can still ask for figures on, once the free answers are spent: a stock they watch, never a small
+ * company, which the scan has no figures for, and whether they hold anything. Each is left out when it could not be read.
+ */
+async function figuresLeft(supabase: Client, userId: string): Promise<{ watched?: string; holds?: boolean }> {
+  try {
+    const own = (table: string) => supabase.from(table).select('symbol').eq('user_id', userId).eq('is_active', true).limit(20);
+    const [watching, holding] = await Promise.all([own('watchlist_items'), own('portfolio_positions')]);
+    const unscanned = new Set(smallCompanies().map(({ symbol }) => symbol));
+    const watched = (watching.error ? [] : (watching.data ?? [])).map((row) => String(row.symbol)).find((symbol) => !unscanned.has(symbol));
+    return { ...(watched ? { watched } : {}), ...(holding.error ? {} : { holds: (holding.data ?? []).length > 0 }) };
+  } catch {
+    return {};
+  }
+}
+
+/**
  * AI runtime status. Hosted-key presence and breaker state are for SIGNED-IN eyes only -
  * an anonymous caller learning which server keys exist is free reconnaissance. Anonymous
  * callers get the two facts the pre-auth UI needs: whether a hosted mode exists to unlock, and
@@ -34,6 +52,9 @@ async function watchesAny(supabase: Client, userId: string): Promise<boolean | u
  * selected in the browser (the house may hold a key for one provider and not the other). The UI
  * works it out from these facts with whoAnswers() in src/lib/ai/who-answers.ts.
  *
+ * `freeUsedUp` is there only when the day's free answers, one count shared by everyone, are known to be spent and nobody
+ * else would answer: Ask says so before anything is typed.
+ *
  * `watches` says only that a signed-in reader has a watched name, so Ask opens on questions about what is there.
  */
 export async function GET() {
@@ -41,17 +62,19 @@ export async function GET() {
   const deploymentHasKey = status.hostedOpenAi || status.sharedGoogle;
 
   const freeAvailable = status.freePool === true;
+  // Where the house key may answer chat, spent free answers are not the end of the day's answers.
+  const usedUp = freeAvailable && componentMode('chat') !== 'paid' && (await freeDaySpent()) ? { freeUsedUp: true } : {};
 
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
-    return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable, authenticated: false });
+    return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable, ...usedUp, authenticated: false });
   }
 
   const check = await checkSignIn(() => supabase.auth.getUser());
   // No answer is not "signed out": `authenticated` is left out, so Ask never tells an account holder to sign in.
-  if (check.state === 'unknown') return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable });
+  if (check.state === 'unknown') return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable, ...usedUp });
   if (check.state === 'nobody') {
-    return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable, authenticated: false });
+    return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable, ...usedUp, authenticated: false });
   }
 
   const { user } = check;
@@ -71,6 +94,7 @@ export async function GET() {
     granted,
     authenticated: true,
     watches,
+    ...(usedUp.freeUsedUp ? { freeUsedUp: true, ...(await figuresLeft(supabase, user.id)) } : {}),
     breakers: providerBreakerStatus(),
   });
 }

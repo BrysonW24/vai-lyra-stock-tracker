@@ -36,7 +36,7 @@ import { countPool } from '@/lib/ai/pool-tally';
 import { complete, CircuitOpenError, ProviderHttpError, type AiCompleteResult } from '@/lib/ai/gateway';
 import { classifyAiFailure, type AiFailureReason } from '@/lib/ai/failures';
 import { sharedStoreConfigured, upstashCommand } from '@/lib/cache';
-import { rateLimitShared } from '@/lib/ratelimit';
+import { rateLimitShared, windowFull } from '@/lib/ratelimit';
 import { countAiOutcome, failureLabel, recordAiCall } from '@/lib/ai/usage';
 import { currentTraceLabels } from '@/lib/ai/langfuse/labels';
 
@@ -212,6 +212,13 @@ export function resetFreePoolForTests(): void {
 
 export type FreeCapVerdict = { ok: true } | { ok: false; reason: 'free_limit' | 'free_pool_exhausted'; retryAfterSec: number };
 
+const everyoneToday = () => ({ scope: 'ai-free-global-day', capacity: intEnv('LYRA_FREE_GLOBAL_PER_DAY', GLOBAL_PER_DAY), windowMs: DAY_MS });
+
+/** True once the day's free answers, shared by everyone, are known to be spent. They come back at 00:00 UTC. Asking spends none. */
+export async function freeDaySpent(nowMs: number = Date.now()): Promise<boolean> {
+  return (await windowFull('everyone', everyoneToday(), nowMs)) === true;
+}
+
 /**
  * Count one free answer against the caller and against the pool. The windows are fixed UTC
  * windows, so the day's counters reset at 00:00 UTC - the same moment the providers' own daily
@@ -223,7 +230,7 @@ export async function chargeFreeCaps(identity: string, nowMs: number = Date.now(
   if (!minute.allowed) return { ok: false, reason: 'free_limit', retryAfterSec: minute.retryAfterSec };
   const day = await rateLimitShared(identity, { scope: 'ai-free-day', capacity: intEnv('LYRA_FREE_PER_DAY', PER_DAY), windowMs: DAY_MS }, nowMs);
   if (!day.allowed) return { ok: false, reason: 'free_limit', retryAfterSec: day.retryAfterSec };
-  const everyone = await rateLimitShared('everyone', { scope: 'ai-free-global-day', capacity: intEnv('LYRA_FREE_GLOBAL_PER_DAY', GLOBAL_PER_DAY), windowMs: DAY_MS }, nowMs);
+  const everyone = await rateLimitShared('everyone', everyoneToday(), nowMs);
   if (!everyone.allowed) {
     await countPool('over_daily_ceiling', nowMs);
     return { ok: false, reason: 'free_pool_exhausted', retryAfterSec: everyone.retryAfterSec };

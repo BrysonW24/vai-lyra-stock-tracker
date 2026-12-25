@@ -12,6 +12,7 @@ const hoisted = vi.hoisted(() => ({
     from?: (table: string) => unknown;
   },
   freePool: false,
+  daySpent: false,
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -28,10 +29,13 @@ vi.mock('@/lib/ai/credentials', () => ({
   }),
 }));
 
+vi.mock('@/lib/ai/free-pool', () => ({ freeDaySpent: async () => hoisted.daySpent }));
+
 vi.mock('@/lib/ai/gateway', () => ({
   providerBreakerStatus: () => ({ openai: { open: false, consecutiveFailures: 0 } }),
 }));
 
+import { smallCompanies } from '@/lib/ai/small-company-risk';
 import { GET } from '../route';
 
 /** Build a mock Supabase client for a signed-in user with a given profiles.ai_included grant. */
@@ -61,6 +65,7 @@ describe('GET /api/ai/status', () => {
   afterEach(() => {
     hoisted.client = null;
     hoisted.freePool = false;
+    hoisted.daySpent = false;
     vi.unstubAllEnvs();
   });
 
@@ -129,6 +134,69 @@ describe('GET /api/ai/status', () => {
 
     hoisted.client = signedInClient({ id: 'u2' }, false);
     expect(await (await GET()).json()).toMatchObject({ freeAvailable: true, hostedOpenAi: true, sharedGoogle: false, aiIncluded: true, authenticated: true });
+  });
+
+  describe('once the day\'s free answers are spent', () => {
+    /** The reader's own live rows by table; an Error is a read that failed. */
+    function ownRows(rows: Record<string, string[] | Error>) {
+      const asked: Array<Record<string, unknown>> = [];
+      hoisted.client = {
+        auth: { getUser: async () => ({ data: { user: { id: 'u6' } } }) },
+        from: (table: string) => ({
+          select: () => {
+            const filters: Record<string, unknown> = { table };
+            const found = rows[table] ?? [];
+            const query = {
+              eq(column: string, value: unknown) {
+                filters[column] = value;
+                return query;
+              },
+              limit: () => query,
+              then(resolve: (value: unknown) => void) {
+                asked.push(filters);
+                resolve(found instanceof Error ? { data: null, count: null, error: found } : { data: found.map((symbol) => ({ symbol })), count: found.length, error: null });
+              },
+            };
+            return query;
+          },
+        }),
+      };
+      return asked;
+    }
+
+    it('says so to anyone, and nothing before then', async () => {
+      hoisted.freePool = true;
+      expect(await (await GET()).json()).not.toHaveProperty('freeUsedUp');
+      hoisted.daySpent = true;
+      expect(await (await GET()).json()).toEqual({ hostedAvailable: true, freeAvailable: true, freeUsedUp: true, authenticated: false });
+    });
+
+    it('says nothing of it where there are no free answers to spend', async () => {
+      hoisted.daySpent = true;
+      expect(await (await GET()).json()).not.toHaveProperty('freeUsedUp');
+    });
+
+    it('names a stock the reader watches that has figures, never a small company, and whether they hold any', async () => {
+      hoisted.freePool = true;
+      hoisted.daySpent = true;
+      const small = smallCompanies()[0]!.symbol;
+      const asked = ownRows({ watchlist_items: [small, 'MSFT'], portfolio_positions: ['AMD'] });
+      expect(await (await GET()).json()).toMatchObject({ freeUsedUp: true, watched: 'MSFT', holds: true });
+      expect(asked.every((filters) => filters.user_id === 'u6' && filters.is_active === true)).toBe(true);
+    });
+
+    it('leaves out what it could not read, and reads no names while answers are left', async () => {
+      hoisted.freePool = true;
+      const early = ownRows({ watchlist_items: ['MSFT'], portfolio_positions: ['AMD'] });
+      expect(await (await GET()).json()).not.toHaveProperty('watched');
+      expect(early.map((filters) => filters.table)).toEqual(['watchlist_items']);
+      hoisted.daySpent = true;
+      ownRows({ watchlist_items: new Error('timeout'), portfolio_positions: new Error('timeout') });
+      const body = await (await GET()).json();
+      expect(body).toMatchObject({ freeUsedUp: true });
+      expect(body).not.toHaveProperty('watched');
+      expect(body).not.toHaveProperty('holds');
+    });
   });
 
   describe('whether the reader watches anything, for the questions Ask opens on', () => {

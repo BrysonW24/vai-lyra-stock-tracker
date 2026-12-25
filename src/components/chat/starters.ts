@@ -1,4 +1,4 @@
-import { CalendarDays, GraduationCap, Newspaper, Radar, Rocket, Star, type LucideIcon } from 'lucide-react';
+import { CalendarDays, GraduationCap, Newspaper, Radar, Rocket, Star, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
 
 export interface Starter {
   q: string;
@@ -29,4 +29,10 @@ export function pageStarters({ watches }: { watches: boolean }): Starter[] {
   return watches
     ? [small, WATCHLIST, RADAR, MARKET, CALENDAR]
     : [small, MARKET, CALENDAR, RADAR, { q: 'What does RSI mean?', icon: GraduationCap, group: 'learn' }];
+}
+
+/** Once the day's free answers are gone (21): only what Lyra answers with figures and no AI, a named stock or what the reader holds. */
+export function figureStarters({ symbol, holds }: { symbol: string; holds: boolean }): Starter[] {
+  const stock: Starter = { q: `How is ${symbol} doing?`, icon: TrendingUp, group: 'discover' };
+  return holds ? [stock, { q: 'How are my holdings doing?', icon: Wallet, group: 'desk' }] : [stock];
 }

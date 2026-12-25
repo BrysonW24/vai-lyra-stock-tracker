@@ -51,7 +51,7 @@ import { cardChatReader, forgetCardChat, keepCardChat, keptCardChat, sameAsk } f
 import { ASK_PATH, rememberPage } from '@/components/chat/ask-from';
 import type { CameFrom } from '@/components/chat/came-from';
 import { forgetChat, joinChat, keepChat, keptChat, newChatId, onKeptChat, reopenChat, settleChat, withLate, type KeptChat } from '@/components/chat/kept-chat';
-import { pageStarters, starterQuestions } from '@/components/chat/starters';
+import { figureStarters, pageStarters, starterQuestions } from '@/components/chat/starters';
 import { ASK_WAIT_MS, STATUS_WAIT_MS, askBody, failureLines, lostReason, refusedReason, type AskFailure } from '@/components/chat/ask-request';
 import { factsAsText } from '@/components/chat/card-facts';
 import { IdeaEvidence } from '@/components/chat/IdeaEvidence';
@@ -248,6 +248,12 @@ interface AiRuntimeStatus {
   authenticated?: boolean;
   // Whether a signed-in reader watches anything. Absent when it could not be read.
   watches?: boolean;
+  // The day's free answers are spent. Then also a stock the reader watches and whether they hold any, for what figures can still say.
+  freeUsedUp?: boolean;
+  watched?: string;
+  holds?: boolean;
+  /** The UTC day this was read on: the free answers come back with the next one, page open or not. */
+  readOn?: string;
 }
 
 const ACTION_LABEL: Record<ProposedAction['type'], string> = {
@@ -465,7 +471,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
     fetch('/api/ai/status', { signal: AbortSignal.timeout(STATUS_WAIT_MS) })
       .then((res) => res.json())
       .then((data: AiRuntimeStatus) => {
-        if (!cancelled) setRuntime(data);
+        if (!cancelled) setRuntime({ ...data, readOn: localDayIso(new Date(), 'UTC') });
       })
       .catch(() => {
         if (!cancelled) setRuntime({ hostedOpenAi: false, hostedOpenAiModel: '', sharedGoogle: false });
@@ -575,6 +581,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
   const hasOwnKey = answerer === 'own';
   const checkingRuntime = ai != null && !hasOwnKey && runtime == null;
   const usingFree = answerer === 'free';
+  /** Said before anything is typed (21). The box stays open: a question still brings figures. */
+  const freeSpent = onPage && usingFree && runtime?.freeUsedUp === true && runtime.readOn === localDayIso(new Date(), 'UTC');
   const figuresAvailable = runtime != null && answerer === 'none';
   const bookChoice = soloMode && (usingFree || figuresAvailable);
   const bookWithheld = bookChoice && !shareBook;
@@ -1001,7 +1009,11 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
   );
   // Three to start with, five on the Ask page; the rest of the questions, and the saved ones, sit in the How it works fold. An account
   // whose watchlist could not be read is still offered that question: "nothing watched" is never assumed.
-  const starters = (onPage ? pageStarters : starterQuestions)(
+  const canAskHoldings = soloMode ? !bookWithheld && loadLocalHoldings().length > 0 : runtime?.holds === true;
+  const starters = freeSpent ? figureStarters({
+    symbol: page?.from?.symbol ?? (soloMode ? loadLocalWatchlist()[0]?.symbol : runtime?.watched) ?? 'NVDA',
+    holds: canAskHoldings,
+  }) : (onPage ? pageStarters : starterQuestions)(
     bookless
       ? { watches: false }
       : soloMode
@@ -1124,7 +1136,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
         rows={1}
         disabled={limitReached}
         aria-label="Message to Lyra"
-        placeholder={limitReached ? `Back at ${backAt}` : page?.from?.symbol ? `Ask about ${page.from.symbol}` : page?.from?.pageFigures ? 'Ask about this page' : empty ? 'Ask a question' : 'Ask a follow-up'}
+        placeholder={limitReached ? `Back at ${backAt}` : freeSpent ? 'Ask for figures' : page?.from?.symbol ? `Ask about ${page.from.symbol}` : page?.from?.pageFigures ? 'Ask about this page' : empty ? 'Ask a question' : 'Ask a follow-up'}
         className="max-h-28 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-body leading-snug text-ink outline-none placeholder:text-body placeholder:text-ink-3 disabled:cursor-not-allowed"
       />
       {/* In the gradient as ask.html, this screen's own render, draws it (ruled 21 Dec), unless a confirm card holds it. */}
@@ -1491,6 +1503,14 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
             <div ref={scrollRef} tabIndex={-1} role="log" aria-live="polite" aria-label="Conversation with Lyra" className={`flex-1 space-y-[12px] py-[12px] outline-none ${onPage ? '' : 'min-h-[96px] overflow-y-auto px-[16px] motion-safe:scroll-smooth'}`}>
               {empty && page && (
                 <>
+                  {freeSpent && (
+                    <Notice
+                      kind="caution"
+                      headline={`Free answers are used up until ${backAt}`}
+                      lines={[canAskHoldings ? 'You can still ask for the figures on a stock, or on your holdings.' : 'You can still ask for the figures on a stock.']}
+                      facts={[...(zone ? [`${backAt} is ${zonePlace(zone)} time.`] : []), 'Everyone shares one daily count.']}
+                    />
+                  )}
                   <GroupLabel>Try one</GroupLabel>
                   <div className={`${panelClass} overflow-hidden`}>
                     <ul aria-busy={!known}>
@@ -1505,14 +1525,21 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                         </li>
                       ))}
                     </ul>
-                    <details className="group px-[16px]">
-                      <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-[12px] text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
-                        More questions
-                        <ChevronRight aria-hidden size={ICON.small} className="shrink-0 text-ink-3 transition group-open:rotate-90" />
-                      </summary>
-                      <div className="space-y-3 pb-[12px]">{questionLists}</div>
-                    </details>
+                    {!freeSpent && (
+                      <details className="group px-[16px]">
+                        <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-[12px] text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                          More questions
+                          <ChevronRight aria-hidden size={ICON.small} className="shrink-0 text-ink-3 transition group-open:rotate-90" />
+                        </summary>
+                        <div className="space-y-3 pb-[12px]">{questionLists}</div>
+                      </details>
+                    )}
                   </div>
+                  {freeSpent && (
+                    <Action quiet wide href="/account/ai">
+                      Use my own AI key
+                    </Action>
+                  )}
                   {visitor && (
                     <div className={`${panelClass} flex flex-wrap items-center justify-between gap-[8px] p-[16px]`}>
                       <p className="min-w-0 flex-1 basis-[180px] text-sm text-ink-2">Sign in to ask about your own holdings.</p>
