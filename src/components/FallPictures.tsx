@@ -32,7 +32,7 @@ function crosses(depths: number[], limit: number, bottom: number, end: 'left' | 
  * lines under it carry their depths. The reader's limit is dashed with its name written on it, on whichever side the
  * fall leaves clear. A dark label hangs from the deepest day.
  */
-export function FallChart({ picture, label, wide = false }: { picture: FallPicture; label: string; wide?: boolean }) {
+export function FallChart({ picture, label, wide = false }: { picture: FallPicture; label: string[]; wide?: boolean }) {
   const { depths, bottom, marks, days, worst, limitPct } = picture;
   if (depths.length < 2) return null;
   const { line, wash } = shapes(depths, bottom);
@@ -44,7 +44,7 @@ export function FallChart({ picture, label, wide = false }: { picture: FallPictu
   return (
     <div className="pb-[24px] pr-[48px]" data-fall-chart>
       <div className={`relative h-[176px] ${wide ? 'xl:h-[260px]' : ''}`}>
-        <svg role="img" aria-label={label} viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
+        <svg role="img" aria-label={label.join(' ')} viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
           {[0, ...marks].map((mark) => (
             <line key={mark} x1="0" x2="100" y1={(mark / bottom) * 100} y2={(mark / bottom) * 100} className="stroke-line" strokeWidth={1} vectorEffect="non-scaling-stroke" />
           ))}

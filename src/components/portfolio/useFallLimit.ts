@@ -5,7 +5,7 @@ import type { LimitRead } from '@/lib/fall-card';
 import { FallLimitInput } from '@/lib/fall-limit';
 
 const KEY = 'lyra.fall.limit';
-const NOT_SAVED = 'That did not save. Try again.';
+const NOT_SAVED = ['That did not save.', 'Try again.'];
 
 function onThisDevice(): LimitRead {
   try {
@@ -35,9 +35,9 @@ async function ask(method: 'GET' | 'PUT' | 'DELETE', limitPct?: number): Promise
 
 /**
  * How deep a fall the reader said they would sit through. An account keeps it in Lyra's database; without one it stays
- * in this browser. Null while it is read. `save(null)` removes it. `save` answers with what went wrong, or null.
+ * in this browser. Null while it is read. `save(null)` removes it. `save` answers with what went wrong, a sentence at a time, or null.
  */
-export function useFallLimit(account: boolean): { limit: LimitRead | null; save: (pct: number | null) => Promise<string | null> } {
+export function useFallLimit(account: boolean): { limit: LimitRead | null; save: (pct: number | null) => Promise<string[] | null> } {
   const [limit, setLimit] = useState<LimitRead | null>(null);
   useEffect(() => {
     let live = true;

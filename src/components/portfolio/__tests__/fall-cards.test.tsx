@@ -78,7 +78,7 @@ describe('the limit', () => {
     saved = { ok: false };
     fireEvent.change(screen.getByRole('textbox', { name: 'Percent below your peak' }), { target: { value: '20' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('That did not save. Try again.')).toBeTruthy();
+    expect((await screen.findByRole('alert')).textContent).toBe('That did not save. Try again.');
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 

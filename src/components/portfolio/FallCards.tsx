@@ -109,9 +109,9 @@ function NotRead({ says = 'Your past prices did not load.', onAgain }: { says?: 
 }
 
 /** Asks for the reader's own limit, or changes it. The box starts empty: no number is suggested. */
-function LimitSheet({ limit, account, onSave, onClose }: { limit: LimitRead; account: boolean; onSave: (pct: number | null) => Promise<string | null>; onClose: () => void }) {
+function LimitSheet({ limit, account, onSave, onClose }: { limit: LimitRead; account: boolean; onSave: (pct: number | null) => Promise<string[] | null>; onClose: () => void }) {
   const [typed, setTyped] = useState(limit.state === 'set' ? String(limit.pct) : '');
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useState<string[] | undefined>();
   const [busy, setBusy] = useState(false);
   async function keep(pct: number | null) {
     setBusy(true);
@@ -123,7 +123,7 @@ function LimitSheet({ limit, account, onSave, onClose }: { limit: LimitRead; acc
   function submit() {
     const read = FallLimitInput.safeParse({ limitPct: typed.trim() === '' ? null : Number(typed) });
     if (read.success) void keep(read.data.limitPct);
-    else setError(`Enter a whole number from ${MIN_FALL_LIMIT_PCT} to ${MAX_FALL_LIMIT_PCT}.`);
+    else setError([`Enter a whole number from ${MIN_FALL_LIMIT_PCT} to ${MAX_FALL_LIMIT_PCT}.`]);
   }
   return (
     <Sheet open title="How deep a fall would you sit through?" onClose={onClose}>
@@ -135,8 +135,8 @@ function LimitSheet({ limit, account, onSave, onClose }: { limit: LimitRead; acc
           inputMode="numeric"
           input={{ name: 'limit', autoComplete: 'off', maxLength: 2, enterKeyHint: 'done' }}
           suffix={<span aria-hidden className="pr-[8px] text-body text-ink-3">%</span>}
-          hint={account ? 'Only you see it. It is a line on your chart and nothing else.' : 'Kept on this device. It is a line on your chart and nothing else.'}
-          error={error}
+          hint={<Sentences plain headline={account ? 'Only you see it.' : 'Kept on this device.'} lines={['It is a line on your chart and nothing else.']} />}
+          error={error ? <Sentences plain headline={error[0]} lines={error.slice(1)} /> : undefined}
         />
         <Action wide type="submit" disabled={busy}>Save</Action>
         {limit.state === 'set' ? <Action quiet wide disabled={busy} onClick={() => void keep(null)}>Remove my limit</Action> : null}

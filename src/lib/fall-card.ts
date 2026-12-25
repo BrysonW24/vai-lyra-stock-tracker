@@ -132,8 +132,8 @@ export interface FallCard {
   toGetBack: string | null;
   /** Sentences under the picture. */
   facts: string[];
-  /** What a screen reader hears for the picture. */
-  spoken: string;
+  /** What a screen reader hears for the picture, a sentence at a time. */
+  spoken: string[];
 }
 
 const DEEPEST_IN: Record<FallSpan, string> = {
@@ -188,7 +188,7 @@ export function fallCard(held: HoldingsFall, span: FallSpan, limit: LimitRead, c
       most: mostOf(held, currency),
       toGetBack: backWords(fall.toGetBackPct),
       facts,
-      spoken: `Your holdings are ${downWords(fall.now)} below their peak of ${dayWords(fall.peakDay)}, past your ${limitPct}% limit.`,
+      spoken: [`Your holdings are ${downWords(fall.now)} below their peak of ${dayWords(fall.peakDay)}, past your ${limitPct}% limit.`],
     };
   }
   if (few) {
@@ -203,7 +203,7 @@ export function fallCard(held: HoldingsFall, span: FallSpan, limit: LimitRead, c
       most: null,
       toGetBack: null,
       facts: ['A fall can take months to show.', held.cutShort ? `Prices before ${dayOf(fall.days[0]!, last)} were not read.` : 'This starts the day you bought your first holding.', ...facts],
-      spoken: `Your holdings are ${downWords(fall.now)} below their peak, over ${fall.days.length} days of prices.`,
+      spoken: [`Your holdings are ${downWords(fall.now)} below their peak, over ${fall.days.length} days of prices.`],
     };
   }
   const deepest = deepestSince(fall, start);
@@ -223,7 +223,7 @@ export function fallCard(held: HoldingsFall, span: FallSpan, limit: LimitRead, c
     most: null,
     toGetBack: null,
     facts,
-    spoken: `${label}: ${deepest ? `${value} on ${dayWords(deepest.day)}` : 'none'}. ${now}.${limitPct === null ? '' : ` Your limit is ${limitPct}%.`}`,
+    spoken: [`${label}: ${deepest ? `${value} on ${dayWords(deepest.day)}` : 'none'}.`, `${now}.`, ...(limitPct === null ? [] : [`Your limit is ${limitPct}%.`])],
   };
 }
 
@@ -287,7 +287,7 @@ export interface NameFall {
   peak: { day: string; price: string };
   toGetBack: string | null;
   facts: string[];
-  spoken: string;
+  spoken: string[];
 }
 
 /** Null when its closes were not read. The limit is only drawn to compare with, so the words give its figure and not "your limit". */
@@ -315,6 +315,6 @@ export function nameFall(symbol: string, series: ClosesBySymbol[string], currenc
     peak: { day: dayWords(fall.peakDay), price: formatCurrency(series.closes[series.dates.indexOf(fall.peakDay)]!, currency) },
     toGetBack: fall.now === 0 ? null : backWords(fall.toGetBackPct),
     facts: stopped ? [`No prices since ${dayWords(last)}.`] : fall.lastDayOpen ? ['The last point is today so far, not a close.'] : [],
-    spoken: `${symbol} ${stopped ? 'was' : 'is'} ${fall.now === 0 ? 'at its peak' : `${downWords(fall.now)} below its peak of ${dayWords(fall.peakDay)}`}. ${sub}.`,
+    spoken: [`${symbol} ${stopped ? 'was' : 'is'} ${fall.now === 0 ? 'at its peak' : `${downWords(fall.now)} below its peak of ${dayWords(fall.peakDay)}`}.`, `${sub}.`],
   };
 }
