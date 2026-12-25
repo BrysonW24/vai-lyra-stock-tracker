@@ -3,12 +3,12 @@
 import { useEffect, useState } from 'react';
 import { StepBars, StepsCard } from '@/components/charts/StepBars';
 import { daySteps } from '@/lib/day-steps';
-import { indexDay } from '@/components/portfolio/index-day';
+import { INDEX_SOURCE, indexDay } from '@/components/portfolio/index-day';
 import type { DayParts } from '@/lib/portfolio-figures';
 import { requestPortfolioFrame, type FrameMarket } from '@/lib/request-portfolio-frame';
 
-/** Held in the line's place while the index is read, so the card keeps its height. */
-const READING = 'Reading the S&P 500';
+/** Held in the line's place while the index is read. With the source under it, the card keeps its height once the move is in. */
+const READING = { line: 'Reading the S&P 500', source: INDEX_SOURCE };
 
 /**
  * What moved your portfolio on the day (chart-waterfall-v3.html, with the title and the index's move of
@@ -32,7 +32,7 @@ export function DayStepsCard({ days, now }: { days: DayParts[]; now?: Date }) {
   return days.map(({ figure, pushes }) => {
     const day = daySteps(figure, pushes, days.length > 1);
     if (!day) return null;
-    const index = said ? null : market === undefined ? { line: READING, source: null } : indexDay(market?.indices.USD, figure.when, now);
+    const index = said ? null : market === undefined ? READING : indexDay(market?.indices.USD, figure.when, figure.currency, now);
     said = true;
     const notes = index ? [...day.notes, index.line, ...(index.source ? [index.source] : [])] : day.notes;
     return (

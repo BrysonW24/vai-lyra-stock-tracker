@@ -61,6 +61,8 @@ describe("what moved your portfolio, with the S&P 500's day", () => {
     Object.assign(frame, { read: null, pending: true });
     render(<DayStepsCard days={[day('USD', 'on Thursday')]} now={NOW} />);
     expect(screen.getByText('Reading the S&P 500')).toBeTruthy();
+    // The source's line is already there, so the card is the same height once the move is in.
+    expect(screen.getByText('S&P 500 daily closes: Yahoo Finance')).toBeTruthy();
     expect(screen.queryByText(/rose|fell|No index price/)).toBeNull();
   });
 });

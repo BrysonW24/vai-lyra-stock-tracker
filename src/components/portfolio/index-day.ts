@@ -4,6 +4,7 @@ import { latestMove } from '@/lib/portfolio-lines';
 import type { IndexSeries } from '@/lib/portfolio-frame';
 
 const INDEX = 'S&P 500';
+export const INDEX_SOURCE = `${INDEX} daily closes: Yahoo Finance`;
 const NEW_YORK = 'America/New_York';
 /** New York's regular session ends at 4pm. A daily close dated today before then is the day so far. */
 const CLOSE_MINUTES = 16 * 60;
@@ -21,30 +22,40 @@ function newYorkMinutes(now: Date): number {
   return of('hour') * 60 + of('minute');
 }
 
-/** "from Thursday" for "on Thursday", "from today" for "today", and more than one day said as that. */
-function holdingsFrom(when: string): string {
-  if (when === 'today') return 'from today';
-  return when.startsWith('on ') ? `from ${when.slice(3)}` : 'from more than one day';
+/**
+ * What is known of the holdings' day, after the index's. "last session" covers holdings on different days and a
+ * holding with no day at all, so it claims only that each has its own.
+ */
+function holdingsDay(when: string): string {
+  if (when === 'today') return "your holdings' moves are from today";
+  return when.startsWith('on ') ? `your holdings' moves are from ${when.slice(3)}` : "each holding's move is from its own latest day";
 }
 
 /**
  * `holdingsWhen` is the day the card already gives its own figure: "today", "on Thursday" or "last session".
  * The index's day is read from its closes. Where the two differ, as for an Australian book, each day is named.
+ *
+ * One New York session has more than one name on the card. A quoted price is "on Wednesday" while the session is
+ * still open, and a scanned price is "today" until a scan marks it final, minutes after the close. So the holdings
+ * are on the index's day when they name its weekday, or when a US dollar card says "today" and the index's close
+ * is dated today in New York. A card in another money that says "today" is another market's day, and is named.
  */
-export function indexDay(series: IndexSeries | null | undefined, holdingsWhen: string, now: Date = new Date()): IndexDay {
+export function indexDay(series: IndexSeries | null | undefined, holdingsWhen: string, currency: string, now: Date = new Date()): IndexDay {
   const move = latestMove(series);
   if (!move || !Number.isFinite(move.changePct)) return { line: `No index price for the ${INDEX} just now.`, source: null };
-  const soFar = move.session === localDayIso(now, NEW_YORK) && newYorkMinutes(now) < CLOSE_MINUTES;
-  const when = soFar ? 'today' : `on ${sessionDayWords(move.session, now)}`;
+  const datedToday = move.session === localDayIso(now, NEW_YORK);
+  const soFar = datedToday && newYorkMinutes(now) < CLOSE_MINUTES;
+  const named = `on ${sessionDayWords(move.session, now)}`;
+  const when = soFar ? 'today' : named;
   const size = `${Math.abs(move.changePct).toFixed(1)}%`;
   const flat = size === '0.0%';
   const up = move.changePct > 0;
   const moved = soFar
     ? flat ? `The ${INDEX} is flat so far today` : `The ${INDEX} is ${up ? 'up' : 'down'} ${size} so far today`
     : flat ? `The ${INDEX} was flat ${when}` : `The ${INDEX} ${up ? 'rose' : 'fell'} ${size} ${when}`;
-  const sameDay = when === holdingsWhen;
+  const sameDay = holdingsWhen === named || (holdingsWhen === 'today' && currency === 'USD' && datedToday);
   return {
-    line: sameDay ? `${moved}.` : `${moved}; your holdings' moves are ${holdingsFrom(holdingsWhen)}.`,
-    source: `${INDEX} daily closes: Yahoo Finance`,
+    line: sameDay ? `${moved}.` : `${moved}; ${holdingsDay(holdingsWhen)}.`,
+    source: INDEX_SOURCE,
   };
 }
