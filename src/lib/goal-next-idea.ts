@@ -23,6 +23,13 @@ export interface GoalIdea {
   results: string | null;
 }
 
+/**
+ * Whether a pretend trade started from the goal card can be kept as started there. The table's list of places gains
+ * 'goal_card' in migration 151; until that is applied this stays false, and the card opens the stock page, where the
+ * pretend-money button already is. It never sends a place the table would refuse, and never an untrue one.
+ */
+export const GOAL_CARD_TRADES_KEPT = false;
+
 /** A pretend trade needs a real price in a currency practice money is kept in: the stock page's own rule. */
 const canTry = (signal: SignalRow) => isKnown(signal.score) && markPrice(signal) > 0 && tradingCurrency(signal.symbol) !== null;
 

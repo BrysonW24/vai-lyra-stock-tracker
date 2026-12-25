@@ -36,7 +36,7 @@ import { goalCardPlan, leftOutNote, noneCounted } from '@/lib/goal-now';
 import { readSavedGoal } from '@/lib/goal-saved';
 import { readGoalMonths } from '@/lib/goal-months-read';
 import { readGoalColour } from '@/lib/goal-colour-read';
-import { goalIdea } from '@/lib/goal-next-idea';
+import { GOAL_CARD_TRADES_KEPT, goalIdea } from '@/lib/goal-next-idea';
 import { companyLine } from '@/lib/home-words';
 import { priceText } from '@/lib/ticker-screen';
 import { readSignalHistory } from '@/lib/signal-history';
@@ -301,7 +301,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal uncounted={uncounted} goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[leftOutNote(book.note, uncounted), book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} next={nextIdea ? <GoalNextIdea idea={nextIdea} company={companyLine(data, nextIdea.signal.symbol, nextIdea.signal.companyName)} price={priceText(nextIdea.signal, data.mode)} /> : null} /></> },
+    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal uncounted={uncounted} goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[leftOutNote(book.note, uncounted), book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} next={nextIdea ? <GoalNextIdea idea={nextIdea} company={companyLine(data, nextIdea.signal.symbol, nextIdea.signal.companyName)} price={priceText(nextIdea.signal, data.mode)} twoTaps={GOAL_CARD_TRADES_KEPT} /> : null} /></> },
     { id: 'scores', node: <SimpleScores data={data} /> },
     { id: 'paper-bot', node: <SimplePractice account={paperAccount} /> },
     { id: 'ai-offer', node: <SimpleAsk /> },
