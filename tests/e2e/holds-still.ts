@@ -52,8 +52,9 @@ declare global {
   interface Window { holdsStill: { first: Seen; moved: string[]; now: () => Seen } }
 }
 
+type Watched = 'screen' | 'beside the row' | 'above the row';
 /** Runs in the page before anything else: notes where each thing that can be pressed first was, and every move after. */
-function watch(part: 'screen' | 'beside the row' | 'above the row') {
+function watch(part: Watched) {
   const now = () => {
     const seen: Seen = {};
     const times: Record<string, number> = {};
@@ -113,7 +114,8 @@ export async function openHome(browser: Browser, reader: Reader, width: number, 
       Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
     } else for (const [name, value] of Object.entries(kept)) window.localStorage.setItem(name, value);
   }, reader.kept);
-  await page.addInitScript(watch, build === 'solo' ? 'above the row' : laptop ? 'beside the row' : 'screen');
+  const watched: Watched = build === 'solo' ? 'above the row' : laptop ? 'beside the row' : 'screen';
+  await page.addInitScript(watch, watched);
 
   let start = () => {};
   const started = new Promise<void>((resolve) => { start = resolve; });
