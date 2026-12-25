@@ -25,6 +25,8 @@ import { derivePrimeSetups } from '@/lib/prime-setups';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
 import { NEAR_LOW_PCT, RSI_BAND, VOLUME_CONFIRMS, rsiBandWord } from '@/lib/reading-words';
 import { formatCurrency, formatNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
+import { riskLine } from '@/lib/ai/small-company-risk';
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { THEME_COMPANIES, getTheme, getNodesForTheme, quarterEnded, fundStatusWords, type FundFilingsStatus, type StoredFundMove } from '@/lib/world-radar';
 import { buildEmergenceShortlist, LIFECYCLE_LABEL, REAL_BACKING_ONLY } from '@/lib/small-cap-lifecycle';
 import { companyChainPosition } from '@/lib/value-chain';
@@ -98,6 +100,9 @@ export function buildEmergenceGrounding(momentumBySymbol: Record<string, number>
         `backed by ${backers.length ? backers.join(' + ') : noFunds ? 'none disclosed (fund backing unknown)' : 'none disclosed'}${c.backing.heldBy?.length ? `; still held by ${c.backing.heldBy.slice(0, 3).map((h) => `${h.fund} (${quarterEnded(h.periodEnd)})`).join(', ')}, which is not a new buy` : ''}${materials ? `; upstream raw materials: ${materials}` : ''}.`,
     );
   }
+  // The notes' own month, and what could go wrong with each: an answer that names one says its risk (small-company-risk.ts).
+  lines.push(`These stages and backers are from Lyra's notes of ${RESEARCH_AS_OF}, not from today.`);
+  for (const c of shortlist) if (c.risks.length) lines.push(riskLine({ symbol: c.symbol, name: c.name, source: `Lyra's notes of ${RESEARCH_AS_OF}`, risk: `${c.risks.slice(0, 2).join('; ')}.` }));
   return lines.join('\n');
 }
 

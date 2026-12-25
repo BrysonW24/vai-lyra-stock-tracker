@@ -32,6 +32,8 @@ import { buildScoreHistory, type ScoreDay } from '@/lib/live-signals';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import { researchFor, researchText } from '@/lib/ai/company-research';
 import { addStoredResearch, NO_ACCOUNTS } from '@/lib/ai/company-research-live';
+import { lookupPlan } from '@/lib/ai/small-company-lookups';
+import { readLookups } from '@/lib/ai/small-company-lookups-live';
 import { askedNames } from '@/lib/ai/asked-names';
 import {
   buildGrounding,
@@ -604,8 +606,12 @@ export async function POST(request: NextRequest) {
     // Prefer a typed name even when a different ticker is open. The previous question is useful for a follow-up.
     const current = askedNames(data.signals, questions.at(-1) ?? '', null);
     const entries = researchFor(data, current.length ? current : asked);
-    const [ipoRead, calendarRead, economyRead, evidence] = await Promise.all([
-      readIposForAi(), readCalendarForAi(), readEconomyForAi(screen),
+    // A question about small companies, contracts, raisings, past results or a goal gets what Lyra's own stores hold for it.
+    const plan = lookupPlan(questions, screen);
+    const calendar = readCalendarForAi();
+    const [ipoRead, calendarRead, economyRead, lookups, evidence] = await Promise.all([
+      readIposForAi(), calendar, readEconomyForAi(screen),
+      plan ? calendar.then((read) => readLookups(plan, { data, goalSaved: Boolean(card?.goal), events: read.unavailable || read.source !== 'live' ? null : read.events, solo: soloMode, now: new Date() })).catch(() => null) : null,
       // Solo too: its company page reads SEC with no database, so Ask is given the same. (Sample rows get no entry.)
       addStoredResearch(entries, new Date(), questions.at(-1)).catch(() => entries),
     ]);
@@ -619,6 +625,7 @@ export async function POST(request: NextRequest) {
         limits: constraintsBlock,
         dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead, calendarRead, economyRead, deviceNames: deviceBookNames(soloContext), asked }),
         research: researchText(research),
+        ...(lookups?.text ? { lookups: lookups.text } : {}),
         card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,
@@ -714,6 +721,7 @@ export async function POST(request: NextRequest) {
         research: research.map((entry) => entry.symbol),
         researchFailed: research.filter((entry) => entry.lines.some((line) => line.detail === NO_ACCOUNTS.failed || line.detail === NO_ACCOUNTS.pending)).map((entry) => entry.symbol),
         ...historyGiven(history),
+        ...(lookups ? { lookups: { read: lookups.read, failed: lookups.failed } } : {}),
         recalled: recalled.length > 0,
         limits: Boolean(constraintsBlock),
         market: market.source === 'live',

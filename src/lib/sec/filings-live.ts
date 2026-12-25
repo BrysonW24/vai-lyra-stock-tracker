@@ -145,6 +145,30 @@ export async function keptFilingIndex(symbol: string): Promise<CompanyFilingInde
   return (await cacheGet<CompanyFilingIndex>(INDEX_KEY(ticker))) ?? null;
 }
 
+export interface KeptFilings {
+  /** Every filing of the last 30 days, newest first. */
+  rows: Omit<LiveFiling, 'name'>[];
+  /** Scanned companies whose list has been read, of how many. */
+  read: number;
+  of: number;
+  /** When the company read longest ago was read. */
+  readAt: string;
+}
+
+/** What is kept for the scanned names, asking SEC nothing. Null when nothing has been read: that is not "no filings". */
+export async function keptRecentFilings(nowMs: number = Date.now()): Promise<KeptFilings | null> {
+  const kept = await cacheGet<Record<string, CompanyFilings>>(CACHE_KEY);
+  const companies = SCANNED_NAMES.flatMap(([symbol]) => (kept?.[symbol] && !kept[symbol].unclear ? [kept[symbol]] : []));
+  if (!companies.length) return null;
+  const start = windowStart(nowMs);
+  return {
+    rows: companies.flatMap((company) => company.filings).filter((filing) => filing.filed > start).sort((a, b) => b.filed.localeCompare(a.filed) || a.symbol.localeCompare(b.symbol)),
+    read: companies.length,
+    of: SCANNED_NAMES.length,
+    readAt: companies.map((company) => company.readAt).sort()[0]!,
+  };
+}
+
 export interface FilingsReadOptions {
   budgetMs?: number;
   nowMs?: number;

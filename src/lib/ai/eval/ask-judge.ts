@@ -33,7 +33,7 @@ export function askJudgeInput(c: AskCase, answer: string): JudgeInput {
   const input = askInput(c);
   return {
     question: c.question,
-    facts: [input.dashboard, input.research, input.docs].filter(Boolean).join('\n'),
+    facts: [input.dashboard, input.research, input.lookups, input.docs].filter(Boolean).join('\n'),
     answer,
     keyFacts: (c.facts ?? []).map((fact) => fact.label),
     mustNotInvent: c.mustNotInvent ?? [],
