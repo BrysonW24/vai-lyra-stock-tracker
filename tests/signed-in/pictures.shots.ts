@@ -42,7 +42,7 @@ const folderFor = (page: Page) => (safari(page) ? 'signed-in-pictures/safari' : 
 const dialog = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name });
 
 /** A screen is an address and, for a sheet or a card state, the steps that reach it. `only` names the account states it exists in. */
-type Screen = { name: string; path: string; only?: string[]; /** Dark at every width, for a picture taken to judge colours in a small space. */ darkToo?: boolean; open?: (page: Page) => Promise<void> };
+type Screen = { name: string; path: string; only?: string[]; /** Dark at every width, for a picture taken to judge colours in a small space. */ darkToo?: boolean; /** Dark at 320 as well, the narrowest phone, where a faint colour or a lost edge shows first. */ darkAt320?: boolean; open?: (page: Page) => Promise<void> };
 const SCREENS: Screen[] = [
   { name: 'account-notifications', path: '/account/notifications' },
   {
@@ -70,13 +70,13 @@ const SCREENS: Screen[] = [
     },
   },
   { name: 'watchlist', path: '/watchlist' },
-  { name: 'home', path: '/' },
+  { name: 'home', path: '/', darkAt320: true },
   // Home's card with made-up names, a contract and insider purchases: on Home itself they depend on the day.
   { name: 'ones-to-watch', path: '/visual-library/ones-to-watch', only: ['alerts-on'] },
-  { name: 'portfolio', path: '/portfolio' },
+  { name: 'portfolio', path: '/portfolio', darkAt320: true },
   { name: 'updates', path: '/updates' },
   // Only its bell differs between the two account states, so it is pictured once.
-  { name: 'stock-page', path: '/tickers/NVDA', only: ['alerts-on'] },
+  { name: 'stock-page', path: '/tickers/NVDA', only: ['alerts-on'], darkAt320: true },
   {
     // One reader has kept four pretend trades, the other none.
     name: 'track-record-pretend-trades', path: '/track-record',
@@ -261,7 +261,7 @@ test('a blank page is not passed as a picture of a screen', async ({ page }) => 
 
 function picture(folder: string, user: SampleUser, screen: Screen, before?: (page: Page) => Promise<void>) {
   for (const width of WIDTHS) {
-    for (const theme of screen.darkToo ? (['light', 'dark'] as const) : themesAt(width)) {
+    for (const theme of screen.darkToo || (screen.darkAt320 && width === 320) ? (['light', 'dark'] as const) : themesAt(width)) {
       test(`${folder}: ${screen.name} at ${width} in ${theme}`, async ({ page }) => {
         const height = width < 700 ? 812 : 900;
         await page.setViewportSize({ width, height });
