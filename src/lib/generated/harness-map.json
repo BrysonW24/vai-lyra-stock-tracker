@@ -480,7 +480,9 @@
         "src/lib/reading-words.ts",
         "src/lib/solo-prices-reading.ts",
         "src/lib/bar-basis.ts",
-        "src/lib/portfolio-lines.ts"
+        "src/lib/portfolio-lines.ts",
+        "src/lib/steps.ts",
+        "src/lib/day-steps.ts"
       ],
       "chains": [
         "data-integrity"
@@ -601,7 +603,8 @@
     {
       "section": "True return (what a sale sold and its tax dates, and the return with sold shares, dividends and currency counted)",
       "paths": [
-        "src/lib/true-return/"
+        "src/lib/true-return/",
+        "src/lib/saved-sales-client.ts"
       ],
       "chains": [
         "data-integrity"
@@ -623,14 +626,17 @@
       ]
     },
     {
-      "section": "Indicator layer (200 market charts and 60 funds as daily facts: the chart registry, the pure functions, the weekday job that compiles, stores and prunes them, and the daily read written from the summary by open models and held to it by a code guard - trend per frame, against the 50 and 200 day, from the high, new extremes, momentum turning, 20 session change, divergence, events and the strict track-record rule, plus how the charts connect and what tended to follow; no prose, no weights, no market score)",
+      "section": "Indicator layer (200 market charts and 60 funds as daily facts: the chart registry, the pure functions, the weekday job that compiles, stores and prunes them, and the daily read written from the summary by open models and held to it by a code guard - trend per frame, against the 50 and 200 day, from the high, new extremes, momentum turning, 20 session change, divergence, events and the strict track-record rule, plus how the charts connect and what tended to follow; no prose, no weights, no market score - and The world today at /world, which reads them through one function, counts by direction and says when a read failed)",
       "paths": [
         "workers/indicators/",
         "lyra-harness/indicators.json",
         "lyra-harness/connections.json",
         ".github/workflows/indicators.yml",
         "supabase/migrations/120_indicator_layer.sql",
-        "supabase/migrations/141_indicator_connections.sql"
+        "supabase/migrations/141_indicator_connections.sql",
+        "src/lib/world-today",
+        "src/components/world-today",
+        "src/app/world"
       ],
       "chains": [
         "data-integrity",
@@ -780,6 +786,8 @@
         "src/lib/goal-road-read.ts",
         "src/lib/goal-setup.ts",
         "src/app/goal/",
+        "src/lib/below-peak.ts",
+        "src/lib/fall-limit.ts",
         "src/lib/portfolio-actions.ts",
         "src/lib/orientation.ts",
         "src/app/findings/",

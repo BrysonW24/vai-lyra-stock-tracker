@@ -56,10 +56,6 @@ describe('readCompanyFacts', () => {
     expect(facts.runs).toEqual({
       name: 'Lisa Su', filed: '2026-12-10', sourceUrl: FORM4, readAt: daysAgo(2), since: '2014-10-08', wikidataUrl: 'https://www.wikidata.org/wiki/Q2',
       wikipediaUrl: 'https://en.wikipedia.org/wiki/Lisa_Su', linkedinUrl: 'https://www.linkedin.com/in/lisasu/',
-      photo: {
-        file: 'Lisa Su & co.jpg', licence: 'CC BY-SA 3.0 de', licenceUrl: 'https://creativecommons.org/licenses/by-sa/3.0/de/', credit: 'Jo Bloggs',
-        pageUrl: 'https://commons.wikimedia.org/wiki/File:Lisa_Su_%26_co.jpg',
-      },
     });
     expect(facts.sits).toEqual({ town: 'Pittsburgh', state: 'PA', country: 'United States', sourceUrl: REPORT, readAt: daysAgo(2) });
     expect(facts.insiders?.months).toEqual([
@@ -72,6 +68,19 @@ describe('readCompanyFacts', () => {
       role: 'officer', side: 'sold', filed: '2026-12-10', usd: 5000, shares: 100, onPlan: true,
       sourceUrl: 'https://www.sec.gov/Archives/edgar/data/7/000000000726000050/0000000007-26-000050-index.htm',
     }]);
+  });
+
+  it('keeps a trade whose price is only in a footnote, counted and with no dollars', async () => {
+    const { insiders } = await read([fact('insiders', {
+      ...STRIP,
+      months: { '2026-12': { o: [0, 0, 0, 0, 1], d: [200, 0, 0, 1, 0] } },
+      latest: [['o', 's', '2026-12-10', 0, 0, '0000000007-26-000050', 0, 5000], ['d', 'b', '2026-12-08', 200, 10, '0000000007-26-000049', 0, 30], ['l', 's', '2026-12-01', 0, 0, '', 0]],
+    })]);
+    expect(insiders?.months).toMatchObject([{ month: '2026-12', bought: 200, sold: 0, boughtNoPrice: 1, soldNoPrice: 1 }]);
+    expect(insiders?.latest).toMatchObject([
+      { role: 'officer', side: 'sold', usd: 0, shares: 0, sharesNoPrice: 5000 },
+      { role: 'director', side: 'bought', usd: 200, shares: 10, sharesNoPrice: 30 },
+    ]);
   });
 
   it('leaves out what was looked for and not certain, and tells it apart from a year with no trades', async () => {
@@ -89,6 +98,13 @@ describe('readCompanyFacts', () => {
     expect(await read([row])).toEqual({});
   });
 
+  it('gives a sentence from Wikipedia with its article and no filing day, and drops it once it is old', async () => {
+    const article = 'https://en.wikipedia.org/wiki/Halcyon_Grid';
+    const row = (days: number) => fact('does', { text: 'Builds batteries for the power grid.' }, { source_url: article, read_at: daysAgo(days) });
+    expect((await read([row(2)])).does).toEqual({ text: 'Builds batteries for the power grid.', sourceUrl: article, readAt: daysAgo(2) });
+    expect(await read([row(FACT_DAYS + 1)])).toEqual({});
+  });
+
   it('never passes on a link that is not on its source\'s own site', async () => {
     const facts = await read([
       fact('does', { text: 'Makes robots.' }, { source_url: 'https://www.sec.gov.example/report' }),
@@ -96,7 +112,7 @@ describe('readCompanyFacts', () => {
     ]);
     expect(facts.does).toBeUndefined();
     expect(facts.runs).toMatchObject({ name: 'Lisa Su' });
-    expect([facts.runs?.wikipediaUrl, facts.runs?.linkedinUrl, facts.runs?.photo]).toEqual([undefined, undefined, undefined]);
+    expect([facts.runs?.wikipediaUrl, facts.runs?.linkedinUrl]).toEqual([undefined, undefined]);
   });
 
   it('tells a read that failed from a company nothing is known about', async () => {

@@ -122,13 +122,19 @@ export function insiderReason(row: Row, wanted: ReadonlySet<string>): SourcedRea
 /** What `plainDescription` writes when a record says nothing about what was bought. */
 const NO_PURPOSE = plainDescription('', undefined);
 
+/**
+ * How many records open, before they say what was bought: "The purpose of this blanket purchase agreement (BPA)
+ * order/call is to support...". Taken off first, since only the start of a long record is kept.
+ */
+const LEAD_IN = /^(?:the\s+)?purpose of (?:this|the)\s[^.;:]{1,120}?\sis\s+(?:to|for)\s+(?=\S)/i;
+
 /** The record's own words. Absent when it has none, including the sentence `normaliseAward` writes in their place. */
 function awardPurpose(row: Row, agency: string): string | undefined {
   const summary = typeof row.summary === 'string' ? row.summary.trim() : '';
   const recipient = typeof row.recipient === 'string' ? row.recipient.trim() : '';
   if (summary === `${agency} contract award to ${recipient}.`) return undefined;
-  const text = plainDescription(summary, undefined);
-  return text === NO_PURPOSE ? undefined : text;
+  const text = plainDescription(summary.replace(LEAD_IN, ''), undefined);
+  return text === NO_PURPOSE ? undefined : text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** One contract can be stored by both award readers, under two ids and one record link. */

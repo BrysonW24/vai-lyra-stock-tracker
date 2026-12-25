@@ -1,5 +1,5 @@
 /**
- * The figures under Portfolio's first card (portfolio-v3.html): what it is worth now, the day's move and a year of
+ * The figures under Portfolio's first card (portfolio-v3.html): what it is worth, the day's move and a year of
  * dividends, as the words and money each tile prints. Pure, so each can be checked by hand.
  *
  * A figure for part of the holdings says how many it covers and names the rest. One that is not known is left out
@@ -8,8 +8,9 @@
 import type { StatTile } from '@/components/ScreenKitCards';
 import { formatWholeCurrency } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
+import { barPriceAsOf, quoteWhen, type PriceStamp } from '@/lib/price-as-of';
 import { signedPct } from '@/lib/portfolio-first-card';
-import { dayPushes } from '@/lib/portfolio-lines';
+import { dayPushes, type DayPush } from '@/lib/portfolio-lines';
 import { uniqueNames } from '@/lib/portfolio-totals';
 import type { HoldingActions } from '@/lib/market/corporate-actions';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
@@ -103,22 +104,30 @@ export interface DayFigure extends PartFigure {
   when: string;
 }
 
+/** The day's figure and each counted holding's part of it, largest gain first. */
+export interface DayParts {
+  figure: DayFigure;
+  pushes: DayPush[];
+}
+
 /** The same sum as the bars of what moved, in the currency the total is printed in. With no move read, every name is left out. */
-export function dayFigure(
+export const dayFigure = (...read: Parameters<typeof dayParts>): DayFigure => dayParts(...read).figure;
+
+export function dayParts(
   holdings: PortfolioHolding[],
   moveOf: (holding: PortfolioHolding) => number | null,
   currency: string,
   audPerUsd: number | null,
   whenOf: (counted: PortfolioHolding[]) => string,
-): DayFigure {
+): DayParts {
   const names = uniqueNames(holdings);
   // A name with one lot that cannot be read is out whole: half a holding's move is nobody's figure.
   const unread = names.filter((name) => holdings.some((holding) => holding.symbol === name && moveOf(holding) === null));
   const counted = holdings.filter((holding) => !unread.includes(holding.symbol));
   const pushes = dayPushes(counted, moveOf, audPerUsd, currency);
-  if (!pushes) return { currency, money: 0, pct: null, read: 0, of: names.length, leftOut: names, when: '' };
+  if (!pushes) return { figure: { currency, money: 0, pct: null, read: 0, of: names.length, leftOut: names, when: '' }, pushes: [] };
   const leftOut = [...unread, ...pushes.leftOut];
-  return {
+  const figure: DayFigure = {
     currency,
     money: pushes.totalMoney,
     pct: leftOut.length === 0 ? pushes.totalPct : null,
@@ -127,11 +136,29 @@ export function dayFigure(
     leftOut,
     when: whenOf(counted.filter((holding) => !leftOut.includes(holding.symbol))),
   };
+  return { figure, pushes: pushes.pushes };
+}
+
+/**
+ * When the prices behind a total are from: 'now' only while every one of them is a fresh price from a session still
+ * open, else the day they share ("At the Thu 24 Dec close"). Prices from different sessions are said to be, and with
+ * no price that has a date nothing is claimed.
+ */
+export function worthWhen(prices: readonly PriceStamp[], now: Date = new Date()): string | undefined {
+  if (prices.length === 0) return undefined;
+  const live = (price: PriceStamp) =>
+    quoteWhen({ symbol: price.symbol, asOf: price.stamp, sessionDate: price.sessionDate ?? (price.priceFinal === false ? null : price.priceDay) }, now).live;
+  if (prices.every(live)) return 'now';
+  const read = prices.map((price) => barPriceAsOf(price.sessionDate ? { ...price, priceDay: price.sessionDate, priceFinal: true } : price, now)?.label);
+  if (read.every((label) => label === undefined)) return undefined;
+  const [label] = read;
+  if (!label || read.some((other) => other !== label)) return 'Each at its latest price';
+  return label.startsWith('close, ') ? `At the ${label.slice('close, '.length)} close` : `At ${label}`;
 }
 
 export interface BookFigures {
   /** One for each currency held; one in all when the day's rate puts them together. Empty when nothing is priced. */
-  worth: Array<{ currency: string; value: number }>;
+  worth: Array<{ currency: string; value: number; /** As `worthWhen` gives it. */ when?: string }>;
   /** No total because every share count is unclear after a split, though a price was read. */
   countUnclear?: boolean;
   /** One for each entry of `worth`, a currency with no move read included, so its holdings are named. */
@@ -149,7 +176,11 @@ const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1
 export function figureTiles({ worth, countUnclear, days, dividends }: BookFigures): { tiles: StatTile[]; notes: string[] } {
   // Two currencies with no rate between them are never added: each figure names its own.
   const label = (words: string, currency: string) => (worth.length > 1 ? `${words}, ${currency}` : words);
-  const tiles: StatTile[] = worth.map(({ currency, value }) => ({ label: label('Worth now', currency), figure: formatWholeCurrency(value, currency) }));
+  const tiles: StatTile[] = worth.map(({ currency, value, when }) => ({
+    label: label(when === 'now' ? 'Worth now' : 'Worth', currency),
+    figure: formatWholeCurrency(value, currency),
+    ...(when && when !== 'now' ? { second: when } : {}),
+  }));
   const notes: string[] = [];
   if (worth.length === 0) notes.push(countUnclear ? 'No total until the share count is clear.' : 'No total until a price is read.');
 

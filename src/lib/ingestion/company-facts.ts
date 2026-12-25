@@ -31,9 +31,10 @@ export type InsiderRole = (typeof ROLES)[keyof typeof ROLES];
 export interface CompanyFacts {
   does?: {
     text: string;
-    /** The day the report's year ended, when SEC gives it: "From its annual report for the year to 31 Dec 2025". */
+    /** The day the report's year ended, when SEC gives it: "Written from its annual report for the year to 31 Dec 2025". */
     yearEnded?: string;
-    filed: string;
+    /** The day the annual report was filed. Absent when the sentence is Wikipedia's own, for a company that files none in the US. */
+    filed?: string;
     sourceUrl: string;
     readAt: string;
   };
@@ -50,8 +51,6 @@ export interface CompanyFacts {
     wikipediaUrl?: string;
     /** A link only. Lyra never reads LinkedIn. */
     linkedinUrl?: string;
-    /** A free licence and its credit. Show the credit wherever the photo shows. */
-    photo?: { file: string; licence: string; licenceUrl?: string; credit?: string; pageUrl: string };
     readAt: string;
   };
   sits?: { town: string; state?: string; country: string; sourceUrl: string; readAt: string };
@@ -72,10 +71,12 @@ export interface CompanyFacts {
     /** First and last month covered, "2026-01" and "2026-12". */
     from: string;
     to: string;
-    /** Only months with a trade, oldest first. A month is when the trade was filed. */
-    months: { month: string; bought: number; sold: number; soldOnPlan: number; byRole: { role: InsiderRole; bought: number; sold: number; soldOnPlan: number }[] }[];
-    /** The newest purchase and sale for each role, newest first. `onPlan`: a sale arranged in advance. */
-    latest: { role: InsiderRole; side: 'bought' | 'sold'; filed: string; usd: number; shares: number; onPlan: boolean; sourceUrl: string }[];
+    /** Only months with a trade, oldest first. A month is when the trade was filed. `boughtNoPrice` and `soldNoPrice` count
+     *  the filings whose price is only in a footnote: their dollars are in no total here. Absent when there are none. */
+    months: { month: string; bought: number; sold: number; soldOnPlan: number; boughtNoPrice?: number; soldNoPrice?: number; byRole: { role: InsiderRole; bought: number; sold: number; soldOnPlan: number }[] }[];
+    /** The newest purchase and sale for each role, newest first. `onPlan`: a sale arranged in advance.
+     *  `sharesNoPrice`: shares whose price is only in a footnote, in neither `usd` nor `shares`, which are 0 when it is all of them. */
+    latest: { role: InsiderRole; side: 'bought' | 'sold'; filed: string; usd: number; shares: number; sharesNoPrice?: number; onPlan: boolean; sourceUrl: string }[];
     sourceUrl: string;
     readAt: string;
   };
@@ -122,13 +123,6 @@ function linkOn(value: unknown, site: string): string | undefined {
   }
 }
 
-/** The licence's own page, from its name as Commons writes it: "CC BY-SA 3.0 de" is /licenses/by-sa/3.0/de/. */
-function licencePage(licence: string): string | undefined {
-  const cc = /^CC (BY(?:-SA)?) (\d\.\d)(?: ([a-z]{2}))?$/i.exec(licence);
-  if (cc) return `https://creativecommons.org/licenses/${cc[1].toLowerCase()}/${cc[2]}/${cc[3] ? `${cc[3].toLowerCase()}/` : ''}`;
-  return /^CC0\b/i.test(licence) ? 'https://creativecommons.org/publicdomain/zero/1.0/' : undefined;
-}
-
 /** The rows, or null when they could not be read. A table not created yet holds nothing, which is an answer. */
 async function rows(query: Query): Promise<Row[] | null> {
   try {
@@ -143,8 +137,11 @@ async function rows(query: Query): Promise<Row[] | null> {
 function whatItDoes(row: Row | undefined, now: Date): CompanyFacts['does'] {
   const value = object(row?.value);
   const sentence = text(value?.text);
-  const sourceUrl = linkOn(row?.source_url, 'www.sec.gov');
-  if (!row || !sentence || !sourceUrl || !isDay(row.as_of) || !within(row.as_of, REPORT_DAYS, now)) return undefined;
+  if (!row || !sentence) return undefined;
+  const article = linkOn(row.source_url, 'en.wikipedia.org');
+  if (article) return within(row.read_at, FACT_DAYS, now) ? { text: sentence, sourceUrl: article, readAt: String(row.read_at) } : undefined;
+  const sourceUrl = linkOn(row.source_url, 'www.sec.gov');
+  if (!sourceUrl || !isDay(row.as_of) || !within(row.as_of, REPORT_DAYS, now)) return undefined;
   return { text: sentence, ...(isDay(value?.period) ? { yearEnded: value.period } : {}), filed: row.as_of, sourceUrl, readAt: String(row.read_at) };
 }
 
@@ -158,18 +155,12 @@ function whoRunsIt(row: Row | undefined, now: Date): CompanyFacts['runs'] {
   const since = start && /^\d{4}(-\d{2}(-\d{2})?)?$/.test(start) ? start : undefined;
   const article = text(value.wikipedia);
   const handle = text(value.linkedin);
-  const photo = object(value.photo);
-  const file = text(photo?.file);
-  const licence = text(photo?.licence);
-  const licenceUrl = licence ? licencePage(licence) : undefined;
-  const credit = text(photo?.credit);
   return {
     name, filed: row.as_of, sourceUrl, wikidataUrl: `https://www.wikidata.org/wiki/${person}`, readAt: String(row.read_at),
     ...(value.co === true ? { coChief: true as const } : {}),
     ...(since ? { since } : {}),
     ...(article && !/[/?#\s]/.test(article) ? { wikipediaUrl: `https://en.wikipedia.org/wiki/${article}` } : {}),
     ...(handle && /^[\w%-]{3,100}$/.test(handle) ? { linkedinUrl: `https://www.linkedin.com/in/${handle}/` } : {}),
-    ...(file && licence ? { photo: { file, licence, pageUrl: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file.replaceAll(' ', '_'))}`, ...(licenceUrl ? { licenceUrl } : {}), ...(credit ? { credit } : {}) } } : {}),
   };
 }
 
@@ -195,17 +186,22 @@ function insiderStrip(row: Row | undefined, cik: unknown, now: Date): CompanyFac
         return role && Array.isArray(sums) ? [{ role, bought: amount(sums[0]), sold: amount(sums[1]), soldOnPlan: amount(sums[2]) }] : [];
       });
       const total = (key: 'bought' | 'sold' | 'soldOnPlan') => byRole.reduce((sum, part) => sum + part[key], 0);
-      return { month, bought: total('bought'), sold: total('sold'), soldOnPlan: total('soldOnPlan'), byRole };
+      const noPrice = (at: 3 | 4) => Object.entries(object(roles) ?? {}).reduce((sum, [letter, sums]) => sum + (roleOf(letter) && Array.isArray(sums) ? amount(sums[at]) : 0), 0);
+      const [boughtNoPrice, soldNoPrice] = [noPrice(3), noPrice(4)];
+      return {
+        month, bought: total('bought'), sold: total('sold'), soldOnPlan: total('soldOnPlan'),
+        ...(boughtNoPrice ? { boughtNoPrice } : {}), ...(soldNoPrice ? { soldNoPrice } : {}), byRole,
+      };
     });
-  // [role, 'b' or 's', day filed, dollars, shares, accession, 1 when sold on a plan]
+  // [role, 'b' or 's', day filed, dollars, shares, accession, 1 when sold on a plan, shares priced only in a footnote]
   const latest = (Array.isArray(value.latest) ? value.latest : []).flatMap((trade: unknown) => {
-    const [letter, way, filed, usd, shares, number, plan] = Array.isArray(trade) ? (trade as unknown[]) : [];
+    const [letter, way, filed, usd, shares, number, plan, noted] = Array.isArray(trade) ? (trade as unknown[]) : [];
     const [role, accession] = [roleOf(letter), text(number)];
-    if (!role || (way !== 'b' && way !== 's') || !isDay(filed) || !amount(usd)) return [];
+    if (!role || (way !== 'b' && way !== 's') || !isDay(filed) || (!amount(usd) && !amount(noted))) return [];
     const link = accession && /^\d{10}-\d{2}-\d{6}$/.test(accession) && Number.isInteger(cik)
       ? `https://www.sec.gov/Archives/edgar/data/${cik}/${accession.replaceAll('-', '')}/${accession}-index.htm` : sourceUrl;
     const side: 'bought' | 'sold' = way === 'b' ? 'bought' : 'sold';
-    return [{ role, side, filed, usd: amount(usd), shares: amount(shares), onPlan: plan === 1, sourceUrl: link }];
+    return [{ role, side, filed, usd: amount(usd), shares: amount(shares), ...(amount(noted) ? { sharesNoPrice: amount(noted) } : {}), onPlan: plan === 1, sourceUrl: link }];
   });
   return { from, to, months, latest, sourceUrl, readAt: String(row.read_at) };
 }

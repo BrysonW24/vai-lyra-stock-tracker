@@ -13,6 +13,7 @@ import { dayLabel, localDayIso } from '@/lib/local-day';
 import { moneyNamed } from '@/lib/money-named';
 import { currencyOf, isPriced } from '@/lib/portfolio-totals';
 import type { OneNameLimit } from '@/lib/size-limit';
+import { takeHandOver } from '@/lib/hand-over';
 import { askedTradeCheck, checkTrade, plannedReason, savePlannedReason, type TradeCheck } from '@/lib/trade-check';
 import { REASON_MAX } from '@/lib/trade-journal';
 import { dayWords } from '@/lib/track-record';
@@ -54,27 +55,29 @@ export function TradeCheckRow({ holdings, base, limit }: { holdings: PortfolioHo
   const [count, each] = [typed(shares), typed(price)];
   const ready = ticker !== '' && count !== null && each !== null;
 
-  // An address made by tradeCheckHref opens this row on one name, with the price Lyra last read for it.
+  // An address made by tradeCheckHref opens this row, on the name the link handed over, with the price Lyra last read for
+  // it. Opened in a new tab, no name comes with it: the row opens empty.
   const body = useRef<HTMLDivElement>(null);
   const held = useRef(holdings);
   held.current = holdings;
   useEffect(() => {
     const open = () => {
-      const asked = askedTradeCheck(window.location.hash);
+      const side = askedTradeCheck(window.location.hash);
       const row = body.current?.closest('details');
-      if (!asked || !row) return;
-      const holding = held.current.find((one) => one.symbol.toUpperCase() === asked.symbol);
-      setSide(asked.side);
-      setSymbol(asked.symbol);
+      if (!side || !row) return;
+      const name = takeHandOver('trade-check') ?? '';
+      const holding = held.current.find((one) => one.symbol.toUpperCase() === name);
+      setSide(side);
+      setSymbol(name);
       setShares('');
       setPrice(holding && isPriced(holding) && !holding.splitCheck ? String(Number(holding.currentPrice.toFixed(4))) : '');
-      setReason(plannedReason(asked.symbol));
+      setReason(name ? plannedReason(name) : '');
       setKept(null);
       row.open = true;
       // Used once: a refresh opens the page as usual. null, not the entry's own state, as the add form does it.
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
       row.scrollIntoView?.({ block: 'start' });
-      row.querySelector<HTMLInputElement>('input[name="check-shares"]')?.focus({ preventScroll: true });
+      row.querySelector<HTMLInputElement>(name ? 'input[name="check-shares"]' : 'input')?.focus({ preventScroll: true });
     };
     open();
     window.addEventListener('hashchange', open);

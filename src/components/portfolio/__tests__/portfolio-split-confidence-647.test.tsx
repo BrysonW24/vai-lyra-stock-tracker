@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { takeHandOver } from '@/lib/hand-over';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
 import { formatCurrency, formatWholeCurrency } from '@/lib/format';
 import { saveLocalHoldings } from '@/lib/local-portfolio';
@@ -135,7 +136,11 @@ it("keeps today's change for the rest of the book, and says a purchase date sett
   const note = await screen.findByTestId('split-unclear');
   expect(note.textContent).toContain('Share count unclear after a split for NVDA. Left out of value, cost and gain.');
   expect(note.textContent).toContain('Add the date you bought NVDA so Lyra can check the split.');
-  expect(within(note).getByRole('link', { name: 'Add purchase date for NVDA' }).getAttribute('href')).toBe('/holdings?date=NVDA');
+  const way = within(note).getByRole('link', { name: 'Add purchase date for NVDA' });
+  expect(way.getAttribute('href')).toBe('/holdings');
+  document.addEventListener('click', (event) => event.preventDefault(), { capture: true, once: true });
+  fireEvent.click(way);
+  expect(takeHandOver('purchase-date')).toBe('NVDA');
   const headline = screen.getByRole('region', { name: 'Portfolio total' });
   // MSFT alone: 3 at $150 is $450, up 2% on the day, so $8.82 of it is today's.
   await waitFor(() => expect(headline.textContent).toContain("The day's move leaves out NVDA."));
