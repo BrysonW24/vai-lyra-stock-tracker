@@ -1,0 +1,51 @@
+# Never to be merged. The signed-in measurements for the Next.js upgrade, on the same app before and after.
+name: Next.js proof (not a check)
+on:
+  pull_request:
+    branches: [claude/next-16]
+    paths: ['tests/proof/**', 'playwright.proof.config.ts', '.github/workflows/next-16-proof.yml']
+permissions:
+  contents: read
+concurrency:
+  group: next-16-final-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - side: before
+            ref: a09b39b06a459c4d7471609eaabcb1d4c7d340bc
+          - side: after
+            ref: f82d8da597c272a4b762ecea5066069a66584718
+          - side: asks-once
+            ref: 900a6ff53cf689ce348be5929b1396fa6631b165
+    name: ${{ matrix.side }}
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54399
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: sample-anon-key
+      SUPABASE_SERVICE_ROLE_KEY: sample-service-key
+      PROOF_FROM: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: ./.github/actions/setup-app
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Start the stand-in
+        run: |
+          git fetch --depth 1 origin "$PROOF_FROM"
+          mkdir -p ../proof-files && git archive FETCH_HEAD tests/proof playwright.proof.config.ts | tar -x -C ../proof-files
+          mkdir -p tests/proof && cp ../proof-files/tests/proof/stand-in.mjs tests/proof/
+          node tests/proof/stand-in.mjs > stand-in.log 2>&1 &
+          for attempt in $(seq 1 30); do curl -sf http://127.0.0.1:54399/ > /dev/null && exit 0; sleep 1; done
+          cat stand-in.log; exit 1
+      - run: npm run build
+      - name: Measure
+        run: |
+          cp ../proof-files/tests/proof/*.ts tests/proof/ && cp ../proof-files/playwright.proof.config.ts .
+          npx playwright test -c playwright.proof.config.ts calls --workers=1 || true
