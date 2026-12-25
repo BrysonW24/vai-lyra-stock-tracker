@@ -1,0 +1,16 @@
+/** Ask's three starters come from what it can read for the reader, and none is about the score (ask-next-steps-v3.html, C1 and C2). */
+import { describe, expect, it } from 'vitest';
+import { starterQuestions } from '@/components/chat/starters';
+
+const asks = (watches: boolean) => starterQuestions({ watches }).map((starter) => starter.q);
+
+describe('the starters', () => {
+  it('open on the watchlist for someone who watches a name, and never ask about one that is not there', () => {
+    expect(asks(true)).toEqual(['What changed on my watchlist?', 'What is on the calendar this week?', 'What moved the market today?']);
+    expect(asks(false)).toEqual(['What moved the market today?', 'What is on the calendar this week?', 'What is new on the radar today?']);
+  });
+
+  it('never ask what moved the portfolio, which Ask is not given, and never about the score', () => {
+    for (const watches of [true, false]) expect(asks(watches).join(' ')).not.toMatch(/portfolio|scor|strong/i);
+  });
+});
