@@ -135,6 +135,12 @@ describe('a day with nothing new', () => {
     expect(nothingNewReply(data([row({})]), ['NVDA'])?.text).toContain('What you already hold or watch is left out.');
   });
 
+  it('counts only names read on daily prices, and says how many were not', () => {
+    const hourly = quiet({ symbol: 'AAA', scoredOn: undefined });
+    expect(nothingNewReply(data([hourly]), null)).toBeNull();
+    expect(nothingNewReply(data([quiet(), hourly]), null)?.text).toBe('Nothing new worth a look today.\nLyra checked 1 name, on prices from Wed 23 Dec.\n1 more could not be checked.');
+  });
+
   it('is not said where it would be a guess', () => {
     expect(nothingNewReply(data([row({})]), null)).toBeNull();
     // A strong setup on the hourly scan's row: its reasons were not read.
