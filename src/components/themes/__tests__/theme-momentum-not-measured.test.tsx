@@ -32,8 +32,8 @@ function momentumOf(scores: Record<string, number>, scanFailed = false) {
 }
 
 describe('Momentum on a theme’s company', () => {
-  it('says Not measured for a name the scan does not cover', () => {
-    expect(momentumOf({})).toBe('Not measured');
+  it('says Not scanned yet for a name the scan does not cover', () => {
+    expect(momentumOf({})).toBe('Not scanned yet');
   });
 
   it('says Data unavailable when the scan could not be read', () => {
