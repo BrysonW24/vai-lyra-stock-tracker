@@ -462,7 +462,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   2026): one finished or running trade on an 8px track, red from the stop to the price paid, green on to the target, an
   ink line at the price now or the sale. It stands with only a stop or only a target. Before the buy, use `PlanLine`.
 - `ProgressTrack` (same file): how far along something is, blue on an 8px track with a 2px tick at each day that
-  matters. It has no words, so print "Day 2 of 60" beside it. A score takes `ScoreMeter`.
+  matters. It has no words, so print "Day 2 of 60" beside it, and one `TrackKey` ("Days 5, 20") under the last bar.
+  `tone="accent"` in a Practice card. A score takes `ScoreMeter`.
 - `OfferCard` draws home.html's offer in pixels (the 15px root makes rem sizes miss): 16px inside,
   12px between, a 16px title at 650 and a 14px line beside the icon at the top. `large` is
   telegram-connect.html's head (20px bold, icon centred, line 2px lower, X in ink-3). `preview` sits
