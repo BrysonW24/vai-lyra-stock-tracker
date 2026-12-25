@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ChartLine, Compass, GraduationCap, Network, Play, Smile, type LucideIcon } from 'lucide-react';
+import { CalendarDays, ChartLine, ClipboardList, Compass, GraduationCap, Network, Play, Smile, type LucideIcon } from 'lucide-react';
 import { Action, HeadlineFigure, ListCard, Notice, PlainRow, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { LocalTime } from '@/components/LocalTime';
 import { LessonsLine, useProgressUnread } from '@/components/education/LessonsLine';
@@ -68,7 +68,8 @@ export function TodayCard() {
         <div className={kitLabelClass}>Today · {lesson.minutes} minutes</div>
         <h2 className="mt-[4px] text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{lesson.title}</h2>
         <p className="mt-[2px] text-sub font-medium text-ink-2">
-          {today.track.title} · lesson {today.n} of {today.track.lessons.length}
+          {/* A track that carries on from another calls its first lesson 6, so this counts its place without the word. */}
+          {`${today.track.title} · ${today.track.startsAt ? '' : 'lesson '}${today.n} of ${today.track.lessons.length}`}
         </p>
       </div>
       <div className="px-[16px]">
@@ -89,6 +90,8 @@ const TRACK_TILE: Record<string, { icon: LucideIcon; group: TileGroup }> = {
   'how-markets-fit-together': { icon: Network, group: 'desk' },
   'managing-emotions': { icon: Smile, group: 'practice' },
   'reading-patterns': { icon: ChartLine, group: 'research' },
+  'the-calendar': { icon: CalendarDays, group: 'discover' },
+  'putting-it-together': { icon: ClipboardList, group: 'practice' },
 };
 const ANY_TRACK: { icon: LucideIcon; group: TileGroup } = { icon: GraduationCap, group: 'learn' };
 
