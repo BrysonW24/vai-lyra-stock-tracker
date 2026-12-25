@@ -427,26 +427,24 @@ export function SelectField<T extends string>({
   );
 }
 
-/** Two or three choices where one is always chosen, side by side. */
+/**
+ * Two or three choices where one is always chosen, side by side. Equal widths until a word needs more: then its choice
+ * takes what the word needs and the others share the rest. A longer label folds between its words, so every label keeps
+ * at least 6px at each side (8px would fold Set a goal's names at 320). Important, because globals.css makes every grid's columns equal on a phone, where words run out.
+ */
 export function Segmented<T extends string>({
   label,
   value,
   onChange,
   options,
-  fit = false,
 }: {
   label: string;
   value: T;
   onChange: (value: T) => void;
   options: Option<T>[];
-  /**
-   * Equal widths until a word needs more: then its choice takes what the word needs, and the others share the rest.
-   * Important, because globals.css makes every grid's columns equal on a phone, which is where the word runs out.
-   */
-  fit?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={`grid ${fit ? '!auto-cols-[minmax(max-content,1fr)]' : 'auto-cols-fr'} grid-flow-col gap-[4px] rounded-control bg-well p-[4px]`}>
+    <div role="radiogroup" aria-label={label} className="grid !auto-cols-[minmax(min-content,1fr)] grid-flow-col gap-[4px] rounded-control bg-well p-[4px]">
       {options.map((option) => {
         const on = option.value === value;
         return (
@@ -456,7 +454,7 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={on}
             onClick={() => onChange(option.value)}
-            className={`min-h-11 rounded-[7px] px-[8px] text-sub ${on ? 'bg-panel font-semibold text-ink shadow-[0_1px_2px_rgba(0,0,0,0.15)]' : 'text-ink-2'}`}
+            className={`min-h-11 rounded-[7px] px-[6px] py-[4px] text-sub ${on ? 'bg-panel font-semibold text-ink shadow-[0_1px_2px_rgba(0,0,0,0.15)]' : 'text-ink-2'}`}
           >
             {option.label}
           </button>

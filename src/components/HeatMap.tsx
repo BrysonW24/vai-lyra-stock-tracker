@@ -20,11 +20,17 @@ export interface HeatTile {
   picked?: boolean;
 }
 
+/**
+ * A pale fill is nearly the card's own colour (1.14 to 1 for a rise in dark), so its edge is a grey line: 3 to 1 or more
+ * against the card and against the fill, in both themes. Grey, not green or red, so a small move looks no bigger.
+ * The solid fills stand clear of the card on their own.
+ */
+const EDGE = 'ring-1 ring-inset ring-ink-dim/80';
 const LOOK: Record<Shade, string> = {
   'up-strong': 'bg-positive text-panel',
-  up: 'bg-positive-tint text-ink',
-  flat: 'bg-well text-ink-2',
-  down: 'bg-negative-tint text-ink',
+  up: `bg-positive-tint text-ink ${EDGE}`,
+  flat: `bg-well text-ink-2 ${EDGE}`,
+  down: `bg-negative-tint text-ink ${EDGE}`,
   'down-strong': 'bg-negative text-panel',
 };
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-focus';
@@ -79,7 +85,7 @@ export function HeatKeys() {
     <ul aria-label="What the colours mean" className="flex flex-wrap gap-x-[12px] gap-y-[4px] text-small text-ink-2">
       {KEYS.map(([shade, words]) => (
         <li key={shade} className="inline-flex min-h-[24px] items-center gap-[6px]">
-          <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-[4px] ring-1 ring-inset ring-line-strong ${LOOK[shade]}`} />
+          <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-[4px] ${LOOK[shade]}`} />
           {words}
         </li>
       ))}
