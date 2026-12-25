@@ -195,7 +195,8 @@ export function CommodityOpened({
           <HeadlineFigure
             label={`Price per ${price.per}`}
             value={commodityPrice(price.price)}
-            change={price.dayPct === null ? undefined : `${formatSignedPercent(price.dayPct)} on the day`}
+            // The move is against the recorded close before, which is the day before only when no day was missed.
+            change={price.dayPct === null ? undefined : `${formatSignedPercent(price.dayPct)} since the close before`}
             tone={toneOf(price.dayPct)}
             note={`Yahoo Finance futures, US dollars · At the close ${formatSessionDay(price.session)}`}
           />

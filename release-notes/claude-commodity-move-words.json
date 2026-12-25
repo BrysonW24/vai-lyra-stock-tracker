@@ -1,0 +1,7 @@
+{
+  "title": "A commodity's move says what it is against",
+  "highlights": [
+    "An opened commodity now says its move is since the close before, as the Commodities lead card does."
+  ],
+  "bump": "patch"
+}
