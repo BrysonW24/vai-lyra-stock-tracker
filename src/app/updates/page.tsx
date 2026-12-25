@@ -12,7 +12,7 @@ import { WorthALook } from '@/components/updates/OneRead';
 import { SoloMarketRead, SoloMarketReadView } from '@/components/updates/SoloMarketRead';
 import { StoryParts } from '@/components/updates/StoryParts';
 import { UpdateRow } from '@/components/updates/UpdateRow';
-import { WorthALookLoader } from '@/components/updates/WorthALookLoader';
+import { WorthALookLoader, YourNamesLines } from '@/components/updates/WorthALookLoader';
 import { YourNames } from '@/components/updates/YourNames';
 import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { WorldBoardLoader } from '@/components/updates/WorldBoardView';
@@ -24,7 +24,6 @@ import { getTelegramConnected } from '@/lib/home-account';
 import { checkInOn } from '@/lib/preferences/check-in';
 import { bookFor } from '@/lib/updates/book';
 import { latestReadForPage } from '@/lib/updates/last-read';
-import { readNameLines } from '@/lib/updates/name-lines';
 import type { SessionView } from '@/lib/updates/session-view';
 import { quotesFor, yourNames } from '@/lib/updates/your-names';
 import { updatesAvailable } from '@/lib/updates/store';
@@ -50,14 +49,13 @@ export default async function UpdatesPage() {
   const watched = book.mode === 'account' ? data.watchlist.map((row) => row.symbol.toUpperCase()) : [];
   const quotes = quotesFor(data);
   const mine = book.mode === 'account' ? yourNames(held, watched, quotes).rows.map((row) => row.symbol) : [];
-  const names = book.mode === 'none' && data.mode !== 'demo' ? null : (
-    <YourNames
-      book={book.mode}
-      held={held}
-      watched={watched}
-      quotes={book.mode === 'device' ? quotes : quotesFor(data, [...held, ...watched])}
-      lines={await readNameLines(mine)}
-    />
+  const mineProps = { book: book.mode, held, watched, quotes: book.mode === 'device' ? quotes : quotesFor(data, [...held, ...watched]) };
+  // The rows are sent at once with each line's space kept; the 30-day lines follow, so the page never waits on them.
+  // A book kept on the device has no lines: its names never leave the device, so the server cannot read their closes.
+  const names = book.mode === 'none' && data.mode !== 'demo' ? null : mine.length === 0 ? <YourNames {...mineProps} /> : (
+    <Suspense fallback={<YourNames {...mineProps} pending />}>
+      <YourNamesLines {...mineProps} symbols={mine} />
+    </Suspense>
   );
   // One setup, with its price, its 30 days and one fact that could go wrong. The closes are read behind the card.
   const worth = (view: SessionView) => {

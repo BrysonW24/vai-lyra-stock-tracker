@@ -6,6 +6,7 @@
 import { formatSignedPercent } from '@/lib/format';
 import { moveDayWords } from '@/lib/home-words';
 import { priceText } from '@/lib/ticker-screen';
+import { moveSide, type MoveSide } from '@/lib/updates/flat-band';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 
 export interface NameQuote {
@@ -66,9 +67,12 @@ export function yourNames(held: readonly string[], watched: readonly string[], q
   return { rows, total: all.length };
 }
 
+/** Up, down or flat by the session's own flat band, so a +0.02% move is not counted or coloured as a rise. A move not read is flat. */
+export const sideOf = (move: number | null): MoveSide => (move === null ? 'flat' : moveSide(move));
+
 /** "2 up · 1 down", counted from the rows drawn. */
 export function namesCount(rows: readonly Pick<NameRow, 'move'>[]): string {
-  const up = rows.filter((row) => row.move !== null && row.move > 0).length;
-  const down = rows.filter((row) => row.move !== null && row.move < 0).length;
+  const up = rows.filter((row) => sideOf(row.move) === 'up').length;
+  const down = rows.filter((row) => sideOf(row.move) === 'down').length;
   return `${up} up · ${down} down`;
 }

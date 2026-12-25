@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import type { Fact, Story } from '@/lib/market-story/types';
 import type { NameQuote } from '@/lib/updates/your-names';
-import { StoryPartsView } from '../StoryParts';
+import { StoryOutlines, StoryPartsView } from '../StoryParts';
 import { YourNames } from '../YourNames';
 
 afterEach(cleanup);
@@ -34,6 +34,12 @@ describe('Your names on Updates', () => {
     render(<YourNames book="account" held={['AVGO']} watched={[]} quotes={quotes} />);
     expect(card().textContent).toContain('1 up · 0 down');
     expect(card().textContent).not.toContain('lines show');
+  });
+
+  it('keeps a line\'s space in each row while the lines are read', () => {
+    render(<YourNames book="account" held={['AVGO', 'CRWV']} watched={[]} quotes={quotes} pending />);
+    expect(card().querySelectorAll('[data-outline]')).toHaveLength(2);
+    expect(card().textContent).toContain('1 up · 1 down');
   });
 
   it('is one row to add a name when there are none', () => {
@@ -81,6 +87,12 @@ describe('where sources agree and what is next', () => {
     expect(next.textContent).toContain('Today');
     expect(next.textContent).toContain('Thu 7 Jan');
     expect(screen.getByText('See each source').closest('a')?.getAttribute('href')).toBe('/story');
+  });
+
+  it('holds both cards in outline while the facts are read', () => {
+    render(<StoryOutlines />);
+    expect(screen.getByRole('region', { name: 'Where sources agree' }).querySelectorAll('[data-outline]').length).toBeGreaterThan(0);
+    expect(screen.getByRole('region', { name: 'What is next' }).textContent).toBe('What is nextThe next two weeks');
   });
 
   it('says so when no sources agree and nothing is dated, never a guess', () => {

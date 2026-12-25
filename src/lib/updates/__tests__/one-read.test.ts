@@ -18,6 +18,13 @@ describe('the pulse line', () => {
     expect(pulseLines({ up: 30, down: 10, flat: 0, groups: [] })).toEqual(['More rose than fell.']);
   });
 
+  it('does not say a group led when its average is inside the flat band, where its bar reads 0.0%', () => {
+    expect(pulseLines({ up: 30, down: 10, flat: 0, groups: [{ name: 'Semiconductors', mean: 0.03 }, { name: 'Payments', mean: -0.2 }] })).toEqual(['More rose than fell.']);
+    expect(pulseLines({ up: 10, down: 30, flat: 0, groups: [{ name: 'Semiconductors', mean: 0.4 }, { name: 'Payments', mean: -0.04 }] })).toEqual(['More fell than rose.']);
+    // The edge of the band belongs to up and down, as in the counts.
+    expect(pulseLines({ up: 30, down: 10, flat: 0, groups: [{ name: 'Semiconductors', mean: 0.05 }] })).toEqual(['More rose than fell.', 'Chips led higher.']);
+  });
+
   it('says so when as many rose as fell, and says nothing with no names', () => {
     expect(pulseLines({ up: 12, down: 12, flat: 4, groups })).toEqual(['As many rose as fell.']);
     expect(pulseLines({ up: 0, down: 0, flat: 0, groups })).toEqual([]);
@@ -62,6 +69,10 @@ describe('your names', () => {
     // ZZZZ is not priced by the scan: counted, not listed.
     expect(total).toBe(4);
     expect(namesCount(rows)).toBe('2 up · 1 down');
+  });
+
+  it('counts a move inside the flat band as neither up nor down', () => {
+    expect(namesCount([{ move: 0.02 }, { move: -0.04 }, { move: 0.05 }, { move: -0.05 }, { move: null }])).toBe('1 up · 1 down');
   });
 
   it('draws five rows at most, a name whose move was not read last', () => {

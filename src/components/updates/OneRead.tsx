@@ -5,7 +5,7 @@ import type { DatedClose } from '@/lib/live-signals';
 import { formatMove } from '@/lib/updates/flat-band';
 import { pulseLines, setupRisk, shortGroup } from '@/lib/updates/pulse';
 import type { SessionView } from '@/lib/updates/session-view';
-import type { NameQuote } from '@/lib/updates/your-names';
+import { sideOf, type NameQuote } from '@/lib/updates/your-names';
 import { panelClass } from '@/lib/ui';
 
 /**
@@ -14,7 +14,10 @@ import { panelClass } from '@/lib/ui';
  * figure here is from the session's stored figures (session-view.ts); nothing is written by a model.
  */
 
-const tone = (move: number | null): 'up' | 'down' | 'flat' => (move === null || move === 0 ? 'flat' : move > 0 ? 'up' : 'down');
+/** A grey bar that holds the place of a line still being read, so nothing under it moves when the line arrives. */
+export function Outline({ className = '' }: { className?: string }) {
+  return <span aria-hidden data-outline className={`block rounded-[4px] bg-line ${className}`} />;
+}
 
 /** The day in a sentence or two, the split of names that rose and fell, and the three figures under it. */
 export function PulseCard({ view }: { view: SessionView }) {
@@ -96,7 +99,7 @@ export function WorthALook({ view, quote, closes, label }: WorthALookProps) {
           company={[pick.company, pick.group].filter(Boolean).join(' · ')}
           value={quote?.price}
           sub={quote?.moveText}
-          subTone={quote ? tone(quote.move) : undefined}
+          subTone={quote ? sideOf(quote.move) : undefined}
           spark={line.filter((close) => close !== null).length > 1 ? <Spark values={line} /> : undefined}
           href={`/tickers/${encodeURIComponent(pick.symbol)}`}
           prefetch={false}
@@ -104,11 +107,21 @@ export function WorthALook({ view, quote, closes, label }: WorthALookProps) {
       ) : (
         <li className="border-t border-line py-[10px] text-sub text-ink-2">No name became a strong setup at this close.</li>
       )}
-      {risk ? (
-        <li className="border-t border-line py-[10px]">
+      {pick ? (
+        // The row is here from the first paint: while the closes are read its two lines are outlines of the same height.
+        <li aria-busy={risk ? undefined : true} className="border-t border-line py-[10px]">
           <p className={kitLabelClass}>What could go wrong</p>
-          <p className="mt-[2px] text-sub text-ink">{risk.fact}</p>
-          <p className="text-xs text-ink-3">{risk.from}</p>
+          {risk ? (
+            <>
+              <p className="mt-[2px] text-sub text-ink">{risk.fact}</p>
+              <p className="text-xs text-ink-3">{risk.from}</p>
+            </>
+          ) : (
+            <>
+              <p className="mt-[2px] text-sub"><Outline className="inline-block h-[0.8em] w-[60%] align-middle" /></p>
+              <p className="text-xs"><Outline className="inline-block h-[0.8em] w-[45%] align-middle" /></p>
+            </>
+          )}
         </li>
       ) : null}
       <PlainRow tall chevron name="Open radar" second={`All ${view.strong.length} strong ${view.strong.length === 1 ? 'setup' : 'setups'}`} href="/radar" />

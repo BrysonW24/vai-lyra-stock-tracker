@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ListCard, TextAction } from '@/components/ScreenKit';
 import { CheckDots, DatesLine, seriesSlots, type DateDot } from '@/components/ScreenKitCharts';
+import { Outline } from '@/components/updates/OneRead';
 import { dayLabel, localDayIso } from '@/lib/local-day';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist } from '@/lib/local-watchlist';
@@ -90,6 +91,29 @@ export function StoryPartsView({ story, today }: { story: Story; today: string }
   );
 }
 
+/**
+ * The two cards in outline while the story's facts are read (the drawing's loading frame): their titles
+ * and one row each, so the button under them does not jump when the facts arrive.
+ */
+export function StoryOutlines() {
+  const row = (
+    <li aria-hidden className="grid min-h-[44px] content-center gap-[6px] py-[10px]">
+      <Outline className="h-[12px] w-[70%]" />
+      <Outline className="h-[10px] w-[45%]" />
+    </li>
+  );
+  return (
+    <>
+      <ListCard title="Where sources agree">{row}</ListCard>
+      <ListCard title="What is next">
+        <li className="pb-[6px] text-xs text-ink-3">The next two weeks</li>
+        {row}
+      </ListCard>
+      <div aria-hidden className="min-h-11" />
+    </>
+  );
+}
+
 type Got = { state: 'loading' } | { state: 'error' } | { state: 'ready'; story: Story; today: string };
 
 /** Reads the story's stored facts, as the story page does, and draws its two parts. A book kept on the device stays on it. */
@@ -117,7 +141,7 @@ export function StoryParts() {
       live = false;
     };
   }, []);
-  if (got.state === 'loading') return null;
+  if (got.state === 'loading') return <StoryOutlines />;
   // "Could not look" is never "there is none".
   if (got.state === 'error') return <p className="text-xs text-ink-3">Where sources agree and what is next could not be read just now.</p>;
   return <StoryPartsView story={got.story} today={got.today} />;

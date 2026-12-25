@@ -76,9 +76,20 @@ describe('Updates as one read (updates-one-read-b-v3.html)', () => {
     expect(card.textContent).toContain('Daily closes, Wed 11 Nov to Fri 11 Dec');
     rerender(<WorthALook view={view} closes={null} />);
     expect(region('Worth a look').textContent).toContain('Lyra could not check what could go wrong');
-    // Still being read: no line yet, and never a guess.
+    // Still being read: the row holds its place with outlines, and never a guess.
     rerender(<WorthALook view={view} />);
-    expect(region('Worth a look').textContent).not.toContain('What could go wrong');
+    const waiting = within(region('Worth a look')).getByText('What could go wrong').closest('li')!;
+    expect(waiting.getAttribute('aria-busy')).toBe('true');
+    expect(waiting.querySelectorAll('[data-outline]')).toHaveLength(2);
+    expect(waiting.textContent).toBe('What could go wrong');
+  });
+
+  it('is one column on a phone and two on a laptop, with the explanation and the earlier rows outside the columns', () => {
+    render(<MarketReadView read={read} available now={close} view={view} />);
+    const columns = document.querySelector('[data-one-read]')!;
+    expect(columns.className).toContain('xl:columns-2');
+    expect([...columns.children].map((card) => card.getAttribute('aria-label') ?? card.textContent)).toEqual(['Pulse', 'Worth a look', 'By group', 'Explain these facts', 'Open the full read']);
+    expect(columns.contains(screen.getByText('Biggest moves'))).toBe(false);
   });
 
   it('draws each group as a bar, best to worst, with the short names of the phone design', () => {

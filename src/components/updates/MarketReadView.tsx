@@ -103,14 +103,17 @@ export function MarketReadView({ read, available, failed, solo, view, computedAt
       {read && !view && <FigureGrid figures={read.figures} />}
       {/* The checked explanation opens here, above the pulse, once it is asked for (ExplainFacts). */}
       <div id={EXPLAINED_SLOT_ID} className="empty:hidden" />
-      {view && <PulseCard view={view} />}
       {read && failed && <TryAgain />}
-      {read && names}
-      {view && (worth ? worth(view) : <WorthALook view={view} />)}
-      {view && <GroupBars view={view} />}
-      {read && story}
-      {sentences.length > 0 && <ExplainFacts sentences={sentences} />}
-      {read && !solo && <Action quiet block href="/updates/read">Open the full read</Action>}
+      {/* One column on a phone; the whole read in two columns on a laptop, as drawn (FullReadView does the same). */}
+      <div data-one-read className="grid grid-cols-[minmax(0,1fr)] gap-[12px] empty:hidden xl:block xl:columns-2 xl:gap-[12px] xl:[&>*]:mb-[12px] xl:[&>*]:break-inside-avoid">
+        {view && <PulseCard view={view} />}
+        {read && names}
+        {view && (worth ? worth(view) : <WorthALook view={view} />)}
+        {view && <GroupBars view={view} />}
+        {read && story}
+        {sentences.length > 0 && <ExplainFacts sentences={sentences} />}
+        {read && !solo && <Action quiet block href="/updates/read">Open the full read</Action>}
+      </div>
       <SessionRows view={view}>{children}</SessionRows>
       {afterRows}
       <details className="text-xs leading-relaxed text-ink-3">

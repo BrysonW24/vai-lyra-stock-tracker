@@ -7,7 +7,7 @@ import { Spark, oneScale, percentFromStart } from '@/components/ScreenKitCharts'
 import type { DatedClose } from '@/lib/live-signals';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
-import { namesCount, yourNames, type NameQuote } from '@/lib/updates/your-names';
+import { namesCount, sideOf, yourNames, type NameQuote } from '@/lib/updates/your-names';
 
 interface Book {
   held: string[];
@@ -22,6 +22,8 @@ interface YourNamesProps {
   quotes: Record<string, NameQuote>;
   /** 30-day closes by symbol, for the small line in a row. A name with none stands without one. */
   lines?: Record<string, DatedClose[]>;
+  /** The lines are still being read: each row keeps a line's space, so nothing moves when they arrive. */
+  pending?: boolean;
 }
 
 const NO_NAMES: Book = { held: [], watched: [] };
@@ -30,7 +32,7 @@ const NO_NAMES: Book = { held: [], watched: [] };
  * The reader's own names, second on Updates, straight after the pulse (updates-one-read-b-v3.html).
  * A book kept on the device is read here and never sent anywhere. With no names it is one row to add them.
  */
-export function YourNames({ book, held, watched, quotes, lines = {} }: YourNamesProps) {
+export function YourNames({ book, held, watched, quotes, lines = {}, pending = false }: YourNamesProps) {
   const [device, setDevice] = useState<Book | null>(null);
   useEffect(() => {
     if (book !== 'device') return;
@@ -85,10 +87,10 @@ export function YourNames({ book, held, watched, quotes, lines = {} }: YourNames
             company={row.held ? row.company : 'Watching'}
             value={row.price}
             sub={row.moveText}
-            subTone={row.move === null || row.move === 0 ? 'flat' : row.move > 0 ? 'up' : 'down'}
+            subTone={sideOf(row.move)}
             href={`/tickers/${encodeURIComponent(row.symbol)}`}
             prefetch={false}
-            spark={line ? <Spark values={line} range={range} /> : undefined}
+            spark={line ? <Spark values={line} range={range} /> : pending ? <span aria-hidden data-outline className="block h-[24px] w-[44px] shrink-0 rounded-[4px] bg-line max-[359px]:hidden" /> : undefined}
           />
         );
       })}

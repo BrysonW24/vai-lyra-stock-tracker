@@ -7,6 +7,7 @@
  */
 import type { DatedClose } from '@/lib/live-signals';
 import { dayLabel } from '@/lib/local-day';
+import { moveSide } from '@/lib/updates/flat-band';
 import type { SessionView } from '@/lib/updates/session-view';
 
 /** The short group names of the phone design. Every other group keeps its full name. */
@@ -15,14 +16,15 @@ export const shortGroup = (name: string): string => SHORT_GROUP[name] ?? name;
 
 /**
  * One sentence a line: which way most names went, then the group that led that way. A group is named
- * only when its own average went that way too; with as many up as down no group is said to lead.
+ * only when its own average went that way too, by the same flat band the up and down counts use, so a
+ * group whose bar reads 0.0% never "led". With as many up as down no group is said to lead.
  */
 export function pulseLines(view: Pick<SessionView, 'up' | 'down' | 'flat' | 'groups'>): string[] {
   if (view.up + view.down + view.flat === 0) return [];
   if (view.up === view.down) return ['As many rose as fell.'];
   const rose = view.up > view.down;
   const lead = rose ? view.groups[0] : view.groups[view.groups.length - 1];
-  const led = lead && (rose ? lead.mean > 0 : lead.mean < 0) ? [`${shortGroup(lead.name)} led ${rose ? 'higher' : 'lower'}.`] : [];
+  const led = lead && moveSide(lead.mean) === (rose ? 'up' : 'down') ? [`${shortGroup(lead.name)} led ${rose ? 'higher' : 'lower'}.`] : [];
   return [rose ? 'More rose than fell.' : 'More fell than rose.', ...led];
 }
 
