@@ -42,7 +42,7 @@ const YEAR_DAYS = 365;
 const LATE_START_DAYS = 14;
 
 /** "9 Oct" for a plain YYYY-MM-DD day, with the year when it is not `beside`'s. */
-function dayAndMonth(day: string, beside = day): string {
+export function dayAndMonth(day: string, beside = day): string {
   const words = dayInWords(day).replace(/^\S+ /, '');
   return beside.slice(0, 4) === day.slice(0, 4) ? words : `${words} ${day.slice(0, 4)}`;
 }

@@ -92,6 +92,16 @@ describe('the ticker page, as its render draws it', () => {
     expect(html).not.toContain('Save to your research queue');
   });
 
+  it('puts what could go wrong right under the price, ahead of the buttons, and draws no card when nothing was passed to it', () => {
+    const doc = new DOMParser().parseFromString(page(read, { risks: [{ fact: 'NVDA is 26% of your portfolio', from: 'Above your limit of 20% in one name' }] }), 'text/html');
+    const card = doc.querySelector('[aria-label="What could go wrong"]')!;
+    expect(card.previousElementSibling!.getAttribute('data-testid')).toBe('ticker-price');
+    expect(doc.querySelector('[data-testid="ticker-quote"]')!.contains(card)).toBe(true);
+    expect(card.compareDocumentPosition(doc.querySelector('[data-testid="ticker-actions"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.textContent).toContain('Above your limit of 20% in one name');
+    expect(page(read)).not.toContain('What could go wrong');
+  });
+
   it('is two columns under the name on a laptop: the price and the reading left; the buttons, your book, More about and the source right', () => {
     const html = page(read, { intel: { news: [newsFor('NVDA')], newsSource: 'live', pageMode: 'supabase' } });
     const doc = new DOMParser().parseFromString(html, 'text/html');

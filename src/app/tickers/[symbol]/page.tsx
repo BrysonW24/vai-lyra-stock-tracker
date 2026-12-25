@@ -24,12 +24,14 @@ import { scanReasons } from '@/components/tickers/scan-reasons';
 import { NameFallCard } from '@/components/portfolio/FallCards';
 import { YourPositionCard } from '@/components/tickers/YourPositionCard';
 import { pricePaid } from '@/components/tickers/price-paid';
+import { stockRisks } from '@/components/tickers/stock-risks';
 import { closesOf, yourPosition } from '@/components/tickers/your-position';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { tradingCurrency } from '@/lib/fx';
+import { getAccountLimits } from '@/lib/next-reader';
 import { isRetired } from '@/lib/retired-symbols';
 import { EODHD_ASX_SOURCE } from '@/lib/market/eodhd-asx';
 import { lookupMarketQuote } from '@/lib/market/quote';
@@ -100,6 +102,16 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const position = data.mode === 'supabase' ? yourPosition(held, signal.symbol, { signal, closes: closesOf(history.series, signal) }) : null;
   const bookSentence = <YourBookOnName symbol={signal.symbol} mode={data.mode} lookAround={data.lookAround === true} heldLots={position ? 0 : held.length} watching={Boolean(watch)} />;
 
+  // Read before the page is drawn, so nothing under the price moves. The limits are read only for a name the reader holds.
+  const account = data.mode === 'supabase' && data.lookAround !== true;
+  const limits = account && held.length > 0 ? await getAccountLimits() : null;
+  const risks = data.mode === 'supabase' && signal.sample !== true
+    ? stockRisks({
+        symbol: signal.symbol, holdings: account ? data.portfolio : [], limits, fx: data.fx ?? null, baseCurrency: data.baseCurrency ?? null,
+        unavailable: data.unavailable === true, prices: history.series ?? null, now: new Date(),
+      })
+    : undefined;
+
   // News this week is read before the page is drawn (one small read, kept for the request), so what is below it
   // never moves: a name with nothing counted has no card and no waiting shape. A sample row is not a real name's read.
   const newsUsual = data.mode === 'supabase' && signal.sample !== true && isCounted(signal.symbol) ? await NewsAgainstUsual({ symbol: signal.symbol }) : undefined;
@@ -114,6 +126,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           // Portfolio shows the trade check beside an account's holdings, so the link is offered only when there is one.
           tradeCheck={data.mode === 'supabase' && data.lookAround !== true && data.portfolio.length > 0}
           series={history.series}
+          risks={risks}
           chartLevel={data.mode === 'supabase' && watch && !watch.levelUnchecked ? watch.targetBuyZone ?? undefined : undefined}
           paid={data.mode === 'supabase' ? pricePaid(held, signal.symbol, history.series?.currency) : null}
           // With a position the card says what is held, and the sentence under it is left to the watch rule.
