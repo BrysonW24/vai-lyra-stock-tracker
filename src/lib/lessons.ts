@@ -38,6 +38,35 @@ export type LessonPicture = { label: string; caption: string } & (
   | ({ kind: 'sketch'; /** Short sentences under the drawing that say how to read it. */ note?: string[] } & Sketch)
 );
 
+/**
+ * One answer to a lesson's question. As written it is a row of words. It can also be answered with a picture
+ * (`LessonPictureAnswers`, learn-lessons-new-instruments-b-v3.html), in one of two ways:
+ * - every answer has a `picture`: three small pictures to tap, side by side;
+ * - the question has `on`, and an answer with a `spot` is a ring to tap on that picture. An answer with no spot is a
+ *   row under the picture ("It never fills"). At least one answer has a spot.
+ * `label` stays in both: it is the button's spoken name, and is not printed on a picture, where it would give the
+ * answer away. `shows` is the reply to a tap: the picture drawn again with the mistake marked. For a picture answer it
+ * is drawn under the `why`; for a point it takes the place of the question's own picture. Every wrong answer has one, with
+ * the mistake labelled on it, and a test holds the lessons to that. Nothing about an answer is saved: the lesson's tick,
+ * which the right tap earns, is the only thing kept.
+ */
+export type LessonAnswerData = {
+  value: string;
+  label: string;
+  why: string;
+  picture?: LessonPicture;
+  /** One to three words printed under a picture or on a row ("$4,000 yours"). Left out, a picture gets its letter, A to C, and a row its label. */
+  says?: string;
+  /**
+   * Where the point sits on the question's picture: hundredths of the width and of the height of the plot itself, from
+   * its top left. The plot is the chart's own box (a 'marked' picture's `[data-marked-chart]`, else its first drawing),
+   * without the days, the key or the caption under it, so a spot holds its place at every width. Not `at`: that word
+   * already means a place in a marked picture's points, and a sketch's own units.
+   */
+  spot?: [x: number, y: number];
+  shows?: LessonPicture;
+};
+
 /** The screens a lesson's "Try it" row can open. Add one here only when its page exists. */
 export const TRY_SCREENS = {
   practice: { name: 'Practice', href: '/education/practice' },
@@ -80,8 +109,11 @@ export type LessonCardData =
   | { kind: 'idea'; label: string; line: string; lines: string[]; picture?: LessonPicture }
   /** A short list under the big line: each row a name and one line, as the map of markets is drawn. */
   | { kind: 'list'; label: string; line: string; rows: Array<{ name: string; line: string }> }
-  /** One question with two or three answers, each with the one line that says why. */
-  | { kind: 'question'; line: string; answers: Array<{ value: string; label: string; why: string }>; right: string };
+  /**
+   * One question with two or three answers, each with the one line that says why. With `on`, the answers are tapped on
+   * that one picture: see `LessonAnswerData`.
+   */
+  | { kind: 'question'; line: string; answers: LessonAnswerData[]; right: string; on?: LessonPicture };
 
 export interface Lesson {
   /**
