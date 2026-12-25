@@ -5,7 +5,7 @@ import { useId, useState } from 'react';
 const SIX = [0, 1, 2, 3, 4, 5];
 
 /**
- * A 6-digit PIN as auth-forgot-pin-b-v3.html draws it (frame 4): six boxes 52 high. It is ONE real input laid over
+ * A 6-digit PIN as auth-forgot-pin-b-v3.html draws it (frame 4): six boxes 52 high. It is ONE real input lying under
  * the six, so a paste, the keyboard's own fill and a password manager all land in it whole, and a screen reader
  * hears one named field. The boxes are a drawing of its value. Only digits are kept, six at most.
  */
@@ -38,7 +38,25 @@ export function PinBoxes({
         {label}
       </label>
       <div className="relative">
-        <div aria-hidden data-pin-boxes className="grid grid-cols-6 gap-[8px]">
+        {/* The real field, the size of all six. The boxes are drawn over it and let presses through, so a press
+            anywhere types here, and a colour a browser gives a filled field stays behind them. No maxLength: a paste
+            with spaces in it must arrive whole, and only six digits are kept below. */}
+        <input
+          id={id}
+          name={name}
+          type={show ? 'text' : 'password'}
+          inputMode="numeric"
+          pattern="[0-9]*"
+          autoComplete="new-password"
+          value={value}
+          onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, 6))}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={below ? `${id}-below` : undefined}
+          className="absolute inset-0 h-full w-full cursor-text rounded-control border-0 bg-transparent p-0 text-transparent caret-transparent outline-none"
+        />
+        <div aria-hidden data-pin-boxes className="pointer-events-none relative grid grid-cols-6 gap-[8px]">
           {SIX.map((box) => (
             <span
               key={box}
@@ -51,23 +69,6 @@ export function PinBoxes({
             </span>
           ))}
         </div>
-        {/* The real field: the size of all six, see-through, so a press anywhere on the boxes types here. */}
-        <input
-          id={id}
-          name={name}
-          type={show ? 'text' : 'password'}
-          inputMode="numeric"
-          pattern="[0-9]*"
-          autoComplete="new-password"
-          maxLength={6}
-          value={value}
-          onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, 6))}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={below ? `${id}-below` : undefined}
-          className="absolute inset-0 h-full w-full cursor-text rounded-control border-0 bg-transparent p-0 text-transparent caret-transparent outline-none"
-        />
       </div>
       {below ? (
         <p id={`${id}-below`} role={error ? 'alert' : undefined} className={`text-sub ${error ? 'text-negative-soft' : 'text-ink-3'}`}>

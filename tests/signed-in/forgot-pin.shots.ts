@@ -71,6 +71,12 @@ for (const width of [320, 375, 1280]) {
       await shot('4-new-pin');
       await page.keyboard.press('Backspace');
       await expect(page.locator('[data-pin-boxes]').first().locator('[data-pin-box="filled"]')).toHaveCount(3);
+      // A PIN arriving all at once with a space in it, as a paste would: all six digits are kept.
+      await newPin.fill('');
+      await newPin.click();
+      await page.keyboard.insertText('246 810');
+      await expect(page.locator('[data-pin-boxes]').first().locator('[data-pin-box="filled"]')).toHaveCount(6);
+      await expect(newPin).toHaveValue('246810');
 
       // Typed twice: a different second PIN saves nothing.
       await page.getByLabel(/^New PIN/).fill('246810');

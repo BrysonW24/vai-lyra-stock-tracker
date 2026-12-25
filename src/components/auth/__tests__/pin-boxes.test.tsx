@@ -21,15 +21,18 @@ describe('the six PIN boxes', () => {
     expect(document.querySelectorAll('input')).toHaveLength(1);
     expect(field().name).toBe('pin');
     expect(document.querySelectorAll('[data-pin-box]')).toHaveLength(6);
-    expect(document.querySelector('[data-pin-boxes]')!.getAttribute('aria-hidden')).toBe('true');
+    const boxes = document.querySelector('[data-pin-boxes]')!;
+    expect(boxes.getAttribute('aria-hidden')).toBe('true');
+    // The boxes come after the field, so they are drawn over it.
+    expect(field().compareDocumentPosition(boxes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(field().getAttribute('aria-describedby')).toBe(screen.getByText('6 digits, numbers only').id);
   });
 
-  it('is a field a keyboard and a password manager can fill: numbers, a new password, six at most', () => {
+  it('is a field a keyboard and a password manager can fill: numbers, a new password, no cut on what arrives', () => {
     render(<Held />);
     expect(field().inputMode).toBe('numeric');
     expect(field().autocomplete).toBe('new-password');
-    expect(field().maxLength).toBe(6);
+    expect(field().hasAttribute('maxlength')).toBe(false);
     expect(field().type).toBe('password');
   });
 
@@ -50,6 +53,8 @@ describe('the six PIN boxes', () => {
   it('keeps only digits, and only six, from whatever arrives', () => {
     render(<Held />);
     arrive(' 24-68 10 99');
+    expect(field().value).toBe('246810');
+    arrive('246 810');
     expect(field().value).toBe('246810');
     arrive('abc');
     expect(field().value).toBe('');
