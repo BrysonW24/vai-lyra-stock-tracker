@@ -24,6 +24,11 @@ it('is once under an answer that says a score or names a strong setup', () => {
     { content: '- On the scan now: 61 names - 3 strong setups, 12 watchlist setups.' },
     { content: 'AAA has a score of 95.' },
     { content: 'AAA is at 72/100 today.' },
+    { content: 'Its score has climbed to 72.' },
+    { content: 'AAA is 81 out of 100.' },
+    { content: 'The score for AAA today is 77.' },
+    { content: 'It scans as strong at 91.' },
+    { content: 'AAA has a strong set-up.' },
   ];
   for (const answer of says) expect(lines(answer), answer.content).toBe(1);
 });
@@ -32,6 +37,11 @@ it('is absent under an answer with no score in it', () => {
   const none: Answer[] = [
     { content: 'RSI compares recent rises with recent falls over 14 days.' },
     { content: 'AAA: no score yet, +1.2% on the day.' },
+    { content: 'No score yet, RSI 58' },
+    { content: 'No score. RSI 58.' },
+    { content: 'The score uses 60 days of prices.' },
+    { content: 'Lyra scores 100 names every half hour.' },
+    { content: 'The score looks at 5 things.' },
     { content: 'I can add ZZZZ to your watchlist.', action: { score: null }, actionStatus: 'proposed' },
     { content: 'Nothing was changed.', action: { score: 72 }, actionStatus: 'dismissed' },
     { content: 'Results are due on 27 Jan.', rows: [] },
