@@ -61,6 +61,12 @@ const PHONE_NAV_HREFS = ['/', '/watchlist', '/portfolio', '/updates'];
 const NAV_BY_HREF = new Map(NAV_ITEMS.map((item) => [item.href, item]));
 
 /**
+ * The room Skip to content leaves above the page: the top bar at its tallest (64px and its line), which stays over the
+ * page and grows by the phone's safe area. Without it the page's first row stops under the bar.
+ */
+const MAIN_TOP_ROOM = 'scroll-mt-[calc(65px+env(safe-area-inset-top))]';
+
+/**
  * One item of the phone's bottom bar. Six share the bar evenly, which at 320 leaves each 52px: less than "Portfolio"
  * in bold, so it touched "Watchlist". Below 366 each takes the room its own label needs and they share what is left.
  * The room kept is the label's in bold (the `after` copy, which draws nothing), so no item moves when another is chosen.
@@ -283,7 +289,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             </Link>
           </div>
         </header>
-        <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-3 py-2.5 outline-none md:px-5 md:py-4">
+        <main id="main" tabIndex={-1} className={`${MAIN_TOP_ROOM} mx-auto max-w-5xl px-3 py-2.5 outline-none md:px-5 md:py-4`}>
           {children}
         </main>
         <footer className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-2 border-t border-line px-3 py-2 text-xs text-ink-dim md:px-5">
@@ -562,7 +568,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
 
         {/* One page width for every page (walk 20 Dec: at 1280 the column sat at x 19, 58, 276, 366...):
             the laptop frames' column, 1120px centred with 24px inside, so pages start where Home does. */}
-        <main id="main" tabIndex={-1} className="mx-auto min-h-[calc(100dvh-64px)] w-full max-w-[1120px] px-[16px] py-[12px] outline-none md:px-[24px] md:py-4">
+        <main id="main" tabIndex={-1} className={`${MAIN_TOP_ROOM} mx-auto min-h-[calc(100dvh-64px)] w-full max-w-[1120px] px-[16px] py-[12px] outline-none md:px-[24px] md:py-4`}>
           <DemoConversionCta start={lookingAround} />
           {data.unavailable && needsLiveData(pathname) ? <DataUnavailable what="your book and the latest scan" /> : children}
         </main>
