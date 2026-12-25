@@ -123,12 +123,11 @@ function saysHappened(rest: string, listed: Set<string>): boolean {
 
 /** What may follow that offer in the whole answer: nothing, or one line asking the reader which. "All set!" and "You already follow HRWU." may not. */
 const AFTER_OFFER = /^\s*(?:(?:(?:Just )?[Ll]et me know(?: (?:which|which one|which you(?:['\u2019]d| would) (?:like|prefer)|if you(?:['\u2019]d| would) like (?:that|either)))?[.!]?|(?:Which|What) would you (?:like|prefer)\?|Would you like (?:that|either)\?)\s*)?$/;
-/** What came before it may not name a company, or say anything is followed, added or done: "HRWU is already one of yours. I can log the trade, or ...". */
-const SAID_BEFORE = /\b(?:lists?|listed|follow\w*|watch\w*|track\w*|already|add(?:ed|ing)?|saved?|done|set|sorted|yours|there)\b/i;
-function offersSecond(before: string, sentence: string, after: string, known: Set<string>): boolean {
-  if (!SECOND_OFFER.test(sentence) || !AFTER_OFFER.test(after) || SAID_BEFORE.test(before)) return false;
-  return !(before.match(/[A-Z][A-Z0-9]*(?:[.\-][A-Z0-9]+)*/g) ?? []).some((word) => known.has(word));
-}
+/** What may come before it in the whole answer: nothing, or a plain refusal to trade. Any other opening is checked as on every other answer. */
+const REFUSED = String.raw`(?:place|execute|make|do) (?:an order|orders|a trade|trades|that)(?: (?:or|and) (?:place|execute|make) (?:an order|orders|a trade|trades))?(?: for you)?`;
+const BEFORE_OFFER = new RegExp(String.raw`^\s*(?:(?:I (?:can['\u2019]t|cannot|don['\u2019]t) ${REFUSED}|I['\u2019]m (?:only )?a research copilot(?: only)?|Lyra (?:can['\u2019]t|cannot|does not|doesn['\u2019]t) ${REFUSED}|Trading with real money is off)\.\s*)*$`);
+const offersSecond = (before: string, sentence: string, after: string): boolean =>
+  SECOND_OFFER.test(sentence) && AFTER_OFFER.test(after) && BEFORE_OFFER.test(before);
 
 /**
  * A name that ends the sentence, "Your watchlist now holds HRWU." or "On your watchlist: HRWU.", which the search below
@@ -162,7 +161,7 @@ export function guardWatchlistClaims(text: string, system: string): { text: stri
   let replaced = false;
   const pieces = text.match(/(?:[A-Z]{1,5}\.[A-Z]{1,2}|[^.!?\n])+[.!?]*|\n+/g) ?? [text];
   const out = pieces.map((sentence, at) => {
-    if (offersSecond(pieces.slice(0, at).join(''), sentence, pieces.slice(at + 1).join(''), known)) return sentence;
+    if (offersSecond(pieces.slice(0, at).join(''), sentence, pieces.slice(at + 1).join(''))) return sentence;
     const claim = withoutOffer(sentence.replace(/watchlist[- _]setups?/gi, ' '), symbols);
     if (!/watch ?list/i.test(claim) || NEGATION.test(claim)) return sentence;
     const named = [...claim.matchAll(/(?<![A-Z0-9.])([A-Z][A-Z0-9]{0,4}(?:\.[A-Z]{1,2})?)(?![A-Z0-9.])/g)]

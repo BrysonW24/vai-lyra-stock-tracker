@@ -177,6 +177,16 @@ describe('the second reader\'s answers', () => {
     'All set.',
     'That name was added this morning.',
     'The second is on the list.',
+    'I included it this morning.',
+    'I took care of that name this morning.',
+    'Both have gone through.',
+    "It's in.",
+    'You keep an eye on it.',
+    'You have it beside Halden.',
+    'NVDA is one of your names.',
+    'hrwu is one of your names.',
+    'Your names now include it.',
+    "I can't place an order. It's in.",
   ])('the offer is refused when a claim comes before it: %s', (first) => {
     expect(guardWatchlistClaims(`${first} ${OFFER}`, EMPTY).text).toContain('Your watchlist is empty.');
   });
