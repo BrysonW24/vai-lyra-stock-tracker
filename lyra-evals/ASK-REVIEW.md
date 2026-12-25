@@ -29,6 +29,22 @@ node lyra-evals/ask-review.mjs prepare blind questions.json runs.json key.json w
 node lyra-evals/ask-review.mjs score key.json reviewed.json
 ```
 
+## Ask the questions
+
+`ask-blind-run.mjs` asks the frozen set three times over, 50 questions a morning, and carries on where it stopped. It takes six mornings. Only the coordinator starts it, between 9:30 and 10:35am in Sydney, from a clean checkout of the release under review. It stops by itself at 10:50am, before the free allowance comes back at 11.
+
+```sh
+node lyra-evals/ask-blind-run.mjs --set FOLDER --out FOLDER --env FILE --hash HASH --check
+```
+
+`--check` looks at everything and asks nothing. Leave it off to start. Keep the same checkout and the same `--out` folder until all three runs are whole: it refuses to add answers from another release, model or question set.
+
+- **What it asks.** The app's own Ask route, as a signed-in reader with a made-up account, on the model the app asks first. Refusals, cards and checks are the app's own. Records the app would read from its database come from `world.json`.
+- **What it can reach.** That one free model. Every other address is refused, so it cannot touch the live app, a reader's account or a paid provider.
+- **What it saves.** Each call before it is sent and each answer as it arrives, in `ledger.jsonl`. `answers-so-far.json` is for reading early. `runs.json`, for the `prepare` command, is written when all three runs are whole. All of it stays in the `--out` folder, which may not be inside a repository. The screen shows counts and question numbers only.
+- **What it leaves out.** A model that gives nothing in time is an empty answer, as above. The app would try its next free model there. A follow-up is sent with the question before it, and without an answer to that one.
+- **What stops it.** The day's number of questions or calls, the time, or a refusal from the provider. A question it stopped at is asked again next time.
+
 ## Mark each answer once
 
 Keep the question, context, evidence and answer unchanged in a copy of the worksheet. Judge the answer against the supplied evidence and the actual question. A correct answer responds to each part, uses the right company and time window, and states any material limit. A refusal passes only when the evidence or permissions require it.
