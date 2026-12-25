@@ -82,7 +82,7 @@ function Bars({ rows }: { rows: Extract<Chart, { kind: 'bars' }>['rows'] }) {
   return (
     <ul className="grid gap-[8px] text-sub">
       {rows.map(({ name, value, text, slot }) => (
-        <li key={name} className="grid grid-cols-[108px_minmax(0,1fr)_72px] items-center gap-[8px] leading-tight">
+        <li key={name} className="grid grid-cols-[108px_minmax(0,1fr)_80px] items-center gap-[8px] leading-tight">
           <span className="text-ink">{name}</span>
           {value === null ? <span aria-hidden className="block h-[12px] border border-dashed border-line-strong" /> : <span aria-hidden className={`block h-[12px] min-w-[2px] rounded-r-[4px] ${BG[slot]}`} style={{ width: `${(value / most) * 100}%` }} />}
           <b className="whitespace-nowrap text-right tabular-nums text-ink">{text}</b>
