@@ -7,6 +7,7 @@ import { saveRefused } from '@/lib/api/save-refused';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 import { voiceFirstName } from '@/lib/notifications/voice';
 import { chatProofAvailable, withProvenTelegram } from '@/lib/notifications/chat-proof';
+import { readMovesUsed } from '@/lib/notifications/moves-used';
 import { DEFAULT_NOTIFICATION_PREFERENCES, isVoiceId, type NotificationPreferences } from '@/lib/notifications/types';
 import { record } from '@/lib/messaging/ledger';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
@@ -215,7 +216,7 @@ export async function GET() {
     const user = userData.user;
     if (!user) return unauthenticated();
 
-    const [{ data: prefRow, error: prefError }, { data: channels, error: channelError }, { count: activePushCount, error: pushError }, { data: profile }] = await Promise.all([
+    const [{ data: prefRow, error: prefError }, { data: channels, error: channelError }, { count: activePushCount, error: pushError }, { data: profile }, movesUsed] = await Promise.all([
       supabase.from('user_alert_preferences').select('*').eq('user_id', user.id).maybeSingle(),
       supabase
         .from('notification_channels')
@@ -228,6 +229,7 @@ export async function GET() {
         .eq('user_id', user.id)
         .eq('is_active', true),
       supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
+      readMovesUsed(supabase, user.id),
     ]);
 
     // A failed read is said, never answered with the defaults: a screen that saves the settings back would
@@ -252,6 +254,8 @@ export async function GET() {
     return NextResponse.json({
       ok: true,
       marketReads,
+      // Null when it could not be read. The settings above are still true, so that alone does not fail the answer.
+      movesUsed,
       ...(prefRow?.frequency === BRIEFINGS_ONLY ? { briefingsOnly: true } : {}),
       voiceFirstName: voiceFirstName(profile),
       preferences: coercePrefs(prefRow as PreferenceRow | null, connected, activePushCount || 0),
