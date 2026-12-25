@@ -1,0 +1,7 @@
+{
+  "title": "The label beside a score finds the test's verdict more often",
+  "highlights": [
+    "The words beside a score now come from the same kept record as Track Record. Until Lyra knows the test has passed, they still say it is a reading list."
+  ],
+  "bump": "patch"
+}

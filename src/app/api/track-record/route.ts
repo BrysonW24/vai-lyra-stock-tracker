@@ -35,8 +35,8 @@ import { cacheGet, cacheSet, sharedStoreConfigured } from '@/lib/cache';
  *
  * `?mark=1` answers with the market test's verdict alone, from the kept record, for the label beside every score
  * (src/lib/score-label.ts). Home, a stock's page and the watchlist all ask it, so it never measures and never starts
- * a measurement: with nothing kept it says null, which the label reads as no pass. It has its own allowance, so a
- * run of page loads cannot use up Track Record's.
+ * a measurement. It looks at the first copy, then the second. With neither it says null, which the label reads as no
+ * pass. It has its own allowance, so a run of page loads cannot use up Track Record's.
  */
 
 export const dynamic = 'force-dynamic';
@@ -141,6 +141,23 @@ async function measure(supabase: Client): Promise<Measured | null> {
 }
 
 /**
+ * The second copy, made by `work` when there is none. Next finds it by this inner function's own text as well as its
+ * key, so everything that reads the copy comes through here.
+ */
+const secondCopy = (work: () => Promise<Measured>, freshSeconds: number): Promise<Measured> =>
+  unstable_cache(() => work(), [CACHE_KEY, 'copy'], { revalidate: freshSeconds })();
+
+/** The record from the second copy, or null. It never measures, and like the first copy it is no use after KEEP_SECONDS. */
+async function copyOnly(): Promise<Reply | null> {
+  try {
+    const { reply } = await secondCopy(async () => { throw new Error('no copy is kept, and this read never measures'); }, KEEP_SECONDS);
+    return Date.now() - Date.parse(reply.measuredAt ?? '') < KEEP_SECONDS * 1000 ? reply : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The second copy, for when the first is not there: the last good record at once, with the moment it was measured. An old one is measured again behind the reply, and a measurement that fails or finds nothing
  * leaves it in place. Measured here only when there is no copy at all, or no cache to keep one in. The copy is read by
  * everyone, so it is measured with no one's sign-in. Null and a throw mean what they do in `measure`.
@@ -149,16 +166,12 @@ async function copyOrMeasured(supabase: Client): Promise<Measured | null> {
   const start = () => measure(createSupabasePublicClient() ?? supabase);
   const run: { own?: ReturnType<typeof measure> } = {};
   try {
-    const copy = await unstable_cache(
-      async () => {
-        run.own = start();
-        const measured = await run.own;
-        if (measured?.reply.provenance !== 'measured') throw new Error('not a measured record, so it is not kept');
-        return measured;
-      },
-      [CACHE_KEY, 'copy'],
-      { revalidate: COPY_FRESH_SECONDS },
-    )();
+    const copy = await secondCopy(async () => {
+      run.own = start();
+      const measured = await run.own;
+      if (measured?.reply.provenance !== 'measured') throw new Error('not a measured record, so it is not kept');
+      return measured;
+    }, COPY_FRESH_SECONDS);
     // With no shared store this server keeps its own answer, which `?mark=1` reads. A shared one may hold a newer
     // record than this and only have failed to answer, so it is never written over from here.
     if (!run.own && !sharedStoreConfigured()) await keep(copy);
@@ -183,13 +196,13 @@ async function measureAgain(): Promise<void> {
   }
 }
 
-/** The verdict alone, from the kept record. It reads no table. */
+/** The verdict alone, from whichever copy of the record is there. It reads no table. */
 async function markOnly(request: NextRequest): Promise<NextResponse> {
   const limited = await rateLimitShared(clientIp(request), { scope: 'track-record-mark', capacity: 120, windowMs: 60_000 });
   if (!limited.allowed) {
     return NextResponse.json({ ok: false, error: 'Rate limit exceeded.' }, { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } });
   }
-  const kept = await cacheGet<Reply>(CACHE_KEY);
+  const kept = (await cacheGet<Reply>(CACHE_KEY)) ?? (await copyOnly());
   return NextResponse.json({ ok: true, mark: kept?.scoreTest?.passMark ?? null });
 }
 
