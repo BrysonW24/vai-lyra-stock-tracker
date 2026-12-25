@@ -6,10 +6,10 @@ Everything here is deterministic and engine-owned: returns come from the SAME st
 candles the score used (`stock_candles`), medians from `outcome_engine`. A result is read at
 the setup's own hour on the Nth day its exchange trades (`outcome_days`), never by counting
 hourly prices: a day that closes early has fewer of them. Signals inside the window are
-looked at every night so horizons fill in as days pass, but a figure that is already saved is
-written back exactly as it was saved: only a result with no figure yet is read. So results
-read the old way, before the day fix, stand until a step someone approved changes them
-(`outcome_day_fix`), and each stored row names the results that were read by the calendar.
+read every night so horizons fill in as days pass and a corrected price reaches its results.
+Each stored row names the results that were read by the calendar. A saved figure the row does
+not name was read the old way, before the day fix: it is written back exactly as it was saved,
+and stands until a step someone approved changes it (`outcome_day_fix`).
 
 Run: python -m workers.stock_scanner.outcome_job (scheduled by nightly-maintenance.yml).
 Backfill: OUTCOME_LOOKBACK_DAYS=365 (outcome-backfill.yml, run by hand) labels older setups and
@@ -119,16 +119,22 @@ def saved_by_key(rows: list[dict[str, Any]]) -> dict[Key, dict[str, Any]]:
 def standing_results(
     symbol: str, start: datetime, entry_price: float, priced: tuple[list[datetime], list[float]], old: Mapping[str, Any] | None
 ) -> dict[str, Any]:
-    """Each result as it will stand, and the row's marker: a figure already saved stays exactly as saved, and a
-    result with no figure yet is read by the calendar and named in the marker as read that way."""
+    """Each result as it will stand, and the row's marker.
+
+    A figure saved the old way (the marker does not name it as read by the calendar) stays exactly as saved. Every
+    other result is read by the calendar each night, as before, so one read from a price that was later corrected
+    (a split, say) is put right the next night; it is named in the marker. A read that finds no price never
+    blanks a figure that is saved.
+    """
     fresh = returns_by_trading_day(symbol, start, entry_price, priced)
     marker = old.get("sample_horizon_bars") if old else None
     by_day = read_by_day(marker)
     results: dict[str, Any] = {}
     for horizon in HORIZON_DAYS:
         name = f"return_{horizon}"
-        if old and old.get(name) is not None:
-            results[name] = float(old[name])
+        kept = old.get(name) if old else None
+        if kept is not None and (horizon not in by_day or fresh[name] is None):
+            results[name] = float(kept)
             continue
         results[name] = fresh[name]
         if fresh[name] is not None:
@@ -140,22 +146,27 @@ def standing_results(
 def standing_yardsticks(
     yardsticks: Yardsticks, symbol: str, start: datetime, marker: object, old: Mapping[str, Any] | None
 ) -> dict[str, float | None]:
-    """The yardstick fields for one row. A yardstick already saved stays exactly as saved. An empty one is measured
-    over the hours its result was read over: by the calendar if the marker says so or the result is not read yet,
-    by the old count of hourly prices if the result was saved before the day fix."""
+    """The yardstick fields for one row, each moving with its result.
+
+    For a result read by the calendar (named in the marker) or not read yet, the yardsticks are measured by the
+    calendar each night. For a result saved the old way, a saved yardstick stays exactly as saved and an empty one
+    is measured over the old count of hourly prices, the hours that result was read over. A measure that finds
+    nothing never blanks a yardstick that is saved.
+    """
     by_day = read_by_day(marker)
     by_calendar = yardsticks.fields(symbol, start)
     by_count: dict[str, float | None] | None = None
     fields: dict[str, float | None] = {}
     for horizon in HORIZON_DAYS:
-        source = by_calendar
-        if horizon not in by_day and old and old.get(f"return_{horizon}") is not None:
-            if by_count is None:
-                by_count = yardsticks.fields_by_count(symbol, start, HORIZONS_BARS)
-            source = by_count
+        old_way = horizon not in by_day and bool(old) and old.get(f"return_{horizon}") is not None
+        if old_way and by_count is None:
+            by_count = yardsticks.fields_by_count(symbol, start, HORIZONS_BARS)
+        source = by_count if old_way else by_calendar
         for name in (f"scan_return_{horizon}", f"index_return_{horizon}"):
-            if name in source:  # the index fields are absent when the index was not read
-                fields[name] = old[name] if old and old.get(name) is not None else source[name]
+            if name not in source:  # the index fields are absent when the index was not read
+                continue
+            kept = old.get(name) if old else None
+            fields[name] = kept if kept is not None and (old_way or source[name] is None) else source[name]
     return fields
 
 

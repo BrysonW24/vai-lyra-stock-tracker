@@ -386,3 +386,55 @@ def test_the_read_of_saved_rows_never_names_the_backup_column() -> None:
     repo.client = SimpleNamespace(table=lambda name: Table())
     assert repo.load_saved_outcomes(ny("2026-12-01", "09:30")) == []
     assert asked and "before_day_fix" not in asked[0] and "return_60d" in asked[0] and "index_return_60d" in asked[0]
+
+
+def test_a_result_read_by_the_calendar_is_put_right_when_its_prices_are_corrected_and_an_old_one_is_not(monkeypatch) -> None:
+    """Two nights around a 10-for-1 split whose older prices are adjusted a night late."""
+    flagged = ny("2026-12-21", "09:30")
+
+    class SplitNight(Night):
+        adjusted = False
+
+        def load_candles_from(self, symbol, timeframe, start):
+            # Night one: prices before the 22nd still ten times too high. Night two: adjusted.
+            high = 1.0 if self.adjusted else 10.0
+            return [
+                Candle(symbol="NVDA", timeframe="1h", candle_time=at, open=c, high=c, low=c, close=c, adjusted_close=c, volume=1.0, source="test")
+                for at in self.times if at >= start
+                for c in [100.0 * (high if at < ny("2026-12-22", "09:30") else 1.0)]
+            ]
+
+    first = SplitNight([flagged], [])
+    run_night(monkeypatch, first)
+    assert first.written[0]["return_1d"] == pytest.approx(-90.0)
+    assert first.written[0]["sample_horizon_bars"]["by_day"] == ["1d", "5d"]
+
+    # Night two reads what night one saved, and the prices are now adjusted: the result is read again.
+    second = SplitNight([flagged], [dict(first.written[0])])
+    second.adjusted = True
+    run_night(monkeypatch, second)
+    assert second.written[0]["return_1d"] == pytest.approx(0.0)
+    assert (second.written[0]["entry_price"], second.written[0]["max_drawdown_pct"]) == (pytest.approx(100.0), pytest.approx(0.0))
+
+    # The same figure saved the old way, before the fix, is not named in the marker and stands.
+    old_way = SplitNight([flagged], [{**first.written[0], "sample_horizon_bars": dict(HORIZONS_BARS)}])
+    old_way.adjusted = True
+    run_night(monkeypatch, old_way)
+    assert old_way.written[0]["return_1d"] == pytest.approx(-90.0)
+    assert old_way.written[0]["sample_horizon_bars"] == HORIZONS_BARS
+
+
+def test_a_yardstick_moves_with_a_result_read_by_the_calendar_and_a_read_that_finds_nothing_blanks_nothing() -> None:
+    times = december()
+    flagged = ny("2026-12-17", "15:30")
+    at_start = times.index(flagged)
+    scanned = names_moving(at_start, times)
+    by_day = {"symbol": "N0", "signal_candle_time": flagged.isoformat(), "signal_type": "t", "signal_status": "strong_setup",
+              "sample_horizon_bars": {**HORIZONS_BARS, "by_day": ["1d"]}, "return_1d": 1.0, "scan_return_1d": 9.99, "index_return_1d": 8.88}
+    with_index = Yardsticks(scanned, CloseSeries.build((at, 200.0 + 2 * max(0, i - at_start)) for i, at in enumerate(times)), HORIZON_DAYS)
+    measured = outcome_job.standing_yardsticks(with_index, "N0", flagged, by_day["sample_horizon_bars"], by_day)
+    # Both are measured again, to the same hour on the 18th: 7 bars on.
+    assert (measured["scan_return_1d"], measured["index_return_1d"]) == (pytest.approx(7.0), pytest.approx(7.0))
+    # An index that has no price for those hours leaves the saved figure where it is.
+    short = Yardsticks(scanned, CloseSeries.build([(ny("2026-11-02", "09:30"), 200.0)]), HORIZON_DAYS)
+    assert outcome_job.standing_yardsticks(short, "N0", flagged, by_day["sample_horizon_bars"], by_day)["index_return_1d"] == 8.88

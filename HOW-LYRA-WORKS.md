@@ -488,7 +488,7 @@ codebase already enforces (`run-agent.ts` `trade_readiness`, `v0.49.0`).
 | Unspecified relevance defaults to | 100 | `dispatch.ts:750` |
 | Scout promotion bar | >= 3 items from >= 2 sources / 14d | `cluster.py:37-38` |
 | Scout confidence | min(90, 20+10*items+5*sources) | `cluster.py:96` |
-| Outcome horizons | 1d/5d/20d/60d = the setup's own hour, 1/5/20/60 trading days on by its exchange's calendar. Results saved before 25 Dec 2026 were read 7/35/140/420 hourly bars on and stand as saved | `outcome_days.py` |
+| Outcome horizons | 1d/5d/20d/60d = the setup's own hour, 1/5/20/60 trading days on by its exchange's calendar. Results saved before this rule first ran were read 7/35/140/420 hourly bars on and stand as saved; each row names the results read by the calendar | `outcome_days.py` |
 | AI default max tokens | 300 | `gateway.ts:90` |
 | House-key budget | 2000/run, 250000/day | `credentials.ts` budget |
 | Market-hours guard | 09:00-16:30 ET, Mon-Fri | `scheduler_guard.py:13-15` |
