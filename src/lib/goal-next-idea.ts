@@ -47,10 +47,10 @@ export function ideaResults(events: readonly CalendarEvent[] | null, symbol: str
 
 /**
  * The first of Home's own "Ones to watch" that can be tried: a strong setup the reader neither holds nor watches,
- * with a reason to show. Null for a reader with no account's book (the sample, Solo), when the day's rows could not
+ * and is not already trying or muting, with a reason to show. Null for a reader with no account's book (the sample, Solo), when the day's rows could not
  * be read, and on a day with no such name: the card then ends as it did before.
  */
-export function goalIdea({ data, sourced, history, events, today, now }: {
+export function goalIdea({ data, sourced, history, events, today, now, trying = [], muted = () => false }: {
   data: Pick<DashboardData, 'mode' | 'unavailable' | 'signals' | 'watchlist' | 'portfolio'>;
   sourced: Record<string, readonly WatchReason[]>;
   history: SignalHistory | undefined;
@@ -58,10 +58,14 @@ export function goalIdea({ data, sourced, history, events, today, now }: {
   today: string;
   /** The time now: a price older than the last finished session can't be tried, so that name is passed over. */
   now: Date;
+  /** Names with an open pretend trade: they are being tried already, so the card offers the next one. */
+  trying?: readonly string[];
+  /** Whether the reader muted a name or its topic. */
+  muted?: (symbol: string) => boolean;
 }): GoalIdea | null {
   if (data.mode !== 'supabase' || data.unavailable) return null;
-  const mine = [...data.watchlist, ...data.portfolio].map((row) => row.symbol);
-  const one = onesToWatch(data.signals, mine).ones.find(({ signal }) => whyNotTry(signal, signal.symbol, now) === null);
+  const mine = [...[...data.watchlist, ...data.portfolio].map((row) => row.symbol), ...trying];
+  const one = onesToWatch(data.signals, mine).ones.find(({ signal }) => !muted(signal.symbol) && whyNotTry(signal, signal.symbol, now) === null);
   if (!one) return null;
   return {
     signal: one.signal,

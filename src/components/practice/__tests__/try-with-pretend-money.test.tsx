@@ -111,8 +111,14 @@ describe('the first tap', () => {
     expect(buyButton(sheet)?.textContent).toBe('Buy 3 with pretend money');
   });
 
-  it('says so when one share costs more than the amount, and offers the amount that buys one', async () => {
+  it('starts on the amount that buys a share when the middle one does not, so a dear share is still two taps', async () => {
     const sheet = await open({ ...OFFER, oneCosts: 1406.2, sizes: [size(500, 0, 0), size(1000, 0, 0), size(2000, 1, 1406.2)] });
+    expect(buyButton(sheet)?.textContent).toBe('Buy 1 with pretend money');
+  });
+
+  it('says so when one share costs more than the amount picked, and offers the amount that buys one', async () => {
+    const sheet = await open({ ...OFFER, oneCosts: 1406.2, sizes: [size(500, 0, 0), size(1000, 0, 0), size(2000, 1, 1406.2)] });
+    fireEvent.click(sheet.getByRole('radio', { name: 'A$1,000' }));
     expect(sheet.getByText('One share costs A$1,406.')).toBeTruthy();
     expect(sheet.getByText('That is more than A$1,000, so this buys nothing.')).toBeTruthy();
     expect(sheet.getByText('A$2,000 buys 1 share for A$1,406.')).toBeTruthy();

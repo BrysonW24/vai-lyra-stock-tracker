@@ -8,6 +8,7 @@ import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { displaySymbol } from '@/lib/format';
 import type { GoalIdea } from '@/lib/goal-next-idea';
 import type { PaperIdea } from '@/lib/trading/paper-idea';
+import type { PaperRisk } from '@/lib/trading/paper-risk';
 
 /** Where a pretend trade started here is kept with it. */
 const CAME_FROM: PaperIdea['cameFrom'] = 'goal_card';
@@ -19,13 +20,14 @@ const CAME_FROM: PaperIdea['cameFrom'] = 'goal_card';
  * and the second buys with pretend money. Without it (until the table can keep a trade as started here) the button
  * opens the stock page, where the same pretend-money button is. No order is placed either way.
  */
-export function GoalNextIdea({ idea, company, price, twoTaps }: { idea: GoalIdea; /** The name's company line and its price, as Ones to watch writes them. */ company: string; price: string; /** The sheet opens here: only once a trade started here can be kept. */ twoTaps: boolean }) {
+export function GoalNextIdea({ idea, company, price, twoTaps, risk, reached = false }: { /** What could go wrong, read before the page is drawn. */ risk: PaperRisk; /** The goal is met, so nothing is next for it: the name is only one to watch. */ reached?: boolean; idea: GoalIdea; /** The name's company line and its price, as Ones to watch writes them. */ company: string; price: string; /** The sheet opens here: only once a trade started here can be kept. */ twoTaps: boolean }) {
   const { signal, reasons, count, results } = idea;
   const move = dayMove(signal);
+  const heading = reached ? 'One to watch' : 'Next for your goal';
   const facts = [count, results].filter((fact): fact is string => fact !== null);
   return (
-    <section aria-label="Next for your goal" data-goal-next className="mt-[12px] grid gap-[8px] border-t border-line pt-[12px]">
-      <h3 className={kitLabelClass}>Next for your goal</h3>
+    <section aria-label={heading} data-goal-next className="mt-[12px] grid gap-[8px] border-t border-line pt-[12px]">
+      <h3 className={kitLabelClass}>{heading}</h3>
       <ul>
         <TickerRow
           symbol={signal.symbol}
@@ -43,6 +45,11 @@ export function GoalNextIdea({ idea, company, price, twoTaps }: { idea: GoalIdea
           {facts.map((fact) => <span key={fact} className="block">{fact}</span>)}
         </p>
       ) : null}
+      <div data-goal-next-risk className="text-sub text-ink-2">
+        <p className="font-semibold text-ink">What could go wrong</p>
+        <p>{risk.fact}</p>
+        <p className="text-small text-ink-3">{risk.from}</p>
+      </div>
       {/* The name is from the Strong list and the count is a rise rate: both carry the one line on what the score is worth. Outside the row, since it is a link. */}
       <ScoreLabel />
       {twoTaps ? (
