@@ -1,12 +1,14 @@
 /**
  * The picture above the daily goal message, and the fewer words under it. Every company and figure is made up.
  */
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CURRENCIES } from '@/lib/account';
 import { isPng } from '@/lib/notifications/telegram-photo';
 import { visibleText } from '@/lib/notifications/telegram-templates';
 import { paperBotHref, readPaperBotStart } from '@/lib/trading/paper-bot-link';
 import { composeGoalNote, type GoalNoteInput, type GoalPicture, type GoalSet, type Idea, type Reason, type SetupRecord } from '../goal-note';
-import { drawGoalPicture, PICTURE_WIDTH, pictureHeight } from '../goal-picture';
+import { drawGoalPicture, goalPictureElement, PICTURE_WIDTH, pictureHeight } from '../goal-picture';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -129,6 +131,27 @@ describe('what the picture is drawn from', () => {
     expect(unknown.picture).toBeNull();
     expect(unknown.caption).toBeNull();
     expect(visibleText(unknown.text)).toContain('Your total could not be worked out today.');
+  });
+});
+
+describe('the words in the picture', () => {
+  const drawn = (currency: string) => renderToStaticMarkup(goalPictureElement(compose({ goal: { ...goal, currency } }).picture!));
+
+  it('name the money in every currency a person can save, with nothing the built-in font lacks', () => {
+    const said: Record<string, string> = { AUD: 'A$2,300', USD: 'US$2,300', CAD: 'CA$2,300', NZD: 'NZ$2,300', EUR: 'EUR 2,300', GBP: 'GBP 2,300', JPY: 'JPY 2,300', SGD: 'SGD 2,300' };
+    expect(Object.keys(said).sort()).toEqual([...CURRENCIES].sort());
+    for (const [currency, figure] of Object.entries(said)) {
+      const markup = drawn(currency);
+      expect(markup, currency).toContain(`>${figure}<`);
+      expect(markup, currency).toMatch(/^[\x20-\x7E]*$/);
+    }
+  });
+
+  it('say that the count is after costs, beside the bars', () => {
+    const markup = drawn('AUD');
+    expect(markup).toContain('>6 of 9 rose<');
+    expect(markup).toContain('>20 trading days later, after costs<');
+    expect(markup).toContain('>Track Record, 23 Dec<');
   });
 });
 
