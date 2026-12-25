@@ -1,13 +1,16 @@
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
-import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
-import { BrandBar, kitLabelClass } from '@/components/ScreenKit';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { BrandBar } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
+import { OpenLinkedSection } from './OpenLinkedSection';
 
 /**
- * The plain-text page frame shared by Privacy, Terms and Disclaimer (legal-page.html): the Lyra mark,
- * back and the title with its last-updated line, an "On this page" list, the sections, and a card of the
- * other legal pages at the foot. Layout only: each page keeps its own words, untouched, in its own file.
+ * The plain-text page frame shared by Privacy, Terms and Disclaimer (legal-page-v3.html): the Lyra mark,
+ * back and the title with its last-updated line, the full text folded by its real headings, and a card
+ * of the other legal pages at the foot. Layout only: each page keeps its own words, untouched, in its
+ * own file. The drawing's "In short" summary is not here: its lines are new legal words, and wait for
+ * the founder's yes line by line.
  */
 
 /** A section's anchor, from its heading: "Changes & contact" -> "changes-contact". */
@@ -24,13 +27,20 @@ const ROW = 'flex min-h-[52px] items-center justify-between gap-3 py-1.5 text-[1
 
 type SectionProps = { title: string; children: ReactNode };
 
-/** One section of a legal page: its real heading in the kit's group label, and the text at 16px. */
+/**
+ * One section of a legal page, folded under its real heading: the heading is the row to press, and the
+ * text opens beneath it. The browser's own fold, so it opens with no script, stays in the page for a
+ * search of the page, and a link to its anchor opens it (OpenLinkedSection).
+ */
 export function LegalSection({ title, children }: SectionProps) {
   return (
-    <section id={legalSectionId(title)} className="scroll-mt-4 [overflow-wrap:anywhere]">
-      <h2 className={kitLabelClass}>{title}</h2>
-      <div className="mt-2 space-y-3 text-body leading-relaxed text-ink-2">{children}</div>
-    </section>
+    <details id={legalSectionId(title)} className="group scroll-mt-4 border-b border-line last:border-b-0 [overflow-wrap:anywhere]">
+      <summary className={`${ROW} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+        <h2 className="min-w-0 text-[16px] font-semibold leading-6">{title}</h2>
+        <ChevronDown aria-hidden size={16} strokeWidth={1.75} className="shrink-0 text-ink-3 transition group-open:rotate-180" />
+      </summary>
+      <div className="space-y-3 pb-4 pt-1 text-body leading-relaxed text-ink-2">{children}</div>
+    </details>
   );
 }
 
@@ -74,50 +84,32 @@ export function LegalFrame({
   /** This page's address, left out of the card at the foot. */
   current: PageHref;
   intro?: ReactNode;
-  /** The page's LegalSection elements, in order. Their headings make the "On this page" list. */
+  /** The page's LegalSection elements, in order. */
   children: ReactNode;
 }) {
-  const headings = Children.toArray(children)
-    .filter((child): child is ReactElement<SectionProps> => isValidElement(child) && child.type === LegalSection)
-    .map((child) => child.props.title);
-
-  const contents = (
-    <nav aria-label="On this page" className="terminal-panel rounded-panel px-4">
-      {/* The card's own title, as the render draws it (.card>h2: 16px, 650): ListCard's title look. */}
-      <h2 className="-mx-4 px-[16px] pb-[4px] pt-[12px] text-body font-[650] text-ink">On this page</h2>
-      <ul>
-        {headings.map((heading) => (
-          <li key={heading} className="border-b border-line last:border-b-0">
-            <a href={`#${legalSectionId(heading)}`} className={ROW}>
-              <span className="min-w-0">{heading}</span>
-              <ChevronRight aria-hidden size={16} strokeWidth={1.75} className="shrink-0 text-ink-3" />
-            </a>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-
   return (
     <main className="min-h-screen bg-ground pt-[env(safe-area-inset-top)] text-ink">
       {/* The bar of every page outside the app, as Support has it: the mark and the name in plain ink. */}
       <BrandBar />
       {/* The drawing's page: 16px at the sides, 12px above and between its parts, 24px under the last.
           By pixels: on the 15px root `px-4` paints 15px, a pixel off the bar above. */}
-      <div className="mx-auto max-w-xl px-[16px] pb-[max(24px,env(safe-area-inset-bottom))] pt-[12px] lg:grid lg:max-w-5xl lg:grid-cols-[minmax(0,36rem)_16rem] lg:justify-center lg:gap-x-10">
-        <div className="grid gap-[12px] lg:col-start-1">
+      <div className="mx-auto max-w-xl px-[16px] pb-[max(24px,env(safe-area-inset-bottom))] pt-[12px]">
+        <div className="grid gap-[12px]">
           {/* Back to the page the reader came from when it was a Lyra page, else to /welcome, as the
               drawing's builder note asks and as Support does. */}
           <PageHeader title={title} sub={updated ? `Last updated ${updated}` : undefined} backFallback="/welcome" />
           {intro ? <div className="text-body leading-relaxed text-ink-2">{intro}</div> : null}
         </div>
 
-        {/* At 1280 the list sits beside the text and stays in view; on a phone it comes before the text. */}
-        <aside className="mt-[12px] lg:sticky lg:top-4 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:self-start">{contents}</aside>
+        {/* The drawing's "The full text" card: every real heading in its order, each one a fold. */}
+        <section aria-labelledby="legal-full-text" className="terminal-panel mt-[12px] rounded-panel px-4">
+          {/* The card's own title, as the drawing has it (.card>h2: 16px, 650): ListCard's title look. */}
+          <h2 id="legal-full-text" className="pb-[4px] pt-[12px] text-body font-[650] text-ink">The full text</h2>
+          {children}
+        </section>
+        <OpenLinkedSection />
 
-        <div className="mt-[12px] space-y-6 lg:col-start-1">{children}</div>
-
-        <OtherPages current={current} className="mt-[24px] lg:col-start-1" />
+        <OtherPages current={current} className="mt-[12px]" />
       </div>
     </main>
   );
