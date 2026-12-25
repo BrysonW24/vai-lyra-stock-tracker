@@ -11,7 +11,8 @@ import { LogoTile } from '@/components/LogoTile';
 import { linesOf, type Block, type FactFund, type FactIcon, type FactPerson, type FactRow, type Said, type Slot } from '@/lib/theme-facts';
 import { FACT_ICONS } from './fact-icons';
 import { BG, perHundred } from './chart-look';
-import { FactChart, KeyDot, SpreadLine } from './FactCharts';
+import { FactChart, KeyDot, SpreadLine, spreadMarks } from './FactCharts';
+import { MiniSquares } from './MoneyCharts';
 import { MeansDots, PICTURES } from './pictures';
 import { PartTabs } from './PartTabs';
 
@@ -115,7 +116,8 @@ function FactRowLine({ row, group }: { row: FactRow<string>; group: TileGroup })
         ) : null}
         <Words title={row.title} second={row.second} whole />
         {row.value || row.valueNote || row.tag ? (
-          <span className="text-right">
+          <span className={row.squares ? 'flex flex-col items-end gap-[4px] text-right min-[375px]:flex-row min-[375px]:items-center min-[375px]:gap-[12px]' : 'text-right'}>
+            {row.squares && row.slot ? <span className="order-last min-[375px]:order-first"><MiniSquares count={row.squares} slot={row.slot} /></span> : null}
             {row.value ? <b className="block text-body tabular-nums text-ink">{row.value}</b> : null}
             {row.valueNote ? <span className="block text-small text-ink-3">{row.valueNote}</span> : null}
             {row.tag ? <Tag kind={row.tag.kind}>{row.tag.label}</Tag> : null}
@@ -253,17 +255,17 @@ export function FactBlock({ block, context }: { block: Block; context: FactConte
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-baseline justify-between gap-x-[8px]">
                       <span className="text-sub font-semibold text-ink">{name}</span>
-                      <span className="whitespace-nowrap text-small text-ink-3">{best.company} <b className={`text-body tabular-nums ${best.kept < 0 ? 'text-negative-soft' : 'text-ink-2'}`}>{perHundred(best.kept)}</b></span>
+                      <span className="whitespace-nowrap text-small text-ink-3">{best.kept < 0 && block.losses ? <b className="text-sub text-negative-soft">Loses money</b> : <>{best.company} <b className={`text-body tabular-nums ${best.kept < 0 ? 'text-negative-soft' : 'text-ink-2'}`}>{perHundred(best.kept)}</b></>}</span>
                     </span>
-                    <SpreadLine dots={dots} reach={block.reach} slot={slot} />
-                    {dots.length > 1 ? <span className="sr-only">{dots.filter((dot) => dot !== best).map((dot) => `${dot.company}${dot.was ? ` in ${dot.was}` : ''} ${dot.text ?? perHundred(dot.kept)}`).join(', ')}</span> : null}
+                    <SpreadLine dots={dots} reach={block.reach} slot={slot} losses={block.losses} />
+                    {dots.length > 1 ? <span className="sr-only">{dots.filter((dot) => dot !== best || (dot.kept < 0 && block.losses)).map((dot) => `${dot.company}${dot.was ? ` in ${dot.was}` : ''} ${dot.text ?? perHundred(dot.kept)}`).join(', ')}</span> : null}
                   </span>
                 </li>
               );
             })}
           </ul>
-          <p aria-hidden className="ml-[71px] mr-[23px] flex justify-between pb-[12px] text-small tabular-nums text-ink-3">
-            {[-1, -0.5, 0, 0.5, 1].map((share) => <span key={share} className="w-0"><span className="block w-[40px] -translate-x-1/2 whitespace-nowrap text-center">{share === 0 ? '0' : perHundred(block.reach * share)}</span></span>)}
+          <p aria-hidden className="relative ml-[71px] mr-[23px] h-[30px] text-small tabular-nums text-ink-3">
+            {spreadMarks(block.reach, block.losses).map(([at, words]) => <span key={words} className="absolute top-0 -translate-x-1/2 whitespace-nowrap" style={{ left: `${at}%` }}>{words}</span>)}
           </p>
         </section>
       );
