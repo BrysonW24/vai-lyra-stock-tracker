@@ -26,6 +26,9 @@ export const HISTORY_CREDIT = {
   href: 'https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html',
 };
 
+/** How many made-up markets goal-outcomes.ts deals. With this many, a count near half moves by about 1 in 100 if they are dealt again. */
+export const MARKETS = 2000;
+
 /** The US share market month by month, dividends included. Read on the server only: see us-market-history.ts. */
 export interface MarketHistory {
   /** The month of the first move, as YYYY-MM. */

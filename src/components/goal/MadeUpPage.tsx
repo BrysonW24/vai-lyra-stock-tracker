@@ -7,8 +7,9 @@ import { MadeUpFan, RunLine } from '@/components/goal/MadeUpFan';
 import { Credit, FigureRow, NothingToDraw, WhyTwoCounts } from '@/components/goal/RoadViews';
 import { formatWholeCurrency } from '@/lib/format';
 import { formatDay, formatRate } from '@/lib/goal';
-import { roadScale, roundly } from '@/lib/goal-chart';
-import { feeWords, type MadeUp } from '@/lib/goal-made-up';
+import { monthWords, roadScale, roundly } from '@/lib/goal-chart';
+import { feeWords } from '@/lib/goal-fee';
+import type { MadeUp } from '@/lib/goal-made-up';
 import { HISTORY_CREDIT, PRICES_CREDIT } from '@/lib/goal-range';
 import { writtenDay } from '@/lib/local-day';
 
@@ -151,7 +152,7 @@ export function MadeUpPage({ range, names, beside = null }: { range: Exclude<Mad
           {beside ? <div className="order-7 min-w-0 lg:order-none">{beside}</div> : null}
         </div>
       </div>
-      <SourceLine source={`Lyra's sums, ${formatDay(range.startDay)}`} />
+      <SourceLine source={`Lyra's sums, ${formatDay(range.startDay)} · US shares to ${monthWords(range.restsOn.lastMonth)}`} />
       {/* The price index asks for its sentence and the day it was read wherever its figures are used. */}
       {pricesReadOn ? (
         <div className="px-[4px] text-small text-ink-3">

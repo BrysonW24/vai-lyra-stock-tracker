@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Action } from '@/components/ScreenKit';
 import { Sentences } from '@/components/Sentences';
 import { Segmented, Sheet, TextField } from '@/components/ScreenKitForms';
-import { feeWords, madeUpHref, MOST_FEE_PCT, readFee } from '@/lib/goal-made-up';
+import { feeWords, madeUpHref, MOST_FEE_PCT, readFee } from '@/lib/goal-fee';
 
 type View = 'past' | 'made-up';
 

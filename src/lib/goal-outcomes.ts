@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { daysBetween, monthsBetween } from '@/lib/goal';
-import { cents, drawnFrom, isMoney, LEAST_SEPARATE, levelsFor, LONGEST_RANGE_YEARS, middleOf, MONTH, shareOf, SHORTEST_RANGE_YEARS, type Drawn, type MarketHistory, type PriceHistory, type SpreadPoint } from '@/lib/goal-range';
+import { cents, drawnFrom, isMoney, LEAST_SEPARATE, levelsFor, LONGEST_RANGE_YEARS, MARKETS, middleOf, MONTH, shareOf, SHORTEST_RANGE_YEARS, type Drawn, type MarketHistory, type PriceHistory, type SpreadPoint } from '@/lib/goal-range';
 
 /**
  * A goal played through many made-up markets: how wide they spread, and how many ended at the goal or above.
@@ -9,12 +10,10 @@ import { cents, drawnFrom, isMoney, LEAST_SEPARATE, levelsFor, LONGEST_RANGE_YEA
  * is not held to the few long stretches there have been. It adds no new history: `separate` still says how little
  * there is. The count is of made-up markets. It is not a chance, and must never be worded as one.
  *
- * With `kind: 'history'` the months may not be passed on (see us-market-history.ts), so run it on the server and
- * send only the answer. With `kind: 'own'` there is nothing to protect and it can run on the phone.
+ * The months may not be passed on (see us-market-history.ts), so it runs on the server and only the answer is sent.
+ * What the dealing starts from, and which months were dealt, are never in the answer, a log or an error.
  */
 
-/** With this many, a count near half moves by about 1 in 100 if the markets are dealt again. */
-export const MARKETS = 2000;
 /** Months are dealt a year at a time, in the order they happened, so a fall that ran for months stays one fall. */
 export const DEALT_TOGETHER = 12;
 /** The most points a line is drawn with, as the road has. */
@@ -102,25 +101,13 @@ export type GoalOutcomes =
 /** Where a dealer stands. */
 type Place = [number, number, number, number];
 
-/** cyrb128: four whole numbers from a text, all four changed by any letter of it. */
+/** The first 128 bits of a text's SHA-256. */
 function placeFrom(text: string): Place {
-  let [a, b, c, d]: Place = [1779033703, 3144134277, 1013904242, 2773480762];
-  for (let i = 0; i < text.length; i += 1) {
-    const letter = text.charCodeAt(i);
-    a = b ^ Math.imul(a ^ letter, 597399067);
-    b = c ^ Math.imul(b ^ letter, 2869860233);
-    c = d ^ Math.imul(c ^ letter, 951274213);
-    d = a ^ Math.imul(d ^ letter, 2716044179);
-  }
-  a = Math.imul(c ^ (a >>> 18), 597399067);
-  b = Math.imul(d ^ (b >>> 22), 2869860233);
-  c = Math.imul(a ^ (c >>> 17), 951274213);
-  d = Math.imul(b ^ (d >>> 19), 2716044179);
-  a ^= b ^ c ^ d;
-  return [a, b ^ a, c ^ a, d ^ a];
+  const hash = createHash('sha256').update(text).digest();
+  return [hash.readInt32LE(0), hash.readInt32LE(4), hash.readInt32LE(8), hash.readInt32LE(12)];
 }
 
-/** sfc32: evenly spread numbers from 0 up to 1. Whole-number sums only, so every phone deals the same markets. `mark` and `back` deal one again. */
+/** sfc32: evenly spread numbers from 0 up to 1. `mark` and `back` deal one again. */
 function dealer(text: string): { next: () => number; mark: () => Place; back: (mark: Place) => void } {
   let [a, b, c, d] = placeFrom(text);
   const next = () => {
@@ -131,8 +118,6 @@ function dealer(text: string): { next: () => number; mark: () => Place; back: (m
     c = (((c << 21) | (c >>> 11)) + sum) | 0;
     return (sum >>> 0) / 4294967296;
   };
-  // The first few still show the text they came from.
-  for (let i = 0; i < 15; i += 1) next();
   return { next, mark: () => [a, b, c, d], back: (mark) => { [a, b, c, d] = mark; } };
 }
 
@@ -210,21 +195,25 @@ export function goalOutcomes(plan: OutcomePlan, assumption: MarketAssumption): G
   if (months < SHORTEST_RANGE_YEARS * 12 || months > LONGEST_RANGE_YEARS * 12) return { status: 'outside_years' };
 
   // Each length is dealt afresh: dealt alike, a goal of 14 months would be the one of 13 with a single real month added.
-  // The order also comes from the months themselves, so this file alone does not say which months were dealt.
-  const { next, mark, back } = dealer(`${months}:${assumption.kind === 'history' ? assumption.history.moves.join() : 'own'}`);
+  // The order also comes from every month there is to deal, so this file alone does not say which were dealt. The same
+  // months always give the same answer, and a new one changes it along with `restsOn.lastMonth`.
+  const orderFrom = (dealt: string) => dealer(`${months}:${dealt}`);
   let past: PastAverages | null = null;
+  let order: ReturnType<typeof dealer>;
   let deal: Deal;
   let restsOn: RestsOn;
   if (assumption.kind === 'history') {
     const read = readHistory(assumption, months);
     if ('status' in read) return read;
-    deal = fromHistory(read.months, next);
+    order = orderFrom(`${assumption.history.firstMonth}:${read.months.map(({ move }) => move).join()}`);
+    deal = fromHistory(read.months, order.next);
     restsOn = read.restsOn;
     past = averagesOf(read.months, Boolean(assumption.prices));
   } else {
     const { yearlyGrowthPct, yearlySwingPct } = assumption;
     if (!Number.isFinite(yearlyGrowthPct) || yearlyGrowthPct <= -100 || !Number.isFinite(yearlySwingPct) || yearlySwingPct < 0) return { status: 'unreadable' };
-    deal = fromOwn(yearlyGrowthPct, yearlySwingPct, next);
+    order = orderFrom('own');
+    deal = fromOwn(yearlyGrowthPct, yearlySwingPct, order.next);
     restsOn = { kind: 'own', yearlyGrowthPct, yearlySwingPct };
   }
 
@@ -248,7 +237,7 @@ export function goalOutcomes(plan: OutcomePlan, assumption: MarketAssumption): G
   const stood = drawnMonths.map(() => new Float64Array(MARKETS));
   const marks: Place[] = [];
   for (let market = 0; market < MARKETS; market += 1) {
-    marks.push(mark());
+    marks.push(order.mark());
     let point = 0;
     play((month, worth, prices) => {
       if (month !== drawnMonths[point]) return;
@@ -267,7 +256,7 @@ export function goalOutcomes(plan: OutcomePlan, assumption: MarketAssumption): G
     let highest = 0;
     let fall = 0;
     let putIn = 0;
-    back(marks[market]!);
+    order.back(marks[market]!);
     play((month, worth, prices) => {
       const real = worth / prices;
       // Each amount counts at what it could buy on the day it went in.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { goalOutcomes, MARKETS, THIN_LINES, type MarketAssumption, type OutcomePlan } from '../goal-outcomes';
+import { MARKETS } from '../goal-range';
+import { goalOutcomes, THIN_LINES, type MarketAssumption, type OutcomePlan } from '../goal-outcomes';
 
 /** Made-up moves, the first in Jan 1990. */
 const past = (moves: number[]): MarketAssumption => ({ kind: 'history', history: { firstMonth: '1990-01', moves } });
@@ -196,13 +197,6 @@ describe('a bad run and a good run, by hand', () => {
     const [shorter, longer] = [ends('2028-01-26'), ends('2028-02-26')];
     expect(longer.some((end, line) => ![1, 2].includes(end / shorter[line]!))).toBe(true);
   });
-  it('are dealt in an order that comes from the months themselves', () => {
-    // A change far too small to see in any answer still deals every market another way.
-    const moves = uneven(1204);
-    const nudged = moves.map((move, i) => (i === 600 ? move + 1e-12 : move));
-    const [one, other] = [moves, nudged].map((each) => ready(plan({ targetDate: '2030-12-26' }), past(each)).thinLines);
-    expect(other).not.toEqual(one);
-  });
   it('are given to three figures after today', () => {
     const { badRun, thinLines } = ready(plan({ amountNow: 1234.56, targetDate: '2030-12-26' }), past(uneven(1204)));
     expect(badRun.points[0]!.worth).toBe(1234.56);
@@ -220,5 +214,36 @@ describe('a bad run and a good run, by hand', () => {
     // The band's edge falls between two markets, and the run is one of them: the difference is a hair.
     expect(Math.abs(answer.badRun.points[10]!.worth / last.low - 1)).toBeLessThan(0.02);
     expect(Math.abs(answer.goodRun.points[10]!.worth / last.high - 1)).toBeLessThan(0.02);
+  });
+});
+
+describe('the order the months are dealt in', () => {
+  const twoYears = plan({ targetDate: '2028-12-26' });
+  it('is another one when a month changes, however little, and when a new month arrives, which the answer dates', () => {
+    const moves = uneven(1204);
+    const [before, nudged, after] = [moves, moves.map((move, i) => (i === 600 ? move + 1e-12 : move)), [...moves, 1]].map((each) => ready(twoYears, past(each)));
+    expect(nudged!.thinLines).not.toEqual(before!.thinLines);
+    expect(after!.thinLines).not.toEqual(before!.thinLines);
+    expect([before, after].map((answer) => answer!.restsOn)).toMatchObject([{ lastMonth: '2090-04' }, { lastMonth: '2090-05' }]);
+  });
+  it('is not told: the answer has these parts and no others', () => {
+    const answer = ready(twoYears, past(uneven(1204)));
+    expect(Object.keys(answer).sort()).toEqual(['badRun', 'goodRun', 'markets', 'months', 'past', 'points', 'reached', 'restsOn', 'status', 'thinLines', 'todaysMoney', 'yearlyFeePct']);
+    expect(Object.keys(answer.badRun).sort()).toEqual(['points', 'worstFallPct']);
+    expect(answer.badRun.points.map((point) => Object.keys(point).sort())).toEqual(Array(3).fill(['month', 'putIn', 'worth']));
+  });
+  it('cannot be learnt by running this file on another history of the same length', () => {
+    // Setting two answers side by side needs to know which months each market was dealt. Someone without the history
+    // would run the code on one of their own, where each start gives its own figure, and read the starts off that.
+    const EACH = 0.002;
+    const ramp = Array.from({ length: 1204 }, (_, i) => Math.exp(EACH * i));
+    const yearFrom = (moves: number[], start: number) => Array.from({ length: 12 }, (_, i) => moves[(start + i) % moves.length]!).reduce((all, move) => all * move, 1);
+    // A year from `start` on the ramp grows by EACH times 12 starts and 66, in logs.
+    const starts = ready(twoYears, past(ramp)).thinLines.map((line) => Math.round((Math.log(line[1]! / line[0]!) / EACH - 66) / 12));
+    const right = (moves: number[]) =>
+      ready(twoYears, past(moves)).thinLines.filter((line, i) => Math.abs(line[1]! / line[0]! / yearFrom(moves, starts[i]!) - 1) < 0.006).length;
+    // It does read the starts of their own history: all but a year that runs over the end. It says nothing of the real one.
+    expect(right(ramp)).toBeGreaterThan(30);
+    expect(right(uneven(1204))).toBeLessThan(12);
   });
 });

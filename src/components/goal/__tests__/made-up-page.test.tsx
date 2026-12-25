@@ -27,7 +27,7 @@ describe('the Made-up view', () => {
   it('gives a range first, says what it is not, and names who made its figures', () => {
     render(<MadeUpPage range={range()} names={4} />);
     expect(document.querySelector('[data-range]')!.textContent).toMatch(/^A\$[\d,]+ and A\$[\d,]+$/);
-    for (const words of ['8 in 10 ended between', '2,000 made-up markets: real years in new orders', 'Adding A$400 a month.', "In today's money.", 'Not a promise.', 'US shares since 1926', 'Your own 4 names', 'Tax and the dollar', 'Prices read 24 Dec 2026', "Lyra's sums, 26 Dec 2026"]) expect(text()).toContain(words);
+    for (const words of ['8 in 10 ended between', '2,000 made-up markets: real years in new orders', 'Adding A$400 a month.', "In today's money.", 'Not a promise.', 'US shares since 1926', 'Your own 4 names', 'Tax and the dollar', 'Prices read 24 Dec 2026', "Lyra's sums, 26 Dec 2026 · US shares to Oct 2026"]) expect(text()).toContain(words);
     expect(text()).toMatch(/\d+ in 100 years were this close/);
     for (const name of [/French/, /Labor Statistics/]) expect(screen.getByRole('link', { name }).getAttribute('target')).toBe('_blank');
   });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GoalPlan } from '@/lib/goal';
-import { feeWords, madeUpFor, madeUpHref, readFee, withinRange } from '@/lib/goal-made-up';
+import { feeWords, madeUpHref, readFee } from '@/lib/goal-fee';
+import { madeUpFor, withinRange } from '@/lib/goal-made-up';
 import type { PriceHistory } from '@/lib/goal-range';
 
 const history = { firstMonth: '1926-07', moves: Array.from({ length: 1204 }, (_, i) => 1.008 + 0.05 * Math.sin(i * 1.7)) };

@@ -3,9 +3,8 @@ import { Plus } from 'lucide-react';
 import { Action, EmptyState, HeadlineFigure, ListCard, NOTICE_LINK, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { RoadFan } from '@/components/goal/RoadFan';
 import { monthWords, roundly } from '@/lib/goal-chart';
-import { HISTORY_CREDIT, PRICES_CREDIT } from '@/lib/goal-range';
+import { HISTORY_CREDIT, MARKETS, PRICES_CREDIT } from '@/lib/goal-range';
 import { writtenDay } from '@/lib/local-day';
-import { MARKETS } from '@/lib/goal-outcomes';
 import { FIRST_YEARS, lengthWords, type GoalRoad } from '@/lib/goal-road';
 import { formatWholeCurrency } from '@/lib/format';
 
