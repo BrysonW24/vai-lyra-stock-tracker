@@ -1,0 +1,8 @@
+{
+  "title": "Updates keeps the last read when the store is away",
+  "highlights": [
+    "Each published market read is now also saved in the database.",
+    "When the shared store does not answer, Updates shows the last saved read with its date and says so, in place of an empty page.",
+    "The saved copy is used only then, and it needs migration 147 applied before it holds anything."
+  ]
+}

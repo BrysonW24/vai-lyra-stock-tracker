@@ -66,6 +66,42 @@ describe('the last good read', () => {
   });
 });
 
+describe('the last saved read, from the database', () => {
+  it('is shown, marked as saved, when the store does not answer and this server has loaded none', async () => {
+    store.loadLatestRead.mockRejectedValue(down);
+    const saved = vi.fn().mockResolvedValue(friday);
+    // The figures drawn from the facts live in the store that failed, so the copy carries only its own blocks.
+    expect(await latestReadForPage(TUESDAY, saved)).toEqual({ read: friday, figures: null, failed: { lastGoodAt: null, saved: true } });
+  });
+
+  it('is never asked for while the store answers, or while this server still holds a read', async () => {
+    const saved = vi.fn().mockResolvedValue({ ...friday, session: '2026-12-10' });
+    await latestReadForPage(SUNDAY, saved);
+    store.loadLatestRead.mockResolvedValue(null);
+    await latestReadForPage(SUNDAY, saved);
+    store.loadLatestRead.mockResolvedValue(friday);
+    await latestReadForPage(SUNDAY, saved);
+    store.loadLatestRead.mockRejectedValue(down);
+    expect((await latestReadForPage(TUESDAY, saved)).failed).toEqual({ lastGoodAt: SUNDAY.toISOString() });
+    expect(saved).not.toHaveBeenCalled();
+  });
+
+  it('leaves the page saying the load failed when there is no copy or it cannot be read', async () => {
+    store.loadLatestRead.mockRejectedValue(down);
+    const none = { read: null, figures: null, failed: { lastGoodAt: null } };
+    expect(await latestReadForPage(TUESDAY, async () => null)).toEqual(none);
+    expect(await latestReadForPage(TUESDAY, async () => { throw new Error('database away'); })).toEqual(none);
+  });
+
+  it('is drawn with its date and one line saying it is the last saved read', () => {
+    render(<MarketReadView read={friday} failed={{ lastGoodAt: null, saved: true }} available now={TUESDAY} />);
+    expect(words(screen.getByRole('alert'))).toBe('Lyra could not check for a newer read. This is the last saved read, from Fri 11 Dec.');
+    expect(screen.getByText('41 closed higher, 20 lower, 3 flat.')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('could not be loaded');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
 describe('the notice when the read did not load', () => {
   it('keeps the last good figures and says when they were read, in red', () => {
     render(<MarketReadView read={friday} failed={{ lastGoodAt: SUNDAY.toISOString() }} available now={TUESDAY} />);

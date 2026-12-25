@@ -22,6 +22,7 @@ import {
   type PublishedRead,
   type StoredBriefing,
 } from '@/lib/updates/store';
+import { saveReadCopy } from '@/lib/updates/saved-read';
 
 export const dynamic = 'force-dynamic';
 
@@ -169,6 +170,8 @@ async function publishRead(parsed: z.infer<typeof MarketRead>) {
   else {
     if (rewrite) await saveFacts(rewrite);
     await saveRead(read);
+    // The database's copy, for a day the store does not answer. It never fails the publish.
+    await saveReadCopy(read);
     if (rewrite) await markRefreshed(parsed.session);
   }
   return NextResponse.json({ ok: true, session: read.session, prose: prose !== null, rehearsal });
