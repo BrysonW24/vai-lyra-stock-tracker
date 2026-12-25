@@ -553,7 +553,8 @@ def weeks(*reads, stored=None, first=0):
 
 
 def refusing():
-    return Models(writer_model=[PRAISE] * 9, judge_model=[{"supported": True}] * 9)
+    """Both models write, and the rules refuse both."""
+    return Models(writer_model=[PRAISE] * 9, judge_model=[PRAISE] * 9)
 
 
 def writing():
@@ -586,10 +587,27 @@ def test_a_new_version_of_the_rules_asks_again(monkeypatch):
     assert asked[0] and again["does"]["value"]["text"] == GOOD
 
 
-@pytest.mark.parametrize("silent", [lambda: Models(), lambda: Models(writer_model=[draft()] * 9)])
+@pytest.mark.parametrize("silent", [
+    pytest.param(lambda: Models(), id="both silent"),
+    pytest.param(lambda: Models(writer_model=[draft()] * 9), id="no judge"),
+    pytest.param(lambda: Models(writer_model=[PRAISE] * 9), id="first refused, second silent"),
+    pytest.param(lambda: Models(judge_model=[PRAISE] * 9), id="first silent, second refused"),
+    pytest.param(lambda: Models(writer_model=[PRAISE], judge_model=[PRAISE] * 9), id="first refused, then silent when asked again"),
+    pytest.param(lambda: Models(writer_model=[draft()], judge_model=[{}, PRAISE, PRAISE]), id="first not judged, second refused"),
+])
 def test_a_week_when_a_model_does_not_answer_is_not_a_try(silent):
-    kept, _, _ = weeks((PAGES, silent()), (PAGES, silent()), (PAGES, silent()), (PAGES, writing()))
+    kept, counts, _ = weeks((PAGES, silent()), (PAGES, silent()), (PAGES, silent()), (PAGES, writing()))
+    assert [week["does:not_a_try"] for week in counts] == [1, 1, 1, 0]
     assert kept["does"]["value"]["text"] == GOOD
+
+
+def test_a_judge_that_says_no_to_both_is_a_try():
+    def no():
+        return Models(writer_model=[draft(), {"supported": False}], judge_model=[{"supported": False}, draft()])
+
+    kept, counts, asked = weeks((PAGES, no()), (PAGES, no()), (PAGES, writing()))
+    assert [week["does:judge_refused"] for week in counts] == [1, 1, 0] and asked[2] == 0
+    assert kept["does"]["value"]["refused"]["tries"] == 2
 
 
 def test_last_years_sentence_stays_as_it_was_while_this_years_is_refused():

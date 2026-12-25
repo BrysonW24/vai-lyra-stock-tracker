@@ -60,8 +60,7 @@ COMPONENT = "company_sentence"
 SENTENCE_VERSION = 1
 # A report whose sentence was refused is asked about in this many weekly reads, then left until a new report or version.
 SENTENCE_TRIES = 2
-# Answers that say nothing about the sentence: no model answered, or there was nothing to ask. These never count as a try.
-NOT_A_REFUSAL = frozenset({"no_model_answer", "no_judge_answer", "no_second_model", "report_unread", "no_business_section"})
+# It is a try only when every model gave a usable answer: one that was silent might have written a sentence that passed.
 
 _CO_CHIEF = re.compile(r"\bco[\s-]*(chief executive|ceo\b)", re.IGNORECASE)
 
@@ -205,19 +204,25 @@ def doc_url(cik: int, filing: dict[str, str]) -> str:
     return FORM4_DOC_URL.format(cik=cik, accession_nodash=filing["accession"].replace("-", ""), doc=filing["doc"].split("/")[-1])
 
 
-def write_sentence(section: str, chain: list[Target], ask: Callable[..., Completion]) -> tuple[dict[str, str] | None, str]:
-    """(the checked sentence, or None; a public-safe label). The rules decide first, then a different model must agree."""
+def write_sentence(
+    section: str, chain: list[Target], ask: Callable[..., Completion], silent: list[str] | None = None,
+) -> tuple[dict[str, str] | None, str]:
+    """(the checked sentence, or None; a public-safe label). The rules decide first, then a different model must agree.
+    `silent` is given the name of each model that had to answer and gave nothing usable: the label holds one reason only."""
+    silent = [] if silent is None else silent
     label = "no_model_answer"
     shown = fence(screen(section).text)  # what a model reads; the rules check against the report as filed
     for writer in chain:
         judges = [target for target in chain if target.model != writer.model]
         if not judges:
+            silent.append(writer.label)
             return None, "no_second_model"
         hint = ""
         for _attempt in range(2):
             answer = ask(writer, system=WRITER_SYSTEM, user=f"{hint}The business section:\n\n{shown}", max_tokens=700, temperature=0.1, schema=WRITER_SCHEMA, schema_name="company_sentence")
             draft = parse_json_object(answer.text) if answer.ok else None
             if not isinstance(draft, dict) or not all(isinstance(draft.get(key), str) for key in ("sentence", "quote")):
+                silent.append(writer.label)
                 break
             text, quote = draft["sentence"].strip(), draft["quote"].strip()
             why = "instruction" if repeats_an_order(text, quote) else sentence.why_refused(text, quote, section)
@@ -232,6 +237,7 @@ def write_sentence(section: str, chain: list[Target], ask: Callable[..., Complet
                         break
                 else:
                     label = "no_judge_answer"
+                    silent += [judge.label for judge in judges]
                 break
             label = why
             missing = "" if why == "instruction" else ", ".join(sentence.words_not_in(text, quote)[:8])
@@ -349,10 +355,13 @@ def read_company(
         elif chain:
             text = reader.sec(url)
             section = sentence.business_section(text, report["form"]) if text else None
-            draft, label = write_sentence(section, chain, ask) if section else (None, "report_unread" if text is None else "no_business_section")
+            silent: list[str] = []
+            draft, label = write_sentence(section, chain, ask, silent) if section else (None, "report_unread" if text is None else "no_business_section")
             counts[f"does:{label}"] += 1
             kept = {**draft, "period": report["period"], "version": SENTENCE_VERSION} if draft else None
-            if draft is None and label not in NOT_A_REFUSAL:
+            if section and draft is None and silent:
+                counts["does:not_a_try"] += 1
+            elif section and draft is None:
                 rows.append(refused_row(symbol, stored, {"url": url, "version": SENTENCE_VERSION, "tries": tries + 1}, now, report["filed"]))
         if kept:
             rows.append(_row(symbol, "does", kept, now, url, report["filed"]))
