@@ -17,6 +17,8 @@ import { saveNotificationPreferences } from '@/lib/notifications/preferences';
 import { VoicePreview } from './VoicePreview';
 import { DEFAULT_NOTIFICATION_PREFERENCES, type NotificationPreferences, type VoiceId } from '@/lib/notifications/types';
 import { VOICE_PRESETS, voicePreset } from '@/lib/notifications/voice';
+import { HowManyAlerts } from '@/components/notifications/HowManyAlerts';
+import { howMany, howManySends, HOW_MANY_NAME } from '@/components/notifications/how-many';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 import { deviceTimezone } from '@/lib/timezone';
 import { AlertModeChoice, ImportantAlerts } from './AlertModeChoice';
@@ -43,7 +45,7 @@ interface NotificationTestResult {
   routeReason?: string;
 }
 
-type Panel = Channel | 'Voice' | 'More alerts' | 'Minimum score' | 'How alerts work';
+type Panel = Channel | 'Voice' | 'More alerts' | 'How many' | 'How alerts work';
 const channels = { telegram: 'Telegram', whatsapp: 'WhatsApp', slack: 'Slack' };
 const voices = { analyst: 'Precise and neutral', coach: 'Warm and direct', minimal: 'Just the numbers', narrator: 'Told as a story' };
 const moreAlerts = [
@@ -108,7 +110,6 @@ export function PushNotificationSetup() {
   const [status, setStatus] = useState<'loading' | 'signedOut' | 'failed' | 'ready' | 'solo'>('loading');
   const [panel, setPanel] = useState<Panel | null>(null);
   const [destination, setDestination] = useState('');
-  const [scoreDraft, setScoreDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [snoozedUntil, setSnoozedUntil] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -119,7 +120,6 @@ export function PushNotificationSetup() {
   const waiting = busy !== null || phone.busy;
   const connected = !!verifiedDestination(account, 'telegram');
   const choice = accountAlertsChoice(prefs, snoozedUntil);
-  const invalidScore = scoreDraft !== null && (!/^\d+$/.test(scoreDraft) || Number(scoreDraft) > 100);
   const channel = panel === 'telegram' || panel === 'whatsapp' || panel === 'slack' ? panel : null;
 
   useEffect(() => {
@@ -170,7 +170,7 @@ export function PushNotificationSetup() {
   // Only send fields edited here. The other screens own per-name mutes, channel verification
   // and message times. Saving a form must never opt someone in or turn a snooze indefinite.
   async function savePrefs() {
-    if (!ready || waiting || invalidScore) return;
+    if (!ready || waiting) return;
     const fields = [
       'portfolioMovementAlerts', 'watchlistMovementAlerts', 'levelAlerts', 'paperTradeAlerts',
       'voice', 'minRelevanceScore', 'orderApprovalAlerts', 'instantAlerts', 'themeAlerts', 'macroAlerts',
@@ -321,7 +321,6 @@ export function PushNotificationSetup() {
       {WATCH_SCORE} and above is a setup that is forming, {STRONG_SCORE} and above is a strong one.
     </p>
   );
-  const scoreLabel = 'Minimum signal score';
 
   return (
     <div className="space-y-3">
@@ -391,13 +390,12 @@ export function PushNotificationSetup() {
           <SwitchRow name="Paper bot" checked={ready && prefs.paperTradeAlerts} onChange={(paperTradeAlerts) => updatePrefs({ paperTradeAlerts })} />
         </ListCard>
         <ListCard label="Alert details">
-          <SheetRow title="Minimum score" value={ready ? invalidScore ? 'Check score' : String(prefs.minRelevanceScore) : undefined}
-            second={`${WATCH_SCORE} forming, ${STRONG_SCORE} strong`} onClick={() => open('Minimum score')} />
+          <SheetRow title="How many" value={ready ? HOW_MANY_NAME[howMany(prefs.minRelevanceScore)] : undefined}
+            second={ready ? howManySends(howMany(prefs.minRelevanceScore), prefs.minRelevanceScore) : undefined} onClick={() => open('How many')} />
           <SheetRow title="Voice" value={ready ? voicePreset(prefs.voice).name : undefined} onClick={() => open('Voice')} />
           {ready && <PlainRow name="Quiet hours" value={`${prefs.quietStart} to ${prefs.quietEnd}`} href="/account/schedule" chevron />}
         </ListCard>
-        {invalidScore && !panel && <p role="alert" className="text-sub text-negative-soft">Check your minimum score before saving.</p>}
-        <Action wide quiet={!connected && account.telegramConnect !== false} className={focusButton} disabled={!ready || waiting || invalidScore} onClick={savePrefs}>
+        <Action wide quiet={!connected && account.telegramConnect !== false} className={focusButton} disabled={!ready || waiting} onClick={savePrefs}>
           {busy === 'save' ? 'Saving…' : <><span aria-hidden>Save</span><span className="sr-only">Save preferences</span></>}
         </Action>
         {!panel && feedback}
@@ -425,25 +423,12 @@ export function PushNotificationSetup() {
               {moreAlerts.map(([key, title, second]) => <SwitchRow key={key} name={title} second={second} disabled={waiting} checked={prefs[key]} onChange={(on) => updatePrefs({ [key]: on })} />)}
             </ul>
           )}
-          {panel === 'Minimum score' && (
+          {panel === 'How many' && (
             <>
+              <HowManyAlerts floor={prefs.minRelevanceScore} savedFloor={savedPrefs.current.minRelevanceScore}
+                onChange={(minRelevanceScore) => updatePrefs({ minRelevanceScore })} />
               {scoreHelp}
-              <p className="text-sub text-ink-2">Lower the minimum to hear about more setups.</p>
-              <div className="flex items-center gap-3">
-                <input id="score-floor" type="range" aria-label={scoreLabel} aria-describedby="score-floor-help" min={0} max={100} step={5}
-                  value={prefs.minRelevanceScore} className={`min-h-11 min-w-0 flex-1 accent-blue ${focusButton}`}
-                  onChange={(event) => { setScoreDraft(null); updatePrefs({ minRelevanceScore: Number(event.target.value) }); }} />
-                <div className="w-20 shrink-0">
-                  <input type="text" inputMode="numeric" className={compactFieldClass} aria-label={scoreLabel}
-                    aria-invalid={invalidScore || undefined} aria-describedby={invalidScore ? 'score-floor-error' : 'score-floor-help'}
-                    value={scoreDraft ?? String(prefs.minRelevanceScore)} onChange={(event) => {
-                      const draft = event.target.value;
-                      setScoreDraft(draft);
-                      if (/^\d+$/.test(draft) && Number(draft) <= 100) updatePrefs({ minRelevanceScore: Number(draft) });
-                    }} />
-                </div>
-              </div>
-              {invalidScore && <p id="score-floor-error" role="alert" className="text-sub text-negative-soft">Enter a whole number from 0 to 100. Still using {prefs.minRelevanceScore}.</p>}
+              <p className="text-xs text-ink-3">Nothing changes until you press Save.</p>
             </>
           )}
           {panel === 'Voice' && (
@@ -500,7 +485,7 @@ export function PushNotificationSetup() {
             <Action quiet wide disabled={waiting} onClick={() => changeChannel(channel, true)}>Disconnect {channels[channel]}</Action>
           )}
           {feedback}
-          {!channel && <Action wide quiet disabled={waiting || (panel === 'Minimum score' && invalidScore)} onClick={close}>Done</Action>}
+          {!channel && <Action wide quiet disabled={waiting} onClick={close}>Done</Action>}
         </div>
       </Sheet>
     </div>

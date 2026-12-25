@@ -1,0 +1,8 @@
+{
+  "title": "Choose more or fewer alerts",
+  "highlights": [
+    "Notifications now asks whether you want more or fewer alerts, and says what each sends, in place of a score to set.",
+    "Your alerts stay exactly as they are until you pick one and press Save."
+  ],
+  "bump": "patch"
+}
