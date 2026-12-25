@@ -76,7 +76,7 @@ describe.each(['google', 'openrouter'])('the AI page and Ask agree for %s', (pro
     await openPage();
     fireEvent.click(screen.getByRole('button', { name: /^Choose a different AI/ }));
     const sheet = within(screen.getByRole('dialog', { name: 'Use your own key' }));
-    fireEvent.change(sheet.getByLabelText('Model'), { target: { value: provider } });
+    fireEvent.click(sheet.getAllByRole('radio').find((radio) => radio.getAttribute('value') === provider)!);
     if (key) fireEvent.change(sheet.getByLabelText('API key'), { target: { value: key } });
     fireEvent.click(sheet.getByRole('button', { name: 'Save AI settings' }));
   };

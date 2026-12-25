@@ -106,6 +106,60 @@ describe('AI, On or Off', () => {
   });
 });
 
+describe('AI, each company with its own mark', () => {
+  /** The marks drawn in a part of the page, by file. A company with no file draws letters and no picture. */
+  const marks = (part: HTMLElement) => [...part.querySelectorAll('[data-logo]')].map((box) => box.querySelector('img')?.getAttribute('src') ?? `letters ${(box as HTMLElement).dataset.letters}`);
+
+  it('names who runs the free models, with both marks', async () => {
+    await page(FREE);
+    expect(answer().textContent).toContain('Free, run by Cloudflare or Groq');
+    expect(marks(answer())).toEqual(['/landing/ai/cloudflare.png', '/landing/ai/groq.png']);
+  });
+
+  it('names OpenAI for the house key, and nobody when nothing answers', async () => {
+    await page(HOUSE);
+    expect(answer().textContent).toContain('Answers come from OpenAI');
+    expect(marks(answer())).toEqual(['/landing/ai/openai.png']);
+    cleanup();
+    await page(NONE);
+    expect(marks(answer())).toEqual([]);
+    cleanup();
+    await page(null);
+    expect(marks(answer())).toEqual([]);
+  });
+
+  it('puts the mark of the company the key is with on the card and on the key row', async () => {
+    saveAi({ ...DEFAULT_AI, provider: 'google', mode: 'byo', apiKey: 'made-up-key' });
+    await page(FREE);
+    expect(marks(answer())).toEqual(['/landing/ai/gemini.png']);
+    const row = screen.getByRole('button', { name: /^Choose a different AI/ });
+    expect(row.textContent).toContain('Your key is with Gemini');
+    expect(marks(row)).toEqual(['/landing/ai/gemini.png']);
+  });
+
+  it('draws a mark beside every company to pick, and letters for the one Lyra holds no mark for', async () => {
+    await page(FREE);
+    const sheet = openKey();
+    const picks = sheet.getAllByRole('radio').map((radio) => [radio.getAttribute('value'), marks(radio.closest('label') as HTMLElement)[0]]);
+    expect(Object.fromEntries(picks)).toEqual({
+      openai: '/landing/ai/openai.png',
+      google: '/landing/ai/gemini.png',
+      openrouter: '/landing/ai/openrouter.png',
+      anthropic: '/landing/ai/claude.png',
+      xai: 'letters XA',
+    });
+  });
+
+  it('says a free model answers with no key only for a company where that is so', async () => {
+    const line = 'With no key, a free open model answers.';
+    await page({ ...HOUSE, freeAvailable: true });
+    const sheet = openKey();
+    expect(sheet.queryByText(line)).toBeNull();
+    fireEvent.click(sheet.getByRole('radio', { name: 'Claude' }));
+    expect(sheet.getByText(line)).toBeTruthy();
+  });
+});
+
 describe('AI, one tap down', () => {
   it('keeps the switch, and opens the practice account from a row', async () => {
     await page(FREE);
@@ -132,7 +186,7 @@ describe('AI, one tap down', () => {
     saveAi({ ...DEFAULT_AI, provider: 'xai', mode: 'byo', apiKey: 'made-up-key' });
     await page(FREE);
     const sheet = openKey();
-    fireEvent.change(sheet.getByLabelText('Model'), { target: { value: 'anthropic' } });
+    fireEvent.click(sheet.getByRole('radio', { name: 'Claude' }));
     // One company's key is never offered to another.
     expect((sheet.getByLabelText('API key') as HTMLInputElement).value).toBe('');
     fireEvent.keyDown(document, { key: 'Escape' });

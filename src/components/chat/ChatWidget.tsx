@@ -9,6 +9,7 @@ import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
 import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, KeyRound, Loader2, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
+import { AiCompanies } from '@/components/AiCompanies';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, GroupLabel, ICON, IconTile, ListCard, Notice, PlainRow, TextAction, TickerRow, kitLabelClass } from '@/components/ScreenKit';
 import { SwitchRow, TextField } from '@/components/ScreenKitForms';
@@ -38,6 +39,7 @@ import {
   type AiFailureReason,
 } from '@/lib/ai/failures';
 import { loadShareBook, saveShareBook } from '@/lib/ai/share-book';
+import { FREE_MODEL_HOSTS } from '@/lib/ai/companies';
 import { whoAnswersReader } from '@/lib/ai/who-answers';
 import { soloHoldingsForModel, soloWatchForModel } from '@/lib/ai/solo-book';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
@@ -1266,9 +1268,10 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                       {m.feedback?.issue && <OpenIssue issue={m.feedback.issue} />}
                       {m.figuresOnly && <p className="mt-1.5 text-xs text-ink-dim">Figures only - no model wrote this reply.</p>}
                       {m.freeStandIn && (
-                        <p className="mt-1.5 text-xs text-ink-dim">
-                          The hosted model could not answer, so Lyra&apos;s free open-source model (hosted by Cloudflare or Groq) wrote this reply.
-                        </p>
+                        <div className="mt-1.5 grid gap-[6px] text-xs text-ink-dim">
+                          <p>The hosted model could not answer, so Lyra&apos;s free open-source model (hosted by Cloudflare or Groq) wrote this reply.</p>
+                          <AiCompanies label="Free, run by" ids={FREE_MODEL_HOSTS} />
+                        </div>
                       )}
                     </AnswerCard>
                     {m.action && m.actionStatus !== 'dismissed' && actionBlock(m, i, m.action)}
@@ -1352,6 +1355,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                   {sourceWords} <span className={INLINE_LINK}>How it works</span>
                 </summary>
                 <div className="max-h-[40vh] space-y-3 overflow-y-auto pb-2">
+                  {usingFree ? <AiCompanies label="Free, run by" ids={FREE_MODEL_HOSTS} /> : null}
                   {usingFree ? (
                     <p>
                       A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ''} Free answers are written by an open-source model hosted by Cloudflare or Groq. Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
