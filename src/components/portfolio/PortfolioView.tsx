@@ -856,7 +856,37 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       )}
       {/* A person who has sold everything can still see and remove their saved sales. */}
       {empty && !adding && salesKept && <ul className="terminal-panel rounded-card px-4 empty:hidden"><SoldSharesRow /></ul>}
-      {/* The first card of portfolio-v3.html: the holdings against the S&P 500 as a picture. A sample book's says it is one. */}
+      {/* What it is worth and the day's move lead the page; the gap to the index comes second, over its chart
+          (review fix list, row 19). The order changed and nothing was added. */}
+      {bookRead && !empty && !adding && !opened && !mineWaits && (
+      <section aria-label="Portfolio total">
+        {pricesPending ? (
+          <div className="px-1">
+            <p className={kitLabelClass}>Worth now</p>
+            <div className="mt-1 min-h-10">{readingPrices}</div>
+          </div>
+        ) : (
+          <BookFigures holdings={holdings} worth={worth} days={days.map(({ figure }) => figure)} fx={data.fx ?? null} account={data.mode === 'supabase'} dividends={showDividends} />
+        )}
+        {pendingCosts.length > 0 && (
+          <div className="mt-2 space-y-1 px-1 text-xs text-ink-2">
+            <p>Saved cost as entered. Current value and gain are unavailable while prices load.</p>
+            <ul>
+              {pendingCosts.map((holding) => {
+                const amount = holding.quantity * holding.averageBuyPrice + (holding.brokerageFee ?? 0);
+                const currency = quotes[holding.symbol]?.currency ?? (holding.symbol.endsWith('.AX') ? 'AUD' : null);
+                const cost = holding.averageBuyPrice <= 0 || !Number.isFinite(amount) ? NO_COST
+                  : currency ? formatCurrency(amount, currency) : `${formatNumber(amount, 2)} (currency unconfirmed)`;
+                return <li key={holding.symbol}>{holding.symbol}: {cost}</li>;
+              })}
+            </ul>
+          </div>
+        )}
+        {/* What the one figure puts together, at which rate and from which day. */}
+        {!pricesPending && convertedTotal?.note && <p className="mt-2 px-1 text-small text-ink-2" data-testid="book-together">{convertedTotal.note}</p>}
+      </section>
+      )}
+      {/* The first chart of portfolio-v3.html: the holdings against the S&P 500 as a picture. A sample book's says it is one. */}
       {bookRead && !empty && !adding && !opened && readOnly && <AgainstIndexCard holdings={holdings} account={data.mode === 'supabase'} labels={SAMPLE_LABELS} />}
       {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && !mineWaits && (
         <>
@@ -880,32 +910,6 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       )}
       {bookRead && !empty && !adding && !opened && !mineWaits && (
       <div className="space-y-2">
-        <section aria-label="Portfolio total">
-          {pricesPending ? (
-            <div className="px-1">
-              <p className={kitLabelClass}>Worth now</p>
-              <div className="mt-1 min-h-10">{readingPrices}</div>
-            </div>
-          ) : (
-            <BookFigures holdings={holdings} worth={worth} days={days.map(({ figure }) => figure)} fx={data.fx ?? null} account={data.mode === 'supabase'} dividends={showDividends} />
-          )}
-          {pendingCosts.length > 0 && (
-            <div className="mt-2 space-y-1 px-1 text-xs text-ink-2">
-              <p>Saved cost as entered. Current value and gain are unavailable while prices load.</p>
-              <ul>
-                {pendingCosts.map((holding) => {
-                  const amount = holding.quantity * holding.averageBuyPrice + (holding.brokerageFee ?? 0);
-                  const currency = quotes[holding.symbol]?.currency ?? (holding.symbol.endsWith('.AX') ? 'AUD' : null);
-                  const cost = holding.averageBuyPrice <= 0 || !Number.isFinite(amount) ? NO_COST
-                    : currency ? formatCurrency(amount, currency) : `${formatNumber(amount, 2)} (currency unconfirmed)`;
-                  return <li key={holding.symbol}>{holding.symbol}: {cost}</li>;
-                })}
-              </ul>
-            </div>
-          )}
-          {/* What the one figure puts together, at which rate and from which day. */}
-          {!pricesPending && convertedTotal?.note && <p className="mt-2 px-1 text-small text-ink-2" data-testid="book-together">{convertedTotal.note}</p>}
-        </section>
         {/* On the sample the page's one main button loads your own file. On Mine, one quiet row keeps it in an account. */}
         {readOnly && <Action wide onClick={openImport}>Load your CommSec file</Action>}
         {onTour && !sampleBook && (
