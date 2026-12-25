@@ -254,6 +254,12 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     if (rows.scan) openScan(rows.tables, rows.scan, started);
     Object.assign(rows.tables, worldRows(started), themeRows(started));
     for (const [table, more] of Object.entries(goalRows(started))) rows.tables[table] = [...(rows.tables[table] ?? []), ...more];
+    // The loop's rows also hold the readers of the monthly goal check-in (goal-monthly.loop.ts), on the loop's fixed day.
+    if (rowsFile.endsWith('loop-rows.json')) {
+      const monthly = JSON.parse(readFileSync(join(HERE, 'goal-monthly-rows.json'), 'utf8'));
+      rows.users = [...rows.users, ...monthly.users];
+      for (const [table, more] of Object.entries(monthly.tables)) rows.tables[table] = [...(rows.tables[table] ?? []), ...more];
+    }
     return rows;
   };
   let data = sample();
