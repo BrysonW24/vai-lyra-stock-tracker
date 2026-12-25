@@ -10,7 +10,7 @@ import { localDayIso } from '@/lib/local-day';
 import type { NextAction } from '@/lib/next-best-actions';
 import { thresholdsForRisk, type PortfolioAction } from '@/lib/portfolio-actions';
 import { oneNameLimit } from '@/lib/size-limit';
-import { bookTotals, onePerName, sharesOfAll, uniqueNames, unpricedNote, type FxRates } from '@/lib/portfolio-totals';
+import { bookTotals, onePerName, rateInWords, shareRateDay, sharesOfAll, uniqueNames, unpricedNote, type FxRates } from '@/lib/portfolio-totals';
 import { sessionDay } from '@/lib/saved-price-since';
 import { tradeCurrency } from '@/lib/symbols';
 import type { LocalQuotes } from '@/lib/local-dashboard';
@@ -196,6 +196,7 @@ export function everyReached(input: TodayInput): ReachedFact[] {
     });
   // A size limit compares each holding with the whole book, so it is only stated once every holding's
   // share count and price have settled: one still being checked or left out for a split moves them all.
+  const rateFrom = shareRateDay(input.holdings, input.fx);
   const bookSettled = input.holdings.every(figuresSettled);
   const holdings = onePerName(sharesOfAll(input.holdings, input.fx ?? null) ?? input.holdings).flatMap((h): ReachedFact[] => {
     const base = { symbol: h.symbol, day: priceDay(h) };
@@ -208,7 +209,7 @@ export function everyReached(input: TodayInput): ReachedFact[] {
     if (h.riskState === 'elevated_risk') facts.push({ ...base, kind: 'risk', value: Number.NaN, line: null, text: `${h.symbol}: Lyra reads rising risk.` });
     if (bookSettled && h.portfolioWeight > t.maxPositionPct) {
       const whose = oneNameLimit(input.maxPositionPct).own ? 'your' : 'the default';
-      facts.push({ ...base, kind: 'size', value: h.portfolioWeight, line: t.maxPositionPct, text: `${h.symbol} is ${Math.round(h.portfolioWeight)}% of your holdings, above ${whose} ${t.maxPositionPct}% limit.` });
+      facts.push({ ...base, kind: 'size', value: h.portfolioWeight, line: t.maxPositionPct, text: `${h.symbol} is ${Math.round(h.portfolioWeight)}% of your holdings, above ${whose} ${t.maxPositionPct}% limit${rateFrom ? `, at ${rateInWords(rateFrom)}` : ''}.` });
     }
     return facts;
   });

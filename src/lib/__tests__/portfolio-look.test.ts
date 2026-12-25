@@ -125,7 +125,8 @@ describe('needs a look', () => {
     const fx = { asOf: '24 Dec', usdPer: { AUD: 0.5 } };
     expect(look({ reader })).toMatchObject({ rows: [], quiet: 'No holding is past the loss line, down 5% over a month or reporting this week.', notes: ['Size not checked: two currencies.'] });
     expect(said(look({ reader: { ...reader, fx } }))).toEqual([expect.stringMatching(/^NVDA is 33% of your portfolio \| Above your limit of 25% in one name.* · rate 24 Dec$/)]);
-    expect(look({ reader: { ...reader, fx, maxPositionPct: 40 } })).toMatchObject({ rows: [], quiet: expect.stringContaining('No holding is past a limit'), notes: ['Size checked at the exchange rate 24 Dec.'] });
+    expect(look({ reader: { ...reader, fx, maxPositionPct: 40 } })).toMatchObject({ rows: [], quiet: expect.stringContaining('No holding is past a limit'), notes: ['Size checked at the exchange rate of 24 Dec.'] });
+    expect(look({ reader: { ...reader, fx: { ...fx, asOf: 'read 10 Dec' }, maxPositionPct: 40 } }).notes).toEqual(['Size checked at the exchange rate read 10 Dec.']);
     expect(said(look({ reader: { ...reader, fx, maxPositionPct: null } }))).toEqual(['NVDA is 33% of your portfolio | Your largest holding by A$2,000 · rate 24 Dec']);
   });
 

@@ -16,7 +16,7 @@
 import { anniversaryOf, CGT_APPROACH_WINDOW_DAYS, cgtStatusFor } from '@/lib/cgt';
 import { formatCurrency } from '@/lib/format';
 import { dayInWords, DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
-import { isPriced, onePerName, sharesOfAll, uniqueNames } from '@/lib/portfolio-totals';
+import { isPriced, onePerName, shareRateDay, sharesOfAll, uniqueNames } from '@/lib/portfolio-totals';
 import { priceAsOf } from '@/lib/price-as-of';
 import { oneNameLimit } from '@/lib/size-limit';
 import { tradeCurrency } from '@/lib/symbols';
@@ -96,8 +96,10 @@ const step = (value: number) => Math.floor(Math.abs(value) / 5) * 5;
 export const largestFirst = (holdings: PortfolioHolding[]) => onePerName(holdings).filter(isPriced).sort((a, b) => b.portfolioWeight - a.portfolioWeight);
 
 /** " · rate 24 Dec": the day of the exchange rate behind a size, where two currencies were put together. */
-export const rateDay = ({ holdings, fx }: Pick<NextInput, 'holdings' | 'fx'>) =>
-  fx && sharesOfAll(holdings, null) === null && sharesOfAll(holdings, fx) !== null ? ` · rate ${fx.asOf}` : '';
+export const rateDay = ({ holdings, fx }: Pick<NextInput, 'holdings' | 'fx'>) => {
+  const day = shareRateDay(holdings, fx);
+  return day ? ` · rate ${day}` : '';
+};
 
 function reachedRows(input: NextInput): NextRow[] {
   const limit = oneNameLimit(input.maxPositionPct);
