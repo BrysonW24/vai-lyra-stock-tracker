@@ -480,7 +480,9 @@
         "src/lib/reading-words.ts",
         "src/lib/solo-prices-reading.ts",
         "src/lib/bar-basis.ts",
-        "src/lib/portfolio-lines.ts"
+        "src/lib/portfolio-lines.ts",
+        "src/lib/steps.ts",
+        "src/lib/day-steps.ts"
       ],
       "chains": [
         "data-integrity"

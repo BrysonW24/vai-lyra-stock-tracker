@@ -26,8 +26,9 @@ import { barPriceAsOf, closeDayOf, lastCloseWords, sharedCloseDay, type PriceSta
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
 import { BookFigures } from '@/components/portfolio/BookFigures';
-import { dayFigure } from '@/lib/portfolio-figures';
 import { SoldSharesRow } from '@/components/portfolio/SoldSharesRow';
+import { DayStepsCard } from '@/components/portfolio/DayStepsCard';
+import { dayParts } from '@/lib/portfolio-figures';
 import { TradeCheckRow } from '@/components/portfolio/TradeCheckRow';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
@@ -501,7 +502,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const audPerUsd = data.fx?.usdPer.AUD ? 1 / data.fx.usdPer.AUD : null;
   const days = worth.map(({ currency }) => {
     const rows = worth.length === 1 ? holdings : holdings.filter((holding) => currencyOf(holding) === currency);
-    return dayFigure(rows, sessionMove, currency, audPerUsd, (counted) => moveDayWords(counted.map(moveSource)));
+    return dayParts(rows, sessionMove, currency, audPerUsd, (counted) => moveDayWords(counted.map(moveSource)));
   });
   // The gain since you bought, one line for each figure of worth. It sits one tap in, beside what was paid.
   const gainStats = gainLines.map((t): [string, string, string] => {
@@ -669,7 +670,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               <div className="mt-1 min-h-10">{readingPrices}</div>
             </div>
           ) : (
-            <BookFigures holdings={holdings} worth={worth} days={days} fx={data.fx ?? null} account={data.mode === 'supabase'} dividends={showDividends} />
+            <BookFigures holdings={holdings} worth={worth} days={days.map(({ figure }) => figure)} fx={data.fx ?? null} account={data.mode === 'supabase'} dividends={showDividends} />
           )}
           {pendingCosts.length > 0 && (
             <div className="mt-2 space-y-1 px-1 text-xs text-ink-2">
@@ -704,6 +705,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         {noCost && !pricesPending && <p className="px-1 text-xs text-accent">{noCost}</p>}
       </div>
       )}
+
+      {/* What moved the day, over the holdings it moved (chart-waterfall-v3.html). Real figures only, so never a sample book. */}
+      {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && <DayStepsCard days={days} />}
 
       {/* The holdings take the full width; the forms sit in a row underneath, reached by Add holding. */}
       <section className={opened ? 'hidden' : 'grid gap-[12px]'}>

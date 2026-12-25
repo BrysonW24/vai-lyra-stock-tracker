@@ -9,6 +9,7 @@ import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop
 import { BrandLogo } from '@/components/BrandLogo';
 import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
+import { StepBars } from '@/components/charts/StepBars';
 import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
 import { GitHubMark } from '@/components/GitHubMark';
 import { LogoTile } from '@/components/LogoTile';
@@ -187,6 +188,7 @@ export function VisualShowcase() {
             <SplitBar label="Example: EXA 50%, EXB 30%, EXC 20%" parts={[{ name: 'EXA', share: 50, tone: slot.get('EXA')! }, { name: 'EXB', share: 30, tone: slot.get('EXB')! }, { name: 'EXC', share: 20, tone: slot.get('EXC')! }]} />
             <SplitBar label="Example: passes 4 of 5 checks" parts={[...[1, 2, 3, 4].map((check) => ({ name: `Check ${check}`, share: 1, tone: 'positive' as const })), { name: 'Check 5', share: 1, tone: 'off' as const }]} />
             <MoveBars label="Example: what moved today" rows={[{ name: 'EXA', value: 410, text: '+$410', slot: slot.get('EXA')! }, { name: 'EXB', value: 265, text: '+$265', slot: slot.get('EXB')! }, { name: 'EXC', value: -115, text: '-$115', slot: slot.get('EXC')! }]} />
+            <StepBars label="Example: what moved your day" rows={[{ name: 'EXA', value: 410, text: '+$410' }, { name: 'EXB', value: 265, text: '+$265' }, { name: 'EXC', value: -915, text: '-$915' }, { name: 'Your day', value: -240, text: '-$240', total: true }]} />
           </div>
         );
       })())}
