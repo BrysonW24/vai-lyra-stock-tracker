@@ -26,6 +26,13 @@ describe('the founder case - June quarter 2026, live figures captured 2026-11-18
     expect(read.livingStandards).toBe('under-pressure');
   });
 
+  it('gives pay its own year only when its quarter is not the one the growth is for', () => {
+    expect(read.headline).not.toContain('in the year to');
+    const wagesAhead = readEconomy(withChanges(JUNE_2026, { realWages: { period: '2026-Q3' } }));
+    expect(wagesAhead.headline).toContain('over the year to the June quarter 2026');
+    expect(wagesAhead.headline).toContain('pay bought 0.6% less after inflation in the year to the September quarter 2026');
+  });
+
   it('says the growth came from more hours, not more productive ones - citing the published hours figure', () => {
     const living = q(read, 'living');
     expect(living.answer).toContain('Output per hour worked fell 0.2%');

@@ -365,6 +365,7 @@ export async function getMacroContextLive(
           // The live figure is Yahoo's, so it names and opens Yahoo, not the seeded row's source.
           source: 'Yahoo Finance',
           sourceUrl: 'https://finance.yahoo.com/quote/AUDUSD%3DX/',
+          day: daysOf(payload).audusd,
           readAt: row?.captured_at ?? undefined,
         };
       }

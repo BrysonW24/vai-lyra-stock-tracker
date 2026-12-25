@@ -439,7 +439,9 @@ function buildHeadline(all: EconomyIndicator[], growth: EconomyQuestion, living:
   s += pcA < 0 ? `, but output per person fell ${fmt(pcA)}%` : gdpA - pcA >= 0.5 ? `, but output per person grew only ${fmt(pcA)}%` : ` and output per person ${moved(pcA)}`;
 
   if (live(realWages) && realWages.value < -THRESHOLDS.realWageFlatBand) {
-    s += ` and pay bought ${fmt(realWages.value)}% less after inflation`;
+    // Wages come out about three weeks before the national accounts, so for a while they are a quarter ahead.
+    const ownYear = realWages.period === gdp!.period ? '' : ` in the year to the ${periodLabel(realWages.period)}`;
+    s += ` and pay bought ${fmt(realWages.value)}% less after inflation${ownYear}`;
   } else if (live(income) && isNum(income.annual) && income.annual < THRESHOLDS.incomeFalling) {
     s += ` and real income per person fell ${fmt(income.annual)}%`;
   }
