@@ -259,5 +259,5 @@ export async function readStanding(io: StandingSources, userId: string, plan: Sa
   // Shares bought that day did not make the whole day's move, and with no day saved the row's own is the latest it can be.
   const throughout = held.every((lot) => (lot.purchase_date ?? lot.created_at ?? '9999').slice(0, 10) < on);
   const whole = throughout && all.every((holding) => holding.on === on && holding.moved !== null);
-  return { ...against(plan, on, total), dayChange: whole ? all.reduce((sum, holding) => sum + holding.moved!, 0) : null, source, on };
+  return { ...against(plan, on, total), dayChange: whole ? all.reduce((sum, holding) => sum + holding.moved!, 0) : null, ...(cash === null ? { noCash: true as const } : null), source, on };
 }
