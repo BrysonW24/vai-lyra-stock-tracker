@@ -40,7 +40,7 @@ test('a buy with its day chosen: the holding says that day', async ({ page }, in
   await expect(page.getByText(`Saved to your trade log: 5 ${IDEA} you bought at US$80.00.`)).toBeVisible();
 
   const holding = await openTheHolding(page);
-  await expect(holding.getByText('Bought 1 December 2026')).toBeVisible();
+  await expect(holding.getByText('Bought 1 Dec 2026')).toBeVisible();
   await pictures(page, info, 'buy-day-chosen-holding');
   await expectNoCrash(page);
 });
