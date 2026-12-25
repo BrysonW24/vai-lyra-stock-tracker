@@ -3,7 +3,7 @@ import { asReturningVisitor, expect, expectNoCrash, test } from '../e2e/support'
 
 /**
  * Home and Portfolio for someone looking around with no account: the sample first, then their own two holdings by the
- * switch, one in each currency. Chromium and WebKit. Pictures land in signed-in-pictures/look-around.
+ * switch, one in each currency, and Home's first card for them on its own. Chromium and WebKit. Pictures land in signed-in-pictures/look-around.
  */
 const HELD = [
   { symbol: 'NVDA', quantity: 10, averageBuyPrice: 100, purchaseDate: '2026-06-10' },
@@ -56,6 +56,16 @@ for (const width of [320, 375, 430, 1280]) {
         // Portfolio lists every holding. Home's card gives the total, and names one only when it has something to say.
         if (screen.name === 'portfolio') await expect(page.locator('main').getByText('BHP').filter({ visible: true }).first()).toBeVisible();
         await shot('mine');
+
+        // Home's first card for US and Australian shares: one line in Australian dollars against the S&P 500. A picture
+        // to look at, of the card alone and opened so the rates' source shows. It waits for the line and is taken
+        // either way, since the prices and the rates here are the real ones and may not answer.
+        if (screen.name === 'home') {
+          const card = page.locator('[data-home-portfolio]').filter({ visible: true });
+          await card.getByRole('list', { name: 'Lines in the chart' }).getByRole('listitem').first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+          await card.locator('summary').click({ timeout: 5_000 }).catch(() => undefined);
+          await card.screenshot({ path: `signed-in-pictures/look-around/home-card-both-currencies-${project.name}-${width}-${theme}.png` });
+        }
       });
     }
   }

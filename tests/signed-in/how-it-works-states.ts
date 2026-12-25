@@ -3,7 +3,7 @@ import { expect } from '../e2e/support';
 import { reader } from './session';
 
 /** How Lyra works, for a person to set beside account-how-it-works-v3.html. The drawing shows 320 in dark too. */
-const page = { path: '/account/how-it-works', user: reader('alerts-reader@example.test'), darkAt320: true };
+const page = { path: '/account/how-it-works', user: reader('alerts-reader@example.test'), darkToo: true };
 
 export const HOW_IT_WORKS_STATES = [
   { ...page, name: 'how-lyra-works' },

@@ -173,6 +173,9 @@ export interface PaperAccountSummary {
   // Realised performance from closed round-trip trades.
   realisedPnl: number;
   closedTrades: number;
+  /** How many of them made money, and how many lost it: a trade that came out even is neither. Absent in an older reply. */
+  wins?: number;
+  losses?: number;
   winRate: number;
   avgWin: number;
   avgLoss: number;
@@ -248,6 +251,8 @@ export async function getPaperAccountSummary(): Promise<PaperAccountSummary> {
     equityCurve: [...EQUITY_SERIES].reverse().map((p) => p.equity),
     realisedPnl: analytics.realisedPnl,
     closedTrades: analytics.closedTrades,
+    wins: analytics.wins,
+    losses: analytics.losses,
     winRate: analytics.winRate,
     avgWin: analytics.avgWin,
     avgLoss: analytics.avgLoss,

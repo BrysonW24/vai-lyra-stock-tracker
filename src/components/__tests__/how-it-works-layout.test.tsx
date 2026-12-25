@@ -97,7 +97,7 @@ describe("How Lyra works", () => {
     const { container } = render(<HowLyraWorks />);
     for (const [title, line] of [
       ["What gets sent", "Below relevance 40 is dropped, by default."],
-      ["Why trust the ranking", "Under 20 results, it shows the count and no rate."],
+      ["Why trust the ranking", "Under 20 results, it shows how many rose and no rate."],
       ["Your watchlist and portfolio", "Solo sends no alerts."],
       ["Import from a broker", "For tax, use your broker's own statements."],
       ["Check a trade first", "It is research, not advice."],
