@@ -84,6 +84,17 @@ describe('the rows of the small companies an answer names', () => {
     expect(said([{ symbol: second.symbol, currentPrice: 9.1, signalScore: 70 }])).toBe(true);
   });
 
+  it('gives a scanned company its price with where and which day it is from, which can be newer than its score', () => {
+    const row = { symbol: first.symbol, score: 72, close: 9.1, priceChange1d: 1.8, scoredDay: '2026-12-22', priceDay: '2026-12-23', priceFinal: true } as SignalRow;
+    const [drawn] = draw(answer(first), { signals: [row] });
+    expect(drawn!.scoredDay).toBe('2026-12-22');
+    expect(drawn!.price!.price).toContain('9.10');
+    expect(drawn!.price!.move.text).toContain('+1.8%');
+    expect(drawn!.price!.from).toBe('Yahoo Finance, Wed 23 Dec');
+    expect(draw(answer(first), { signals: [{ ...row, close: NaN }] })[0]!.price).toEqual({ price: 'No price', move: { text: 'Not read today', tone: 'flat' } });
+    expect(draw(answer(first))[0]!.price).toBeUndefined();
+  });
+
   it('gives a scanned company its score and day, and never calls one unscanned when the scan is not known', () => {
     const row = { symbol: first.symbol, score: 72, close: 9.1, scoredDay: '2026-12-23' } as SignalRow;
     expect(draw(answer(first), { signals: [row] })[0]).toMatchObject({ score: 72, scoredDay: '2026-12-23' });

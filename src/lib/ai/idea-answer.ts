@@ -4,14 +4,12 @@
  * holds. No model writes any of it, no order is placed, and a line with no source is left out. A results date is not one.
  */
 import { NO_ORDER_PLACED } from '@/lib/ai/order-claims';
+import { priceWords } from '@/lib/ai/price-words';
 import { isStoredRead } from '@/lib/bar-basis';
-import { formatSignedPercent } from '@/lib/format';
 import { tradingCurrency } from '@/lib/fx';
-import { dayOfMove, moveWithDay } from '@/lib/home-words';
 import { dayInWords } from '@/lib/local-day';
 import { markPrice } from '@/lib/mark-price';
-import { moneyNamed } from '@/lib/money-named';
-import { priceDayOf, priceSources } from '@/lib/price-as-of';
+import { priceDayOf } from '@/lib/price-as-of';
 import { isKnown } from '@/lib/score-words';
 import { isStrongSetup } from '@/lib/strong-setups';
 import { readPracticeEvidence, type PracticeEvidence } from '@/lib/trading/practice-evidence';
@@ -62,23 +60,20 @@ function sides(signal: SignalRow, evidence: PracticeEvidence | null, solo: boole
 async function ideaOf(signal: SignalRow, solo: boolean, note: string[]): Promise<IdeaAnswer> {
   const evidence = await readPracticeEvidence(signal.symbol).catch(() => null);
   const { good, bad } = sides(signal, evidence, solo);
-  const move = signal.priceChange1d;
-  const price = markPrice(signal);
-  const known = price > 0 && Number.isFinite(move) ? moveWithDay(formatSignedPercent(move), dayOfMove(signal)) : null;
-  const day = priceDayOf(signal);
+  const { price, move, from } = priceWords(signal);
   const count = evidence?.count;
-  const unread = [...(price > 0 ? [] : ['its price today']), ...(isStoredRead(signal, solo) || !scanDay(signal) ? ['its daily prices'] : []), 'news'];
+  const unread = [...(from ? [] : ['its price today']), ...(isStoredRead(signal, solo) || !scanDay(signal) ? ['its daily prices'] : []), 'news'];
   return {
     symbol: signal.symbol,
     company: signal.companyName,
-    price: price > 0 ? moneyNamed(price, tradingCurrency(signal.symbol)) : 'No price',
-    move: known ? { text: known.text, tone: !known.known ? 'flat' : move > 0 ? 'up' : move < 0 ? 'down' : 'flat' } : { text: price > 0 ? 'Move not read' : 'Not read today', tone: 'flat' },
+    price,
+    move,
     groups: [
       { label: 'Against', lines: bad },
       { label: 'For', lines: good },
       { label: 'How often strong setups rose', lines: count ? [{ fact: count.fact, source: `${count.from}. Past results do not predict the next one` }] : [] },
     ].filter((group) => group.lines.length > 0),
-    note: [...note, ...(price > 0 ? [`Price from ${priceSources([{}])}, ${day ? dayInWords(day) : 'its day was not read'}.`] : []), `Not checked: ${unread.join(', ')}.`],
+    note: [...note, ...(from ? [`Price from ${from}.`] : []), `Not checked: ${unread.join(', ')}.`],
   };
 }
 

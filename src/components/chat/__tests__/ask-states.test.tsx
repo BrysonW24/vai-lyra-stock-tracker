@@ -226,7 +226,7 @@ describe('an answer', () => {
     expect(document.body.textContent).not.toContain('Risk for AAAA');
     expect(document.body.textContent).toContain(other);
     // No score is drawn, so none has a day.
-    expect(document.body.textContent).not.toMatch(/Scored at|is not known/);
+    expect(document.body.textContent).not.toMatch(/Lyra's scan|day not known/);
     fireEvent.change(screen.getByLabelText('Message to Lyra'), { target: { value: 'And the first one?' } });
     fireEvent.click(screen.getByLabelText('Send'));
     await screen.findByText('Noted.');
@@ -236,7 +236,16 @@ describe('an answer', () => {
   it('says which close its scores are from', async () => {
     boot([{ ok: true, text: 'ADBE scores 72.', rows: [{ symbol: 'ADBE', company: 'Adobe', score: 72, scoredDay: '2026-12-23' }] }]);
     await ask('How is ADBE?');
-    expect(await screen.findByText('Scored at the Wed 23 Dec close.')).toBeTruthy();
+    expect(await screen.findByText("Score from Lyra's scan, at the Wed 23 Dec close.")).toBeTruthy();
+  });
+
+  it('leads a scanned small company with its price and move, and gives its score, price and risk each a source and day', async () => {
+    const companies = [{ symbol: 'AAAA', company: 'Example Works', score: 72, scoredDay: '2026-12-22', price: { price: 'US$9.10', move: { text: '+1.8% on Wednesday', tone: 'up' }, from: 'Yahoo Finance, Wed 23 Dec' }, risk: { fact: 'Risk: one customer is most of its sales.', source: "Lyra's notes of June 2026" } }];
+    boot([{ ok: true, text: 'AAAA is on the scan.', companies }]);
+    await ask('How is AAAA?');
+    expect(await screen.findByText('US$9.10')).toBeTruthy();
+    for (const words of ['+1.8% on Wednesday', 'Score 72', "Lyra's scan, at the Tue 22 Dec close", 'Price from Yahoo Finance, Wed 23 Dec.', "Lyra's notes of June 2026"]) expect(screen.getByText(words)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\bbuy\b/i);
   });
 
   it('draws no chart when the reply carries none', async () => {

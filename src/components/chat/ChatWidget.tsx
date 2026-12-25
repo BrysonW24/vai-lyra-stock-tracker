@@ -56,7 +56,7 @@ import { ASK_WAIT_MS, STATUS_WAIT_MS, askBody, failureLines, lostReason, refused
 import { factsAsText } from '@/components/chat/card-facts';
 import { CompanyRows } from '@/components/chat/CompanyRows';
 import { IdeaEvidence } from '@/components/chat/IdeaEvidence';
-import { scoreDays, wordsBesideRows } from '@/components/chat/row-words';
+import { priceLines, scoreDays, wordsBesideRows } from '@/components/chat/row-words';
 import type { CompanyRow } from '@/lib/ai/small-company-rows';
 import { PretendTradeSheet } from '@/components/practice/PretendTradeSheet';
 import type { IdeaAnswer } from '@/lib/ai/idea-question';
@@ -73,6 +73,8 @@ interface ProposedAction {
   /** The card's name row: company and industry, and the scan's score (null: not scored). */
   company?: string;
   score?: number | null;
+  /** The day of the close the score is from. */
+  scoredDay?: string;
   /** 'sell': a sale the reader says they made. It always carries the typed shares and price. */
   side?: 'buy' | 'sell';
   notional?: number;
@@ -164,15 +166,14 @@ interface AnswerRow {
   scoredDay?: string;
 }
 
-/** Which close the scores drawn under an answer are from. */
-const daysUnder = ({ rows, companies }: Pick<ChatMessage, 'rows' | 'companies'>) =>
-  scoreDays([...(companies ?? []).filter(({ score }) => typeof score === 'number'), ...(rows ?? [])].map(({ scoredDay }) => scoredDay));
+/** Which close the scores in an answer's rows are from. A small company's row says its own. */
+const daysUnder = ({ rows }: Pick<ChatMessage, 'rows'>) => scoreDays((rows ?? []).map(({ scoredDay }) => scoredDay));
 
-/** The small lines under an answer's rows, the day of their scores first. Undefined when there are none. */
+/** The small lines under an answer's rows, where their figures are from first. Undefined when there are none. */
 function notesUnder(m: ChatMessage): string[] | undefined {
   if (m.idea || m.facts) return m.idea?.note ?? m.note;
   const { line } = daysUnder(m);
-  const lines = [...(line ? [line] : []), ...(m.note ?? [])];
+  const lines = [...priceLines(m.companies), ...(line ? [line] : []), ...(m.note ?? [])];
   return lines.length ? lines : undefined;
 }
 
@@ -182,7 +183,7 @@ export interface CodeNext {
   goStep?: { label: string; href: string };
   /** The pretend trade an answer about one name offers first, and the reader's own trade after it. */
   tryStep?: { symbol: string; label: string };
-  logStep?: { symbol: string; company?: string; score: number | null };
+  logStep?: { symbol: string; company?: string; score: number | null; scoredDay?: string };
 }
 
 /*
@@ -1073,18 +1074,18 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
     setMessages((m) => [
       ...m,
       { role: 'user', content: step.label },
-      { role: 'assistant', content: offerText(action), action: { ...action, company: row?.company, score: row?.score ?? null }, actionStatus: 'proposed' },
+      { role: 'assistant', content: offerText(action), action: { ...action, company: row?.company, score: row?.score ?? null, scoredDay: row?.scoredDay }, actionStatus: 'proposed' },
     ]);
   };
   /** "Log a trade I made": the card a typed trade opens, with its shares and price left for the reader to fill in. */
-  const offerLog = ({ symbol, company, score }: NonNullable<CodeNext['logStep']>) => {
+  const offerLog = ({ symbol, company, score, scoredDay }: NonNullable<CodeNext['logStep']>) => {
     setSuggestions([]);
     // The pretend trade stays the first step while the card is open.
     setCodeNext(({ tryStep, goStep }) => ({ tryStep, goStep }));
     setMessages((m) => [
       ...m,
       { role: 'user', content: LOG_LABEL },
-      { role: 'assistant', content: `I can log a trade you have made in ${symbol}.\nEnter the shares and the price you paid, then confirm.`, action: { type: 'log_trade', side: 'buy', symbol, company, score }, actionStatus: 'proposed' },
+      { role: 'assistant', content: `I can log a trade you have made in ${symbol}.\nEnter the shares and the price you paid, then confirm.`, action: { type: 'log_trade', side: 'buy', symbol, company, score, scoredDay }, actionStatus: 'proposed' },
     ]);
   };
   // Up to three, in the render's order: Ask, then Do (or a second Ask), then Go. A Do step is left out
@@ -1372,7 +1373,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
         {/* The name row: logo, ticker, company and industry, and the scan's score, or "no score yet". */}
         <ul data-card-name>
           {typeof action.score === 'number' && Number.isFinite(action.score) ? (
-            <TickerRow symbol={symbol} company={action.company} score={action.score} word={false} />
+            <TickerRow symbol={symbol} company={action.company} score={action.score} word={false} below={<p className="text-xs text-ink-3">{scoreDays([action.scoredDay]).line}</p>} />
           ) : (
             <TickerRow symbol={symbol} company={action.company} note={<span className="block text-xs text-ink-3">no score yet</span>} />
           )}
@@ -1655,7 +1656,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                             <PlainRow key="risk" name="What could go wrong" second={`${m.facts.risk.fact} · ${m.facts.risk.source}`} />]
                         : m.rows?.length || m.companies?.length ? (
                             <>
-                              {m.companies && <CompanyRows companies={m.companies} dayOf={daysUnder(m).each} />}
+                              {m.companies && <CompanyRows companies={m.companies} />}
                               {m.rows?.map(({ symbol, company, score, scoredDay }) => (
                                 <TickerRow key={symbol} symbol={symbol} company={company} score={score} word={false} sub={daysUnder(m).each?.(scoredDay)} />
                               ))}
