@@ -10,6 +10,7 @@ import { openInAddress, parseStack } from '@/lib/findings/stack';
 import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { Chips, OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { InvestigationDrawerStack } from './InvestigationDrawerStack';
+import { MostLinked, mostLinked } from './MostLinked';
 
 /**
  * The connections map as explore-graph.html draws it: one map of every name across the findings, so a reader
@@ -306,16 +307,9 @@ export function InvestigationGraph({ findings, industries = {} }: {
   return (
     <div className="space-y-[12px]">
       <PageHeader title="Connections map" sub="How the names connect" />
+      {/* The finding and its picture lead, the chips under them (v3 review, money screens, 5). */}
+      <MostLinked {...mostLinked(ranked.map((node) => ({ name: node.name, links: linkedTo(node.id, graph.nodes, graph.edges).length })))} example={!isLive} />
       {example}
-      <Chips
-        label="Show names by kind"
-        value={kind}
-        onChange={(next) => {
-          setKind(next);
-          setPicked(null);
-        }}
-        options={[{ value: 'all', label: `All ${ranked.length}` }, ...kinds.map((type) => ({ value: type as string, label: KIND[type].many }))]}
-      />
       <NameMap
         graph={graph}
         kind={kind}
@@ -325,6 +319,15 @@ export function InvestigationGraph({ findings, industries = {} }: {
           if (kind !== 'all' && node.type !== kind) setKind('all');
           setPicked(node.id);
         }}
+      />
+      <Chips
+        label="Show names by kind"
+        value={kind}
+        onChange={(next) => {
+          setKind(next);
+          setPicked(null);
+        }}
+        options={[{ value: 'all', label: `All ${ranked.length}` }, ...kinds.map((type) => ({ value: type as string, label: KIND[type].many }))]}
       />
       <GroupLabel>Selected</GroupLabel>
       <ListCard label="Selected name" foot={[linked]}>

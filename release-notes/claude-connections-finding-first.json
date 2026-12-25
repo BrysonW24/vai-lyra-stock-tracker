@@ -1,0 +1,7 @@
+{
+  "title": "The Connections map opens on its finding",
+  "highlights": [
+    "The Connections map now opens on the name with the most links, then the map, with the chips under it."
+  ],
+  "bump": "patch"
+}
