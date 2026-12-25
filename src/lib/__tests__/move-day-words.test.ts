@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { latestSession, moveDayWords } from '@/lib/home-words';
+import { DAY_NOT_KNOWN, dayOfMove, latestSession, moveDayWords, moveWithDay } from '@/lib/home-words';
 import { dayChangeLine } from '@/lib/ticker-screen';
 import type { SignalRow } from '@/types/scanner';
 
@@ -49,3 +49,23 @@ describe("the word after a day's move", () => {
     expect(dayChangeLine(row({ priceDay: '2026-12-21', priceFinal: false }), 'supabase').text).toBe('+$3.44 (+2.5%) today');
   });
 });
+
+describe("one name's move and its day", () => {
+  it('gives the day one move is from, and null when no day came with it', () => {
+    expect(dayOfMove(row({ priceDay: '2026-12-18', priceFinal: true }))).toBe('on Friday');
+    expect(dayOfMove(row({ priceDay: '2026-12-21', priceFinal: false }))).toBe('today');
+    // No day, no time, or a day that is not a date: there is no day to name.
+    expect(dayOfMove({ symbol: 'NVDA' })).toBeNull();
+    expect(dayOfMove({ symbol: 'NVDA', lastUpdated: '' })).toBeNull();
+    expect(dayOfMove({ symbol: 'NVDA', sessionDate: '2026-02-31' })).toBeNull();
+    // A sample row is dated like any other where a page shows one.
+    expect(dayOfMove(row({ sample: true, priceDay: '2026-12-18', priceFinal: true }))).toBe('on Friday');
+  });
+
+  it('prints the figure with its day, or that the day is not known and no figure', () => {
+    expect(moveWithDay('+0.8%', 'on Friday')).toEqual({ text: '+0.8% on Friday', known: true });
+    expect(moveWithDay('+0.8%', null)).toEqual({ text: DAY_NOT_KNOWN, known: false });
+    expect(DAY_NOT_KNOWN).toBe('Day not known');
+  });
+});
+

@@ -1,0 +1,8 @@
+{
+  "title": "Small holding charts say which day their figures are from",
+  "highlights": [
+    "The percent has an end day: The card now says the day its percents run to, such as \"Over 1 month, to Wed 24 Dec\", and both days when two markets end a day apart.",
+    "The price always has a day: When a holding's move for the day was not read, its tile gives the day of the price in place of \"Move not read\"; a price or move with no day says \"Day not known\"."
+  ],
+  "bump": "minor"
+}

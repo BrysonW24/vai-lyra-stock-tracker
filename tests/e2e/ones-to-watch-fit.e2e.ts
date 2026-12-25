@@ -92,11 +92,12 @@ for (const width of [320, 1280]) {
     await page.goto(ADDRESS);
     const line = page.getByRole('main').getByText(/Prices:.*Research,\snot\sadvice/).filter({ visible: true });
     await expect(line).toHaveCount(1);
-    await expect(line).toContainText(/Filings:\sSEC\s·\sContracts:\sUSAspending/);
+    // Read as a person sees it: a part the style sheet hides is not on the line.
+    await expect(line).toContainText(/Filings:\sSEC\s·\sContracts:\sUSAspending/, { useInnerText: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth), 'the page scrolls sideways').toBeLessThanOrEqual(width);
 
     await card.evaluate((box) => box.remove());
     await expect(line).toHaveCount(1);
-    await expect(line).not.toContainText(/SEC|USAspending/);
+    await expect(line).not.toContainText(/SEC|USAspending/, { useInnerText: true });
   });
 }

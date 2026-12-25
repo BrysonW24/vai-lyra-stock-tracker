@@ -42,6 +42,7 @@ from workers.stock_scanner.outcome_engine import (
 )
 from workers.stock_scanner.paper_idea_levels import label_levels
 from workers.stock_scanner.paper_idea_outcomes import label_pretend_buys
+from workers.stock_scanner.score_label import SCORE_UNTESTED
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("stock_scanner.outcome_job")
@@ -392,6 +393,7 @@ def build_followup_body(outcome: OutcomeResult, moves: list[float]) -> str:
     ]
     if moves:
         parts.append(cohort_line(moves))
+    parts.append(SCORE_UNTESTED)
     return " ".join(parts) + "\nResearch, not advice."
 
 

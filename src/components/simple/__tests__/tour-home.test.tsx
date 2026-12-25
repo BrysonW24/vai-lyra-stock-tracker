@@ -7,6 +7,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HomeDate } from '@/components/HomeDate';
 import { GettingStartedBanner } from '@/components/GettingStartedBanner';
 import { TourHomeBook, TourHomeDate, TourHomeSwitch, TourHomeWatching } from '@/components/simple/TourHome';
 import { saveLocalHoldings } from '@/lib/local-portfolio';
@@ -70,6 +71,19 @@ describe('Home on Look around', () => {
     expect(screen.queryByText('Your book')).toBeNull();
     expect(screen.queryByText('Names you watch')).toBeNull();
     expect(await screen.findByText('See your own holdings on every device')).toBeTruthy();
+  });
+
+  it('keeps a place for the date at the top before the date is read, with the Sample tag after it', () => {
+    // As first sent: the date is not known yet, and its place is already there.
+    const first = document.createElement('div');
+    first.innerHTML = renderToString(<HomeDate sample />);
+    expect(first.querySelector('[data-home-date]')?.textContent).toBe('');
+    expect(first.querySelector('[data-home-date]')?.nextElementSibling?.textContent).toBe('Sample');
+    // Once read, the date is in that same place.
+    const { container } = render(<HomeDate sample />);
+    const date = container.querySelector('[data-home-date]');
+    expect(date?.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2,4}$/);
+    expect(date?.nextElementSibling?.textContent).toBe('Sample');
   });
 
   it('Mine shows what is kept on this device, priced, with no sample figure or tag left on the page', async () => {

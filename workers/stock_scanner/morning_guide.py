@@ -324,7 +324,7 @@ def priorities(inputs: GuideInputs) -> list[str]:
         setup = {
             "invalidated": "its strong setup failed during the session",
             "lost": f"its setup faded from strong to {_status_words(ticker.status) if ticker else 'a weaker reading'}",
-            "strong": "it turned into a strong setup, Lyra's highest early-turn reading",
+            "strong": "it turned into a strong setup, a beaten-down name turning up",
             "watch": "a setup started forming on it",
         }.get(label or "", "")
         if moved:
@@ -337,7 +337,7 @@ def priorities(inputs: GuideInputs) -> list[str]:
             sentence = {
                 "invalidated": f"{symbol}'s strong setup failed during the session.",
                 "lost": f"{symbol}'s setup faded from strong to {_status_words(ticker.status) if ticker else 'a weaker reading'}.",
-                "strong": f"{symbol} turned into a strong setup, Lyra's highest early-turn reading.",
+                "strong": f"{symbol} turned into a strong setup, a beaten-down name turning up.",
                 "watch": f"A setup started forming on {symbol}.",
             }[label]
         falling = label in ("invalidated", "lost") or (moved and change < 0)
