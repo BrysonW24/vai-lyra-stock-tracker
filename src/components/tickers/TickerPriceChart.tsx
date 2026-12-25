@@ -9,9 +9,10 @@ import { DEFAULT_PRICE_RANGE, PRICE_RANGES, canDrawAnyRange, rangeRead, type Pri
 import type { DailyPriceSeries } from '@/lib/live-signals';
 
 /**
- * The chart in the ticker page's price card, as mockups/ticker.html draws it: the daily closes as a line with no
+ * The chart in More about's daily prices, as mockups/ticker.html drew it on the price card (ticker-v3.html keeps one
+ * small line there, `LastMonthLine`): the daily closes as a line with no
  * axes (green when the range ends up, red when it ends down), the reader's own level dashed, and 1W / 1M / 3M / 1Y
- * under it, 1M when the page opens. When a range cannot be drawn (under two closes, or closes without a currency)
+ * under it, 1M when it opens. When a range cannot be drawn (under two closes, or closes without a currency)
  * one line says so in the chart's place. When the closes start later than the range, the span is named ("Since
  * 14 Oct"), so 3M and 1Y never draw the same line under a year's name. A read that failed draws nothing here: the
  * page's red notice says it failed.

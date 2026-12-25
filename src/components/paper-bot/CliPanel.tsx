@@ -56,7 +56,7 @@ export function CliPanel({ log, input, onInputChange, busy, onRun, endRef, note 
         />
         <button
           type="submit"
-          disabled={busy}
+          disabled={busy || !input.trim()}
           aria-label="Run command"
           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-cell border border-pending/40 bg-blue-tint text-pending disabled:opacity-50"
         >

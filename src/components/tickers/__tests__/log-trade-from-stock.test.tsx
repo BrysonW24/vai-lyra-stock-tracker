@@ -68,10 +68,14 @@ async function follow(extra: Partial<DashboardData> = {}, tap: MouseEventInit = 
   return render(await TradesPage());
 }
 const ticker = (form: HTMLElement) => (within(form).getByLabelText(/^Ticker/) as HTMLInputElement).value;
-async function fillAndLog() {
+const DAY = 'Day you bought';
+/** `day` empty: the reader does not know it. */
+async function fillAndLog(day = '2026-12-01') {
   const form = await screen.findByRole('dialog', { name: 'Log a trade' });
   fireEvent.change(within(form).getByPlaceholderText('e.g. 10'), { target: { value: '3' } });
   fireEvent.change(within(form).getByPlaceholderText('e.g. 120.50'), { target: { value: '20.5' } });
+  const box = within(form).queryByLabelText(new RegExp(`^${DAY}`));
+  if (box && day) fireEvent.change(box, { target: { value: day } });
   fireEvent.click(within(form).getByRole('button', { name: 'Log trade' }));
   return form;
 }
@@ -81,15 +85,16 @@ describe('Log a trade on a stock page', () => {
     await follow();
     const form = await screen.findByRole('dialog', { name: 'Log a trade' });
     expect(ticker(form)).toBe('KESTR');
-    // The account's log takes buys only, so a sale is not offered and the way to record one is.
+    // The account's log takes buys only, so a sale is not offered, and How it works says where to record one.
     expect(within(form).queryByRole('button', { name: 'Sold' })).toBeNull();
-    expect(within(form).getByRole('link', { name: 'Change a holding' }).getAttribute('href')).toBe('/holdings');
+    expect(screen.getByText('change the holding').closest('a')!.getAttribute('href')).toBe('/holdings');
     logs = [{ id: 'log-9', symbol: 'KESTR', side: 'buy', status: 'applied', source: 'form', fill_price: 20.5, cash_delta: -61.5, quantity_delta: 3, currency: 'USD', created_at: '2026-12-18T00:00:00Z', undone_at: null }];
     await fillAndLog();
     // A record, and it says so before and after: never a word that reads as an order.
-    expect(form.textContent).toContain('no order is placed with a broker');
+    expect(form.textContent).toContain('so no order is placed');
     expect((await screen.findByText(/^Saved to your trade log: 3 KESTR you bought at/)).closest('[role="status"]')!.textContent).toContain('No order was placed.');
-    expect(sent()).toEqual([expect.objectContaining({ side: 'buy', symbol: 'KESTR', shares: 3, price: 20.5, source: 'form' })]);
+    expect(sent()).toEqual([expect.objectContaining({ side: 'buy', symbol: 'KESTR', shares: 3, price: 20.5, source: 'form', tradedOn: '2026-12-01' })]);
+    expect(sent()[0]).not.toHaveProperty('dayUnknown');
     expect(screen.queryByRole('dialog')).toBeNull();
     // Kept in the account only: nothing is written to this device's log.
     expect(window.localStorage.getItem('lyra.trades.logs')).toBeNull();
@@ -116,14 +121,90 @@ describe('Log a trade on a stock page', () => {
     expect(said.textContent).not.toContain('Undo');
   });
 
-  it('saves the reader\'s own today, not the database\'s, and says so', async () => {
+  it('starts with no day and fills none in: a save without one says the day is not known, and where to add it', async () => {
+    save = () => ({ status: 200, body: { ok: true, data: { id: 'log-9', currency: 'USD', holdingHasDay: false } } });
+    await follow();
+    const open = await screen.findByRole('dialog', { name: 'Log a trade' });
+    expect((within(open).getByLabelText(new RegExp(`^${DAY}`)) as HTMLInputElement).value).toBe('');
+    expect(open.textContent).toContain("Leave it empty if you don't know.");
+    const form = await fillAndLog('');
+    const said = await within(form).findByText('Saved to your trade log');
+    expect(sent()).toEqual([expect.objectContaining({ dayUnknown: true })]);
+    expect(sent()[0]).not.toHaveProperty('tradedOn');
+    expect(said.closest('[role="status"]')!.textContent).toMatch(/3 KESTR at .*20\.50.*The day you bought is not known\./);
+    expect(form.textContent).toContain('Lyra leaves this holding out of your return against the index until it has a day.');
+    expect(within(form).getByRole('link', { name: 'Add the day' }).getAttribute('href')).toBe('/holdings?date=KESTR');
+    fireEvent.click(within(form).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('does not say a holding is left out when it already had a day', async () => {
+    save = () => ({ status: 200, body: { ok: true, data: { id: 'log-9', currency: 'USD', holdingHasDay: true } } });
+    await follow();
+    const form = await fillAndLog('');
+    expect(await within(form).findByText(/Your holding keeps the day it already had\./)).toBeTruthy();
+    expect(form.textContent).not.toContain('leaves this holding out');
+    expect(within(form).queryByRole('link', { name: 'Add the day' })).toBeNull();
+  });
+
+  it('takes the reader\'s own today, and refuses a day after it', async () => {
     // 8:30am on Fri 18 Dec in Sydney is still 9:30pm on Thu 17 Dec in UTC.
     vi.useFakeTimers({ now: new Date('2026-12-17T21:30:00Z'), toFake: ['Date'] });
     zone.device = 'Australia/Sydney';
     await follow();
-    const form = await fillAndLog();
-    expect(form.textContent).toContain('A new holding is dated today, not the day you bought it.');
+    const form = await fillAndLog('2026-12-19');
+    expect(within(form).getByRole('alert').textContent).toBe('That day has not happened yet.');
+    expect(sent()).toEqual([]);
+    await fillAndLog('2026-12-18');
     await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ tradedOn: '2026-12-18', timezone: 'Australia/Sydney' })]));
+  });
+
+  it('refuses a year typed as 24, says so once the box is left, and keeps an old holding\'s day', async () => {
+    await follow();
+    const form = await screen.findByRole('dialog', { name: 'Log a trade' });
+    const box = within(form).getByLabelText(new RegExp(`^${DAY}`));
+    // What a date box holds on the way to 2024: nothing is wrong yet, and nothing is promised about the day either.
+    fireEvent.change(box, { target: { value: '0024-03-08' } });
+    expect(within(form).queryByRole('alert')).toBeNull();
+    expect(form.textContent).not.toContain('count from this day');
+    fireEvent.blur(box);
+    expect(within(form).getByRole('alert').textContent).toBe('Check the year, which must be 1900 or later.');
+    await fillAndLog('0024-03-08');
+    expect(within(form).getByRole('alert').textContent).toBe('Check the year, which must be 1900 or later.');
+    expect(sent()).toEqual([]);
+    await fillAndLog('1974-03-08');
+    await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ tradedOn: '1974-03-08' })]));
+  });
+
+  it('takes a Saturday as typed: a Friday buy in New York is a Saturday in Sydney', async () => {
+    await follow();
+    await fillAndLog('2026-12-05');
+    await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ tradedOn: '2026-12-05' })]));
+  });
+
+  it('never saves a half-typed day as a day that is not known', async () => {
+    await follow();
+    const dialog = await screen.findByRole('dialog', { name: 'Log a trade' });
+    Object.defineProperty(within(dialog).getByLabelText(new RegExp(`^${DAY}`)), 'validity', { value: { badInput: true } });
+    const form = await fillAndLog('');
+    expect(within(form).getByRole('alert').textContent).toBe('Choose a whole day, or clear it.');
+    expect(sent()).toEqual([]);
+  });
+
+  it('brings the way out into view when the answer is lost, since a short phone hides it below the sheet', async () => {
+    const seen: Element[] = [];
+    const before = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { seen.push(this); };
+    try {
+      save = () => 'lost';
+      await follow();
+      const form = await fillAndLog();
+      const out = await within(form).findByText('Open your trade log');
+      // The form scrolls in an effect, which can run just after the words are drawn.
+      await waitFor(() => expect(seen.some((part) => part.contains(out))).toBe(true));
+    } finally {
+      Element.prototype.scrollIntoView = before;
+    }
   });
 
   it('saves once on a double tap', async () => {
@@ -142,6 +223,7 @@ describe('Log a trade on a stock page', () => {
     const form = await screen.findByRole('dialog', { name: 'Log a trade' });
     expect(ticker(form)).toBe('KESTR');
     expect(within(form).getByRole('button', { name: 'Sold' })).toBeTruthy();
+    expect(within(form).queryByLabelText(new RegExp(`^${DAY}`))).toBeNull();
     expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).not.toContain('/api/trades');
   });
 
@@ -186,11 +268,22 @@ describe('Log a trade on a stock page', () => {
     expect(screen.queryByText(/Saved to your trade log/)).toBeNull();
   });
 
-  it('never says a trade was not logged when the reply is lost', async () => {
-    save = () => 'lost';
+  it.each<[string, Reply | 'lost']>([
+    ['is lost', 'lost'],
+    ['cannot be told', { status: 503, body: { ok: false, error: 'x' } }],
+  ])('never says a trade was not logged, or offers to log it again, when the reply %s', async (_, reply) => {
+    save = () => reply;
     await follow();
     const form = await fillAndLog();
-    await waitFor(() => expect(within(form).getByRole('alert').textContent).toMatch(/could not confirm.*check your trade log/));
+    expect((await within(form).findByRole('alert')).textContent).toMatch(/can't tell if this saved.*Check your trade log before you log it again/);
+    expect(within(form).queryByRole('button', { name: 'Log trade' })).toBeNull();
+    fireEvent.submit(within(form).getByRole('form', { name: 'Log a trade' }));
+    expect(sent()).toHaveLength(1);
+    // The log is read again behind the sheet, and shown.
+    logs = [{ id: 'log-9', symbol: 'KESTR', side: 'buy', status: 'applied', source: 'form', fill_price: 20.5, cash_delta: -61.5, quantity_delta: 3, currency: 'USD', created_at: '2026-12-18T00:00:00Z', undone_at: null }];
+    fireEvent.click(within(form).getByRole('button', { name: 'Open your trade log' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await screen.findByRole('button', { name: /^BUY KESTR/ })).toBeTruthy();
   });
 });
 

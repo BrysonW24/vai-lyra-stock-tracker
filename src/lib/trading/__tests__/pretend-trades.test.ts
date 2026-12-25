@@ -49,6 +49,17 @@ describe('the day a result is due', () => {
     expect(trade({ symbol: 'BHP.AX', bought_at: '2026-11-23T23:00:00Z' }).boughtOn).toBe('2026-11-24');
   });
 
+  it('counts from the day the price is from, and from the day of the buy when that is missing or cannot be right', () => {
+    // 9am on Monday 7 December in New York, before the open, at the close of Friday the 4th.
+    const due = (price_day?: string | null) => {
+      const bought = trade({ bought_at: '2026-12-07T14:00:00Z', paper_trades: { entry_price: 182, price_day, exit_time: null, exit_price: null } });
+      expect(bought.boughtOn).toBe('2026-12-07');
+      return bought.steps[0].dueOn;
+    };
+    expect(due('2026-12-04')).toBe('2026-12-11');
+    for (const missing of [undefined, null, '', 'soon', '2026-99-99', '2026-12-09']) expect(due(missing)).toBe('2026-12-14');
+  });
+
   it('stays due for five days after its day, then is not read, and shows a figure that turns up later', () => {
     // Bought Friday 11 December: the fifth trading day is Friday 18 December, which the job saves on Monday.
     const bought = row({ bought_at: '2026-12-11T15:00:00Z' });

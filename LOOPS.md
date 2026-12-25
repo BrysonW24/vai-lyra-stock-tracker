@@ -41,7 +41,7 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | 12 | Agent learning | every incident / verifier kill | `harness-incidents.jsonl`, `.claude/content-rules.jsonl` | next session, next draft workflow | `check:ledgers` |
 | 12b | Reader feedback (GitHub issues; the digest is OFF until `ENABLE_FEEDBACK_DIGEST`) | a reader posts from the feedback box, or approves the post Ask draws from their own words; `feedback-digest.yml` at 21:23 UTC every day | GitHub issues labelled `beta`; one comment a day on the pinned "Feedback digest" issue, none on a day with nothing | `/feedback-loop`, which starts from the digest and closes each issue with the version that fixes it; the reader, on the issue itself | `feedback-digest.test.mjs`, the workflow's failure pager |
 | 13 | Emerging Winner model lifecycle (shadow-live) | nightly 22:05 UTC (score + monitor); manual/periodic retrain | `emerging_winner_runs`, `emerging_winner_predictions`, `emerging_winner_outcomes`, frozen `emerging-winner-model.json` | `classify()` inference, `monitor.py` (drift-guard + live calibration), `assemble_training_rows` retrain, Emerging Winners surface | worker-failures reporter, append-only ledger trigger, drift guard (frozen == served), shadow gate, `check:data-economics` |
-| 14 | Indicators (deterministic facts for 100 market charts and 60 funds, and a checked daily read) | `indicators.yml` at 21:10 UTC Mon-Fri | `indicator_days` (one row per chart per new bar, kept 35 days), `indicator_summaries` (the day's compiled summary and its read, kept 400 days), `stock_scanner_runs` rows with `job_name = indicators` (current count, rows written, charts not current or not read) | the next run (each chart's last stored session, so a change is reported once); the read step (the summary, once a day); no screen or message reads `read_text` yet | `test_indicator_facts.py`, `test_indicator_registry.py`, `test_indicator_job.py`, `test_indicator_read.py`, `check:data-economics` (both budgets), the workflow's failure pager |
+| 14 | Indicators (deterministic facts for 200 market charts and 60 funds, and a checked daily read) | `indicators.yml` at 21:10 UTC Mon-Fri | `indicator_days` (one row per chart per new bar, kept 35 days), `indicator_summaries` (the day's compiled summary and its read, kept 400 days), `stock_scanner_runs` rows with `job_name = indicators` (current count, rows written, charts not current or not read) | the next run (each chart's last stored session, so a change is reported once); the read step (the summary, once a day); no screen or message reads `read_text` yet | `test_indicator_facts.py`, `test_indicator_registry.py`, `test_indicator_job.py`, `test_indicator_read.py`, `check:data-economics` (both budgets), the workflow's failure pager |
 
 Loops 1-2-3-4 are one circle (scan -> label -> coach -> deliver -> engage). Loop 5 is its own
 circle. Loops 10-11-12 are the meta-circle that keeps the first nine honest.
@@ -741,6 +741,11 @@ Vercel cron 13:00 UTC:   /api/ingestion/gov-awards - daily federal-award pull (6
                            live/mixed/sample provenance) -> ingestion proof surfaces
 ```
 
+daily 01:50 UTC:           economy-figures.yml -> POST /api/ingestion/economy -> every ABS series
+                           -> shared store (Redis, 120 days from the last good read, no table)
+                           -> /economy and the Chart Pack read it first; with no ABS copy, six figures
+                           come from the RBA's tables, marked so (src/lib/economy/stand-ins.ts)
+
 hand-kept release dates:  the "Next figures" line on /economy tiles (src/lib/economy/release-dates.ts)
                            RBA board decision days + ABS CPI / labour force / WPI / national accounts
                            days, typed from the published calendars (no feed); a tile shows nothing
@@ -994,13 +999,15 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
 
 ```text
 21:10 UTC Mon-Fri:   indicators.yml -> workers/indicators/main.py
-                       lyra-harness/indicators.json (100 charts, 60 funds)   registry.py refuses a
+                       lyra-harness/indicators.json (200 charts, 60 funds)   registry.py refuses a
                                                                            registry that does not hold
                        fetch, in memory only (no candle stored):          sources.py
-                         Yahoo chart endpoint, 10 years daily, 0.4 s apart (~226 calls: the charts,
+                         Yahoo chart endpoint, 10 years daily, 0.4 s apart (~285 calls: the charts,
                            both sides of each ratio, the funds no chart covers, the 99-name US scan list)
                          US Treasury par and real yield curve CSVs (11 years each)
                          RBA tables F1, F2, F11.1
+                         ECB reference rates and yield curves, Japan's Ministry of Finance, Bank of Canada,
+                           Norges Bank, US Office of Financial Research: one or two files each, up to 3 tries
                        compile (pure)                                       compile.py + facts.py
                          per chart: trend by day/week/month, against the 50 and 200 day, from the high,
                          new extremes, momentum turning, 20 session change, divergence from its pair,
@@ -1009,13 +1016,14 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                          -> current or not (behind, not updating, not read, too short); an exchange
                             none of whose charts traded the session (a two-day close) is held to the
                             last session it did trade, up to 3 weekdays back, and named in the summary;
-                            past that its charts read "exchange_closed_or_feed_stopped"
+                            past that the summary names its charts "exchange_closed_or_feed_stopped"
+                            and their rows say "behind"
                          -> settle check: yesterday's stored closes against today's fetch, counted
                          -> one summary: counts per class, highs and lows, this week's turns, biggest
                             moves, diverging pairs, quotable changes, what is not current
                        store: new bars only -> indicator_days; the summary -> indicator_summaries
                        prune: indicator_days older than 35 days, indicator_summaries older than 400
-                       under 90 current charts: stored anyway, then the run fails -> failure pager
+                       under 9 in 10 current charts: stored anyway, then the run fails -> failure pager
                      -> workers/indicators/indicator_read.py (same job, next step, runs even then;
                         OFF until ENABLE_INDICATOR_READ is 'true': the coverage standard comes first)
                        the day's summary -> numbered facts, written by code    read_guard.py
@@ -1023,7 +1031,7 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                        guard: a name, number or direction not in its cited facts, a forecast, advice, a
                          target or a market label -> sentence dropped; under 2 left -> next model
                        read = kept sentences + a last line written by code -> indicator_summaries.read_*
-                       under 90 current, or no model passes: "No read today", in code's words
+                       under 9 in 10 current, or no model passes: "No read today", in code's words
 ```
 
 - **Who reads it back:** the next run reads each chart's last stored session and its close, so a bar is
@@ -1073,14 +1081,17 @@ means no code reads it back. A pull request opened before this check is covered 
 | `company-facts-measure.yml` | none | hand-started measure: prints counts of what SEC's free feeds say about each scanned company and stores nothing, so there is no loop to close |
 | `investor-filings.yml` | 7 | weekdays; reads only when a manager has filed a new 13F; does nothing until migration 091 is applied |
 | `filing-summaries.yml` | 7 | nightly; summarises at most 12 new SEC filings from the scanned companies on open models, each line checked against its passage; does nothing until migration 117 is applied |
+| `company-facts.yml` | 7 | daily, at most 20 scanned US names, each about once a week; reads what a company does, who runs it, where it sits and its insiders' year from SEC, Wikidata and Wikimedia into `company_facts`; the first refusal ends the run until the next day; does nothing until migration 129 is applied |
 | `reference-stocks.yml` | 7 | weekly; does nothing until migration 089 is applied |
 | `indicators.yml` | 14 | weekdays 21:10 UTC; compiles, then (only when the variable ENABLE_INDICATOR_READ is 'true', held off until every domain meets the coverage standard) writes the day's checked read with open models only; prints a notice and writes nothing until migration 120 is applied |
+| `economy-figures.yml` | 6 | every day 01:50 UTC; the app reads each ABS series and keeps it in the shared store for 120 days, so /economy opens with stored figures; a failed read changes nothing; see docs/runbooks/economy-figures.md |
 | `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
 | `vercel:/api/notifications/briefings` | 3g | The briefings-only account's Telegram reads: morning 8:00am, midday 12:00pm Monday to Friday, evening 6:00pm Sydney, one message each, with one retry before a slot is claimed. |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
 | `broker-samples.yml` | 11 | nightly 20:40 UTC; loads the made-up broker files in `tests/fixtures/broker-samples` and checks the holdings, sold shares, splits and return read from them, then runs the import's own tests in `src/lib/portfolio-import`; pages the operator on a red; no secret, no database |
 | `tests-ahead.yml` | 11 | nightly 17:20 UTC; the unit and worker tests with the clock a day and a week ahead, so a test that fails on a coming date is found before it turns every pull request red; gates nothing; pages the operator on a red; no secret, no database |
+| `no-dead-ends.yml` | 11 | started by hand until the faults it found are mended, then nightly; follows every link and presses every button as a Look around visitor and as a made-up signed-in reader, phone and laptop, and names each dead end with the path to it; gates nothing; no secret, no database |
 | `deploy-smoke.yml` | 11 |  |
 | `e2e-smoke.yml` | 11 | browser smoke tests of the built app; pages the operator when it is red on main |
 | `signed-in-pictures.yml` | 11 | pictures of signed-in screens with made-up accounts, for a person to look at; main, batch branches and pull requests with the label `pictures`; not a gate, pages nobody |
@@ -1150,6 +1161,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `gov_awards` | 7 | the daily 13:00 UTC cron `/api/ingestion/gov-awards` keeps the live USAspending awards it read, each with its award-record link; the same run keeps the largest NEW contracts of the last 7 days (kind `new_contract`, all departments; `readNewContracts` for the Telegram reads, which is the half still open); the Government page still reads the live fetch, not this table |
 | `investor_filings` | 7 | `investor-filings.yml` reads each tracked manager's newest SEC 13F-HR (share lines apart from options, real filing date); the Investor Radar page reads it, keeping the hand-typed list, labelled, for a manager with no stored filing |
 | `filing_summaries` | 7 | `filing-summaries.yml` writes a short summary of each new SEC filing from the scanned companies (open models; each line carries the verbatim passage it came from, kept only if the passage is in the filing and a judge supports it); the opened filing on /filings reads it, and a filing with no row links to EDGAR |
+| `company_facts` | 7 | `company-facts.yml` keeps at most four rows a company, replaced in place (insider trades as monthly totals by role, never a person); open half-loop: the stock page does not read it yet |
 | `reference_stocks` | 7 | weekly: `reference-stocks.yml` profiles a batch of Finnhub names (oldest first), rows are rewritten in place; read by `/api/reference/stocks` for the type-ahead (bundled seed until migration 089 is applied); logos and size sorting read it next |
 | `insider_buys` | 7 | nightly: `workers/insider_buys` keeps one row for each open-market purchase an insider of a scanned US company files with SEC; `workers/crossover` reads it back as its insider family; open half-loop: nothing yet tests whether clusters of buying helped |
 | `company_values` | 7 | nightly: `workers/company_value` reads each scanned US company's SEC company-facts file (one a second at most, longest waiting first) and keeps one row a company: its last year of profit and its share counts, each with its dates, or the reason there is none; a failed read keeps the last good row; `src/lib/sec/company-value.ts` puts today's price on it for the scan list; open half-loop: no screen draws it yet |
@@ -1224,7 +1236,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `account_goals` | none | reader state: a reader's goal as a plan (a figure or a yearly rate, the date if there is one, the starting amount and day, the monthly addition), written and read back by /api/account/goal; a dollar figure is also written to operator_profiles.goal_target_amount, which Home and the goal_standing line still read; no job reads this table and nothing is sent from it (migration 132, hand-applied; one row an account, and it goes with the account) |
 | `account_deposits` | none | reader state: one row a month Lyra asked a reader about their own monthly amount, with the amount and day agreed and their answer, written and read back by /api/account/goal/deposits, where they can also delete it all; no job reads this table and nothing is sent from it (migration 133, hand-applied; at most twelve rows a person a year, and every row goes with the account) |
 | `paper_trade_ideas` | none | reader state: why a pretend buy was made (where the idea came from, the reader's own reason, stop and target), saved with the trade by `save_paper_fill`; the server fills the price, score and index at the buy, and the nightly outcome job fills the 5, 20 and 60 day price moves of the share and the index; no job fills the days a stop or target was reached yet, and no screen reads any of it yet; nothing is sent from it (migration 134, hand-applied; one row a pretend buy, and it goes with the trade or the account) |
-| `indicator_days` | 14 | one row per chart per new bar (100 charts, 44 funds); the job keeps 35 days (migration 120, hand-applied) |
+| `indicator_days` | 14 | one row per chart per new bar (200 charts, 44 funds); the job keeps 35 days (migration 120, hand-applied) |
 | `indicator_summaries` | 14 | the day's compiled summary and its checked read; the job keeps 400 days (migration 120, hand-applied) |
 <!-- loops-tables:end -->
 

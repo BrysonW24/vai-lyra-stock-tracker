@@ -40,7 +40,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const { view } = await searchParams;
   // The full setup (chart with every study on) now lives on More about; an old link lands there, open.
   if (view === 'setup') redirect(`/tickers/${encodeURIComponent(decodeURIComponent(symbol))}/more?view=setup`);
-  // The engine's own year of daily closes for this name, from the same read that scores it: the price card's chart.
+  // The engine's own year of daily closes for this name, from the same read that scores it: the price card's last month.
   const history: { series?: DailyPriceSeries } = {};
   const [data, intel] = await Promise.all([
     getDashboardData({ symbol: symbol.toUpperCase(), receive: (series) => { history.series = series; } }),
@@ -95,7 +95,6 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           signal={signal}
           watching={Boolean(watch)}
           series={history.series}
-          accountLevel={data.mode === 'supabase' && watch && !watch.levelUnchecked ? watch.targetBuyZone ?? undefined : undefined}
           // With a position the card says what is held, and the sentence under it is left to the watch rule.
           book={
             position ? (
