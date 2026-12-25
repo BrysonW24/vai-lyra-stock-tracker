@@ -11,6 +11,10 @@ interface SaveButtonProps {
   label?: string;
   score?: number;
   price?: number;
+  /** The exchange day the price is from, whether that session had finished, and the close the score counts to. */
+  priceDay?: string | null;
+  priceFinal?: boolean;
+  scoreDay?: string | null;
 }
 
 /**
@@ -19,7 +23,7 @@ interface SaveButtonProps {
  * queue stay in sync within the tab. It is the kit's quiet toggle (mockups/ticker-more.html): the words
  * stay as they are, and saved is said by the pressed look, the tick in the bookmark and aria-pressed.
  */
-export function SaveButton({ symbol, kind = 'ticker', label, score, price }: SaveButtonProps) {
+export function SaveButton({ symbol, kind = 'ticker', label, score, price, priceDay, priceFinal, scoreDay }: SaveButtonProps) {
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -30,7 +34,11 @@ export function SaveButton({ symbol, kind = 'ticker', label, score, price }: Sav
   }, [symbol]);
 
   const onClick = () => {
-    setSaved(toggleSave({ symbol, kind, label, savedScore: score, savedPrice: price, savedAt: new Date().toISOString() }));
+    setSaved(toggleSave({
+      symbol, kind, label, savedScore: score, savedPrice: price, savedAt: new Date().toISOString(),
+      ...(priceDay ? { savedPriceDay: priceDay, savedPriceFinal: priceFinal } : {}),
+      ...(scoreDay ? { savedScoreDay: scoreDay } : {}),
+    }));
   };
 
   const Icon = saved ? BookmarkCheck : Bookmark;

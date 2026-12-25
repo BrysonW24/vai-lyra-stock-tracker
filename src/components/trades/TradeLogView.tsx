@@ -68,6 +68,8 @@ interface TradeLog {
   cash_currency?: string;
   fx_rate?: number;
   fx_session?: string;
+  /** Who published the rate, saved with the trade. Absent on trades logged before it was kept. */
+  fx_source?: string;
   /** Device trades: why the saved cash was left alone, as a phrase. */
   cash_why?: string;
 }
@@ -78,8 +80,9 @@ function cashLine(log: TradeLog, currency: string): string | null {
   // No "per unknown": a rate line needs a real currency code on both sides.
   if (!/^[A-Z]{3}$/.test(currency)) return null;
   if (typeof log.cash_moved !== 'number' || !log.cash_currency || log.cash_currency === currency || !log.fx_rate) return null;
-  // Every rate a trade was ever saved with was read from Yahoo Finance (src/lib/fx.ts), old trades included.
-  const from = ['Yahoo Finance', formatSessionDay(log.fx_session)].filter(Boolean).join(', ');
+  // The source saved with the trade. A trade logged before it was kept has none: every rate then was read from
+  // Yahoo Finance (src/lib/fx.ts), so those say so.
+  const from = [log.fx_source || 'Yahoo Finance', formatSessionDay(log.fx_session)].filter(Boolean).join(', ');
   return `${formatCurrency(Math.abs(log.cash_moved), log.cash_currency)} of your cash, at ${rateWords(log.fx_rate)} ${log.cash_currency} per ${currency} (${from})`;
 }
 
@@ -88,8 +91,10 @@ function currencyOfTrade(log: TradeLog): string {
   return tradeCurrency(log.symbol, log.currency);
 }
 
+const known = (code: string): boolean => /^[A-Z]{3}$/.test(code);
+
 function tradeAmount(amount: number, code: string): string {
-  return /^[A-Z]{3}$/.test(code)
+  return known(code)
     ? formatCurrency(amount, code)
     : `${formatNumber(amount, 2)} (currency unknown)`;
 }
@@ -97,7 +102,7 @@ function tradeAmount(amount: number, code: string): string {
 /** Cash as the render writes it, "-$2,404": no ".00" on a whole amount, and the cents kept when there are any (a fee, part shares). */
 function cashAmount(amount: number, code: string): string {
   const whole = Math.round(amount * 100) % 100 === 0;
-  return whole && /^[A-Z]{3}$/.test(code) ? formatWholeCurrency(amount, code) : tradeAmount(amount, code);
+  return whole && known(code) ? formatWholeCurrency(amount, code) : tradeAmount(amount, code);
 }
 
 /**
@@ -317,52 +322,63 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
                 const currency = currencyOfTrade(log);
                 const buying = log.side === 'buy';
                 const name = names[log.symbol];
+                // A ticker or a price never breaks across lines. Under 375 wide the shares and the price take a line of their
+                // own: it runs on below the amount, which is one line, so neither squeezes the other.
+                const apart = known(currency);
                 const title = (
-                  <>
-                    <TickerLogo symbol={log.symbol} companyName={name} drawn size={36} />
-                    <span className="min-w-0 flex-1 break-words">
-                      <span className="block font-semibold text-ink max-md:text-body">
-                        <span>{log.symbol}</span>
-                        {' · '}{formatShares(Math.abs(log.quantity_delta))} <span className="sr-only">shares</span> at <span>{tradeAmount(log.fill_price, currency)}</span>
-                      </span>
-                      {/* One line, as drawn. The company shortens before the day does. */}
-                      <span className="flex text-xs text-ink-3 md:hidden">
-                        {name && <span className="truncate">{name}</span>}
-                        <span className="shrink-0 whitespace-pre">{name ? ' · ' : ''}{tradeDay(log)}</span>
-                      </span>
+                  <span className="block font-semibold text-ink max-md:text-body">
+                    <span className="whitespace-nowrap">{log.symbol}</span>
+                    <span className={apart ? 'max-[374px]:hidden' : undefined}>{' · '}</span>
+                    <span className={apart ? 'max-[374px]:block max-[374px]:whitespace-nowrap' : undefined}>
+                      {formatShares(Math.abs(log.quantity_delta))} <span className="sr-only">shares</span> at <span className={apart ? 'whitespace-nowrap' : undefined}>{tradeAmount(log.fill_price, currency)}</span>
                     </span>
-                  </>
+                  </span>
                 );
+                const cash = cashLine(log, currency);
                 return (
                   <Fragment key={log.id}>
-                    <tr className="border-line first:border-t-0 max-md:relative max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-2 max-md:border-t max-md:px-[16px] max-md:pt-[10px] md:border-t">
+                    <tr className="border-line first:border-t-0 max-md:relative max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:items-start max-md:border-t max-md:px-[16px] max-md:pt-[10px] md:border-t">
                       <td className="text-xs text-ink-3 max-md:hidden md:px-3 md:py-2"><span className="block first-letter:uppercase">{tradeDate(log)}</span></td>
-                      <td className="min-w-0 max-md:col-start-1 max-md:row-start-1 md:px-3 md:py-2">
-                        {applied ? (
-                          <button
-                            type="button"
-                            aria-expanded={open}
-                            aria-label={`${log.side.toUpperCase()} ${log.symbol} ${formatShares(Math.abs(log.quantity_delta))} shares at ${tradeAmount(log.fill_price, currency)}, ${tradeDate(log)}, reason`}
-                            onClick={() => setJournalId(open ? null : log.id)}
-                            className="flex min-h-11 w-full items-center gap-[12px] text-left hover:underline max-md:after:absolute max-md:after:inset-0"
-                          >
-                            {title}
-                          </button>
-                        ) : <div className="flex min-h-11 items-center gap-[12px]">{title}</div>}
+                      {/* On a phone the cells hand their parts to the row's own grid: the trade and its cash on one line, then
+                          the company and the day, then what happened to the saved cash, each with the row's full width. */}
+                      <td className="max-md:contents md:px-3 md:py-2">
+                        <div className="flex min-h-11 items-center gap-[12px] max-md:contents md:relative">
+                          <span className="flex max-md:col-start-1 max-md:row-span-2 max-md:row-start-1 max-md:mr-[12px]">
+                            <TickerLogo symbol={log.symbol} companyName={name} drawn size={36} />
+                          </span>
+                          {/* The press area is the whole row, not the words: static and transform-none undo the 44px area a touch screen
+                              gives every button (globals.css). */}
+                          {applied ? (
+                            <button
+                              type="button"
+                              aria-expanded={open}
+                              aria-label={`${log.side.toUpperCase()} ${log.symbol} ${formatShares(Math.abs(log.quantity_delta))} shares at ${tradeAmount(log.fill_price, currency)}, ${tradeDate(log)}, reason`}
+                              onClick={() => setJournalId(open ? null : log.id)}
+                              className="static min-h-0 min-w-0 text-left after:absolute after:inset-0 after:transform-none hover:underline max-md:col-start-2 max-md:row-start-1"
+                            >
+                              {title}
+                            </button>
+                          ) : <div className="min-w-0 max-md:col-start-2 max-md:row-start-1">{title}</div>}
+                          <span data-company className="min-w-0 break-words text-xs text-ink-3 max-md:col-span-2 max-md:col-start-2 max-md:row-start-2 md:hidden">
+                            {name ? `${name} · ` : ''}<span className="whitespace-nowrap">{tradeDay(log)}</span>
+                          </span>
+                        </div>
                       </td>
-                      <td className="break-words text-right font-semibold text-ink max-md:col-start-2 max-md:text-body max-md:row-start-1 max-md:max-w-[32vw] md:px-3 md:py-2">
-                        {Number.isFinite(log.cash_delta) ? (
-                          <>{log.cash_delta < 0 ? '-' : log.cash_delta > 0 ? '+' : ''}<span>{cashAmount(Math.abs(log.cash_delta), currency)}</span></>
-                        ) : 'Unavailable'}
-                        {cashLine(log, currency) ? <span className="block text-xs font-normal text-ink-3">{cashLine(log, currency)}</span> : null}
+                      <td className="text-right font-semibold text-ink max-md:contents max-md:text-body md:px-3 md:py-2">
+                        <span data-cash className={`block max-md:col-start-3 max-md:row-start-1 max-md:ml-[8px] ${apart ? 'whitespace-nowrap' : 'max-md:max-w-[45vw]'}`}>
+                          {Number.isFinite(log.cash_delta) ? (
+                            <>{log.cash_delta < 0 ? '-' : log.cash_delta > 0 ? '+' : ''}<span>{cashAmount(Math.abs(log.cash_delta), currency)}</span></>
+                          ) : 'Unavailable'}
+                        </span>
+                        {cash ? <span className="block text-xs font-normal text-ink-3 max-md:col-span-full max-md:row-start-3 max-md:mt-[8px] max-md:text-left">{cash}</span> : null}
                       </td>
-                      <td className="max-md:col-start-1 max-md:row-start-2 md:px-3 md:py-2 md:text-right">
+                      <td className="max-md:col-span-2 max-md:col-start-1 max-md:row-start-4 md:px-3 md:py-2 md:text-right">
                         <div className="flex min-h-11 flex-wrap items-center gap-2 md:justify-end">
                           <Tag kind={buying ? 'good' : 'caution'}>{buying ? 'Bought' : 'Sold'}</Tag>
                           <span className={applied ? 'sr-only' : 'text-xs capitalize text-ink-3 max-md:hidden'}>{applied ? 'applied' : 'undone'}</span>
                         </div>
                       </td>
-                      <td className="text-right max-md:relative max-md:col-start-2 max-md:row-start-2 md:px-3 md:py-2">
+                      <td className="text-right max-md:relative max-md:col-start-3 max-md:row-start-4 max-md:self-center md:px-3 md:py-2">
                         {applied ? (
                           <TextAction label={busyId === log.id ? 'Undoing...' : 'Undo'} disabled={busyId !== null} onClick={() => setUndoId(log.id)} />
                         ) : (

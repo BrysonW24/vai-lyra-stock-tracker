@@ -14,6 +14,8 @@
  *   2. /welcome renders 200 with real branded content (not an error shell).
  *   3. /privacy renders 200.
  *   4. A gated app page redirects (301/302/307/308) instead of crashing - middleware alive.
+ * It also reports health's shared cache line, and warns when that is not "upstash". Readers can still use the site
+ * without it, so that alone does not fail the deploy.
  *
  * Usage: APP_BASE_URL=https://... node scripts/check-deploy-health.mjs
  *   --timeout <seconds>   how long to wait for the deploy to land (default 600)
@@ -26,6 +28,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { checkSharedCache } from './lib/shared-cache.mjs';
 
 const BASE = (process.env.APP_BASE_URL || 'https://vai-lyra-stock-tracker.vercel.app').replace(/\/$/, '');
 
@@ -125,6 +128,9 @@ process.stdout.write(`deploy-smoke: verifying ${BASE} serves v${expected}\n`);
 try {
   const health = await waitForVersion();
   pass(`/api/health ok:true, version ${health.version} (expected >= ${expected}), mode ${health.mode ?? '?'}`);
+  const down = await checkSharedCache(health, async () => (await get('/api/health')).json());
+  if (down) process.stdout.write(`::warning::${down} (${BASE})\n`);
+  else pass('shared cache: upstash');
 } catch (err) {
   fail(String(err.message ?? err));
 }

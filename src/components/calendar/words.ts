@@ -74,14 +74,15 @@ export function plainDescription(text: string): string {
 }
 
 /**
- * Where the dates listed came from: "Finnhub calendar, read Sat 19 Dec", the newest read among them. With only
+ * Where the dates listed came from: "Finnhub calendar, read Sat 19 Dec", the newest read among them, with ", and
+ * published schedules" when some dates are from those. With only
  * published schedules listed, each schedule and the day it was checked: "RBA board meeting schedule, checked Mon 7
  * Dec". `updatedAt` is the calendar's own newest read, for a list with no source of its own to name.
  */
 export function readWords(listed: readonly CalendarEvent[], updatedAt: string | null | undefined, zone: string): string {
   const sources = listed.flatMap(({ source }) => (source?.readAt && Number.isFinite(Date.parse(source.readAt)) ? [{ ...source, readAt: source.readAt }] : []));
   const [read] = sources.filter((source) => !source.dayOnly).sort((a, b) => Date.parse(b.readAt) - Date.parse(a.readAt));
-  if (read) return `${read.name.startsWith('Finnhub') ? 'Finnhub calendar' : read.name}, read ${dayLabel(localDayIso(new Date(read.readAt), zone))}`;
+  if (read) return `${read.name.startsWith('Finnhub') ? 'Finnhub calendar' : read.name}, read ${dayLabel(localDayIso(new Date(read.readAt), zone))}${sources.some((source) => source.dayOnly) ? ', and published schedules' : ''}`;
   // A checked day is a day with no time, stored at midnight UTC: it is that day in every zone.
   if (sources.length) return [...new Set(sources.map((source) => `${source.name}, checked ${dayLabel(source.readAt.slice(0, 10))}`))].join(' · ');
   const at = updatedAt ? new Date(updatedAt) : null;

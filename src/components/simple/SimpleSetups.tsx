@@ -7,20 +7,21 @@ import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfoli
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { DataLabel } from '@/components/phone/DataLabel';
 import { Action, EmptyState, Notice, PlainRow, TickerRow } from '@/components/ScreenKit';
-import { Spark } from '@/components/ScreenKitCharts';
+import { Spark, lineRangeWords, oneScale, percentFromStart } from '@/components/ScreenKitCharts';
+import { AskAbout } from '@/components/chat/AskAbout';
+import { askOnesToWatch } from '@/components/chat/card-questions';
+import { watchFacts } from '@/components/chat/card-facts';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { formatSignedPercent } from '@/lib/format';
-import { companyLine, latestSession, moveDayWords } from '@/lib/home-words';
+import { companyLine, moveDayWords, sharedSession } from '@/lib/home-words';
 import { isKnown } from '@/lib/score-words';
 import { priceText } from '@/lib/ticker-screen';
 import type { WatchLines } from '@/lib/watch-lines';
-import { onesToWatch } from '@/lib/watch-reasons';
-
-/** How many names the card lists. The rest are on the radar, one tap from the card's last row. */
-const SHOWN = 3;
+import { onesToWatch, WATCH_SHOWN, type WatchReason } from '@/lib/watch-reasons';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** Today's move as the row's second figure: "+1.2% today", "-0.4% on Friday". A move that was not read says so. */
-function dayMove(signal: SignalRow): { text: string; tone: 'up' | 'down' | 'flat' } {
+export function dayMove(signal: SignalRow): { text: string; tone: 'up' | 'down' | 'flat' } {
   const move = signal.priceChange1d;
   // A move that was not read is NaN (scanner.ts), never a placeholder 0.
   if (typeof move !== 'number' || !Number.isFinite(move)) return { text: 'Move not read', tone: 'flat' };
@@ -41,10 +42,12 @@ function dayMove(signal: SignalRow): { text: string; tone: 'up' | 'down' | 'flat
  *
  * `lines` are the 30-day closes behind the small line in a row (`readWatchLines`, on the server). A name whose
  * closes could not be read has no line, and the second line says "lines show 30 days" only when one is drawn.
+ * Two lines or more share one scale, and it names the ends: "lines show 30 days, -10% to +30%".
  *
- * Not drawn yet for want of a true source on Home: the contract and insider reasons (see watch-reasons.ts).
+ * `sourced` are each name's contract and insider purchase (`readHomeWatchReasons`, on the server), drawn before the
+ * reasons from its prices as on the stock page. They are read before Home is drawn, so no row changes height later.
  */
-export function SimpleSetups({ data, lines }: { data: DashboardData; lines?: WatchLines }) {
+export function SimpleSetups({ data, lines, sourced }: { data: DashboardData; lines?: WatchLines; sourced?: Record<string, readonly WatchReason[]> }) {
   const solo = data.mode === 'solo';
   const [local, setLocal] = useState<string[] | null>(null);
   useEffect(() => {
@@ -82,21 +85,41 @@ export function SimpleSetups({ data, lines }: { data: DashboardData; lines?: Wat
       </section>
     );
   }
-  const session = latestSession(data);
-  // "today" while the session is open, else the day it closed: "3 today", "3 on Friday".
-  const day = session ? (session.open ? 'today' : `on ${session.day}`) : null;
-  const shown = ones.slice(0, SHOWN);
+  // "3 today" while the session is open, else the day it closed: "3 on Friday". When the names are from different
+  // sessions no one day is claimed, and each row's own move names its day.
+  const session = sharedSession(ones.map(({ signal }) => signal));
+  const count = `${ones.length} ${session ? (session.open ? 'today' : `on ${session.day}`) : ones.length === 1 ? 'name' : 'names'}`;
+  const shown = ones.slice(0, WATCH_SHOWN);
   const lineOf = (symbol: string) => {
     const closes = lines?.[symbol]?.map(({ close }) => close) ?? [];
-    return closes.filter((close) => close !== null).length > 1 ? closes : null;
+    return closes.filter((close) => close !== null).length > 1 ? percentFromStart(closes) : null;
   };
-  // The small line is dropped under 360px wide (Spark), so the words that name its span go with it.
-  const span = shown.some(({ signal }) => lineOf(signal.symbol)) ? <span className="max-[359px]:hidden">{day ? ' · ' : ''}lines show 30 days</span> : null;
-  return card(day || span ? <>{day ? `${ones.length} ${day}` : null}{span}</> : undefined, (
+  const range = oneScale(shown.map(({ signal }) => lineOf(signal.symbol) ?? undefined));
+  // The small line is dropped under 360px wide (Spark), so the words that name its span go with it. They have a row of
+  // their own, kept while there is no line: Home draws this card before its lines are read, and the page must not move.
+  // Under 375 wide the row says "30 days, -10% to +30%": with "lines show", a scale as long as "-100% to +200%" wrapped.
+  const drawn = shown.some(({ signal }) => lineOf(signal.symbol));
+  const span = (
+    <span data-lines-span aria-hidden={drawn ? undefined : true} className="block first-letter:uppercase max-[359px]:hidden">
+      {drawn ? (
+        <>
+          <span className="max-[374px]:hidden">lines show </span>30 days{range ? <span data-lines-range>{`, ${lineRangeWords(range)}`}</span> : null}
+        </>
+      ) : (
+        '\u00a0'
+      )}
+    </span>
+  );
+  const reasonsOf = ({ signal, reasons }: (typeof shown)[number]) => [...(sourced?.[signal.symbol] ?? []), ...reasons];
+  const top = shown[0]!;
+  return card(<>{count}{span}</>, (
     <>
       {data.mode === 'demo' && <DataLabel kind="sample" phrase="Some of these are examples, not today's" />}
+      {/* The list is the Strong list: it says what that is worth before the first name. */}
+      <ScoreLabel />
       <ul>
-        {shown.map(({ signal, reasons }) => {
+        {shown.map((one) => {
+          const { signal } = one;
           const move = dayMove(signal);
           const line = lineOf(signal.symbol);
           return (
@@ -109,13 +132,14 @@ export function SimpleSetups({ data, lines }: { data: DashboardData; lines?: Wat
               subTone={move.tone}
               href={`/tickers/${signal.symbol}`}
               prefetch={false}
-              reasons={reasons}
-              spark={line ? <Spark values={line} /> : undefined}
+              reasons={reasonsOf(one)}
+              spark={line ? <Spark values={line} range={range} /> : undefined}
             />
           );
         })}
         <PlainRow tall chevron name="Open radar" second={`All ${scored.length} names Lyra is watching`} href="/radar" />
       </ul>
+      <AskAbout ask={askOnesToWatch(data, top.signal.symbol, watchFacts(top.signal.symbol, reasonsOf(top), top.signal.scoredDay, lines?.[top.signal.symbol]))} />
     </>
   ));
 }

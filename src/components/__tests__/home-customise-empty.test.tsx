@@ -30,6 +30,8 @@ describe('Customise Home at its ends', () => {
   it('everything removed: the sheet and Home both say Nothing is on Home, and Add a widget opens the sheet', () => {
     render(<CommandLayout sections={sections} />);
     expect(document.querySelector('[data-home-empty]')).toBeNull();
+    // While there are cards, the foot of the page starts below the first screen; with none, no empty screen is left.
+    expect(document.querySelector('[data-home-widgets]')!.className).toMatch(/min-h-/);
     fireEvent.click(screen.getByText('Customise'));
     for (const remove of [...dialog()!.querySelectorAll('button[aria-label^="Remove "]')]) fireEvent.click(remove);
     expect(onRows()).toEqual([]);
@@ -39,12 +41,13 @@ describe('Customise Home at its ends', () => {
 
     expect(document.querySelectorAll('[data-home-widgets] > [data-widget]')).toHaveLength(0);
     const empty = document.querySelector('[data-home-empty]') as HTMLElement;
+    expect(document.querySelector('[data-home-widgets]')!.className).not.toMatch(/min-h-/);
     expect(empty.textContent).toContain('Nothing is on Home.');
     // Queried by selector: the time-zone stub above stops getByRole from reading styles in jsdom.
     fireEvent.click(empty.querySelector('button') as HTMLButtonElement);
     expect(empty.querySelector('button')!.textContent?.trim()).toBe('Add a widget');
     expect(document.getElementById(dialog()?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Customise Home');
-    press('Add Your book');
+    press('Add Your portfolio');
     expect(document.querySelector('[data-home-empty]')).toBeNull();
   });
 

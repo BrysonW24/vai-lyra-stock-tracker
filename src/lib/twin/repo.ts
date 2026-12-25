@@ -12,12 +12,13 @@ import { tradingCurrency } from '@/lib/fx';
 import { paperRates } from '@/lib/trading/paper-money';
 import {
   computeTwinProfile,
+  LATE_STAGES,
   type TwinInputs,
   type TwinTradeEvent,
   type TwinWatchEvent,
   type TwinAttentionEvent,
 } from '@/lib/twin/model';
-import { buildReflection, type TwinReflection } from '@/lib/twin/reflect';
+import { buildReflection, type TwinPracticeTrade, type TwinReflection } from '@/lib/twin/reflect';
 import { affinityWeightsFrom, type AffinityWeights } from '@/lib/twin/ranking';
 import { themeForSymbol, themeNameForSlug } from '@/lib/twin/themes';
 import type { SignalKind } from '@/lib/signal-intelligence';
@@ -79,8 +80,9 @@ async function withSizes(inputs: TwinInputs, currency: string | null): Promise<T
  * Load + map the signed-in user's behavioural rows into the pure model's inputs (+ their stated
  * constraints). Shared by the reflection and affinity loaders so the DB read lives in one place.
  * Returns null when there is no signed-in user / Supabase is unconfigured.
+ * `practice` false leaves the practice trades and the practice account unread, so neither can shape a word.
  */
-async function loadTwinContext(): Promise<{
+async function loadTwinContext({ practice }: { practice: boolean }): Promise<{
   inputs: TwinInputs;
   /** The currency `inputs.capital` is in. Null when none is saved, and then there is no capital either. */
   currency: string | null;
@@ -94,13 +96,16 @@ async function loadTwinContext(): Promise<{
     const user = userData.user;
     if (!user) return null;
 
+    const unasked = { data: null, error: null };
     const [tradesRes, watchRes, acctRes, attnRes, constraints] = await Promise.all([
-      supabase
-        .from('paper_trades')
-        .select('symbol, entry_time, exit_time, entry_price, quantity, realised_pnl, signal_snapshot')
-        .eq('user_id', user.id)
-        .order('entry_time', { ascending: false })
-        .limit(500),
+      practice
+        ? supabase
+            .from('paper_trades')
+            .select('symbol, entry_time, exit_time, entry_price, quantity, realised_pnl, signal_snapshot')
+            .eq('user_id', user.id)
+            .order('entry_time', { ascending: false })
+            .limit(500)
+        : unasked,
       supabase
         .from('watchlist_items')
         .select('*')
@@ -108,12 +113,14 @@ async function loadTwinContext(): Promise<{
         .order('created_at', { ascending: false })
         .limit(500),
       // The oldest one, as the practice page does. Asked for as a single row, two accounts would come back as an error.
-      supabase
-        .from('paper_accounts')
-        .select('starting_cash, currency')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: true })
-        .limit(1),
+      practice
+        ? supabase
+            .from('paper_accounts')
+            .select('starting_cash, currency')
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: true })
+            .limit(1)
+        : unasked,
       // Opt-in attention capture. The table may not exist / be empty; a failed read degrades to [].
       supabase
         .from('interaction_events')
@@ -201,19 +208,48 @@ async function loadTwinContext(): Promise<{
 }
 
 /**
+ * The practice trades behind the comparison, largest first. A trade with no rate keeps its own currency and comes
+ * after the ones that can be compared, since its size cannot be set beside theirs.
+ */
+function practiceTradesOf({ trades, capital }: TwinInputs, currency: string): TwinPracticeTrade[] {
+  return [...trades]
+    .sort((a, b) => (b.notional ?? -1) - (a.notional ?? -1))
+    .map((trade) => {
+      const converted = trade.notional ?? null;
+      return {
+        symbol: trade.symbol,
+        day: trade.openedAt?.slice(0, 10) ?? null,
+        size: converted ?? trade.ownSize?.amount ?? null,
+        currency: converted === null ? (trade.ownSize?.currency ?? null) : currency,
+        sizePct: converted !== null && capital ? (converted / capital) * 100 : null,
+        late: Boolean(trade.stage && LATE_STAGES.includes(trade.stage)),
+      };
+    });
+}
+
+/**
  * The signed-in user's trading-twin reflection, or null when unsigned / unconfigured (the caller
  * renders the demo/empty state) or when their trades or watchlist could not be read.
  */
 export async function loadTwinReflection(nowMs: number = Date.now()): Promise<TwinReflection | null> {
-  const ctx = await loadTwinContext();
+  const ctx = await loadTwinContext({ practice: true });
   if (!ctx) return null;
   const inputs = await withSizes(ctx.inputs, ctx.currency);
-  return buildReflection(computeTwinProfile(inputs, nowMs), ctx.constraints);
+  return { ...buildReflection(computeTwinProfile(inputs, nowMs), ctx.constraints), practiceTrades: practiceTradesOf(inputs, ctx.currency ?? 'USD') };
+}
+
+/**
+ * The same reflection for anything a model is given: it never reads a pretend trade or the practice account, as the
+ * privacy page says. Use this one, and not loadTwinReflection, on any path that ends at a model.
+ */
+export async function loadTwinForModel(nowMs: number = Date.now()): Promise<TwinReflection | null> {
+  const ctx = await loadTwinContext({ practice: false });
+  return ctx && buildReflection(computeTwinProfile(ctx.inputs, nowMs), ctx.constraints);
 }
 
 /** The user's affinity weights (symbols + themes) for the deterministic ranking tiebreak, or null. */
 export async function loadTwinAffinity(nowMs: number = Date.now()): Promise<AffinityWeights | null> {
-  const ctx = await loadTwinContext();
+  const ctx = await loadTwinContext({ practice: true });
   if (!ctx) return null;
   return affinityWeightsFrom(computeTwinProfile(ctx.inputs, nowMs));
 }

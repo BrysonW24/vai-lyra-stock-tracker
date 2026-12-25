@@ -17,6 +17,7 @@ import { holdingSplit, inNewShares, knownSplits, type SplitActions } from '@/lib
 import { localDayIso } from '@/lib/local-day';
 import type { LocalHolding } from '@/lib/local-portfolio';
 import { sameHolding, type LocalTradeLog } from '@/lib/local-trades';
+import type { Repeat } from '@/lib/true-return/one-sale-once';
 import { tradeCurrency } from '@/lib/symbols';
 
 /** Which sale it was. Only a sale read from a broker's file has these; the device's own log keeps an id for each. */
@@ -47,7 +48,7 @@ export interface SoldParcel extends SaleIdentity {
 
 /** Dates only: whether a gain is taxed, and how, is for the reader and their accountant. */
 export interface SoldTax {
-  /** Twelve months after the purchase. The capital gains discount asks for a sale after this day. */
+  /** Twelve months after the purchase. Capital gains tax counts 12 months held from the day after this (the discount until 30 June 2027, indexation from 1 July 2027). */
   twelveMonthsOn: string;
   /** Sold after that day. */
   heldOverTwelveMonths: boolean;
@@ -60,9 +61,10 @@ export interface SoldTax {
  * by the day of the sale, `date` it shows them with no
  * purchase day, `cost` with no price paid, `edited` the holding was changed after the sale,
  * so its cost no longer says what was paid for the shares kept, `checking` splits are still being read, `split` they could not be read,
- * or the share count cannot be told across one, `day` the record does not say when the sale was.
+ * or the share count cannot be told across one, `day` the record does not say when the sale was, `twice` it may be a
+ * sale that is counted already, from another record (`one-sale-once.ts`).
  */
-export type SoldLeftOutReason = 'record' | 'date' | 'cost' | 'edited' | 'checking' | 'split' | 'day';
+export type SoldLeftOutReason = 'record' | 'date' | 'cost' | 'edited' | 'checking' | 'split' | 'day' | 'twice';
 
 export interface SoldLeftOut extends SaleIdentity {
   symbol: string;
@@ -151,12 +153,18 @@ function costsTheSame(lots: Lot[], holding: LocalHolding): boolean {
   return Math.abs(paid - saved) <= 1e-6 * Math.max(1, paid, saved);
 }
 
+/** The day a trade in the log was made: the day given, else the day it was logged. */
+export const saleDay = (log: LocalTradeLog, zone?: string | null) => log.traded_on ?? localDayIso(new Date(log.created_at), zone);
+
+export const oldestSaleFirst = (a: SoldParcel, b: SoldParcel) => a.soldOn.localeCompare(b.soldOn) || a.symbol.localeCompare(b.symbol) || a.boughtOn.localeCompare(b.boughtOn);
+
 /**
  * `holdings` is what this device holds now. `splits` is each share's split record, null while it is still being
  * read; a share missing from it, or with null, could not be read. `today` is YYYY-MM-DD. `zone` is the reader's
  * own, for a sale saved without a day. A purchase saved without one has no purchase day: the day it was logged is not it.
+ * `repeats` has the id of each sale a broker's file lists too: its shares still leave the holding, and it is not counted.
  */
-export function soldShares(logs: LocalTradeLog[], holdings: LocalHolding[], splits: Record<string, SplitActions | null> | null, today: string, zone?: string | null): SoldShares {
+export function soldShares(logs: LocalTradeLog[], holdings: LocalHolding[], splits: Record<string, SplitActions | null> | null, today: string, zone?: string | null, repeats?: ReadonlyMap<string, Repeat>): SoldShares {
   const out: SoldShares = { parcels: [], leftOut: [], kept: {} };
   const bySymbol = new Map<string, LocalTradeLog[]>();
   for (const log of logs) {
@@ -187,7 +195,7 @@ export function soldShares(logs: LocalTradeLog[], holdings: LocalHolding[], spli
       lots = openingLots(now, lots, left, daysBought);
     };
     for (const log of trades) {
-      const day = log.traded_on ?? localDayIso(new Date(log.created_at), zone);
+      const day = saleDay(log, zone);
       if (log.holding_before === undefined) lots = null;
       else follow(log.holding_before);
       const after = log.holding_after;
@@ -203,18 +211,23 @@ export function soldShares(logs: LocalTradeLog[], holdings: LocalHolding[], spli
         continue;
       }
       const sale: Sale = { symbol, day, shares, price: log.fill_price, fee: log.fee ?? 0, currency: tradeCurrency(symbol, log.currency) };
+      const repeat = repeats?.get(log.id);
+      if (repeat === 'perhaps') out.leftOut.push({ symbol, currency: sale.currency, soldOn: day, shares, reason: 'twice' });
+      // A repeat is named above or by its file, so its other gaps are not listed.
+      const leftOut = repeat ? [] : out.leftOut;
       if (lots && after && sharesBy(lots, day) < shares - TINY) {
         // Dated before some of the shares it sold. Which are kept cannot be told, so no part of the sale is costed.
         settle(after);
-        out.leftOut.push({ symbol, currency: sale.currency, soldOn: day, shares, reason: 'record' });
+        leftOut.push({ symbol, currency: sale.currency, soldOn: day, shares, reason: 'record' });
         lots = null;
       } else if (lots && lots.length > 1 && lots.some((lot) => lot.dayNotGiven) && lots.reduce((sum, lot) => sum + lot.shares, 0) > shares + TINY) {
         // One of several purchases has no day, so which came first, and so which were sold, cannot be told.
         settle(after ?? null);
-        out.leftOut.push({ symbol, currency: sale.currency, soldOn: day, shares, reason: 'date' });
+        leftOut.push({ symbol, currency: sale.currency, soldOn: day, shares, reason: 'date' });
         lots = null;
       } else {
-        sold.push(...takeSale(out.leftOut, sale, lots, splits, today));
+        const parcels = takeSale(leftOut, sale, lots, splits, today);
+        if (!repeat) sold.push(...parcels);
         if (lots) lots = lots.filter((lot) => lot.shares > TINY);
       }
       left = after;
@@ -224,7 +237,7 @@ export function soldShares(logs: LocalTradeLog[], holdings: LocalHolding[], spli
     out.parcels.push(...sold);
     if (now) out.kept[symbol] = (lots ?? []).map(({ boughtOn, shares, price, fee }: Lot) => ({ boughtOn, shares, cost: price > 0 ? shares * price + fee : 0 }));
   }
-  out.parcels.sort((a, b) => a.soldOn.localeCompare(b.soldOn) || a.symbol.localeCompare(b.symbol) || a.boughtOn.localeCompare(b.boughtOn));
+  out.parcels.sort(oldestSaleFirst);
   return out;
 }
 

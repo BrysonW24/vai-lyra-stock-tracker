@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RadarList } from '@/components/radar/RadarList';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -357,5 +357,40 @@ describe("Today's scan, drawn to its render", () => {
     expect(screen.queryByText('No names match')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the day over the count', () => {
+  const at = (days: Array<string | undefined>) => SIGNALS.map((signal, index) => ({ ...signal, scoredDay: days[index % days.length] }));
+
+  it('names the close the scores are from, however late the prices were read, and calls that time a read', () => {
+    const { container } = draw({ signals: at(['2026-12-11']) });
+    expect(screen.getByText('Scored at the Fri 11 Dec close')).toBeTruthy();
+    expect(screen.queryByText('Scanned today')).toBeNull();
+    expect(container.textContent).toContain('Prices: Yahoo Finance, read');
+  });
+
+  it('claims no one day when the names closed on different days', () => {
+    draw({ signals: at(['2026-12-11', '2026-12-10']) });
+    expect(screen.getByText("Scored at each name's last close")).toBeTruthy();
+  });
+
+  it('keeps the scan time where a row does not know its close', () => {
+    draw({ signals: at(['2026-12-11', undefined]), readToday: false });
+    expect(screen.getByText('Last scan')).toBeTruthy();
+  });
+});
+
+describe('Up the list', () => {
+  const row = () => screen.queryByText('Up the list');
+
+  it('is one tap from the list in score order, and only where there are daily scores', async () => {
+    const { rerender } = draw();
+    expect(row()).toBeNull();
+    await act(async () => rerender(list({ topEight: Promise.resolve(null) })));
+    expect(row()).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Ticker, A to Z' }));
+    expect(row()).toBeNull();
   });
 });

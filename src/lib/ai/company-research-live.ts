@@ -1,4 +1,6 @@
 /** Optional sources for a company question: stored rows, and SEC's own accounts (kept for a day). No market or model calls here. */
+import { readNewRows } from '@/components/tickers/read-new';
+import { asksSinceResults, sinceResultsLine } from '@/lib/ai/since-results';
 import { getTickerFundamentals, type FundamentalsRead } from '@/lib/fundamentals-live';
 import { readNewContracts, type NewContractList } from '@/lib/ingestion/new-contracts';
 import { getIntelligenceLive, type IntelligenceDataset } from '@/lib/intelligence-live';
@@ -134,9 +136,10 @@ async function bounded<T, L = undefined>(read: () => Promise<T>, late?: L): Prom
   finally { clearTimeout(timer); }
 }
 
-export async function addStoredResearch(entries: CompanyResearch[], now: Date): Promise<CompanyResearch[]> {
+export async function addStoredResearch(entries: CompanyResearch[], now: Date, question = ''): Promise<CompanyResearch[]> {
   if (!entries.length) return [];
-  const [news, contracts, companies, facts] = await Promise.all([
+  const sinceResults = asksSinceResults(question);
+  const [news, contracts, companies, facts, dated] = await Promise.all([
     bounded(getIntelligenceLive),
     bounded(async () => {
       const db = await createSupabaseServerClient();
@@ -153,8 +156,10 @@ export async function addStoredResearch(entries: CompanyResearch[], now: Date): 
       ]);
       return { accounts, price, insiders };
     })),
+    // The rows its page shows under What is new, read only when the question is about them.
+    Promise.all(entries.map(({ symbol }) => (sinceResults ? bounded(() => readNewRows(symbol)) : undefined))),
   ]);
   return entries.map(({ symbol, lines }, index) => ({
-    symbol, lines: [...lines, ...companyLines(symbol, now.getTime(), facts[index]!), ...storedLines(symbol, now.getTime(), news, companies[index], contracts)],
+    symbol, lines: [...(sinceResults ? [sinceResultsLine(dated[index])] : []), ...lines, ...companyLines(symbol, now.getTime(), facts[index]!), ...storedLines(symbol, now.getTime(), news, companies[index], contracts)],
   }));
 }

@@ -22,19 +22,21 @@ const STATE: Record<Exclude<IssueState, 'unread'>, string> = {
   missing: 'Not found on GitHub',
 };
 
-function dayOf(at: string): string {
+/** What a post is, as the sheet names it. */
+export const KIND_NAME: Record<FeedbackType, string> = { idea: 'Idea', bug: 'Bug', other: 'Other' };
+
+export function dayOf(at: string): string {
   const when = new Date(at);
   const thisYear = when.getFullYear() === new Date().getFullYear();
   return when.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', ...(thisYear ? {} : { year: 'numeric' }) });
 }
 
-const REMOVE = 'Remove from this list';
-
 /**
- * One post in the list: its first words open it on GitHub, and `onRemove` adds "Remove from this list" under
- * them, a tap area of its own. With neither (the confirm) the row only shows which post it is.
+ * One post in the list (feedback-v3.html, 1). With `onOpen` the whole row is one button that opens the post
+ * in Lyra, where Open on GitHub and Remove from this list are. Without it (the confirm before removing) the
+ * row only shows which post it is.
  */
-export function IssueRow({ issue, linked = true, onRemove }: { issue: RaisedRow; linked?: boolean; onRemove?: () => void }) {
+export function IssueRow({ issue, onOpen }: { issue: RaisedRow; onOpen?: () => void }) {
   const { icon, group } = KIND[issue.kind];
   const facts = `#${issue.number} · ${dayOf(issue.at)}`;
   const state = issue.state === 'unread' ? null : <span className={`font-semibold ${issue.state === 'open' ? 'text-positive' : 'text-ink-2'}`}>{STATE[issue.state]}</span>;
@@ -45,9 +47,7 @@ export function IssueRow({ issue, linked = true, onRemove }: { issue: RaisedRow;
       icon={icon}
       group={group}
       title={issue.title}
-      external
-      href={linked ? issue.url : undefined}
-      under={onRemove ? { label: REMOVE, ariaLabel: `${REMOVE}: ${issue.title}`, onClick: onRemove } : undefined}
+      onOpen={onOpen}
       meta={
         long ? (
           <>

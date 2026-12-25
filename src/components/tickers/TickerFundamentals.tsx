@@ -77,7 +77,7 @@ export function FundamentalsPanel({ symbol, read }: { symbol: string; read: Fund
         ) : (
           (f.source?.name ?? 'the nightly company-figures read')
         )}
-        {day ? ` - snapshot for ${day}` : ''}
+        {day ? `, stored ${day}` : ''}
       </p>
     </section>
   );

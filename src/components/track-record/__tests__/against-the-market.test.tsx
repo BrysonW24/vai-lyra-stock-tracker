@@ -64,10 +64,67 @@ describe('The score verdict', () => {
     const words = plain(card());
     expect(answer()).toBe(`${QUESTION}Too early to sayUntil it passes, the Strong list is a reading list, not a reason to buy.`);
     expect(words).not.toMatch(/Not passed|Passed so far/);
-    // When it will not be too early is one tap down, never on the first view.
+    // The gap it would take is one tap down, never on the first view.
     expect(words).not.toMatch(/would show|would not show|by then/);
     expect(said()).toContain('It is too early to say whether the score passes its market test.');
     expect(said()).toMatch(/A gap of 1 point would (show from about \d+ \w{3} \d{4}|not show until about \w{3} \d{4})\./);
+  });
+
+  describe('the row of dots while it is too early', () => {
+    const NOW = new Date('2026-12-25T01:00:00Z');
+    const waiting = (over: object = {}): ScoreTest => ({ ...testScore([]), waitingOn: { yardstick: 'scan', detectablePct: 1.4, enoughFrom: '2027-04-19', spells: 6, spellsNeeded: 16, ...over } });
+    const draw = (test: ScoreTest) => {
+      const { container } = render(<ScoreVerdictCard test={test} now={NOW} />);
+      const dots = [...(container.querySelector('[data-verdict-dots]')?.children ?? [])];
+      return { words: plain(card()), dots: dots.length, filled: dots.filter((dot) => dot.classList.contains('bg-blue')).length };
+    };
+
+    it('fills one dot for each stretch measured, of those the test needs, and says about when', () => {
+      const { words, dots, filled } = draw(waiting());
+      expect([filled, dots]).toEqual([6, 16]);
+      expect(words).toContain('6 of 16 four-week stretches measured');
+      expect(words).toContain('Verdict about 19 Apr 2027');
+    });
+
+    it('names only the month when that is more than a year off', () => {
+      expect(draw(waiting({ enoughFrom: '2028-08-02', spellsNeeded: 30 })).words).toContain('Verdict about Aug 2028');
+    });
+
+    it('says the count without dots when there would be too many to read', () => {
+      const { words, dots } = draw(waiting({ enoughFrom: '2034-08-02', spellsNeeded: 104 }));
+      expect(dots).toBe(0);
+      expect(words).toContain('6 of 104 four-week stretches measured');
+    });
+
+    it('draws none once there is a verdict, once the day has gone, or on a reply kept from before the counts', () => {
+      for (const test of [{ ...waiting(), passMark: 'passed' as const }, waiting({ enoughFrom: '2026-12-01' }), waiting({ spells: undefined, spellsNeeded: undefined }), testScore([])]) {
+        const { words, dots } = draw(test);
+        expect(dots).toBe(0);
+        expect(words).not.toMatch(/stretches measured|Verdict about/);
+        cleanup();
+      }
+    });
+  });
+
+  describe('the day it was measured, at the top', () => {
+    const NOW = new Date('2026-12-25T01:00:00Z');
+    const top = (measuredAt?: string) => {
+      render(<ScoreVerdictCard test={testScore(setups(5, 8, -2, 1))} measuredAt={measuredAt} now={NOW} />);
+      return answer();
+    };
+    it('is said beside the verdict', () => {
+      expect(top('2026-12-24T12:00:00Z')).toMatch(/not a reason to buy\.Measured 24 Dec$/);
+    });
+    it('says the measuring has not run since, once that is over two days ago', () => {
+      expect(top('2026-12-20T12:00:00Z')).toMatch(/Measured 20 Dec, and the measuring has not run since$/);
+      cleanup();
+      expect(top('2026-12-23T01:00:00Z')).toMatch(/Measured 23 Dec$/);
+    });
+    it('is left out when the reply gives no time that can be read', () => {
+      expect(top()).not.toContain('Measured');
+      cleanup();
+      expect(top('soon')).not.toContain('Measured');
+    });
   });
 
   // The live record on 24 Dec 2026: level with the scanned list, well ahead of the fund.
@@ -169,9 +226,12 @@ describe('The score verdict', () => {
     expect(said()).not.toMatch(/first counted|four-week stretch/);
   });
 
-  it('gives no figure on a handful of setups', () => {
+  it('says a handful as its count, averages nothing from it, and gives no verdict', () => {
     show(testScore(setups(1, 3, 5, 0)));
-    expect(within(card()).getAllByText('3 setups, too few to read yet')).toHaveLength(2);
+    const few = within(card()).getAllByText('3 setups, no average until 20');
+    expect(few).toHaveLength(2);
+    // No gap is printed beside the count.
+    for (const second of few) expect(second.closest('li')?.textContent).not.toMatch(/\d%/);
     expect(answer()).toContain('Too early to say');
     // Nor in the line about the first counting, which rests on the same few.
     expect(said()).not.toContain('the gap was');

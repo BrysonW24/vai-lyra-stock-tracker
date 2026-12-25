@@ -64,7 +64,8 @@ describe('the source line', () => {
   const fed = from('Federal Reserve FOMC calendar', '2026-12-05T00:00:00Z', true);
 
   it('names the source of the newest read listed, and its day in the reader\'s zone', () => {
-    expect(readWords([older, rba, finnhub], null, zone)).toBe('Finnhub calendar, read Sat 19 Dec');
+    expect(readWords([older, rba, finnhub], null, zone)).toBe('Finnhub calendar, read Sat 19 Dec, and published schedules');
+    expect(readWords([older, finnhub], null, zone)).toBe('Finnhub calendar, read Sat 19 Dec');
   });
 
   it('names each published schedule and the day it was checked when nothing else is listed, whatever else was read', () => {

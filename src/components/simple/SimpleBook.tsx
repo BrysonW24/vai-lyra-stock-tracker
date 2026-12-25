@@ -1,7 +1,7 @@
 'use client';
 
+import { dayLabel, sessionDayWords } from '@/lib/local-day';
 import type { MarketContextSnapshot } from '@/lib/market-context';
-import { moveSide } from '@/lib/updates/flat-band';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Briefcase } from 'lucide-react';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
@@ -10,28 +10,20 @@ import { WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { buildLocalPortfolioHoldings, type LocalQuotes } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
-import Link from 'next/link';
-import { addPurchaseDateHref, bookOf, convert, currencyOf, isPriced, splitUnclearFix, splitUnclearNote, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
+import { bookOf, convert, currencyOf, isPriced, splitUnresolved, uniqueNames, type Book, type FxRates } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { HeadlineFigure, Notice } from '@/components/ScreenKit';
-import { SKELETON } from '@/components/phone/Figure';
+import { Notice } from '@/components/ScreenKit';
+import { PortfolioAgainstIndex } from '@/components/simple/PortfolioAgainstIndex';
+import { signedPct } from '@/lib/portfolio-first-card';
+import { tradeCurrency } from '@/lib/symbols';
 import { SimpleSection } from '@/components/simple/SimpleSection';
-import { moveDayWords } from '@/lib/home-words';
+import { moveDayWords, sharedSession } from '@/lib/home-words';
 import { dayMove, type DayMove, type MoveDay } from '@/lib/day-move';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
-import { formatCurrency, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
-
-/** Past this many unread names the card gives their count, not a list. */
-const MAX_NAMED = 3;
+import { formatCurrency, formatWholeCurrency } from '@/lib/format';
 
 /** How long a Solo price read may take before the book says what it could not read. */
 export const PRICE_WAIT_MS = 8000;
-
-/** "BHP.AX's price", or "prices for BHP.AX, CBA.AX". */
-function priceOf(rows: PortfolioHolding[]): string {
-  const names = uniqueNames(rows);
-  return names.length === 1 ? `${names[0]}'s price` : `prices for ${names.join(', ')}`;
-}
 
 /** The last good read of a held name, with its date: a fact about one name, never part of a total. */
 function PriorPrices({ rows, refreshing }: { rows: PriorQuote[]; refreshing: boolean }) {
@@ -41,14 +33,30 @@ function PriorPrices({ rows, refreshing }: { rows: PriorQuote[]; refreshing: boo
       {row.symbol}: last known {formatCurrency(row.price, row.currency)} per share; {refreshing ? 'refreshing' : 'latest read failed'}.{' '}
       <PriceAsOf stamp={row.asOf} symbol={row.symbol} sessionDate={row.sessionDate} source={row.source} />
     </p>)}
-    <p>Prior prices are not in the current book total.</p>
+    <p>Prior prices are not in the current total.</p>
   </div>;
 }
 
+/** By the symbols alone, before a price has said its currency: anything listed outside the US has a suffix. The early script asks the same. */
+/** Something held is listed in the US, so the card keeps room for its chart (`canChartHome`). */
+const someInUsDollars = (rows: ReadonlyArray<{ symbol: string }>) => rows.some((row) => tradeCurrency(row.symbol) === 'USD');
+
+/**
+ * Whose rate a total in two currencies was worked out at, and the rate's day, for the card itself. Null when nothing in
+ * the total was converted. A rate with no source named says its day alone: a source is never filled in.
+ */
+export function bookRateLine(book: Pick<Book, 'note'>, fx: FxRates | null | undefined): string | null {
+  if (!fx || !book.note?.startsWith('Includes')) return null;
+  return fx.source ? `Rate, ${fx.asOf}: ${fx.source}.` : `Rate, ${fx.asOf}.`;
+}
+
+/** By the symbols alone: the book is in more than one currency, so its total will name a rate once it is read. */
+const inTwoCurrencies = (rows: ReadonlyArray<{ symbol: string }>) => new Set(rows.map((row) => tradeCurrency(row.symbol))).size > 1;
+
 /** The widget's card: the header row, and a body only when there is something to say. */
-function BookCard({ sub, children }: { sub?: string; children?: ReactNode }) {
+function BookCard({ sub, sample = false, children }: { sub?: string; sample?: boolean; children?: ReactNode }) {
   return (
-    <SimpleSection title="Your book" icon={Briefcase} href="/portfolio" linkLabel="Open portfolio" sub={sub}>
+    <SimpleSection title={sample ? 'Sample portfolio' : 'Your portfolio'} icon={Briefcase} href="/portfolio" linkLabel="Open portfolio" sub={sub}>
       {children}
     </SimpleSection>
   );
@@ -121,7 +129,7 @@ export function bookPartMove(
 }
 
 /**
- * "Your book" on Home: one total and its move over the latest session. The holdings, their price
+ * "Your portfolio" on Home: its move over the latest session, its line against the S&P 500 and one total. The holdings, their price
  * dates and split checks are on Portfolio.
  *
  * Solo keeps holdings in this browser, so this is a client component that layers local holdings
@@ -144,14 +152,17 @@ function datedQuote(symbol: string, quote?: LocalQuotes[string]): PriorQuote | n
  * read counts: the bundled example figures show on the demo tour alone, and say they are a sample.
  * Null is "not known", which the card says in words: never a zero standing in for it.
  */
-export function indexMove(market: Pick<MarketContextSnapshot, 'sp500ChangePct' | 'source'> | undefined, demo: boolean): { pct: number; sample: boolean } | null {
+export function indexMove(market: Pick<MarketContextSnapshot, 'sp500ChangePct' | 'source' | 'days' | 'movingAt'> | undefined, demo: boolean): { pct: number; sample: boolean; day?: string } | null {
   if (!market || market.source === 'unavailable') return null;
   if (market.source === 'sample' && !demo) return null;
   const pct = market.sp500ChangePct;
-  return typeof pct === 'number' && Number.isFinite(pct) ? { pct, sample: market.source === 'sample' } : null;
+  return typeof pct === 'number' && Number.isFinite(pct)
+    // Its own trading day, once that session has closed. While it is moving, no day is claimed.
+    ? { pct, sample: market.source === 'sample', ...(market.days?.sp500 && !market.movingAt?.sp500 ? { day: market.days.sp500 } : {}) }
+    : null;
 }
 
-export function SimpleBook({ data, market }: { data: DashboardData; /** The page's market read, for the S&P 500's move beside the book's. */ market?: MarketContextSnapshot }) {
+export function SimpleBook({ data, market, sample = false }: { /** Look around's sample portfolio, not the reader's: the card says so. */ sample?: boolean; data: DashboardData; /** The page's market read, for the S&P 500's move beside the book's. */ market?: MarketContextSnapshot }) {
   const soloMode =
     data.mode === 'solo' ? true : data.mode === 'supabase' ? false : !isSupabaseConfigured();
   // A signed-in read is the truth as rendered; anything else waits for this device's copy.
@@ -234,22 +245,31 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
   if (data.unavailable) {
     return (
       <BookCard>
-        <Notice kind="trouble" headline="Your book did not load." lines={['This is not an empty book.']} />
+        <Notice kind="trouble" headline="Your portfolio did not load." lines={['This is not an empty portfolio.']} />
       </BookCard>
     );
   }
 
+  // A book in two currencies, with a currency to total in and a rate read: its total will name the rate, so the line
+  // has its room from the first drawing and keeps it whatever the read gives.
+  const rateRoom = (data.baseCurrency ?? deviceCurrency) != null && !!data.fx && inTwoCurrencies(local?.length ? local : data.portfolio) ? ('room' as const) : null;
+
   // A share count still being checked is waited for, but never past the price wait.
   const splitsPending = !waitedLongEnough && soloMode && holdings.some((h) => h.splitCheck === 'pending');
   if (!localRead || pricesPending || refreshing || splitsPending) {
+    const waiting = (inUsDollars: boolean, rate?: 'room' | null) => (
+      <PortfolioAgainstIndex head={null} total={null} rate={rate} holdings={null} inUsDollars={inUsDollars} account={false} waiting={localRead ? 'Reading prices for your portfolio' : 'Loading your portfolio'}>
+        {priorRows.length ? <PriorPrices rows={priorRows} refreshing={refreshing} /> : null}
+      </PortfolioAgainstIndex>
+    );
+    if (localRead || !soloMode) return waiting(someInUsDollars(local?.length ? local : data.portfolio), rateRoom);
+    // Only this browser knows what is held, so each card is sent and the early script's word picks one before the first paint.
     return (
-      <BookCard>
-        <div aria-busy="true" className="space-y-2">
-          <span data-skeleton className={`block h-8 w-40 ${SKELETON}`} />
-          <p role="status" className="text-sm text-ink-2">{localRead ? 'Reading prices for your book' : 'Loading your book'}</p>
-          <PriorPrices rows={priorRows} refreshing={refreshing} />
-        </div>
-      </BookCard>
+      <>
+        <div data-setup-if="holds-us">{waiting(true)}</div>
+        <div data-setup-if="holds-other">{waiting(false)}</div>
+        <div data-setup-unless="holds"><BookCard sub="Nothing added yet" /></div>
+      </>
     );
   }
 
@@ -261,27 +281,32 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
   const counted = holdings.filter((h) => !splitUnresolved(h));
   const unpriced = counted.filter((h) => !isPriced(h));
   if (unpriced.length > 0 || counted.length === 0) {
-    const reading = unpriced.filter((h) => soloMode && !h.retired && !visibleQuotes[h.symbol]);
-    const retired = unpriced.filter((h) => h.retired);
-    const failed = unpriced.filter((h) => !h.retired && !h.splitUnclear && !reading.includes(h));
-    const unclear = splitUnclearNote(holdings);
+    // The same card as while it was being read, at the same height: how many are not valued goes on the line that
+    // already has its room, in words short enough for one line at 320 (a name no longer covered never will be, so no
+    // "yet"), and Portfolio names each one, why, and where a purchase date is added.
+    const all = uniqueNames(holdings).length;
+    const without = uniqueNames([...unpriced, ...unresolved]).length;
+    const stale = priorRows.filter((row) => !visibleQuotes[row.symbol]?.price);
+    const reading = unpriced.some((h) => soloMode && !h.retired && !visibleQuotes[h.symbol]);
     return (
-      <BookCard>
-        <div className="space-y-1 text-sm text-accent">
-          <p>No total until every holding can be valued.</p>
-          {reading.length > 0 && <p role="status">Reading {priceOf(reading)}.</p>}
-          {failed.length > 0 && <p>Could not read {priceOf(failed)} just now.</p>}
-          {retired.length > 0 && <p>No longer covered, so not priced: {retired.map((h) => h.symbol).join(', ')}.</p>}
-          {unclear && <p>{unclear}.</p>}
-          {splitUnclearFix(unresolved, holdings).lines.map((line) => <p key={line}>{line}</p>)}
-          {splitUnclearFix(unresolved, holdings).needDate.map((symbol) => (
-            <Link key={symbol} href={addPurchaseDateHref(symbol)} aria-label={`Add purchase date for ${symbol}`} className="inline-flex min-h-11 items-center font-semibold text-blue-info">
-              Add purchase date for {symbol}
-            </Link>
-          ))}
-          <PriorPrices rows={priorRows.filter((row) => !visibleQuotes[row.symbol]?.price)} refreshing={refreshing} />
-        </div>
-      </BookCard>
+      <PortfolioAgainstIndex
+        name={sample ? 'Sample portfolio' : 'Your portfolio'}
+        sample={sample}
+        account={data.mode === 'supabase'}
+        holdings={holdings}
+        rate={rateRoom}
+        waiting={reading ? 'Still reading prices' : undefined}
+        head={{
+          label: sample ? 'A sample portfolio' : 'Your portfolio',
+          value: 'No total yet',
+          line: { figure: `${without} of ${all} holding${all === 1 ? '' : 's'}`, words: 'not valued' },
+        }}
+        // Short enough for one line at 320: a second line here made the row taller than the one it replaced.
+        total={{ value: 'Open portfolio', second: 'Each holding and why' }}
+      >
+        {/* Only after the reader's own refresh: the prices it had before, for what it could not read again. */}
+        {stale.length ? <PriorPrices rows={stale} refreshing={refreshing} /> : null}
+      </PortfolioAgainstIndex>
     );
   }
 
@@ -292,54 +317,48 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
   // Some names read and some not: the part that was read is shown as a part, with the rest named.
   const part = change ? null : bookPartMove(own, counted, soloMode ? visibleQuotes : {}, book.currency);
   const moved = change?.money ?? part?.money ?? 0;
-  const unclearNote = unresolved.length ? splitUnclearNote(unresolved) : null;
-  const unclearFix = splitUnclearFix(unresolved, holdings);
   // One day is named only when every move in the figure is from that day; otherwise no single date is claimed.
-  const day = moveDayWords(bookMoveSources(data, counted, soloMode ? visibleQuotes : {}));
+  const sources = bookMoveSources(data, counted, soloMode ? visibleQuotes : {});
+  const day = moveDayWords(sources);
   const oneDay = day !== 'last session';
-  const when = oneDay ? day : "over each holding's latest session";
-  const sign = moved < 0 ? '-' : '+';
   const doubted = counted.some((h) => h.splitCheck);
   const index = indexMove(market, data.mode === 'demo');
-  const indexSide = index ? moveSide(index.pct) : null;
+  const session = sharedSession(sources);
+  const side = (amount: number) => (amount > 0 ? ('up' as const) : amount < 0 ? ('down' as const) : ('flat' as const));
+  // Worked from the figure as printed, so a move that prints as nought is neither green nor red, and has no sign.
+  const money = `${Math.round(moved) > 0 ? '+' : Math.round(moved) < 0 ? '-' : ''}${formatWholeCurrency(Math.abs(moved), book.currency)}`;
+  const tone = doubted ? 'flat' : change ? side(Math.round(change.pct * 10)) : side(Math.round(moved));
+  // The index's own day is said only when it is not the day in the label.
+  const indexDay = !index || (index.day ? session?.day === sessionDayWords(index.day) : session?.open) ? '' : index.day ? ` on ${dayLabel(index.day).slice(0, 3)}` : ', latest';
+  const indexWords = index ? `· S&P 500 ${signedPct(index.pct)}${indexDay}${index.sample ? ' (sample)' : ''}` : '· S&P 500 not read';
+  const names = uniqueNames(holdings).length;
+  // What the total really holds: a holding in a currency with no rate is left out of it too, not only an unclear split.
+  const valued = uniqueNames(book.valued.map((row) => row.holding)).length;
+  const name = sample ? 'Sample portfolio' : 'Your portfolio';
 
   return (
-    <BookCard>
-      {/* The card's header names the total, so the figure shows no label; a screen reader still hears its name (Lyra-comms, 15 Dec). */}
-      <div role="group" aria-label="Your book" className="space-y-2 py-2">
-        <HeadlineFigure
-          value={formatWholeCurrency(book.value, book.currency)}
-          change={
-            change
-              ? `${sign}${formatWholeCurrency(Math.abs(change.money), book.currency)} (${sign}${Math.abs(change.pct).toFixed(2)}%) ${when}`
-              : part
-                ? `${sign}${formatWholeCurrency(Math.abs(part.money), book.currency)} ${when}`
-                : undefined
-          }
-          tone={(!change && !part) || doubted ? 'flat' : moved > 0 ? 'up' : moved < 0 ? 'down' : 'flat'}
-          // Not known is said in words. A missing move is never drawn as nothing, and never as zero.
-          sub={change || part ? undefined : 'Latest move not known'}
-          lines={[
-            // The figure leads; then how much of the book it covers and what was not read. A long list is counted, not named.
-            ...(part ? [{ figure: `${part.read} of ${part.of} holdings`, tone: 'flat' as const, words: `· no move read for ${part.unread.length > MAX_NAMED ? `${part.unread.length} holdings` : part.unread.join(', ')}${oneDay ? ` ${when}` : ''}` }] : []),
-            ...(index ? [{ figure: formatSignedPercent(index.pct, 2), tone: indexSide === 'up' ? ('up' as const) : indexSide === 'down' ? ('down' as const) : ('flat' as const), words: `S&P 500, its latest session${index.sample ? ' (sample)' : ''}` }] : []),
-          ]}
-          note={index ? undefined : 'S&P 500 move not known'}
-        />
-        {book.note && <p className="text-xs text-ink-3">{book.note}</p>}
-        {unclearNote && (
-          <div className="text-xs text-accent" data-testid="book-split-unclear">
-            <p>{unclearNote}.</p>
-            {unclearFix.lines.map((line) => <p key={line}>{line}</p>)}
-            {unclearFix.needDate.map((symbol) => (
-              <Link key={symbol} href={addPurchaseDateHref(symbol)} aria-label={`Add purchase date for ${symbol}`} className="inline-flex min-h-11 items-center font-semibold text-blue-info">
-                {unclearFix.needDate.length > 1 ? `Add purchase date for ${symbol}` : 'Add purchase date'}
-              </Link>
-            ))}
-          </div>
-        )}
-        {doubted && <p className="text-xs text-accent">Portfolio names the holding whose share split is not checked.</p>}
-      </div>
-    </BookCard>
+    <PortfolioAgainstIndex
+      name={name}
+      sample={sample}
+      account={data.mode === 'supabase'}
+      holdings={holdings}
+      head={
+        change || part
+          ? {
+              label: `${part ? `${part.read} of ${part.of}${sample ? ' sample' : ''} holdings` : sample ? 'A sample portfolio' : name}${oneDay ? ` ${day}` : ', latest session'}`,
+              value: change ? signedPct(change.pct) : money,
+              tone,
+              // A part has no percent of its own: its dollars lead, and the line under them is the index's.
+              line: change ? { figure: money, tone, words: indexWords } : { figure: '', words: indexWords.slice(2) },
+            }
+          : { label: sample ? 'A sample portfolio' : name, value: formatWholeCurrency(book.value, book.currency), line: { figure: 'Latest move not known' } }
+      }
+      rate={bookRateLine(book, data.fx) ?? rateRoom}
+      total={{
+        value: change || part ? formatWholeCurrency(book.value, book.currency) : 'Open portfolio',
+        // A holding left out of the total is counted here, and named on Portfolio.
+        second: `In ${valued < names ? `${valued} of ${names}` : names}${sample ? ' sample' : ''} holding${names === 1 ? '' : 's'}`,
+      }}
+    />
   );
 }

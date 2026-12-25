@@ -107,6 +107,13 @@ describe('what the comparison leaves out', () => {
     expect(leftOutWords(row!.leftOut, row!.seriesFrom)).toBe('Left out: AMD (no price).');
   });
 
+  it('blames the split, not the price, when a share count cannot be told across one', () => {
+    const [row] = compareWithIndex([held({}), held({ symbol: 'AMD', marketValue: Number.NaN, purchaseDate: undefined, splitUnclear: true })], { USD: index });
+    expect(row!.leftOut).toEqual([{ symbol: 'AMD', reason: 'unclear', partly: false }]);
+    expect(row!.coveredPct).toBeNull();
+    expect(leftOutWords(row!.leftOut, row!.seriesFrom)).toBe('Left out: AMD (share count unclear after a split).');
+  });
+
   it('says part of a share when one purchase of it is counted and another is not', () => {
     const [row] = compareWithIndex([held({}), held({ purchaseDate: '2019-01-01', marketValue: 500 })], { USD: index });
     expect(row).toMatchObject({ counted: 1, skipped: 1, leftOut: [{ symbol: 'NVDA', reason: 'early', partly: true }] });

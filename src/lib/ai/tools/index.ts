@@ -10,7 +10,7 @@ import { FINANCE_FACTS } from '@/lib/finance-facts';
 import { EDUCATION_MODULES, getModuleCorpusText, getModuleHref } from '@/lib/education';
 import { getDashboardData } from '@/lib/data';
 import { buildSignalIntelligence, topConvergence, SIGNAL_KIND_LABEL } from '@/lib/signal-intelligence';
-import { loadTwinReflection } from '@/lib/twin/repo';
+import { loadTwinForModel } from '@/lib/twin/repo';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { historyWords } from '@/lib/outcomes';
 import { readSignalHistory } from '@/lib/signal-history';
@@ -18,7 +18,8 @@ import { backingFor, stageFor } from '@/lib/small-cap-lifecycle';
 import { CHAT_READ_MS, getFundMovesRead } from '@/lib/investor-filings';
 import { fundStatusWords } from '@/lib/world-radar';
 import { buildTradePlan, renderTradePlanText, withMeasuredExpectancyOnly } from '@/lib/edge/trade-plan';
-import { fxRate, tradingCurrency, type FxRate } from '@/lib/fx';
+import { askRateWords, rateForAsk, type AskRate } from '@/lib/ai/total-rate';
+import { tradingCurrency } from '@/lib/fx';
 import { onePerName } from '@/lib/portfolio-totals';
 import { byScoreDesc, changeText, isKnown, knownScores, NO_SCORE_YET } from '@/lib/score-words';
 import { oneNameLimit } from '@/lib/size-limit';
@@ -158,13 +159,13 @@ export async function readPortfolioOwn() {
 
 /**
  * The requesting user's own trading twin - a deterministic, research-only model of their interests,
- * habits, and revealed risk posture (from their watchlist + paper trades). RLS-scoped to the caller;
+ * habits (from their watchlist and what they open, never their pretend trades). RLS-scoped to the caller;
  * returns a not-enough-data marker when the twin is too thin or the user is not signed in. This is
  * EVIDENCE the agent may cite to meet the user where they are ("you usually lean into gov-award
  * names") - never a control, never advice. The reflection text is already neutral and guardrailed.
  */
 export async function readTradingTwin() {
-  const reflection = await loadTwinReflection();
+  const reflection = await loadTwinForModel();
   if (!reflection || !reflection.hasEnoughData) {
     return { hasEnoughData: false, note: 'The user does not have enough trading history yet for a twin profile.' };
   }
@@ -192,7 +193,7 @@ export async function readTradingTwin() {
  * them into a "go" signal.
  *
  * Prices passed in are in the share's own trading currency. The plan is worked in the reader's
- * currency, converted at a dated rate; with no rate, nothing is sized.
+ * currency, converted at the rate of the total on their pages; with no rate, nothing is sized.
  */
 export async function readTradePlan(args: {
   symbol: string;
@@ -240,9 +241,9 @@ export async function readTradePlan(args: {
   if (!priceCurrency) {
     return { hasPlan: false, note: `Lyra cannot tell which currency ${symbol} is priced in, so nothing was sized.` };
   }
-  let fx: FxRate | null = null;
+  let fx: AskRate | null = null;
   if (priceCurrency !== baseCurrency) {
-    fx = await fxRate(priceCurrency, baseCurrency);
+    fx = await rateForAsk(priceCurrency, baseCurrency, data.fx);
     if (!fx) {
       return {
         hasPlan: false,
@@ -285,7 +286,7 @@ export async function readTradePlan(args: {
     currency: baseCurrency,
     fx,
     text: fx
-      ? `${text}\n- All money figures are in ${baseCurrency}. ${symbol} is priced in ${fx.from}, converted at 1 ${fx.from} = ${fx.rate} ${fx.to} (${fx.session}).`
+      ? `${text}\n- All money figures are in ${baseCurrency}. ${symbol} is priced in ${fx.from}, converted at ${askRateWords(fx)}. Give the rate's day and source when you state a converted figure.`
       : text,
     disclaimer:
       "Deterministic sizing and cost math from the user's own capital and stop. Research only - present the flags honestly; never turn this into a recommendation to place the trade.",

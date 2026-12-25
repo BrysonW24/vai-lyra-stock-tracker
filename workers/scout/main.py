@@ -22,11 +22,13 @@ from typing import Any
 
 from postgrest.types import ReturnMethod
 
-from workers.scout.attach import attach
+from workers.scout.attach import LABEL_RULE, attach
 from workers.scout.cluster import IdeaCandidate, cluster_unmapped, drumbeats
 from workers.scout.outcomes import load_attach_exceptions, load_stoplist, stamp_outcomes
 from workers.scout.providers import ScoutItem, demo_items, fetch_source
 from workers.scout.sources import active_sources, gated_sources, load_sources
+from workers.scout.company_days import record as record_company_days
+from workers.scout.theme_days import listings, record as record_theme_days
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.supabase_repo import SupabaseRepository, every_row
 
@@ -80,6 +82,8 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
         "idea_candidates": 0,
         "ideas_filed": 0,
         "window_saturated": False,
+        "theme_days": 0,
+        "company_days": 0,
         "error": None,
     }
     try:
@@ -106,10 +110,14 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
             used_demo_fallback = True
 
         # Dedupe by deterministic id (same story from two feeds keeps first-seen).
+        fetched_all = items
         seen: dict[str, ScoutItem] = {}
         for item in items:
             seen.setdefault(item.id, item)
         items = fair_share(list(seen.values()), MAX_ITEMS_PER_RUN)
+        # The cap must not cut a story the theme count needs, or its feed would look quieter than it was.
+        kept = {item.id for item in items}
+        items += [seen[story] for story in sorted({story for story, _ in listings(fetched_all, datetime.now(timezone.utc))} - kept)]
         summary["items_fetched"] = len(items)
 
         # Attach each item to the vertical map (deterministic). Accumulated maintainer
@@ -117,7 +125,7 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
         # mis-attach can never recur (v3 attach learning).
         exceptions = load_attach_exceptions(repo) if repo.client else frozenset()
         attachments = {item.id: attach(item.title, item.summary, exceptions=exceptions) for item in items}
-        unmapped = [i for i in items if attachments[i.id].unmapped]
+        unmapped = [i for i in items if attachments[i.id].uncovered]
         summary["items_unmapped"] = len(unmapped)
 
         if items_only:
@@ -128,6 +136,7 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
                 summary["items_persisted"] = _persist_items(repo, items, attachments)
                 if not summary["items_persisted"]:
                     raise RuntimeError(f"fetched {len(items)} items but persisted 0")
+                summary["theme_days"] = record_theme_days(repo.client, fetched_all, datetime.now(timezone.utc), count=False, held_days=RETENTION_DAYS)
             summary["status"] = "ok"
             return summary
 
@@ -171,7 +180,7 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
         # tonight's per-theme attach counts - both feed the "what the scout saw" surface.
         beats = drumbeats(list(pool.values()), promoted=candidates, stoplist=stoplist)
         summary["drumbeats"] = len(beats)
-        theme_counts: dict[str, int] = {}
+        theme_counts: dict[str, int] = {"rule": LABEL_RULE}
         for item in items:
             for theme in attachments[item.id].matched_themes:
                 theme_counts[theme] = theme_counts.get(theme, 0) + 1
@@ -205,6 +214,16 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
             raise RuntimeError(
                 f"clustered {summary['idea_candidates']} idea candidates but filed 0 - "
                 "every community_ideas upsert was rejected (see the errors above)"
+            )
+
+        # Last, so a count that fails costs nothing above it and still turns the run red.
+        if persist_live:
+            summary["theme_days"] = record_theme_days(
+                repo.client, fetched_all, datetime.now(timezone.utc), count=True, held_days=RETENTION_DAYS, exceptions=exceptions
+            )
+            # By company, from the days that count has just written.
+            summary["company_days"] = record_company_days(
+                repo.client, datetime.now(timezone.utc).date(), held_days=RETENTION_DAYS, exceptions=exceptions
             )
 
         summary["status"] = "ok"
@@ -290,7 +309,7 @@ def _persist_items(repo: SupabaseRepository, items: list[ScoutItem], attachments
                     "published_at": item.published_at.isoformat() if item.published_at else None,
                     "symbols": list(a.symbols),
                     "matched_themes": list(a.matched_themes),
-                    "unmapped": a.unmapped,
+                    "unmapped": a.uncovered,
                 }
             )
         if records:

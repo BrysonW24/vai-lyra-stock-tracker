@@ -22,6 +22,15 @@ const money = (dividend: Dividend, currency: string | null) =>
 /** The day a stored read was made, in the reader's own time, e.g. "11 Dec 2026". */
 const readDay = (iso: string) => new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Australia/Sydney' });
 
+/** Where these dividends came from and when they were read: "Yahoo Finance price history, read 9:05 am". Empty when none were. */
+export function dividendSource(actions: ActionsBySymbol): string {
+  const read = Object.values(actions).flatMap((entry) => (entry ? [entry] : []));
+  const readAt = read.map((entry) => entry.readAt).sort()[0];
+  if (!readAt) return '';
+  const names = [...new Set(read.map((entry) => entry.provider ?? (entry.source === 'stored' ? 'Dividends stored from Yahoo Finance price history' : 'Yahoo Finance price history')))];
+  return `${names.join(' and ')}, read ${read.some((entry) => entry.source === 'stored') ? readDay(readAt) : clockTime(readAt)}`;
+}
+
 /** The dividends and splits read for these holdings: null when the read failed. */
 export function useHoldingActions(held: ReadonlyArray<{ symbol: string }>, account: boolean): ActionsBySymbol | null | 'loading' {
   const [actions, setActions] = useState<ActionsBySymbol | null | 'loading'>('loading');
@@ -55,11 +64,11 @@ export function yearlyDividendWords(holding: Pick<PortfolioHolding, 'symbol' | '
 }
 
 /** One holding's Dividends row, opening in place to each payment. */
-export function HoldingDividends({ holding, account }: { holding: PortfolioHolding; account: boolean }) {
+export function HoldingDividends({ holding, account, sample = false }: { holding: PortfolioHolding; account: boolean; sample?: boolean }) {
   const words = yearlyDividendWords(holding, useHoldingActions([holding], account));
   return (
     <OpeningRow name="Dividends" second={words.text} icon={CircleDollarSign} group="discover" chevron="right">
-      {words.counted && <p className="mb-2 text-ink-3">The last 12 months of dividends, on the {formatShares(holding.quantity)} shares you hold now, before tax.</p>}
+      {words.counted && <p className="mb-2 text-ink-3">The last 12 months of dividends, on {sample ? `the ${formatShares(holding.quantity)} sample shares` : `the ${formatShares(holding.quantity)} shares you hold now`}, before tax.</p>}
       <DividendsPanel data={{ mode: account ? 'supabase' : 'solo', portfolio: [holding] }} />
     </OpeningRow>
   );
@@ -74,11 +83,6 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
   const now = new Date();
   const today = localDayIso(now, EX_DATE_ZONE);
   const loaded = actions !== null && actions !== 'loading' ? actions : null;
-  const readAt = loaded ? Object.values(loaded).flatMap((entry) => (entry ? [entry.readAt] : [])).sort()[0] : undefined;
-  const stored = loaded ? Object.values(loaded).some((entry) => entry?.source === 'stored') : false;
-  const sourceLabels = [...new Set(Object.values(loaded ?? {}).flatMap((entry) => entry
-    ? [entry.provider ?? (entry.source === 'stored' ? 'Dividends stored from Yahoo Finance price history' : 'Yahoo Finance price history')]
-    : []))];
   const symbols = [...new Set(held.map((h) => h.symbol))].sort();
   const notes = held.flatMap((holding) => holding.splitNote ? [holding.splitNote] : []);
 
@@ -99,8 +103,7 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
       ) : (
         <>
           <p className="text-xs leading-relaxed text-ink-3">
-            {sourceLabels.join(' and ') || 'Dividend and split history'}
-            {readAt ? `, read ${stored ? readDay(readAt) : clockTime(readAt)}` : ''}. Amounts are per share, in today&apos;s shares, before tax.
+            {dividendSource(loaded) || 'Dividend and split history'}. Amounts are per share, in today&apos;s shares, before tax.
           </p>
           {Object.values(loaded).some((entry) => entry?.splitsKnown === false) && (
             <p className="text-xs leading-relaxed text-ink-muted">Splits could not be read this time, so a recent split may not be shown.</p>

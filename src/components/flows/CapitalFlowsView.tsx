@@ -93,17 +93,20 @@ export function CapitalFlowsView({
                         <details className="group">
                           <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-[12px] py-[8px] [&::-webkit-details-marker]:hidden">
                             <TickerLogo symbol={tx.symbol} companyName={nameOf(tx)} size={36} drawn />
-                            <span className="min-w-0 flex-1">
-                              <span className="block text-body font-semibold text-ink">{insiderWord(tx.role)} {tx.side === 'buy' ? 'bought' : 'sold'}</span>
-                              <span className="block break-words text-xs text-ink-3">{who(tx)}</span>
-                            </span>
-                            <span className="shrink-0 text-right font-mono tabular-nums">
-                              {/* Green for a purchase and red for a sale, with the word in the row's title as well. */}
-                              <span className={`block text-body font-semibold ${tx.side === 'buy' ? 'text-positive' : 'text-negative-soft'}`}>
-                                US{formatCompactCurrency(tx.value_usd)}
+                            {/* A word is never broken: where the longest one does not fit beside the amount, the amount goes under. */}
+                            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-[12px]">
+                              <span className="min-w-min flex-1">
+                                <span className="block text-body font-semibold text-ink">{insiderWord(tx.role)} {tx.side === 'buy' ? 'bought' : 'sold'}</span>
+                                <span className="block break-words text-xs text-ink-3">{who(tx)}</span>
                               </span>
-                              <span className="block font-sans text-xs text-ink-3">{day.format(new Date(tx.filed))}</span>
-                            </span>
+                              <span className="ml-auto shrink-0 text-right font-mono tabular-nums">
+                                {/* Green for a purchase and red for a sale, with the word in the row's title as well. */}
+                                <span className={`block text-body font-semibold ${tx.side === 'buy' ? 'text-positive' : 'text-negative-soft'}`}>
+                                  US{formatCompactCurrency(tx.value_usd)}
+                                </span>
+                                <span className="block font-sans text-xs text-ink-3">Filed {day.format(new Date(tx.filed))}</span>
+                              </span>
+                            </div>
                             <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3 group-open:rotate-180" />
                           </summary>
                           <div className="mb-[12px] grid gap-[6px] rounded-control bg-ground p-[12px] text-sub text-ink">

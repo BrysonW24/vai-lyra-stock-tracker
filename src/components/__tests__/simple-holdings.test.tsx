@@ -66,6 +66,17 @@ describe('Your holdings in depth', () => {
     expect(rows[2]).not.toMatch(/today|on Tuesday|last session/);
   });
 
+  it('prints no move for a holding whose move came with no day', () => {
+    const holdings = [holding('NVDA', { portfolioWeight: 60 }), holding('MSFT', { portfolioWeight: 40 })];
+    // NVDA's row carries a move and no day or time at all.
+    const signals = [signal('NVDA', { priceChange1d: 1.9, priceDay: undefined, lastUpdated: '' }), signal('MSFT', { priceChange1d: -0.4 })];
+    const { container } = render(<SimpleHoldings holdings={holdings} signals={signals} tickers={demoDashboardData.tickers} />);
+    const rows = [...container.querySelectorAll('ul > li')].map((row) => row.textContent ?? '');
+    expect(rows[0]).toContain('Day not known');
+    expect(rows[0]).not.toMatch(/1\.9%|last session/);
+    expect(rows[1]).toContain('-0.4% on Tuesday');
+  });
+
   it('opens a row in place to its money, score and risk, in the holding\'s own currency, and loads the chart only then', async () => {
     const holdings = [holding('BHP.AX', { currency: undefined, quantity: 100, averagePrice: 40, marketValue: 4_410, unrealisedPnlPercent: 10.25, portfolioWeight: 100 })];
     const { container } = render(<SimpleHoldings holdings={holdings} signals={[signal('BHP.AX')]} tickers={demoDashboardData.tickers} />);

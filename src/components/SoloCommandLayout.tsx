@@ -13,7 +13,7 @@ import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { SimpleHoldings } from '@/components/simple/SimpleHoldings';
 import { SimpleScores } from '@/components/simple/SimpleScores';
 import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
-import { SimpleNeedsYou } from '@/components/simple/SimpleNeedsYou';
+import { NextForYou } from '@/components/simple/NextForYou';
 import { SimpleNearLevels } from '@/components/simple/SimpleNearLevels';
 import {
   loadLocalHoldings,
@@ -41,7 +41,6 @@ import {
 } from '@/lib/onboarding-summary';
 import { computeGoalProgress } from '@/lib/goal';
 import type { CalendarEvent } from '@/lib/calendar';
-import { latestSession } from '@/lib/home-words';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import type {
@@ -58,8 +57,14 @@ interface Props {
   afterBook?: ReactNode;
   /** The calendar's dates, or null when it was not read. */
   reportDates?: CalendarEvent[] | null;
+  /** The calendar was asked for and did not answer, which is not the same as an install that keeps none. */
+  calendarUnavailable?: boolean;
+  /** What this device put away on Next for you, as the page's first draw read it. */
+  nextAway?: string[];
   /** A widget a link asked for: see CommandLayout. */
   asked?: AskedWidget;
+  /** Start in two columns: see CommandLayout. */
+  startWide?: boolean;
 }
 
 /**
@@ -76,7 +81,10 @@ export function SoloCommandLayout({
   afterHeader,
   afterBook,
   reportDates = null,
+  calendarUnavailable = false,
+  nextAway = [],
   asked,
+  startWide,
 }: Props) {
   const [holdings, setHoldings] = useState<PortfolioHolding[]>([]);
   // The book lives in this browser: until it has been read, and its first prices have been read,
@@ -164,19 +172,27 @@ export function SoloCommandLayout({
     return row ?? { symbol: item.symbol };
   });
 
-  // "Today" for the Needs you card: the clock when this layout mounted (the page is reloaded to move on a day), never read during render.
+  // "Today" for Next for you: the clock when this layout mounted (the page is reloaded to move on a day), never read during render.
   const [nowIso] = useState(() => new Date().toISOString());
   const needsReading = !bookRead || (pricesReading && holdings.some((holding) => !isPriced(holding) && !holding.retired));
 
   const needsYou = (
-    <SimpleNeedsYou
+    <NextForYou
       key="solo-needs"
+      place="solo"
+      reader="device"
+      away={nextAway}
+      events={reportDates ?? []}
+      calendarSource={reportDates ? 'live' : 'sample'}
+      calendarUnavailable={calendarUnavailable}
       mode="solo"
       reading={needsReading}
       holdings={holdings}
       watchlist={watchRows}
       watchedSymbols={localWatchlist.map((item) => item.symbol)}
       signals={sourceData.signals}
+      fx={sourceData.fx}
+      baseCurrency={baseCurrency}
       riskComfort={summary?.riskComfort ?? null}
       maxPositionPct={capital?.maxPositionSizePct ?? null}
       nowIso={nowIso}
@@ -223,7 +239,6 @@ export function SoloCommandLayout({
         portfolio={holdings}
         watchlist={allWatchItems}
         tickers={sourceData.tickers}
-        session={latestSession(sourceData)}
         events={reportDates}
       />,
     ],
@@ -251,6 +266,6 @@ export function SoloCommandLayout({
   }));
 
   return (
-    <CommandLayout sections={personalisedSections} leading={leading} afterHeader={afterHeader} afterBook={afterBook} asked={asked} />
+    <CommandLayout sections={personalisedSections} leading={leading} afterHeader={afterHeader} afterBook={afterBook} asked={asked} startWide={startWide} />
   );
 }

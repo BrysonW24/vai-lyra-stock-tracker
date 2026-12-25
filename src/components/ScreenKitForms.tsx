@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Upload, X, type LucideIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
 import { Action, ICON, IconTile, Notice, SampleTag, ScoreChip, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
 import { useModalDialog } from '@/components/useModalDialog';
+import type { AiCompany } from '@/lib/ai/companies';
 import type { LogoBroker } from '@/lib/ticker-logos';
 import { Toggle } from '@/components/Toggle';
 
@@ -123,7 +124,8 @@ export function PageHeader({
   sample = false,
 }: {
   title: string;
-  sub?: string;
+  /** A node is for a line that says more where there is room for it. */
+  sub?: ReactNode;
   /** The page shows the sample portfolio: "Sample" beside its name. */
   sample?: boolean;
   backHref?: string;
@@ -191,14 +193,20 @@ export function PageHeader({
 
 /** How a SwitchRow ends: the switch, or a word that acts in its place. */
 type SwitchEnd =
-  | { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }
+  | {
+      checked: boolean;
+      onChange: (checked: boolean) => void;
+      disabled?: boolean;
+      /** On, but doing nothing just now (alerts are paused): grey in place of blue. It still turns on and off. */
+      quiet?: boolean;
+    }
   | {
       /** A word in place of the switch, as the alerts sheet's "Connect" on a Telegram not yet joined. */
       action: { label: string; href?: string; onClick?: () => void };
     };
 
 /**
- * A setting that is on or off: its name, at most one muted line, and the switch. Blue when on: green
+ * A setting that is on or off: its name, at most one muted line (it wraps where it does not fit, never cut), and the switch. Blue when on: green
  * means up. As the renders' .srow: 52px high, the name 16px medium, the muted line 12px. `icon` puts a
  * 36px tile first. Use `mark` for custom artwork and `action` for a word in place of the switch.
  */
@@ -209,24 +217,43 @@ export function SwitchRow(props: { name: string; second?: string; icon?: LucideI
       {mark ?? (icon ? <IconTile icon={icon} group={group} row /> : null)}
       <span className="min-w-0 flex-1">
         <span className="block text-body font-medium text-ink">{name}</span>
-        {second ? <span className="block truncate text-xs text-ink-3">{second}</span> : null}
+        {second ? <span className="block break-words text-xs text-ink-3">{second}</span> : null}
       </span>
       {'action' in props ? (
         <TextAction label={props.action.label} href={props.action.href} onClick={props.action.onClick} />
       ) : (
-        <Toggle checked={props.checked} onChange={props.onChange} label={name} disabled={props.disabled} largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+        <Toggle checked={props.checked} onChange={props.onChange} label={name} disabled={props.disabled} largeTarget onClassName={props.quiet ? 'bg-ink-3' : 'bg-blue'} offClassName="bg-line-strong" />
       )}
     </li>
   );
 }
 
 /** Ties a box to the line under it, for a screen reader. */
-const noteId = (id: string, error?: string, hint?: string) => (error ? `${id}-error` : hint ? `${id}-hint` : undefined);
+const noteId = (id: string, error?: ReactNode, hint?: ReactNode) => (error ? `${id}-error` : hint ? `${id}-hint` : undefined);
 
 /** The one line under a box: what is wrong with it, or else its hint. */
-function FieldNote({ id, error, hint }: { id: string; error?: string; hint?: string }) {
+function FieldNote({ id, error, hint }: { id: string; error?: ReactNode; hint?: ReactNode }) {
   if (error) return <span id={noteId(id, error)} role="alert" className={ERROR}>{error}</span>;
   return hint ? <span id={noteId(id, error, hint)} className={HINT}>{hint}</span> : null;
+}
+
+/**
+ * Keeps what was typed before the app started. A box the server sends already open can be typed in on a slow phone
+ * while the app is still on its way. React leaves those words in the box and never hears of them, so the next redraw
+ * put the old value back. As the app starts, the page is told what the box holds. A box the app draws itself already
+ * holds its value, so nothing is said. One case is still lost: words typed over text already in a several-line box,
+ * which React puts back before this runs. No screen sends one with text in it.
+ */
+function useKeepsTyped<Box extends HTMLInputElement | HTMLTextAreaElement>(value: string, onChange: (value: string) => void) {
+  const box = useRef<Box>(null);
+  const first = useRef({ value, onChange });
+  useLayoutEffect(() => {
+    const typed = box.current?.value;
+    // Line ends are left out of it: a browser rewrites them in a box by itself, and drops them from a one-line box.
+    const words = (text: string) => text.replace(/[\r\n]/g, '');
+    if (typed !== undefined && words(typed) !== words(first.current.value)) first.current.onChange(typed);
+  }, []);
+  return box;
 }
 
 /** One line of typed input, with its label above and at most one hint or one error below. For more than a line, `TextArea`. */
@@ -248,9 +275,10 @@ export function TextField({
   label: ReactNode;
   value: string;
   onChange: (value: string) => void;
-  hint?: string;
+  /** Two sentences go in as `<Sentences>`, one to a line. */
+  hint?: ReactNode;
   /** What is wrong with this box. It takes the hint's place. */
-  error?: string;
+  error?: ReactNode;
   type?: 'text' | 'email' | 'number' | 'search' | 'password';
   inputMode?: 'text' | 'decimal' | 'numeric' | 'email';
   placeholder?: string;
@@ -283,6 +311,7 @@ export function TextField({
   below?: ReactNode;
 }) {
   const id = useId();
+  const box = useKeepsTyped<HTMLInputElement>(value, onChange);
   return (
     <div className="min-w-0">
       <label htmlFor={id} className={hideLabel ? 'sr-only' : LABEL}>
@@ -291,6 +320,7 @@ export function TextField({
       <span className="relative block">
         <input
           {...input}
+          ref={box}
           id={id}
           type={type}
           inputMode={inputMode}
@@ -337,6 +367,7 @@ export function TextArea({
   hideLabel?: boolean;
 }) {
   const id = useId();
+  const box = useKeepsTyped<HTMLTextAreaElement>(value, onChange);
   return (
     <div className="min-w-0">
       <label htmlFor={id} className={hideLabel ? 'sr-only' : LABEL}>
@@ -344,6 +375,7 @@ export function TextArea({
       </label>
       <textarea
         {...input}
+        ref={box}
         id={id}
         rows={3}
         value={value}
@@ -401,14 +433,20 @@ export function Segmented<T extends string>({
   value,
   onChange,
   options,
+  fit = false,
 }: {
   label: string;
   value: T;
   onChange: (value: T) => void;
   options: Option<T>[];
+  /**
+   * Equal widths until a word needs more: then its choice takes what the word needs, and the others share the rest.
+   * Important, because globals.css makes every grid's columns equal on a phone, which is where the word runs out.
+   */
+  fit?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-[4px] rounded-control bg-well p-[4px]">
+    <div role="radiogroup" aria-label={label} className={`grid ${fit ? '!auto-cols-[minmax(max-content,1fr)]' : 'auto-cols-fr'} grid-flow-col gap-[4px] rounded-control bg-well p-[4px]`}>
       {options.map((option) => {
         const on = option.value === value;
         return (
@@ -536,6 +574,7 @@ export function OpeningRow({
   chevron = 'down',
   value,
   openGroup,
+  onOpen,
   secondWraps = false,
   secondStays = false,
   score,
@@ -548,6 +587,8 @@ export function OpeningRow({
    * element's own name, so no script runs). Leave out for rows that open on their own.
    */
   openGroup?: string;
+  /** Called each time the row opens: for content that is read only once it is asked for. */
+  onOpen?: () => void;
   /** A preview below the header, replaced by the full content when open. */
   preview?: ReactNode;
   /** A line under the name while closed. */
@@ -584,7 +625,7 @@ export function OpeningRow({
   return (
     <li className="border-b border-line last:border-b-0">
       {/* A named group: a row inside an open row turns only by its own state, not its parent's. */}
-      <details open={open} name={openGroup} className="group/open peer">
+      <details open={open} name={openGroup} onToggle={onOpen ? (event) => { if (event.currentTarget.open) onOpen(); } : undefined} className="group/open peer">
         <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
           {icon || broker ? (
             <span className="flex min-w-0 items-center gap-[12px]">
@@ -632,6 +673,53 @@ export function SheetHead({ title, sub, onBack, backRef }: { title: string; sub?
   );
 }
 
+/** One step of a `Trail`: the name of a place, and what goes back to it. The last step is where the reader is. */
+export type TrailStep = { name: string; onOpen?: () => void };
+
+/**
+ * The line of names at the top of a view opened from another, as kit-charts-lyra-draw-1-v3.html draws it: "Radar › NVDA ›
+ * TSM", each earlier name a way back to it and the last in ink. From three names it starts with a back arrow, which
+ * goes one step back. A long trail wraps and no name is cut. `onClose` adds
+ * Close at the right. The names only: what is under them, and how the view opens, is the screen's own.
+ */
+export function Trail({ steps, onClose }: { steps: TrailStep[]; onClose?: () => void }) {
+  if (steps.length === 0) return null;
+  const before = steps.length > 2 ? steps[steps.length - 2] : undefined;
+  return (
+    <div className="flex items-start justify-between gap-[8px]">
+      <nav aria-label="How you got here" className="flex min-w-0 flex-1 items-start">
+        {before?.onOpen ? (
+          <button type="button" aria-label={`Back to ${before.name}`} onClick={before.onOpen} className={BACK}>
+            <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+          </button>
+        ) : null}
+        <ol className="flex min-w-0 flex-wrap items-center gap-x-[8px] text-sub">
+          {steps.map(({ name, onOpen }, place) => {
+            const here = place === steps.length - 1;
+            return (
+              <li key={`${place}-${name}`} className="flex min-h-11 min-w-0 items-center gap-[8px]">
+                {here || !onOpen ? (
+                  <span aria-current={here || undefined} className={`min-w-0 break-words ${here ? 'font-semibold text-ink' : 'text-ink-2'}`}>{name}</span>
+                ) : (
+                  <button type="button" onClick={onOpen} className="min-h-11 min-w-11 break-words text-left text-blue-info underline underline-offset-2">
+                    {name}
+                  </button>
+                )}
+                {here ? null : <span aria-hidden className="text-ink-3">›</span>}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+      {onClose ? (
+        <button type="button" aria-label="Close" onClick={onClose} className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-2">
+          <X aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * A panel over the page: from the bottom on a phone, in the middle on a wide screen. Escape closes it.
  * It is drawn where it is opened from, so it sets its own left alignment: a button inside a centred empty
@@ -658,7 +746,8 @@ export function Sheet({ open, title, onClose, children, wide }: {
   if (!open) return null;
   const side = wide === 'side';
   return (
-    <div className={side ? 'fixed inset-0 z-50 flex items-end justify-center md:items-stretch md:justify-end' : 'fixed inset-0 z-50 flex items-end justify-center sm:items-center'}>
+    // No margin of its own: a list with gaps (`space-y`) would push the whole cover down and leave a strip undimmed.
+    <div style={{ margin: 0 }} className={side ? 'fixed inset-0 z-50 flex items-end justify-center md:items-stretch md:justify-end' : 'fixed inset-0 z-50 flex items-end justify-center sm:items-center'}>
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className={side ? 'absolute inset-0 bg-black/40 md:bg-transparent' : 'absolute inset-0 bg-black/40'} />
       <div
         ref={container}
@@ -728,7 +817,7 @@ export function ConfirmSheet({
 }
 
 /** One choice in a ChoiceList: its name, at most one muted line, and for `pick` an optional icon tile. */
-export type Choice<T extends string> = { value: T; label: string; second?: string; icon?: LucideIcon; group?: TileGroup };
+export type Choice<T extends string> = { value: T; label: string; second?: string; icon?: LucideIcon; group?: TileGroup; /** The mark of the company the choice is about, before its name. */ company?: AiCompany };
 
 /** The keyboard mark for a row whose input is hidden: the app's 2px blue ring, drawn inside the row. */
 const FOCUS_ROW =
@@ -800,6 +889,7 @@ export function ChoiceList<T extends string>(props: ChoiceListProps<T>) {
                   className="sr-only"
                 />
                 {mark === 'pick' && choice.icon ? <IconTile icon={choice.icon} group={choice.group} row /> : null}
+                {choice.company ? <LogoTile company={choice.company} size="tile" /> : null}
                 <span className="min-w-0 flex-1">
                   <span id={nameId} className={`block text-body text-ink ${mark === 'check' ? '' : 'font-semibold'}`}>
                     {choice.label}{tile && on && <Check aria-hidden size={15} strokeWidth={3} className="ml-1 inline text-blue-info" />}
@@ -890,10 +980,10 @@ export function StaticChips({ items, label }: { items: string[]; label: string }
 export type LessonAnswer<T extends string> = { value: T; label: string; why: string };
 
 /**
- * The answers to a lesson question, as learn-lesson.html draws them, on the browser's own radio
- * buttons: before a tap every answer is 16px medium; a tap shows that answer's one-line why under it
- * (14px ink-2, the answer semibold) and tags the right one "Yes". No score: the reader may tap another.
- * Sits in a `LessonCard` under its question, with a line above the first answer, as drawn.
+ * The answers to a lesson question, as learn-lesson-v3.html draws them, on the browser's own radio
+ * buttons: each answer is its own 60px box, 16px semibold. A tap turns that box blue, shows its one-line
+ * why (12px, in ink-2: ink-3 on the blue tint is too faint to read) and tags the right one "Yes". No score:
+ * the reader may tap another. The boxes are their own cards: put them on the page under the question, not in one.
  */
 export function LessonAnswers<T extends string>({
   label,
@@ -913,14 +1003,14 @@ export function LessonAnswers<T extends string>({
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">{label}</legend>
-      <ul>
+      <ul className="grid gap-[8px]">
         {answers.map((answer, index) => {
           const on = picked === answer.value;
           const nameId = `${name}-${index}-name`;
           const whyId = `${name}-${index}-why`;
           return (
-            <li key={answer.value} className="border-t border-line">
-              <label className={`flex min-h-[52px] w-full cursor-pointer items-center gap-[12px] px-[16px] py-[6px] text-left ${FOCUS_ROW}`}>
+            <li key={answer.value}>
+              <label className={`flex min-h-[60px] w-full cursor-pointer items-center gap-[12px] rounded-card border px-[16px] py-[8px] text-left ${on ? 'border-blue bg-blue-tint' : 'border-line-strong bg-panel'} ${FOCUS_ROW}`}>
                 <input
                   type="radio"
                   name={name}
@@ -932,11 +1022,11 @@ export function LessonAnswers<T extends string>({
                   className="sr-only"
                 />
                 <span className="min-w-0 flex-1">
-                  <span id={nameId} className={`block text-body text-ink ${on ? 'font-semibold' : 'font-medium'}`}>
+                  <span id={nameId} className="block text-body font-semibold text-ink">
                     {answer.label}
                   </span>
                   {on ? (
-                    <span id={whyId} className="block text-sub text-ink-2">
+                    <span id={whyId} className="block text-small text-ink-2">
                       {answer.why}
                     </span>
                   ) : null}
@@ -952,13 +1042,46 @@ export function LessonAnswers<T extends string>({
 }
 
 /**
+ * How far something has run, as learn-model-lab-v3.html draws it: a 4px strip a step, blue when it is done, with
+ * "2 of 6 steps" beside it. `stopped` is a run that failed on the next step: that step is red and the words say
+ * "Stopped at 3 of 6" (learn-model-lab-failed-run-v3.html), so it never rests on the colour. For a run, not for the
+ * reader's own place in setup, which is `StepHeader`.
+ */
+export function StepStrip({ done, of, stopped = false, label }: {
+  /** Steps finished. */
+  done: number;
+  of: number;
+  stopped?: boolean;
+  /** Names the strip for a screen reader ("Steps done"). */
+  label: string;
+}) {
+  const total = Math.max(1, Math.round(of));
+  const finished = Math.min(Math.max(Math.round(done), 0), total);
+  const failed = stopped && finished < total ? finished : null;
+  const words = failed === null ? `${finished} of ${total} steps` : `Stopped at ${failed + 1} of ${total}`;
+  return (
+    <div className="flex items-center gap-[8px]">
+      <span role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={finished} aria-valuetext={words} className="flex min-w-0 flex-1 gap-[8px]">
+        {Array.from({ length: total }, (_, step) => {
+          const state = step < finished ? 'done' : step === failed ? 'stopped' : 'waiting';
+          return <span key={step} data-step={state} className={`h-[4px] flex-1 rounded-full ${{ done: 'bg-blue', stopped: 'bg-negative', waiting: 'bg-track' }[state]}`} />;
+        })}
+      </span>
+      <span aria-hidden className="shrink-0 whitespace-nowrap text-xs text-ink-3">{words}</span>
+    </div>
+  );
+}
+
+/**
  * Where the reader is in setup, as onboarding.html draws it: a back arrow, a 6px bar with "1 of 8"
  * under it, and a quiet Skip. Leave out back where there is nowhere to go back to, and Skip on a step
- * that cannot be skipped. The page gives it its 10px 16px space.
+ * that cannot be skipped. The page gives it its 10px 16px space. `says` replaces "1 of 8" where a count
+ * would be wrong: before the total is known, and on a closing screen that is not a step.
  */
 export function StepHeader({
   step,
   of,
+  says,
   label = 'Setup',
   onBack,
   backHref,
@@ -968,6 +1091,7 @@ export function StepHeader({
 }: {
   step: number;
   of: number;
+  says?: string;
   /** Names the bar for a screen reader. */
   label?: string;
   onBack?: () => void;
@@ -978,7 +1102,7 @@ export function StepHeader({
 }) {
   const total = Math.max(1, Math.round(of));
   const at = Math.min(Math.max(Math.round(step), 1), total);
-  const words = `${at} of ${total}`;
+  const words = says ?? `${at} of ${total}`;
   const arrow = <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />;
   return (
     <div className="flex items-center gap-[12px]">
@@ -999,7 +1123,7 @@ export function StepHeader({
           aria-valuemax={total}
           aria-valuenow={at}
           aria-valuetext={words}
-          className="h-[6px] overflow-hidden rounded-full bg-well"
+          className="h-[6px] overflow-hidden rounded-full bg-track"
         >
           <span className="block h-full rounded-full bg-blue" style={{ width: `${(at / total) * 100}%` }} />
         </div>

@@ -4,6 +4,7 @@
  * "Check a trade first": type a buy or a sell and see its cost, its share of the book and the tax date
  * together, before doing anything at a broker. It logs nothing and sends nothing but the exchange-rate read.
  */
+import { CGT_SOURCE_LINES, cgtRuleLines } from '@/lib/cgt';
 import { useEffect, useRef, useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { KeyValueLine } from '@/components/ScreenKit';
@@ -13,6 +14,7 @@ import { dayLabel, localDayIso } from '@/lib/local-day';
 import { moneyNamed } from '@/lib/money-named';
 import { currencyOf, isPriced } from '@/lib/portfolio-totals';
 import type { OneNameLimit } from '@/lib/size-limit';
+import { takeHandOver } from '@/lib/hand-over';
 import { askedTradeCheck, checkTrade, plannedReason, savePlannedReason, type TradeCheck } from '@/lib/trade-check';
 import { REASON_MAX } from '@/lib/trade-journal';
 import { dayWords } from '@/lib/track-record';
@@ -33,7 +35,10 @@ export function checkLines(check: TradeCheck, base: string, limit: OneNameLimit)
   const sale = check.sale;
   if (sale?.moreThanHeld) lines.push(`You hold ${sale.held.toLocaleString('en-AU', { maximumFractionDigits: 6 })} shares in Lyra, fewer than this sale.`);
   if (sale?.taxDate && !sale.taxDate.past) {
-    lines.push('Shares held over 12 months can get the capital gains tax discount.', `You reach 12 months after ${dayWords(sale.taxDate.day)}${sale.taxDate.daysLeft > 0 ? `, ${sale.taxDate.daysLeft} day${sale.taxDate.daysLeft === 1 ? '' : 's'} away` : ''}.`);
+    // The date is a year after the purchase, so the purchase day is the same date a year back.
+    const bought = `${Number(sale.taxDate.day.slice(0, 4)) - 1}${sale.taxDate.day.slice(4)}`;
+    // The rule changes on 1 July 2027, so no discount is promised on gain made after it.
+    lines.push(...cgtRuleLines(bought), `You reach 12 months after ${dayWords(sale.taxDate.day)}${sale.taxDate.daysLeft > 0 ? `, ${sale.taxDate.daysLeft} day${sale.taxDate.daysLeft === 1 ? '' : 's'} away` : ''}.`, ...CGT_SOURCE_LINES);
   }
   if (sale?.taxDate && sale.severalLots) lines.push('You bought on more than one day, so that date is only for your first shares.');
   return lines;
@@ -54,27 +59,29 @@ export function TradeCheckRow({ holdings, base, limit }: { holdings: PortfolioHo
   const [count, each] = [typed(shares), typed(price)];
   const ready = ticker !== '' && count !== null && each !== null;
 
-  // An address made by tradeCheckHref opens this row on one name, with the price Lyra last read for it.
+  // An address made by tradeCheckHref opens this row, on the name the link handed over, with the price Lyra last read for
+  // it. Opened in a new tab, no name comes with it: the row opens empty.
   const body = useRef<HTMLDivElement>(null);
   const held = useRef(holdings);
   held.current = holdings;
   useEffect(() => {
     const open = () => {
-      const asked = askedTradeCheck(window.location.hash);
+      const side = askedTradeCheck(window.location.hash);
       const row = body.current?.closest('details');
-      if (!asked || !row) return;
-      const holding = held.current.find((one) => one.symbol.toUpperCase() === asked.symbol);
-      setSide(asked.side);
-      setSymbol(asked.symbol);
+      if (!side || !row) return;
+      const name = takeHandOver('trade-check') ?? '';
+      const holding = held.current.find((one) => one.symbol.toUpperCase() === name);
+      setSide(side);
+      setSymbol(name);
       setShares('');
       setPrice(holding && isPriced(holding) && !holding.splitCheck ? String(Number(holding.currentPrice.toFixed(4))) : '');
-      setReason(plannedReason(asked.symbol));
+      setReason(name ? plannedReason(name) : '');
       setKept(null);
       row.open = true;
       // Used once: a refresh opens the page as usual. null, not the entry's own state, as the add form does it.
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
       row.scrollIntoView?.({ block: 'start' });
-      row.querySelector<HTMLInputElement>('input[name="check-shares"]')?.focus({ preventScroll: true });
+      row.querySelector<HTMLInputElement>(name ? 'input[name="check-shares"]' : 'input')?.focus({ preventScroll: true });
     };
     open();
     window.addEventListener('hashchange', open);

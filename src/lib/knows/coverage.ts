@@ -24,10 +24,10 @@ export const KEPT_GROUPS: readonly KeptGroup[] = [
   { label: 'Alert mutes and choices for single names', tables: ['alert_mutes', 'ticker_alert_preferences'] },
   { label: 'Findings made for you', tables: ['findings'], page: { href: '/findings', label: 'Findings' } },
   { label: 'Changes you confirmed in Ask', tables: ['confirmed_changes'], page: { href: '/account/changes', label: 'Changes Lyra made' } },
-  { label: 'Shares you sold', tables: ['sold_lots'] },
-  // No page shows the plan yet (the date, the starting amount, the monthly amount); its figure is the Money goal above.
-  { label: 'Your goal as a plan', tables: ['account_goals'] },
+  { label: 'Records of shares you sold, with any you removed', tables: ['sold_lots'], page: { href: '/portfolio/sold', label: 'Shares you sold' } },
+  { label: 'Your goal as a plan', tables: ['account_goals'], page: { href: '/goal', label: 'Your goal' } },
   { label: 'What you said about your monthly amount', tables: ['account_deposits'] },
+  { label: 'How far a fall you would sit through', tables: ['account_fall_limits'] },
   {
     label: 'Paper trading records',
     tables: ['paper_accounts', 'paper_equity_snapshots', 'paper_positions', 'paper_trades', 'paper_trade_ideas'],

@@ -45,9 +45,20 @@ export function readControls(): Reading {
   document.querySelectorAll('[data-walk]').forEach((element) => element.removeAttribute('data-walk'));
   const dialogs = [...document.querySelectorAll('dialog[open],[role=dialog],[role=alertdialog]')].filter(shown);
   const dialog = dialogs.at(-1) ?? null;
+  // Pressing outside a sheet is often a button the size of the screen, behind it. On a phone the sheet can cover the whole
+  // screen, and then there is no outside: nobody can see that button or touch it. One spot of it showing is enough to count.
+  const behindItsSheet = (element: Element) => {
+    const box = element.getBoundingClientRect();
+    if (!dialog || box.left > 1 || box.top > 1 || box.right < window.innerWidth - 1 || box.bottom < window.innerHeight - 1) return false;
+    const spots = Array.from({ length: 20 }, (_, i) => (i + 0.5) / 20);
+    return spots.every((x) => spots.every((y) => {
+      const top = document.elementFromPoint(x * window.innerWidth, y * window.innerHeight);
+      return top !== null && top !== element && !element.contains(top) && dialog.contains(top);
+    }));
+  };
   const controls: Seen[] = [];
   for (const element of (dialog ?? document).querySelectorAll(PRESSABLE)) {
-    if (!shown(element)) continue;
+    if (!shown(element) || behindItsSheet(element)) continue;
     // A control inside another (an icon button in a row link) is its own control; a wrapper's label is not.
     const tag = element.tagName.toLowerCase();
     const role = element.getAttribute('role') ?? (tag === 'a' ? 'link' : tag === 'input' ? (element as HTMLInputElement).type : tag === 'select' ? 'combobox' : tag === 'summary' ? 'summary' : 'button');

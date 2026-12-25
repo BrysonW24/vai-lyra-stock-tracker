@@ -3,9 +3,10 @@ import { tradeCurrency as tradeCurrencyFor } from '@/lib/symbols';
 import { env } from '@/lib/env';
 import { asksForGuide } from '@/lib/notifications/telegram-menu';
 import { type AiProvider } from '@/lib/ai/gateway';
-import { cleanScreen, removeRealTimeClaims, scanBasisSentence } from '@/lib/ai/scan-basis';
+import { ageWords, cleanScreen, removeRealTimeClaims, scanBasisSentence } from '@/lib/ai/scan-basis';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { askModel } from '@/lib/ai/model';
+import { answerMade, bookGiven, historyGiven } from '@/lib/ai/answer-made';
 import { economyPage, holdsEconomyFigures } from '@/lib/ai/prompts/economy-facts';
 import { finishChatReply } from '@/lib/ai/chat-reply';
 import { readCalendarForAi, readEconomyForAi, readIposForAi } from '@/lib/ai/ipo-read';
@@ -22,13 +23,15 @@ import { figuresOnlyAnswer } from '@/lib/ai/figures-answer';
 import { explicitlyAsked, isOfferable, offerText, tradeOfferText } from '@/lib/ai/action-offer';
 import { addReply, addRequest } from '@/lib/ai/add-request';
 import { alertReply, alertRequest } from '@/lib/ai/alert-request';
+import { LEVEL_HELD } from '@/lib/alert-status';
+import { getLevelHold } from '@/lib/home-account';
 import { adviceRefusal, asksForAdvice } from '@/lib/ai/advice-question';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
 import { buildScoreHistory, type ScoreDay } from '@/lib/live-signals';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import { researchFor, researchText } from '@/lib/ai/company-research';
-import { addStoredResearch } from '@/lib/ai/company-research-live';
+import { addStoredResearch, NO_ACCOUNTS } from '@/lib/ai/company-research-live';
 import { askedNames } from '@/lib/ai/asked-names';
 import {
   buildGrounding,
@@ -42,7 +45,7 @@ import { recordAiRun, hashInput } from '@/lib/ai/audit';
 import { recordQuestionSignal } from '@/lib/ai/question-signals';
 import { resolveAiCredentials } from '@/lib/ai/credentials';
 import { guardAiRoute } from '@/lib/api/ai-guard';
-import { parseTradeLogIntent, detectSellLogIntent, detectPriceWithoutAmount } from '@/lib/trading/trade-intent';
+import { parseTradeLogIntent, parseSellLogIntent, detectSellLogIntent, detectPriceWithoutAmount } from '@/lib/trading/trade-intent';
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { loadRecentChatTurns, appendChatTurns } from '@/lib/twin/chat-memory';
 import { soloCloseSetups } from '@/lib/updates/solo-read';
@@ -280,7 +283,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Advice is refused in code, before any model: one plain answer, the same on every deploy.
-    if (last?.role === 'user' && asksForAdvice(last.content) && !parseTradeLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) })) {
+    if (last?.role === 'user' && asksForAdvice(last.content) && !parseTradeLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) }) && !parseSellLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) })) {
       if (authenticated) recordQuestionSignal(last.content);
       return NextResponse.json({ ok: true, ...adviceRefusal(last.content, Boolean(soloContext?.withheld)) });
     }
@@ -326,12 +329,15 @@ export async function POST(request: NextRequest) {
       const guest = !authenticated && !soloMode;
       const data = guest || soloMode ? null : await getDashboardData().catch(() => null);
       const own = data && data.mode === 'supabase' && !data.unavailable ? data : null;
+      const levels = own ? await getLevelHold() : null;
       const reply = alertReply(alerting, {
         guest,
         solo: soloMode,
         names: [...(own?.tickers ?? []).map((row) => ({ symbol: row.symbol, name: row.companyName })), ...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS],
         scanned: own ? new Map(own.signals.filter((row) => !row.sample).map((row) => [row.symbol, row.close])) : null,
         watching: own?.watchlist ?? [],
+        ...(levels?.hold ? { held: LEVEL_HELD[levels.hold] } : {}),
+        off: levels?.off,
       });
       if (authenticated) recordQuestionSignal(last.content);
       return NextResponse.json({
@@ -397,16 +403,40 @@ export async function POST(request: NextRequest) {
 
     const explicitTrade = last?.role === 'user' ? parseTradeLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) }) : null;
 
-    // A request to LOG a sell is not supported yet - reply honestly instead of letting it fall
-    // through to a generic LLM answer (a question like "should I sell NVDA?" is
-    // not caught here: it was refused above).
+    // A sale the reader says they made, with the shares and the price of each: offer the card. It records what they
+    // did and places no order; the save itself refuses a name not held, more than held, or a share split in the way.
+    const explicitSale = !explicitTrade && last?.role === 'user' ? parseSellLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) }) : null;
+    if (last && explicitSale?.shares && explicitSale.price) {
+      if (authenticated) recordQuestionSignal(last.content);
+      const saleCurrency = tradeCurrencyFor(explicitSale.symbol);
+      return NextResponse.json({
+        ok: true,
+        text: `I can log a sale of ${explicitSale.shares} shares of ${explicitSale.symbol} at ${money(explicitSale.price, saleCurrency, 4)}, your price, for ${money(explicitSale.notional, saleCurrency)} in all${explicitSale.fee ? `, less a ${money(explicitSale.fee, saleCurrency)} fee` : ''}: confirming takes the shares off your holding and adds the money to your cash, and it places no order.`,
+        suggestions: soloContext?.withheld ? [`What does ${explicitSale.symbol} do?`] : [`What does ${explicitSale.symbol} do?`, 'Show my portfolio risk after this'],
+        action: {
+          ...(await cardName(explicitSale.symbol)),
+          type: 'log_trade',
+          symbol: explicitSale.symbol,
+          side: 'sell',
+          notional: explicitSale.notional,
+          typedShares: explicitSale.shares,
+          typedPrice: explicitSale.price,
+          ...(explicitSale.fee ? { typedFee: explicitSale.fee } : {}),
+          ...(explicitSale.tradedOn ? { typedDate: explicitSale.tradedOn } : {}),
+        },
+      });
+    }
+
+    // Any other wording of a sale has no share count or no price of each, and a sale is never worked out from an
+    // amount and a quote: ask for the two, instead of letting it fall through to a generic answer (a question
+    // like "should I sell NVDA?" is not caught here: it was refused above).
     if (!explicitTrade && last?.role === 'user' && detectSellLogIntent(last.content)) {
       // Raw question signals are an account product-learning feature, never Solo telemetry.
       if (authenticated) recordQuestionSignal(last.content);
       return NextResponse.json({
         ok: true,
-        text: "I can't log a sell yet - right now I only log buys. You can adjust or remove the holding directly in your Portfolio and I'll keep tracking it. (Sell logging is on the roadmap.)",
-        suggestions: ['Show my portfolio risk', 'What does my book look like now?', 'Which of my holdings has the weakest setup?'],
+        text: 'Nothing was logged, because a sale needs the shares you sold and the price of each: type it like "I sold 10 shares of NVDA at $180", with your own count and price.',
+        suggestions: [],
       });
     }
 
@@ -559,8 +589,8 @@ export async function POST(request: NextRequest) {
     }
     // "What did you alert me to?" is only answerable from their own rows.
     const history = authenticated && last?.role === 'user' && asksAboutHistory(last.content) ? await loadReaderHistory() : '';
-    // Signed in: the same card a message is written from. A device-held book is its own authority.
-    const card = authenticated && !soloContext ? await loadReaderCard() : null;
+    // Signed in: the same card a message is written from, at the rate of the total on their pages. A device-held book is its own authority.
+    const card = authenticated && !soloContext ? await loadReaderCard(data.fx) : null;
     const constraintsBlock = constraints ? buildConstraintsBlock(constraints, Boolean(card?.goal)) : '';
     // Solo's Updates lists the strong setups of every listed name at the last close; the chat answers from that list.
     const closeSetups = soloMode ? await soloCloseSetups() : null;
@@ -577,7 +607,7 @@ export async function POST(request: NextRequest) {
     const [ipoRead, calendarRead, economyRead, evidence] = await Promise.all([
       readIposForAi(), readCalendarForAi(), readEconomyForAi(screen),
       // Solo too: its company page reads SEC with no database, so Ask is given the same. (Sample rows get no entry.)
-      addStoredResearch(entries, new Date()).catch(() => entries),
+      addStoredResearch(entries, new Date(), questions.at(-1)).catch(() => entries),
     ]);
     const research = evidence.filter((entry) => entry.lines.length);
     const completion = await askModel(
@@ -671,6 +701,29 @@ export async function POST(request: NextRequest) {
       ...codeSteps(named.rows, watching, Boolean(agentActions) && !action),
       action: action ? { ...action, ...(await cardName(action.symbol, data)) } : action,
       answeredBy: completion.via,
+      // How it was made, for the fold under the answer: code's own account of what this request read.
+      made: answerMade({
+        scanned: data.signals.length,
+        scanAge: ageWords(data.latestRun?.finishedAt, new Date()),
+        book: bookGiven({
+          device: soloContext ? { withheld: Boolean(soloContext.withheld) } : null,
+          signedIn: authenticated,
+          card: card ? { holdings: card.holdings, watch: card.follows.watch, goal: Boolean(card.goal) } : null,
+          accountRead: data.mode === 'supabase' && !data.unavailable,
+        }),
+        research: research.map((entry) => entry.symbol),
+        researchFailed: research.filter((entry) => entry.lines.some((line) => line.detail === NO_ACCOUNTS.failed || line.detail === NO_ACCOUNTS.pending)).map((entry) => entry.symbol),
+        ...historyGiven(history),
+        recalled: recalled.length > 0,
+        limits: Boolean(constraintsBlock),
+        market: market.source === 'live',
+        guides: Boolean(knowledgeBlock),
+        funds: fundStatus,
+        listings: ipoRead.source === 'unavailable' ? 'failed' : ipoRead.source === 'sample' ? 'none' : 'read',
+        calendar: calendarRead.unavailable ? 'failed' : calendarRead.source === 'sample' ? 'none' : 'read',
+        ...(economyPage(screen) ? { pageFigures: holdsEconomyFigures(screen, economyRead) } : {}),
+        rows: rows?.length ?? 0,
+      }),
       // Whether this answer had the economy page's figures, for Ask's source line.
       ...(economyPage(screen) ? { pageFigures: holdsEconomyFigures(screen, economyRead) } : {}),
     });

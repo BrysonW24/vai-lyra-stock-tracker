@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { clientIp } from '@/lib/api/ai-guard';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { computeSessionFacts, currentSession } from '@/lib/updates/facts';
+import type { SessionFacts } from '@/lib/updates/facts';
 import { refreshedFacts } from '@/lib/updates/refresh';
-import { SESSION_RE, StoreUnavailableError, loadFacts, loadRead, saveFacts, tryLock, updatesAvailable } from '@/lib/updates/store';
+import { loadFactsCopy, loadSavedReadFor, saveFactsCopy, savedFacts } from '@/lib/updates/saved-facts';
+import { SESSION_RE, StoreUnavailableError, loadFacts, loadRead, saveFacts, saveRead, tryLock, updatesAvailable } from '@/lib/updates/store';
 
 export const dynamic = 'force-dynamic';
 /** Computing a session's facts asks the price source about every listed name. */
@@ -23,6 +25,12 @@ export const maxDuration = 60;
  * one (a failed run, a held deployment) can catch it up. It answers from the stored facts only and
  * never computes: a past session's facts are the ones a read may quote, or none at all
  * (404 `not_served`). Stored facts are kept 14 days.
+ *
+ * WITH THE SHARED STORE AWAY the same answers come from the database's copy of the facts
+ * (src/lib/updates/saved-facts.ts): a session computed there is saved there once, first one wins, so the
+ * facts are as stable as in the store. No rewrite from the final volume is offered meanwhile. When the
+ * store answers again and holds less than the database (facts or a read published while it was away),
+ * what the database holds is put back into it, so the two never serve different facts for one session.
  */
 export async function GET(request: NextRequest) {
   if (!updatesAvailable()) return NextResponse.json({ ok: false, reason: 'not_configured' }, { status: 503 });
@@ -35,21 +43,30 @@ export async function GET(request: NextRequest) {
   if (asked !== null) {
     if (!SESSION_RE.test(asked)) return NextResponse.json({ ok: false, reason: 'bad_session' }, { status: 400 });
     try {
-      const stored = await loadFacts(asked);
+      const stored = (await loadFacts(asked)) ?? (await savedFacts(asked));
       if (!stored) return NextResponse.json({ ok: false, reason: 'not_served' }, { status: 404 });
-      const published = (await loadRead(asked)) !== null;
+      const published = (await loadRead(asked)) !== null || (await loadSavedReadFor(asked)) !== null;
       return NextResponse.json({ ok: true, published, ...stored });
     } catch (error) {
       if (error instanceof StoreUnavailableError) return NextResponse.json({ ok: false, reason: 'not_configured' }, { status: 503 });
-      return NextResponse.json({ ok: false, reason: 'error' }, { status: 500 });
+      // The store is there and did not answer: the database's copy, or nothing.
+      const copy = await savedFacts(asked);
+      if (!copy) return NextResponse.json({ ok: false, reason: 'error' }, { status: 500 });
+      return NextResponse.json({ ok: true, published: (await loadSavedReadFor(asked)) !== null, ...copy });
     }
   }
 
+  let session: string | null = null;
   try {
-    const session = await currentSession();
+    session = await currentSession();
     if (!session) return NextResponse.json({ ok: false, reason: 'no_prices' }, { status: 503 });
 
     let facts = await loadFacts(session);
+    if (!facts) {
+      // Facts served while the store was away are the session's facts: put them back, never compute others.
+      facts = await savedFacts(session);
+      if (facts) await saveFacts(facts);
+    }
     if (!facts) {
       // One caller computes; anyone arriving meanwhile is told to come back rather than start a
       // second fan-out against the price source.
@@ -63,14 +80,58 @@ export async function GET(request: NextRequest) {
       // Stored under the session the names agreed on, never overwriting facts already served for
       // it: a read may be on its way that quotes their hash.
       facts = (await loadFacts(computed.facts.session)) ?? computed.facts;
-      if (facts === computed.facts) await saveFacts(facts);
+      if (facts === computed.facts) {
+        await saveFacts(facts);
+        // The database's copy, for a publish on a day the store does not answer. It never fails this request.
+        await saveFactsCopy(facts);
+      }
     }
-    const published = (await loadRead(facts.session)) !== null;
+    let published = (await loadRead(facts.session)) !== null;
+    if (!published) {
+      // A read published while the store was away is only in the database: put it back with its facts.
+      const copy = await loadSavedReadFor(facts.session);
+      const quoted = copy && copy.factsHash !== facts.hash ? await savedFacts(facts.session) : facts;
+      if (copy && quoted && quoted.hash === copy.factsHash) {
+        if (quoted !== facts) await saveFacts(quoted);
+        await saveRead(copy);
+        facts = quoted;
+        published = true;
+      }
+    }
     // A recompute that fails leaves the facts as served.
     const final = published ? await refreshedFacts(facts).catch(() => null) : null;
     return NextResponse.json({ ok: true, published, ...(final ?? facts), ...(final ? { refresh: true } : {}) });
   } catch (error) {
     if (error instanceof StoreUnavailableError) return NextResponse.json({ ok: false, reason: 'not_configured' }, { status: 503 });
-    return NextResponse.json({ ok: false, reason: 'error' }, { status: 500 });
+    const away = session ? await withStoreAway(session).catch(() => null) : null;
+    return away ?? NextResponse.json({ ok: false, reason: 'error' }, { status: 500 });
   }
+}
+
+/** One computation at a time on this server: with the store away there is no shared lock to take. */
+let computing: ReturnType<typeof computeSessionFacts> | null = null;
+
+/**
+ * The newest session's facts with the shared store away, from the database. Null when the database
+ * cannot vouch for them either, and the caller answers as it did before there was a copy.
+ */
+async function withStoreAway(session: string): Promise<NextResponse | null> {
+  let facts: SessionFacts | null | 'unreadable' = await loadFactsCopy(session);
+  // "Could not say" is not "none saved": computing then would ask the price source for facts nobody can keep.
+  if (facts === 'unreadable') return null;
+  if (!facts) {
+    computing ??= computeSessionFacts().finally(() => {
+      computing = null;
+    });
+    const computed = await computing;
+    if (!computed.ok) {
+      return NextResponse.json({ ok: false, reason: computed.reason, covered: computed.covered, listed: computed.listed }, { status: 503 });
+    }
+    // First one wins: what is served is what the database holds, whichever server saved it.
+    if (!(await saveFactsCopy(computed.facts))) return null;
+    facts = await loadFactsCopy(computed.facts.session);
+    if (!facts || facts === 'unreadable') return null;
+  }
+  const published = (await loadSavedReadFor(facts.session)) !== null;
+  return NextResponse.json({ ok: true, published, ...facts });
 }

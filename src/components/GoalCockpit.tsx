@@ -8,6 +8,7 @@ import type { GoalProgress, GoalPace } from '@/lib/goal';
 import type { PortfolioAction, ActionUrgency } from '@/lib/portfolio-actions';
 import type { Orientation, OrientationItem } from '@/lib/orientation';
 import { GoalTargetEditor } from '@/components/GoalTargetEditor';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /**
  * GoalCockpit - the goal-oriented, action-first hero that leads the experience.
@@ -213,7 +214,13 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
                 </div>
               </div>
             );
-            return <li key={a.id}>{a.href ? <Link prefetch={false} href={a.href} className="block transition hover:brightness-125">{body}</Link> : body}</li>;
+            return (
+              <li key={a.id}>
+                {a.href ? <Link prefetch={false} href={a.href} className="block transition hover:brightness-125">{body}</Link> : body}
+                {/* "Has a setup open" is the score talking, so the label says what the score is worth. It is a link, so it sits under the card's own link, never inside it. */}
+                {a.kind === 'add_opportunity' ? <ScoreLabel /> : null}
+              </li>
+            );
           })}
         </ul>
 

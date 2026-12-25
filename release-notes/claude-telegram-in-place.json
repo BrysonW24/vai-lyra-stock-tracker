@@ -1,0 +1,8 @@
+{
+  "title": "The Telegram card stays put",
+  "highlights": [
+    "The Telegram card on Home is in its place from the start, so it no longer pushes the cards under it down.",
+    "If you closed it, it stays closed, with no gap and no flash."
+  ],
+  "bump": "patch"
+}

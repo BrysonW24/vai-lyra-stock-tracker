@@ -1351,7 +1351,7 @@ export default function OnboardingPage() {
     const device = !isSupabaseConfigured() || onDemoTour();
     const update = (next: OnboardingState) => {
       const question = next.firstQuestion ?? 0;
-      const step = question < 5 ? 2 : question === 5 ? 3 : question === 6 ? 4 : question === 7 ? 5 : device ? 4 : 8;
+      const step = question < 5 ? 2 : question === 5 ? 3 : question === 6 ? 4 : question === 7 || question === 10 ? 5 : device ? 4 : 8;
       if (currentStep !== step && next.completedSteps.includes(currentStep)) {
         logActivation('step_completed', { step: currentStep, path: next.path });
       }
@@ -1363,6 +1363,7 @@ export default function OnboardingPage() {
       <FirstAnswers
         state={state}
         device={device}
+        visitor={unsavedNotice}
         held={heldTickers}
         busy={isSaving}
         notice={unsavedNotice ? <NotSignedInNotice /> : undefined}

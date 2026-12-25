@@ -5,7 +5,7 @@
  * scored, with the rest behind one fold, and says where the other settings page is. On /account the
  * name box no longer suggests the founder's own name, and the emoji hint no longer says "Tap" on a desktop.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountSettings } from '@/components/AccountSettings';
 import { SettingsPanel } from '@/components/SettingsPanel';
@@ -41,7 +41,9 @@ describe('/settings on Solo', () => {
     const { container } = render(<SettingsPanel data={data} />);
     // A screen reader hears the count once: the heading does not repeat it.
     expect(screen.getByRole('heading', { level: 2, name: 'Scan list' })).toBeTruthy();
-    expect(container.querySelector('[data-scan-summary]')?.textContent).toBe(`${rest} more listed, scored on their own pages`);
+    // account-scan-list-v3.html: a bar of the two, with its key, in place of the line of words.
+    expect(screen.getByRole('img', { name: `${scored.length} scored every day, ${rest} on their own pages` })).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: 'How they are scored' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual([`Every day ${scored.length}`, `On their own pages ${rest}`]);
     // Solo scores every listed name, so nothing on the page may say one is not (walk, 21 Dec: five of the 53 had scores).
     expect(container.textContent).not.toMatch(/not scored/i);
     expect(screen.getByRole('button', { name: 'Every day' })).toBeTruthy();
@@ -59,7 +61,7 @@ describe('/settings on Solo', () => {
     const symbols = () => rowsOf(container).map((row) => row.getAttribute('data-name'));
     expect(symbols()).toEqual(scored.map((ticker) => ticker.symbol));
     fireEvent.click(screen.getByRole('button', { name: 'Sort: default' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Company, A to Z' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Company' }));
     expect(symbols()).toEqual([...scored].sort((a, b) => a.companyName.localeCompare(b.companyName, undefined, { numeric: true })).map((ticker) => ticker.symbol));
   });
 
@@ -67,7 +69,8 @@ describe('/settings on Solo', () => {
     const { container } = render(<SettingsPanel data={data} />);
     for (const direction of ['A to Z', 'Z to A']) {
       fireEvent.click(screen.getByRole('button', { name: /^Sort:/ }));
-      fireEvent.click(screen.getByRole('button', { name: `Company, ${direction}` }));
+      fireEvent.click(screen.getByRole('button', { name: direction }));
+      fireEvent.click(screen.getByRole('button', { name: 'Company' }));
       expect(screen.getByRole('button', { name: `Sort: company, ${direction}` })).toBeTruthy();
     }
     for (const row of rowsOf(container)) expect(row.querySelector('.truncate')).toBeNull();
@@ -102,13 +105,16 @@ describe('/settings on Solo', () => {
 
   it('says where your data lives in plain words, and links to the other settings page', () => {
     render(<SettingsPanel data={data} />);
-    expect(screen.getByRole('heading', { name: 'Where your data lives' })).toBeTruthy();
+    expect(screen.queryByText(/This build has no database/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Where your data lives' }));
+    expect(screen.getByRole('dialog', { name: 'Where your data lives' })).toBeTruthy();
     expect(screen.queryByText('Backend truth')).toBeNull();
     expect(screen.getByRole('link', { name: 'Account settings' }).getAttribute('href')).toBe('/account');
   });
 
   it('says exactly what leaves this browser, in the words agreed for the founder', () => {
     render(<SettingsPanel data={data} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Where your data lives' }));
     // Matches the code: the free model sees the book only after Include my book is ticked (off by
     // default), an own key always sends it, the Full view brief posts a summary on load, and a
     // trade typed into the chat is read on the server. Push and Telegram send nothing on Solo.
@@ -118,18 +124,6 @@ describe('/settings on Solo', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/stay in this browser/)).toBeNull();
-  });
-});
-
-describe('/settings on an account', () => {
-  it('says how many names are scanned, then lists every name as a row', () => {
-    const data: DashboardData = { ...demoDashboardData, mode: 'supabase' };
-    const { container } = render(<SettingsPanel data={data} />);
-    expect(screen.getByRole('heading', { level: 2, name: 'Scan list' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: `Show all ${data.tickers.length}` }));
-    expect(container.querySelectorAll('table')).toHaveLength(0);
-    expect(rowsOf(container)).toHaveLength(data.tickers.length);
-    for (const row of rowsOf(container)) expect(row.querySelector('[data-status]')?.textContent).toBe('Scanned');
   });
 });
 

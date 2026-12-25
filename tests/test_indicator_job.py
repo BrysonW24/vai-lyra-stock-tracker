@@ -398,9 +398,10 @@ class FakeClient:
         return FakeTable(self, name)
 
 
-def everything_fresh(registry, members, contract, now, settle):
+def everything_fresh(registry, members, contract, now, settle, recent=()):
     last = date(2026, 12, 11)
     raw = {symbol: walk(i, last) for i, symbol in enumerate(sorted(set(yahoo_symbols(registry)) | set(members)))}
+    raw |= {symbol: walk(i, last)[-62:] for i, symbol in enumerate(sorted(set(recent) - set(raw)))}  # three months
     for chart in registry["charts"]:
         if chart["source"] in PUBLISHED:
             raw[f"{chart['source']}:{chart['series']}"] = [(d, 3 + v / 100) for d, v in walk(len(raw), last)]
@@ -510,9 +511,182 @@ def refused_by_the_table(rows: list[dict]) -> list[tuple[str, str, str]]:
             if row[column] is not None and row[column] not in words]
 
 
-def lunar_new_year(registry, members, contract, now, settle):
+def a_day_without(*sources: str, old: tuple[str, ...] = (), lost: int = 0):
+    """Every chart fresh, except: nothing from these sources, a month-old series for these charts, and this
+    many Yahoo charts that no other chart is worked out from not read."""
+    def fetch(registry, members, contract, now, settle, recent=()):
+        raw, failed = everything_fresh(registry, members, contract, now, settle, recent)
+        used: set[str] = set()
+        for chart in registry["charts"]:
+            key = f"{chart['source']}:{chart['series']}"
+            if chart["source"] in sources:
+                del raw[key]
+            elif chart["id"] in old:
+                raw[key] = walk(3, date(2026, 11, 11))
+            if chart["source"] == "ratio":
+                used |= set(chart["series"].split("/"))
+            if isinstance(chart.get("members"), list):
+                used |= set(chart["members"])
+        spare = [c["series"] for c in registry["charts"] if c["source"] == "yahoo" and not {c["series"], c["id"]} & used]
+        assert lost <= len(spare)
+        for symbol in spare[:lost]:
+            del raw[symbol]
+        return raw, failed
+    return fetch
+
+
+ECB = ("ecb_fx", "ecb_yc")
+
+
+def test_one_publisher_down_is_set_aside_and_named_and_the_rest_must_still_be_nine_in_ten():
+    result = job.run(FakeClient(), FRIDAY_RUN, fetch=a_day_without(*ECB, old=("AU15", "AU16")))
+    assert result["current"] == 178 and result["needed"] == 162 and result["enough_for_a_read"] is True
+    # 15 currencies, 3 yields, and the 2 charts worked out from those yields.
+    assert result["sources_down"] == [{"source": "European Central Bank", "charts": 20, "set_aside": True}]
+
+    # The rule is not lowered: of the other 180, 18 not current is the most a read allows.
+    assert job.run(FakeClient(), FRIDAY_RUN, fetch=a_day_without(*ECB, lost=18))["enough_for_a_read"] is True
+    short = job.run(FakeClient(), FRIDAY_RUN, fetch=a_day_without(*ECB, lost=19))
+    assert short["current"] == 161 and short["enough_for_a_read"] is False
+
+
+def test_only_one_publisher_is_set_aside_and_every_other_missing_one_counts():
+    result = job.run(FakeClient(), FRIDAY_RUN, fetch=a_day_without(*ECB, "norges", "treasury", "treasury_real"))
+    assert [(item["source"], item["set_aside"]) for item in result["sources_down"]] == [
+        ("European Central Bank", True), ("US Treasury", False), ("Norges Bank", False)]
+    assert result["needed"] == 162
+
+
+def test_a_source_that_answered_with_old_figures_or_in_part_is_not_down_and_neither_is_yahoo():
+    late = job.run(FakeClient(), FRIDAY_RUN, fetch=a_day_without(old=("AU15", "AU16")))
+    part = job.run(FakeClient(), FRIDAY_RUN, fetch=a_day_without("ecb_yc"))
+    yahoo = job.run(FakeClient(), FRIDAY_RUN, fetch=a_day_without(lost=21))
+    for result in (late, part, yahoo):
+        assert result["sources_down"] == [] and result["needed"] == 180
+    assert yahoo["current"] == 179 and yahoo["enough_for_a_read"] is False
+
+
+class KeptSummaries(FakeClient):
+    """A database holding these days' summaries, answering the filters, order and limit it is asked for."""
+
+    def __init__(self, days: dict[str, list[str] | None]):
+        super().__init__()
+        self.days = [{"as_of": day, "summary": {} if down is None else {"sources_down": [{"source": s} for s in down]}}
+                     for day, down in days.items()]
+
+    def table(self, name):
+        table = FakeTable(self, name)
+        if name != job.SUMMARIES_TABLE:
+            return table
+        asked = {"desc": False, "limit": None}
+        run_it = table.execute
+
+        def order(_, desc=False):
+            asked["desc"] = desc
+            return table
+
+        def limit(count):
+            asked["limit"] = count
+            return table
+
+        def execute():
+            answer = run_it()
+            if table.op == "select":
+                keep = {"lt": lambda a, b: a < b, "gte": lambda a, b: a >= b}
+                rows = [row for row in self.days if all(keep[op](row[column], value) for op, column, value in table.filters)]
+                answer.data = sorted(rows, key=lambda row: row["as_of"], reverse=asked["desc"])[: asked["limit"]]
+            return answer
+
+        table.order, table.limit, table.execute = order, limit, execute
+        return table
+
+
+BANK, NORGES = "European Central Bank", "Norges Bank"
+
+
+@pytest.mark.parametrize("days, stuck", [
+    ({"2026-12-09": [BANK], "2026-12-10": [BANK]}, [BANK]),
+    ({"2026-12-10": [BANK]}, []),  # the second day in a row
+    ({"2026-12-08": [BANK], "2026-12-09": [BANK], "2026-12-10": []}, []),  # it came back yesterday
+    ({"2026-12-09": [NORGES], "2026-12-10": [BANK]}, []),  # not the same one each day
+    ({"2026-12-10": [BANK], "2026-12-11": [BANK]}, []),  # the day being run again is not another day
+    ({"2026-11-05": [BANK], "2026-11-06": [BANK]}, []),  # weeks ago is not in a row
+    ({"2026-12-09": None, "2026-12-10": None}, []),  # summaries from before this was recorded
+])
+def test_a_publisher_missing_a_third_day_in_a_row_is_named(days, stuck):
+    result = job.run(KeptSummaries(days), FRIDAY_RUN, fetch=a_day_without(*ECB))
+    assert result["as_of"] == "2026-12-11" and result["sources_stuck"] == stuck
+    assert result["enough_for_a_read"] is True  # the day itself is still good
+
+
+def test_a_day_with_every_publisher_read_names_none_whatever_came_before():
+    result = job.run(KeptSummaries({"2026-12-09": [BANK], "2026-12-10": [BANK]}), FRIDAY_RUN, fetch=everything_fresh)
+    assert result["sources_stuck"] == []
+
+
+@pytest.mark.parametrize("days, status", [({"2026-12-10": [BANK]}, "success"), ({"2026-12-09": [BANK], "2026-12-10": [BANK]}, "failed")])
+def test_the_third_day_fails_the_run_so_it_pages_and_the_day_is_still_stored(monkeypatch, capsys, days, status):
+    client, finished = KeptSummaries(days), []
+
+    class Repo:
+        enabled = True
+
+        def __init__(self, _):
+            self.client = client
+
+        def create_run(self, *_):
+            return "run-1"
+
+        def finish_run(self, _, **told):
+            finished.append(told["status"])
+
+    real_run = job.run
+    monkeypatch.setattr(job, "SupabaseRepository", Repo)
+    monkeypatch.setattr(job, "load_settings", lambda: None)
+    monkeypatch.setattr(job, "run", lambda c, _, then: {**real_run(c, FRIDAY_RUN, fetch=a_day_without(*ECB)), "connections": 0})
+    if status == "failed":
+        with pytest.raises(SystemExit) as stopped:
+            job.main()
+        assert stopped.value.code == 1
+        assert "::error::nothing could be read from European Central Bank for 3 days in a row" in capsys.readouterr().out
+    else:
+        job.main()
+        assert "::error::" not in capsys.readouterr().out
+    assert finished == [status]
+    assert {name for name, op, *_ in client.calls if op == "upsert"} == {job.DAYS_TABLE, job.SUMMARIES_TABLE}
+
+
+def test_the_newest_stored_session_is_right_when_a_page_ends_inside_a_day():
+    charts = [f"C{n:03}" for n in range(600)]
+    rows = [{"chart_id": chart, "as_of": day, "close": 1.0} for day in ("2026-12-10", "2026-12-11") for chart in charts]
+
+    class Paged(FakeTable):
+        """Rows the order asked for does not settle come back in a different order on every read, as Postgres may."""
+
+        def order(self, column, **_):
+            self.by = [*getattr(self, "by", []), column]
+            return self
+
+        def execute(self):
+            self.db.reads += 1
+            shuffled = random.Random(self.db.reads).sample(rows, len(rows))
+            start, end = self.window
+            return type("R", (), {"data": sorted(shuffled, key=lambda row: [row[c] for c in self.by])[start : end + 1]})()
+
+    class Client(FakeClient):
+        reads = 0
+
+        def table(self, name):
+            return Paged(self, name)
+
+    client = Client()
+    assert job.last_stored(client, date(2026, 12, 12)) == {chart: "2026-12-11" for chart in charts}
+    assert client.reads >= 2
+
+
+def lunar_new_year(registry, members, contract, now, settle, recent=()):
     """Every chart fresh but Shanghai's and Hong Kong's, which last traded eight weekdays ago."""
-    raw, failed = everything_fresh(registry, members, contract, now, settle)
+    raw, failed = everything_fresh(registry, members, contract, now, settle, recent)
     for chart in registry["charts"]:
         if chart["exchange"] in ("CN", "HK"):
             raw[chart["series"]] = walk(5, date(2026, 12, 1))

@@ -1,7 +1,7 @@
 import { after, type NextRequest, NextResponse } from 'next/server';
 import { createSupabasePublicClient, createSupabaseServerClient } from '@/lib/supabase/server';
 import { aggregateTrackRecord, type OutcomeRow, type TrackRecord, type TrackRecordGroup } from '@/lib/track-record';
-import { flagCalibration, type FlagCalibration, type FlagRow } from '@/lib/flag-calibration';
+import { STRONG_BAND_LABELS, flagCalibration, flagsBehindBands, type FlagCalibration, type FlagRow, type MeasuredFlag } from '@/lib/flag-calibration';
 import { countedOnce, testScore, YARDSTICK_COLUMNS, type ScoreTest } from '@/lib/score-test';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { clientIp } from '@/lib/api/ai-guard';
@@ -24,6 +24,14 @@ import { cacheGet, cacheSet } from '@/lib/cache';
  * minutes old the record is measured again after that reply has gone, and a measurement that fails leaves the last
  * good answer in place. It used to be kept for five minutes only, so the first reader after any quiet spell waited
  * for the whole table: 11 seconds on 25 December 2026. The nightly job asks for it once the results are in.
+ *
+ * `?band=85 to 89` answers with the flags behind one bar of the chart. They are kept beside the record and not in it,
+ * because every signal list reads the record and only a reader who opens a bar needs them.
+ *
+ * `?mark=1` answers with the market test's verdict alone, from the kept record, for the label beside every score
+ * (src/lib/score-label.ts). Home, a stock's page and the watchlist all ask it, so it never measures and never starts
+ * a measurement: with nothing kept it says null, which the label reads as no pass. It has its own allowance, so a
+ * run of page loads cannot use up Track Record's.
  */
 
 export const dynamic = 'force-dynamic';
@@ -37,6 +45,8 @@ const FRESH_MS = 5 * 60_000;
 const KEEP_SECONDS = 30 * 86_400;
 // v4: kept for 30 days with `measuredAt`. A copy of the site from before that would serve it and never measure again.
 const CACHE_KEY = 'track-record:v4';
+// The flags behind each band, from the same measurement.
+const FLAGS_KEY = `${CACHE_KEY}:flags`;
 // While this is there somebody is already measuring. It ends by itself, so a failed try is made again a minute later.
 const MEASURING_KEY = `${CACHE_KEY}:measuring`;
 const MEASURING_SECONDS = 60;
@@ -65,16 +75,16 @@ function groupsCountedOnce(rows: WindowRow[]): TrackRecordGroup[] {
   return aggregateTrackRecord(setups).groups.map((group) => ({ ...group, ...dates.get(group.signalStatus) }));
 }
 
-/** Only the one case migration 124 explains: its columns are not there yet. Any other failure is a failure. */
-function yardsticksMissing(error: unknown): boolean {
+/** Only what migrations 121 and 124 explain: their columns are not there yet. Any other failure is a failure. */
+function newColumnsMissing(error: unknown): boolean {
   const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
-  return (code === '42703' || code === 'PGRST204') && /(scan|index)_return_/.test(String(message ?? ''));
+  return (code === '42703' || code === 'PGRST204') && /(scan|index)_return_|entry_price/.test(String(message ?? ''));
 }
 
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>> | NonNullable<ReturnType<typeof createSupabasePublicClient>>;
 
 /** The whole record from every row, kept when it is a measured one. Null when the history could not be read in full. */
-async function measure(supabase: Client): Promise<Reply | null> {
+async function measure(supabase: Client): Promise<{ reply: Reply; flags: Record<string, MeasuredFlag[]> } | null> {
   const measuredAt = new Date().toISOString();
   // `id` breaks ties so a page boundary can never repeat or skip a row (many outcomes share a
   // candle time).
@@ -90,8 +100,8 @@ async function measure(supabase: Client): Promise<Reply | null> {
       if (page.error) failure = page.error;
       return page;
     }, { maxPages: SIGNAL_OUTCOMES_MAX_PAGES });
-  let result = await read(`${SELECT}, ${YARDSTICK_COLUMNS}`);
-  if (!result.complete && yardsticksMissing(failure)) result = await read(SELECT);
+  let result = await read(`${SELECT}, entry_price, ${YARDSTICK_COLUMNS}`);
+  if (!result.complete && newColumnsMissing(failure)) result = await read(SELECT);
   const { rows, complete } = result;
 
   // Part of the history is not the history: never publish a partial aggregate as the record.
@@ -106,9 +116,11 @@ async function measure(supabase: Client): Promise<Reply | null> {
 
   const reply: Reply = { ...record, groups: groupsCountedOnce(rows), window, scoreTest: rows.length ? testScore(rows) : null, calibration: flagCalibration(rows), measuredAt };
 
+  const flags = flagsBehindBands(rows);
+
   // Only a measured record is kept: a failed or empty read is asked again next time.
-  if (record.provenance === 'measured') await cacheSet(CACHE_KEY, reply, KEEP_SECONDS);
-  return reply;
+  if (record.provenance === 'measured') await Promise.all([cacheSet(CACHE_KEY, reply, KEEP_SECONDS), cacheSet(FLAGS_KEY, flags, KEEP_SECONDS)]);
+  return { reply, flags };
 }
 
 /**
@@ -126,7 +138,19 @@ async function measureAgain(): Promise<void> {
   }
 }
 
+/** The verdict alone, from the kept record. It reads no table. */
+async function markOnly(request: NextRequest): Promise<NextResponse> {
+  const limited = await rateLimitShared(clientIp(request), { scope: 'track-record-mark', capacity: 120, windowMs: 60_000 });
+  if (!limited.allowed) {
+    return NextResponse.json({ ok: false, error: 'Rate limit exceeded.' }, { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } });
+  }
+  const kept = await cacheGet<Reply>(CACHE_KEY);
+  return NextResponse.json({ ok: true, mark: kept?.scoreTest?.passMark ?? null });
+}
+
 export async function GET(request: NextRequest) {
+  if (request.nextUrl.searchParams.has('mark')) return markOnly(request);
+
   const limited = await rateLimitShared(clientIp(request), {
     scope: 'track-record',
     capacity: 30,
@@ -139,6 +163,9 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const band = request.nextUrl.searchParams.get('band');
+  if (band !== null && !STRONG_BAND_LABELS.includes(band)) return NextResponse.json({ ok: false, error: 'Unknown band.' }, { status: 400 });
+
   const empty: Reply = {
     provenance: 'empty',
     totalOutcomes: 0,
@@ -150,9 +177,14 @@ export async function GET(request: NextRequest) {
   };
 
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return NextResponse.json({ ok: true, demo: true, ...empty });
+  if (!supabase) return NextResponse.json({ ok: true, demo: true, ...(band === null ? empty : { flags: [] }) });
 
-  const kept = await cacheGet<Reply>(CACHE_KEY);
+  if (band !== null) {
+    const flags = await cacheGet<Record<string, MeasuredFlag[]>>(FLAGS_KEY);
+    if (flags) return NextResponse.json({ ok: true, flags: flags[band] ?? [] });
+  }
+
+  const kept = band === null ? await cacheGet<Reply>(CACHE_KEY) : null;
   if (kept) {
     // Written this way round so a missing or unreadable time counts as old.
     if (!(Date.now() - Date.parse(kept.measuredAt ?? '') < FRESH_MS)) after(measureAgain);
@@ -160,9 +192,9 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const reply = await measure(supabase);
-    if (!reply) return NextResponse.json({ ok: false, error: 'The track record could not be read in full.' }, { status: 500 });
-    return NextResponse.json({ ok: true, ...reply });
+    const measured = await measure(supabase);
+    if (!measured) return NextResponse.json({ ok: false, error: 'The track record could not be read in full.' }, { status: 500 });
+    return NextResponse.json({ ok: true, ...(band === null ? measured.reply : { flags: measured.flags[band] ?? [] }) });
   } catch {
     return NextResponse.json({ ok: false, error: 'The track record could not be read.' }, { status: 500 });
   }

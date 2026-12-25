@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowRight, Bell, ListChecks, ShieldCheck, Target, Wallet } from 'lucide-react';
+import { PRIVATE_TO_YOU } from '@/components/account/DataHandling';
 import { BrandLogo } from '@/components/BrandLogo';
 import { BRAND_NAME } from '@/lib/brand';
 import type { OnboardingState } from '@/lib/onboarding';
@@ -129,7 +130,7 @@ export function DemoCarryoverConfirm({
           </div>
 
           <p className="mt-4 flex items-center gap-1.5 text-xs text-ink-3">
-            <ShieldCheck size={12} /> Saved privately to your account - visible only to you, never sold.
+            <ShieldCheck size={12} /> {PRIVATE_TO_YOU}
           </p>
         </div>
       </div>

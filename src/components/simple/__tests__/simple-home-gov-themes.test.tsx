@@ -31,7 +31,7 @@ describe('Government money and themes', () => {
     expect(rows()).toEqual([
       ['/awards', 'Where government money went16 awards on record · USAspending'],
       ['/small-caps', 'Small companies with backing18 names in Lyra\'s June 2026 research'],
-      ['/themes', 'Themes running nowPower Grid leads'],
+      ['/themes', 'Themes running nowPower Grid leads in Lyra\'s June 2026 research'],
     ]);
     for (const link of within(card()).getAllByRole('listitem').map((row) => row.querySelector('a')!)) expect(link.className).toContain('min-h-[52px]');
     expect(within(card()).getByRole('link', { name: 'All awards' }).className).toContain('min-h-11');
@@ -45,7 +45,7 @@ describe('Government money and themes', () => {
     expect(card().textContent).not.toMatch(/this week/);
   });
 
-  it.each([[4, 'At least 4 awards on record'], [1, 'At least 1 award on record'], [0, 'Not every company read yet']])('a part of the answer is neither the count nor a "none" (%i awards)', async (count, words) => {
+  it.each([[4, 'At least 4 awards on record · USAspending'], [1, 'At least 1 award on record · USAspending'], [0, 'Not every company read yet']])('a part of the answer is neither the count nor a "none" (%i awards)', async (count, words) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, readStatus: 'partial', source: count ? 'live' : 'none', awards: Array.from({ length: count }, (_, i) => ({ id: `usa-${i}` })) }) }));
     render(<SimpleGovernment backed={0} leaders={[]} />);
     expect(await screen.findByText(words)).toBeTruthy();
@@ -71,7 +71,7 @@ describe('Government money and themes', () => {
     expect(screen.queryByText('No award records available')).toBeNull();
     // The other two rows do not wait on it.
     expect(screen.getByText("18 names in Lyra's June 2026 research")).toBeTruthy();
-    expect(screen.getByText('Power Grid leads')).toBeTruthy();
+    expect(screen.getByText("Power Grid leads in Lyra's June 2026 research")).toBeTruthy();
   });
 
   it('refuses an answer that is not a live read, so an example award is never counted', async () => {

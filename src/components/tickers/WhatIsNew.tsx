@@ -1,24 +1,31 @@
+import { Suspense } from 'react';
 import { HeadlineRow, ListCard } from '@/components/ScreenKit';
-import { readNewRows } from '@/components/tickers/read-new';
+import { dotsFor, readDoing } from '@/components/tickers/read-doing';
+import { eventsNow, readEvents, type EventsRead } from '@/components/tickers/read-events';
+import { readNewRows, readRowsWithResults, resultsMayCome } from '@/components/tickers/read-new';
 import type { NewItem } from '@/components/tickers/what-is-new';
 
 /**
  * "What is new" as mockups/ticker-v3.html draws it (frame 1f): one dated list, newest first. Each row is what
- * happened (a contract says who bought and what for), its kind and day under it, the amount at the end where the source gave one, and it opens the
- * filing or the award on its source's own site. Kit pieces only.
+ * happened (a contract says what was bought), its kind, buyer and day under it, the amount at the end where the source gave one, and it opens the
+ * filing or the award on its source's own site. The words wrap and none are cut, and a contract's
+ * amount goes on the small line, so its words have the full width. Kit pieces only.
  *
  * Three of the drawn kinds are read today: an insider's purchase, a US government contract and a scanned US name's
- * latest results. Deals and money raised have no source yet, so they have no row. The numbered tiles are the dots on the price
- * line, which come with the line; "Everything older" has nothing behind it yet. A card with no row is left out.
+ * latest results. Deals and money raised have no source yet, so they have no row. `numbers` is the dot on the price line each
+ * row starts with, by the row's id: a row without one keeps the space, and with none at all the rows start at the edge. "Everything older" ends the
+ * card when the full list has something this card does not, and opens that list. A card with no row is left out.
  */
-export function WhatIsNewCard({ items }: { items: readonly NewItem[] }) {
-  if (items.length === 0) return null;
+export function WhatIsNewCard({ items, numbers = {}, olderHref }: { items: readonly NewItem[]; numbers?: Record<string, number>; olderHref?: string }) {
+  if (items.length === 0 && !olderHref) return null;
+  const numbered = items.some((item) => numbers[item.id] !== undefined);
   return (
     <div data-testid="ticker-what-is-new">
       <ListCard title="What is new">
         {items.map((item) => (
-          <HeadlineRow key={item.id} title={item.title} meta={item.meta} href={item.href} external value={item.value} valueNote={item.value ? item.valueNote : undefined} />
+          <HeadlineRow key={item.id} number={numbered ? numbers[item.id] ?? null : undefined} title={item.title} meta={item.meta} href={item.href} external whole valueUnder={Boolean(item.purpose)} value={item.value} valueNote={item.value ? item.valueNote : undefined} />
         ))}
+        {olderHref ? <HeadlineRow number={numbered ? null : undefined} title="Everything older" href={olderHref} /> : null}
       </ListCard>
     </div>
   );
@@ -27,8 +34,31 @@ export function WhatIsNewCard({ items }: { items: readonly NewItem[] }) {
 /**
  * Reads the name's sourced items when the page is opened and draws the card. Nothing is stored. The read is
  * for US names; any other name has none. A read that does not come back gives no rows, so the card is left
- * out: the read does not say which of the two happened.
+ * out: the read does not say which of the two happened. When the daily closes do not come back the rows have no numbers.
+ * A name whose accounts were not kept shows its other rows at once, and its results join them when the page has read them.
  */
 export async function WhatIsNew({ symbol }: { symbol: string }) {
-  return <WhatIsNewCard items={await readNewRows(symbol)} />;
+  const [items, more, all] = await Promise.all([readNewRows(symbol), resultsMayCome(symbol), readEvents(symbol).catch(() => null)]);
+  const olderHref = olderPage(symbol, items, all);
+  const numbers = items.length ? dotsFor(symbol, await readDoing(symbol), items).rows : {};
+  const card = <WhatIsNewCard items={items} numbers={numbers} olderHref={olderHref} />;
+  return more ? <Suspense fallback={card}><WithResults symbol={symbol} numbers={numbers} olderBefore={olderHref} /></Suspense> : card;
+}
+
+/**
+ * Results have no dot on the price line, so the other rows keep their numbers when it joins them. Older quarters came with
+ * them, so the full list is looked at again. When that second look fails, in whole or in part, the first answer stands:
+ * the row never goes away because a read did not come back.
+ */
+async function WithResults({ symbol, numbers, olderBefore }: { symbol: string; numbers: Record<string, number>; olderBefore?: string }) {
+  const items = await readRowsWithResults(symbol);
+  const all = await eventsNow(symbol).catch(() => null);
+  const sure = all !== null && all.failed.length === 0;
+  return <WhatIsNewCard items={items} numbers={numbers} olderHref={olderPage(symbol, items, all) ?? (sure ? undefined : olderBefore)} />;
+}
+
+/** The page of every event, when it has something this card does not. */
+function olderPage(symbol: string, items: readonly NewItem[], all: EventsRead | null): string | undefined {
+  const shown = new Set(items.map((item) => item.id));
+  return all?.items.some((item) => !shown.has(item.id)) ? `/tickers/${encodeURIComponent(symbol)}/events` : undefined;
 }

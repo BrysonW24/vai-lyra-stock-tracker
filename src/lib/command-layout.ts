@@ -40,18 +40,22 @@ export interface HomeWidgetMeta {
  */
 export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   'markets-tape': { label: 'Markets tape', group: 'markets', on: true, wide: true },
-  book: { label: 'Your book', group: 'money', on: true, side: 'left' },
-  'needs-you': { label: 'Needs you', group: 'money', on: true, side: 'left' },
+  'market-map': { label: 'Market map', hint: 'By sector', group: 'markets', on: true, wide: true },
+  book: { label: 'Your portfolio', group: 'money', on: true, side: 'left' },
+  'needs-you': { label: 'Next for you', group: 'money', on: true, side: 'left' },
   watching: { label: 'Names you watch', group: 'money', on: true, side: 'right' },
-  telegram: { label: 'Lyra on Telegram', group: 'money', on: true, side: 'right' },
+  // On the left since 25 Dec: with it on the right that stack ran about 650px past the other on a laptop.
+  telegram: { label: 'Lyra on Telegram', group: 'money', on: true, side: 'left' },
   setups: { label: 'Ones to watch', group: 'setups', on: true, side: 'left' },
-  movers: { label: 'What moved', group: 'markets', on: true, side: 'right' },
+  world: { label: 'Markets', hint: 'By region', group: 'markets', on: true },
+  movers: { label: 'Biggest moves', group: 'markets', on: true, side: 'right' },
+  'themes-week': { label: 'Themes this week', group: 'markets', on: true, wide: true },
   'news-tape': { label: 'News tape', group: 'markets', on: true, wide: true },
   'coming-up': { label: 'Coming up', group: 'markets', on: true, side: 'left' },
+  'new-this-week': { label: 'New this week', group: 'markets', on: true, side: 'right' },
   alerts: { label: 'Your alerts', group: 'money', on: true, side: 'left' },
   'au-tape': { label: 'Australia tape', group: 'markets', on: 'australia', wide: true },
 
-  world: { label: 'World markets', hint: 'By region', group: 'markets' },
   'evening-briefing': { label: 'Evening briefing', group: 'markets' },
   'market-story': { label: "Today's market story", group: 'markets' },
   economy: { label: "Australia's economy", group: 'markets' },
@@ -118,9 +122,19 @@ export function homeStacks(shown: string[]): HomeStacks {
   // Your book and Needs you come before the Markets tape. They share the first row, so the tape that
   // follows them still runs across under it instead of dropping to the foot of the page.
   const firstWide = shown.findIndex(isWide);
-  const lead = firstWide === 1 || firstWide === 2 ? shown.slice(0, firstWide) : [];
+  // Ones to watch is third, ahead of the tapes (25 Dec). With one narrow card between the first two and the first wide
+  // one, the first row is still those two: the third waits until the wide cards after it are across the top, then heads
+  // its stack. Without this the tapes would follow a narrow card and drop to the foot of the page.
+  const lead = firstWide === 1 || firstWide === 2 ? shown.slice(0, firstWide) : firstWide === 3 ? shown.slice(0, 2) : [];
+  let after = shown.slice(lead.length);
+  if (firstWide === 3) {
+    const [held, ...others] = after;
+    const narrowAt = others.findIndex((id) => !isWide(id));
+    const at = narrowAt === -1 ? others.length : narrowAt;
+    after = [...others.slice(0, at), held!, ...others.slice(at)];
+  }
   const stacks: HomeStacks = { lead, top: [], left: [], right: [], bottom: [] };
-  for (const id of shown.slice(lead.length)) {
+  for (const id of after) {
     const meta = HOME_WIDGETS[id];
     if (!meta || meta.wide) {
       const narrowSeen = stacks.left.length + stacks.right.length > 0;
@@ -132,19 +146,52 @@ export function homeStacks(shown: string[]): HomeStacks {
   return stacks;
 }
 
+/** Lyra's half-width cards two by two, each beside one of about its own height. */
+const HOME_PAIRS: readonly (readonly string[])[] = [['book', 'needs-you'], ['watching', 'coming-up'], ['telegram', 'alerts'], ['setups', 'movers']];
+/** Two of these left without a partner share a row. The others are too tall to sit beside a short card. */
+const SHORT_CARDS = [...HOME_PAIRS[1]!, ...HOME_PAIRS[2]!];
+
+/** The rows for `cards`, in the order of each row's first card. A card with no partner has a row to itself. */
+function homePairs(cards: string[]): string[][] {
+  const rows: string[][] = [];
+  for (const id of cards) {
+    const partners = HOME_PAIRS.find((pair) => pair.includes(id)) ?? [id];
+    const row = rows.find(([first]) => partners.includes(first!));
+    if (row) row.push(id);
+    else rows.push([id]);
+  }
+  const single = rows.filter((row) => row.length === 1 && SHORT_CARDS.includes(row[0]!));
+  for (let at = 0; at + 1 < single.length; at += 2) single[at]!.push(...single[at + 1]!.splice(0));
+  return rows.filter((row) => row.length > 0);
+}
+
+export interface WideHome {
+  stacks: HomeStacks;
+  /** Rows drawn where the two stacks would be. Both stacks are then empty. */
+  pairs: string[][];
+  rest: string[];
+}
+
 /**
  * Home on a wide screen for any set of cards. The cards that still stand in Lyra's order, from the top, keep her two
- * stacks. Whatever follows them (cards added in Customise, or moved) is drawn after them, in the reader's own order.
- * Null when that leaves nothing for one of the stacks, or when Home would open on the stacks with Your book in one (the
- * Markets tape is off): the book is so tall that the other stack would end far above it. All of Home is then in the
- * reader's order.
+ * stacks while every half-width card of hers is among them. The stacks are only level with all of them there, so with
+ * one off, or with Your book in a stack (the Markets tape is off), those cards are in rows of two instead, and a card
+ * with nothing beside it takes its row. Whatever follows them (cards added in Customise, or moved) is drawn after them, in
+ * the reader's own order. Null when a moved card leaves no stacks to keep: all of Home is then in the reader's order.
  */
-export function stacksThenRest(shown: string[], known: string[]): { stacks: HomeStacks; rest: string[] } | null {
+export function stacksThenRest(shown: string[], known: string[]): WideHome | null {
   const outOfOrder = shown.findIndex((id, at) => !HOME_WIDGETS[id]?.on || (at > 0 && known.indexOf(id) < known.indexOf(shown[at - 1])));
   const end = outOfOrder === -1 ? shown.length : outOfOrder;
-  const stacks = homeStacks(shown.slice(0, end));
+  const lyras = shown.slice(0, end);
+  const rest = shown.slice(end);
+  const stacks = homeStacks(lyras);
   const opensOnBook = !stacks.lead.length && !stacks.top.length && stacks.left[0] === 'book';
-  return stacks.left.length && stacks.right.length && !opensOnBook ? { stacks, rest: shown.slice(end) } : null;
+  const canStack = stacks.left.length > 0 && stacks.right.length > 0 && !opensOnBook;
+  const hasAll = HOME_PAIRS.flat().every((id) => !known.includes(id) || lyras.includes(id));
+  if (canStack && hasAll) return { stacks, pairs: [], rest };
+  if (!canStack && rest.some((id) => HOME_WIDGETS[id]?.on)) return null;
+  const inStacks = lyras.filter((id) => stacks.left.includes(id) || stacks.right.includes(id));
+  return inStacks.length ? { stacks: { ...stacks, left: [], right: [] }, pairs: homePairs(inStacks), rest } : null;
 }
 
 export function widgetLabel(id: string): string {
@@ -192,8 +239,8 @@ export function resolveOrder(saved: string[] | null | undefined, known: string[]
  * The layout before the reader has chosen. With no second argument it is the same on the server
  * and on first paint; the Australia tape joins after mount for a reader in Australia.
  */
-export function defaultLayout(known: string[], australia = false): CommandLayoutState {
-  return { order: [...known], hidden: known.filter((id) => offByDefault(id, australia)) };
+export function defaultLayout(known: string[], australia = false, /** Cards that are on for this reader, such as the goal card once they have a goal. */ alsoOn: readonly string[] = []): CommandLayoutState {
+  return { order: [...known], hidden: known.filter((id) => offByDefault(id, australia) && !alsoOn.includes(id)) };
 }
 
 export interface SavedLayout {
@@ -283,8 +330,9 @@ function readSaved(): SavedLayout | null {
   return { order, hidden: expandLegacy(old.hidden), seen: order };
 }
 
-export function loadCommandLayout(known: string[], australia = false): CommandLayoutState {
-  const base = defaultLayout(known, australia);
+/** `alsoOn` changes the default only: a layout the reader saved is their choice and is read as it was saved. */
+export function loadCommandLayout(known: string[], australia = false, alsoOn: readonly string[] = []): CommandLayoutState {
+  const base = defaultLayout(known, australia, alsoOn);
   try {
     const read = readSaved();
     if (!read) return base;

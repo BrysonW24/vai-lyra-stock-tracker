@@ -11,7 +11,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { MARKET_DAY_ZONE } from '@/lib/calendar';
 import { localDayIso } from '@/lib/local-day';
-import { ASX_MARKET_CALENDAR_END, US_MARKET_CALENDAR_END, exchangeOf, isTradingDayOn, type Exchange } from '@/lib/market-calendar';
+import { ASX_MARKET_CALENDAR_END, US_MARKET_CALENDAR_END, exchangeOf, isTradingDayOn, tradingDaysBetween, type Exchange } from '@/lib/market-calendar';
+import { sessionDay } from '@/lib/saved-price-since';
 import { fetchAllRows } from '@/lib/supabase/paging';
 
 /** Trading days after the buy at which a result is read, as the table has them. */
@@ -19,14 +20,18 @@ export const RESULT_DAYS = [5, 20, 60] as const;
 export type ResultDays = (typeof RESULT_DAYS)[number];
 
 const COLUMNS =
-  'paper_trade_id, symbol, bought_at, currency, entry_price, stop_price, target_price, index_symbol, index_entry_price, index_exit_price, ' +
+  'paper_trade_id, symbol, bought_at, reason, currency, entry_price, stop_price, target_price, index_symbol, index_entry_price, index_exit_price, ' +
   'stop_reached_on, target_reached_on, levels_checked_to, return_5d, return_20d, return_60d, index_return_5d, index_return_20d, index_return_60d, ' +
-  'paper_trades(entry_price, price_day:signal_snapshot->>priceDay, exit_time, exit_price)';
+  'paper_trades(quantity, entry_price, price_day:signal_snapshot->>priceDay, reasons:signal_snapshot->reasons, exit_time, exit_price)';
 
 interface TradeRow {
   entry_price: number | null;
   /** The day the price paid is from. Missing on a trade saved before it was kept. */
   price_day?: string | null;
+  /** The reason tags Lyra's scan showed when it was bought, as kept with the trade. Missing on a trade saved before they were kept. */
+  reasons?: unknown;
+  /** How many shares the pretend money bought. Missing from a reply made before it was read. */
+  quantity?: number | null;
   exit_time: string | null;
   exit_price: number | null;
 }
@@ -36,6 +41,7 @@ export interface IdeaRow {
   paper_trade_id: string;
   symbol: string;
   bought_at: string;
+  reason: string | null;
   currency: string | null;
   entry_price: number | null;
   stop_price: number | null;
@@ -52,6 +58,8 @@ export interface IdeaRow {
   index_return_5d: number | null;
   index_return_20d: number | null;
   index_return_60d: number | null;
+  /** Where the idea was tried from. Only asked for by the one-trade read. */
+  came_from?: string | null;
   paper_trades: TradeRow | null;
 }
 
@@ -66,11 +74,13 @@ export interface ResultStep {
   /** The day it is read, on the stock's own exchange. Null past the end of the exchange's holiday list. */
   dueOn: string | null;
   /**
-   * 'in': read. 'due': the day has not come, or came too lately for the nightly job to have saved it.
+   * 'in': read. 'due': the day has not come, or came too lately for the nightly job to have saved it (`late`).
    * 'not_read': still no figure DAYS_TO_SAVE days after it, so the page must not call it due. Not final: the
    * job tries again every night, and a figure that turns up is shown.
    */
   state: 'in' | 'due' | 'not_read';
+  /** Due, and its day has already passed: the page must not name that day as still to come. */
+  late: boolean;
   move: Move | null;
 }
 
@@ -84,10 +94,24 @@ export interface Level {
 export interface PretendTrade {
   id: string;
   symbol: string;
+  /** Why they made it, in their own words. Null when they gave none. */
+  reason: string | null;
+  /**
+   * What Lyra's scan showed when it was bought, as its tags read, and the day that scan's price is from. An empty
+   * list: kept, and no tags were shown (the name was not a strong setup, its row was read on hourly bars, or none
+   * of the reasons held), so the page says only that. Null: none was kept, as on every trade made before they were.
+   */
+  lyraReasons: { tags: string[]; day: string } | null;
   currency: string | null;
   /** The exchange's own day. The result days are counted from the day the price is from, which can be earlier. */
   boughtOn: string;
+  /** The day its results are counted from: the day the price paid is from. */
+  countedFrom: string;
+  /** Trading days on its own exchange since that day, to today. Null past the end of the exchange's holiday list, where it would be a guess. */
+  daysIn: number | null;
   boughtPrice: number | null;
+  /** How many shares it bought, for what the pretend money became. Left out when it is not known. */
+  shares?: number | null;
   indexSymbol: string | null;
   steps: ResultStep[];
   /** The longest result there is. Null before the first one: show the price paid, never a made-up result. */
@@ -96,6 +120,12 @@ export interface PretendTrade {
   target: Level | null;
   /** Set once the shares were sold. A null move means a price is missing. */
   sold: { on: string; move: Move | null } | null;
+  /**
+   * Only for a trade that was sold with a stop or target neither of which was reached. 'neither_reached': every day up
+   * to the sale was read. 'not_known': some day was not, or a price was touched on the day of the sale and nobody
+   * can say if that was before it. Null otherwise.
+   */
+  atSale: 'neither_reached' | 'not_known' | null;
 }
 
 /** Counts of the ideas kept. Every idea is in exactly one of ahead, behind, level, noResult and noIndex. */
@@ -154,9 +184,32 @@ function countedFrom(priceDay: string | null | undefined, boughtOn: string): str
   return priceDay && /^\d{4}-\d{2}-\d{2}$/.test(priceDay) && !Number.isNaN(Date.parse(priceDay)) && priceDay <= boughtOn ? priceDay : boughtOn;
 }
 
+/** The last day the exchange traded up to and including `day`. */
+function lastTradingDay(day: string, exchange: Exchange): string {
+  let at = day;
+  while (!isTradingDayOn(at, exchange)) at = plusDays(at, -1);
+  return at;
+}
+
+function atSale(row: IdeaRow, exchange: Exchange): PretendTrade['atSale'] {
+  const session = sessionDay(row.paper_trades?.exit_time, row.symbol);
+  const levels = [level(row.stop_price, row.stop_reached_on, null), level(row.target_price, row.target_reached_on, null)].filter((each) => each !== null);
+  if (!session || levels.length === 0 || levels.some((each) => each.reachedOn)) return null;
+  return row.levels_checked_to && row.levels_checked_to >= lastTradingDay(session, exchange) ? 'neither_reached' : 'not_known';
+}
+
 function level(at: unknown, reachedOn: string | null, checkedTo: string | null): Level | null {
   const set = price(at);
   return set === null ? null : { price: set, reachedOn, checkedTo };
+}
+
+/** The tags as the sheet showed them. Null unless a list was kept; a part of it that is not a tag is left out. */
+function tagsKept(kept: unknown): string[] | null {
+  if (!Array.isArray(kept)) return null;
+  return kept.flatMap((each) => {
+    const short = each && typeof each === 'object' ? (each as { short?: unknown }).short : null;
+    return typeof short === 'string' && short.trim() ? [short.trim().slice(0, 60)] : [];
+  });
 }
 
 /** One idea as the page shows it. Pure. */
@@ -176,19 +229,26 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
   const steps = RESULT_DAYS.map((days): ResultStep => {
     const pct = number(results[days][0]);
     const dueOn = tradingDayAfter(from, days, exchange);
-    if (pct !== null) return { days, dueOn, state: 'in', move: { pct, indexPct: number(results[days][1]) } };
-    return { days, dueOn, state: dueOn !== null && today > plusDays(dueOn, DAYS_TO_SAVE) ? 'not_read' : 'due', move: null };
+    if (pct !== null) return { days, dueOn, state: 'in', late: false, move: { pct, indexPct: number(results[days][1]) } };
+    const notRead = dueOn !== null && today > plusDays(dueOn, DAYS_TO_SAVE);
+    return { days, dueOn, state: notRead ? 'not_read' : 'due', late: !notRead && dueOn !== null && today > dueOn, move: null };
   });
   const last = steps.filter((step) => step.move !== null).at(-1);
 
+  const tags = tagsKept(row.paper_trades?.reasons);
   const soldAt = row.paper_trades?.exit_time ?? null;
   const soldMove = moved(boughtPrice, price(row.paper_trades?.exit_price));
   return {
     id: row.paper_trade_id,
     symbol: row.symbol,
+    reason: row.reason?.trim() || null,
+    lyraReasons: tags ? { tags, day: from } : null,
     currency: row.currency,
     boughtOn,
+    countedFrom: from,
+    daysIn: today > CALENDAR_END[exchange] ? null : today > from ? tradingDaysBetween(from, today, exchange) : 0,
     boughtPrice,
+    ...(price(row.paper_trades?.quantity) !== null ? { shares: price(row.paper_trades?.quantity) } : {}),
     indexSymbol: row.index_symbol,
     steps,
     latest: last?.move ? { ...last.move, days: last.days } : null,
@@ -200,6 +260,7 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
           move: soldMove === null ? null : { pct: soldMove, indexPct: moved(price(row.index_entry_price), price(row.index_exit_price)) },
         }
       : null,
+    atSale: atSale(row, exchange),
   };
 }
 
@@ -247,6 +308,40 @@ export async function readPretendTrades(client: SupabaseClient, userId: string, 
     if (rows.length === 0) return { state: 'none' };
     const trades = rows.map((row) => pretendTrade(row, now));
     return { state: 'ready', trades, counts: countPretendTrades(trades) };
+  } catch {
+    return { state: 'failed' };
+  }
+}
+
+/** The list's columns (they already hold how many shares were bought), with where the idea came from. */
+const ONE_COLUMNS = `came_from, ${COLUMNS}`;
+
+export type PretendTradeRead =
+  /** `shares`, `cameFrom` and `fundPaid` (the index fund's price kept with the buy) are null when the row does not hold them. */
+  | { state: 'ready'; trade: PretendTrade; shares: number | null; cameFrom: string | null; fundPaid: number | null }
+  /** No such trade of theirs: another person's reads the same as one that never was. */
+  | { state: 'not_found' }
+  | { state: 'failed' };
+
+/**
+ * One idea of one signed-in person's, for its own page. `client` is that person's own client, so row-level
+ * security holds the read to their rows; the `user_id` filter says the same thing twice on purpose.
+ */
+export async function readPretendTrade(client: SupabaseClient, userId: string, id: string, now: Date): Promise<PretendTradeRead> {
+  try {
+    const { data, error } = await client.from('paper_trade_ideas').select(ONE_COLUMNS).eq('user_id', userId).eq('paper_trade_id', id).limit(1);
+    if (error) return NO_TABLE.has(error.code) ? { state: 'not_found' } : { state: 'failed' };
+    const row = (data as unknown as IdeaRow[] | null)?.[0];
+    if (!row) return { state: 'not_found' };
+    const shares = Number(row.paper_trades?.quantity);
+    const fundPaid = Number(row.index_entry_price);
+    return {
+      state: 'ready',
+      trade: pretendTrade(row, now),
+      shares: Number.isFinite(shares) && shares > 0 ? shares : null,
+      cameFrom: row.came_from ?? null,
+      fundPaid: row.index_entry_price !== null && Number.isFinite(fundPaid) && fundPaid > 0 ? fundPaid : null,
+    };
   } catch {
     return { state: 'failed' };
   }

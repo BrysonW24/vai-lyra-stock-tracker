@@ -10,9 +10,10 @@ import { Action, IconTile, Notice, kitLabelClass } from '@/components/ScreenKit'
 import { Sentences } from '@/components/Sentences';
 import { StepHeader } from '@/components/ScreenKitForms';
 import { OnboardingChannels } from '@/components/notifications/OnboardingChannels';
+import { GoalQuestion } from './GoalQuestion';
 import { SIZE_TICKS } from '@/lib/preferences/profile';
 import { DEFAULT_WATCHLIST_ALERT_PCTS, type OnboardingState as Setup, type OperatorProfile } from '@/lib/onboarding';
-import type { Beat } from '@/lib/onboarding-beat';
+import { firstRunQuestions, firstRunUnsure, type Beat } from '@/lib/onboarding-beat';
 import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
 import { thresholdsForRisk } from '@/lib/portfolio-actions';
 import { EXPERIENCED_QUESTIONS, articleFor } from './OperatorProfileForm';
@@ -196,9 +197,20 @@ const alertChoices = [
   { value: 'off', label: 'Not now', icon: BellOff },
 ];
 
-export function FirstAnswers({ state, update, held, busy, device, error, notice, back, finish, skipSetup }: {
+/**
+ * The goal question's own number. It is asked between what you own (7) and alerts (8), of a signed-in reader only,
+ * and takes a number past the others so theirs stay as saved checkpoints hold them.
+ */
+const GOAL = 10;
+
+export function FirstAnswers({ state, update, held, busy, device, visitor = false, error, notice, back, finish, skipSetup }: {
   state: Setup; update: (state: Setup) => void; held: Set<string> | null;
-  busy: boolean; device: boolean; error: ReactNode; notice?: ReactNode;
+  busy: boolean;
+  /** The answers stay on this device: Solo, or looking around the main site with no account. */
+  device: boolean;
+  /** Of those two, the one on the main site, where an account is a link away. */
+  visitor?: boolean;
+  error: ReactNode; notice?: ReactNode;
   back: () => void; finish: (state: Setup) => void; skipSetup: () => void;
 }) {
   const [problem, setProblem] = useState('');
@@ -209,14 +221,19 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
   const have = new Set(state.have ?? []);
   /** A question this run leaves out: one it already has the answer to, and holdings for someone who has never traded. */
   const leftOut = (at: number, newHere: boolean) =>
-    (at === 5 && have.has('markets')) || (at === 6 && have.has('watchlist')) || (at === 7 && (have.has('holdings') || newHere));
-  const total = 8 + Number(!device) - [5, 6, 7].filter((at) => leftOut(at, beginner)).length;
+    at < 8 && !firstRunQuestions({ have, newHere }).some((question) => question.at === at);
+  const asked = firstRunQuestions({ have, newHere: beginner, device });
+  const total = asked.length;
+  const goal = first === GOAL;
   const preview = first === 8 && device;
   const channels = first === 9 && !device;
+  // The screen after the last question is not a question, so it is not counted a second time.
+  const closing = preview || channels;
+  const unsure = firstRunUnsure(first, have);
   const question = EXPERIENCED_QUESTIONS[first];
-  const title = ['How experienced are you?', 'What is your style?', 'What matters most?', 'Your timeframe?',
+  const title = goal ? 'Your goal' : ['How experienced are you?', 'What is your style?', 'What matters most?', 'Your timeframe?',
     'How much risk?', 'Which company sizes?', 'What will you watch?', 'What do you own?',
-    device ? 'Solo cannot message you' : 'Do you want alerts?', 'How can we reach you?'][first];
+    visitor ? 'Alerts need an account' : device ? 'Solo cannot message you' : 'Do you want alerts?', 'How can we reach you?'][first];
   const picked = first === 0 && beginner ? 'new' : question && state.profile?.[question.key];
 
   useEffect(() => {
@@ -227,7 +244,13 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
 
   function move(next: Setup, to: number, back = false) {
     let at = to;
-    while (leftOut(at, next.profile?.tradedBefore === 'no')) at += back ? -1 : 1;
+    // Back from alerts is the goal, for a reader who was asked it.
+    if (back && first === 8 && !device) at = GOAL;
+    else {
+      while (leftOut(at, next.profile?.tradedBefore === 'no')) at += back ? -1 : 1;
+      // Before alerts comes the goal: optional, and only where there is an account to keep it.
+      if (!back && at === 8 && !goal && !device) at = GOAL;
+    }
     update({ ...next, firstQuestion: at });
   }
   function commit(next: Setup, beat: Beat, step: number, skip: boolean) {
@@ -285,9 +308,11 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
     if (names) move(next, 9);
     else finish(next);
   }
-  const previous = () => first === 0 ? back() : move(state, first - 1, true);
+  const previous = () => first === 0 ? back() : move(state, goal ? 7 : first - 1, true);
   // Its number among the questions asked: one left out is not counted.
-  const count = Math.min(total, first + 1 - [5, 6, 7].filter((at) => at < first && leftOut(at, beginner)).length);
+  // The goal is not one of the counted questions: its bar stands where alerts will.
+  const count = Math.min(total, 1 + asked.filter(({ at }) => at < (goal ? 8 : first)).length);
+  const says = goal ? 'Optional' : closing ? 'Last step' : unsure ? 'Question 1' : `Question ${count} of ${total}`;
   // The one muted line, only where onboarding.html draws it: the first question, holdings, alerts and
   // channels. An answered question shows the hint in its place.
   const hint = Boolean(picked && question);
@@ -306,14 +331,15 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
     {notice}
     <fieldset disabled={busy} className="min-w-0">
       <div className="mx-auto flex min-h-[100dvh] w-full max-w-[375px] flex-col px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
-        <StepHeader label="Question" step={count} of={total} onBack={previous}
-          onSkip={preview || channels ? undefined : () => question ? choose() : multi(true)} skipLabel="Skip" />
+        <StepHeader label="Question" step={count} of={total} says={says} onBack={previous}
+          onSkip={closing ? undefined : () => goal ? move(state, 8) : question ? choose() : multi(true)} skipLabel="Skip" />
         <section key={first} className="mt-[16px] space-y-[12px]">
           <h1 id="first-heading" ref={heading} tabIndex={-1} className="text-[clamp(1.25rem,6.1vw,1.5rem)] font-bold leading-[1.15] tracking-[-0.025em] outline-none">
-            <span className="sr-only">Question {count} of {total} · </span>{title}
+            {!closing && <span className="sr-only">{says} · </span>}{title}
           </h1>
           {error}
           {first === 4 && <p className="text-sub text-ink-2">This sets when Lyra flags a holding for review.</p>}
+          {goal && <GoalQuestion onNext={() => move(state, 8)} />}
           {question && <RadioAnswers choices={profileChoices(first)} picked={picked} answer={choose} />}
           {first === 5 && <>
             <p className="text-sub text-ink-2"><Sentences plain headline="Pick any." lines={['None picked means every size.']} /></p>
@@ -327,7 +353,7 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
             {problem && <p role="alert" className="text-sub text-negative-soft">{problem}</p>}
           </>}
           {preview && <>
-            <p className="text-sub text-ink-2">It runs on this device only.</p>
+            <p className="text-sub text-ink-2">{visitor ? 'Without one, Lyra cannot message you.' : 'It runs on this device only.'}</p>
             <p className={kitLabelClass}>A free account adds</p>
             <ul className={list}>
               {/* The founder's line, "A morning and evening read, and alerts on your names", is true once
@@ -350,7 +376,8 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
           {first >= 5 && first <= 7 && <Action block quiet={first === 6 && !state.watchlist.length} onClick={() => multi()}>{first === 7 && device ? 'Finish' : 'Continue'}</Action>}
           {preview ? <>
             <Action block onClick={() => finish(state)}>Finish</Action>
-            <Action quiet block className="mt-[12px]" href="https://lyra.vivacityai.com.au">Open Lyra with accounts</Action>
+            {/* The questions answered so far wait on this device and come along to the account. */}
+            <Action quiet block className="mt-[12px]" href={visitor ? '/auth/signup' : 'https://lyra.vivacityai.com.au'}>{visitor ? 'Create a free account' : 'Open Lyra with accounts'}</Action>
           </> : footParts && <p className="mt-[12px] text-xs text-ink-3 md:order-first md:mb-[12px] md:mt-0">
             <Sentences plain headline={footParts[0]} lines={footParts.slice(1)} />
           </p>}

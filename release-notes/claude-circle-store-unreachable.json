@@ -1,0 +1,6 @@
+{
+  "title": "One alert when the reads cannot go out",
+  "highlights": [
+    "If the scheduled reads cannot be sent because a shared store is not answering, the operator now gets one alert for that read saying so, in place of one for every retry."
+  ]
+}

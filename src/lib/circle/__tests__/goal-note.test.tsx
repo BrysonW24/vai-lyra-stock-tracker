@@ -39,14 +39,14 @@ const idea: Idea = {
   price: { ...close, value: 118.4, change: 1.8 },
   reasons: [
     { kind: 'insiders', people: 3, usd: 2_600_000, since: '2026-12-09', source: 'SEC Form 4', on: '2026-12-21', key: 'https://sec.test/hlsx-4' },
-    { kind: 'revenue', pct: 14, source: 'Finnhub', on: '2026-12-23', key: 'https://sec.test/hlsx-10q' },
+    { kind: 'revenue', pct: 14, quarterTo: '2026-10-31', source: 'SEC 10-Q', on: '2026-12-04', key: 'https://sec.test/hlsx-10q' },
     {
       kind: 'setup', score: 74, word: 'strong setup', source: 'Lyra', on: '2026-12-23',
       record: { rose: 123, of: 212, days: 20, worst: -21, mark: 'too_early', source: 'Track Record', on: '2026-12-23' },
     },
   ],
   risks: [
-    { kind: 'results', due: '2027-01-27', source: 'Finnhub', on: '2026-12-23' },
+    { kind: 'results', due: '2027-01-27', source: 'Company notice', on: '2026-12-23' },
     { kind: 'run', pct: 11, days: 30, ...close },
   ],
 };
@@ -69,11 +69,11 @@ A$2,300 ahead of your path to A$250,000 by June 2034. Up A$600 on the day.
 🔺 Harbourline Security (HLSX) US$118.40 (+1.8%)
 Same industry as Quillgate, which you hold
 • 3 insiders bought US$2.6M of shares, filed since 9 Dec (SEC Form 4, 21 Dec)
-• 12-month revenue up 14% on the year before (Finnhub, 23 Dec)
+• Sales for the quarter to 31 Oct up 14% on a year before (SEC 10-Q, 4 Dec)
 • 123 of 212 strong setups like this were up after costs 20 trading days later, not yet shown to beat simply holding (Track Record, 23 Dec)
 
 ⚖️ What could go wrong
-• Results due 27 Jan can move it sharply either way (Finnhub, 23 Dec)
+• Results due 27 Jan can move it sharply either way (Company notice, 23 Dec)
 • The worst of those 212 fell 21% (Track Record, 23 Dec)
 
 Prices: Yahoo Finance, Wed 23 Dec close
@@ -121,6 +121,8 @@ describe('the goal line', () => {
     expect(goalLine({ status: 'reached', dayChange: null })).toBe('You have reached your goal of A$250,000 by June 2034.');
     expect(goalLine({ status: 'date_passed' })).toBe('The date you set for your goal has passed.');
     expect(goalLine({ status: 'no_path', difference: null })).toBe('Your goal: A$250,000 by June 2034.');
+    expect(goalLine({ status: 'no_path', difference: null, progress: 42.7, dayChange: null }, { by: null })).toBe('42% of the way to A$250,000.');
+    expect(goalLine({ status: 'no_path', difference: null, progress: 0.4 }, { by: null })).toBe('Less than 1% of the way to A$250,000. Up A$600 on the day.');
     expect(goalLine({ dayChange: null }, { kind: 'yearly_rate', target: 8, by: null, currency: 'USD' })).toBe('US$2,300 ahead of your path of 8% a year.');
   });
 
@@ -137,7 +139,7 @@ describe('the goal line', () => {
 describe('how long it is', () => {
   const reasons: Idea['reasons'] = [
     { kind: 'setup', score: 74, word: 'strong setup', ...close },
-    { kind: 'revenue', pct: 14, source: 'Finnhub', on: '2026-12-23' },
+    { kind: 'revenue', pct: 14, quarterTo: '2026-10-31', source: 'SEC 10-Q', on: '2026-12-04' },
     { kind: 'insiders', people: 1, usd: 90_000, since: '2026-12-01', source: 'SEC Form 4', on: '2026-12-02' },
     idea.reasons[0]!,
   ];
@@ -145,15 +147,15 @@ describe('how long it is', () => {
 
   it('gives at most three reasons, the strongest first, and always the test when there is one', () => {
     const three = bullets(text(withIdea({ reasons })), 1);
-    expect(three.map((l) => l.slice(0, 16))).toEqual(['• 3 insiders bou', '• 1 insider boug', '• 12-month reven']);
+    expect(three.map((l) => l.slice(0, 16))).toEqual(['• 3 insiders bou', '• 1 insider boug', '• Sales for the ']);
     const tested = bullets(text(withIdea({ reasons: [...reasons, idea.reasons[2]!] })), 1);
     expect(tested).toHaveLength(3);
     expect(tested[2]).toContain('123 of 212 strong setups like this');
   });
 
   it('gives at most two risks, and a price run only when nothing stronger fills them', () => {
-    const risks: Idea['risks'] = [...idea.risks, { kind: 'revenue', pct: -4, source: 'Finnhub', on: '2026-12-23' }];
-    expect(bullets(text(withIdea({ risks })), 2)).toEqual(['• 12-month revenue down 4% on the year before (Finnhub, 23 Dec)', '• Results due 27 Jan can move it sharply either way (Finnhub, 23 Dec)']);
+    const risks: Idea['risks'] = [...idea.risks, { kind: 'revenue', pct: -4, quarterTo: '2026-10-31', source: 'SEC 10-Q', on: '2026-12-04' }];
+    expect(bullets(text(withIdea({ risks })), 2)).toEqual(['• Sales for the quarter to 31 Oct down 4% on a year before (SEC 10-Q, 4 Dec)', '• Results due 27 Jan can move it sharply either way (Company notice, 23 Dec)']);
     expect(bullets(text(withIdea({ risks, reasons: [reasons[0]!] })), 2)).toHaveLength(2);
     expect(bullets(text(withIdea({ risks: [idea.risks[1]!], reasons: [reasons[0]!] })), 2)).toEqual(['• Already up 11% in 30 days']);
   });
@@ -326,13 +328,26 @@ describe('every figure has a source and a day', () => {
     expect(text(withIdea({ price: { ...idea.price!, change: -0.02 } }))).toContain('➖ Harbourline Security (HLSX) US$118.40 (0.0%)');
   });
 
+  it('never leaves a fall in sales unsaid: when they cannot be told, it says so', () => {
+    const line = '• Lyra could not check its latest sales';
+    const sales = { kind: 'revenue' as const, quarterTo: '2026-06-30', source: 'SEC 10-Q', on: '2026-08-04' };
+    const others = idea.reasons.filter((r) => r.kind !== 'revenue');
+    expect(text()).not.toContain(line);
+    expect(text(withIdea({ salesUnknown: true })).split('\n\n')[2]!.split('\n').at(-1)).toBe(line);
+    // Filed too long ago to tell, whichever way they went.
+    expect(text(withIdea({ reasons: others, risks: [...idea.risks, { ...sales, pct: -4 }] }))).toContain(line);
+    expect(text(withIdea({ reasons: [...others, { ...sales, pct: 14 }] }))).toContain(line);
+    // It is not a risk by itself, so it never makes a company ready to show.
+    expect(text(withIdea({ reasons: [insiders!], risks: [], salesUnknown: true }))).toContain('Nothing new worth a look today.');
+  });
+
   it('leaves out a figure that makes no sense', () => {
     const said = text(withIdea({
-      reasons: [{ ...insiders!, people: 0 } as typeof insiders & object, { kind: 'revenue', pct: -4, ...close }, { ...setup!, score: 140 } as typeof setup & object, idea.reasons[1]!, setup!],
-      risks: [{ kind: 'results', due: '2026-12-20', ...close }, { kind: 'results', due: '2028-01-27', ...close }, { kind: 'revenue', pct: -4, source: 'Finnhub', on: '2026-12-23' }],
+      reasons: [{ ...insiders!, people: 0 } as typeof insiders & object, { kind: 'revenue', pct: -4, quarterTo: '2026-10-31', ...close }, { ...setup!, score: 140 } as typeof setup & object, idea.reasons[1]!, setup!],
+      risks: [{ kind: 'results', due: '2026-12-20', ...close }, { kind: 'results', due: '2028-01-27', ...close }, { kind: 'revenue', pct: -4, quarterTo: '2026-10-31', source: 'SEC 10-Q', on: '2026-12-04' }],
     }));
     expect(said).not.toMatch(/insider|score|Results due|before \(Yahoo/);
-    expect(said).toContain('12-month revenue down 4% on the year before (Finnhub, 23 Dec)');
+    expect(said).toContain('Sales for the quarter to 31 Oct down 4% on a year before (SEC 10-Q, 4 Dec)');
   });
 
   it('gives the count of a test however small, and always its limit', () => {

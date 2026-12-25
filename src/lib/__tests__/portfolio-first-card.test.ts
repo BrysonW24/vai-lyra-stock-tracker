@@ -1,6 +1,6 @@
 /** Portfolio's first card: what it says and draws for "You" and "By holding", over a period and since bought. */
 import { describe, expect, it } from 'vitest';
-import { canDrawYou, firstSpan, firstView, footDays, holdingsCard, youCard, type CardMarket } from '@/lib/portfolio-first-card';
+import { SAMPLE_LABELS, canDrawYou, firstSpan, firstView, footDays, holdingsCard, youCard, type CardMarket } from '@/lib/portfolio-first-card';
 import type { IndexSeries } from '@/lib/portfolio-frame';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -27,7 +27,9 @@ describe('the view the card opens on', () => {
     expect(firstView([held({}), held({ symbol: 'AMD', purchaseDate: undefined })])).toBe('you');
     // One line needs a purchase day, and one currency.
     expect(firstView([held({ purchaseDate: undefined })])).toBe('holdings');
-    expect(firstView([held({}), held({ symbol: 'CBA.AX', currency: 'AUD' })])).toBe('holdings');
+    // US and Australian shares have one line too, restated in Australian dollars; Australian shares alone do not.
+    expect(firstView([held({}), held({ symbol: 'CBA.AX', currency: 'AUD' })])).toBe('you');
+    expect(firstView([held({ symbol: 'CBA.AX', currency: 'AUD' })])).toBe('holdings');
   });
 });
 
@@ -198,7 +200,7 @@ describe('your holdings against the S&P 500 over a period', () => {
   });
 
   it('takes the name of the holdings it is given', () => {
-    const labels = { since: 'A sample against the S&P 500', period: 'Sample holdings against the S&P 500', part: 'Part of the sample against the S&P 500', one: 'Together' };
+    const labels = { since: 'A sample against the S&P 500', period: 'Sample holdings against the S&P 500', part: 'Part of the sample against the S&P 500', one: 'Together', bought: 'Since each was bought', held: 'the sample holdings', buyDay: 'the day it was bought' };
     expect(youCard([held(before)], market(index), { NVDA: nvda }, null, '1W', labels).head.label).toBe('Sample holdings against the S&P 500');
     expect(youCard([held(before)], market(null), { NVDA: nvda }, null, '1W', labels).head.label).toBe('Sample holdings');
     expect(youCard([held(before)], market(on([98, 100, 110, 120])), { NVDA: on([95, 100, 130, 150]) }, null, 'Bought', labels).head.label).toBe('A sample against the S&P 500');
@@ -245,6 +247,13 @@ describe('a line for each holding', () => {
     expect(card.facts).toEqual([]);
   });
 
+  it('never says "you" of Look around\'s sample, over any span or when nothing was read', () => {
+    const book = [held({}), held({ symbol: 'CBA.AX', currency: 'AUD', marketValue: 5000 })];
+    const cards = (['Bought', '1M'] as const).flatMap((span) => [holdingsCard(book, market(index), { NVDA: nvda, 'CBA.AX': cba }, span, SAMPLE_LABELS), holdingsCard(book, market(index), null, span, SAMPLE_LABELS)]);
+    expect(cards[0]!.notes).toEqual(['Since each was bought, to Fri 4 Dec.', 'Each line starts on the day it was bought.']);
+    expect(JSON.stringify([cards, SAMPLE_LABELS])).not.toMatch(/\byour?\b/i);
+  });
+
   it('says where the index is measured from when the holdings were bought on different days', () => {
     const book = [held({}), held({ symbol: 'AMD', purchaseDate: '2026-06-01', averagePrice: 130 })];
     const card = holdingsCard(book, market(index), { NVDA: nvda, AMD: nvda }, 'Bought');
@@ -257,6 +266,11 @@ describe('a line for each holding', () => {
     expect(card.keys.map((key) => key.name)).toEqual(['NVDA']);
     expect(card.facts).toEqual(['No line for TSLA (no price); AMD (no purchase date).']);
     expect(card.open).toEqual(['AMD']);
+  });
+
+  it('gives an unclear share count the reason the rest of the page gives', () => {
+    const book = [held({}), held({ symbol: 'AMD', marketValue: Number.NaN, purchaseDate: undefined, splitUnclear: true })];
+    expect(holdingsCard(book, market(index), { NVDA: nvda, AMD: nvda }, 'Bought').facts).toEqual(['No line for AMD (share count unclear after a split).']);
   });
 
   it('counts the names past the first three when many have no line for one reason', () => {

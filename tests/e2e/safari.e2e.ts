@@ -6,11 +6,12 @@
  * date and a time with " at ", as Safari on a Mac does. A page that prints a whole date and time in one go then
  * differs from the server's HTML whichever data this build has.
  */
+import { rowsAndSheetsFit } from './rows-and-sheets-fit';
 import { asReturningVisitor, expect, expectNoCrash, test } from './support';
 
 const NOTE = 'You are looking around.';
 
-for (const route of ['/updates', '/tickers/NVDA', '/tickers/NVDA/more', '/ipos/MRDC9', '/radar']) {
+for (const route of ['/updates', '/tickers/NVDA', '/tickers/NVDA/more', '/tickers/NVDA/events', '/ipos/MRDC9', '/radar']) {
   test(`draws the server's page without a mismatch: ${route}`, async ({ page, problems }) => {
     await page.addInitScript(() => {
       const joined = (text: string) => text.replace(/, (?=\d{1,2}:\d{2})/, ' at ');
@@ -47,3 +48,5 @@ test('the looking-around note is in the first HTML for a visitor, and gone from 
   await expect(page.getByText(NOTE)).toHaveCount(0);
   expect(await (await page.request.get('/radar')).text()).not.toContain(NOTE);
 });
+
+rowsAndSheetsFit();

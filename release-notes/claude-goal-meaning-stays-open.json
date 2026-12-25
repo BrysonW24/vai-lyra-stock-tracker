@@ -1,0 +1,7 @@
+{
+  "title": "What amber means stays open",
+  "highlights": [
+    "On Home, what amber or red means stays open when the page changes layout, as when you turn a tablet or widen the window."
+  ],
+  "bump": "patch"
+}

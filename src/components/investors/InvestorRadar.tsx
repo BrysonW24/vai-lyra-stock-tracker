@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Chips, OpeningRow, Segmented, Sheet } from '@/components/ScreenKitForms';
 import { Action, IconTile, ListCard, Notice, PlainRow, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 import { SampleNote } from '@/components/SampleNote';
+import { MostHeld } from '@/components/investors/MostHeld';
 import { companyLine } from '@/lib/group-names';
 import { FILING_CAVEAT, type Investor, type InvestorAction, type InvestorMove } from '@/lib/world-radar';
 
@@ -241,6 +242,8 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filing
 
   return (
     <div className="space-y-3">
+      {/* The finding leads; the notices that qualify it and the two views follow. Nothing is drawn with no shared name. */}
+      <MostHeld shared={convergence} managers={withPositions} holdingsRead={HOLDINGS_READ} quarter={quarter ? dayWritten(quarter) : null} />
       {handTyped && (
         <SampleNote label="Written summaries, not a live feed">
           {investors.some((inv) => inv.source === 'sec')
@@ -299,7 +302,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filing
         ) : sameQuarter.length < 2 ? (
           <Notice headline="Not enough filings to compare" lines={[`Only ${sameQuarter.length} filing for the quarter to ${dayWritten(quarter as string)} has been read.`]} />
         ) : convergence.length > 0 ? (
-          <ListCard label="Held by several managers" foot={[`Counts each manager's ${HOLDINGS_READ} largest holdings only.`]}>
+          <ListCard label="Held by several managers" foot={[`Counts each manager's ${HOLDINGS_READ} largest holdings only${quarter ? `, for the quarter to ${dayWritten(quarter)}` : ''}.`]}>
             {convergence.map(({ symbol, count, name, did }) => (
               <TickerRow key={symbol} symbol={symbol} company={companyLine(name, groups[symbol])} value={`${count} of ${withPositions}`} sub={did} />
             ))}

@@ -90,7 +90,8 @@ describe('Names you watch, on an account', () => {
   it('shows the account names, three at most, with no sample label', () => {
     const symbols = ['NVDA', 'AAA', 'BBB', 'CCC', 'DDD', 'EEE'];
     const { container } = render(<SimpleWatching data={{ ...solo, mode: 'supabase', generatedFrom: 'supabase', watchlist: symbols.map(watched) }} />);
-    expect(container.querySelectorAll('li')).toHaveLength(3);
+    expect(container.querySelectorAll('li:has(a)')).toHaveLength(3);
+    expect([...container.querySelectorAll('li')].at(-1)?.textContent).toContain('What changed on my watchlist?');
     expect(screen.getByText('+3 more on your watchlist')).toBeTruthy();
     expect(container.textContent).not.toMatch(/Example/);
   });
@@ -106,7 +107,7 @@ describe('Names you watch, on an account', () => {
     const { container } = render(
       <SimpleWatching data={{ ...solo, mode: 'supabase', generatedFrom: 'supabase', watchlist: symbols.map(watched), signals }} />,
     );
-    const order = [...container.querySelectorAll('li')].map((li) => li.querySelector('a')?.getAttribute('href')?.replace('/tickers/', ''));
+    const order = [...container.querySelectorAll('li:has(a)')].map((li) => li.querySelector('a')?.getAttribute('href')?.replace('/tickers/', ''));
     // AAA has no score and EEE's is a sample, so both go after the three real scores.
     expect(order).toEqual(['CCC', 'DDD', 'BBB']);
     expect(screen.getByText('+2 more on your watchlist')).toBeTruthy();
@@ -131,7 +132,7 @@ describe('Simple home', () => {
     store([{ symbol: 'NVDA' }]);
     render(<HomeFrame {...props} />);
     const titles = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
-    expect(titles.slice(0, 2)).toEqual(['Your book', 'Names you watch']);
+    expect(titles.slice(0, 2)).toEqual(['Your portfolio', 'Names you watch']);
     const section = screen.getByRole('heading', { name: 'Names you watch' }).closest('section') as HTMLElement;
     expect(within(section).getByRole('link', { name: /Open watchlist/ }).getAttribute('href')).toBe('/watchlist');
     expect(within(section).getByText('NVDA')).toBeTruthy();
@@ -148,7 +149,8 @@ describe('the release list (A10)', () => {
 
   it('opens on the last five releases, with the rest behind one button', () => {
     const { container } = render(<ProductUpdatesTimeline />);
-    expect(versions(container)).toBe(5);
+    // The newest has a card of its own (learn-whats-new-v3.html); the four before it are rows.
+    expect(versions(container)).toBe(4);
     expect(container.textContent).toContain(`${READER[0]!.version} ·`);
     expect(container.textContent).not.toContain(`${READER[5]!.version} ·`);
 
@@ -156,7 +158,7 @@ describe('the release list (A10)', () => {
     expect(button.textContent).toBe(`Show older ${READER.length - 5} more`);
     expect(button.className).toContain('min-h-[52px]');
     fireEvent.click(button);
-    expect(versions(container)).toBe(30);
+    expect(versions(container)).toBe(29);
     expect(container.textContent).toContain(`${READER[5]!.version} ·`);
   });
 

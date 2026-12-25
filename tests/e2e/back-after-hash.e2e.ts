@@ -140,7 +140,9 @@ test('the Telegram guide comes back on the part it was left on', async ({ page }
   expect(await sameLoad(page)).toBe(true);
 });
 
-test('a copied # link opens at its section, and Back returns to it', async ({ page }) => {
+// Ten times over: it opened at the top about one run in five on GitHub, when the page finished loading before React
+// showed its text. The browser had stopped looking for the section by then, so the page now brings the reader there.
+for (let run = 1; run <= 10; run += 1) test(`a copied # link opens at its section, and Back returns to it (${run} of 10)`, async ({ page }) => {
   await open(page, '/privacy#your-rights');
   await expect(page.getByRole('heading', { level: 2, name: 'Your rights' })).toBeInViewport();
   await other(page, 'Terms of Service').click();

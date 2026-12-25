@@ -14,7 +14,8 @@ afterEach(cleanup);
 describe('learning path colours', () => {
   it('paint nothing with a fixed hex colour, closed or open', () => {
     const { container } = render(<LearningPath />);
-    fireEvent.click(screen.getAllByRole('button').find((b) => b.getAttribute('aria-expanded') === 'false')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Intermediate' }));
+    fireEvent.click(screen.getByRole('button', { name: /Moving averages/ }));
     const fixed = [...container.querySelectorAll('[class]')].filter((el) => /\[#[0-9a-fA-F]{3,8}\]/.test(el.getAttribute('class') ?? ''));
     expect(fixed).toHaveLength(0);
     expect(screen.getByText('How Lyra uses it')).toBeTruthy();

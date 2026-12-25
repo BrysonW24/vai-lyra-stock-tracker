@@ -210,6 +210,15 @@ describe('what the lines leave out', () => {
     ]);
   });
 
+  it('gives the split, not a missing price, as the reason for a share count that is unclear', () => {
+    const book = [held({}), held({ symbol: 'AMD', marketValue: Number.NaN, purchaseDate: undefined, splitUnclear: true })];
+    const out = { symbol: 'AMD', reason: 'unclear' };
+    expect(holdingLines(book, { NVDA: nvda, AMD: nvda }, 1.5, '1M')!.leftOut).toEqual([out]);
+    expect(timeWeightedLine(book, { NVDA: nvda, AMD: nvda }, null, 1.5, '1M')!.leftOut).toEqual([{ ...out, partly: false }]);
+    // Alone, there is no line to draw and nothing to say here, as with a price not read.
+    expect(timeWeightedLine(book.slice(1), { AMD: nvda }, null, 1.5, '1M')).toBeNull();
+  });
+
   it('leaves out a US share when there is no rate, and keeps the Australian one', () => {
     const bhp = series([['2026-11-23', 40], ['2026-12-23', 42]]);
     const lines = holdingLines([held({}), held({ symbol: 'BHP.AX', currency: 'AUD', marketValue: 420 })], { NVDA: nvda, 'BHP.AX': bhp }, null, '1M')!;

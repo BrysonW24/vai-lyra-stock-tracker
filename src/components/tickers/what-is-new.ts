@@ -30,9 +30,11 @@ export interface NewItem {
   id: string;
   kind: 'insider' | 'contract' | 'results';
   title: string;
+  /** Fewer words for its dot on the price line ("US Army contract"). Absent when the title is short enough. */
+  short?: string;
   /** A contract's own words for what was bought, as its record wrote them. Absent when it says nothing. */
   purpose?: string;
-  /** "Insider · 10 Dec", "Contract · 11 Sep", "Contract · work from 11 Sep", "Results · filed 12 Nov". */
+  /** "Insider · 10 Dec", "Contract · US Army · 11 Sep", "Contract · US Army · work from 11 Sep", "Results to 30 Sep · filed 12 Nov". */
   meta: string;
   /** "US$1.0m". Absent when the source gave no amount. */
   value?: string;
@@ -90,25 +92,22 @@ function insiderRow(reason: InsiderBuy): NewItem {
 }
 
 /**
- * "US Army, warehouse robots": who bought, then what, in the record's own words. The words start small after the
- * comma, as drawn, unless they start with a code ("MH-60T parts") or with two capitals, which reads as a name.
+ * What was bought leads, in the record's own words, and the buyer goes on the small line under it. A record with no
+ * words of its own leads with the buyer instead.
  */
-function contractTitle(agency: string, purpose: string | undefined): string {
-  if (!purpose) return agency;
-  const plainStart = /^[A-Z][a-z]+(?![\w-])(?! [A-Z])/.test(purpose);
-  return `${agency}, ${plainStart ? purpose.charAt(0).toLowerCase() + purpose.slice(1) : purpose}`;
-}
-
 function contractRow(reason: AwardReason): NewItem {
   const value = usdShort(reason.amountUsd);
   const purpose = reason.purpose?.trim();
   const started = reason.dateIs === 'started';
+  // Beside a buyer the small line can wrap, and the day stays in one piece.
+  const day = dayWords(reason.date);
   return {
     id: `contract:${reason.date}:${reason.sourceUrl}`,
     kind: 'contract',
-    title: contractTitle(reason.agency, purpose),
+    title: purpose || reason.agency,
+    short: `${reason.agency} contract`,
     ...(purpose ? { purpose } : {}),
-    meta: `Contract · ${started ? 'work from ' : ''}${dayWords(reason.date)}`,
+    meta: `Contract · ${purpose ? `${reason.agency} · ` : ''}${started ? 'work from ' : ''}${purpose ? day.replace(' ', '\u00a0') : day}`,
     ...(value ? { value, valueNote: 'so far' } : {}),
     href: reason.sourceUrl,
     day: reason.date,
@@ -149,6 +148,7 @@ export function sourcedWatchReasons(reasons: readonly NewReason[] | null | undef
       short: `${award.agency} contract${amount ? `, ${amount} so far` : ''}`,
       // No "A" before the agency: some need "An".
       long: `${award.agency} contract, ${award.dateIs === 'started' ? 'work from' : 'signed'} ${dayWords(award.date)}${amount ? `, ${amount} committed so far` : ''}`,
+      from: `Award record · ${award.dateIs === 'started' ? 'work from ' : ''}${dayWords(award.date)}`,
     });
   }
   if (buy) {
@@ -157,6 +157,7 @@ export function sourcedWatchReasons(reasons: readonly NewReason[] | null | undef
     out.push({
       short: amount ? `${BUYER[buy.role]} bought ${amount}` : `${BUYER[buy.role]} bought shares`,
       long: amount ? `${BUYER[buy.role]} bought ${amount} of shares ${when}` : `${BUYER[buy.role]} bought shares ${when}`,
+      from: `SEC filing · ${buy.dateIs === 'traded' ? 'bought' : 'filed'} ${dayWords(buy.date)}`,
     });
   }
   return out;

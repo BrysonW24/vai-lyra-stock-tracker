@@ -40,7 +40,7 @@ describe('PlainRow for Learn', () => {
     );
     const bar = container.querySelector('[aria-hidden].h-\\[8px\\]');
     expect(bar?.className).toContain('rounded-full');
-    expect(bar?.className).toContain('bg-well');
+    expect(bar?.className).toContain('bg-track');
     expect((bar?.firstElementChild as HTMLElement).style.width).toBe('40%');
     expect(screen.getByText('2 of 5 lessons').nextElementSibling).toBe(bar);
     expect(screen.getByRole('link').textContent).toBe('Managing emotions2 of 5 lessons');

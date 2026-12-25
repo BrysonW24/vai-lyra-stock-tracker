@@ -5,7 +5,7 @@
  * rate moves a line; a rate is used only to order holdings by size and to weigh them against each other.
  */
 import type { IndexSeries } from '@/lib/portfolio-frame';
-import { currencyOf, hasCost, isPriced } from '@/lib/portfolio-totals';
+import { currencyOf, hasCost, isPriced, noWorth } from '@/lib/portfolio-totals';
 import type { ClosesRange } from '@/lib/market/daily-closes';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -20,6 +20,8 @@ export type LineSpan = (typeof LINE_SPANS)[number];
 /** The periods your one line can cover. Home draws 30 days; Portfolio's switch draws a week, a month and a year. */
 export const PERIOD_SPANS = ['1W', '30D', '1M', '1Y'] as const;
 export type PeriodSpan = (typeof PERIOD_SPANS)[number];
+/** What the one line can be worked out over: a period, or the whole time you have held something. No switch offers the second. */
+export type HeldSpan = PeriodSpan | 'Held';
 
 /**
  * How far back the closes must reach for a period. The year asks for the long read: the source's own year starts
@@ -56,7 +58,7 @@ export interface HoldingLine extends ChangeLine {
  * Why a holding is not in a line. `new` is bought on or after the last day read, so there is no move to show yet.
  * `early` is bought well before the first daily price read. `checking` and `split` are a share count in doubt.
  */
-export type NotInLine = 'price' | 'rate' | 'closes' | 'date' | 'checking' | 'split' | 'cost' | 'early' | 'new';
+export type NotInLine = 'unclear' | 'price' | 'rate' | 'closes' | 'date' | 'checking' | 'split' | 'cost' | 'early' | 'new';
 export interface LeftOutOfLine {
   symbol: string;
   reason: NotInLine;
@@ -73,13 +75,16 @@ export interface HoldingLines {
 }
 
 /** The day that long before another. A day the earlier month does not have becomes that month's last day. */
-function startOf(span: PeriodSpan, end: string): string {
+export function dayBefore(end: string, back: { days: number } | { months: number }): string {
   const [year, month, date] = end.split('-').map(Number) as [number, number, number];
-  if (span === '1W' || span === '30D') return new Date(Date.UTC(year, month - 1, date - (span === '1W' ? 7 : 30))).toISOString().slice(0, 10);
-  const back = new Date(Date.UTC(year, month - 1 - (span === '1M' ? 1 : 12), date));
-  if (back.getUTCDate() !== date) back.setUTCDate(0);
-  return back.toISOString().slice(0, 10);
+  if ('days' in back) return new Date(Date.UTC(year, month - 1, date - back.days)).toISOString().slice(0, 10);
+  const day = new Date(Date.UTC(year, month - 1 - back.months, date));
+  if (day.getUTCDate() !== date) day.setUTCDate(0);
+  return day.toISOString().slice(0, 10);
 }
+
+const BACK: Record<PeriodSpan, Parameters<typeof dayBefore>[1]> = { '1W': { days: 7 }, '30D': { days: 30 }, '1M': { months: 1 }, '1Y': { months: 12 } };
+const startOf = (span: PeriodSpan, end: string) => dayBefore(end, BACK[span]);
 
 /**
  * The days a period draws. A period can start on a day nothing traded, a weekend or a holiday: it is then measured
@@ -150,7 +155,7 @@ interface Sized {
 
 const rateOf = (currency: string, audPerUsd: number | null): number | null => (currency === 'AUD' ? 1 : currency === 'USD' ? audPerUsd : null);
 /** What one unit of `from` is worth in `to`: 1 for the same currency, null with no rate for either. */
-function rateInto(from: string, to: string, audPerUsd: number | null): number | null {
+export function rateInto(from: string, to: string, audPerUsd: number | null): number | null {
   if (from === to) return 1;
   const [a, b] = [rateOf(from, audPerUsd), rateOf(to, audPerUsd)];
   return a !== null && b !== null && b > 0 ? a / b : null;
@@ -168,7 +173,7 @@ function sized(holdings: PortfolioHolding[], audPerUsd: number | null): { rows: 
   for (const holding of holdings) {
     const rate = oneCurrency ? 1 : rateOf(currencyOf(holding), audPerUsd);
     if (!isPriced(holding) || rate === null || !(holding.quantity > 0)) {
-      if (!why.has(holding.symbol)) why.set(holding.symbol, isPriced(holding) && rate === null ? 'rate' : 'price');
+      if (!why.has(holding.symbol)) why.set(holding.symbol, isPriced(holding) && rate === null ? 'rate' : noWorth(holding));
       continue;
     }
     const day = holding.purchaseDate ? holding.purchaseDate.slice(0, 10) : null;
@@ -321,8 +326,8 @@ export function latestMove(series: Closes | null | undefined): { changePct: numb
   return was > 0 ? { changePct: (now / was - 1) * 100, session: series.dates[count - 1]!, finished: series.lastDayFinished !== false } : null;
 }
 
-export interface TimeWeightedLine {
-  span: PeriodSpan;
+export interface TimeWeightedLine<Span extends HeldSpan = PeriodSpan> {
+  span: Span;
   /** YYYY-MM-DD, oldest first: the last close on or before the period's start, then every day in it one of the holdings has a close on. */
   days: string[];
   /** Your holdings, one for each day: the change since `from`, in percent. Null before `from`. */
@@ -351,6 +356,7 @@ export interface TimeWeightedLine {
  * "since bought" is a different one (the same money in the index, `compareWithIndex`).
  *
  * A period that starts on a day nothing traded is measured from the last close on or before it (`periodDays`).
+ * 'Held' starts on the earliest purchase day, or on the first close read when that is later.
  * Both lines end on the last day both have. An index a day behind would otherwise stand still while the shares moved,
  * and its missing day would read as your lead. One days behind is taken as not read.
  *
@@ -359,19 +365,19 @@ export interface TimeWeightedLine {
  * own move is not in it. Null when no holding has both a price and two closes read. With both and nothing to draw,
  * `changePct` is null and `leftOut` says why.
  */
-export function timeWeightedLine(
+export function timeWeightedLine<Span extends HeldSpan>(
   holdings: PortfolioHolding[],
   closes: ClosesBySymbol,
   indexRead: IndexSeries | null | undefined,
   audPerUsd: number | null,
-  span: PeriodSpan,
-): TimeWeightedLine | null {
+  span: Span,
+): TimeWeightedLine<Span> | null {
   const out: LeftOutOfLine[] = [];
   const leave = (holding: PortfolioHolding, reason: NotInLine) => {
     if (!out.some((row) => row.symbol === holding.symbol)) out.push({ symbol: holding.symbol, reason });
   };
   const known = holdings.filter((holding) => {
-    const why: NotInLine | null = !isPriced(holding) || !(holding.quantity > 0) ? 'price'
+    const why: NotInLine | null = !isPriced(holding) || !(holding.quantity > 0) ? noWorth(holding)
       : !holding.purchaseDate ? 'date'
       : holding.splitCheck ? (holding.splitCheck === 'pending' ? 'checking' : 'split')
       : null;
@@ -388,21 +394,26 @@ export function timeWeightedLine(
     else if (!series || series.closes.length < 2) leave(holding, 'closes');
     else read.push({ holding, rate, series });
   }
-  const nothing: TimeWeightedLine = { span, days: [], points: [], changePct: null, from: null, index: null, leftOut: out.map((row) => ({ ...row, partly: false })), lastDayOpen: false };
-  if (read.length === 0) return out.every((row) => row.reason === 'closes' || row.reason === 'price') ? null : nothing;
+  const nothing: TimeWeightedLine<Span> = { span, days: [], points: [], changePct: null, from: null, index: null, leftOut: out.map((row) => ({ ...row, partly: false })), lastDayOpen: false };
+  if (read.length === 0) return out.every((row) => row.reason === 'closes' || row.reason === 'price' || row.reason === 'unclear') ? null : nothing;
 
   const newest = read.map(({ series }) => lastDay(series)).reduce((latest, day) => (day > latest ? day : latest));
   const index = indexRead && indexRead.closes.length > 1 && daysApart(lastDay(indexRead), newest) <= INDEX_BEHIND_DAYS ? indexRead : null;
   const end = index && lastDay(index) < newest ? lastDay(index) : newest;
-  const start = startOf(span, end);
-  read = read.filter(({ holding, series }) => tradedIn(series, start, end) || leave(holding, 'closes'));
+  const bought = (holding: PortfolioHolding) => holding.purchaseDate!.slice(0, 10);
+  const start = span === 'Held' ? read.map(({ holding }) => bought(holding)).reduce((first, day) => (day < first ? day : first)) : startOf(span as PeriodSpan, end);
+  // Held since a day or two ago has not traded since and is new. Prices that stopped well before the purchase, or well
+  // before the line's last day, were not read: the share would draw as a flat line at its old price.
+  const priced = ({ holding, series }: (typeof read)[number]) =>
+    span === 'Held' ? daysApart(lastDay(series), bought(holding)) <= NEAR_DAYS && daysApart(lastDay(series), end) <= NEAR_DAYS : tradedIn(series, start, end);
+  read = read.filter((row) => priced(row) || leave(row.holding, 'closes'));
   const days = periodDays(read.map(({ series }) => series), start, end);
   const last = days.length - 1;
 
   // One a purchase: what it was worth at each close, and the day it was bought.
   const lots = read.map(({ holding, rate, series }) => ({
     holding,
-    since: holding.purchaseDate!.slice(0, 10),
+    since: bought(holding),
     worth: along(series, days).map((close) => (close === null ? null : close * holding.quantity * rate)),
   }));
   type Lot = (typeof lots)[number];

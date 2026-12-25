@@ -56,7 +56,7 @@ import { circleConfigFromEnv, handleCircleMessage, handleCircleTap, type CircleI
 import { CircleStore } from '@/lib/circle/store';
 import { parseMessage, type ParsedMessage } from '@/lib/notifications/telegram-commands';
 import { answerCallbackQuery, editMessageReplyMarkup, sendChatAction, sendTelegramMessage, setChatCommands } from '@/lib/notifications/telegram';
-import { accountAnswer, connectedReply, UNREAD_ACCOUNT, type ConnectedReply } from '@/lib/notifications/telegram-account-replies';
+import { accountAnswer, connectedReply, levelHeldFor, UNREAD_ACCOUNT, type ConnectedReply } from '@/lib/notifications/telegram-account-replies';
 import { guideReply, type GuidePage } from '@/lib/notifications/telegram-guide';
 import { menuFor } from '@/lib/notifications/telegram-menu';
 import { parseActionData, runAction } from '@/lib/notifications/telegram-actions';
@@ -253,7 +253,7 @@ async function confirmConnect(code: string, chatId: string, base: string): Promi
   // Told here, so no announcement follows. A save that fails only means one extra message.
   const reads = accountReadsOn();
   if (reads && userId) await saveMarketReads(client, userId, { toldAt: new Date().toISOString() });
-  return connectedReply(base, reads);
+  return connectedReply(base, reads, userId ? await levelHeldFor({ client, userId, now: new Date() }) : null);
 }
 
 function guide(ctx: ReplyContext, page: GuidePage, account: 'unknown' | 'paired' | 'unpaired'): string {

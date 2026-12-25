@@ -10,6 +10,8 @@ session that should have closed, that exchange's session steps back a weekday at
 two-day close (Boxing Day then Christmas, Easter) leaves its charts current. An exchange still empty after three
 steps is named "exchange_closed_or_feed_stopped" in the summary (its charts' rows say "behind"), so a feed that has really stopped is reported within three weekdays. A chart's changes are reported once, by the first
 run that sees its new bar, and only while it is current. Under nine charts in ten current there is no read.
+One publisher that could not be read at all (sources_down) is counted apart: its charts are set aside and nine in
+ten of the rest must still be current. Only one publisher a day, never Yahoo, and the read names it.
 """
 
 from __future__ import annotations
@@ -19,16 +21,18 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from workers.indicators import facts as f
+from workers.indicators.mood import market_mood
 from workers.indicators.read_guard import needed_for_a_read
 from workers.indicators.registry import all_markets
-from workers.indicators.sources import OFFICIAL, TREASURY_KINDS
+from workers.indicators.sources import PUBLISHERS
+from workers.indicators.turning import holding_up, themes_against_index
 from workers.world_sessions.sessions import closed_at
 
 Series = list[tuple[str, float]]
 
 MIN_SESSIONS = 60
 ALLOWED_LAG = {"rba": 2, "ecb_yc": 2, "mof": 2, "boc": 2, "norges": 2, "ofr": 3}  # weekdays; every other source 1
-PUBLISHED = {*TREASURY_KINDS, "rba", *OFFICIAL}  # sources whose series are keyed "<source>:<series>"
+PUBLISHED = set(PUBLISHERS)  # sources whose series are keyed "<source>:<series>"
 MAX_STEPS_BACK = 3  # weekdays an exchange's expected session may step back when none of its charts traded
 CLOSED_OR_STOPPED = "exchange_closed_or_feed_stopped"
 SETTLE_NAMES = 10  # charts named in the settle check's output
@@ -265,10 +269,34 @@ def confirmation(chart_id: str, direction: str, links: dict[str, list[str]], sta
     return {"confirmed_by": agree, "not_confirmed_by": disagree}
 
 
+def reads_from(chart: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> set[str]:
+    """The publishers a chart's own numbers come from: both parts of a chart worked out from two others."""
+    if chart["source"] == "derived":
+        return set().union(*(reads_from(by_id[part], by_id) for part in chart["series"].split("-")))
+    return {PUBLISHERS[chart["source"]]} if chart["source"] in PUBLISHED else set()
+
+
+def sources_down(charts: list[dict[str, Any]], raw: dict[str, Series], states: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """The publishers nothing came back from, most charts first, with how many charts each one costs. The first
+    is set aside from the count a read needs; any other still counts against it. A publisher that answered with
+    old figures, or with some of its series, is not down: its charts are simply not current. Yahoo is never here."""
+    by_id = {c["id"]: c for c in charts}
+    came: dict[str, bool] = {}
+    for chart in charts:
+        if chart["source"] in PUBLISHED:
+            publisher = PUBLISHERS[chart["source"]]
+            came[publisher] = came.get(publisher, False) or bool(raw.get(f"{chart['source']}:{chart['series']}"))
+    cost = {publisher: sum(states[c["id"]]["why"] == "not_read" and publisher in reads_from(c, by_id) for c in charts)
+            for publisher, answered in came.items() if not answered}
+    ranked = sorted(cost.items(), key=lambda item: (-item[1], item[0]))
+    return [{"source": publisher, "charts": n, "set_aside": place == 0} for place, (publisher, n) in enumerate(ranked)]
+
+
 def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[str],
                 contract: dict[str, Any], now: datetime, settle_minutes: int,
                 last_stored: dict[str, str],
-                stored_closes: dict[str, tuple[str, float]] | None = None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+                stored_closes: dict[str, tuple[str, float]] | None = None,
+                themes: dict[str, list[str]] | None = None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """The rows to store (new bars only: a chart whose bar the store already holds keeps its row) and the
     day's summary, which is what the read is handed. The summary's "settle" key is the run's own check
     (settle_check) and is not for the read: the job takes it out before storing."""
@@ -318,11 +346,15 @@ def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[
     ]
     quotable.sort(key=lambda q: -abs(q["rate"] - q["usual"]))
     current = sum(states[c["id"]]["why"] is None for c in charts)
+    down = sources_down(charts, raw, states)
+    needed = needed_for_a_read(len(charts) - sum(item["charts"] for item in down if item["set_aside"]))
     summary = {
         "as_of": expected_session("US", contract, now, settle_minutes).isoformat(),
         "charts": len(charts),
         "current": current,
-        "enough_for_a_read": current >= needed_for_a_read(len(charts)),
+        "needed": needed,
+        "enough_for_a_read": current >= needed,
+        "sources_down": down,
         "not_current": [{"chart": names[c["id"]], "why": states[c["id"]]["why"]} for c in charts
                         if states[c["id"]]["why"] is not None],
         # An exchange that did not trade the session it was due: "closed" says it last traded `last_session`
@@ -338,6 +370,12 @@ def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[
                     if c["source"] == "breadth" and states[c["id"]]["why"] is None},
         "funds": {label: _group([e for e in funds if e["exchange"] == exchange], states, names)
                   for exchange, label in FUND_GROUPS.items()},
+        # How nervous or confident US shares look, 0 to 100, with its five parts (mood.py). The read is not told it.
+        "mood": market_mood(raw, sessions["US"].isoformat()),
+        # How many scanned names hold above their 50-day average, and each theme against the S&P 500 (turning.py).
+        # The app draws them; the read is not told them.
+        "holding_up": holding_up(raw, members, sessions["US"].isoformat()),
+        "themes_against_index": themes_against_index(raw, themes or {}, sessions["US"].isoformat()),
         "quotable_today": quotable[:QUOTABLE_LIMIT],
         "changes_today": len(changes),
         "charts_changed_today": len({chart_name for chart_name, _ in changes}),
