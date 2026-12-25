@@ -33,6 +33,8 @@ async function editBeforePrices(page: Page, width: number) {
   const details = row.getByRole('button', { name: `${NAMES[0]} details`, exact: true });
   await started(details);
   await details.click();
+  // Edit level sits one tap down, in the opened name's More row. The list is measured below, with it already open.
+  await row.locator('[data-row-more] summary').click();
   await row.getByRole('button', { name: `Edit watch rule for ${NAMES[0]}` }).click();
   const pressed = Date.now();
   const level = page.locator('#watch-rule input[name="targetPrice"]');
