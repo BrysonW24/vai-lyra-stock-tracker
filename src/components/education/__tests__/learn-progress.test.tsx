@@ -82,7 +82,7 @@ describe('the one write', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     }
     expect(Object.keys(JSON.parse(stored()!).done)).toEqual(['lyra-itself/1']);
-    expect(screen.getByRole('progressbar', { name: 'Lyra itself' }).getAttribute('aria-valuetext')).toBe('1 of 6');
+    expect(screen.getByRole('img', { name: 'Lyra itself 1 of 6' })).toBeTruthy();
   });
 
   it('does not happen when a page that reads progress opens', async () => {
@@ -121,7 +121,7 @@ describe('what reads it', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Price and momentum'));
     expect(screen.getByRole('link', { name: "Start today's lesson" }).getAttribute('href')).toBe('/education/lesson/lyra-itself/2');
     // The lesson's own picture, from its card.
-    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('A made-up price line that falls, flattens, then turns up');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('A made-up price line that falls from $40 to $28, flattens, then turns up to about $31');
     expect(screen.getByText('Lyra itself · lesson 2 of 6')).toBeTruthy();
   });
 

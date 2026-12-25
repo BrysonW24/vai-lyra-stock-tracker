@@ -3,9 +3,9 @@ import { ChartKeys, LinesChart, MoveBars, type ChartKey } from '@/components/Scr
 import { PriceChart } from '@/components/ScreenKitPrice';
 import type { LessonPicture } from '@/lib/lessons';
 
-function Drawn({ picture }: { picture: LessonPicture }) {
+function Drawn({ picture, short }: { picture: LessonPicture; short: boolean }) {
   if (picture.kind === 'line') {
-    return <PriceChart points={picture.points} marks={picture.marks} markWords={(mark) => `${picture.unit ?? ''}${mark}`} days={picture.days} label={picture.label} />;
+    return <PriceChart points={picture.points} marks={picture.marks} markWords={(mark) => `${picture.unit ?? ''}${mark}`} days={picture.days} label={picture.label} short={short} />;
   }
   if (picture.kind === 'lines') {
     const { level } = picture;
@@ -39,11 +39,11 @@ function Drawn({ picture }: { picture: LessonPicture }) {
   );
 }
 
-/** A lesson's picture with its scale, on its card and on Learn's first card, and the line that says it is made up. */
-export function LessonFigure({ picture }: { picture: LessonPicture }) {
+/** A lesson's picture with its scale, and the line that says it is made up. `short` draws a price low, for Learn's first card. */
+export function LessonFigure({ picture, short = false }: { picture: LessonPicture; short?: boolean }) {
   return (
     <figure>
-      <Drawn picture={picture} />
+      <Drawn picture={picture} short={short} />
       <figcaption className="mt-[4px] text-xs text-ink-3">{picture.caption}</figcaption>
     </figure>
   );
