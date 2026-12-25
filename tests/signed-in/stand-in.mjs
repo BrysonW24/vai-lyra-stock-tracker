@@ -192,7 +192,7 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
         note(`write ${request.method} ${table} (not kept)`);
         return send(request.method === 'POST' ? 201 : 200, []);
       }
-      const rows = read((data.tables[table] ?? []).filter((row) => !row.only_for || row.only_for === reader), url.searchParams);
+      const rows = read((data.tables[table] ?? []).filter((row) => (!row.only_for || row.only_for === reader) && row.not_for !== reader), url.searchParams);
       note(`read ${table} ${url.search} -> ${rows.length} of ${(data.tables[table] ?? []).length}${known ? '' : ' NO SAMPLE ROWS'}`);
       const range = { 'content-range': `${rows.length ? `0-${rows.length - 1}` : '*'}/${rows.length}` };
       if ((request.headers.accept ?? '').includes('vnd.pgrst.object')) {

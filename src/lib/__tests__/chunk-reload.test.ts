@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { claimReload, clearAfterGoodLoad, isChunkLoadError, MAX_RELOADS, resetChunkReloadForTests } from '../chunk-reload';
+import { claimReload, clearAfterGoodLoad, fileIsGone, isChunkLoadError, MAX_RELOADS, resetChunkReloadForTests } from '../chunk-reload';
 
 const memory = () => {
   const map = new Map<string, string>();
@@ -66,5 +66,26 @@ describe('reloading a page whose files are gone', () => {
 
   it('leaves other errors to the error page', () => {
     expect(claimReload(new Error('boom'), memory())).toBe(false);
+  });
+});
+
+describe('whether the file is really gone', () => {
+  const FILE = 'https://x.test/_next/static/chunks/7819-abc.js';
+  const failure = Object.assign(new Error('Loading chunk 7819 failed.'), { name: 'ChunkLoadError', request: FILE });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['the server no longer has it', async () => new Response(null, { status: 404 }), true],
+    ['it is still there', async () => new Response(null, { status: 200 }), false],
+    ['nobody answers', async () => { throw new TypeError('Load failed'); }, false],
+  ])('%s', async (_, answer, gone) => {
+    const asked = vi.fn(answer);
+    vi.stubGlobal('fetch', asked);
+    expect(await fileIsGone(failure)).toBe(gone);
+    expect(asked).toHaveBeenCalledWith(FILE, { method: 'HEAD', cache: 'no-store' });
+  });
+
+  it('an error that names no file is taken at its word', async () => {
+    expect(await fileIsGone(new Error('Loading chunk 5 failed.'))).toBe(true);
   });
 });
