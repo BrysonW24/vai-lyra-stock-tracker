@@ -33,14 +33,13 @@ const READERS: SalesReaders = { splits: (symbols) => readHoldingActions(symbols)
  * then says it cannot tell.
  * Null when they could not all be read, signed out included: never "no sales".
  */
-export async function readGoalSales(today: string, readers: SalesReaders = READERS): Promise<SoldShares | null> {
+export async function readGoalSales(today: string, readers: SalesReaders = READERS, /** Only sales after this day: the colour's months, or the day a goal was set. */ since = salesSince(today)): Promise<SoldShares | null> {
   try {
     const supabase = await createSupabaseServerClient();
     if (!supabase) return null;
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) return null;
     const userId = auth.user.id;
-    const since = salesSince(today);
     // A sale is logged on or after its day, so nothing logged before that time is a sale in it.
     const loggedFrom = `${addDays(since, -1) ?? since}T00:00:00Z`;
     const [lots, logs] = await Promise.all([

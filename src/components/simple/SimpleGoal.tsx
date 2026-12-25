@@ -13,6 +13,7 @@ import { HomeRoad } from '@/components/goal/HomeRoad';
 import { GoalColourNote } from '@/components/goal/GoalColourNote';
 import { MonthlyQuestion } from '@/components/goal/MonthlyQuestion';
 import { NoGoalYet } from '@/components/goal/NoGoal';
+import { PathBar } from '@/components/goal/PathBar';
 import type { GoalCardPlan } from '@/lib/goal-now';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -318,7 +319,7 @@ export function SimpleGoal({
             </div>
           ) : null}
           {!isEmptyState && !noHoldings && !uncounted ? <p className="text-xs text-ink-2">{goal.returnLine}</p> : null}
-          {(!noGoal || kept?.standing.length) && !isEmptyState
+          {kept?.path && !isEmptyState ? <PathBar path={kept.path} words={kept.standing.join(' ')} money={money} /> : (!noGoal || kept?.standing.length) && !isEmptyState
             ? (kept?.standing.length ? kept.standing : uncounted ? [] : sentences(goal.paceLine)).map((line) => (
                 <p key={line} className="text-xs text-ink-2">
                   {line}

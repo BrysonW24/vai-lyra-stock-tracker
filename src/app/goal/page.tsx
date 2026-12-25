@@ -17,6 +17,7 @@ import { formatWholeCurrency } from '@/lib/format';
 import { formatRate } from '@/lib/goal';
 import { monthWords } from '@/lib/goal-chart';
 import type { SavedGoal } from '@/lib/goal-input';
+import { pathNow, whyTitle } from '@/lib/goal-why';
 import { goalNow, leftOutNote, moneyUnread, roadStart, type RoadStart } from '@/lib/goal-now';
 import { monthlyNow, monthsKeptOnly, monthsWithoutGoal } from '@/lib/goal-monthly';
 import { readGoalMonths } from '@/lib/goal-months-read';
@@ -56,6 +57,8 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
   const before = goal && !monthly && kept && kept.months.length > 0 ? <YourMonths monthly={monthsKeptOnly(goal, localDayIso(new Date()))} months={kept.months} /> : null;
   // After Clear goal the months and reasons are still kept. They are listed under the card, with Clear: nothing is deleted unasked, and nothing kept is hidden.
   const left = saved.state === 'none' && kept ? monthsWithoutGoal(kept.months, localDayIso(new Date())) : null;
+  // Where they stand on their path, for the way to the page that explains it.
+  const path = goal && start && 'amount' in start && !start.given ? pathNow(goal, localDayIso(new Date()), start.amount) : null;
   const months = monthly && kept ? <YourMonths monthly={monthly} months={kept.months} /> : before ? before : goal && goal.monthlyAddition > 0 && !kept ? <MonthsNotLoaded /> : null;
   return (
     <AppShell data={data}>
@@ -79,6 +82,7 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
               </Suspense>
             )}
             {now.note ? <p className="px-[4px] text-small text-ink-3">{leftOutNote(now.note, now.uncounted)}</p> : null}
+            {path ? <p className="px-[4px] text-sub"><Link href="/goal/why" className={NOTICE_LINK}>{whyTitle(path)}</Link></p> : null}
             <p className="px-[4px] text-sub"><Link href="/goal/set" className={NOTICE_LINK}>Change your goal</Link></p>
           </>
         )}

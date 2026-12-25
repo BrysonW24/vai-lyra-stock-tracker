@@ -6,6 +6,7 @@ import { monthlyNow, type MonthlyNow } from '@/lib/goal-monthly';
 import type { SavedGoalRead } from '@/lib/goal-saved';
 import { currencyWord } from '@/lib/money-named';
 import { bookTotals, type Book } from '@/lib/portfolio-totals';
+import { pathNow, type PathNow } from '@/lib/goal-why';
 import type { PortfolioHolding } from '@/types/scanner';
 
 /** What the reader has today for their goal: their priced holdings and saved cash, added up as Home does. */
@@ -67,6 +68,8 @@ export type GoalCardPlan =
       rate: string | null;
       /** Ahead or behind the plan's own path, one sentence a line. Empty when what they have now is not known, or is in another currency. */
       standing: string[];
+      /** Ahead or behind as a bar against the path (goal-why-b-v3.html), drawn in place of `standing`. Null or left out where there is no path to stand on. */
+      path?: PathNow | null;
       /** What "To 2034" needs: the year of its date, where its road starts, in the goal's own currency, and what that leaves out. Null when there is none to offer. */
       road: { year: string; amountNow: number; currency: string; note: string | null } | null;
       /** Amber or red when their shares have been going backwards, or a note that Lyra cannot tell. Left out when it was not read; null for no colour. Being behind the path is never one. */
@@ -89,6 +92,7 @@ export function goalCardPlan({ saved, live, baseCurrency, bookCurrency, equity, 
     noDate: goal.targetDate === null,
     rate: goal.kind === 'yearly_rate' ? `${formatRate(goal.targetValue)} a year` : null,
     standing: known ? pathLines(standingOn(goal, today, equity)) : read && uncounted ? [NONE_COUNTED, ...(goal.targetDate ? [NO_ROAD] : [])] : [],
+    path: known ? pathNow(goal, today, equity) : null,
     road: amountNow !== null && goal.targetDate !== null ? { year: goal.targetDate.slice(0, 4), amountNow, currency: goal.currency, note: known ? note : null } : null,
     ...(colour ? { colour: colourNote(colour) } : {}),
     ...(months ? { monthly: monthlyNow(goal, months.months, today, { differs: months.differs, keeps: months.keeps, amountNow: known && whole ? equity : null }) } : {}),
