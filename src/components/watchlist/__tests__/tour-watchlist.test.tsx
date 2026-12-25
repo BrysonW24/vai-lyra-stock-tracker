@@ -53,7 +53,7 @@ describe('Watchlist on Look around', () => {
 
   it('a name added here is kept on this device, and the list is then the visitor\'s own with no sample left', async () => {
     render(list);
-    fireEvent.change(screen.getByLabelText(/Ticker/), { target: { value: 'AMD' } });
+    fireEvent.change(screen.getByRole('textbox', { name: /Ticker/ }), { target: { value: 'AMD' } });
     fireEvent.submit(document.querySelector('#watch-rule form')!);
     await waitFor(() => expect(loadLocalWatchlist().map((item) => item.symbol)).toEqual(['AMD']));
     expect((await screen.findAllByText('AMD')).length).toBeGreaterThan(0);
