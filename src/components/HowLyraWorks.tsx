@@ -463,7 +463,12 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
                 <p>When a buy would take one name over your size limit, it says so.</p>
                 <p>That is the maximum position size you chose in setup, or {ONE_NAME_PCT}% of your holdings if you chose none.</p>
                 <p>For a sale, it shows the cost to sell, and the gain or loss on those shares after that cost and before tax.</p>
-                <p>It also gives the date your shares reach 12 months, when the capital gains tax discount can apply.</p>
+                <p>It also gives the date your shares reach 12 months, which capital gains tax counts.</p>
+                <p>The 50% discount at 12 months covers only gain made before 1 July 2027.</p>
+                <p>Gain made from that day is adjusted for inflation instead.</p>
+                <p>A minimum tax of 30% can also apply to that gain.</p>
+                <p>That is from the Australian Taxation Office&apos;s page on the change, updated 18 Dec 2026.</p>
+                <p>Lyra is not a tax adviser.</p>
                 <p>You can write why you are making the trade.</p>
                 <p>That reason is kept on this device and offered when you log the trade.</p>
                 <p>Costs are Lyra&apos;s estimate for a small account, not your broker&apos;s quote.</p>

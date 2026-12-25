@@ -46,7 +46,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { formatCurrency, formatNumber, formatPercent, formatSignedPercent, formatShares, formatWholeCurrency, toneClass, scanTimeframe } from '@/lib/format';
 import { RISK_READ } from '@/lib/portfolio-actions';
-import { cgtBadgeClass, cgtStatusFor } from '@/lib/cgt';
+import { CGT_SOURCE, cgtBadgeClass, cgtRuleLines, cgtStatusFor } from '@/lib/cgt';
 import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { readPricesAgain, useSoloQuotes } from '@/lib/use-solo-quotes';
@@ -110,13 +110,14 @@ type PortfolioSortKey = 'ticker' | 'qty' | 'pnl' | 'held' | 'signal';
 export const FIRST_VIEW_HOLDING_COLUMNS: readonly ColumnName[] = ['ticker', 'plan', 'weight', 'avg', 'value', 'pnl', 'held', 'remove'];
 
 /**
- * The capital gains tax date in words a reader sees without hovering (row 419): the discount date
- * passed, or how many days until it. Date maths from the reader's own purchase date, not tax advice.
+ * The capital gains tax date in words a reader sees without hovering (row 419): 12 months held, or how
+ * many days until it. It promises no discount: from 1 July 2027 the 50% discount is replaced for gain made
+ * from that day (src/lib/cgt.ts). Date maths from the reader's own purchase date, not tax advice.
  */
 export function cgtWords(cgt: { state: 'eligible' | 'approaching' | 'building'; daysToAnniversary: number }): string | null {
-  if (cgt.state === 'eligible') return 'Held over 12 months: past the date for the capital gains tax discount.';
+  if (cgt.state === 'eligible') return 'Held over 12 months: the capital gains tax discount is replaced for gain made from 1 July 2027.';
   if (cgt.state === 'approaching') {
-    return `Held 12 months in ${cgt.daysToAnniversary} day${cgt.daysToAnniversary === 1 ? '' : 's'}: the date for the capital gains tax discount.`;
+    return `Held 12 months in ${cgt.daysToAnniversary} day${cgt.daysToAnniversary === 1 ? '' : 's'}: the capital gains tax discount is replaced for gain made from 1 July 2027.`;
   }
   return null;
 }
@@ -1099,7 +1100,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                               <>
                                 <span
                                   className={`inline-block rounded border px-1.5 py-0.5 text-xs uppercase tracking-[0.08em] ${cgtBadgeClass(cgt.state)}`}
-                                  title="Australian CGT applies a 50% discount to gains on assets held over 12 months. Date math from your records. General information, not tax advice."
+                                  title={`${cgtRuleLines(holding.purchaseDate ?? todayIso).join(' ')} Date maths from your records. General information, not tax advice. ${CGT_SOURCE}`}
                                 >
                                   {cgt.label}
                                 </span>

@@ -15,7 +15,7 @@ import { barPriceAsOf, sourceTimeWords } from '@/lib/price-as-of';
 import { takePlanFigures } from '@/lib/hand-over';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { oneNameLimit } from '@/lib/size-limit';
-import { anniversaryOf } from '@/lib/cgt';
+import { CGT_SOURCE_LINES, anniversaryOf, cgtRuleLines } from '@/lib/cgt';
 import { dayInWords, localDayIso } from '@/lib/local-day';
 import { dayWords } from '@/lib/track-record';
 import { tradeCheckHref } from '@/lib/trade-check';
@@ -757,8 +757,15 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                 </li>
                 {taxDay && (
                   <li className="border-b border-line py-[12px] last:border-b-0">
-                    <p className="mb-[6px] text-sub text-ink-2">12-month tax discount</p>
-                    <SpanDashes from="Today" to={taxDay} label={`The 12-month tax discount starts ${taxDay}`} />
+                    <p className="mb-[6px] text-sub text-ink-2">12 months held</p>
+                    <SpanDashes from="Today" to={taxDay} label={`Bought today, you reach 12 months held on ${taxDay}`} />
+                    {/* The rule changes on 1 July 2027, so no discount is promised on that date. */}
+                    <div data-cgt-rule className="mt-[6px] text-small text-ink-2">
+                      {cgtRuleLines(today!).map((line) => <p key={line}>{line}</p>)}
+                    </div>
+                    <div className="mt-[2px] text-small text-ink-3">
+                      {CGT_SOURCE_LINES.map((line) => <p key={line}>{line}</p>)}
+                    </div>
                   </li>
                 )}
               </ListCard>
