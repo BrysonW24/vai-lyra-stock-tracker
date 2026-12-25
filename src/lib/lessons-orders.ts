@@ -139,7 +139,7 @@ const LESSONS: Lesson[] = [
             { line: `10,20 ${short(50)},55 244,118`, ink: 'ink', thick: 2 },
             { dot: [short(50), 55], ink: 'ink' },
             { says: 'Most you can gain: $50', at: [10, 12], tone: 'positive' },
-            { says: 'No floor to the loss', at: [244, 48], lean: 'end', tone: 'negative' },
+            { says: 'No limit to the loss', at: [244, 48], lean: 'end', tone: 'negative' },
             { says: 'Sold short at $50', at: [10, 90] },
             { says: '$0', at: [10, 136], look: 'quiet' },
             { says: 'Share price later', at: [127, 136], lean: 'middle', look: 'quiet' },
@@ -150,7 +150,7 @@ const LESSONS: Lesson[] = [
         },
         line: 'A short gains when the price falls.',
         lines: [
-          'Its loss has no ceiling.',
+          'Its loss has no limit.',
           'You borrow shares, sell them, and must buy them back later.',
           'A price can only fall to nought, so the gain is capped.',
           'A price can rise without limit, so the loss is not.',
