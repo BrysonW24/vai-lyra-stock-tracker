@@ -28,6 +28,8 @@ for (const part of pages) {
       expect.soft(found.short, `${route} at ${width}: controls drawn under 28px`).toEqual([]);
       const pressed = await page.evaluate(measureMobile, { textFloor: 11, tapFloor: TAP_FLOOR_PX, controlFloor: CONTROL_FLOOR_PX, bodyFloor: 14, selector: 'main', includeInlineLinks: true });
       expect(pressed.targetCount, `${route} at ${width}: nothing to press was found`).toBeGreaterThan(0);
+      const cut = await page.getByRole('radio').evaluateAll((tabs) => tabs.filter((tab) => tab.scrollWidth > tab.clientWidth).map((tab) => tab.textContent));
+      expect.soft(cut, `${route} at ${width}: a tab narrower than its word`).toEqual([]);
       expect.soft(pressed.tapCount, `${route} at ${width}: press areas under 44px: ${pressed.tap.join(' | ')}`).toBe(0);
     }
     expect(problems.filter((problem) => /#418|#423|#425|hydrat|did not match|uncaught/i.test(problem))).toEqual([]);
