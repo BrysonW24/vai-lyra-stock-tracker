@@ -30,7 +30,12 @@ const DYNAMIC: Record<string, string> = {
   '/intelligence/[story]': '/intelligence/intel-001',
   // A chart of the registry: CI has no database, so the page says it has no figure.
   '/world/[chart]': '/world/EQ01',
+  '/world/then/[route]': '/world/then/oil_up',
   '/themes/[slug]': '/themes/agi-infrastructure',
+  // The one theme with approved facts: only it has parts, a longer list and a longer idea.
+  '/themes/[slug]/[part]': '/themes/cybersecurity/where-the-money-is',
+  '/themes/[slug]/[part]/all': '/themes/cybersecurity/funds/all',
+  '/themes/[slug]/idea': '/themes/cybersecurity/idea',
   // A link of the written supply-chain research, which CI serves with no database.
   '/supply-chain/[link]': '/supply-chain/agi-transformers-switchgear',
 };

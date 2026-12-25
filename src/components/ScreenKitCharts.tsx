@@ -67,7 +67,7 @@ const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
  * plot. A figure a little past the last gridline (under 15% of a step) stretches the plot to itself, so a line
  * that ends at +41% does not buy an empty band up to +60%; further past, the next gridline is drawn.
  */
-function scaleFor(low: number, high: number): { marks: number[]; top: number; bottom: number } {
+export function scaleFor(low: number, high: number): { marks: number[]; top: number; bottom: number } {
   const floor = Math.min(low, 0);
   const ceiling = Math.max(high, 0);
   const span = ceiling - floor || 1;

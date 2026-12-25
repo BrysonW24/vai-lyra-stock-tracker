@@ -118,6 +118,7 @@ const lineTone = (tone: keyof typeof TONE = 'flat') => (tone === 'flat' ? 'text-
 export function HeadlineFigure({
   label,
   value,
+  valueTone,
   unit,
   tags,
   change,
@@ -129,6 +130,8 @@ export function HeadlineFigure({
   /** Leave out where the figure names itself ("4 watching"). */
   label?: string;
   value: string;
+  /** Where the figure is itself a rise or a fall ("+9.6%" ahead). Leave out for ink. */
+  valueTone?: keyof typeof TONE;
   /** A word after the figure, as in "4 watching". */
   unit?: string;
   /** Tags after the figure, such as `<Tag kind="caution">1 near your level</Tag>`. */
@@ -136,7 +139,7 @@ export function HeadlineFigure({
   change?: string;
   tone?: keyof typeof TONE;
   lines?: FigureLine[];
-  note?: string;
+  note?: ReactNode;
   /**
    * Words that say what the figure means, right under it: the renders' `.hero .sub`, 16px at 600 in
    * ink-2 ("0 of 7 gates met", "All 99 scored on the last scan"). Not a change, so not toned.
@@ -147,7 +150,7 @@ export function HeadlineFigure({
     <span className="block">
       {label ? <span className={`block ${kitLabelClass}`}>{label}</span> : null}
       <span className={`${label ? 'mt-[2px] ' : ''}flex flex-wrap items-baseline gap-x-[8px] gap-y-[4px]`}>
-        <span className="min-w-0 break-words font-mono text-figure font-bold leading-[1.1] tracking-[-0.02em] tabular-nums text-ink">{value}</span>
+        <span className={`min-w-0 break-words font-mono text-figure font-bold leading-[1.1] tracking-[-0.02em] tabular-nums ${valueTone && valueTone !== 'flat' ? TONE[valueTone] : 'text-ink'}`}>{value}</span>
         {unit ? <span className="mr-[4px] text-body font-semibold text-ink">{unit}</span> : null}
         {tags}
       </span>
@@ -510,10 +513,12 @@ export function ScoreChip({
 // `muted` is the renders' .tag.mut (the well, ink-2: 6.45:1 light, 9.26:1 dark): Not met, Inactive, Sample.
 // `plain` is the render kit's .tag.plain (kit v1.3): the same well and ink-2 with a hairline round it, for
 // words that are read and never tapped, such as a reason. The hairline keeps it a chip on a panel in dark.
+// `bad` is the theme page's red tag (quantum-second-2026-12-25.html): a date missed, a claim in dispute.
 const TAG = {
   info: 'bg-blue-tint text-blue-info',
   good: 'bg-positive-tint text-positive',
   caution: 'bg-accent-tint text-accent',
+  bad: 'bg-negative-tint text-negative-soft',
   muted: 'bg-well text-ink-2',
   plain: 'bg-well text-ink-2 ring-1 ring-inset ring-line-strong',
 } as const;
