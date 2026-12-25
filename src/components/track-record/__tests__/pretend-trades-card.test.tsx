@@ -152,9 +152,10 @@ describe('the ideas kept', () => {
     expect(lines('AMD').slice(0, 3)).toEqual(['Bought Mon 7 DecUS$120.00', 'Price fromFri 4 Dec', "Lyra's scan showed, Fri 4 DecVolume 2.4x usual, Near its 60-day low"]);
   });
 
-  it('says the scan had nothing to flag, which is not the same as no reason kept', () => {
+  it('says only that no tags were shown when the kept list is empty, which is not the same as no reason kept', () => {
     show(ready([row('AMD', '2026-12-16T15:00:00Z', 120, { paper_trades: { entry_price: 120, price_day: '2026-12-16', reasons: [], exit_time: null, exit_price: null } })]));
-    expect(lines('AMD')[1]).toBe("Lyra's scan showed, Wed 16 DecNothing to flag that day");
+    // Never "nothing to flag": the sheet also shows no tags for a name that is not a strong setup, whatever its volume.
+    expect(lines('AMD')[1]).toBe("Lyra's reasonsNo tags were shown");
     expect(plain(opened('AMD'))).not.toContain('Price from');
   });
 

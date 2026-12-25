@@ -1,7 +1,7 @@
 {
   "title": "A pretend trade keeps the reasons Lyra showed",
   "highlights": [
-    "When you buy with pretend money, the reason tags Lyra showed on the sheet are now kept with the trade. Track Record shows them when you open the trade, with the day they are from.",
+    "When you buy with pretend money, the reason tags Lyra showed when you bought are now kept with the trade. Track Record shows them when you open the trade, with the day they are from.",
     "A pretend trade made before this says honestly that no reason was kept.",
     "Track Record no longer names a result's due day as still to come once that day has passed, and says which day a price is from when you bought before the market opened.",
     "A pretend trade you have sold now says so on its row."

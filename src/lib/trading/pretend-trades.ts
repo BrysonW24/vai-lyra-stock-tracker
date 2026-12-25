@@ -28,7 +28,7 @@ interface TradeRow {
   entry_price: number | null;
   /** The day the price paid is from. Missing on a trade saved before it was kept. */
   price_day?: string | null;
-  /** The reason tags Lyra showed on the buy sheet, as kept with the trade. Missing on a trade saved before they were kept. */
+  /** The reason tags Lyra's scan showed when it was bought, as kept with the trade. Missing on a trade saved before they were kept. */
   reasons?: unknown;
   exit_time: string | null;
   exit_price: number | null;
@@ -93,8 +93,9 @@ export interface PretendTrade {
   /** Why they made it, in their own words. Null when they gave none. */
   reason: string | null;
   /**
-   * What Lyra's scan showed on the buy sheet, as its tags read, and the day that scan's price is from. An empty list:
-   * kept, and there was nothing to show. Null: none was kept, as on every trade made before they were.
+   * What Lyra's scan showed when it was bought, as its tags read, and the day that scan's price is from. An empty
+   * list: kept, and no tags were shown (the name was not a strong setup, its row was read on hourly bars, or none
+   * of the reasons held), so the page says only that. Null: none was kept, as on every trade made before they were.
    */
   lyraReasons: { tags: string[]; day: string } | null;
   currency: string | null;
