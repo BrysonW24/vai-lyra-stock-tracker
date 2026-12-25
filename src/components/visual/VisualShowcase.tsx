@@ -16,7 +16,10 @@ import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, Holdi
 import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
 import { MarketMapFailed, MarketMapPending } from '@/components/market/MarketMapCard';
 import { ScanCard, ScanCardPending, type ScanGroup, type ScanView } from '@/components/radar/ScanDots';
+import { UpTheListBody } from '@/components/radar/UpTheList';
+import { EXAMPLE_CLOSES } from '@/components/radar/up-the-list-example';
 import type { StockDots } from '@/lib/market/dot-plot';
+import { upTheList } from '@/lib/market/up-the-list';
 import { shadeOf } from '@/lib/market/heat-words';
 import { treeMap } from '@/lib/tree-map';
 import { formatMove } from '@/lib/updates/flat-band';
@@ -247,6 +250,12 @@ export function VisualShowcase() {
         <div data-dots-states className="grid gap-3">
           {[fewDots, noDots].map((scan, index) => <ExampleScan key={index} scan={scan} />)}
           <ScanCardPending view="dots" />
+        </div>
+      ))}
+      {frame('The top eight over five closes, and not read', (
+        <div data-up-the-list-states className="grid gap-3">
+          <UpTheListBody list={upTheList(EXAMPLE_CLOSES)} sample />
+          <UpTheListBody list={null} />
         </div>
       ))}
       {frame('Marks on your line, a tile a holding, dates along a line, a dot a check', (

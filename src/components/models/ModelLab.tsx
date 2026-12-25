@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, CircleAlert, RotateCw } from 'lucide-react';
+import { ChevronRight, CircleAlert } from 'lucide-react';
 import { Action, ICON, ListCard, Notice } from '@/components/ScreenKit';
 import { PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { AboutModel, ConfigurePanel } from '@/components/models/lab/ConfigurePanel';
 import { RunTimeline } from '@/components/models/lab/RunTimeline';
+import { StoppedRun } from '@/components/models/lab/StoppedRun';
 import { ResultsView } from '@/components/models/lab/ResultsView';
 import { RunBoard } from '@/components/models/lab/RunBoard';
 import { PreviousRuns } from '@/components/models/lab/PreviousRuns';
@@ -17,6 +18,7 @@ import {
   getModel,
   modelOn,
   RECOMMENDED_CONFIG,
+  RunStopped,
   type LabConfig,
   type RunData,
   type RunResult,
@@ -65,16 +67,6 @@ function MenuRow({ name, onOpen, dialog = false }: { name: string; onOpen: () =>
   );
 }
 
-/** One line of what a stopped run kept or lost. */
-function KeptRow({ name, line }: { name: string; line: string }) {
-  return (
-    <li className="border-b border-line py-[10px] last:border-b-0">
-      <span className="block text-body font-semibold text-ink">{name}</span>
-      <span className="block text-sub text-ink-2">{line}</span>
-    </li>
-  );
-}
-
 export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: EmergingWinnerQueue; /** When the server read the page's data, for the line under a failed read. */ readAt?: string }) {
   // A run, Previous runs and Models and methods open at the same address as history entries, so Back (the
   // button or the phone's own gesture) returns to the question instead of leaving /models.
@@ -103,9 +95,12 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
     };
   }, []);
   const openView = (next: Exclude<View, 'lab'>) => {
-    setView(next);
     const state = window.history.state as Record<string, unknown> | null;
-    window.history.pushState({ ...(state ?? {}), modelLabView: next }, '', window.location.href);
+    const entry = { ...(state ?? {}), modelLabView: next };
+    // From one sub-page to another (a run started from Previous runs), so one Back still returns to the question.
+    if (view === 'lab') window.history.pushState(entry, '', window.location.href);
+    else window.history.replaceState(entry, '', window.location.href);
+    setView(next);
     toTop();
   };
   const backToLab = () => {
@@ -120,8 +115,8 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
   const [phase, setPhase] = useState<Phase>('running');
   const [config, setConfig] = useState<LabConfig>(RECOMMENDED_CONFIG);
   const [run, setRun] = useState<RunResult | null>(null);
-  // When a run could not be worked out, the moment it stopped.
-  const [stoppedAt, setStoppedAt] = useState<string | null>(null);
+  // A run that could not be worked out: where it stopped, and when.
+  const [stopped, setStopped] = useState<{ run: RunStopped; family: 'radar' | 'ew'; at: string; again: boolean } | null>(null);
   const [nonce, setNonce] = useState(0);
   const [runMeta, setRunMeta] = useState<{
     id: string;
@@ -172,23 +167,41 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
   function onRun() {
     setSelectedSymbol(null);
     setNonce((n) => n + 1);
-    // A run is worked out whole, here in the browser, before its steps are shown. One that cannot be is
-    // said to have stopped: nothing is shown from it and nothing is saved.
+    const id = newRunId();
+    const startedAt = new Date().toISOString();
+    // A run is worked out here in the browser before its steps are shown. One with a step that cannot be is said
+    // to have stopped there: no name is shown from it, and Previous runs keeps only that it stopped.
     let result: RunResult | null = null;
     try {
       result = buildRun(config, runData);
+      setStopped(null);
     } catch (error) {
-      console.error('Model Lab run could not be worked out', error);
+      if (!(error instanceof RunStopped)) throw error;
+      console.error('Model Lab run stopped', error);
+      setStopped({ run: error, family: model.family, at: startedAt, again: view === 'run' });
+      saveRun({
+        id,
+        at: startedAt,
+        modelKey: model.key,
+        modelName: model.name,
+        outcomeLabel: outcome?.label ?? config.outcomeKey,
+        universeLabel: error.about.universeLabel,
+        reviewed: error.reviewed ?? 0,
+        surfaced: 0,
+        version: error.about.version,
+        config,
+        sample: error.about.illustrative,
+        stoppedAt: error.at,
+      });
     }
     setRun(result);
-    setStoppedAt(result ? null : new Date().toISOString());
     // Run again replaces the run it follows, so one Back still returns to the question.
     if (view === 'run') toTop();
     else openView('run');
     if (!result) return;
     setRunMeta({
-      id: newRunId(),
-      startedAt: new Date().toISOString(),
+      id,
+      startedAt,
       modelKey: model.key,
       modelName: model.name,
       family: model.family,
@@ -212,6 +225,7 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
       surfaced: run.summary.surfaced,
       version: run.summary.version,
       config,
+      sample: run.summary.illustrative,
     });
     setPhase('results');
   }
@@ -220,7 +234,7 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
     setConfig(cfg);
     setRun(null);
     setRunMeta(null);
-    setStoppedAt(null);
+    setStopped(null);
     setSelectedSymbol(null);
     backToLab();
   }
@@ -290,7 +304,15 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
           <PageHeader title={view === 'previous' ? 'Previous runs' : 'Models and methods'} sub="Model Lab" onBack={backToLab} />
         </div>
         {view === 'previous' ? (
-          <PreviousRuns onReplay={onReplay} onSetUp={backToLab} />
+          <>
+            <PreviousRuns
+              onReplay={onReplay}
+              onSetUp={backToLab}
+              run={outcome?.runnable && !ew.unavailable ? { label: model.cta, start: onRun } : undefined}
+            />
+            <div className="mt-3">{foot('A half run surfaces nothing · Research only ·')}</div>
+            {engineSheet}
+          </>
         ) : (
           <>
             <div className="mb-3">{notice}</div>
@@ -301,10 +323,10 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
     );
   }
 
-  if (view === 'run' && (run || stoppedAt)) {
+  if (view === 'run' && (run || stopped)) {
     return (
       <div className={`mx-auto w-full max-w-6xl pt-1 ${bottom}`}>
-        <div className={`mb-3 ${run ? '' : 'mx-auto max-w-xl'}`}>
+        <div className={`mb-3 ${run ? '' : 'mx-auto max-w-xl lg:max-w-none'}`}>
           <PageHeader title="Model Lab" sub="Models" onBack={backToLab} />
         </div>
         <div ref={runRef} tabIndex={-1} role="group" aria-label="The run" className="outline-none">
@@ -347,28 +369,11 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
                 </>
               ) : null}
             </>
-          ) : stoppedAt ? (
-            <div className="mx-auto grid max-w-xl gap-3">
-              <Notice
-                key={nonce}
-                kind="trouble"
-                icon={CircleAlert}
-                headline="The run could not be worked out."
-                lines={['No company was surfaced.']}
-                facts={[`Stopped ${sydneyDayTime(stoppedAt)}`]}
-              />
-              <Action wide onClick={onRun}>
-                <RotateCw aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0" />
-                Run again
-              </Action>
-              <ListCard label="What was kept">
-                <KeptRow name="What is kept" line="Your question, and every run in Previous runs" />
-                <KeptRow name="What is not" line="This run and the names in it" />
-              </ListCard>
-              <Action quiet wide onClick={backToLab}>
-                Change the question
-              </Action>
-              {foot('Research only.')}
+          ) : stopped ? (
+            <div className="mx-auto max-w-xl lg:max-w-none">
+              <StoppedRun key={nonce} stopped={stopped.run} family={stopped.family} stoppedAt={stopped.at} onRunAgain={onRun} again={stopped.again}>
+                {foot('A half run surfaces nothing · Research only ·')}
+              </StoppedRun>
             </div>
           ) : null}
         </div>

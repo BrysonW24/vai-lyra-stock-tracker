@@ -95,7 +95,7 @@ describe('Choose a new PIN', () => {
     save();
     await waitFor(() => expect(words()).toContain('Your PIN is changed'));
     fireEvent.click(screen.getByRole('button', { name: 'Sign out other devices' }));
-    await waitFor(() => expect(words()).toContain('Not signed out. Try again.'));
+    await waitFor(() => expect(words()).toContain('Not signed out, so try again'));
     expect(screen.getByRole('button', { name: 'Sign out other devices' })).toBeTruthy();
   });
 
@@ -105,7 +105,7 @@ describe('Choose a new PIN', () => {
     type(/^New PIN/, '246810');
     type('Type it again', '246810');
     save();
-    await waitFor(() => expect(words()).toContain('That is the PIN you have now. Choose another.'));
+    await waitFor(() => expect(words()).toContain('Choose a PIN other than the one you have now.'));
     expect(screen.getByRole('button', { name: 'Save PIN' })).toBeTruthy();
   });
 

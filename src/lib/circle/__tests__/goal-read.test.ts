@@ -154,6 +154,33 @@ describe('what a company is chosen from', () => {
     });
     const at = Date.parse('2026-12-23T23:02:00Z');
 
+    it('reads one close a day from that bar to the last, for the line of the run', async () => {
+      const candles = [
+        bar('HLSX', MONTH_AGO, 106.67),
+        // The middle of a day is not a close, and the last bar of a day wins.
+        bar('HLSX', '2026-11-24T19:30:00.000Z', 108),
+        bar('HLSX', '2026-11-24T20:30:00.000Z', 109),
+        { ...bar('HLSX', '2026-11-25T20:30:00.000Z', 1), source: 'finnhub' },
+        { ...bar('HLSX', '2026-11-27T20:30:00.000Z', 2), timeframe: '1d' },
+        bar('HLSX', CLOSE_23, 118),
+        // Nothing new about this one, so it is not read.
+        bar('QLGT', MONTH_AGO, 50),
+        bar('QLGT', CLOSE_23, 55),
+      ];
+      const { closes } = await readGoalIdeaRows(fakeSupabase(tables(candles)) as unknown as SupabaseLike, at, '2026-12-24');
+      expect([...closes!].sort((a, b) => a.on.localeCompare(b.on))).toEqual([
+        { symbol: 'HLSX', on: '2026-11-23', close: 106.67 },
+        { symbol: 'HLSX', on: '2026-11-24', close: 109 },
+        { symbol: 'HLSX', on: '2026-12-23', close: 118 },
+      ]);
+    });
+
+    it('has no closes for a line when there is no price a month before', async () => {
+      const { month, closes } = await readGoalIdeaRows(fakeSupabase(tables([bar('HLSX', CLOSE_23, 118)])) as unknown as SupabaseLike, at, '2026-12-24');
+      expect(month).toEqual([]);
+      expect(closes).toBeNull();
+    });
+
     it('is read from the stored hourly prices, for the companies with something new and no others', async () => {
       const candles = [bar('HLSX', CLOSE_23, 118), bar('HLSX', MONTH_AGO, 106.67), bar('QLGT', MONTH_AGO, 50), bar('HLSX', '2026-11-23T19:30:00.000Z', 105), bar('HLSX', '2026-11-24T20:30:00.000Z', 109), { ...bar('HLSX', MONTH_AGO, 1), timeframe: '1d' }];
       const { month } = await readGoalIdeaRows(fakeSupabase(tables(candles)) as unknown as SupabaseLike, at, '2026-12-24');

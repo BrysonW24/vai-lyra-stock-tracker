@@ -90,6 +90,27 @@ async function monthBefore(client: SupabaseLike, last: string, symbols: string[]
   });
 }
 
+/**
+ * These companies' closing prices from that bar a month before to the scan's last one, a row a company a day, from
+ * the same stored hourly prices and the same source. Only a bar that closed its market counts, and the last of a day
+ * wins. It throws when the list comes back cut short, so that part of a month is never drawn as the whole of it.
+ */
+async function closesSince(client: SupabaseLike, first: string, last: string, symbols: string[], priceSource: string | null): Promise<NonNullable<GoalIdeaRows['closes']>> {
+  const named = sourceName(priceSource);
+  if (!symbols.length || !named) return [];
+  const until = new Date(Date.parse(last) + 1).toISOString();
+  const bars = await every<{ symbol: string; candle_time: string; close: number | string | null; source: string | null }>(() =>
+    client.from('stock_candles').select('symbol,candle_time,close,source').eq('timeframe', '1h').in('symbol', symbols).gte('candle_time', new Date(Date.parse(first)).toISOString()).lt('candle_time', until).order('candle_time').order('symbol') as unknown as Page,
+  );
+  const days = new Map<string, { symbol: string; on: string; close: number }>();
+  for (const { symbol, candle_time, close, source } of bars) {
+    const on = closingDay(symbol, candle_time);
+    const price = finite(close);
+    if (on && price !== null && price > 0 && sourceName(source) === named) days.set(`${symbol}/${on}`, { symbol, on, close: price });
+  }
+  return [...days.values()];
+}
+
 /** Everything a company is chosen from. Each part is read on its own, so one failure is told apart from another. */
 export async function readGoalIdeaRows(client: SupabaseLike, ms: number, date: string): Promise<GoalIdeaRows> {
   // No company is shown at a weekend, so only what the total needs is read.
@@ -119,11 +140,15 @@ export async function readGoalIdeaRows(client: SupabaseLike, ms: number, date: s
   const fresh = new Set([...(insiders ?? []).map((row) => String(row.symbol ?? '')), ...(recent?.scans ?? []).flatMap((scan) => (scan.signal_status === 'strong_setup' ? [scan.symbol] : []))].map((symbol) => symbol.trim().toUpperCase()).filter(Boolean));
   const last = recent?.scans[0]?.candle_time;
   const [sales, month] = await Promise.all([orNull(salesOf([...fresh])), recent ? orNull(last ? monthBefore(client, last, [...fresh], priceSource) : Promise.resolve([])) : null]);
+  // The line of a run is extra: without it the run is still told as a figure.
+  const monthBar = month?.[0]?.candle_time;
+  const closes = monthBar && last ? await orNull(closesSince(client, monthBar, last, [...fresh], priceSource)) : null;
   return {
     date,
     scans: recent?.scans ?? null,
     prior: recent?.prior ?? null,
     month,
+    closes,
     priceSource,
     companies,
     insiders,

@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { ICON, KeyValueLine, kitLabelClass, ListCard, Tag, TextAction } from '@/components/ScreenKit';
-import { OpeningRow } from '@/components/ScreenKitForms';
+import { OpeningRow, StepStrip } from '@/components/ScreenKitForms';
 import type { ModelFamily, RunResult, RunStage, StageState } from '@/lib/models/lab';
 
 /**
@@ -15,7 +15,7 @@ import type { ModelFamily, RunResult, RunStage, StageState } from '@/lib/models/
  * left; what is left, and whatever the page hands in as `children`, are on the right.
  */
 
-const STEP_MS = 420;
+export const STEP_MS = 420;
 
 export type TimelineMode = 'live' | 'completed';
 
@@ -124,36 +124,13 @@ export function RunTimeline({
   const total = run.stages.length;
   /** A count is known once the step that makes it is done, or the whole run is. */
   const after = (step: number) => finished || (states[step] !== undefined && isDone(states[step]));
-  // The engine gives every company its score at step 2 and stops names at step 5; the radar scores at step 3 and ranks at step 4.
-  const [scoredAt, passedAt] = family === 'ew' ? [1, 4] : [2, 3];
-  const counts: FunnelCount[] = [
-    // The size of the universe is known the moment a run starts.
-    { name: 'Companies considered', value: reviewed },
-    { name: 'Scores worked out', value: after(scoredAt) ? reviewed : null },
-    { name: family === 'ew' ? 'Passing the risk gates' : 'Cleared for ranking', value: after(passedAt) ? passed : null },
-    { name: 'Surfaced', value: finished ? surfaced : null, last: true },
-  ];
+  const counts = funnelCounts(family, { reviewed, passed, surfaced: finished ? surfaced : null }, after);
 
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start">
       <ListCard title={illustrative ? 'Run · sample set' : 'Model execution'} titleLook="label">
-        <li className="flex items-center gap-[8px] pb-[8px] pt-[4px]">
-          <span
-            role="progressbar"
-            aria-label="Steps done"
-            aria-valuemin={0}
-            aria-valuemax={total}
-            aria-valuenow={stepsDone}
-            aria-valuetext={`${stepsDone} of ${total} steps`}
-            className="flex flex-1 gap-[8px]"
-          >
-            {states.map((state, i) => (
-              <span key={run.stages[i]!.id} className={`h-[4px] flex-1 rounded-full ${isDone(state) ? 'bg-blue' : 'bg-well'}`} />
-            ))}
-          </span>
-          <span aria-hidden className="shrink-0 text-xs text-ink-3">
-            {stepsDone} of {total} steps
-          </span>
+        <li className="pb-[8px] pt-[4px]">
+          <StepStrip done={stepsDone} of={total} label="Steps done" />
         </li>
         {run.stages.map((stage, i) => (
           <StageRow
@@ -191,8 +168,28 @@ export function RunTimeline({
 
 type FunnelCount = { name: string; value: number | null; last?: boolean };
 
-/** What is left at each point of the run, each bar as wide as its share of the companies it began with. */
-function Funnel({ title, counts }: { title: string; counts: FunnelCount[] }) {
+/** The four counts of a run. `after(n)` says whether the step at `n`, counted from 0, is done: a count is null until its step is. */
+export function funnelCounts(
+  family: ModelFamily,
+  { reviewed, passed, surfaced }: { reviewed: number | null; passed: number | null; surfaced: number | null },
+  after: (step: number) => boolean,
+): FunnelCount[] {
+  // The engine gives every company its score at step 2 and stops names at step 5; the radar scores at step 3 and ranks at step 4.
+  const [scoredAt, passedAt] = family === 'ew' ? [1, 4] : [2, 3];
+  return [
+    // The size of the universe is known the moment a run starts.
+    { name: 'Companies considered', value: reviewed },
+    { name: 'Scores worked out', value: after(scoredAt) ? reviewed : null },
+    { name: family === 'ew' ? 'Passing the risk gates' : 'Cleared for ranking', value: after(passedAt) ? passed : null },
+    { name: 'Surfaced', value: surfaced, last: true },
+  ];
+}
+
+/**
+ * What is left at each point of the run, each bar as wide as its share of the companies it began with. `missing` is
+ * what a count that will never come says ("Not reached"); without it a dash means not yet.
+ */
+export function Funnel({ title, counts, missing }: { title: string; counts: FunnelCount[]; missing?: string }) {
   const from = counts[0]?.value ?? 0;
   return (
     <ListCard title={title} titleLook="label">
@@ -201,7 +198,9 @@ function Funnel({ title, counts }: { title: string; counts: FunnelCount[] }) {
           <span className="flex justify-between gap-[8px]">
             {name}
             <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
-              {value === null ? (
+              {value === null && missing ? (
+                missing
+              ) : value === null ? (
                 <>
                   <span aria-hidden>-</span>
                   <span className="sr-only">not yet</span>
@@ -211,7 +210,7 @@ function Funnel({ title, counts }: { title: string; counts: FunnelCount[] }) {
               )}
             </span>
           </span>
-          <span aria-hidden className="block h-[8px] overflow-hidden rounded-full bg-well">
+          <span aria-hidden className="block h-[8px] overflow-hidden rounded-full bg-track">
             <span className={`block h-full rounded-full ${last ? 'bg-ink' : 'bg-ink-3'}`} style={{ width: `${value && from > 0 ? Math.min(100, (value / from) * 100) : 0}%` }} />
           </span>
         </li>
@@ -222,9 +221,26 @@ function Funnel({ title, counts }: { title: string; counts: FunnelCount[] }) {
 
 const QUEUED = 'Queued - starts when the run reaches this step';
 
-function StageRow({ stage, state, n, open, onToggle }: { stage: RunStage; state: StageState; n: number; open: boolean; onToggle: () => void }) {
+/** One step of a run. A step that has something to show opens to it; `stopped` and `not-run` are for a run that failed. */
+export function StageRow({ stage, state, n, open, onToggle }: { stage: RunStage; state: StageState | 'stopped' | 'not-run'; n: number; open: boolean; onToggle: () => void }) {
   const statusId = useId();
-  const revealed = state !== 'queued';
+  const failed = state === 'stopped' || state === 'not-run';
+  // A step being replayed towards the point where the run stopped has nothing to open to.
+  const revealed = state !== 'queued' && !failed && stage.output !== '';
+  const name = (
+    <>
+      <span className="grid h-[28px] w-[28px] shrink-0 place-items-center rounded-full bg-blue-tint text-sub font-bold text-blue-info">{n}</span>{' '}
+      <span className="min-w-0 flex-1 break-words text-body font-semibold text-ink">{stage.label}</span>
+    </>
+  );
+
+  if (failed) {
+    return (
+      <li className="flex min-h-[52px] items-center gap-[12px] border-b border-line py-1.5 last:border-b-0">
+        {name} <Tag kind={state === 'stopped' ? 'caution' : 'plain'}>{state === 'stopped' ? 'Stopped' : 'Not run'}</Tag>
+      </li>
+    );
+  }
 
   return (
     <li className="border-b border-line last:border-b-0">
@@ -235,11 +251,10 @@ function StageRow({ stage, state, n, open, onToggle }: { stage: RunStage; state:
         }}
         aria-expanded={revealed ? open : undefined}
         aria-disabled={!revealed}
-        aria-describedby={!revealed ? statusId : undefined}
+        aria-describedby={state === 'queued' ? statusId : undefined}
         className="flex min-h-[52px] w-full items-center gap-[12px] py-1.5 text-left aria-disabled:cursor-default"
       >
-        <span className="grid h-[28px] w-[28px] shrink-0 place-items-center rounded-full bg-blue-tint text-sub font-bold text-blue-info">{n}</span>{' '}
-        <span className="min-w-0 flex-1 break-words text-body font-semibold text-ink">{stage.label}</span>
+        {name}
         {state === 'complete' ? (
           <Tag kind="good">Done</Tag>
         ) : state === 'warning' ? (

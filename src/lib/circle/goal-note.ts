@@ -76,6 +76,12 @@ export type SetupRecord = Dated & {
   cost?: number;
 };
 
+/** A share's closing price on one trading day, as YYYY-MM-DD, in the share's own currency. */
+export interface DayClose {
+  on: string;
+  close: number;
+}
+
 /** How the newest quarter's sales compare with the same quarter a year before. */
 type Sales = { kind: 'revenue'; pct: number; quarterTo: string };
 
@@ -88,7 +94,16 @@ export type Reason = Dated & { key?: string } & (
 
 export type Risk = Dated & (
   | { kind: 'results'; due: string }
-  | { kind: 'run'; pct: number; days: number }
+  | {
+      kind: 'run';
+      pct: number;
+      days: number;
+      /**
+       * One closing price a trading day, the oldest first, from the day `pct` is measured from to the day it is
+       * for: what a screen draws the run as a line from. Left out when the days could not all be read.
+       */
+      closes?: DayClose[];
+    }
   | Sales
 );
 

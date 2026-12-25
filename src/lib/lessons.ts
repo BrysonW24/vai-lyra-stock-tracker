@@ -1,6 +1,9 @@
 import type { ComponentProps } from 'react';
 import type { MarkedChart } from '@/components/ScreenKitMarked';
 import type { Sketch } from '@/components/education/LessonSketch';
+import { DIVIDENDS_AND_TAX } from '@/lib/lessons-more-instruments';
+import type { PayoffPoint } from '@/components/ScreenKitShaded';
+import { ORDERS_AND_INSTRUMENTS } from '@/lib/lessons-orders';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 
 /**
@@ -29,6 +32,8 @@ export type LessonPicture = { label: string; caption: string } & (
   | { kind: 'amounts'; rows: Array<{ name: string; value: number; text: string; tone?: 'quiet' | 'accent' | 'positive' | 'negative' }>; of: number; mark?: { at: number; name: string } }
   /** A shape with its parts named on it (`MarkedChart`), and signs to tick off under it. */
   | ({ kind: 'marked'; /** What its marks are, for the key under it. */ markName?: string; signs?: Array<{ name: string; second?: string }> } & Omit<ComponentProps<typeof MarkedChart>, 'label'>)
+  /** What a trade makes or loses at each end price (`PayoffChart`): the line's corners, and the words for its gain, its loss, its break-even and its foot. */
+  | { kind: 'payoff'; points: PayoffPoint[]; gain?: string; lose?: string; even?: string; across: string }
   /** A drawing of its own, for an idea no chart above can show (`LessonSketch`). */
   | ({ kind: 'sketch'; /** Short sentences under the drawing that say how to read it. */ note?: string[] } & Sketch)
 );
@@ -55,6 +60,8 @@ export const TRY_SCREENS = {
   dividends: { name: 'Calculators, Dividends', href: '/calculators' },
   cybersecurity: { name: 'Themes, Cybersecurity', href: '/themes/cybersecurity' },
   economy: { name: 'Australian Economy', href: '/economy' },
+  commodities: { name: 'Commodities', href: '/commodities' },
+  'check-a-trade': { name: 'Portfolio, Check a trade first', href: '/portfolio' },
 } as const;
 export type TryScreen = keyof typeof TRY_SCREENS;
 
@@ -64,7 +71,7 @@ export type LessonCardData =
    * what it shows, only what the picture cannot say, and a screen to try it on. Its question follows. The picture's
    * `caption` is the line under the card. A new lesson of this kind needs its entry here and nothing else.
    */
-  | { kind: 'picture'; picture: LessonPicture; line: string; lines: string[]; tryIt: { screen: TryScreen; does: string; /** The tile's colour, by what the reader does there. Practice when left out. */ group?: 'practice' | 'research' | 'discover' | 'desk' } }
+  | { kind: 'picture'; picture: LessonPicture; line: string; lines: string[]; tryIt: { screen: TryScreen; does: string; /** The tile's colour, by what the reader does there. Practice when left out. */ group?: 'practice' | 'research' | 'discover' | 'desk'; /** More lines under the row, a sentence each, for what the screen leaves out. */ note?: string[] } | { /** Lyra has nowhere to try this: one plain line that says so, and the row opens nothing. */ says: string } }
   /** One idea: a small label, the big line, up to three short lines, and the picture it leads with. */
   | { kind: 'idea'; label: string; line: string; lines: string[]; picture?: LessonPicture }
   /** A short list under the big line: each row a name and one line, as the map of markets is drawn. */
@@ -2028,6 +2035,8 @@ export const TRACKS: Track[] = [
       },
     ],
   },
+  ORDERS_AND_INSTRUMENTS,
+  DIVIDENDS_AND_TAX,
 ];
 
 export function getTrack(id: string): Track | undefined {

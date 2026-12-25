@@ -1,7 +1,7 @@
 /**
  * Sends the one goal message a day. SERVER-ONLY.
  *
- * OFF unless GOAL_MESSAGE_ENABLED is exactly '1', and even then while GOAL_RULE_STANDS (goal-message.ts). .github/workflows/goal-message.yml rings the app; the app reads,
+ * OFF unless GOAL_MESSAGE_ENABLED is exactly '1', and while GOAL_RULE_STANDS (goal-message.ts) the switch reaches the owners alone. .github/workflows/goal-message.yml rings the app; the app reads,
  * writes (goal-note.ts) and sends. It goes at 10am in Sydney, every day, which is after the US close all year, and
  * never after midday: a message that late would arrive beside the midday read.
  *
@@ -218,8 +218,10 @@ export async function sendGoalMessages(nowMs: number, io: GoalSendIo, options: {
   const rehearsal = options.rehearsal === true;
   const result: GoalSendResult = { status: 'off', rehearsal, recipients: 0, delivered: 0, failed: 0, blocked: 0, skipped: 0, ideas: 0, pictures: 0, ideasUnread: false, waiting: 0 };
   if (!rehearsal && !goalSwitchOn()) return result;
-  // Nobody gets one while the rule stands, not even an owner in a rehearsal.
-  if (io.ruleStands ?? GOAL_RULE_STANDS) return { ...result, status: 'rule_stands' };
+  // While the rule stands the switch turns the daily message on for the owners alone, while it is tested: the
+  // same accounts a rehearsal goes to. Nobody else gets one by any path, and no rehearsal runs.
+  const ownersOnly = io.ruleStands ?? GOAL_RULE_STANDS;
+  if (ownersOnly && rehearsal) return { ...result, status: 'rule_stands' };
   // A rehearsal works with the switch off and at any hour: it is how the owners see the message before anyone else does.
   if (!rehearsal) {
     const minutes = sydneyMinutes(nowMs);
@@ -228,9 +230,9 @@ export async function sendGoalMessages(nowMs: number, io: GoalSendIo, options: {
   }
 
   const everyone = await loadGoalReaders(io.client, nowMs, rehearsal);
-  const owners = rehearsal ? new Set(await io.ownerIds()) : null;
+  const owners = rehearsal || ownersOnly ? new Set((await io.ownerIds()).filter(Boolean)) : null;
   const due = owners ? everyone.filter((reader) => owners.has(reader.chatId)) : everyone;
-  if (!due.length) return { ...result, status: 'nobody_due' };
+  if (!due.length) return { ...result, status: ownersOnly ? 'rule_stands' : 'nobody_due' };
 
   const clock = io.clock ?? Date.now;
   const startedAt = clock();

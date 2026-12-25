@@ -504,3 +504,39 @@ describe('the time the route has', () => {
     expect(late.sent).toHaveLength(1);
   });
 });
+
+describe('on for the owner while it is tested', () => {
+  const people = [{ id: '1' }, { id: '2' }, { id: '3' }];
+
+  it('goes to an owner once a day with the switch on, and to nobody else who set a goal', async () => {
+    expect(GOAL_RULE_STANDS).toBe(true);
+    const { io, sent } = rig(tables(people), { ruleStands: undefined, ownerIds: async () => ['102'] });
+    expect(await sendGoalMessages(TEN, io)).toMatchObject({ status: 'sent', rehearsal: false, recipients: 1, delivered: 1 });
+    expect(sent.map((message) => message.chatId)).toEqual(['102']);
+    // The same morning's later firings send nothing more, to the owner or to anyone.
+    await sendGoalMessages(HALF_PAST, io);
+    expect(sent.map((message) => message.chatId)).toEqual(['102']);
+  });
+
+  it('sends to nobody when no owner is connected with a goal, however many others are', async () => {
+    for (const ownerIds of [async () => [], async () => ['999'], async () => ['']]) {
+      const { io, sent } = rig(tables(people), { ruleStands: undefined, ownerIds });
+      expect((await sendGoalMessages(TEN, io)).status).toBe('rule_stands');
+      expect(sent).toHaveLength(0);
+    }
+  });
+
+  it('sends nothing to the owner with the switch off, or outside the hours', async () => {
+    const { io, sent } = rig(tables(people), { ruleStands: undefined, ownerIds: async () => ['102'] });
+    expect((await sendGoalMessages(BEFORE, io)).status).toBe('too_early');
+    vi.stubEnv('GOAL_MESSAGE_ENABLED', '');
+    expect((await sendGoalMessages(TEN, io)).status).toBe('off');
+    expect(sent).toHaveLength(0);
+  });
+
+  it('sends nothing when the owners cannot be read', async () => {
+    const { io, sent } = rig(tables(people), { ruleStands: undefined, ownerIds: async () => { throw new Error('unread'); } });
+    await expect(sendGoalMessages(TEN, io)).rejects.toThrow('unread');
+    expect(sent).toHaveLength(0);
+  });
+});

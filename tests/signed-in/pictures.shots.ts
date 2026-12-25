@@ -1,19 +1,24 @@
+import { DID_IT_PAY_STATES } from './did-it-pay-states';
 import { DRAWN, FEW, LOST, serveFlags } from './flags-sample';
+import { TWIN_STATES } from './twin-states';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { ASK_CARD_STATES } from './ask-card-states';
 import { expect, expectNoCrash, test } from '../e2e/support';
 import { FALL_STATES } from './fall-states';
 import { LEARN_ACCOUNT_STATES } from './learn-account-states';
+import { LESSON_ORDERS_STATES } from './lesson-orders-states';
 import { LESSONS_LIST_STATES } from './lessons-list-states';
 import { LINE_STATES } from './line-states';
 import { MODEL_LAB_STATES } from './model-lab-states';
+import { MOOD_STATES } from './mood-states';
 import { SPAN_STATES } from './span-states';
 import { TILE_STATES } from './tile-states';
 import { reader, signIn, type SampleUser } from './session';
 import { HOW_IT_WORKS_STATES } from './how-it-works-states';
 import { smallTargets } from './tap-sizes';
 import { BODY_FLOOR_PX, CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX, TEXT_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
+import { VERDICT_STATES } from './verdict-states';
 
 /**
  * Pictures of signed-in screens on made-up rows, for a person to set beside the mockups.
@@ -162,6 +167,7 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   { name: 'goal-set', path: '/goal/set', user: reader('goal-behind-reader@example.test') },
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },
   // Did stronger flags pay, from made-up flags: the chart, a bar pressed, how sure it is, and a band too small to draw.
+  ...VERDICT_STATES,
   { name: 'stronger-flags', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN) },
   {
     name: 'stronger-flags-band', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN),
@@ -210,6 +216,7 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
       await expect(page.getByText('Measuring the record...')).toBeVisible();
     },
   },
+  ...TWIN_STATES,
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
   // How Lyra works, closed and opened.
   ...HOW_IT_WORKS_STATES,
@@ -224,9 +231,14 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   ...TILE_STATES,
   // Learn, Account, Support and Live trading as each page opens.
   ...LEARN_ACCOUNT_STATES,
+  ...LESSON_ORDERS_STATES,
   // Every lesson as a tile led by its picture.
   ...LESSONS_LIST_STATES,
   ...SPAN_STATES,
+  // One pretend trade as its own page: it paid, it did not, sold early, and no result yet.
+  ...DID_IT_PAY_STATES,
+  // Market mood: the page, each state it has, Home's row and the World board's card.
+  ...MOOD_STATES,
 ];
 
 /** A finger needs 44px. */

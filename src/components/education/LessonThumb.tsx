@@ -93,6 +93,7 @@ function Drawn({ picture }: { picture: LessonPicture }) {
         </>
       );
     }
+    case 'payoff':
     case 'sketch':
       // Too busy to shrink: a lesson with one has a tile of its own in lesson-tiles.ts, and a test holds it to that.
       return null;

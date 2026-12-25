@@ -770,6 +770,7 @@
         "src/lib/goal-target-amount.ts",
         "src/lib/sentry-scrub.ts",
         "src/app/api/account/",
+        "src/app/api/csp-report/",
         "SECURITY.md",
         "PRIVACY.md",
         "docs/security/"
@@ -971,6 +972,8 @@
         "src/lib/watch-reasons.ts",
         "src/lib/education.ts",
         "src/lib/lessons.ts",
+        "src/lib/lessons-orders.ts",
+        "src/lib/lessons-more-instruments.ts",
         "src/lib/lesson-tiles.ts",
         "src/lib/glossary.ts",
         "src/lib/learn-progress.ts",
@@ -1099,7 +1102,7 @@
     {
       "name": "Deploy smoke",
       "command": "npm run check:deploy",
-      "enforces": "the LIVE SITE serves the version just pushed and its surfaces respond (health + content + middleware liveness); a deploy still pending is waited for, and fails once main has been 45 minutes ahead. CI proves the build; this proves the deployment - six live-only bugs once shipped behind green CI",
+      "enforces": "the LIVE SITE serves the version just pushed and its surfaces respond (health + content + middleware liveness), then a real browser opens Home, Updates, Portfolio and a stock page, signed out and in Look around, and fails on an error page or an error boundary (npm run check:deploy-pages); a deploy still pending is waited for, and fails once main has been 45 minutes ahead. CI proves the build; this proves the deployment - six live-only bugs once shipped behind green CI",
       "runsIn": "deploy-smoke workflow on every push to main"
     },
     {

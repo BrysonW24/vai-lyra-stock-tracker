@@ -10,7 +10,7 @@ import { ShareButton } from '@/components/native/ShareButton';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { MEANINGFUL_EDGE_PCT, NEW_SETUP_AFTER_DAYS, ROUND_TRIP_COST_PCT, type ScoreTest, type ScoreTestHorizon, type YardstickComparison } from '@/lib/score-test';
 import type { FlagCalibration } from '@/lib/flag-calibration';
-import { gapShowsFrom, scoreVerdict, strongMonth } from '@/lib/score-verdict';
+import { gapShowsFrom, scoreVerdict, strongMonth, verdictProgress, type VerdictProgress } from '@/lib/score-verdict';
 import { PretendTradesCard, usePretendTrades } from './PretendTrades';
 import { SignalList } from './SignalList';
 import { ByHowMuchCard, HowSureIsThis, NotYetStrongCard, StrongerFlagsCard, flagsWhen } from './StrongerFlags';
@@ -217,6 +217,26 @@ function StretchBars({ gaps }: { gaps: StretchGap[] }) {
   );
 }
 
+/** Four years of dots. A test that needs more says so in its words alone. */
+const DOTS_MOST = 52;
+
+/** When the verdict is due, as a row of dots: one for each four-week stretch the test needs, filled once measured. */
+function VerdictDots({ done, needed, about }: VerdictProgress) {
+  return (
+    <li className="border-b border-line py-[12px]">
+      {needed <= DOTS_MOST ? (
+        <span aria-hidden data-verdict-dots className="mb-[8px] flex flex-wrap gap-[6px]">
+          {Array.from({ length: needed }, (_, i) => (
+            <span key={i} className={`h-[10px] w-[10px] rounded-full ${i < done ? 'bg-blue' : 'border border-ink-3'}`} />
+          ))}
+        </span>
+      ) : null}
+      <p className="text-sub font-semibold text-ink">{`${done} of ${needed} four-week stretches measured`}</p>
+      <p className="mt-[2px] text-xs text-ink-3">{`Verdict about ${about}`}</p>
+    </li>
+  );
+}
+
 /** Two missed nights. The record is measured after each night's results, and again when someone opens the page. */
 const MEASURED_LATE_MS = 2 * DAY_MS;
 
@@ -231,20 +251,23 @@ function measuredWords(measuredAt: string | undefined, now: Date): string | null
 /**
  * The page's answer, first and largest: does the score beat simply holding? Two or three words, ONE sentence
  * on what they mean for a reader, then the picture and the two comparisons they rest on. Nothing else: the
- * founder's "why so much writing" (24 December 2026) is about this view, so every rule, gap size and date is
- * one tap down, but the day it was all measured: a kept answer can be 30 days old, and must say so here. A fail is said as plainly as a pass (src/lib/score-verdict.ts). The figure stays in ink: only
+ * founder's "why so much writing" (24 December 2026) is about this view, so every rule and gap size is one tap
+ * down. Two dates stay: the day it was all measured, since a kept answer can be 30 days old, and while it is too
+ * early, about when the verdict comes, as a row of dots (the design review he approved on 25 December 2026). A fail is said as plainly as a pass (src/lib/score-verdict.ts). The figure stays in ink: only
  * the bars are green and red.
  */
 export function ScoreVerdictCard({ test, measuredAt, now = new Date() }: { test: ScoreTest; measuredAt?: string; now?: Date }) {
   const month = strongMonth(test);
   const verdict = scoreVerdict(test);
   const measured = measuredWords(measuredAt, now);
+  const progress = verdictProgress(test, now.toISOString().slice(0, 10));
   return (
     <ListCard label="Does the score beat simply holding?">
       <li className="border-b border-line py-[12px]">
         <HeadlineFigure label="Does the score beat simply holding?" value={verdict.short} sub={verdict.say} />
         {measured ? <p className="mt-[4px] text-xs text-ink-3">{measured}</p> : null}
       </li>
+      {progress ? <VerdictDots {...progress} /> : null}
       {month ? <StretchBars gaps={stretchesOf(month)} /> : null}
       <YardstickRow name="Average scanned stock" result={month?.scan ?? null} />
       <YardstickRow name="Nasdaq-100 fund" result={month?.index ?? null} />

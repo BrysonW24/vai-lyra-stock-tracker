@@ -64,10 +64,46 @@ describe('The score verdict', () => {
     const words = plain(card());
     expect(answer()).toBe(`${QUESTION}Too early to sayUntil it passes, the Strong list is a reading list, not a reason to buy.`);
     expect(words).not.toMatch(/Not passed|Passed so far/);
-    // When it will not be too early is one tap down, never on the first view.
+    // The gap it would take is one tap down, never on the first view.
     expect(words).not.toMatch(/would show|would not show|by then/);
     expect(said()).toContain('It is too early to say whether the score passes its market test.');
     expect(said()).toMatch(/A gap of 1 point would (show from about \d+ \w{3} \d{4}|not show until about \w{3} \d{4})\./);
+  });
+
+  describe('the row of dots while it is too early', () => {
+    const NOW = new Date('2026-12-25T01:00:00Z');
+    const waiting = (over: object = {}): ScoreTest => ({ ...testScore([]), waitingOn: { yardstick: 'scan', detectablePct: 1.4, enoughFrom: '2027-04-19', spells: 6, spellsNeeded: 16, ...over } });
+    const draw = (test: ScoreTest) => {
+      const { container } = render(<ScoreVerdictCard test={test} now={NOW} />);
+      const dots = [...(container.querySelector('[data-verdict-dots]')?.children ?? [])];
+      return { words: plain(card()), dots: dots.length, filled: dots.filter((dot) => dot.classList.contains('bg-blue')).length };
+    };
+
+    it('fills one dot for each stretch measured, of those the test needs, and says about when', () => {
+      const { words, dots, filled } = draw(waiting());
+      expect([filled, dots]).toEqual([6, 16]);
+      expect(words).toContain('6 of 16 four-week stretches measured');
+      expect(words).toContain('Verdict about 19 Apr 2027');
+    });
+
+    it('names only the month when that is more than a year off', () => {
+      expect(draw(waiting({ enoughFrom: '2028-08-02', spellsNeeded: 30 })).words).toContain('Verdict about Aug 2028');
+    });
+
+    it('says the count without dots when there would be too many to read', () => {
+      const { words, dots } = draw(waiting({ enoughFrom: '2034-08-02', spellsNeeded: 104 }));
+      expect(dots).toBe(0);
+      expect(words).toContain('6 of 104 four-week stretches measured');
+    });
+
+    it('draws none once there is a verdict, once the day has gone, or on a reply kept from before the counts', () => {
+      for (const test of [{ ...waiting(), passMark: 'passed' as const }, waiting({ enoughFrom: '2026-12-01' }), waiting({ spells: undefined, spellsNeeded: undefined }), testScore([])]) {
+        const { words, dots } = draw(test);
+        expect(dots).toBe(0);
+        expect(words).not.toMatch(/stretches measured|Verdict about/);
+        cleanup();
+      }
+    });
   });
 
   describe('the day it was measured, at the top', () => {

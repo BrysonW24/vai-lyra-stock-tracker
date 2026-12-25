@@ -80,7 +80,7 @@ export function NewPinForm({ ready }: { ready: boolean }) {
   const frame = 'mx-auto flex w-full max-w-sm flex-1 flex-col gap-4 py-3 sm:flex-none sm:rounded-panel sm:border sm:border-line sm:bg-panel sm:p-6';
 
   if (done) {
-    const otherWords = { in: 'Still signed in', working: 'Signing them out', out: 'Signed out', failed: 'Not signed out. Try again.' }[others];
+    const otherWords = { in: 'Still signed in', working: 'Signing them out', out: 'Signed out', failed: 'Not signed out, so try again' }[others];
     return (
       <div className={frame}>
         <div role="status">

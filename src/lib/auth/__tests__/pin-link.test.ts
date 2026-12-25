@@ -64,18 +64,18 @@ describe('the wait between asks', () => {
 describe("the account service's words, in Lyra's", () => {
   it('says to wait when asked too often', () => {
     for (const said of ['email rate limit exceeded', 'Too many requests', 'For security purposes, you can only request this after 30 seconds.']) {
-      expect(plainPinError(said, 'send')).toBe('Too many tries. Wait a minute and try again.');
+      expect(plainPinError(said, 'send')).toBe('Too many tries, so wait a minute and try again.');
     }
   });
 
   it('never repeats words it does not know', () => {
-    expect(plainPinError('some internal failure 0x1', 'send')).toBe('The email was not sent. Nothing has changed.');
-    expect(plainPinError('some internal failure 0x1', 'save')).toBe('The PIN was not saved. Nothing has changed.');
-    expect(plainPinError('', 'send')).toBe('The email was not sent. Nothing has changed.');
+    expect(plainPinError('some internal failure 0x1', 'send')).toBe('The email was not sent, and nothing has changed.');
+    expect(plainPinError('some internal failure 0x1', 'save')).toBe('The PIN was not saved, and nothing has changed.');
+    expect(plainPinError('', 'send')).toBe('The email was not sent, and nothing has changed.');
   });
 
   it('names a PIN that is the same as before, and one that is too short', () => {
-    expect(plainPinError('New password should be different from the old password.', 'save')).toBe('That is the PIN you have now. Choose another.');
+    expect(plainPinError('New password should be different from the old password.', 'save')).toBe('Choose a PIN other than the one you have now.');
     expect(plainPinError('Password should be at least 6 characters.', 'save')).toBe('Your PIN must be 6 digits.');
   });
 

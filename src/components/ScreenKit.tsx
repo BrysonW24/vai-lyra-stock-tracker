@@ -1505,7 +1505,7 @@ export function EmptyState({
 }: {
   icon?: LucideIcon;
   line: string;
-  /** The muted line under the bold one ("Add a ticker above."); 12px under an icon, as system-states.html draws it. */
+  /** The muted line under the bold one ("Add a ticker below."); 12px under an icon, as system-states.html draws it. */
   second?: string;
   action?: ReactNode;
   /** A quiet link under the button ("Import from a broker"). */

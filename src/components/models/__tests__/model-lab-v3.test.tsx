@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /**
- * The Model Lab's run, failed states and empty page, as learn-model-lab-v3.html draws them. A run is
- * worked out in the page over data already loaded, so none of this asks a server for anything.
+ * The Model Lab's run, failed states and empty page, as learn-model-lab-v3.html and
+ * learn-model-lab-failed-run-v3.html draw them. A run is worked out in the page over data already loaded, so none of this asks a server for anything.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModelLab } from '../ModelLab';
-import { RunTimeline } from '../lab/RunTimeline';
+import { RunTimeline, STEP_MS } from '../lab/RunTimeline';
 import { DEMO_QUEUE } from '@/lib/emerging-winner/demo';
 import { buildRun, RECOMMENDED_CONFIG, type RunData } from '@/lib/models/lab';
 import { loadRuns } from '@/lib/models/lab-history';
@@ -92,21 +92,83 @@ describe('a run', () => {
 });
 
 describe('when something fails', () => {
-  it('a run that cannot be worked out says so, shows no name, saves nothing, and runs again', () => {
+  /** The bundled set with one company whose past look-alikes were not stored, so step 3 cannot be worked out. */
+  const halfStored = {
+    ...DEMO_QUEUE,
+    queue: DEMO_QUEUE.queue.map((r, i) => (i === 0 ? { ...r, analogues: undefined } : r)),
+  } as unknown as EmergingWinnerQueue;
+  const stop = (ew = halfStored) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const broken = vi.spyOn(Number.prototype, 'toLocaleString').mockImplementation(() => { throw new Error('made-up failure'); });
-    render(<ModelLab data={DATA} ew={DEMO_QUEUE} />);
+    const page = render(<ModelLab data={DATA} ew={ew} />);
     pressRun();
+    return page;
+  };
+  const row = (name: string) => plain(screen.getByText(name).closest('li'));
+
+  it('a run that stops part way says at which step, how far it got, and shows no name', () => {
+    stop();
     const said = plain(screen.getByRole('alert'));
-    expect(said).toContain('The run could not be worked out.');
+    expect(said).toContain('The run stopped at step 3 of 6');
+    expect(said).toContain('Past look-alikes could not be worked out.');
     expect(said).toContain('No company was surfaced.');
     expect(said).toMatch(/Stopped \d/);
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('Stopped at 3 of 6');
+    expect(row('Winner classifier')).toBe('2 Winner classifierDone');
+    expect(row('Past look-alikes')).toBe('3 Past look-alikes Stopped');
+    for (const [n, name] of ['Type and ranking', 'Risk gates', 'Timing and network'].entries()) expect(row(name)).toBe(`${n + 4} ${name} Not run`);
+    expect(row('Companies considered')).toBe('Companies considered3');
+    expect(row('Scores worked out')).toBe('Scores worked out3');
+    for (const name of ['Passing the risk gates', 'Surfaced']) expect(row(name)).toBe(`${name}Not reached`);
+    expect(row('What is kept')).toContain('Steps 1 and 2, shown here.');
     expect(screen.queryByText(/Ranked names/)).toBeNull();
-    expect(loadRuns()).toHaveLength(0);
-    broken.mockRestore();
-    fireEvent.click(screen.getByRole('button', { name: 'Run again' }));
+  });
+
+  it('a step that finished still opens to its log, and one that did not has nothing to press', () => {
+    stop();
+    fireEvent.click(screen.getByRole('button', { name: /Winner classifier/ }));
+    expect(screen.getByText(/^Highest resemblance:/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Past look-alikes|Risk gates/ })).toBeNull();
+  });
+
+  it('keeps the stopped run in Previous runs, with the step and no company', async () => {
+    stop();
+    expect(loadRuns()).toMatchObject([{ stoppedAt: 3, surfaced: 0, reviewed: 3, sample: true }]);
+    act(() => window.history.back());
+    await waitFor(() => expect(question()).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Previous runs' }));
+    const kept = screen.getByRole('button', { name: /^Emerging Winner · sample set/ });
+    expect(plain(kept)).toContain('Stopped at 3');
+    expect(plain(kept)).not.toContain('surfaced');
+  });
+
+  it('runs again from the first step once the failure has gone', () => {
+    const page = stop();
+    page.rerender(<ModelLab data={DATA} ew={DEMO_QUEUE} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Run again' })[0]!);
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('progressbar')).toBeTruthy();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('0 of 6 steps');
+  });
+
+  it('run again goes through the steps from the first before it says it stopped at the same one', () => {
+    vi.useFakeTimers();
+    stop();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Run again' })[0]!);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('Starting again')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('0 of 6 steps');
+    for (const name of ['Domain scores', 'Winner classifier', 'Past look-alikes']) {
+      expect(row(name)).toContain('Running');
+      act(() => { vi.advanceTimersByTime(STEP_MS); });
+    }
+    expect(plain(screen.getByRole('alert'))).toContain('The run stopped at step 3 of 6');
+  });
+
+  it('a run that cannot even count its companies stops at step 1 and says nothing was reached', () => {
+    stop({ ...DEMO_QUEUE, queue: DEMO_QUEUE.queue.map((r, i) => (i === 0 ? r : { ...r, domains: undefined })) } as unknown as EmergingWinnerQueue);
+    expect(plain(screen.getByRole('alert'))).toContain('The run stopped at step 1 of 6');
+    for (const name of ['Companies considered', 'Scores worked out', 'Passing the risk gates', 'Surfaced']) expect(row(name)).toBe(`${name}Not reached`);
+    expect(row('What is kept')).not.toContain('Step');
   });
 
   it('a page whose runs could not be read asks no question and offers one button to try again', () => {
@@ -124,11 +186,13 @@ describe('when something fails', () => {
 });
 
 describe('Previous runs with none yet', () => {
-  it('says so, and its button goes back to the question', async () => {
+  it('says so, and its button starts a run that one Back leaves for the question', async () => {
     render(<ModelLab data={DATA} ew={DEMO_QUEUE} />);
     fireEvent.click(screen.getByRole('button', { name: 'Previous runs' }));
-    expect(screen.getByText('No runs yet')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Set up a run' }));
+    expect(plain(screen.getByRole('status'))).toContain('A run shows here when it ends, finished or stopped.');
+    pressRun();
+    expect(screen.getByRole('progressbar')).toBeTruthy();
+    act(() => window.history.back());
     await waitFor(() => expect(question()).not.toBeNull());
   });
 });
