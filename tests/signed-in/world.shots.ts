@@ -15,6 +15,8 @@ const SCREENS: { name: string; path: string; ready: (page: Page) => Promise<void
   {
     name: 'wall-shares-open', path: '/world',
     ready: async (page) => {
+      // The page itself first: while it loads there is no button either, and a phone would be taken for a laptop.
+      await expect(page.getByRole('radio', { name: 'Week' }).locator('visible=true').first()).toBeVisible();
       const shares = page.getByRole('button', { name: /^Shares/ });
       // A laptop shows every tile already. The button is drawn before it works, so it is pressed until it opens.
       if (await shares.isVisible())
