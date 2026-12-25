@@ -35,13 +35,18 @@ export function themeBlocks(ranks: Extract<ThemeRanks, { status: 'ok' }>): Theme
 }
 
 /**
- * The day the five sessions end on: "Five sessions to Friday", or "to Thu or Fri" while New York's newest close is a day
- * behind Asia's. Always short enough for one line on a 320 phone: a second line would push the rest of Home down.
+ * The day the week ends on: "Week to Friday", or "Week to Thu or Fri" while New York's newest close is a day behind
+ * Asia's. Always short enough for one line on a 320 phone in its widest font: a second line would push the rest of Home
+ * down. The foot of the card says a week is five sessions.
  */
 export function weekWords({ asOf, usAsOf }: Extract<ThemeRanks, { status: 'ok' }>, now?: Date): string {
-  if (!usAsOf || usAsOf >= asOf) return `Five sessions to ${sessionDayWords(asOf, now)}`;
+  if (!usAsOf || usAsOf >= asOf) return `Week to ${sessionDayWords(asOf, now)}`;
   const [us, last] = [dayLabel(usAsOf), dayLabel(asOf)];
-  return withinTheWeek(usAsOf, now) ? `Five sessions to ${us.slice(0, 3)} or ${last.slice(0, 3)}` : `To ${us} or ${last}`;
+  if (withinTheWeek(usAsOf, now)) return `Week to ${us.slice(0, 3)} or ${last.slice(0, 3)}`;
+  // Over a week old, as dates: "23 or 24 Dec", "30 Nov or 1 Dec".
+  const [usDay, usMonth] = us.split(' ').slice(1);
+  const [day, month] = last.split(' ').slice(1);
+  return `Week to ${usDay}${usMonth === month ? '' : ` ${usMonth}`} or ${day} ${month}`;
 }
 
 /** The card is one height in every state, so nothing under it on Home moves when the figures arrive. */
