@@ -1,0 +1,8 @@
+{
+  "title": "US and Australian shares in one line and one total",
+  "highlights": [
+    "Home's first card now draws US and Australian shares together as one line in Australian dollars against the S&P 500, each day at that day's exchange rate.",
+    "A total across both currencies uses the European Central Bank's daily rate, and the page names it."
+  ],
+  "bump": "patch"
+}
