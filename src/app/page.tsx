@@ -183,7 +183,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const uncounted = noneCounted(data.portfolio, book);
   const cockpitEmpty = data.portfolio.length === 0 && cashAvailable <= 0;
   // The reader's own plan. A goal that could not be read leaves the card as it was, never "no goal".
-  const goalPlan = goalCardPlan({ saved: savedGoal, live: data.mode === 'supabase' && !data.unavailable, baseCurrency, bookCurrency: book.currency, equity: cockpitEmpty ? null : equity, note: book.note, uncounted, today: localDayIso(new Date()), months: goalMonths });
+  const goalPlan = goalCardPlan({ saved: savedGoal, live: data.mode === 'supabase' && !data.unavailable, baseCurrency, bookCurrency: book.currency, equity: cockpitEmpty ? null : equity, note: book.note, whole: book.whole, uncounted, today: localDayIso(new Date()), months: goalMonths });
   // The same rule for the calendar: stored dates, or sample ones on the marked demo only. Null means it was not
   // read or holds no dates, and then no card says who reports today or that nobody does.
   const reportDates = calendar && !calendar.unavailable && calendar.events.length > 0 && (calendar.source === 'live' || data.mode === 'demo') ? calendar.events : null;

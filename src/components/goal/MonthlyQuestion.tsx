@@ -166,6 +166,8 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
         if (!(await put({ today, month, answer: 'added', amount }))) throw new Error('not kept');
         setGiven(amount);
         setDiffering(false);
+        // Your months, on this page or a kept copy, list the amount and the total as they now are.
+        router.refresh();
       } catch {
         setFailed(true);
       } finally {

@@ -199,6 +199,8 @@ describe('a different amount', () => {
     expect(sent('PUT').at(-1)!.body).toEqual({ today: TODAY, month: '2026-12-01', answer: 'added', amount: 350 });
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByRole('button', { name: 'Different amount' })).toBeTruthy();
+    // The page is read again after the answer and again after the amount, so Your months lists the amount and the total as they now are.
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 
   it('sends nothing for an amount that is not one, and says what to enter', async () => {
