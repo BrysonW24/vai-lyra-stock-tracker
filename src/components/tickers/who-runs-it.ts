@@ -87,12 +87,15 @@ export function tradeRows({ latest }: Insiders): TradeRow[] {
   });
 }
 
-/** What "No price" means, then each amount that leaves shares out because their price is only in a footnote. */
+/**
+ * What "No price" means, then each amount that leaves shares out because their price is only in a footnote. A line is
+ * said once: a fund and its director can each file the same trade.
+ */
 export function footnoteLines({ latest }: Insiders): string[] {
   const part = latest.filter((trade) => trade.usd > 0 && trade.sharesNoPrice);
   return [
     ...(latest.some((trade) => trade.usd <= 0 && trade.sharesNoPrice) ? ['No price means the filing gives it only in a footnote.'] : []),
-    ...part.map((trade) => `${usdShort(trade.usd)} leaves out ${sharesWords(Math.round(trade.sharesNoPrice!))} with a price only in a footnote.`),
+    ...new Set(part.map((trade) => `${usdShort(trade.usd)} leaves out ${sharesWords(Math.round(trade.sharesNoPrice!))} with a price only in a footnote.`)),
   ];
 }
 

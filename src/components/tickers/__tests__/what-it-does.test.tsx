@@ -52,10 +52,9 @@ it('says a failed read did not load, and offers to try again', async () => {
   expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
 });
 
-it('says what Lyra does not have for an ASX company, and reads nothing', async () => {
-  await show('EXA.AX', { facts: {} });
-  expect(screen.getByText("Lyra can't say what this company does yet.")).toBeTruthy();
-  expect(screen.getByText('It reads annual reports filed in the US, and this company is listed on the ASX.')).toBeTruthy();
+it('draws no card for an ASX company, and reads nothing', async () => {
+  await show('EXA.AX', { facts: { does } });
+  expect(document.body.textContent).toBe('');
   expect(read.company).not.toHaveBeenCalled();
 });
 
