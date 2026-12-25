@@ -21,7 +21,7 @@ import LessonLoading from '@/app/education/lesson/[track]/[n]/loading';
 import { TrackLessons } from '@/components/education/LearnProgressViews';
 import { LessonPlayer } from '@/components/education/LessonPlayer';
 import { LessonSketch } from '@/components/education/LessonSketch';
-import { TRY_SCREENS, getLesson, getTrack, lessonPicture } from '@/lib/lessons';
+import { TRY_SCREENS, getLesson, getTrack, lessonPicture, namedLesson, namedTrack } from '@/lib/lessons';
 import { loadLearnProgress } from '@/lib/learn-progress';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -104,6 +104,24 @@ describe('a picture-first lesson', () => {
     expect((await screen.findByRole('link', { name: 'Start lesson 1' })).getAttribute('href')).toBe('/education/lesson/indicators-and-their-limits/1');
     const rows = within(screen.getByRole('region', { name: 'Lessons' })).getAllByRole('link');
     expect(rows.map((row) => row.textContent!.match(/^\d+/)?.[0])).toEqual(['1', '2', '3', '4', '5', '6', '7']);
+  });
+
+  it('opens the same lesson from an address made before Reading patterns was split', () => {
+    const opened = (raw: string) => {
+      const found = namedLesson('reading-patterns', raw);
+      return found && `${found.track.id}/${found.n} ${found.lesson.title}`;
+    };
+    expect(['1', '3', '7', 'volume', 'what-rsi-is-saying'].map(opened)).toEqual([
+      'reading-a-chart/1 Trend',
+      'indicators-and-their-limits/6 The setup Lyra scores',
+      'reading-a-chart/6 Which chart to read',
+      'indicators-and-their-limits/1 Volume',
+      'indicators-and-their-limits/3 What RSI is saying',
+    ]);
+    // A lesson that track never held is still not found there.
+    expect(['0', '8', 'momentum', 'nonsense'].map(opened)).toEqual([null, null, null, null]);
+    expect(namedTrack('reading-patterns')?.id).toBe('reading-a-chart');
+    expect(namedTrack('nonsense')).toBeUndefined();
   });
 
   it('teaches RSI and MACD before the setup that is scored on them', () => {

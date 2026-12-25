@@ -203,20 +203,36 @@ const FALLING = [20, 30, 43.3, 53.3, 66.7, 76.7, 83.3, 86.7];
 const oneLine = (heights: number[]) => small([{ line: along(heights, SMALL), ink: 'ink', thick: 2 }]);
 export const MOMENTUM_CHECK = { faster: oneLine(SPEEDING_UP), slower: oneLine(SLOWING), falling: oneLine(FALLING) };
 
-const twoAverages = (long: number[], short: number[]): Sketch => ({
-  ...small([
-    { line: along(long, SMALL), ink: 'three', thick: 2 },
-    { line: along(short, SMALL), ink: 'two', thick: 2 },
+/** The reply to a wrong tap: the same picture with the mistake said on it, at a clear spot. */
+const saying = (sheet: Sketch, says: string, at: [x: number, y: number], lean?: 'middle' | 'end'): Sketch => ({ ...sheet, parts: [...sheet.parts, { says, at, lean }] });
+const oneLineLarge = (heights: number[]) => tapped([{ line: along(heights, TAPPED), ink: 'ink', thick: 2 }], ['Week 1', 'Week 6', 'Week 12']);
+export const MOMENTUM_MISTAKES = {
+  faster: saying(oneLineLarge(SPEEDING_UP), 'Getting steeper', [120, 40], 'end'),
+  falling: saying(oneLineLarge(FALLING), 'Going down', [150, 40]),
+};
+
+const twoAverages = (long: number[], short: number[], large = false): Sketch => ({
+  ...(large ? (parts: SketchPart[]) => tapped(parts, ['Month 1', 'Month 6', 'Month 12']) : small)([
+    { line: along(long, large ? TAPPED : SMALL), ink: 'three', thick: 2 },
+    { line: along(short, large ? TAPPED : SMALL), ink: 'two', thick: 2 },
   ]),
   keys: [
     { name: '50-day', slot: 1 },
     { name: '200-day', slot: 2 },
   ],
 });
+/** The 200-day, then the 50-day. */
+const STAYS_UNDER = [[50, 52.1, 54.2, 54.2, 54.2, 52.1, 50, 47.9], [83.3, 87.5, 83.3, 79.2, 75, 70.8, 68.8, 66.7]] as const;
+const CROSSES_BELOW = [[50, 47.9, 45.8, 45.8, 47.9, 50, 54.2, 58.3], [16.7, 25, 37.5, 50, 62.5, 70.8, 75, 79.2]] as const;
 export const AVERAGES_CHECK = {
-  under: twoAverages([50, 52.1, 54.2, 54.2, 54.2, 52.1, 50, 47.9], [83.3, 87.5, 83.3, 79.2, 75, 70.8, 68.8, 66.7]),
-  below: twoAverages([50, 47.9, 45.8, 45.8, 47.9, 50, 54.2, 58.3], [16.7, 25, 37.5, 50, 62.5, 70.8, 75, 79.2]),
+  under: twoAverages(...STAYS_UNDER),
+  below: twoAverages(...CROSSES_BELOW),
   above: twoAverages([50, 54.2, 58.3, 58.3, 56.2, 52.1, 45.8, 39.6], [75, 79.2, 75, 66.7, 54.2, 41.7, 29.2, 16.7]),
+};
+
+export const AVERAGES_MISTAKES = {
+  under: saying(twoAverages(...STAYS_UNDER, true), 'Closer, but still under', [250, 40], 'end'),
+  below: saying(twoAverages(...CROSSES_BELOW, true), 'The 50 crosses below', [250, 40], 'end'),
 };
 
 /** Every second day: the band's upper and lower edges, and the price inside it. */
@@ -230,6 +246,10 @@ export const BAND_CHECK = tapped(
   ],
   ['Jul', 'Sep', 'Dec'],
 );
+export const BAND_MISTAKES = {
+  narrow: saying(BAND_CHECK, 'Narrow: quiet weeks', [0, 88]),
+  wider: saying(BAND_CHECK, 'Wider than before', [135, 14], 'end'),
+};
 
 const CHECK_RSI = [28.4, 26.8, 25.2, 22.5, 18.1, 17.3, 18.9, 15, 17.4, 14.9, 14.3, 13.7, 12.7, 11, 10.5, 9.3, 8.5, 7.8, 7.2, 6.9, 6, 6.9, 6, 5.7, 5.3, 10.2, 9.6, 11.9, 20.1, 19.4, 19.1, 28.3, 29.5, 26.6, 30.5, 27.6, 30.7, 32.2, 37, 47.5, 45.7, 54.6, 56.7, 57.4, 60.8, 64.5, 62.6, 61.2, 68.9, 69.8, 65.6, 69.7, 71.6, 73.4, 72.7, 75.8, 77.4, 78.9, 78.1, 81.8, 81, 81.6, 84.3, 84.5, 85.3, 85.5, 86.8, 87.6, 88.8, 89.3, 87.8, 90, 90.7, 91.1, 91.8, 92.2, 92.5, 92.5];
 export const RSI_CHECK = ((): Sketch => {
@@ -246,6 +266,10 @@ export const RSI_CHECK = ((): Sketch => {
     ['Sep', 'Oct', 'Dec'],
   );
 })();
+export const RSI_MISTAKES = {
+  over: saying(RSI_CHECK, 'Over 70: overbought', [122, 16]),
+  between: saying(RSI_CHECK, 'Between 30 and 70', [118, 60], 'end'),
+};
 /** The same, for a panel that starts after the figures down its side. */
 export const placeBeside = (x: number, y: number): [x: number, y: number] => place((across(beside(TAPPED), x) / 250) * 100, y);
 
@@ -258,11 +282,16 @@ export const MACD_CHECK = ((): Sketch => {
       { shape: `0,${nought} ${gap} 250,${nought}`, fill: 'one', faint: 0.18 },
       level(50, TAPPED),
       { line: gap, ink: 'ink', thick: 2 },
-      { says: 'Zero', at: [250, nought + 15], lean: 'end', look: 'quiet' },
+      { says: 'Zero', at: [0, nought - 6], look: 'quiet' },
     ],
     ['Sep', 'Oct', 'Dec'],
   );
 })();
+
+export const MACD_MISTAKES = {
+  below: saying(MACD_CHECK, 'Below zero', [55, 106], 'middle'),
+  growing: saying(MACD_CHECK, 'Still growing', [78, 26], 'end'),
+};
 
 /** The lesson's own picture without its words, which would answer the question. */
 export const NOT_KNOWN_CHECK = tapped(
@@ -275,3 +304,4 @@ export const NOT_KNOWN_CHECK = tapped(
   ['Sep', 'Today', 'Next'],
   155,
 );
+export const NOT_KNOWN_MISTAKES = { next: saying(NOT_KNOWN_CHECK, 'Not known yet', [202, 96], 'middle') };

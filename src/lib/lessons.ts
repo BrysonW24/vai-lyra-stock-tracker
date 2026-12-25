@@ -3,7 +3,7 @@ import type { MarkedChart } from '@/components/ScreenKitMarked';
 import type { BandChart } from '@/components/ScreenKitShaded';
 import type { ChartKey } from '@/components/ScreenKitCharts';
 import type { Sketch } from '@/components/education/LessonSketch';
-import { AVERAGES_CHECK, BAND_CHECK, BOLLINGER_CHART, MACD_CHECK, MACD_PICTURE, MOMENTUM_CHECK, MOMENTUM_PICTURE, MOVING_AVERAGES_PICTURE, NOT_KNOWN_CHECK, NOT_KNOWN_PICTURE, OVERSOLD_PICTURE, RSI_CHECK, place, placeBeside } from '@/lib/lesson-charts';
+import { AVERAGES_CHECK, AVERAGES_MISTAKES, BAND_CHECK, BAND_MISTAKES, BOLLINGER_CHART, MACD_CHECK, MACD_MISTAKES, MACD_PICTURE, MOMENTUM_CHECK, MOMENTUM_MISTAKES, MOMENTUM_PICTURE, MOVING_AVERAGES_PICTURE, NOT_KNOWN_CHECK, NOT_KNOWN_MISTAKES, NOT_KNOWN_PICTURE, OVERSOLD_PICTURE, RSI_CHECK, RSI_MISTAKES, place, placeBeside } from '@/lib/lesson-charts';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 
 /**
@@ -46,7 +46,9 @@ export type LessonPicture = { label: string; caption: string } & (
  *   row under the picture ("It never fills"). At least one answer has a spot.
  * `label` stays in both: it is the button's spoken name, and is not printed on a picture, where it would give the
  * answer away. `shows` is the reply to a tap: the picture drawn again with the mistake marked. For a picture answer it
- * is drawn under the `why`; for a point it takes the place of the question's own picture. Nothing about an answer is saved.
+ * is drawn under the `why`; for a point it takes the place of the question's own picture. Every wrong answer has one, with
+ * the mistake labelled on it, and a test holds the lessons to that. Nothing about an answer is saved: the lesson's tick,
+ * which the right tap earns, is the only thing kept.
  */
 export type LessonAnswerData = {
   value: string;
@@ -241,9 +243,14 @@ export const TRACKS: Track[] = [
                   caption: 'Made-up shapes',
                 },
                 shows: {
-                  kind: 'lines',
-                  lines: [{ name: 'Your pick, heading down this week', points: [8, 8.6, 9.4, 10.2, 10.8, 11, 10.9, 10.5, 10] }],
-                  days: ['Week 1', 'Week 3', 'Week 5'],
+                  kind: 'marked',
+                  lines: [{ look: 'own', end: true, points: [8, 8.6, 9.4, 10.2, 10.8, 11, 10.9, 10.5, 10] }],
+                  top: 14,
+                  bottom: 8,
+                  grid: [14, 11, 8],
+                  shade: { from: 5, to: 8, tone: 'negative' },
+                  labels: [{ says: 'Heading down this week', look: 'plain', at: 7, value: 12 }],
+                  days: ['Week 1', 'Week 5'],
                   label: 'Your pick again: a made-up price line that rises to $11, then heads down to $10 this week',
                   caption: 'A made-up shape, in dollars',
                 },
@@ -252,6 +259,17 @@ export const TRACKS: Track[] = [
                 value: 'flat',
                 label: 'Flat all along',
                 why: 'It sits at $10 and has not turned either way.',
+                shows: {
+                  kind: 'marked',
+                  lines: [{ look: 'own', end: true, points: [10, 10, 10, 10, 10, 10, 10, 10, 10] }],
+                  top: 14,
+                  bottom: 8,
+                  grid: [14, 11, 8],
+                  labels: [{ says: 'No turn either way', look: 'plain', at: 4, value: 10 }],
+                  days: ['Week 1', 'Week 5'],
+                  label: 'Your pick again: a made-up price line that stays at $10 all the way, with no turn',
+                  caption: 'A made-up shape, in dollars',
+                },
                 picture: {
                   kind: 'line',
                   points: [10, 10, 10.1, 10, 9.9, 10, 10, 10.1, 10],
@@ -540,17 +558,19 @@ export const TRACKS: Track[] = [
             kind: 'question',
             line: 'This market rose every week: where is its rise slowest?',
             on: {
-              kind: 'line',
-              points: [100, 104, 107, 109, 110],
-              marks: [110, 105, 100],
-              days: ['Start', 'Week 2', 'Week 4'],
+              kind: 'marked',
+              lines: [{ look: 'own', end: true, points: [100, 104, 107, 109, 110] }],
+              top: 112,
+              bottom: 98,
+              grid: [110, 105, 100],
+              days: ['Start', 'Week 4'],
               label: 'A made-up market still rising, each week adding less: 4, 3, 2, then 1',
               caption: 'A made-up market',
             },
             answers: [
-              { value: 'first', label: 'The first week', why: 'That week adds 4, the fastest of the four.', spot: [12, 80] },
-              { value: 'last', label: 'The last week', why: 'It adds only 1: the level still climbs while the speed falls.', spot: [88, 5] },
-              { value: 'nowhere', label: 'Nowhere, it rises the same each week', says: 'It rises the same each week', why: 'Each week adds less than the one before: 4, 3, 2, then 1.' },
+              { value: 'first', label: 'The first week', why: 'That week adds 4, the fastest of the four.', spot: [12.5, 71], shows: { kind: 'marked', lines: [{ look: 'own', end: true, points: [100, 104, 107, 109, 110] }], top: 112, bottom: 98, grid: [110, 105, 100], shade: { from: 0, to: 1, tone: 'negative' }, labels: [{ says: 'Up 4: the fastest week', look: 'plain', at: 0, value: 108 }], days: ['Start', 'Week 4'], label: 'The same made-up market, with the first week marked: it adds 4, the fastest of the four', caption: 'A made-up market' } },
+              { value: 'last', label: 'The last week', why: 'It adds only 1: the level still climbs while the speed falls.', spot: [87.5, 18] },
+              { value: 'nowhere', label: 'Nowhere, it rises the same each week', says: 'It rises the same each week', why: 'Each week adds less than the one before: 4, 3, 2, then 1.', shows: { kind: 'marked', lines: [{ look: 'own', end: true, points: [100, 104, 107, 109, 110] }], top: 112, bottom: 98, grid: [110, 105, 100], labels: [{ says: 'Up 4', look: 'plain', side: 'under', at: 0, value: 100 }, { says: 'Up 1', look: 'plain', side: 'under', at: 4, value: 110 }], days: ['Start', 'Week 4'], label: 'The same made-up market, with the first week marked up 4 and the last week marked up 1', caption: 'A made-up market' } },
             ],
             right: 'last',
           },
@@ -1067,8 +1087,8 @@ export const TRACKS: Track[] = [
             kind: 'question',
             line: 'Tap the chart where the 50-day average has crossed above the 200-day.',
             answers: [
-              { value: 'under', label: 'The 50-day starts below and ends below, closer', why: 'The 50 is getting closer to the 200, but it is still under it.', picture: { kind: 'sketch', ...AVERAGES_CHECK.under, label: 'The 50-day line starts below the 200-day line and ends below it, closer', caption: 'Made-up shares over the same year' } },
-              { value: 'below', label: 'The 50-day starts above and ends below', why: 'Here the 50 crossed below the 200, so look for a 50 that ends on top.', picture: { kind: 'sketch', ...AVERAGES_CHECK.below, label: 'The 50-day line starts above the 200-day line and ends below it', caption: 'Made-up shares over the same year' } },
+              { value: 'under', label: 'The 50-day starts below and ends below, closer', why: 'The 50 is getting closer to the 200, but it is still under it.', picture: { kind: 'sketch', ...AVERAGES_CHECK.under, label: 'The 50-day line starts below the 200-day line and ends below it, closer', caption: 'Made-up shares over the same year' }, shows: { kind: 'sketch', ...AVERAGES_MISTAKES.under, label: 'Your pick again: the 50-day line gets closer to the 200-day line and is still under it', caption: 'A made-up share over a year' } },
+              { value: 'below', label: 'The 50-day starts above and ends below', why: 'Here the 50 crossed below the 200, so look for a 50 that ends on top.', picture: { kind: 'sketch', ...AVERAGES_CHECK.below, label: 'The 50-day line starts above the 200-day line and ends below it', caption: 'Made-up shares over the same year' }, shows: { kind: 'sketch', ...AVERAGES_MISTAKES.below, label: 'Your pick again: the 50-day line crosses below the 200-day line', caption: 'A made-up share over a year' } },
               { value: 'above', label: 'The 50-day starts below and ends above', why: 'Averages turn late, so the cross comes after much of the move.', picture: { kind: 'sketch', ...AVERAGES_CHECK.above, label: 'The 50-day line starts below the 200-day line and ends above it', caption: 'Made-up shares over the same year' } },
             ],
             right: 'above',
@@ -1147,9 +1167,9 @@ export const TRACKS: Track[] = [
             kind: 'question',
             line: 'Tap the share that is still rising, but more slowly.',
             answers: [
-              { value: 'faster', label: 'Climbs slowly at first and steeply at the end', why: 'This one is speeding up, so look for one that adds less each week.', picture: { kind: 'sketch', ...MOMENTUM_CHECK.faster, label: 'A line that climbs slowly at first and steeply at the end', caption: 'Made-up shares over the same 12 weeks' } },
+              { value: 'faster', label: 'Climbs slowly at first and steeply at the end', why: 'This one is speeding up, so look for one that adds less each week.', picture: { kind: 'sketch', ...MOMENTUM_CHECK.faster, label: 'A line that climbs slowly at first and steeply at the end', caption: 'Made-up shares over the same 12 weeks' }, shows: { kind: 'sketch', ...MOMENTUM_MISTAKES.faster, label: 'Your pick again: a line that gets steeper towards the end', caption: 'A made-up share over 12 weeks' } },
               { value: 'slower', label: 'Climbs steeply at first and flattens near the top', why: 'Momentum has faded, and the direction has not changed.', picture: { kind: 'sketch', ...MOMENTUM_CHECK.slower, label: 'A line that climbs steeply at first and flattens near the top', caption: 'Made-up shares over the same 12 weeks' } },
-              { value: 'falling', label: 'Goes down from start to end', why: 'This one is falling, so look for one that is still going up, but by less each week.', picture: { kind: 'sketch', ...MOMENTUM_CHECK.falling, label: 'A line that goes down from start to end', caption: 'Made-up shares over the same 12 weeks' } },
+              { value: 'falling', label: 'Goes down from start to end', why: 'This one is falling, so look for one that is still going up, but by less each week.', picture: { kind: 'sketch', ...MOMENTUM_CHECK.falling, label: 'A line that goes down from start to end', caption: 'Made-up shares over the same 12 weeks' }, shows: { kind: 'sketch', ...MOMENTUM_MISTAKES.falling, label: 'Your pick again: a line that goes down from start to end', caption: 'A made-up share over 12 weeks' } },
             ],
             right: 'slower',
           },
@@ -1189,8 +1209,8 @@ export const TRACKS: Track[] = [
             line: 'Tap where the price has been jumpiest.',
             on: { kind: 'sketch', ...BAND_CHECK, label: 'A made-up price in its band from July to December: narrow until August, wider in September, widest in December', caption: 'Made-up figures over six months' },
             answers: [
-              { value: 'narrow', label: 'August, where the band is narrow', why: 'The band is narrow there, which means quiet weeks.', spot: place(21, 47) },
-              { value: 'wider', label: 'September, where the band is wider', why: 'The band is wider there, but look for the most room between its two edges.', spot: place(48, 36) },
+              { value: 'narrow', label: 'August, where the band is narrow', why: 'The band is narrow there, which means quiet weeks.', spot: place(21, 47), shows: { kind: 'sketch', ...BAND_MISTAKES.narrow, label: 'The same price in its band, with the quiet weeks named where the band is narrow', caption: 'Made-up figures over six months' } },
+              { value: 'wider', label: 'September, where the band is wider', why: 'The band is wider there, but look for the most room between its two edges.', spot: place(48, 36), shows: { kind: 'sketch', ...BAND_MISTAKES.wider, label: 'The same price in its band, wider in September than before', caption: 'Made-up figures over six months' } },
               { value: 'widest', label: 'December, where the band is widest', why: 'The band is widest there: width is what it measures, and it does not say which way.', spot: place(88, 67) },
             ],
             right: 'widest',
@@ -1326,8 +1346,8 @@ export const TRACKS: Track[] = [
             line: 'Tap where RSI is under 30.',
             on: { kind: 'sketch', ...RSI_CHECK, label: 'A made-up RSI from September to December: over 70 early on, between the lines in October, under 30 in December', caption: 'Made-up figures over three months' },
             answers: [
-              { value: 'over', label: 'September, RSI near 95', why: 'RSI is over 70 there, which is called overbought: the buying has been hard.', spot: placeBeside(31, 5) },
-              { value: 'between', label: 'October, RSI near 54', why: 'Between 30 and 70, RSI is neither overbought nor oversold.', spot: placeBeside(52, 46) },
+              { value: 'over', label: 'Early October, RSI near 95', why: 'RSI is over 70 there, which is called overbought: the buying has been hard.', spot: placeBeside(31, 5), shows: { kind: 'sketch', ...RSI_MISTAKES.over, label: 'The same RSI, with the part over 70 named as overbought', caption: 'Made-up figures over three months' } },
+              { value: 'between', label: 'Late October, RSI near 54', why: 'Between 30 and 70, RSI is neither overbought nor oversold.', spot: placeBeside(52, 46), shows: { kind: 'sketch', ...RSI_MISTAKES.between, label: 'The same RSI, with the part between 30 and 70 named', caption: 'Made-up figures over three months' } },
               { value: 'under', label: 'December, RSI near 13', why: 'The selling has been hard, which is what oversold describes, and it does not say the fall is over.', spot: placeBeside(86, 87) },
             ],
             right: 'under',
@@ -1415,8 +1435,8 @@ export const TRACKS: Track[] = [
             line: 'Tap where MACD is above zero and shrinking.',
             on: { kind: 'sketch', ...MACD_CHECK, label: 'A made-up MACD from September to December: below zero, then above it and growing, then above it and shrinking', caption: 'Made-up figures over three months' },
             answers: [
-              { value: 'below', label: 'September, below zero', why: 'MACD is below zero there: the fast average is under the slow one.', spot: place(22, 64) },
-              { value: 'growing', label: 'October, above zero and climbing', why: 'The gap is getting wider there, so the move is gaining pace.', spot: place(40, 31) },
+              { value: 'below', label: 'September, below zero', why: 'MACD is below zero there: the fast average is under the slow one.', spot: place(22, 64), shows: { kind: 'sketch', ...MACD_MISTAKES.below, label: 'The same MACD, with the part below zero named', caption: 'Made-up figures over three months' } },
+              { value: 'growing', label: 'October, above zero and climbing', why: 'The gap is getting wider there, so the move is gaining pace.', spot: place(40, 31), shows: { kind: 'sketch', ...MACD_MISTAKES.growing, label: 'The same MACD, with the part that is still growing named', caption: 'Made-up figures over three months' } },
               { value: 'shrinking', label: 'November, above zero and coming down', why: 'The move is losing pace: the fast average is still above the slow one, but by less.', spot: place(74, 29) },
             ],
             right: 'shrinking',
@@ -1555,7 +1575,7 @@ export const TRACKS: Track[] = [
             on: { kind: 'sketch', ...NOT_KNOWN_CHECK, label: 'A made-up price from September to today, then a blank part for what comes next', caption: 'A made-up share' },
             answers: [
               { value: 'past', label: 'The prices up to today', why: 'RSI, MACD and the averages all rearrange that one part, and none of them has the part after today.', spot: place(30, 28) },
-              { value: 'next', label: 'The part after today', why: 'That part has not happened yet, so no indicator has it.', spot: place(81, 50) },
+              { value: 'next', label: 'The part after today', why: 'That part has not happened yet, so no indicator has it.', spot: place(81, 50), shows: { kind: 'sketch', ...NOT_KNOWN_MISTAKES.next, label: 'The same price up to today, with the part after it named as not known yet', caption: 'A made-up share' } },
             ],
             right: 'past',
           },
@@ -2349,6 +2369,16 @@ export function getTrack(id: string): Track | undefined {
   return TRACKS.find((track) => track.id === id);
 }
 
+/** Tracks that were split up: where the old address leads, and the lessons it held, in their places then. */
+const SPLIT_TRACKS: ReadonlyMap<string, { opens: string; held: readonly string[] }> = new Map([
+  ['reading-patterns', { opens: 'reading-a-chart', held: ['trend', 'support-and-resistance', 'the-setup-lyra-scores', 'volume', 'what-rsi-is-saying', 'what-macd-is-saying', 'which-chart-to-read'] }],
+]);
+
+/** The track an address names, for a page: a track that was split opens the one its first lesson went to. */
+export function namedTrack(id: string): Track | undefined {
+  return getTrack(id) ?? getTrack(SPLIT_TRACKS.get(id)?.opens ?? '');
+}
+
 /** A lesson by its track and its number (1 is the first), or undefined when there is none. */
 export function getLesson(trackId: string, n: number): Lesson | undefined {
   if (!Number.isInteger(n) || n < 1) return undefined;
@@ -2368,6 +2398,12 @@ export function lessonPlace(track: { title: string; length: number }, n: number)
 
 /** The lesson an address names, by its place in the track or its stable id, or null when there is none. */
 export function namedLesson(trackId: string, raw: string): { track: Track; lesson: Lesson; n: number } | null {
+  const split = SPLIT_TRACKS.get(trackId);
+  if (split) {
+    const id = /^\d+$/.test(raw) ? split.held[Number(raw) - 1] : split.held.find((held) => held === raw);
+    const now = id ? TRACKS.find((track) => lessonNumber(track.id, id)) : undefined;
+    return now ? namedLesson(now.id, id!) : null;
+  }
   const n = /^\d+$/.test(raw) ? Number(raw) : (lessonNumber(trackId, raw) ?? NaN);
   const track = getTrack(trackId);
   const lesson = getLesson(trackId, n);

@@ -84,7 +84,8 @@ function PictureCard({ card }: { card: Extract<LessonCardData, { kind: 'picture'
 /**
  * One lesson (learn-lesson-v3.html): its cards one at a time under a strip of steps, each idea led by its
  * picture, Next to move on, and the head's back arrow to the card before. A question shows each answer's why and
- * never scores or blocks: the reader may tap another, and Next is always there. The last card is the win.
+ * never scores or blocks: the reader may tap another, and Next is always there. The last card is the win. A question
+ * answered with pictures ticks the lesson only on the right tap; see `won` below.
  */
 export function LessonPlayer({
   trackId,
@@ -110,7 +111,13 @@ export function LessonPlayer({
   const toTop = () => document.documentElement.scrollTo?.({ top: 0, behavior: 'instant' });
   // The one write of progress: reaching the win card marks this lesson finished on this device.
   const [doneCount, setDoneCount] = useState(n);
-  const won = at === lesson.cards.length;
+  // A question answered with pictures has to be answered right for the tick. A wrong tap can be tried again, and Next
+  // and the ways out are always there: going on without the right tap just leaves the lesson unticked.
+  const asked = lesson.cards.flatMap((each, place) => (each.kind === 'question' && answerMode(each) !== 'words' ? [{ place, right: each.right }] : []));
+  const open = asked.find((question) => picked[question.place] !== question.right);
+  // The right tap on a lesson's last card is the win itself: it is ticked there and then, under the reply.
+  const wonHere = !open && asked.length > 0 && at === lesson.cards.length - 1 && asked.at(-1)?.place === at;
+  const won = !open && (at === lesson.cards.length || wonHere);
   const [unsaved, setUnsaved] = useState(false);
   const save = useCallback(() => {
     const progress = markLessonDone(trackId, n);
@@ -127,26 +134,36 @@ export function LessonPlayer({
     toTop();
   };
 
-  const sub = !card ? 'Lesson done' : card.kind === 'question' ? 'Check yourself' : at === 0 ? lessonPlace({ title: trackTitle, length: trackLength }, n) : card.kind === 'picture' ? trackTitle : card.label;
+  const sub = won ? 'Lesson done' : !card ? 'Not ticked yet' : card.kind === 'question' ? 'Check yourself' : at === 0 ? lessonPlace({ title: trackTitle, length: trackLength }, n) : card.kind === 'picture' ? trackTitle : card.label;
+  const win = (
+    <>
+      {unsaved ? (
+        <>
+          <Notice kind="caution" headline="Not saved yet" lines={['This device did not keep it, so this lesson may show as not done.']} />
+          <Action quiet wide onClick={save}>Try saving again</Action>
+        </>
+      ) : null}
+      <section className="terminal-panel rounded-card">
+        <EmptyState icon={Check} group="discover" line={lesson.learned} />
+        <div className="px-[16px] pb-[16px]">
+          <Steps label={trackTitle} done={doneCount} of={trackLength} named />
+        </div>
+      </section>
+    </>
+  );
   return (
     <div className="grid gap-[12px]">
       {at === 0 ? <PageHeader title={lesson.title} sub={sub} backHref={trackHref(trackId)} /> : <PageHeader title={lesson.title} sub={sub} onBack={() => go(at - 1)} />}
-      <Steps label="Card" done={at + 1} of={total} />
+      <Steps label="Card" done={won ? total : at + 1} of={total} />
       {!card ? (
-        <>
-          {unsaved ? (
-            <>
-              <Notice kind="caution" headline="Not saved yet" lines={['This device did not keep it, so this lesson may show as not done.']} />
-              <Action quiet wide onClick={save}>Try saving again</Action>
-            </>
-          ) : null}
-          <section className="terminal-panel rounded-card">
-            <EmptyState icon={Check} group="discover" line={lesson.learned} />
-            <div className="px-[16px] pb-[16px]">
-              <Steps label={trackTitle} done={doneCount} of={trackLength} named />
-            </div>
-          </section>
-        </>
+        open ? (
+          <>
+            <Notice kind="info" headline="Not ticked yet" lines={['This lesson is ticked when Check yourself is answered right.']} />
+            <Action quiet wide onClick={() => go(open.place)}>Back to Check yourself</Action>
+          </>
+        ) : (
+          win
+        )
       ) : card.kind === 'picture' ? (
         <PictureCard card={card} />
       ) : card.kind === 'question' ? (
@@ -171,7 +188,8 @@ export function LessonPlayer({
           )}
         </section>
       )}
-      {card ? (
+      {wonHere ? win : null}
+      {card && !wonHere ? (
         <Action block onClick={() => go(at + 1)}>
           Next
         </Action>
