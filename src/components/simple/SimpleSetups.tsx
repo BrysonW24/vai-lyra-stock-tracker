@@ -20,7 +20,7 @@ import { onesToWatch, WATCH_SHOWN, type WatchReason } from '@/lib/watch-reasons'
 import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** Today's move as the row's second figure: "+1.2% today", "-0.4% on Friday". A move that was not read says so. */
-function dayMove(signal: SignalRow): { text: string; tone: 'up' | 'down' | 'flat' } {
+export function dayMove(signal: SignalRow): { text: string; tone: 'up' | 'down' | 'flat' } {
   const move = signal.priceChange1d;
   // A move that was not read is NaN (scanner.ts), never a placeholder 0.
   if (typeof move !== 'number' || !Number.isFinite(move)) return { text: 'Move not read', tone: 'flat' };

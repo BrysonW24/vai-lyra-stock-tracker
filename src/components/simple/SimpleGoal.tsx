@@ -208,6 +208,7 @@ export function SimpleGoal({
   editing = false,
   sample = false,
   plan,
+  next,
 }: {
   goal: GoalProgress;
   actions: PortfolioAction[];
@@ -237,6 +238,8 @@ export function SimpleGoal({
   editing?: boolean;
   sample?: boolean;
   plan?: GoalCardPlan;
+  /** The card's last part: one idea to try, when Home has one for this reader. */
+  next?: React.ReactNode;
 }) {
   const [half, setHalf] = useState<'so-far' | 'ahead'>('so-far');
   const kept = plan?.state === 'saved' ? plan : null;
@@ -346,6 +349,7 @@ export function SimpleGoal({
           ) : null}
         </div>
         <Flags actions={actions} />
+        {next}
       </SimpleSection>
     </div>
   );
