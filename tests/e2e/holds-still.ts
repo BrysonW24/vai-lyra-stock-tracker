@@ -10,8 +10,7 @@ import { expect, expectNoCrash } from './support';
  * With accounts, the server knows every card, so everything on a visitor's phone screen is watched once the whole page has
  * been sent, and the row and what is beside and above it from the first frame. Without them the book and the
  * watchlist are read in the browser and still change height as they arrive, which moves what is under them: there, the top
- * of Home as far as Your book is watched, and that the row itself is right in the first drawing. The same goes for a visitor
- * on Look around who is shown Mine, whose holdings are in the browser too. For someone signed in,
+ * of Home as far as Your book is watched, and that the row itself is right in the first drawing. For someone signed in,
  * the Telegram card still arrives after the start, so the row, Your book, Needs you and everything above are watched.
  */
 export type Build = 'accounts' | 'solo';
@@ -117,7 +116,7 @@ export async function openHome(browser: Browser, reader: Reader, width: number, 
       Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
     } else for (const [name, value] of Object.entries(kept)) window.localStorage.setItem(name, value);
   }, reader.kept);
-  const watched: Watched = build === 'solo' || reader.mine ? 'above the row' : laptop || reader.signIn ? 'beside the row' : 'screen';
+  const watched: Watched = build === 'solo' ? 'above the row' : laptop || reader.signIn ? 'beside the row' : 'screen';
   await page.addInitScript(watch, watched);
 
   let start = () => {};
@@ -147,16 +146,16 @@ const started = (page: Page) => expect(page.locator('main div:has(> button[aria-
 
 const FINISHED = READERS.find((reader) => reader.who === 'someone who finished setup')!;
 /**
- * A KNOWN GAP, not how Home should behave. Without accounts, and on Look around's Mine, holdings are kept in the browser and
- * the server cannot draw them, so for someone who has some, Your book still changes once after the first drawing: its "Add purchase date" link
+ * A KNOWN GAP, not how Home should behave. Without accounts, holdings are kept in the browser and the server cannot draw
+ * them, so for someone who has some, Your book still changes once after the first drawing: its "Add purchase date" link
  * arrives, and on a laptop the book narrows as Needs you arrives beside it. The fix is to keep room for both before the
  * first paint, from what the browser already holds, as the setup row does. Take this out with that change.
  *
- * Only those two, once each, for that reader: the link under the top of the book, and the book's own link
+ * Only those two, once each, for that reader in that build: the link under the top of the book, and the book's own link
  * going left on its own line at 1280. Whatever is left in the answer fails the test, as it does for everyone else.
  */
-function besidesTheKnownGap(moved: string[], first: Seen, reader: Reader, width: number): string[] {
-  if (reader !== FINISHED) return moved;
+function besidesTheKnownGap(moved: string[], first: Seen, reader: Reader, width: number, build: Build): string[] {
+  if (reader !== FINISHED || build !== 'solo') return moved;
   const BOOK_LINK = 'a /portfolio #1';
   const top = first[BOOK_LINK]!.top;
   let link = 0;
@@ -173,10 +172,10 @@ function besidesTheKnownGap(moved: string[], first: Seen, reader: Reader, width:
   });
 }
 
-async function expectStill(page: Page, reader: Reader, width: number) {
+async function expectStill(page: Page, reader: Reader, width: number, build: Build) {
   expect(Object.keys(await page.evaluate(() => window.holdsStill.first)).length, 'things to press were watched').toBeGreaterThan(1);
   const { moved, first } = await page.evaluate(() => ({ moved: window.holdsStill.moved, first: window.holdsStill.first }));
-  expect(besidesTheKnownGap(moved, first, reader, width), `Home moved under ${reader.who}`).toEqual([]);
+  expect(besidesTheKnownGap(moved, first, reader, width, build), `Home moved under ${reader.who}`).toEqual([]);
   // Nothing they could have been reaching for has gone.
   expect(await page.evaluate(() => {
     const left = window.holdsStill.now();
@@ -194,7 +193,7 @@ export async function homeHoldsStill(browser: Browser, reader: Reader, width: nu
   await page.waitForTimeout(1500);
   await expectNoCrash(page);
   await expect(row(page)).toHaveCount(reader.row ? 1 : 0);
-  await expectStill(page, reader, width);
+  await expectStill(page, reader, width, build);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'nothing scrolls sideways').toBeLessThanOrEqual(0);
   await close();
 }
