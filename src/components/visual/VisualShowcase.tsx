@@ -11,7 +11,7 @@ import { SimpleBiggestMoves } from '@/components/simple/SimpleBiggestMoves';
 import { demoDashboardData } from '@/lib/demo-data';
 import { AskAboutAtFoot } from '@/components/chat/AskAbout';
 import { StepsCard } from '@/components/charts/StepBars';
-import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
+import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, KeptRoom, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
 import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
 import { MarketMapFailed, MarketMapPending } from '@/components/market/MarketMapCard';
@@ -81,6 +81,21 @@ function ExampleScan({ scan }: { scan: Promise<StockDots | null> }) {
   );
 }
 
+/** The fullest answer of the waiting card: three rows. */
+const EXAMPLE_ROWS = (
+  <ul>
+    {['EXA', 'EXB', 'EXC'].map((symbol) => <TickerRow key={symbol} symbol={symbol} company="Example Software" value="$84.10" sub="+3.2% today" subTone="up" />)}
+  </ul>
+);
+/** A list with two links and two lines under it, as a card's body has them. */
+const EXAMPLE_LIST = (
+  <>
+    {EXAMPLE_ROWS}
+    <TextAction label="Example: open the list" href="/visual-library" /> <TextAction label="Example: add" href="/visual-library" />
+    <p className="my-[8px] text-small text-ink-2">Example: read on Wed 23 Dec.</p>
+    <p className="my-[8px] text-small text-ink-2">Example: one name had no price.</p>
+  </>
+);
 const EXAMPLE_MOVES = ([['KSL', 6.2], ['NWR', 3.1], ['HGD', -4.8]] as const).map(([symbol, priceChange1d]) => ({
   ...demoDashboardData.signals[0]!, symbol, priceChange1d, sample: false, priceFinal: true, priceDay: '2026-12-09', scoredDay: '2026-12-09',
 }));
@@ -190,6 +205,29 @@ export function VisualShowcase() {
           <TilesOutline count={2} />
         </div>
       ))}
+      {frame('A card that waits on a read, at one height', (
+        <div className="grid gap-3">
+          {[
+            { reading: 'Example: reading the prices' },
+            { answer: EXAMPLE_ROWS },
+            { answer: <p className="text-small text-ink-2">Example: nothing needs a look today.</p> },
+            { answer: <Notice kind="trouble" headline="Example: prices did not load." lines={['Nothing is shown in their place.']} /> },
+          ].map(({ reading, answer }, order) => (
+            <KeptRoom key={order} shape={EXAMPLE_ROWS} reading={reading}>{answer}</KeptRoom>
+          ))}
+          {/* The answer is the shape itself, with links and margins, which a different layout would draw at another height. */}
+          {['Example: reading the list', null].map((reading) => (
+            <KeptRoom key={reading ?? 'read'} shape={EXAMPLE_LIST} reading={reading}>{EXAMPLE_LIST}</KeptRoom>
+          ))}
+        </div>
+      ))}
+      {frame('Theme maps on a phone, with uneven counts', (
+        <div className="grid gap-3">
+          {[[61, 45, 40, 35, 11], [77, 9, 7, 5, 3], [72, 55, 52, 45, 39, 16]].map((counts, order) => (
+            <ThemeMap key={order} tall label={`Example map ${order + 1}`} blocks={counts.map((weight, place) => ({ name: ['One', 'Two', 'Three', 'Four', 'Five', 'Quantum'][place]!, weight, move: 1.2 - place, text: `${place > 1 ? '' : '+'}${(1.2 - place).toFixed(1)}%`, href: '/visual-library' }))} />
+          ))}
+        </div>
+      ))}
       {frame('Heat map, being read, and not read', (
         <div data-heat-states className="grid gap-3">
           <div className="h-[220px]"><HeatTiles label="Example heat map" tiles={exampleHeat} /></div>
@@ -216,7 +254,7 @@ export function VisualShowcase() {
             onPin={setOpenPin}
           />
           <PinKeys label="Example marks" kinds={['buy', 'sell', 'dividend', 'results', 'insider']} />
-          <HoldingTiles label="Example holdings" tiles={[{ symbol: 'EXA', company: 'Example Software', since: '+22.0%', sinceTone: 'up', price: '$158.20', day: '+0.8% today', dayTone: 'up', values: [0, 2, 1, 5, 9, 14, 22], slot: 0 }, { symbol: 'EXB', company: 'Example Mining', since: '-4.1%', sinceTone: 'down', price: '$41.10', day: '-0.9% today', dayTone: 'down', values: [0, -1, 1, -2, -3, -2, -4], slot: 1 }]} />
+          <HoldingTiles label="Example holdings" tiles={[{ symbol: 'EXA', company: 'Example Software', since: '+22.0%', sinceTone: 'up', price: '$158.20', day: '+0.8% today', dayTone: 'up', values: [0, 2, 1, 5, 9, 14, 22], days: { from: '2025-08-14', to: '2026-12-23' }, slot: 0 }, { symbol: 'EXB', company: 'Example Mining', since: '-4.1%', sinceTone: 'down', price: '$41.10', day: '-0.9% today', dayTone: 'down', values: [0, -1, 1, -2, -3, -2, -4], days: { from: '2026-12-16', to: '2026-12-23' }, slot: 1 }, { symbol: 'EXC', company: 'Example Shipping', since: '+3.2%', sinceTone: 'up', price: '$12.60', day: '+0.1% today', dayTone: 'up', values: [0, 1, 0, 2, 1, 3], days: { from: '2025-11-10', to: '2026-05-20' }, slot: 2 }]} />
           <DatesLine label="Example: three dividends between January and April" dots={[{ name: 'EXA', at: 0.27, slot: 0 }, { name: 'EXB', at: 0.46, slot: 1 }, { name: 'EXC', at: 0.71, slot: 2 }]} ticks={[{ text: 'Jan', at: 0 }, { text: 'Feb', at: 1 / 3 }, { text: 'Mar', at: 2 / 3 }, { text: 'Apr', at: 1 }]} />
           <ChartKeys label="Example dividends" keys={[{ name: 'EXA', value: '19 Feb', slot: 0 }, { name: 'EXB', value: '12 Mar', slot: 1 }, { name: 'EXC', value: '3 Apr', slot: 2 }]} />
           <p className="flex items-center gap-2 text-small text-ink-2"><CheckDots passed={5} total={6} quiet />Example: 5 of 6 checks pass</p>
@@ -227,7 +265,7 @@ export function VisualShowcase() {
         <div className="grid gap-3">
           <PlanLine label="Example: stop $170.00, buy $182.40, target $208.00, a loss of $124.00 at the stop and a gain of $256.00 at the target" stop={{ price: 170, text: '$170.00' }} buy={{ price: 182.4, text: '$182.40' }} target={{ price: 208, text: '$208.00' }} costs={{ price: 182.72, text: 'Costs covered: $182.72' }} loss="-$124.00" gain="+$256.00" />
           <PlanLine label="Example: a buy at $100.00 with no stop and no target" buy={{ price: 100, text: '$100.00' }} costs={{ price: 100.4, text: 'Costs covered: $100.40' }} />
-          <PlanLine label="Example: stop $80.00, buy $100.00, target $101.00, with costs covered past the target" stop={{ price: 80, text: '$80.00' }} buy={{ price: 100, text: '$100.00' }} target={{ price: 101, text: '$101.00' }} costs={{ price: 104, text: 'Costs covered: $104.00' }} loss="-$12,400.00" gain="+$600.00" />
+          <PlanLine label="Example: stop $80.00, buy $100.00, target $101.00, with costs covered past the target, so a loss at both" stop={{ price: 80, text: '$80.00' }} buy={{ price: 100, text: '$100.00' }} target={{ price: 101, text: '$101.00' }} costs={{ price: 104, text: 'Costs covered: $104.00' }} loss="-$14,400.00" gain="-$1,800.00" gainIsLoss />
           <RangeBar label="Example: EXA would go from 7.3% to 16.4% of the account, past a limit of 10%" fills={[{ name: 'Held', share: 0.365, tone: 'quiet' }, { name: 'This trade', share: 0.455, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} />
           <SpanDashes from="Today" to="24 Dec 2027" label="Example: a date 12 months ahead, 24 Dec 2027" />
         </div>

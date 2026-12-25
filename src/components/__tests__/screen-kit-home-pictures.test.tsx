@@ -195,6 +195,47 @@ describe('ThemeMap', () => {
     expect(ai / area(container.querySelector('[data-theme-block="Quantum"]'))).toBeCloseTo(2, 5);
   });
 
+  /** A tall map's blocks in px on a phone, where the map is the screen less 66px of edges, with each block's weight. */
+  const drawn = (weights: number[], screenWidth: number) => {
+    const { container } = render(<ThemeMap tall label="Themes" blocks={weights.map((weight, place) => ({ name: `T${place}`, weight, move: 1, text: '+1.0%' }))} />);
+    const found = [...container.querySelectorAll<HTMLElement>('[data-theme-block]')].map((el) => ({
+      weight: weights[Number(el.dataset.themeBlock!.slice(1))]!,
+      width: (parseFloat(el.style.width) / 100) * (screenWidth - 66),
+      height: (parseFloat(el.style.height) / 100) * 288,
+    }));
+    cleanup();
+    return found;
+  };
+
+  it.each([320, 375, 430])('at %ipx keeps every block wide enough for its name and high enough to press, and a bigger one always holds more', (screenWidth) => {
+    // The same made-up counts every run: 3 to 77 names in two to six themes.
+    let seed = 7;
+    const count = () => {
+      seed = (seed * 16807) % 2147483647;
+      return 3 + (seed % 75);
+    };
+    const faults: string[] = [];
+    for (let themes = 2; themes <= 6; themes += 1) {
+      for (let round = 0; round < 60; round += 1) {
+        const weights = Array.from({ length: themes }, count);
+        const map = drawn(weights, screenWidth);
+        if (map.length !== themes) faults.push(`${weights}: ${map.length} blocks`);
+        if (map.some((one) => one.width < 79.9)) faults.push(`${weights}: too narrow`);
+        if (map.some((one) => one.height < 45.9)) faults.push(`${weights}: too low`);
+        if (map.some((one) => map.some((other) => one.weight > other.weight && one.width * one.height <= other.width * other.height))) faults.push(`${weights}: a lighter theme is as big`);
+      }
+    }
+    expect(faults).toEqual([]);
+  });
+
+  it('leaves a map that already reads right as it was: near its true shares', () => {
+    // Home's five on 25 Dec 2026.
+    const weights = [75, 68, 28, 15, 10];
+    const map = drawn(weights, 320);
+    const whole = 254 * 288;
+    for (const one of map) expect(Math.abs((one.width * one.height) / whole / (one.weight / 196) - 1)).toBeLessThan(0.1);
+  });
+
   it('prints each name with its move, solid from 1% and pale under it, green up and red down', () => {
     render(<ThemeMap label="Themes" blocks={blocks} />);
     expect(classOf(screen.getByText('AI').parentElement)).toMatch(/bg-positive(\s|$)/);

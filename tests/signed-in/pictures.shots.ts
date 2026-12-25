@@ -41,7 +41,7 @@ const folderFor = (page: Page) => (safari(page) ? 'signed-in-pictures/safari' : 
 const dialog = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name });
 
 /** A screen is an address and, for a sheet or a card state, the steps that reach it. `only` names the account states it exists in. */
-type Screen = { name: string; path: string; only?: string[]; open?: (page: Page) => Promise<void> };
+type Screen = { name: string; path: string; only?: string[]; /** Dark at every width, for a picture taken to judge colours in a small space. */ darkToo?: boolean; open?: (page: Page) => Promise<void> };
 const SCREENS: Screen[] = [
   { name: 'account-notifications', path: '/account/notifications' },
   {
@@ -124,6 +124,20 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
     open: async (page) => {
       await page.getByRole('button', { name: 'Try it with pretend money' }).click();
       await expect(dialog(page, 'Try it with pretend money').getByText('Practice cash left')).toBeVisible({ timeout: 45_000 });
+    },
+  },
+  {
+    // A target one cent over the buy, so costs use up the gain and red sits on both sides of the buy: can its dot still be told apart?
+    name: 'plan-loss-at-target', path: '/plan', user: reader('trying-reader@example.test'), darkToo: true,
+    open: async (page) => {
+      const buyAt = page.getByLabel('Price you would buy at');
+      await expect(buyAt).toHaveValue(/\d/, { timeout: 45_000 });
+      const price = Number(await buyAt.inputValue());
+      await page.getByLabel('Get out at (stop)').fill((price * 0.95).toFixed(2));
+      await page.getByLabel('Hope to sell at').fill((price + 0.01).toFixed(2));
+      const line = page.getByRole('region', { name: 'Plan figures' });
+      await expect(line.locator('[data-plan-key="gain"]')).toHaveText(/^-.+ at the target$/);
+      await line.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     },
   },
   // The goal's three readers: set today, behind its path, ahead of it. A reader with no goal is in every Home above.
@@ -245,7 +259,7 @@ test('a blank page is not passed as a picture of a screen', async ({ page }) => 
 
 function picture(folder: string, user: SampleUser, screen: Screen, before?: (page: Page) => Promise<void>) {
   for (const width of WIDTHS) {
-    for (const theme of themesAt(width)) {
+    for (const theme of screen.darkToo ? (['light', 'dark'] as const) : themesAt(width)) {
       test(`${folder}: ${screen.name} at ${width} in ${theme}`, async ({ page }) => {
         const height = width < 700 ? 812 : 900;
         await page.setViewportSize({ width, height });

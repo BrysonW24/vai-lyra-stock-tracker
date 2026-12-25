@@ -81,6 +81,26 @@ describe('PlanLine', () => {
     expect(piece().querySelector('[data-plan-side="gain"]')?.textContent).toBe('+$300.00');
   });
 
+  it('draws the gain side in green only while the figure is a gain', () => {
+    const tones = () => ['[data-plan-side="gain"]', '[data-plan-dot="target"]'].map((part) => /\b(?:bg|text)-(positive|negative)/.exec(piece().querySelector(part)!.className)?.[1]);
+    render(<PlanLine buy={price(100)} stop={price(95)} target={price(107)} gain="+$60.00" label="The plan" />);
+    expect(tones()).toEqual(['positive', 'positive']);
+    cleanup();
+    render(<PlanLine buy={price(100)} stop={price(95)} target={price(107)} gain="-$4.00" gainIsLoss label="The plan" />);
+    expect(tones()).toEqual(['negative', 'negative']);
+    expect(piece().querySelector('[data-plan-side="gain"]')?.textContent).toBe('-$4.00');
+    expect(piece().innerHTML).not.toContain('positive');
+  });
+
+  it('keeps the loss colour on a gain figure printed under the picture', () => {
+    // A target that barely clears the buy: its side is too narrow, so the figure is a key.
+    render(<PlanLine buy={price(100)} stop={price(90)} target={price(100.5)} gain="-$4.00" gainIsLoss label="The plan" />);
+    const key = piece().querySelector('[data-plan-key="gain"]')!;
+    expect(key.textContent).toBe('-$4.00 at the target');
+    expect(key.querySelector('[aria-hidden]')?.className).toContain('bg-negative');
+    expect(piece().innerHTML).not.toContain('positive');
+  });
+
   it('with neither, holds the buy in the middle of a plain line with the costs tick just past it', () => {
     render(<PlanLine buy={price(100)} costs={{ price: 100.4, text: 'Costs covered: $100.40' }} label="The plan" />);
     expect(left('[data-plan-dot="buy"]')).toBe('50%');
@@ -117,7 +137,14 @@ describe('PlanLine', () => {
 
 describe('RangeBar', () => {
   const fills = () => Array.from(screen.getByRole('img').querySelectorAll<HTMLElement>('[data-range-fill]'), (fill) => [fill.dataset.rangeFill, fill.style.left, fill.style.width]);
-  const key = () => Array.from(screen.getByRole('img').querySelectorAll('p span.inline-flex'), (part) => part.textContent);
+  const bar = () => document.querySelector<HTMLElement>('[data-range-bar]')!;
+  const key = () => Array.from(bar().querySelectorAll('p span.inline-flex'), (part) => part.textContent);
+
+  it('is one image by its label, with the key as plain text outside it', () => {
+    render(<RangeBar fills={[{ name: 'Held', share: 0.365, tone: 'quiet' }, { name: 'This trade', share: 0.455, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} label="NVDA in your account" />);
+    expect(screen.getByRole('img', { name: 'NVDA in your account' }).textContent).toBe('');
+    expect(screen.getByRole('img').contains(screen.getByText('Limit 10%'))).toBe(false);
+  });
 
   it('lays the fills end to end and marks the limit', () => {
     render(<RangeBar fills={[{ name: 'Held', share: 0.365, tone: 'quiet' }, { name: 'This trade', share: 0.455, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} label="NVDA in your account" />);
@@ -141,7 +168,7 @@ describe('RangeBar', () => {
     render(<RangeBar fills={[]} mark={{ at: 0.5, name: 'Limit 10%' }} label="NVDA in your account: not known" />);
     expect(fills()).toEqual([]);
     expect(screen.getByRole('img').querySelector('[data-range-mark]')).toBeNull();
-    expect(screen.getByRole('img').querySelector('p')).toBeNull();
+    expect(bar().querySelector('p')).toBeNull();
     expect(screen.getByRole('img').getAttribute('aria-label')).toBe('NVDA in your account: not known');
   });
 });
