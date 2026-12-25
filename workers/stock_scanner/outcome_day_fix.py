@@ -5,8 +5,10 @@ Until the day fix, outcome_job.py read a result by counting hourly prices, seven
 a setup flagged late in the day that was the next trading day. outcome_days.py now reads by the exchange's calendar,
 but the nightly job leaves every figure that is already saved as it is. This is the step that changes saved ones.
 
-Run by hand from .github/workflows/outcome-day-fix.yml, never by a schedule. Both steps use ONLY prices Lyra has
-stored: nothing is asked of a price source.
+Run by hand from .github/workflows/outcome-day-fix.yml, never by a schedule. Every share's prices are the ones
+Lyra has stored. The index fund's hourly prices are not stored, so each run makes ONE request for them: the same
+request the nightly job makes every night (the same fund, the same reach back, through load_index), and nothing
+further back. The report makes it too, or its number would not be the write's.
 
     python -m workers.stock_scanner.outcome_day_fix report
         Reads only. For each result length: how many saved results are for the wrong day, how many of those the
@@ -21,8 +23,9 @@ stored: nothing is asked of a price source.
 
 What it leaves alone, and counts:
   * a result on the right day but another hour;
-  * a result whose index price, or scan average, for the right hours is not in the stored prices ("No index
-    price"): it is not corrected without its yardsticks, never given 0, and no price is fetched for it;
+  * a result whose index price for the right hours is not in that one request (an older result, or a failed
+    request), or whose scan average cannot be measured ("No index price"): it is not corrected without its
+    yardsticks, never given 0, no index figure is emptied, and nothing more is fetched for it;
   * a result whose right day has no stored price at all;
   * a saved figure the old way of counting does not reproduce from the stored prices.
 
@@ -47,16 +50,17 @@ import csv
 from bisect import bisect_left
 from collections import Counter
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from statistics import median
 from typing import Any, Iterable, Mapping, Sequence
 
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
+from workers.stock_scanner.market_data import MarketDataProvider, create_provider
 from workers.stock_scanner.outcome_baseline import INDEX_SYMBOL, CloseSeries, Yardsticks, is_us_name
 from workers.stock_scanner.outcome_days import HORIZON_DAYS, exchange_day, marked, price_time_on_day, read_by_day
-from workers.stock_scanner.outcome_job import parse_ts
+from workers.stock_scanner.outcome_job import LOOKBACK_DAYS, load_index, parse_ts
 from workers.stock_scanner.supabase_repo import SupabaseRepository, _every_row
 
 LOGGER = get_logger("stock_scanner.outcome_day_fix")
@@ -250,16 +254,15 @@ def load_bars(repo: SupabaseRepository, timeframe: str, rows: Sequence[Mapping[s
     return {symbol: repo.load_closes_from(symbol, timeframe, start) for symbol, start in earliest.items()}
 
 
-def stored_yardsticks(repo: SupabaseRepository, timeframe: str, start: datetime) -> Yardsticks:
-    """The yardsticks from stored prices alone: the scanned names' closes, and the index's only if Lyra stores them.
-    Nothing is fetched. With no stored index price the index is absent, and no US result can be corrected."""
+def yardsticks_for(repo: SupabaseRepository, timeframe: str, provider: MarketDataProvider, start: datetime, now: datetime) -> Yardsticks:
+    """The scanned names' closes from stored prices, and the index as the nightly job reads it: one request, as far
+    back as the nightly window and no further. With no index read, no US result can be corrected."""
     scanned = {
         ticker.symbol: CloseSeries.build(repo.load_closes_from(ticker.symbol, timeframe, start))
         for ticker in repo.load_active_tickers()
         if is_us_name(ticker.symbol)
     }
-    index = repo.load_closes_from(INDEX_SYMBOL, timeframe, start)
-    return Yardsticks(scanned, CloseSeries.build(index) if index else None, HORIZON_DAYS)
+    return Yardsticks(scanned, load_index(provider, timeframe, now - timedelta(days=LOOKBACK_DAYS), now), HORIZON_DAYS)
 
 
 def apply(repo: SupabaseRepository, rows: Sequence[Mapping[str, Any]], changes: Mapping[str, Mapping[str, Any]], now: datetime) -> tuple[int, int]:
@@ -296,13 +299,17 @@ def main(argv: Sequence[str] | None = None) -> None:
     bars = load_bars(repo, settings.default_timeframe, rows)
     found = findings(rows, bars)
     late = [f for f in found if f.kind == LATE_DAY]
-    yardsticks = stored_yardsticks(repo, settings.default_timeframe, min(parse_ts(f.row["signal_candle_time"]) for f in late)) if late else None
+    now = datetime.now(timezone.utc)
+    yardsticks = (
+        yardsticks_for(repo, settings.default_timeframe, create_provider(settings.market_data_provider), min(parse_ts(f.row["signal_candle_time"]) for f in late), now)
+        if late else None
+    )
     found, changes = settle(found, yardsticks, bars)
 
     for line in totals(rows, found):
         print(line)
     if yardsticks is not None and not yardsticks.has_index:
-        print(f"Lyra stores no hourly prices for {INDEX_SYMBOL}, so no index figure can be measured again: every US result that was for the wrong day is left as it is.")
+        print(f"{INDEX_SYMBOL}'s prices were not read this run, so no index figure can be measured again: every US result that was for the wrong day is left as it is.")
     would_change = sum(1 for f in found if f.kind == LATE_DAY)
     wrong_day = would_change + sum(1 for f in found if f.kind == NO_INDEX)
     left = f"{100 * (wrong_day - would_change) / wrong_day:.1f}%" if wrong_day else "none"
@@ -316,7 +323,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         return
     if args.expect != would_change:
         raise SystemExit(f"The report said {args.expect:,} results and this run would change {would_change:,}. Nothing written: run the report again.")
-    kept_now, changed = apply(repo, rows, changes, datetime.now(timezone.utc))
+    kept_now, changed = apply(repo, rows, changes, now)
     print(f"Kept the figures of {kept_now:,} rows as they were. Changed {would_change:,} results in {changed:,} rows.")
 
 

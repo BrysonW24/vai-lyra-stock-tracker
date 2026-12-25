@@ -10,8 +10,9 @@ run-name: "Outcome day fix: ${{ inputs.mode }}"
 #           finished on this same commit, migration 145 is applied, and `expect` is the number that report
 #           gave. A second run changes nothing.
 #
-# Both use only prices Lyra has stored: the job is given no price source to ask, and no account, router or
-# chat secret, so it cannot message anyone.
+# Every share's prices are the stored ones. Each run asks once for the index fund's hourly prices, the same
+# request the nightly job makes every night, and nothing further back. The job is given no account, router
+# or chat secret, so it cannot message anyone.
 
 on:
   workflow_dispatch:

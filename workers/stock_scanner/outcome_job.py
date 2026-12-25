@@ -263,16 +263,21 @@ def load_yardsticks(
         LOGGER.warning("Outcome yardsticks skipped, labels kept: %s", describe_error(exc))
         return None
 
+    return Yardsticks(scanned, load_index(provider, timeframe, start, now), HORIZON_DAYS)
+
+
+def load_index(provider: MarketDataProvider, timeframe: str, start: datetime, now: datetime) -> CloseSeries | None:
+    """The index fund's closes since `start`, in one request; None when they could not be read."""
     index: CloseSeries | None = None
     try:
         candles = provider.fetch_ohlcv(INDEX_SYMBOL, timeframe, (now - start).days + 5)
         if candles:
             index = CloseSeries.build((candle.candle_time, candle.close) for candle in candles)
-    except Exception as exc:  # noqa: BLE001 - see the docstring
+    except Exception as exc:  # noqa: BLE001 - the yardsticks are extra
         LOGGER.warning("Index yardstick skipped: %s", describe_error(exc))
     if index is None:
         LOGGER.warning("No %s prices this run: the index columns are left as they are", INDEX_SYMBOL)
-    return Yardsticks(scanned, index, HORIZON_DAYS)
+    return index
 
 
 def outcome_records(

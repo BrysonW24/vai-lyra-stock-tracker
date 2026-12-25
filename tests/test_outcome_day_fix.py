@@ -6,7 +6,7 @@ import pytest
 
 from tests.test_outcome_days import december, ny
 from workers.stock_scanner import outcome_day_fix as fix
-from workers.stock_scanner.models import Ticker
+from workers.stock_scanner.models import Candle, Ticker
 from workers.stock_scanner.outcome_baseline import MIN_NAMES, CloseSeries, Yardsticks
 from workers.stock_scanner.outcome_days import HORIZON_DAYS, exchange_day
 
@@ -88,7 +88,7 @@ def test_the_correction_is_the_result_its_two_yardsticks_and_the_rows_marker() -
     assert [f.kind for f in found if f.row["id"] == "late-day"] == [fix.LATE_DAY]
 
 
-def test_with_no_stored_index_price_the_result_is_left_and_counted_never_fetched_or_zero() -> None:
+def test_with_no_index_price_the_result_is_left_and_counted_and_no_index_figure_is_emptied() -> None:
     found, changes = fix.settle(fix.findings(saved_rows(), {"N0": BARS}), yardsticks(index=False), {"N0": BARS})
     assert changes == {}
     assert [f.kind for f in found if f.row["id"] == "late-day"] == [fix.NO_INDEX]
@@ -274,25 +274,53 @@ class Stored:
         client.table = with_select
 
     def load_closes_from(self, symbol, timeframe, start):
-        self.asked.append(symbol)
-        if symbol == "QQQ":
-            return [(at, close * 2) for at, close in BARS if at >= start] if self.index else []
         return [bar for bar in BARS if bar[0] >= start]
 
     def load_active_tickers(self):
         return [Ticker(symbol=f"N{n}") for n in range(MIN_NAMES)]
 
 
-def run_main(monkeypatch, stored: Stored, step: list[str], index: bool = True) -> None:
-    stored.index, stored.asked = index, []
+class Provider:
+    """The price source, which is asked for the index and nothing else."""
+
+    def __init__(self, index: bool) -> None:
+        self.index, self.asked = index, []
+
+    def fetch_ohlcv(self, symbol, timeframe, lookback_days):
+        self.asked.append((symbol, timeframe, lookback_days))
+        if not self.index:
+            raise RuntimeError("no prices")
+        return [Candle(symbol=symbol, timeframe=timeframe, candle_time=at, open=c, high=c, low=c, close=c * 2, adjusted_close=c, volume=1.0, source="test") for at, c in BARS]
+
+
+def run_main(monkeypatch, stored: Stored, step: list[str], index: bool = True) -> Provider:
+    provider = Provider(index)
     monkeypatch.setattr(fix, "load_settings", lambda: type("S", (), {"default_timeframe": "1h", "market_data_provider": "test"})())
     monkeypatch.setattr(fix, "SupabaseRepository", lambda _settings: stored)
+    monkeypatch.setattr(fix, "create_provider", lambda _name: provider)
     fix.main(step)
+    return provider
 
 
-def test_no_price_source_is_ever_asked() -> None:
-    # The script holds nothing that can fetch a price: stored closes are its only prices.
-    assert not hasattr(fix, "create_provider") and not hasattr(fix, "load_yardsticks")
+@pytest.mark.parametrize("step", [["report"], ["write", "--expect", "1"]])
+def test_a_run_asks_the_price_source_once_for_the_index_as_the_nightly_job_does(monkeypatch, step) -> None:
+    provider = run_main(monkeypatch, Stored(saved_rows()), step)
+    # One request: the fund, the job's own timeframe, the nightly window of 125 days and the 5 the job adds.
+    assert provider.asked == [("QQQ", "1h", 130)]
+
+
+def test_a_result_older_than_that_one_request_is_left_with_no_index_price() -> None:
+    from workers.stock_scanner.outcome_job import load_index
+
+    class Recent:
+        def fetch_ohlcv(self, symbol, timeframe, lookback_days):
+            return [Candle(symbol=symbol, timeframe=timeframe, candle_time=at, open=c, high=c, low=c, close=c, adjusted_close=c, volume=1.0, source="test")
+                    for at, c in BARS if at >= ny("2026-12-28", "09:30")]
+
+    index = load_index(Recent(), "1h", ny("2026-12-28", "09:30"), NOW)
+    recent = Yardsticks({f"N{n}": CloseSeries.build(BARS) for n in range(MIN_NAMES)}, index, HORIZON_DAYS)
+    found, changes = fix.settle(fix.findings(saved_rows(), {"N0": BARS}), recent, {"N0": BARS})
+    assert changes == {} and [f.kind for f in found if f.row["id"] == "late-day"] == [fix.NO_INDEX]
 
 
 def test_the_report_step_writes_nothing_and_names_no_share(monkeypatch, capsys) -> None:
@@ -307,11 +335,11 @@ def test_the_report_step_writes_nothing_and_names_no_share(monkeypatch, capsys) 
     assert "N0" not in said
 
 
-def test_with_no_stored_index_the_report_says_so_and_what_share_is_left(monkeypatch, capsys) -> None:
+def test_when_the_index_cannot_be_read_the_report_says_so_and_what_share_is_left(monkeypatch, capsys) -> None:
     stored = Stored(saved_rows())
     run_main(monkeypatch, stored, ["report"], index=False)
     said = capsys.readouterr().out
-    assert "Lyra stores no hourly prices for QQQ" in said
+    assert "QQQ's prices were not read this run" in said
     assert "Of 1 results for the wrong day, the write would change 0 in 0 rows and leave 100.0% of them." in said
     # And the write, asked to change that 0, changes and keeps nothing.
     run_main(monkeypatch, stored, ["write", "--expect", "0"], index=False)

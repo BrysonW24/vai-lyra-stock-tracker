@@ -249,3 +249,140 @@ def test_a_saved_yardstick_is_never_changed_and_an_empty_one_is_measured_over_it
     older = older_yardstick_records([{**row, "signal_score": 80}], yardsticks)[0]
     assert (older["scan_return_1d"], older["index_return_1d"], older["scan_return_5d"], older["index_return_5d"]) == (9.99, 8.88, 7.77, pytest.approx(35.0))
     assert not [name for name in older if name.startswith("return_") or name == "sample_horizon_bars"]
+
+
+# --- The merge alone changes nothing already saved -------------------------------------------------------------------
+
+from types import SimpleNamespace  # noqa: E402
+
+from workers.stock_scanner import outcome_job  # noqa: E402
+from workers.stock_scanner.supabase_repo import SupabaseRepository  # noqa: E402
+
+FIGURES = [f"{kind}_{h}" for h in HORIZON_DAYS for kind in ("return", "scan_return", "index_return")]
+
+
+class Night:
+    """The database behind one nightly run: signals, prices, what is saved, and every row the run writes."""
+
+    enabled = True
+
+    def __init__(self, flagged: list[datetime], saved: list[dict], read_fails: bool = False) -> None:
+        self.times = december()
+        self.signals = [signal(at) for at in flagged]
+        self.saved, self.read_fails, self.written, self.status = saved, read_fails, [], ""
+
+    def create_run(self, job_name, timeframe):
+        return "run"
+
+    def finish_run(self, run_id, **kwargs):
+        self.status = kwargs["status"]
+
+    def load_saved_outcomes(self, since):
+        if self.read_fails:
+            raise RuntimeError("database away")
+        return self.saved
+
+    def load_signals_for_outcomes(self, since, statuses, timeframe):
+        return self.signals
+
+    def load_candles_from(self, symbol, timeframe, start):
+        return [c for c in candles(self.times) if c.candle_time >= start]
+
+    def load_active_tickers(self):
+        return [SimpleNamespace(symbol=f"N{n}") for n in range(MIN_NAMES)] + [SimpleNamespace(symbol="NVDA")]
+
+    def load_closes_from(self, symbol, timeframe, start):
+        return [(at, 100.0 + n) for n, at in enumerate(self.times) if at >= start]
+
+    def save_signal_outcomes(self, records):
+        self.written += records
+        return len(records)
+
+    def followup_already_sent(self, *_):
+        return True
+
+
+def run_night(monkeypatch, night: Night) -> None:
+    index = [c for c in candles(night.times)]
+    monkeypatch.delenv("OUTCOME_LOOKBACK_DAYS", raising=False)
+    monkeypatch.setattr(outcome_job, "load_settings", lambda: settings())
+    monkeypatch.setattr(outcome_job, "SupabaseRepository", lambda _settings: night)
+    monkeypatch.setattr(outcome_job, "create_provider", lambda _name: SimpleNamespace(fetch_ohlcv=lambda *_args: index))
+    for step in ("label_calls", "label_pretend_buys", "label_levels"):
+        monkeypatch.setattr(outcome_job, step, lambda _client: 0)
+    outcome_job.main()
+
+
+# Three rows as the job saved them before the fix, each with a result the calendar reads differently:
+# one a day late, one hours late, and one with no index price on the night it was saved.
+A_DAY_LATE, HOURS_LATE, NO_INDEX_YET = ny("2026-12-17", "15:30"), ny("2026-12-22", "09:30"), ny("2026-12-23", "15:30")
+
+
+def saved_before_the_fix(extra: dict | None = None) -> list[dict]:
+    def row(at: datetime, **figures) -> dict:
+        return {**stored(at, **{name: None for name in FIGURES}), **figures, **(extra or {})}
+
+    return [
+        row(A_DAY_LATE, return_1d=0.111111111111111, scan_return_1d=0.222, index_return_1d=0.333, return_5d=55.5, scan_return_5d=44.4, index_return_5d=33.3),
+        row(HOURS_LATE, return_1d=1.5, scan_return_1d=1.25, index_return_1d=1.125, return_5d=7.7, scan_return_5d=6.6, index_return_5d=5.5),
+        row(NO_INDEX_YET, return_1d=9.9, scan_return_1d=8.8, index_return_1d=None),
+    ]
+
+
+def changed_figures(night: Night) -> dict:
+    """Every saved figure the run wrote back as anything else, by setup and figure."""
+    before = {parse(row["signal_candle_time"]): row for row in night.saved}
+    return {
+        (written["signal_candle_time"], name): (before[parse(written["signal_candle_time"])][name], written[name])
+        for written in night.written for name in FIGURES
+        if before[parse(written["signal_candle_time"])][name] is not None and written[name] != before[parse(written["signal_candle_time"])][name]
+    }
+
+
+def parse(text: str) -> datetime:
+    return datetime.fromisoformat(text)
+
+
+@pytest.mark.parametrize("migration_145", [False, True])
+def test_a_nightly_run_on_the_merged_code_changes_no_saved_figure_with_or_without_migration_145(monkeypatch, migration_145) -> None:
+    # With 145 applied and no write, every row carries an empty before_day_fix: the job neither reads nor writes it.
+    night = Night([A_DAY_LATE, HOURS_LATE, NO_INDEX_YET], saved_before_the_fix({"before_day_fix": None} if migration_145 else None))
+    run_night(monkeypatch, night)
+    assert night.status == "success" and len(night.written) == 3
+    assert changed_figures(night) == {}
+    assert not [name for written in night.written for name in written if name == "before_day_fix"]
+    # The markers of the two rows with nothing new are written back as saved.
+    by_time = {parse(written["signal_candle_time"]): written for written in night.written}
+    assert by_time[A_DAY_LATE]["sample_horizon_bars"] == HORIZONS_BARS and by_time[HOURS_LATE]["sample_horizon_bars"] == HORIZONS_BARS
+    # What it does add: the index price that was missing, over the seven bars that result was read over (to the 28th).
+    start = night.times.index(NO_INDEX_YET)
+    assert by_time[NO_INDEX_YET]["index_return_1d"] == pytest.approx(7 / (100.0 + start) * 100, abs=0.001)
+    # Every row in the batch has the same columns, so the upsert cannot blank one a row leaves out.
+    assert len({tuple(sorted(written)) for written in night.written}) == 1
+
+
+def test_a_failed_read_of_the_saved_rows_fails_the_run_before_anything_is_written(monkeypatch) -> None:
+    night = Night([A_DAY_LATE, HOURS_LATE], saved_before_the_fix(), read_fails=True)
+    with pytest.raises(SystemExit):
+        run_night(monkeypatch, night)
+    assert night.status == "failed" and night.written == []
+
+
+def test_the_read_of_saved_rows_never_names_the_backup_column() -> None:
+    asked: list[str] = []
+
+    class Table:
+        def select(self, columns):
+            asked.append(columns)
+            return self
+
+        def __getattr__(self, name):
+            return lambda *args, **kwargs: self
+
+        def execute(self):
+            return SimpleNamespace(data=[])
+
+    repo = SupabaseRepository.__new__(SupabaseRepository)
+    repo.client = SimpleNamespace(table=lambda name: Table())
+    assert repo.load_saved_outcomes(ny("2026-12-01", "09:30")) == []
+    assert asked and "before_day_fix" not in asked[0] and "return_60d" in asked[0] and "index_return_60d" in asked[0]
