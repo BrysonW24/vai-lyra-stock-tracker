@@ -113,7 +113,7 @@ export function answerMade(input: AnswerMadeInput): AnswerMade {
     ...(input.funds === 'read' ? ['Stored fund filings'] : []),
     ...(input.calendar === 'read' ? ['The stored calendar of dated events'] : []),
     ...(input.listings === 'read' ? ['The stored list of new listings'] : []),
-    ...(input.pageFigures === true ? ["This page's ABS and RBA figures"] : []),
+    ...(input.pageFigures === true ? ["The economy page's ABS and RBA figures"] : []),
     ...(own.length ? [`Your own ${list(own)}`] : []),
     ...(input.recalled ? ['Earlier questions from your past chats'] : []),
     ...(input.guides ? ["Lyra's own guides"] : []),
@@ -129,7 +129,7 @@ export function answerMade(input: AnswerMadeInput): AnswerMade {
     ...(input.funds === 'failed' ? ['Fund filings, which did not load'] : []),
     ...(input.calendar === 'failed' ? ['The calendar of dated events, which did not load'] : []),
     ...(input.listings === 'failed' ? ['New listings, which did not load'] : []),
-    ...(input.pageFigures === false ? ["This page's figures, which did not load"] : []),
+    ...(input.pageFigures === false ? ["The economy page's figures, which did not load"] : []),
   ];
   return {
     read,

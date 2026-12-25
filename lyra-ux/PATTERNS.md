@@ -152,7 +152,9 @@ what it is; the rows under it explain it.
 Every piece is shown live at `/visual-library`, in light and dark.
 
 **Colour.** The gradient: the primary button, the Lyra mark (the app icon: a white arrow on the
-gradient, never a letter), the reader's own chat bubble and the send button in Ask. Not page
+gradient, never a letter), the 34px square behind Ask's icon in the bars, the reader's own chat
+bubble and the send button in Ask. Ask's square is a mark, like the app icon, so a page keeps its own
+gradient button beside it; no other bar item has one. Not page
 backgrounds, email strips, avatars, chart placeholders, "Undo" or anything that removes. A sheet may
 carry one gradient button; the page behind it is left as it is. Tints:
 score chips, tags, the selected chip, icon tiles (by group), notices. Green and red only ever mean

@@ -19,8 +19,16 @@ for (const width of [320, 375, 430]) {
     await page.goto('/tickers/NVDA');
     const ask = page.locator(ASK).filter({ visible: true }).first();
     await started(ask);
+    // Ask is the one item of the bar in Lyra's colours, and as easy to press as the rest.
+    const nav = page.getByRole('navigation', { name: 'Primary' });
+    const coloured = await nav.locator('a, button').evaluateAll((items) => items.filter((item) =>
+      [item, ...item.querySelectorAll('*')].some((el) => getComputedStyle(el).backgroundImage.includes('gradient'))).map((item) => item.getAttribute('data-count')));
+    expect(coloured).toEqual(['ask-open']);
+    const press = (await ask.boundingBox())!;
+    expect(Math.min(press.width, press.height)).toBeGreaterThanOrEqual(44);
     await ask.click();
     await expect(page).toHaveURL(/\/ask$/);
+    await expect(nav.locator(ASK)).toHaveAttribute('aria-current', 'page');
     await expect(page.getByText('From NVDA', { exact: true })).toBeVisible();
     const box = page.getByRole('textbox', { name: 'Message to Lyra' });
     const heading = page.getByText('Try one', { exact: true });

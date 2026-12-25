@@ -15,6 +15,11 @@ export function rememberPage(path: string, pageFigures = false): void {
   if (path !== ASK_PATH) last = { path, pageFigures, reader: cardChatReader() };
 }
 
+/** The reader took the page out of their question: it does not come back with them. */
+export function forgetPage(): void {
+  last = null;
+}
+
 export function rememberedPage(): { path: string; pageFigures: boolean } | null {
   return last && last.reader === cardChatReader() ? last : null;
 }

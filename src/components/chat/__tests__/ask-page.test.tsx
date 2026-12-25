@@ -5,7 +5,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AskTab } from '@/components/AskTab';
 import { AskPage } from '@/components/chat/AskPage';
-import { rememberPage } from '@/components/chat/ask-from';
+import { forgetPage, rememberPage } from '@/components/chat/ask-from';
 import { ChatWidget } from '@/components/chat/ChatWidget';
 import { forgetCardChats } from '@/components/chat/card-answers';
 import { forgetChat, keptChat } from '@/components/chat/kept-chat';
@@ -96,7 +96,42 @@ describe('opening it', () => {
     expect(screen.queryByText('From QZXW')).toBeNull();
     type('And the market?');
     await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]!.screen).toBeUndefined();
+    cleanup();
+    forgetChat();
+    // Taken out, it stays out when the reader comes back.
+    render(<AskPage />);
+    await starters();
+    expect(screen.queryByText('From QZXW')).toBeNull();
+  });
+
+  it('sends no page when it was opened by its address, and Home when it was opened from there', async () => {
+    forgetPage();
+    render(<AskPage />);
+    await starters();
+    type('What is RSI?');
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.screen).toBeUndefined();
+    cleanup();
+    forgetChat();
+    rememberPage('/');
+    render(<AskPage />);
+    await starters();
+    type('What can I do here?');
+    await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]!.screen).toBe('/');
+  });
+
+  it('answers about the last page Ask was pressed on, not the first', async () => {
+    rememberPage('/tickers/QZXW');
+    rememberPage('/economy/inflation', true);
+    render(<AskPage />);
+    await starters();
+    expect(screen.queryByText('From QZXW')).toBeNull();
+    expect(box().getAttribute('placeholder')).toBe('Ask about this page');
+    type('Is it falling?');
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.screen).toBe('/economy/inflation');
   });
 
   it('sends a question typed before it knew who is reading, once, as soon as it does', async () => {
@@ -168,6 +203,43 @@ describe('leaving it and coming back', () => {
 });
 
 describe('who may see a kept chat', () => {
+  it.each([
+    ['the reader signs out', () => forgetCardChats()],
+    ['the reader starts a new chat', () => forgetChat()],
+  ])('drops an answer still on its way when %s', async (_when, clear) => {
+    const view = render(<AskPage />);
+    await starters();
+    type('How is my portfolio?');
+    await waitFor(() => expect(sent).toHaveLength(1));
+    view.unmount();
+    clear();
+    await act(async () => answer('You hold 12 shares of QZXW.'));
+    render(<AskTab place="bar" pathname="/portfolio" />);
+    expect(screen.getByRole('link', { name: 'Ask Lyra' })).toBeTruthy();
+    render(<AskPage />);
+    await starters();
+    expect(screen.queryByText(/12 shares/)).toBeNull();
+    expect(screen.queryByText('How is my portfolio?')).toBeNull();
+  });
+
+  it('never gives one account an answer the last one asked for', async () => {
+    const view = render(<AskPage />);
+    await starters();
+    type('How is my portfolio?');
+    await waitFor(() => expect(sent).toHaveLength(1));
+    const forTheFirst = answer;
+    view.unmount();
+    forgetCardChats(); // Signing in as someone else.
+    render(<AskPage />);
+    await starters();
+    type('What is RSI?');
+    await waitFor(() => expect(sent).toHaveLength(2));
+    await act(async () => forTheFirst('You hold 12 shares of QZXW.'));
+    await act(async () => answer('A measure of recent moves.'));
+    expect(await screen.findByText('A measure of recent moves.')).toBeTruthy();
+    expect(screen.queryByText(/12 shares/)).toBeNull();
+  });
+
   it('never draws an answer about a portfolio once the sign-in has run out, not even while it checks', async () => {
     const view = await chatted('How is my portfolio?', 'You hold 12 shares of QZXW.');
     view.unmount();
@@ -215,6 +287,10 @@ describe('the panel on a laptop', () => {
     render(<AskTab place="menu" pathname="/tickers/QZXW" />);
     fireEvent.click(screen.getByRole('button', { name: 'Ask Lyra' }));
     expect(opened).toHaveBeenCalledTimes(1);
+    cleanup();
+    render(<AskTab place="bar" pathname="/tickers/QZXW" />);
+    render(<AskTab place="bar" pathname="/ask" />);
+    expect(screen.getAllByRole('link', { name: 'Ask Lyra' }).map((link) => link.getAttribute('aria-current'))).toEqual([null, 'page']);
     cleanup();
     render(<AskTab place="bar" pathname="/tickers/QZXW" />);
     // The address never carries the stock: it can be one the reader holds.

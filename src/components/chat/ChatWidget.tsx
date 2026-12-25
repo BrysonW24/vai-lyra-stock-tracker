@@ -267,6 +267,8 @@ interface ChatWidgetProps {
 }
 
 export interface AskPageSetting {
+  /** The address sent with a question: the page the reader came from, or null when there is none. Never this page's own. */
+  screen: string | null;
   /** The page Ask was opened from, or null. */
   from: CameFrom | null;
   /** Takes that page out of the question. */
@@ -658,7 +660,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
       const conversation = next.slice(sendFrom.current).filter((message) => !message.feedbackTurn);
       const turns = tradesShared ? conversation : withoutTradeTurns(conversation, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []);
       const body = askBody(turns, (kept) =>
-        JSON.stringify({ messages: kept.map(({ role, content, said }) => ({ role, content: said ?? content })), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: (page ? (page.from?.path ?? '/') : pathname) ?? undefined }));
+        JSON.stringify({ messages: kept.map(({ role, content, said }) => ({ role, content: said ?? content })), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: (page ? page.screen : pathname) ?? undefined }));
       if (chatNo.current !== chat) return;
       if (body === null) {
         settleChat(id, null, { failed: 'too_long' });
@@ -981,7 +983,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
   // An economy page's figures go with it too, once they loaded; with no model to answer, only the engine's do.
   const figuresGo = !figuresAvailable && (answeredWithFigures ?? pageFigures);
   const goes = ["today's scan", ...(bookGoes ? ['your book'] : []), ...(figuresGo ? ["this page's figures"] : [])];
-  const answersFrom = `Answers come from ${goes.length > 1 ? `${goes.slice(0, -1).join(', ')} and ${goes[goes.length - 1]}` : goes[0]}`;
+  const answersFrom = onPage ? 'Answers come from what Lyra has read' : `Answers come from ${goes.length > 1 ? `${goes.slice(0, -1).join(', ')} and ${goes[goes.length - 1]}` : goes[0]}`;
   // The dock's one source line, as ask.html draws it: these words, then How it works after a space.
   const sourceWords = (
     <>
