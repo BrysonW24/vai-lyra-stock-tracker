@@ -26,7 +26,7 @@ const sold = { id: 's1', symbol: 'TSTB', currency: 'USD', shares: 4, price: 50, 
 beforeEach(() => {
   vi.mocked(requestPortfolioFrame).mockResolvedValue({ audPerUsd: 1.5, rateSession: '2026-12-04', indices: { USD: on([98, 100, 105, 110, 115, 118, 120]), AUD: null } });
   vi.mocked(requestHoldingCloses).mockResolvedValue({ TSTA: on([95, 100, 120, 130, 140, 146, 150]), 'TSTD.AX': on([95, 100, 120, 130, 140, 146, 150]) });
-  vi.mocked(requestHoldingActions).mockResolvedValue({ TSTA: { currency: 'USD', dividends: [], splits: [], readAt: '' } } as never);
+  vi.mocked(requestHoldingActions).mockResolvedValue({ TSTA: { currency: 'USD', dividends: [], splits: [], closes: {}, readAt: '' } } as never);
   vi.mocked(readSales).mockResolvedValue({ state: 'ready', sales: [sold] });
 });
 afterEach(() => {

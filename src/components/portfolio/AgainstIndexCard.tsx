@@ -29,7 +29,7 @@ const INDEX = 'S&P 500';
 /** Said in place of the one line when a book in both currencies has no daily rates to be restated with. */
 const NO_RATES = 'The daily exchange rates could not be read just now, so no one line is drawn.';
 /** By holding, in place of the rate facts' first line: the lines there are not restated, only the figure over them. */
-const FIGURE_IN_AUD = "The figure above is in Australian dollars, each day at that day's exchange rate. Each line here is in its share's own currency.";
+const FIGURE_IN_AUD = ["The figure above is in Australian dollars, each day at that day's exchange rate.", "Each line here is in its share's own currency."];
 /** A broker file can leave thirty holdings without a date: the sentence counts them, and the first few can be opened from here. */
 const LINKS = 3;
 
@@ -158,7 +158,7 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
     const unrated = you && !canDrawYou(holdings) && !inAud;
     const rateLines = inAud ? rateFacts(inAud, INDEX) : [];
     // By holding draws each line in its share's own currency, so there the money is said of the figure, not of the lines.
-    const figureRateLines = rateLines.length ? [FIGURE_IN_AUD, ...rateLines.slice(1)] : [];
+    const figureRateLines = rateLines.length ? [...FIGURE_IN_AUD, ...rateLines.slice(1)] : [];
     const mine = !you || unrated ? null : inAud ? youCard(inAud.holdings, inAud.market, inAud.closes, inAud.actions, span, labels, 'AUD') : youCard(holdings, market, read!.read, base!.actions, span, labels);
     const each = shown === 'holdings' ? holdingsCard(holdings, market, read!.read, span, labels) : null;
     const figure = mine?.head;

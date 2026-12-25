@@ -179,7 +179,8 @@ describe('a book with Australian dollar holdings', () => {
     fireEvent.click(radio(card, 'By holding'));
     await within(card).findByRole('list', { name: 'Holdings in the chart' });
     expect(card.textContent).not.toContain('Both lines');
-    expect(card.textContent).toContain("The figure above is in Australian dollars, each day at that day's exchange rate. Each line here is in its share's own currency.");
+    expect(card.textContent).toContain("The figure above is in Australian dollars, each day at that day's exchange rate.");
+    expect(card.textContent).toContain("Each line here is in its share's own currency.");
     expect(card.textContent).toContain('Exchange rates: European Central Bank.');
   });
 
