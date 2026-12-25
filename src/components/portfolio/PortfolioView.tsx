@@ -30,6 +30,8 @@ import { BookFigures } from '@/components/portfolio/BookFigures';
 import { HoldingsMapCard, HoldingsMapPending } from '@/components/portfolio/HoldingsMapCard';
 import { holdingsMap } from '@/lib/portfolio-map';
 import { SoldSharesRow } from '@/components/portfolio/SoldSharesRow';
+import { NeedsALookCard } from '@/components/portfolio/NeedsALookCard';
+import type { LookInput } from '@/lib/portfolio-look';
 import { DayStepsCard } from '@/components/portfolio/DayStepsCard';
 import { dayParts } from '@/lib/portfolio-figures';
 import { TradeCheckRow } from '@/components/portfolio/TradeCheckRow';
@@ -138,7 +140,7 @@ const sameHolding = (a: PortfolioHolding, b: PortfolioHolding) => (a.id && b.id 
  * is lost: the table is one view switch away.
  */
 
-export function PortfolioView({ data, firstView: startShort = false, showDividends = false, simple = false, sample = null, start = 'sample' }: {
+export function PortfolioView({ data, firstView: startShort = false, showDividends = false, simple = false, calendar, sample = null, start = 'sample' }: {
   data: DashboardData;
   firstView?: boolean;
   showDividends?: boolean;
@@ -147,6 +149,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   sample?: PortfolioHolding[] | null;
   /** What this visitor's browser last showed, so the page the server sends is already the right one. */
   start?: TourShown;
+  /** The results dates, for Needs a look. */
+  calendar?: LookInput['calendar'];
 }) {
   const router = useRouter();
   // Nobody's account: sample figures, or a visitor on Look around, whose market figures are real. What such a
@@ -288,7 +292,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const deviceCurrency = useDeviceCurrency(soloMode || onTour);
   // An account's own currency, else the one chosen on this device. The sample has its own: nobody chose one for it.
   const baseCurrency = readOnly ? SAMPLE_CURRENCY : data.baseCurrency ?? deviceCurrency;
-  const sizeLimit = useOneNameLimit(data.maxPositionPct, soloMode || data.lookAround === true);
+  /** Kept in this browser, holdings and setup answers alike. */
+  const onDevice = soloMode || data.lookAround === true;
+  const sizeLimit = useOneNameLimit(data.maxPositionPct, onDevice);
   // The trade log, read once for every opened holding's Trades row. A visitor on Look around has no account log to
   // ask for: theirs, like their holdings, is the one on this device.
   const tradeRead = useTradeLogs(soloMode || data.lookAround === true, bookRead && holdings.length > 0);
@@ -906,6 +912,19 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           source={`Prices: Yahoo Finance${mapSession ? (mapSession.open ? ', session open' : `, ${dayLabel(mapSession.day).split(' ')[0]} close`) : ''}`}
         />
       ))}
+
+      {/* Facts about your own holdings (portfolio-v3.html, frame 1d). A sample is nobody's, so nothing in it needs a look. */}
+      {bookRead && !empty && !adding && !opened && !sampleBook && !mineWaits && !pricesPending && (
+        <NeedsALookCard
+          holdings={holdings}
+          calendar={calendar}
+          reader={{ place: soloMode ? 'solo' : onDevice ? 'visitor' : 'account', mode: data.mode, signals: data.signals, maxPositionPct: sizeLimit.own ? sizeLimit.pct : null, riskComfort: data.riskComfort, unavailable: data.unavailable }}
+          onDevice={onDevice}
+          hrefOf={(holding) => (openState(holding) === 'retired' ? undefined : `/tickers/${holding.symbol}`)}
+          onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}
+          onRest={showList}
+        />
+      )}
 
       {/* The holdings take the full width; the forms sit in a row underneath, reached by Add holding. */}
       <section className={opened ? 'hidden' : 'grid gap-[12px]'}>

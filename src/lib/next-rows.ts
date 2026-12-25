@@ -259,6 +259,13 @@ function failedRow({ id, at }: { id: string; at: string }): NextRow {
   };
 }
 
+/** What there is to look at in the holdings alone, for Portfolio, in Home's own words: a line passed, then a date coming. */
+export function holdingRows(input: Omit<NextInput, 'watchlist' | 'watchedSymbols'>): NextRow[] {
+  const held: NextInput = { ...input, watchlist: [], watchedSymbols: [] };
+  const today = localDayIso(input.now);
+  return [...reachedRows(held), ...[...resultsRows(held, today), ...taxRows(held, today)].sort((a, b) => a.days - b.days).map(({ row }) => row)];
+}
+
 export function nextRows(input: NextInput): NextRows {
   const { place, account } = input;
   const today = localDayIso(input.now);

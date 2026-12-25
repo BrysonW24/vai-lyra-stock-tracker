@@ -933,6 +933,7 @@
         "src/lib/looking-around-server.ts",
         "src/lib/price-range.ts",
         "src/lib/portfolio-map.ts",
+        "src/lib/portfolio-look.ts",
         "src/lib/tree-map.ts",
         "src/lib/market-calendar.ts",
         "src/lib/tape.ts",
