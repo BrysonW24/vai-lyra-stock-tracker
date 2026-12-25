@@ -62,6 +62,26 @@ export function moveDayWords(sources: readonly MoveSource[], now?: Date): string
   return session.open ? 'today' : `on ${session.day}`;
 }
 
+/** What a row prints in place of one name's move when the day that move is from is not known. */
+export const DAY_NOT_KNOWN = 'Day not known';
+
+/**
+ * The day ONE name's move is from: "today", "on Friday", or null when no day came with it. A headline over several
+ * names keeps `moveDayWords`, whose "last session" means they are not all from one day, which is another fact.
+ */
+export function dayOfMove(source: MoveSource, now?: Date): string | null {
+  const session = sharedSession([{ ...source, sample: false }], now);
+  return session ? (session.open ? 'today' : `on ${session.day}`) : null;
+}
+
+/**
+ * One name's move as a row prints it: the figure with its day. A figure nobody can place on a day is not printed:
+ * the row says "Day not known" beside the price. `known` is false then, so the caller leaves the line uncoloured.
+ */
+export function moveWithDay(figure: string, when: string | null): { text: string; known: boolean } {
+  return when === null ? { text: DAY_NOT_KNOWN, known: false } : { text: `${figure} ${when}`, known: true };
+}
+
 /** The name's group as the worker files it, or undefined when it is not one of the worker's groups. */
 export function industryOf(data: Pick<DashboardData, 'tickers'>, symbol: string): string | undefined {
   // The worker's own group, from the one table Updates, Watchlist and Portfolio read (Lyra-comms, 15 Dec).

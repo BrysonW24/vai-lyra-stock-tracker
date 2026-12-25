@@ -105,8 +105,8 @@ describe('a tile for each holding', () => {
 
   it('names a day other than today by its three letters, and gives a flat day no sign', () => {
     expect(card({ whenOf: () => 'on Wednesday' }).tiles[0]!.day).toBe('+0.8% on Wed');
-    // A move whose day is not known is not printed: 'last session' named no day.
-    expect(card({ whenOf: () => 'last session', pricedOn: () => null }).tiles[0]).toMatchObject({ day: 'Day not known', dayTone: 'flat' });
+    // A move whose day is not known is not printed.
+    expect(card({ whenOf: () => null, pricedOn: () => null }).tiles[0]).toMatchObject({ day: 'Day not known', dayTone: 'flat' });
     expect(card({ moveOf: () => 0.01 }).tiles[0]).toMatchObject({ day: '0.0% today', dayTone: 'flat' });
   });
 
@@ -121,7 +121,7 @@ describe('a tile for each holding', () => {
     expect(card({ moveOf: () => null, pricedOn: () => ({ day: '2026-12-23', open: true }) }).tiles[0]!.day).toBe('Price today');
     expect(card({ moveOf: () => null, pricedOn: () => null }).tiles[0]!.day).toBe('Day not known');
     // Every line a tile can print under its price fits the 15 letters a small phone has room for.
-    for (const tile of [card({ moveOf: () => -12.3, whenOf: () => 'on Wednesday' }), card({ moveOf: () => null }), card({ moveOf: () => null, pricedOn: () => null }), card({ moveOf: () => -12.3, whenOf: () => 'last session' })]) {
+    for (const tile of [card({ moveOf: () => -12.3, whenOf: () => 'on Wednesday' }), card({ moveOf: () => null }), card({ moveOf: () => null, pricedOn: () => null }), card({ moveOf: () => -12.3, whenOf: () => null })]) {
       expect(tile.tiles[0]!.day!.length).toBeLessThanOrEqual(15);
     }
   });
@@ -149,7 +149,7 @@ describe('a tile for each holding', () => {
     // Three holdings whose last days are the 22nd, 23rd and 24th.
     const halted = series([['2026-12-15', 50], ['2026-12-16', 51], ['2026-12-17', 52], ['2026-12-18', 53], ['2026-12-21', 54], ['2026-12-22', 55]]);
     const three = card({ holdings: [...two.holdings, held({ symbol: 'AMD' })], order: ['NVDA', 'CBA.AX', 'AMD'], closes: { NVDA: nvda, 'CBA.AX': cba, AMD: halted } });
-    expect(three.words[0]).toBe("Over 1 week, to between 22 Dec and 24 Dec, each holding's last close.");
+    expect(three.words[0]).toBe("Over 1 week, to a day between 22 Dec and 24 Dec, each holding's last close.");
     // One day, with one of the two still trading on it.
     const sameDay = card({ ...two, closes: { NVDA: { ...nvda, lastDayFinished: false }, 'CBA.AX': series(nvda.dates.map((day, place) => [day, 100 + place] as [string, number])) } });
     expect(sameDay.words[0]).toBe('Over 1 week, to Wed 23 Dec, some still trading.');

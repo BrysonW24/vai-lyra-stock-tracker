@@ -40,7 +40,10 @@ describe('the portfolio first view', () => {
     const total = screen.getByRole('region', { name: 'Portfolio total' });
     expect(total.textContent).toContain('Last session+$200+20.0%');
     expect(container.querySelector('[data-book-stats]')?.textContent).toContain('Since you bought+$200 (+20.0%)');
-    expect(container.querySelector('[data-view="list"]')?.textContent).toContain('+20.0% last session');
+    // This row's move came with no day, so the row prints no move: the price, then that the day is not known.
+    const list = container.querySelector('[data-view="list"]')?.textContent ?? '';
+    expect(list).toContain('NVDA$1,200Day not known');
+    expect(list).not.toMatch(/\+20\.0% (last session|today|on )/);
     rerender(<PortfolioView data={{ ...data, signals, portfolio: [holding, { ...holding, symbol: 'AAPL' }] }} firstView />);
     // AAPL's move was not read: the figure is said to be one holding's of two, with no percent for the book.
     expect(total.textContent).toContain('Last session+$2001 of 2 holdings');

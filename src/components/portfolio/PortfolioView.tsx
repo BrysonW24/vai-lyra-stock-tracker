@@ -3,7 +3,7 @@
 import { HandsOver } from '@/components/HandsOver';
 import { endedListing, holdingAdvice } from '@/lib/ended-listings';
 import { dayMove } from '@/lib/day-move';
-import { moveDayWords, moveSession } from '@/lib/home-words';
+import { DAY_NOT_KNOWN, dayOfMove, moveDayWords, moveSession, moveWithDay } from '@/lib/home-words';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { dayLabel, localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
@@ -540,7 +540,10 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   /** The opened page's two lines under Worth: today's move, left out when it was not read, then the move since buying. */
   function worthMoves(holding: PortfolioHolding, dayMove: number | null): FigureLine[] {
     const lines: FigureLine[] = [];
-    if (dayMove !== null) lines.push({ figure: `${signedMoney(holding, dayMoney(holding, dayMove))} (${formatSignedPercent(dayMove)})`, tone: mood(dayMove), words: moveDayWords([moveSource(holding)]) });
+    const when = dayOfMove(moveSource(holding));
+    if (dayMove !== null && when) lines.push({ figure: `${signedMoney(holding, dayMoney(holding, dayMove))} (${formatSignedPercent(dayMove)})`, tone: mood(dayMove), words: when });
+    // A move nobody can place on a day is not printed.
+    else if (dayMove !== null) lines.push({ figure: DAY_NOT_KNOWN });
     if (!hasCost(holding)) lines.push({ figure: NO_COST });
     else if (holding.splitCheck) lines.push({ figure: holding.splitCheck === 'pending' ? 'Checking splits' : 'Share count unclear' });
     else if (!holding.splitUnclear && Number.isFinite(holding.unrealisedPnl)) {
@@ -627,6 +630,11 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // One name's fall opens over the page at any width, as a history entry of its own beside the holdings' keys.
   const fallOf = adding ? null : fallSymbol(openedKey);
   const fallHeld = fallOf ? holdings.find((holding) => holding.symbol === fallOf) : undefined;
+  /** One holding's move with its day, coloured only when the move is printed. */
+  function placed(holding: PortfolioHolding, move: number): { text: string; tone: 'up' | 'down' | 'flat' } {
+    const { text, known } = moveWithDay(formatSignedPercent(move), dayOfMove(moveSource(holding)));
+    return { text, tone: known ? mood(move) : 'flat' };
+  }
   /** A name's price and today's move, as its row on this page says them. */
   function nowOf(symbol: string): NameNow {
     const holding = holdings.find((row) => row.symbol === symbol);
@@ -634,7 +642,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     return {
       company: companies.get(symbol),
       price: holding && !holding.retired && isPriced(holding) ? formatCurrency(holding.currentPrice, currencyOf(holding)) : null,
-      move: holding && move !== null ? { text: `${formatSignedPercent(move)} ${moveDayWords([moveSource(holding)])}`, tone: mood(move) } : null,
+      move: holding && move !== null ? placed(holding, move) : null,
     };
   }
   /** What the opened page says about one holding, worked out here from the same figures as its row. */
@@ -922,7 +930,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
             holdings={holdings}
             span={period ?? firstSpan(holdings)}
             moveOf={sessionMove}
-            whenOf={(holding) => moveDayWords([moveSource(holding)])}
+            whenOf={(holding) => dayOfMove(moveSource(holding))}
             pricedOn={(holding) => moveSession(moveSource(holding))}
             companyOf={(symbol) => companies.get(symbol)}
             hrefOf={(holding) => (openState(holding) === 'scanned' ? `/tickers/${holding.symbol}` : undefined)}
@@ -942,7 +950,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           holdings={holdings}
           read={heldMap}
           day={mapDay}
-          whenOf={(holding) => moveDayWords([moveSource(holding)])}
+          whenOf={(holding) => dayOfMove(moveSource(holding))}
           hrefOf={(holding) => (openState(holding) === 'retired' ? undefined : stockPage(holding.symbol))}
           onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}
           onRest={showList}
@@ -1160,8 +1168,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       href={phone ? undefined : `/tickers/${holding.symbol}`}
                       prefetch={false}
                       value={priced ? formatWholeCurrency(holding.marketValue, currencyOf(holding)) : undefined}
-                      sub={dayMove === null ? undefined : `${formatSignedPercent(dayMove)} ${moveDayWords([moveSource(holding)])}`}
-                      subTone={dayMove === null ? undefined : mood(dayMove)}
+                      sub={dayMove === null ? undefined : placed(holding, dayMove).text}
+                      subTone={dayMove === null ? undefined : placed(holding, dayMove).tone}
                       // null, not left out: the row then keeps one layout with a bell and without.
                       bell={readOnly ? null : alerts.bell(holding.symbol) ?? null}
                       facts={facts}
