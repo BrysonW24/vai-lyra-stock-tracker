@@ -1146,6 +1146,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `restore-drill.yml` | 11 | runs when a migration or a backup script changes, and by hand; backs up a database of made-up rows, restores it into an empty one and compares the two. It has no address for the real database, stores nothing and uploads nothing |
 | `sync-solo-branch.yml` | 11 |  |
 | `model-eval-cadence.yml` | 13 | monthly; results are run artifacts |
+| `time-limit-alert.yml` | 11 | starts after a scheduled workflow that alerts the owner has ended; when a job in it was stopped at its time limit, sends the owner one message; reads GitHub only, and a run stopped by hand or replaced by a newer one sends nothing |
 | `ops-alert-test.yml` | none | hand-started test of the failure pager |
 | `coverage-rehearsal.yml` | none | hand-started rehearsal: scores the S&P 500 and the ASX 200 through the added-names path and prints counts to its own run page; it is given no database, so there is no loop to close |
 | `langfuse-smoke.yml` | none | hand-started proof that Langfuse tracing works: creates missing score configs, sends one synthetic metadata-only trace and fails unless it reads it back; nothing else reads it |
