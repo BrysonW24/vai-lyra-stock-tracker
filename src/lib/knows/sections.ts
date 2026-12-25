@@ -223,6 +223,8 @@ export interface NoticedFacts {
   profile: PreferenceProfile | null;
   /** Account only: whether Lyra keeps what you open and ask, and how much it holds. */
   capture?: { on: boolean; activity: number; chat: number };
+  /** Solo only: how many names this browser remembers being opened or searched. */
+  opened?: number;
 }
 
 export function noticedSection(noticed: NoticedFacts | null, home: Home): KnowsSection {
@@ -234,7 +236,7 @@ export function noticedSection(noticed: NoticedFacts | null, home: Home): KnowsS
     links: home === 'account' ? [{ href: '/twin', label: 'What it adds up to' }] : [],
   };
   if (noticed === null) return unavailable(base);
-  const { profile, capture } = noticed;
+  const { profile, capture, opened = 0 } = noticed;
   const sizes = profile?.capTiers.map((id) => SIZE_TICKS.find((tier) => tier.id === id)?.label ?? id) ?? [];
   const lapses = (at: string) => new Date(Date.parse(at) + NOTICED_DAYS * 86_400_000).toISOString().slice(0, 10);
   const noticedFacts = (profile?.noticed ?? []).map((item) => ({
@@ -247,8 +249,10 @@ export function noticedSection(noticed: NoticedFacts | null, home: Home): KnowsS
         ...(capture.activity ? [{ label: 'Things you opened, kept', value: String(capture.activity) }] : []),
         ...(capture.chat ? [{ label: 'Chat messages kept', value: String(capture.chat) }] : []),
       ]
-    : [];
-  const something = noticedFacts.length > 0 || Boolean(capture && capture.activity + capture.chat > 0);
+    : opened
+      ? [{ label: 'Names you opened or searched, kept', value: String(opened) }]
+      : [];
+  const something = noticedFacts.length > 0 || opened > 0 || Boolean(capture && capture.activity + capture.chat > 0);
   return {
     ...base,
     state: 'ok',
@@ -323,4 +327,49 @@ export function aiSection(hasKey: boolean, provider: string): KnowsSection {
     empty: 'No AI key of your own is saved.',
     links: [{ href: '/account/ai', label: 'Change or remove' }],
   };
+}
+
+/** The facts "Name and currency" speaks for, on its own row; the rest of that section is the setup answers. */
+const NAMED = ['Name', 'Currency'];
+/** What an account's message section holds only once a choice was saved: quiet hours and summaries have defaults. */
+const CHOSEN = ['Alert mode', 'Time zone', 'Telegram', 'Muted names', 'Muted themes', 'Morning time'];
+
+/** Whether a section holds something of the reader's. A default nobody chose, or an on/off switch, is not. */
+export function holdsSomething(section: KnowsSection): boolean {
+  const { facts } = section;
+  switch (section.id) {
+    case 'setup':
+      return facts.some((item) => !NAMED.includes(item.label));
+    case 'messages':
+      if (section.home === 'device') return facts.length > 0;
+      return facts.some((item) => CHOSEN.includes(item.label) || (item.label === 'Channels' && !['none connected', 'none confirmed'].includes(item.value)));
+    case 'noticed':
+      return Boolean(section.actions?.some((action) => action.item === 'noticed')) || facts.some((item) => item.label === 'Company sizes you ticked');
+    case 'records':
+      return facts.some((item) => item.value !== 'data unavailable');
+    default:
+      return facts.length > 0;
+  }
+}
+
+export interface Held {
+  account: number;
+  device: number;
+  /** Something could not be read, so there may be more than these. */
+  unsure: boolean;
+}
+
+/**
+ * How many things Lyra holds and where each is kept: one for each row of the page that holds something.
+ * A row that could not be read is never counted as empty; it makes the count "at least".
+ */
+export function heldThings(sections: KnowsSection[], facts: { held: boolean; unsure: boolean }): Held {
+  const held: Held = { account: facts.held ? 1 : 0, device: 0, unsure: facts.unsure };
+  for (const section of sections) {
+    if (section.state === 'unavailable' || section.facts.some((item) => item.value === 'data unavailable')) held.unsure = true;
+    if (section.state === 'unavailable') continue;
+    held[section.home] += Number(holdsSomething(section));
+    if (section.id === 'setup') held[section.home] += Number(section.facts.some((item) => NAMED.includes(item.label)));
+  }
+  return held;
 }
