@@ -15,7 +15,7 @@ import {
   saveProfile,
 } from '@/lib/account';
 import { DELETE_ACCOUNT_ASK, DELETE_ACCOUNT_LEAVES, DELETE_ACCOUNT_LOSS } from '@/lib/account-delete-prompt';
-import { DATA_HANDLING_HREF, DATA_HANDLING_LABEL } from '@/components/account/DataHandling';
+import { DATA_HANDLING_HREF, DATA_HANDLING_LABEL, PRIVATE_TO_YOU } from '@/components/account/DataHandling';
 import { KeepActivitySwitch } from '@/components/account/KeepActivitySwitch';
 import { AdvancedSettings } from '@/components/account/AdvancedSettings';
 import { AiSettings } from '@/components/account/AiSettings';
@@ -498,7 +498,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
           </form>
         </Sheet>
         {/* Lyra-comms, 24 Dec: signed in, the foot says "Private to you." and makes no "never sold" promise. */}
-        <SourceLine words={keepUnsaved ? 'Nothing was changed.' : signedIn ? 'Private to you.' : 'Kept on this device only.'} href={DATA_HANDLING_HREF} linkLabel={DATA_HANDLING_LABEL} />
+        <SourceLine words={keepUnsaved ? 'Nothing was changed.' : signedIn ? PRIVATE_TO_YOU : 'Kept on this device only.'} href={DATA_HANDLING_HREF} linkLabel={DATA_HANDLING_LABEL} />
         </>
         )}
       </div>
