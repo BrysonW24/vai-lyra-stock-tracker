@@ -3,7 +3,7 @@
 import { quoteWhen, quoteWhenWords } from '@/lib/price-as-of';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, Terminal } from 'lucide-react';
-import { Action, ListCard, Notice } from '@/components/ScreenKit';
+import { Action, KeyValueLine, ListCard, Notice } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { wholeMoneyNamed } from '@/lib/money-named';
@@ -286,7 +286,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
         {filled && run?.fill && <section className="terminal-panel space-y-1 rounded-panel p-4">
           <h2 className="text-title font-bold">{tour ? 'Example fill' : 'Paper filled'}</h2>
           <p>{run.fill.side} {run.fill.quantity} {run.fill.symbol} at {sharePrice(run.fill.fillPrice, run.fill.currency)}</p>
-          <p className="text-sub text-ink-3">Fee {sharePrice(run.fill.simulatedFee, run.fill.currency)} · Slippage {sharePrice(run.fill.simulatedSlippage, run.fill.currency)}</p>
+          <p className="text-sub text-ink-3">Fee {sharePrice(run.fill.simulatedFee, run.fill.currency)}{run.fill.currencyCost ? ` · Currency cost ${sharePrice(run.fill.currencyCost, run.fill.currency)}` : ''} · Slippage {sharePrice(run.fill.simulatedSlippage, run.fill.currency)}</p>
           {tour && <p>This fill is only a walkthrough. Your paper account has not changed.</p>}
           {unsaved && <p>This fill was not saved, and the practice account has not changed.</p>}
         </section>}
@@ -294,6 +294,13 @@ export function PaperBotView({ isTour, guest = false, start }: {
           <section className="terminal-panel rounded-panel p-4">
             <strong>{intent?.symbol ?? symbol} · {intent?.quantity ?? quantity} shares</strong>
             {intent && <p className="text-sub text-ink-2">About {quoted(intent.notionalValue)}. {free !== null && !tour && sameCurrency && (intent.notionalValue > free ? 'More than your cash.' : `Cash after: ${cashText(free-intent.notionalValue, account?.currency)} before fees.`)}</p>}
+            {run.costs && <div className="mt-2 text-sub">
+              <KeyValueLine label="Brokerage" value={sharePrice(run.costs.simulatedFee, run.costs.currency)} />
+              {run.costs.currencyCost ? <KeyValueLine label="Currency cost" value={sharePrice(run.costs.currencyCost, run.costs.currency)} />
+                : run.costs.currencyCost === null && <KeyValueLine label="Currency cost" value="Not counted" />}
+            </div>}
+            {run.costs?.currencyCost ? <p className="text-sub text-ink-3">This share is in another currency than your account, so you pay to change money.</p>
+              : run.costs?.currencyCost === null && <p className="text-sub text-ink-3">This practice account has no currency set, so Lyra can&apos;t tell if money is changed.</p>}
           </section>
           <ListCard label="Paper trade checks">
             <OpeningRow name="1 · Lyra’s read" second={verdict?.readiness?.replaceAll('_', ' ') ?? 'Evidence missing'}>

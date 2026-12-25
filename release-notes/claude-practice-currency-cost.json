@@ -1,0 +1,8 @@
+{
+  "title": "Practice trades now pay to change money, as real ones do",
+  "highlights": [
+    "A new practice trade in another currency than your account now pays 0.5% to change money, on the buy and on the sale. You see it on its own line before you approve.",
+    "Trades you made before this keep their results, and selling those shares adds no currency cost. The practice account says so beside a holding, and says how many closed trades leave it out."
+  ],
+  "bump": "patch"
+}
