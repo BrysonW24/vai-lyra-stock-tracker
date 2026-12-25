@@ -43,6 +43,7 @@ import { createSupabaseServiceClient, getSessionUser } from '@/lib/supabase/serv
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { cookies } from 'next/headers';
+import { HOME_WIDE_COOKIE, parseHomeWide } from '@/lib/home-width';
 import { getDashboardData, getSampleBook, getSampleWatchlist } from '@/lib/data';
 import { TOUR_BOOK_COOKIE, TOUR_NAMES_COOKIE, tourShown } from '@/lib/looking-around';
 import { TourHomeBook, TourHomeDate, TourHomeNext, TourHomeSwitch, TourHomeWatching } from '@/components/simple/TourHome';
@@ -119,8 +120,10 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   ]);
   // Only a visitor on Look around has these: their Home opens on the sample.
   const [sampleBook, sampleNames] = data.lookAround ? await Promise.all([getSampleBook().catch(() => null), getSampleWatchlist().catch(() => null)]) : [null, null];
-  const jar = sampleBook ? await cookies() : null;
-  const tour = tourShown(jar?.get(TOUR_BOOK_COOKIE)?.value);
+  // The app's frame reads cookies on every page it draws, so this makes no page slower.
+  const jar = await cookies();
+  const tour = tourShown(sampleBook ? jar.get(TOUR_BOOK_COOKIE)?.value : undefined);
+  const startWide = parseHomeWide(jar.get(HOME_WIDE_COOKIE)?.value);
 
   // Goal cockpit inputs: standing (equity = holdings + cash), return basis, and the risk/goal profile
   // that personalises the action thresholds. Deterministic; safe in demo (constraints null -> cash 0).
@@ -332,10 +335,11 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
             calendarUnavailable={nextShared.calendarUnavailable}
             nextAway={next.away}
             asked={asked}
+            startWide={startWide}
             {...header}
           />
         ) : (
-          <CommandLayout sections={availableSections} asked={asked} gradientHolder={gradientHolder} {...header} />
+          <CommandLayout sections={availableSections} asked={asked} gradientHolder={gradientHolder} startWide={startWide} {...header} />
         )}
 
         {/* The beta row is the last thing on Home: kept, slim, and still put away with its close button. */}
