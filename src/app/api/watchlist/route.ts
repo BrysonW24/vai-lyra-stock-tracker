@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readSave, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ensureTickerExists } from '@/lib/supabase/ticker';
 import { stateAtAdd } from '@/lib/twin/state-at-add';
@@ -73,7 +74,9 @@ export async function POST(request: NextRequest) {
     const user = userData.user;
     if (!user) return unauthenticated();
 
-    const body = (await request.json()) as AddWatchlistRequest;
+    const sent = await readSave<AddWatchlistRequest>(request, SETTINGS_SAVE_BYTES);
+    if (sent.refusal) return sent.refusal;
+    const body = sent.body;
 
     if (!body.symbol) {
       return NextResponse.json({ ok: false, error: 'Missing required field: symbol' }, { status: 400 });
