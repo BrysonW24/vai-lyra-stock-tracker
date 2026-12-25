@@ -56,6 +56,29 @@ describe('the symbol list', () => {
     expect(picked()).toEqual(['ADBE', '420']);
   });
 
+  it('says to choose a company first, above the list, until one has been chosen', () => {
+    const line = () => screen.queryByText('Choose a company first, then its plan opens.');
+    for (const props of [{}, { mine: ['NVDA'] }, { mine: ['NVDA'], allNames: true }]) {
+      card(props);
+      expect(line()!.compareDocumentPosition(screen.getAllByRole('list')[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      cleanup();
+    }
+    card();
+    pick('AMD');
+    expect(line()).toBeNull();
+    // Back at the list to change it, one is chosen already.
+    fireEvent.click(screen.getByRole('button', { name: /Change ticker/ }));
+    expect(ticker('ADBE')).toBeTruthy();
+    expect(line()).toBeNull();
+    cleanup();
+    // One company opens on its own, and with none there is nothing to choose.
+    card({ symbols: names('illustrative').slice(0, 1) });
+    expect(line()).toBeNull();
+    cleanup();
+    card({ symbols: [] });
+    expect(line()).toBeNull();
+  });
+
   it('reads the reader\'s own names from this browser in Solo, and says which of them Lyra does not scan', () => {
     window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40 }]));
     window.localStorage.setItem('lyra.watchlist.items', JSON.stringify([{ symbol: 'CBA.AX' }, { symbol: 'NVDA' }]));
