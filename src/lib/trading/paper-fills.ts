@@ -58,6 +58,10 @@ export interface BotRun {
   costs?: Pick<PaperFill, 'simulatedFee' | 'currencyCost' | 'currency'>;
   /** Where the price the order or the fill was worked out from came from. Absent when the scan no longer has the name. */
   price?: OrderPriceFrom;
+  /** The reader's own stop, and shares times the gap down to it, in the share's own currency. Absent when they set none. */
+  ifWrong?: { stopPrice: number; perShare: number; loss: number; currency: 'USD' | 'AUD' | null };
+  /** How much of the practice account the share would be after the order, and the limit for one share, in percent. */
+  accountShare?: { percent: number; limit: number };
   requiresApproval?: boolean;
   error?: string;
   /** Set when a signed-in reader's account did not keep the fill. */
