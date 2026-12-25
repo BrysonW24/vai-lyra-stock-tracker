@@ -165,6 +165,7 @@ describe('AI, one tap down', () => {
     await page(FREE);
     fireEvent.click(screen.getByRole('switch', { name: 'Let Lyra suggest actions' }));
     expect(loadAgent().actionsEnabled).toBe(true);
+    expect(screen.getByRole('link', { name: /How Lyra's AI works/ }).getAttribute('href')).toBe('/transparency');
     expect(screen.getByRole('link', { name: /Practice account/ }).getAttribute('href')).toBe('/paper-bot');
   });
 

@@ -1,0 +1,8 @@
+{
+  "title": "How Lyra's AI works, brought up to date",
+  "highlights": [
+    "The pages on how Lyra's AI works now say that Ask can log a sale you made, and that Test an idea picks one company each weekday.",
+    "Ask's last test says when its instructions have changed since."
+  ],
+  "bump": "patch"
+}
