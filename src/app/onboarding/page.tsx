@@ -28,6 +28,8 @@ import { hasStoredAlertPrefs, saveAlertPrefsOnDevice, saveAlertPrefsWithStatus, 
 import {
   alertsAnswered,
   alreadyHeldNotice,
+  heldGoOnNotice,
+  notWatchedNotice,
   answeredProfile,
   capitalAnswered,
   classifySaveResponse,
@@ -288,6 +290,8 @@ export default function OnboardingPage() {
   const goToNotifications = useRef(() => router.replace('/account/notifications'));
   const [hydrated, setHydrated] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  /** Names the watchlist turned down that the reader has been told about, so the next press goes on without them. */
+  const saidLeftOut = useRef(new Set<string>());
   /**
    * Single-beat mode: the user came from the Simple-view setup checklist to answer ONE
    * thing, not to replay the whole flow (founder brief 2026-09-09 - stop front-loading;
@@ -666,7 +670,7 @@ export default function OnboardingPage() {
     }
   };
 
-  const markOnboarded = async (demoTour: boolean): Promise<boolean> => {
+  const markOnboarded = async (demoTour: boolean, again = 'Continue'): Promise<boolean> => {
     if (!isSupabaseConfigured() || demoTour) return true;
     let markError: string | null = null;
     try {
@@ -678,7 +682,7 @@ export default function OnboardingPage() {
     }
     if (markError) {
       console.warn('Failed to mark account onboarded:', markError);
-      setSaveError('Your setup saved, but we could not mark it complete. Tap Continue to retry.');
+      setSaveError(`Your setup saved, but we could not mark it complete. Tap ${again} to retry.`);
       return false;
     }
     return true;
@@ -860,7 +864,7 @@ export default function OnboardingPage() {
       const demoTour = onDemoTour();
       const { failures, leftAlone } = await addToBook(portfolio, demoTour, !isSupabaseConfigured() || demoTour);
       if (failures.length > 0) setSaveError(notSaved(failures, 'try again'));
-      else if (leftAlone.length > 0) setSaveError(alreadyHeldNotice(leftAlone));
+      else if (leftAlone.length > 0) setSaveError(heldGoOnNotice(leftAlone));
       return failures.length === 0 && leftAlone.length === 0;
     } finally {
       setIsSaving(false);
@@ -875,7 +879,8 @@ export default function OnboardingPage() {
   const handleFinish = async (given?: OnboardingState, to = '/', then?: () => void) => {
     const run = given ?? onScreen;
     // The button a failed save is tried again with.
-    const again = run.firstQuestion === LAST_AT && phase === 'questionnaire' ? 'Open Home' : 'Continue';
+    const onLast = run.firstQuestion === LAST_AT && phase === 'questionnaire';
+    const again = phase === 'carryover' ? 'Save to my account' : onLast ? 'Open Home' : 'Continue';
     if (isSaving) return;
     setIsSaving(true);
     setSaveError(null);
@@ -903,6 +908,10 @@ export default function OnboardingPage() {
     // ({demo:true}) responses are expected and never count as failures.
     const realFailures: string[] = [];
 
+    // The last screen has no list of names to change, so one the server turns down there is said once and then left
+    // out. A failed read, a lost sign-in or a server fault still stops the finish, as anywhere else.
+    const turnedDown: string[] = [];
+
     // Post one watchlist item; returns 'ok' | 'demo' | 'failed'. Demo never blocks completion.
     const postWatchlist = async (item: WatchlistItem): Promise<'ok' | 'demo' | 'failed'> => {
       if (demoTour) return 'demo'; // session-less tour: the local watchlist below is the truth
@@ -923,6 +932,10 @@ export default function OnboardingPage() {
         const outcome = classifySaveResponse({ ok: res.ok, body, duplicatePattern: /already in your watchlist/i });
         if (outcome === 'failed') {
           console.error(`Failed to add ${item.symbol} to watchlist:`, body?.error || `HTTP ${res.status}`);
+          if (onLast && res.status === 400) {
+            turnedDown.push(item.symbol);
+            return 'ok';
+          }
         }
         return outcome;
       } catch (error) {
@@ -1091,14 +1104,17 @@ export default function OnboardingPage() {
       }
       // The book could not be read when the holdings were typed, so the reader was never told a ticker
       // was already held. Say it once before finishing; the next tap does not send it again.
-      if (leftAlone.length > 0) {
-        setSaveError(`${alreadyHeldNotice(leftAlone)} Everything else is saved - tap ${again} to carry on.`);
+      const news = turnedDown.filter((symbol) => !saidLeftOut.current.has(symbol));
+      for (const symbol of news) saidLeftOut.current.add(symbol);
+      const toSay = [...(leftAlone.length ? [alreadyHeldNotice(leftAlone)] : []), ...(news.length ? [notWatchedNotice(news)] : [])];
+      if (toSay.length > 0) {
+        setSaveError(`${toSay.join(' ')} Everything else is saved - tap ${again} to carry on.`);
         return;
       }
 
       // Mark the account onboarded LAST: this releases the mandatory-onboarding gate, so it must
       // only happen once the profile, watchlist and portfolio have all landed.
-      if (!(await markOnboarded(demoTour))) return;
+      if (!(await markOnboarded(demoTour, again))) return;
 
       // Snapshot the choices so the command centre personalises (no perpetual "New here?").
       // On a second run the saved snapshot is the base, and this run's answers go over it.

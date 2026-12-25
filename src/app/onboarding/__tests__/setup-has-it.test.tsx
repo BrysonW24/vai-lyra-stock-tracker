@@ -26,11 +26,14 @@ import OnboardingPage from '@/app/onboarding/page';
 type Sent = Record<string, unknown> & { symbol: string };
 let holdings: Sent[] | null;
 let names: Sent[];
+/** Codes the account turns down, as it does one it cannot find. */
+let refused: string[];
 
 beforeEach(() => {
   installMemoryStorage();
   holdings = null;
   names = [];
+  refused = [];
   updateUser.mockClear();
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
@@ -39,8 +42,10 @@ beforeEach(() => {
     if (url === '/api/portfolio' && init?.method === 'PUT') holdings = body.holdings;
     if (url === '/api/watchlist' && init?.method === 'POST') names.push(body);
     if (url === '/api/portfolio' && !init?.method) return { ok: true, status: 200, json: async () => ({ ok: true, held: [] }) };
-    const added = url === '/api/portfolio' ? body.holdings.map((sent: Sent) => sent.symbol) : [];
-    return { ok: true, status: 200, json: async () => ({ ok: true, profile: null, baseCurrency: null, skipped: [], added, alreadyHeld: [] }) };
+    if (url === '/api/watchlist' && refused.includes(body.symbol)) return { ok: false, status: 400, json: async () => ({ ok: false, error: 'Not found.' }) };
+    const asked: string[] = url === '/api/portfolio' ? body.holdings.map((sent: Sent) => sent.symbol) : [];
+    const [skipped, added] = [asked.filter((symbol) => refused.includes(symbol)), asked.filter((symbol) => !refused.includes(symbol))];
+    return { ok: true, status: 200, json: async () => ({ ok: true, profile: null, baseCurrency: null, skipped, added, alreadyHeld: [] }) };
   });
   window.history.replaceState(null, '', '/onboarding');
 });
@@ -95,6 +100,39 @@ describe('a new account with holdings and names kept on this device', () => {
     const waiting = loadOnboardingSummary()?.skipped ?? [];
     expect(waiting).toEqual(expect.arrayContaining(['profile', 'strategy', 'capital', 'alerts']));
     for (const had of ['holdings', 'watchlist', 'markets']) expect(waiting).not.toContain(had);
+  });
+
+  it('a holding the account refuses at the end can be gone back to and removed, so nobody is kept in setup', async () => {
+    refused = ['BBB.AX'];
+    render(<OnboardingPage />);
+    await screen.findByRole('heading', { level: 1, name: '4 holdings found' });
+    press('Skip');
+    press('Skip');
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    press('Open Home');
+    expect((await screen.findByRole('alert')).textContent).toContain('BBB.AX');
+    expect(updateUser).not.toHaveBeenCalled();
+    press('Back');
+    press('Fix one');
+    press('Remove BBB.AX');
+    press('Skip');
+    press('Skip');
+    press('Open Home');
+    await waitFor(() => expect(updateUser).toHaveBeenCalled());
+  });
+
+  it('a watched name the account refuses is said once, and the next press goes on without it', async () => {
+    refused = ['EEE'];
+    render(<OnboardingPage />);
+    await screen.findByRole('heading', { level: 1, name: '4 holdings found' });
+    press('These are mine');
+    await waitFor(() => expect(bar()).toBe('4 of 5'));
+    press('Skip');
+    press('Open Home');
+    expect((await screen.findByRole('alert')).textContent).toContain('Lyra could not add EEE to your watchlist, so it was left out.');
+    expect(updateUser).not.toHaveBeenCalled();
+    press('Open Home');
+    await waitFor(() => expect(updateUser).toHaveBeenCalled());
   });
 });
 

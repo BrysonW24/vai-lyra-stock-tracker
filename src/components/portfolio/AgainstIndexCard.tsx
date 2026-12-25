@@ -211,7 +211,7 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
       // The one line needs each day's rate. None is filled in: the reason is said in the line's place.
       body = (
         <div className="mt-[12px]">
-          <Under facts={[NO_RATES, 'By holding still has a line for each one.']} />
+          <Under facts={plain ? [NO_RATES] : [NO_RATES, 'By holding still has a line for each one.']} />
         </div>
       );
     } else {

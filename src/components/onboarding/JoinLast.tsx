@@ -65,15 +65,17 @@ function SoFar({ rows }: { rows: PortfolioHolding[] }) {
 
 /**
  * Setup's last screen (join-in-five-v3.html, frames 5 to 5e): the reader's own line beside the S&P 500, or what can be
- * shown before there is one. A line is only called ready once it is drawn. Every way out finishes setup first.
+ * shown before there is one. A line is only called ready once it is drawn. Every way out finishes setup first, but for
+ * Back, which is there only when something could not be saved: a holding the server refuses is put right or removed there.
  */
-export function JoinLast({ state, held, account, of, notice, error, finish }: {
+export function JoinLast({ state, held, account, of, notice, error, onBack, finish }: {
   state: OnboardingState;
   held: ReadonlySet<string> | null;
   account: boolean;
   of: number;
   notice?: ReactNode;
   error?: ReactNode;
+  onBack: () => void;
   finish: Finish;
 }) {
   const lots = useMemo(() => lotsOf(state.portfolio), [state.portfolio]);
@@ -125,7 +127,7 @@ export function JoinLast({ state, held, account, of, notice, error, finish }: {
   const title = count > 0 ? (lined && drawn ? 'Your line is ready' : holdingsIn(count)) : held?.size ? holdingsIn(held.size) : 'You are set up';
   return (
     <JoinLayout
-      step={of} of={of} title={title} notice={notice} error={error} picture={picture}
+      step={of} of={of} title={title} onBack={error ? onBack : undefined} notice={notice} error={error} picture={picture}
       sub={count === 0 && !held?.size ? 'Your line starts with your first holding' : undefined}
     >
       {allPriced && askDay ? (

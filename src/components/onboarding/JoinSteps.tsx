@@ -68,7 +68,7 @@ export function JoinSteps({ state, update, held, saved, account, busy, error, no
       <fieldset disabled={busy} className="min-w-0">
         <div data-setup-column className="mx-auto w-full max-w-[430px] px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))] lg:max-w-[1040px]">
           {at === LAST_AT ? (
-            <JoinLast state={state} held={held} account={account} of={of} notice={notice} error={error} finish={finish} />
+            <JoinLast state={state} held={held} account={account} of={of} notice={notice} error={error} onBack={() => go(OWN_AT)} finish={finish} />
           ) : at === GOAL_AT ? (
             <JoinLayout
               step={4} of={of} title="Your goal" sub={<Sentences plain headline="Optional." lines={['Change it any time']} />}
