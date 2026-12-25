@@ -94,9 +94,9 @@ describe('How much risk?', () => {
     expect(radioText(/^Conservative/)).toBe('Conservative');
   });
 
-  it('Experimental says it uses Balanced\'s levels', () => {
+  it('Experimental shows its own fall and Balanced\'s gain', () => {
     at(4, { profile: { riskComfort: 'experimental' } });
-    expect(radioText(/^Experimental/)).toBe('ExperimentalLyra flags a holding at an 8% fall or an 18% gain, the same as Balanced.');
+    expect(radioText(/^Experimental/)).toBe('ExperimentalLyra flags a holding at a 12% fall or an 18% gain.');
   });
 
   it('the answer marks are the kit\'s 24px circles', () => {

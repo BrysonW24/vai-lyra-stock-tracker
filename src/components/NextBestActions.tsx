@@ -7,6 +7,7 @@ import { accountSave } from '@/lib/account-save';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { addLocalWatchItem, removeLocalWatchItem } from '@/lib/local-watchlist';
 import { reportNextActions } from '@/lib/today';
+import { withRisk } from '@/lib/loss-mark';
 import { computeNextBestActions, type NextAction, type NbaProfile, type NbaSignal, type NbaHolding, type NbaWatch } from '@/lib/next-best-actions';
 import { TAP, TAP_INLINE } from '@/lib/tap';
 
@@ -16,6 +17,8 @@ interface Props {
   watchlist: NbaWatch[];
   /** Report-only wording, for the Today page. */
   report?: boolean;
+  /** The account's own risk setting, null for none set. Left out, the one saved in this browser is used. */
+  riskComfort?: string | null;
 }
 
 type ActState = 'running' | 'done' | 'demo' | 'failed' | 'undone';
@@ -31,7 +34,7 @@ const TONE: Record<string, { ring: string; icon: typeof Zap; iconColor: string }
  * (next-best-actions.ts) builds a short, prioritised, profile-personalised list from the real
  * signals/holdings/watchlist; the watchlist suggestions carry a reversible confirm-to-act button.
  */
-export function NextBestActions({ signals, portfolio, watchlist, report = false }: Props) {
+export function NextBestActions({ signals, portfolio, watchlist, report = false, riskComfort }: Props) {
   const [profile, setProfile] = useState<NbaProfile | null>(null);
   const [acted, setActed] = useState<Record<string, ActState>>({});
   const [undoIds, setUndoIds] = useState<Record<string, string>>({});
@@ -42,9 +45,9 @@ export function NextBestActions({ signals, portfolio, watchlist, report = false 
   }, []);
 
   const actions = useMemo(() => {
-    const ranked = computeNextBestActions({ signals, portfolio, watchlist, profile }, 5);
+    const ranked = computeNextBestActions({ signals, portfolio, watchlist, profile: withRisk(profile, riskComfort) }, 5);
     return report ? reportNextActions(ranked) : ranked;
-  }, [signals, portfolio, watchlist, profile, report]);
+  }, [signals, portfolio, watchlist, profile, report, riskComfort]);
 
   async function addWatch(a: NextAction) {
     if (!a.symbol || acted[a.id] === 'running') return;
