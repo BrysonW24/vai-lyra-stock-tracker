@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { Clock, SlidersHorizontal } from 'lucide-react';
 import { HoldingDividends } from '@/components/portfolio/DividendsPanel';
 import { HoldingTradesRow } from '@/components/portfolio/HoldingTrades';
-import { Action, HeadlineFigure, IconTile, Notice, TextAction, type FigureLine } from '@/components/ScreenKit';
+import { Action, HeadlineFigure, IconTile, Notice, SampleTag, TextAction, type FigureLine } from '@/components/ScreenKit';
 import { BackRow } from '@/components/ScreenKitForms';
 import { SourceLink } from '@/components/SourceLink';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -135,6 +135,7 @@ export function HoldingPage({
   onLog,
   onRemove,
   removing,
+  sample = false,
 }: {
   holding: PortfolioHolding;
   company?: string;
@@ -162,6 +163,8 @@ export function HoldingPage({
   /** Left out for a holding nobody can change: the sample on Look around. Then Edit and Remove are not drawn. */
   onRemove?: () => void;
   removing: boolean;
+  /** Look around's sample: it says so, and leaves out the plan and the trades, which are the reader's own. */
+  sample?: boolean;
 }) {
   const { symbol } = holding;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -181,6 +184,7 @@ export function HoldingPage({
           <h1 ref={heading} tabIndex={-1} className="break-words text-title font-bold text-ink outline-none">{company ?? symbol}</h1>
           {under ? <p className="truncate text-xs text-ink-3">{under}</p> : null}
         </div>
+        {sample ? <SampleTag /> : null}
         {bell ? <span className="-my-[4px] -ml-[4px] -mr-[12px] flex">{bell}</span> : null}
       </div>
 
@@ -193,7 +197,7 @@ export function HoldingPage({
         </div>
       ) : null}
 
-      <ul className={CARD} aria-label="What you hold">
+      <ul className={CARD} aria-label={sample ? 'The sample holding' : 'What you hold'}>
         {figures.map(({ label, value, second }) => (
           <li key={label} className={ROW}>
             <span className="min-w-0 flex-1 text-body font-medium text-ink">
@@ -205,17 +209,17 @@ export function HoldingPage({
         ))}
       </ul>
 
-      <ul className={CARD} aria-label={`Plan, dividends and trades for ${symbol}`}>
-        <li className={ROW}>
+      <ul className={CARD} aria-label={sample ? `Dividends for ${symbol}` : `Plan, dividends and trades for ${symbol}`}>
+        {sample ? null : <li className={ROW}>
           <IconTile icon={SlidersHorizontal} />
           <span className="min-w-0 flex-1 py-[8px] text-body font-semibold text-ink">
             Your plan
             {plan.second ? <span className={`block text-xs font-normal ${plan.due ? 'text-accent' : 'text-ink-3'}`}>{plan.second}</span> : null}
           </span>
           {plan.onOpen ? <TextAction label={plan.label} ariaLabel={`${plan.label} for ${symbol}`} onClick={plan.onOpen} /> : null}
-        </li>
-        <HoldingDividends holding={holding} account={account} />
-        <HoldingTradesRow symbol={symbol} read={trades} icon={Clock} note={tradesNote} />
+        </li>}
+        <HoldingDividends holding={holding} account={account} sample={sample} />
+        {sample ? null : <HoldingTradesRow symbol={symbol} read={trades} icon={Clock} note={tradesNote} />}
       </ul>
 
       {/* A button must lead somewhere: the ticker page only for a name the scan carries. */}

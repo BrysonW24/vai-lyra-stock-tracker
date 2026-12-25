@@ -239,6 +239,38 @@ describe('Look around on Portfolio', () => {
     expect(document.body.textContent).not.toMatch(/Your holdings against|how much you hold|What you hold|Your largest names/);
   });
 
+  it('a sample holding opened on a phone says it is a sample, and shows no plan and no trade of the visitor\'s own', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 639px)', addEventListener: () => {}, removeEventListener: () => {} }));
+    // The visitor keeps a trade and a plan in the same share on this device.
+    localStorage.setItem('lyra.trades.v1', JSON.stringify([{ id: 't1', symbol: 'NVDA', side: 'buy', quantity: 3, price: 90, tradeDate: '2026-11-03', createdAt: '2026-11-03T01:00:00Z' }]));
+    render(<PortfolioView data={visitor} sample={[{ ...NVDA, purchaseDate: '2025-02-03', splitNote: 'NVDA has split since it was bought.' }]} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'NVDA details' }));
+
+    const opened = document.querySelector('[data-holding-page="NVDA"]') as HTMLElement;
+    expect(opened.querySelectorAll('[data-page-sample]')).toHaveLength(1);
+    const words = opened.textContent!.replace(/\u00a0/g, ' ');
+    expect(words).toContain('since it was bought');
+    expect(words).toContain('Shares8 shares');
+    expect(words).toContain('Share of the sample');
+    expect(words).toContain('Split after it was bought');
+    // The name's link to its own page stays, and nothing speaks as if the reader held it.
+    expect(within(opened).getByRole('list', { name: 'The sample holding' })).toBeTruthy();
+    expect(words).not.toMatch(/\b[Yy]ou(r|rs)?\b|Trades/);
+  });
+
+  it('the cards that work on the reader\'s own holdings are left off the sample, and are there on Mine', async () => {
+    saveLocalHoldings([BHP]);
+    render(<PortfolioView data={visitor} sample={SAMPLE} />);
+    expect(await screen.findByText('How your book is split')).toBeTruthy();
+    expect(screen.getByText('Check a trade first')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Sample' }));
+    await waitFor(() => expect(sampleTag()).toHaveLength(1));
+    expect(screen.queryByText('How your book is split')).toBeNull();
+    expect(screen.queryByText('Check a trade first')).toBeNull();
+    expect(document.querySelector('[data-cgt-words]')).toBeNull();
+  });
+
   it('is not drawn for an account, on Solo, or on a page that was handed no sample', async () => {
     saveLocalHoldings([BHP]);
     // Signed in after a look around: the holdings are the account's, whatever this device still keeps.

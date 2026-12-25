@@ -1006,7 +1006,8 @@ export const getSampleBook = cache(async (): Promise<PortfolioHolding[] | null> 
   const quotes = await quoteUnscanned(lots.map((lot) => lot.symbol), signalsBySymbol, retired);
   const rows = await withSplits(mapPortfolio(lots, [], signalsBySymbol, quotes), retired);
   // No row id: there is no stored row for a page to change or remove.
-  return rows.map((holding) => ({ ...holding, id: null }));
+  // Nobody bought these, so a split's note never says "you" or "your shares".
+  return rows.map((holding) => ({ ...holding, id: null, ...(holding.splitNote ? { splitNote: `${holding.symbol} has split since it was bought.` } : {}) }));
 });
 
 /**
