@@ -955,6 +955,7 @@
         "src/lib/command-layout.ts",
         "src/lib/home-account.ts",
         "src/lib/home-gradient.ts",
+        "src/lib/home-width.ts",
         "src/lib/home-words.ts",
         "src/lib/watch-lines.ts",
         "src/lib/watch-reasons.ts",
