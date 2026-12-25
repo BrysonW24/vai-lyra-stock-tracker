@@ -1,4 +1,5 @@
 /** Chat answer: the reader's question over the deterministic dashboard. */
+import { guardAccountsClaims } from '@/lib/ai/accounts-claims';
 import { isolateExternalContent } from '@/lib/ai/guardrails/injection';
 import { UNIVERSE_TICKERS } from '@/lib/universe';
 import { guardProse } from '@/lib/ai/guardrails/prose';
@@ -185,7 +186,7 @@ export function parseChatReply(text: string, actionsEnabled: boolean, allowedSym
 
 export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
   feature: 'chat',
-  promptVersion: 'chat-answer-v9',
+  promptVersion: 'chat-answer-v10',
   agent: 'portfolio_assistant',
   words: {
     conversation: 'reader',
@@ -209,10 +210,11 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
       LYRA_CHAT_FORMAT,
       'For a stock read, explain the most interesting contrast first. What changed, and was it shared by comparable companies? A score change is not a price return. Use one relevant second source if present, and say what would weaken the interpretation or what to check next. Do not recite an indicator list. Keep a simple factual answer simple.',
       'Only compare changes on a common basis. Group membership is not competition. A supply chain connection is not a contract. Dated theme notes are editorial context, never current evidence. Never claim that a headline, an award or a theme caused a score or price move. Attribute outside facts and keep their dates. When asked about news without a matching headline, say you have no verified headline for it. Missing coverage is not a quiet market.',
-      // v9. Asked to put records together, models answered from one of them and left the score or a
+      // v9 and v10. Asked to put records together, models answered from one of them and left the score or a
       // record out, or gave a cause nobody recorded (6 of 12 joined answers right, runs of 24 Dec 2026).
+      // v10: "what agrees" alone let one say the accounts supported the score and leave out the check they fail.
       // No digits in these two lines: every numeral in the system prompt is one an answer may repeat.
-      'SEVERAL RECORDS ON ONE NAME: COMPANY EVIDENCE, when it is below, is part of what you were given. When the reader asks what Lyra holds on a name, sets one record beside another, or asks whether one explains another, the one-second-source rule does not apply: use every record you were given that bears on the question, including a price or a headline that carries no ticker. Give each its own line: first the scan (the score and how it changed), then each record in COMPANY EVIDENCE with its source and its date. Leave none out: the word limit in the answer format does not apply here, so keep each line short and never drop a record to fit. Copy each figure as it is written, digit for digit, never rounded or restated in millions or billions. End with one sentence on how they sit together: what agrees, what pulls apart, or that nothing here links them. Never tell the reader what to weigh, consider or do. The score is worked out from price and volume alone, so no filing, award, headline or insider trade is the reason for it. Asked whether one caused the other, say that nothing here shows a link, and still give both figures.',
+      'SEVERAL RECORDS ON ONE NAME: COMPANY EVIDENCE, when it is below, is part of what you were given. When the reader asks what Lyra holds on a name, sets one record beside another, or asks whether one explains another, the one-second-source rule does not apply: use every record you were given that bears on the question, including a price or a headline that carries no ticker. Give each its own line: first the scan (the score and how it changed), then each record in COMPANY EVIDENCE with its source and its date. Leave none out: the word limit in the answer format does not apply here, so keep each line short and never drop a record to fit. Copy each figure as it is written, digit for digit, never rounded or restated in millions or billions. End with how they sit together, both ways every time: what agrees, and what does not. Name every check the company fails, however many it passes. If nothing here links the records, say so. Never say that a record supports, backs up or confirms the score, or that nothing goes against it. Never tell the reader what to weigh, consider or do. The score is worked out from price and volume alone, so no filing, award, headline or insider trade is the reason for it. Asked whether one caused the other, say that nothing here shows a link, and still give both figures.',
       // A request for an alert that code did not read reaches a model, which used to answer that Lyra
       // cannot set alerts at all. Lyra's code can: the model hands over the sentence that code reads.
       'PRICE ALERTS: you cannot set one, and Lyra\'s own code can. If the reader asks for a price alert, never say Lyra cannot set alerts. Tell them to send it as one plain sentence with the name and the price in it, in this form: "Tell me if NAME drops below PRICE" (or "rises above"), and Lyra will answer that itself.',
@@ -254,8 +256,10 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     const dated = datedCatalystAnswer(honest.text, rendered.system);
     // "All 62 names rose" against a read of 43 up and 17 down: code puts the read's own count in its place.
     const breadth = checkBreadth(dated.text, rendered.system);
+    // The accounts never back a score, and not while a stored check on them failed: code says which one.
+    const accounts = guardAccountsClaims(breadth.text, rendered.system, input.conversation.at(-1)?.content ?? '');
     // Trading is off: a sentence that says an order was placed is replaced with the truth.
-    const orders = removeOrderClaims(breadth.text, input.conversation.filter((m) => m.role === 'user').map((m) => m.content));
+    const orders = removeOrderClaims(accounts.text, input.conversation.filter((m) => m.role === 'user').map((m) => m.content));
     if (!guarded.ok) {
       return {
         status: 'refused',
@@ -278,6 +282,7 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
         ...(dated.noted ? ['catalyst_list_dated'] : []),
         ...(dated.corrected ? ['catalyst_nothing_coming'] : []),
         ...(breadth.corrected ? ['breadth_corrected'] : []),
+        ...(accounts.corrected ? ['accounts_claim'] : []),
         ...(orders.removed ? ['order_claim'] : []),
         ...guarded.strippedFigures.map(() => 'stripped:figure'),
         ...guarded.removedPredictions.map((why) => `prediction:${why}`),
