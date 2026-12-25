@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /**
- * How Lyra works, as account-how-it-works.html draws it (17 Dec): the rule as the headline, then one
- * row per section, all closed on arrival and one open at a time, each with a few short lines and its
- * full text one tap further. Every section of the page as it was keeps its row, in the same order.
- * A link to #pipeline, #score or #watchlist-portfolio opens its row (Lyra-comms review, 17 Dec).
+ * How Lyra works, as account-how-it-works-v3.html draws it: the rule and the six steps as the headline, then one
+ * row per section in three named groups, all closed on arrival and one open at a time. An opened section leads
+ * with a picture or a number and a few short lines, with the rest one tap further. Every section of the page as
+ * it was keeps its row, in the same order. A link to #pipeline, #score or #watchlist-portfolio opens its row.
  */
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -46,11 +46,70 @@ const shown = (row: HTMLDetailsElement) => {
 
 const sections = (container: HTMLElement) => [
   ...container.querySelectorAll<HTMLDetailsElement>(
-    'section[aria-label="Sections"] > details',
+    'section[aria-label="Sections"] details[name]',
   ),
 ];
 
+const section = (container: HTMLElement, title: string) =>
+  sections(container).find((row) => row.querySelector("summary span span")?.textContent === title)!;
+
 describe("How Lyra works", () => {
+  it("draws the six steps in order under the rule, with nothing opened", () => {
+    render(<HowLyraWorks />);
+    const rule = screen.getByRole("region", { name: "The rule" });
+    expect(within(rule).getAllByRole("listitem").map((step) => step.textContent)).toEqual(["Data", "Score", "Your book", "Rank", "Send", "Check"]);
+  });
+
+  it("puts the sections in three named groups, with feedback first when it is on", () => {
+    render(<HowLyraWorks feedback />);
+    const names = (group: string) =>
+      [...screen.getByRole("region", { name: group }).querySelectorAll("details[name] > summary")].map((row) => row.querySelector("span span")?.textContent);
+    expect(names("How Lyra decides")).toEqual(["How feedback works", ...TITLES.slice(0, 6)]);
+    expect(names("Your portfolio and trades")).toEqual(TITLES.slice(6, 11));
+    expect(names("Research")).toEqual(TITLES.slice(11));
+  });
+
+  it("draws the score as one bar whose parts are as wide as their points, over a scale marked at the two score lines", () => {
+    const { container } = render(<HowLyraWorks />);
+    const score = section(container, "How the score is built");
+    const widths = (name: RegExp) =>
+      [...within(score).getByRole("img", { name }).querySelectorAll<HTMLElement>("[data-part]")].map((part) => Number(part.style.flexGrow));
+    expect(widths(/^The 100 points: MACD 30, RSI 25, Price 15, Trend 15, Volume 15$/)).toEqual([30, 25, 15, 15, 15]);
+    expect(widths(/worth watching starts at 60 and a strong setup at 75/)).toEqual([60, 15, 25]);
+  });
+
+  it("keeps what AI may do apart from what it may not", () => {
+    render(<HowLyraWorks />);
+    const does = (name: string) => within(screen.getByRole("list", { name })).getAllByRole("listitem").map((item) => item.textContent);
+    expect(does("AI may")).toEqual(["Explain a signal", "Answer questions about your dashboard", "Write the scout read"]);
+    expect(does("AI may not")).toEqual(["Score", "Rank", "Build an order", "Send an alert"]);
+  });
+
+  it("says a picture with no real figure behind it is an example, and prints no made-up share", () => {
+    const { container } = render(<HowLyraWorks />);
+    for (const title of ["Your goal", "Your watchlist and portfolio", "Check a trade first"])
+      expect(shown(section(container, title)), title).toContain("An example");
+    // The one figure is the limit Lyra really uses when none was chosen.
+    expect(shown(section(container, "Check a trade first")).match(/\d+%/g)).toEqual(["20%"]);
+  });
+
+  it("keeps the lines the drawing moved out of sight, under More detail", () => {
+    const { container } = render(<HowLyraWorks />);
+    for (const [title, line] of [
+      ["What gets sent", "Below relevance 40 is dropped, by default."],
+      ["Why trust the ranking", "Under 20 results, it shows the count and no rate."],
+      ["Your watchlist and portfolio", "Solo sends no alerts."],
+      ["Import from a broker", "For tax, use your broker's own statements."],
+      ["Check a trade first", "It is research, not advice."],
+      ["Plan a trade", "Costs and the price you actually get can differ."],
+      ["Insider trades", "Records with incomplete details are left out."],
+    ]) {
+      const row = section(container, title);
+      expect(shown(row), title).not.toContain(line);
+      expect(within(row).getByText("More detail").closest("details")?.textContent, title).toContain(line);
+    }
+  });
+
   it("leads with the rule, under the page title", () => {
     render(<HowItWorksPage />);
     expect(
@@ -89,8 +148,9 @@ describe("How Lyra works", () => {
   it("says the alert floor and cap are defaults", () => {
     const { container } = render(<HowLyraWorks />);
     const sent = shown(sections(container)[2]);
-    expect(sent).toContain("Below relevance 40 is dropped, by default.");
-    expect(sent).toContain("At most 6 alerts an hour, by default.");
+    expect(sent).toContain("Lowest relevance40");
+    expect(sent).toContain("Alerts an hour6");
+    expect(sent).toContain("40 and 6 are the defaults.");
   });
 
   it.each(Object.values(HOW_IT_WORKS_ANCHOR))(
@@ -171,8 +231,9 @@ describe("How Lyra works", () => {
 
   it("says how to import from a broker: where it is, what it reads, and what leaves the device", () => {
     const { container } = render(<HowLyraWorks />);
-    const text = shown(container.querySelector<HTMLDetailsElement>(`details:has(> #${HOW_IT_WORKS_ANCHOR.brokerImport})`)!);
-    expect(text).toContain("On Portfolio, choose Add holding, then Import from a broker.");
+    const row = section(container, "Import from a broker");
+    const text = row.textContent;
+    expect(within(row).getByRole("list", { name: "Importing, in order" }).textContent).toContain("On Portfolio, choose Add holding, then Import from a broker");
     expect(text).toContain("CommSec, Stake and Interactive Brokers");
     // CommSec first, in full: the same steps the import screen gives.
     const steps = within(container).getByRole("list", { name: "Getting your file from CommSec" });
@@ -181,19 +242,20 @@ describe("How Lyra works", () => {
       "Tick Buy and Sell, and set From to before your first trade",
       "Press Search, then Download CSV",
     ]);
-    expect(text).toContain("Your file is read on this device and is never uploaded.");
+    expect(shown(row)).toContain("Your file is read on this device and is never uploaded.");
     expect(text).toContain("When you press Save in an account, the names you tick are sent, with their sales in this file.");
   });
 
   it("says what the check before a trade shows, and that it logs nothing", () => {
     const { container } = render(<HowLyraWorks />);
-    const text = shown(container.querySelector<HTMLDetailsElement>(`details:has(> #${HOW_IT_WORKS_ANCHOR.tradeCheck})`)!);
+    const row = section(container, "Check a trade first");
+    const text = row.textContent;
     expect(text).toContain("On Portfolio, open Check a trade first.");
     // True for a buy only (trade-check.ts: overLimit needs side "buy"), so the help says a buy.
     expect(text).toContain("When a buy would take one name over your size limit, it says so.");
     expect(text).toContain("the maximum position size you chose in setup, or 20% of your holdings if you chose none.");
     expect(text).not.toContain("Over 20% in one name, it says so.");
     expect(text).toContain("the date your shares reach 12 months");
-    expect(text).toContain("The check logs nothing and places no order.");
+    expect(shown(row)).toContain("The check logs nothing and places no order.");
   });
 });
