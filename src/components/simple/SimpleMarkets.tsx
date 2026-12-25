@@ -172,30 +172,52 @@ export function sameSpan(rows: readonly WorldCardRow[], lines: RegionLines): { d
 
 /**
  * What sets a region's figure apart from a close on the day the card's second line gives, for the card's last line:
- * "since Mon" for a move measured from an earlier close than the day before, "Fri close" for a close on another day
- * this week, "4 Dec close" for an older one. It is said under the tiles and never on one: a tile is too narrow on a
- * phone to hold its region's name beside more words.
+ * "since Mon" for a move measured from an earlier close than the day before, "Fri" for a close on another day this
+ * week, "4 Dec" for an older one. It is said under the tiles and never on one: a tile is too narrow on a phone to hold
+ * its region's name beside more words.
  */
 export function ownDay(row: WorldCardRow, nowMs: number, shared: string | null): string | undefined {
   if (row.since) return `since ${row.since.replace(/,/g, '').split(' ')[0]}`;
   if (!row.session || row.session === shared) return undefined;
   const words = dayLabel(row.session);
-  return `${withinTheWeek(row.session, new Date(nowMs)) ? words.split(' ')[0] : words.replace(/^\S+ /, '')} close`;
+  return withinTheWeek(row.session, new Date(nowMs)) ? words.split(' ')[0] : words.replace(/^\S+ /, '');
+}
+
+/**
+ * The most letters the card's last line may hold. Room is kept for three lines on a phone and two from 440px wide, and
+ * at 320 a line holds about 35 letters in a wide font. The words that must be said (which markets were trading, which
+ * closes are from another day, the source) stay under this in every case the board can give; what the small lines
+ * cover is said too when it fits.
+ */
+export const LAST_LINE_LETTERS = 85;
+
+/**
+ * The card's last line. Markets still trading are named together; regions that share the same other day are named
+ * together ("Since Mon: Asia, Europe"), and one on its own is "Asia Wed". Then what the lines cover, then the source.
+ */
+export function lastLine(trading: string | null, own: ReadonlyArray<readonly [region: string, day: string]>, lines: string | null): string {
+  const byDay = new Map<string, string[]>();
+  for (const [region, day] of own) byDay.set(day, [...(byDay.get(day) ?? []), region]);
+  const days = [...byDay].map(([day, regions]) => (regions.length > 1 ? `${day[0]!.toUpperCase()}${day.slice(1)}: ${regions.join(', ')}` : `${regions[0]} ${day}`)).join(' · ');
+  const must = [trading, days || null, SOURCE].filter(Boolean);
+  const whole = [trading, days || null, lines, SOURCE].filter(Boolean).join(' · ');
+  return whole.length <= LAST_LINE_LETTERS ? whole : must.join(' · ');
 }
 
 /** The four tiles, always four: a region with no close read says so in place of its index, with no figure. */
-export function marketTiles(rows: readonly WorldCardRow[], lines: RegionLines, freshUntil: string, nowMs: number): { tiles: MarketTile[]; shared: string | null; words: string | null; days: string[] } {
+export function marketTiles(rows: readonly WorldCardRow[], lines: RegionLines, freshUntil: string, nowMs: number): { tiles: MarketTile[]; shared: string | null; foot: string } {
   const known = rows.filter((row) => row.index !== null && row.change !== null);
   const shared = sharedCloseDay(known);
   const { drawn, words } = sameSpan(known, lines);
   // Markets still trading are named together, and as trading now only while the board is fresh.
   const open = REGIONS.flatMap((region) => known.filter((row) => row.region === region && row.trading).map((row) => row.label));
-  const days: string[] = open.length ? [`${nowMs < Date.parse(freshUntil) ? 'Trading now' : 'Read while trading'}: ${open.join(', ')}`] : [];
+  const trading = open.length ? `${nowMs < Date.parse(freshUntil) ? 'Open now' : 'Was open'}: ${open.join(', ')}` : null;
+  const days: Array<[string, string]> = [];
   const tiles = REGIONS.map((region): MarketTile => {
     const row = known.find((entry) => entry.region === region);
     if (!row) return { name: REGION_LABEL[region], sub: 'No close read', move: '', tone: 'flat', said: `${REGION_LABEL[region]}, no close read, open Updates`, href: TO };
     const own = row.trading ? undefined : ownDay(row, nowMs, shared);
-    if (own) days.push(`${row.label}: ${own}`);
+    if (own) days.push([row.label, own]);
     return {
       name: row.label,
       sub: shortIndex(row.index!, row.symbol),
@@ -207,7 +229,7 @@ export function marketTiles(rows: readonly WorldCardRow[], lines: RegionLines, f
       href: TO,
     };
   });
-  return { tiles, shared, words, days };
+  return { tiles, shared, foot: lastLine(trading, days, words) };
 }
 
 /**
@@ -227,7 +249,7 @@ export function SimpleMarkets({ read, lines = {}, onRetry, nowMs }: { read: Mark
   // Recorded closes are finished sessions, so none of them can be trading.
   const rows = !stored ? [] : read.status === 'stored' ? read.card.rows : read.card.rows.map((row) => ({ ...row, trading: false }));
   const freshUntil = read.status === 'stored' ? read.card.freshUntil : '';
-  const { tiles, shared, words, days } = marketTiles(rows, lines, freshUntil, now);
+  const { tiles, shared, foot } = marketTiles(rows, lines, freshUntil, now);
   const trading = rows.filter((row) => row.trading && row.session).map((row) => row.session!).sort().at(-1);
   const sub = read.status === 'loading' ? 'Reading the closes'
     : read.status === 'failed' ? 'Not read just now'
@@ -265,7 +287,8 @@ export function SimpleMarkets({ read, lines = {}, onRetry, nowMs }: { read: Mark
           <MarketTiles tiles={tiles} label="Markets by region" />
         )}
       </div>
-      <p data-markets-foot className="min-h-[3lh] pb-[4px] pt-[4px] text-small text-ink-3 min-[440px]:min-h-[2lh]">{[...days, stored ? words : null, SOURCE].filter(Boolean).join(' · ')}</p>
+      {/* The kept height counts the 4px above and below the words as well as their lines. */}
+      <p data-markets-foot className="min-h-[calc(3lh+8px)] pb-[4px] pt-[4px] text-small text-ink-3 min-[440px]:min-h-[calc(2lh+8px)]">{stored ? foot : SOURCE}</p>
     </SimpleSection>
   );
 }
