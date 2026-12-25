@@ -6,7 +6,7 @@ import { OpeningRow, PageHeader, Sheet, SwitchRow, TextField } from '@/component
 import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
 import { TryWithPretendMoney } from '@/components/practice/TryWithPretendMoney';
 import { Sentences } from '@/components/Sentences';
-import { TickerLogo } from '@/components/TickerLogo';
+import { LogoTile } from '@/components/LogoTile';
 import { LocalTime } from '@/components/LocalTime';
 import { usePlanQuote } from '@/components/plan/use-plan-quote';
 import { companyLine } from '@/lib/group-names';
@@ -472,7 +472,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
     const row = (item: PlanSymbolContext) => (
       <li key={item.symbol} className="border-b border-line last:border-0">
         <button type="button" onClick={() => onPickSymbol(item.symbol)} className="flex min-h-[52px] w-full items-center gap-[12px] py-2 text-left hover:bg-well">
-          <TickerLogo symbol={item.symbol} companyName={item.name} size={36} drawn />
+          <LogoTile symbol={item.symbol} name={item.name} />
           <span className="min-w-0 flex-1 break-words">
             <b className="block text-body font-semibold">{item.symbol}</b>
             <span className="block text-xs text-ink-3">{companyLine(item.name, item.group)}</span>
@@ -625,7 +625,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
             onClick={() => setChoosing(true)}
             className="terminal-panel flex min-h-[52px] w-full items-center gap-[12px] rounded-panel px-[16px] py-[12px] text-left"
           >
-            <TickerLogo symbol={symbol} companyName={ctx?.name} drawn size={36} />
+            <LogoTile symbol={symbol} name={ctx?.name} />
             {/* No min-w-0: the name is never narrower than its longest word, so it wraps between words and the
                 price column gives way first. */}
             <span className="flex-1 break-words">
