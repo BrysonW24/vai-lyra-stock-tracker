@@ -80,7 +80,7 @@ describe('a picture-first lesson', () => {
     expect(screen.getByText('It was chosen while you were calm.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('You can tell fear from a plan.')).toBeTruthy();
-    expect(loadLearnProgress().done['managing-emotions/1']).toBeTruthy();
+    expect(loadLearnProgress().done.fear).toBeTruthy();
   });
 
   it('draws amounts as bars with one shared key for the mark', () => {
