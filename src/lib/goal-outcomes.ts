@@ -21,9 +21,6 @@ export const DEALT_TOGETHER = 12;
 const MOST_POINTS = 60;
 /** How many markets are handed back as thin lines: the first ones dealt, so nobody picks them. */
 export const THIN_LINES = 36;
-/** Any fixed number does. Changing it redraws every goal's picture. The goal's length is added to it: see `goalOutcomes`. */
-const SEED = 20261226;
-
 export type MarketAssumption =
   /** Real months, and US prices when the answer should be in today's money. */
   | { kind: 'history'; history: MarketHistory; prices?: PriceHistory }
@@ -67,7 +64,7 @@ export interface PastAverages {
 export interface MarketRun {
   /**
    * Never two points less than a year apart, and every `worth` after today to three figures. With the dealing changed for
-   * each length, that keeps two answers from being set side by side to work out a month, which may not be passed on.
+   * each length, that makes it hard to work out a month from two answers side by side. The months may not be passed on.
    */
   points: Array<{ month: number; worth: number; putIn: number }>;
   /** The deepest drop from the highest point so far, month by month with the monthly amounts in. It can be deeper than the points show. */
@@ -102,16 +99,41 @@ export type GoalOutcomes =
   | { status: 'outside_years' }
   | { status: 'unreadable' };
 
-/** Mulberry32: evenly spread numbers from 0 up to 1. Whole-number sums only, so every phone deals the same markets. `mark` and `back` deal one again. */
-function dealer(seed: number): { next: () => number; mark: () => number; back: (mark: number) => void } {
-  let state = seed;
+/** Where a dealer stands. */
+type Place = [number, number, number, number];
+
+/** cyrb128: four whole numbers from a text, all four changed by any letter of it. */
+function placeFrom(text: string): Place {
+  let [a, b, c, d]: Place = [1779033703, 3144134277, 1013904242, 2773480762];
+  for (let i = 0; i < text.length; i += 1) {
+    const letter = text.charCodeAt(i);
+    a = b ^ Math.imul(a ^ letter, 597399067);
+    b = c ^ Math.imul(b ^ letter, 2869860233);
+    c = d ^ Math.imul(c ^ letter, 951274213);
+    d = a ^ Math.imul(d ^ letter, 2716044179);
+  }
+  a = Math.imul(c ^ (a >>> 18), 597399067);
+  b = Math.imul(d ^ (b >>> 22), 2869860233);
+  c = Math.imul(a ^ (c >>> 17), 951274213);
+  d = Math.imul(b ^ (d >>> 19), 2716044179);
+  a ^= b ^ c ^ d;
+  return [a, b ^ a, c ^ a, d ^ a];
+}
+
+/** sfc32: evenly spread numbers from 0 up to 1. Whole-number sums only, so every phone deals the same markets. `mark` and `back` deal one again. */
+function dealer(text: string): { next: () => number; mark: () => Place; back: (mark: Place) => void } {
+  let [a, b, c, d] = placeFrom(text);
   const next = () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    const sum = (((a + b) | 0) + d) | 0;
+    d = (d + 1) | 0;
+    a = b ^ (b >>> 9);
+    b = (c + (c << 3)) | 0;
+    c = (((c << 21) | (c >>> 11)) + sum) | 0;
+    return (sum >>> 0) / 4294967296;
   };
-  return { next, mark: () => state, back: (mark) => { state = mark; } };
+  // The first few still show the text they came from.
+  for (let i = 0; i < 15; i += 1) next();
+  return { next, mark: () => [a, b, c, d], back: (mark) => { [a, b, c, d] = mark; } };
 }
 
 /** One month: what it multiplied money by, and what it multiplied prices by. */
@@ -187,8 +209,9 @@ export function goalOutcomes(plan: OutcomePlan, assumption: MarketAssumption): G
   if (months <= 0) return { status: 'date_passed' };
   if (months < SHORTEST_RANGE_YEARS * 12 || months > LONGEST_RANGE_YEARS * 12) return { status: 'outside_years' };
 
-  // Each length is dealt afresh. Dealt alike, a goal of 14 months would be the one of 13 with a single real month added.
-  const { next, mark, back } = dealer(SEED + months);
+  // Each length is dealt afresh: dealt alike, a goal of 14 months would be the one of 13 with a single real month added.
+  // The order also comes from the months themselves, so this file alone does not say which months were dealt.
+  const { next, mark, back } = dealer(`${months}:${assumption.kind === 'history' ? assumption.history.moves.join() : 'own'}`);
   let past: PastAverages | null = null;
   let deal: Deal;
   let restsOn: RestsOn;
@@ -223,7 +246,7 @@ export function goalOutcomes(plan: OutcomePlan, assumption: MarketAssumption): G
   const every = Math.ceil(months / MOST_POINTS);
   const drawnMonths = Array.from({ length: Math.ceil(months / every) }, (_, i) => i * every).concat(months);
   const stood = drawnMonths.map(() => new Float64Array(MARKETS));
-  const marks: number[] = [];
+  const marks: Place[] = [];
   for (let market = 0; market < MARKETS; market += 1) {
     marks.push(mark());
     let point = 0;

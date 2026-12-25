@@ -196,6 +196,13 @@ describe('a bad run and a good run, by hand', () => {
     const [shorter, longer] = [ends('2028-01-26'), ends('2028-02-26')];
     expect(longer.some((end, line) => ![1, 2].includes(end / shorter[line]!))).toBe(true);
   });
+  it('are dealt in an order that comes from the months themselves', () => {
+    // A change far too small to see in any answer still deals every market another way.
+    const moves = uneven(1204);
+    const nudged = moves.map((move, i) => (i === 600 ? move + 1e-12 : move));
+    const [one, other] = [moves, nudged].map((each) => ready(plan({ targetDate: '2030-12-26' }), past(each)).thinLines);
+    expect(other).not.toEqual(one);
+  });
   it('are given to three figures after today', () => {
     const { badRun, thinLines } = ready(plan({ amountNow: 1234.56, targetDate: '2030-12-26' }), past(uneven(1204)));
     expect(badRun.points[0]!.worth).toBe(1234.56);
