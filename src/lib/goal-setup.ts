@@ -147,7 +147,7 @@ export function pathPoints({ plan, read }: { plan: GoalPlan; read: GoalRead }): 
 export function draftFrom({ goal, currency, haveNow, monthly, figure }: { goal: SavedGoal | null; currency: string; haveNow: GoalNow | null; monthly: number | null; /** The older goal amount with no date. */ figure: number | null }): GoalDraft {
   // A goal kept in a currency the account no longer uses can't fill boxes in the new one.
   const kept = goal && goal.currency === currency ? goal : null;
-  const have = haveNow && !haveNow.empty && !haveNow.uncounted ? Math.round(haveNow.amount) : (kept?.startAmount ?? null);
+  const have = haveNow && !haveNow.empty ? Math.round(haveNow.amount) : (kept?.startAmount ?? null);
   const add = kept ? kept.monthlyAddition : monthly && monthly > 0 ? monthly : null;
   const target = kept ? kept.targetValue : goal ? null : figure;
   const typed = (value: number) => amountTyped(value, currency);

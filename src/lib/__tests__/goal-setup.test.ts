@@ -73,6 +73,5 @@ describe('draftFrom', () => {
   it('fills what the account knows on a first goal, and leaves the rest blank', () => {
     expect(draftFrom({ goal: null, currency: 'AUD', haveNow: have, monthly: null, figure: 50_000 })).toEqual({ kind: 'amount', target: 'A$50,000', by: '', haveNow: 'A$91,400', addMonthly: '' });
     expect(draftFrom({ goal: null, currency: 'AUD', haveNow: { ...have, amount: 0, empty: true }, monthly: null, figure: null }).haveNow).toBe('');
-    expect(draftFrom({ goal: null, currency: 'AUD', haveNow: { ...have, amount: 0, uncounted: true }, monthly: null, figure: null }).haveNow).toBe('');
   });
 });

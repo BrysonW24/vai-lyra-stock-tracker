@@ -59,7 +59,7 @@ export function LowerIt({ ways, onPick }: { ways: LowerWay[]; onPick: (way: Lowe
   return (
     <ListCard title={ways.length === 2 ? 'Two ways to lower it' : 'One way to lower it'}>
       {ways.map((way) => (
-        <PlainRow key={way.name} tall chevron name={way.name} second={way.second} value={way.yearlyPct} valueNote="a year" onClick={() => onPick(way)} />
+        <PlainRow key={way.name} tall chevron strong name={way.name} second={way.second} value={way.yearlyPct} valueNote="a year" onClick={() => onPick(way)} />
       ))}
     </ListCard>
   );
@@ -122,7 +122,7 @@ export function GoalSetup({ initial, currency, today, additionDay, saved, haveNo
   };
 
   return (
-    <div className="grid gap-[16px] lg:grid-cols-2 lg:items-start">
+    <div className="grid gap-[16px] lg:grid-cols-[3fr_2fr] lg:items-start">
       <div className="grid min-w-0 gap-[16px]">
         {failed ? (
           <Notice kind="trouble" headline={failed.headline} lines={[...failed.lines, 'Your answers are still here.']} />
