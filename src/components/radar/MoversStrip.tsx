@@ -3,7 +3,7 @@
 import { ChevronDown } from 'lucide-react';
 import { useId, useMemo, useState, type CSSProperties } from 'react';
 import { names } from '@/lib/market/heat-words';
-import { moversStrip, moversWords, ownLabels, pastWords, type Mover, type OwnLabel } from '@/lib/market/movers';
+import { ENOUGH_NAMES, moversStrip, moversWords, ownLabels, pastWords, type Mover, type OwnLabel } from '@/lib/market/movers';
 import { formatMove, type MoveSide } from '@/lib/updates/flat-band';
 import type { SignalRow } from '@/types/scanner';
 
@@ -53,7 +53,17 @@ export function MoversStrip({ signals, own, waits }: { signals: readonly SignalR
   const labels = useMemo(() => (strip ? ownLabels(strip.dots, own) : []), [strip, own]);
   const [open, setOpen] = useState(false);
   const more = useId();
-  if (!strip) return null;
+  if (!strip) {
+    // Enough names were scanned and too few of their moves were read: said, so the card does not just go missing.
+    // Under twenty names there is no strip to draw, and nothing is shown.
+    if (signals.filter((signal) => !signal.sample).length < ENOUGH_NAMES) return null;
+    return (
+      <section aria-label="Movers strip" data-movers-unread className="terminal-panel min-w-0 rounded-panel px-[16px] py-[12px]">
+        <h2 className="text-small font-semibold text-ink-2">Movers strip</h2>
+        <p role="status" className="text-sub text-ink-2">The day&apos;s moves could not be read for enough names to draw it.</p>
+      </section>
+    );
+  }
   const { total, up, down, flat, unread, dots, end, past, middle, middleAt, tallest } = strip;
   const { day, source } = moversWords(signals);
   const mine = dots.filter((dot) => own.has(dot.symbol)).sort((a, b) => Math.abs(b.move) - Math.abs(a.move) || a.symbol.localeCompare(b.symbol));
