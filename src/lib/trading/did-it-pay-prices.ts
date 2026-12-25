@@ -136,7 +136,10 @@ async function readLine(symbol: string, on: string, price: number, kept: readonl
 /** Both lines for one trade. Each is read apart, so one that cannot be read never takes the other with it. */
 export async function readTradePrices(trade: PretendTrade, fundPaid: number | null, now: Date): Promise<TradePrices> {
   const kept = (which: 'pct' | 'indexPct'): KeptResult[] =>
-    trade.steps.flatMap(({ dueOn, move }) => (dueOn !== null && move !== null && move[which] !== null ? [{ on: dueOn, pct: move[which] }] : []));
+    trade.steps.flatMap(({ dueOn, move }) => {
+      const pct = move?.[which] ?? null;
+      return dueOn !== null && pct !== null ? [{ on: dueOn, pct }] : [];
+    });
   const share = trade.boughtPrice === null ? null : readLine(trade.symbol, trade.countedFrom, trade.boughtPrice, kept('pct'), now);
   const index = trade.indexSymbol && fundPaid !== null ? readLine(trade.indexSymbol, trade.countedFrom, fundPaid, kept('indexPct'), now) : null;
   return {
