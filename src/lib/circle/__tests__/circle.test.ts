@@ -491,7 +491,7 @@ describe('circle on the webhook', () => {
   });
 
   it('sends the no-answer reply laid out, with Ask again under it only when the free AI was busy', async () => {
-    const busy = harness({ converseDeps: fakeDeps({ complete: async () => ({ ok: false, reason: 'timeout' }) }) });
+    const busy = harness({ converseDeps: fakeDeps({ complete: async () => ({ ok: false, reason: 'timeout', wait: 'soon' }) }) });
     await busy.store.saveMember(member());
     await handleCircleMessage(message('how is korea?'), busy.io);
     await busy.flush();
@@ -682,7 +682,7 @@ describe('circle conversation', () => {
     expect(everyone).toMatchObject({ outcome: 'figures' });
     expect(everyone.text).toContain('used up for everyone');
     expect(everyone.text).toContain('KOSPI');
-    const busy = await converse(member(), 'how is korea', [], fakeDeps({ complete: async () => ({ ok: false, reason: 'free_pool_exhausted' }) }));
+    const busy = await converse(member(), 'how is korea', [], fakeDeps({ complete: async () => ({ ok: false, reason: 'free_pool_exhausted', wait: 'soon' }) }));
     expect(busy.text).toContain("I can't write an answer just now");
     expect(busy.text).toContain('Ask again in a few minutes.');
   });
@@ -695,8 +695,25 @@ describe('circle conversation', () => {
     const off = await converse(member(), 'how is korea', [], fakeDeps({ poolReady: () => false }));
     expect(off.text).not.toContain('few minutes');
     expect(off.askAgain).toBeUndefined();
-    const busy = await converse(member(), 'how is korea', [], fakeDeps({ complete: async () => ({ ok: false, reason: 'timeout' }) }));
+    const busy = await converse(member(), 'how is korea', [], fakeDeps({ complete: async () => ({ ok: false, reason: 'free_pool_exhausted', wait: 'soon' }) }));
     expect(busy.askAgain).toBe(true);
+  });
+
+  it("goes by what the providers said when none could write: the day is gone, or it cannot tell, with the figures either way", async () => {
+    const gone = await converse(member(), 'how is korea', [], fakeDeps({ complete: async () => ({ ok: false, reason: 'free_pool_exhausted', wait: 'day' }) }));
+    expect(gone).toMatchObject({ outcome: 'figures' });
+    expect(gone.text).toContain("Today's free answers are used up for everyone");
+    expect(gone.text).toContain('They come back at 11am Sydney (10am in winter).');
+    expect(gone.text).not.toContain('few minutes');
+    expect(gone.text).toContain('KOSPI');
+    expect(gone.askAgain).toBeUndefined();
+    for (const wait of ['unsure', undefined] as const) {
+      const either = await converse(member(), 'how is korea', [], fakeDeps({ complete: async () => ({ ok: false, reason: 'free_pool_exhausted', wait }) }));
+      expect(either.text).toContain("Lyra's free answers are busy or used up for the moment");
+      expect(either.text).toContain('Try again in a few minutes - the daily allowance resets at 11am Sydney time (10am in winter).');
+      expect(either.text).toContain('KOSPI');
+      expect(either.askAgain).toBe(true);
+    }
   });
 
   it('answers with the figures for what was asked, and with their own names only when nothing was named', async () => {

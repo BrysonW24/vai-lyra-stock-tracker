@@ -19,7 +19,7 @@
  * a reason they tap, or a reply to a read they rated - filed by code in handle.ts. A model that writes
  * a "FEEDBACK:" line anyway has it cut before the guard runs, and nothing is relayed.
  */
-import { chargeFreeCaps, completeFromPool, freePoolAvailable, POOL_DEADLINE_MS, type PoolRequest } from '@/lib/ai/free-pool';
+import { chargeFreeCaps, completeFromPool, freePoolAvailable, POOL_DEADLINE_MS, type PoolRequest, type PoolWait } from '@/lib/ai/free-pool';
 import { detectInjectionAttempt, isolateExternalContent } from '@/lib/ai/guardrails/injection';
 import { guardProse } from '@/lib/ai/guardrails/prose';
 import { withTraceLabels } from '@/lib/ai/langfuse/labels';
@@ -64,7 +64,7 @@ export interface ConverseDeps {
   ipos: () => Promise<IpoListing[]>;
   poolReady: () => boolean;
   chargeCaps: typeof chargeFreeCaps;
-  complete: (request: PoolRequest, deadlineMs: number) => Promise<{ ok: true; text: string; model: string } | { ok: false; reason: string }>;
+  complete: (request: PoolRequest, deadlineMs: number) => Promise<{ ok: true; text: string; model: string } | { ok: false; reason: string; wait?: PoolWait }>;
 }
 
 const US_UNIVERSE: ReadonlySet<string> = new Set(demoDashboardData.tickers.map((ticker) => ticker.symbol));
@@ -96,7 +96,7 @@ export const liveConverseDeps: ConverseDeps = {
   chargeCaps: chargeFreeCaps,
   complete: async (request, deadlineMs) => {
     const outcome = await completeFromPool(request, Date.now(), Date.now, deadlineMs);
-    return outcome.ok ? { ok: true, text: outcome.result.text, model: `${outcome.result.provider}:${outcome.result.model}` } : { ok: false, reason: outcome.reason };
+    return outcome.ok ? { ok: true, text: outcome.result.text, model: `${outcome.result.provider}:${outcome.result.model}` } : { ok: false, reason: outcome.reason, wait: outcome.wait };
   },
 };
 
@@ -106,7 +106,7 @@ export interface ConverseResult {
   text: string;
   /** The same reply for Telegram's HTML mode, when it has a layout of its own. `text` is what is kept as the turn. */
   html?: string;
-  /** The reply offers a second try: no answer could be written because the free AI was busy. */
+  /** The reply offers a second try: the free AI could not answer, and may be able to in a few minutes. */
   askAgain?: boolean;
   outcome: ConverseOutcome;
   /** `provider:model` of the open model that answered, for the log. */
@@ -300,7 +300,8 @@ export async function converse(
   );
   if (!completion.ok) {
     void countAiOutcome('circle_chat', 'pool', 'n/a', 'fell_figures');
-    return figures('busy');
+    // What the providers said decides it: minutes, the day, or both when they did not say.
+    return figures(completion.wait === 'day' ? 'used_up' : completion.wait === 'soon' ? 'busy' : 'unsure');
   }
 
   const answer = stripFeedbackLines(completion.text.replace(/^\s*(?:Lyra|Assistant)\s*:\s*/i, '').trim());
