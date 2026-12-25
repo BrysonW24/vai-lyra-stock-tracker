@@ -77,8 +77,8 @@ export function ThemeOverview({ facts, name, companies }: ThemePageProps) {
               <span className="text-small text-ink-3">{part.name}</span>
               <span className="grid h-[52px] content-center overflow-hidden lg:h-[118px]"><TilePicture facts={facts} part={part.id} companies={companies} /></span>
               <span className="text-sub font-semibold leading-[1.3] text-ink">{facts.parts[part.id].tile ?? `${companies.length} on Lyra's list`}</span>
-              {/* The same credit its own page gives. A tile with no words of its own counts Lyra's list, and says so. */}
-              {facts.parts[part.id].tile ? <span className="text-small leading-[1.3] text-ink-3">{facts.parts[part.id].credit}</span> : null}
+              {/* Who gave this line, which can be fewer than its page credits. A tile with no words of its own counts Lyra's list, and says so. */}
+              {facts.parts[part.id].tile ? <span className="text-small leading-[1.3] text-ink-3">{facts.parts[part.id].tileCredit ?? facts.parts[part.id].credit}</span> : null}
             </Link>
           </li>
         ))}

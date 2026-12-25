@@ -164,6 +164,8 @@ export interface Part<K extends string = string> {
   notes?: readonly string[];
   /** Who the facts came from, in a few words. */
   credit: string;
+  /** Who the tile's own line came from, where that is not everyone the part came from. */
+  tileCredit?: string;
   /** The longer list one tap further in. `{n}` in the label is the number of companies on the app's list. */
   all?: { label: string; blocks: readonly Block<K>[]; note?: Said; credit?: string };
 }
