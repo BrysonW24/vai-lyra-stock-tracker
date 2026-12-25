@@ -1,12 +1,16 @@
 'use client';
 
-import { Action } from '@/components/ScreenKit';
-import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, GraduationCap } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { GraduationCap } from 'lucide-react';
+import { Action, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
+import { LessonCard } from '@/components/ScreenKitCards';
+import { BackRow, Chips } from '@/components/ScreenKitForms';
+import { EducationCarousel, WALKTHROUGH_CARDS } from '@/components/education/EducationCarousel';
+import { useLearnProgress } from '@/components/education/LearnProgressViews';
+import { LessonFigure } from '@/components/education/LessonFigure';
+import { doneInTrack, learnProgressUnread, lessonKey } from '@/lib/learn-progress';
+import { getTrack, lessonHref, lessonPicture } from '@/lib/lessons';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
-import { TAP } from '@/lib/tap';
-import { EducationCarousel } from '@/components/education/EducationCarousel';
-import { getTrack } from '@/lib/lessons';
 
 type Level = 'beginner' | 'intermediate' | 'advanced';
 
@@ -20,7 +24,8 @@ interface Topic {
 }
 
 /** The beginner path's six steps are the six lessons of Lyra itself: their titles come from the lessons, one source. */
-const BEGINNER_LESSONS = getTrack('lyra-itself')!.lessons;
+const BEGINNER = getTrack('lyra-itself')!;
+const BEGINNER_LESSONS = BEGINNER.lessons;
 
 const PATH: Record<Level, { blurb: string; topics: Topic[] }> = {
   beginner: {
@@ -168,11 +173,13 @@ const PATH: Record<Level, { blurb: string; topics: Topic[] }> = {
   },
 };
 
-const LEVELS: { key: Level; label: string }[] = [
-  { key: 'beginner', label: 'Beginner' },
-  { key: 'intermediate', label: 'Intermediate' },
-  { key: 'advanced', label: 'Advanced' },
+const LEVELS: { value: Level; label: string }[] = [
+  { value: 'beginner', label: 'Beginner' },
+  { value: 'intermediate', label: 'Intermediate' },
+  { value: 'advanced', label: 'Advanced' },
 ];
+const LEVEL_NAME: Record<Level, string> = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
+const AFTER: Partial<Record<Level, Level>> = { beginner: 'intermediate', intermediate: 'advanced' };
 
 function normalise(level?: string): Level {
   if (level === 'advanced' || level === 'professional') return 'advanced';
@@ -180,154 +187,151 @@ function normalise(level?: string): Level {
   return 'beginner';
 }
 
+const minutes = (n: number) => `${n} ${n === 1 ? 'minute' : 'minutes'}`;
+
 /**
- * Learning path - a beginner / intermediate / advanced split of what to actually master.
- * The level tabs drive everything (topics + the beginner walkthrough); each topic is an
- * accordion that rolls its detail out underneath on tap. Defaults to the level the user
- * picked in onboarding. Its own page (/education/path), opened from the Level row on Your
- * progress; today's lesson is Learn's Today card (learn-home.html).
+ * Your learning path (learn-path-v3.html): the three levels, and for the chosen one the next step as one card
+ * with one button, then the whole path as a list. It opens at the level picked in setup.
+ *
+ * Beginner is the six lessons of Lyra itself: each row opens its lesson, and Done and Next come from the lesson
+ * progress this device keeps, nothing else. The other two levels are ideas to read: nothing records that one
+ * was read, so they carry no ticks. An idea opens one tap down, in place of the list, with Back to the path.
+ * The walkthrough is a row of its own under the beginner lessons, and opens already showing from
+ * /education/path?track=beginner.
  */
-/** `titled`: the card's own heading, left out where the page's title already says it. */
-export function LearningPath({ titled = true }: { titled?: boolean } = {}) {
-  const [yourLevel, setYourLevel] = useState<Level | null>(null);
+export function LearningPath() {
+  const progress = useLearnProgress();
   const [active, setActive] = useState<Level>('beginner');
-  const lesson = useRef<HTMLButtonElement>(null);
-  const [openTopic, setOpenTopic] = useState<string | null>(null);
+  const [idea, setIdea] = useState<number | null>(null);
   const [showWalkthrough, setShowWalkthrough] = useState(false);
+  const [unread, setUnread] = useState(false);
 
   useEffect(() => {
-    const summary = loadOnboardingSummary();
-    const lvl = normalise(summary?.experienceLevel);
-    setYourLevel(lvl);
-    let activeLevel = lvl;
+    let level = normalise(loadOnboardingSummary()?.experienceLevel);
     let walkthrough = false;
     try {
       if (new URLSearchParams(window.location.search).get('track') === 'beginner') {
-        activeLevel = 'beginner';
+        level = 'beginner';
         walkthrough = true;
       }
     } catch {
       /* ignore */
     }
-    setActive(activeLevel);
+    setActive(level);
     setShowWalkthrough(walkthrough);
+    setUnread(learnProgressUnread());
   }, []);
 
-  function selectLevel(l: Level) {
-    setActive(l);
-    setOpenTopic(null);
+  function selectLevel(level: Level) {
+    setActive(level);
+    setIdea(null);
     setShowWalkthrough(false);
   }
 
-  const path = PATH[active];
-  const first = path.topics[0];
-  const start = () => {
-    setOpenTopic(first.t);
-    lesson.current?.focus({ preventScroll: true });
-    lesson.current?.scrollIntoView?.({ block: 'start' });
-  };
+  const topics = PATH[active].topics;
+  const opened = idea === null ? undefined : topics[idea];
+
+  if (opened && idea !== null) {
+    const next = topics[idea + 1];
+    return (
+      <div className="space-y-3" data-path-idea>
+        <BackRow label="the path" onBack={() => setIdea(null)} />
+        <LessonCard label={`${LEVEL_NAME[active]} · ${idea + 1} of ${topics.length}`} line={opened.t} lines={[opened.summary]} />
+        <ListCard label="About this idea">
+          <PlainRow name="What it is" second={opened.def} />
+          <PlainRow name="Why it matters" second={opened.why} />
+          <PlainRow name="How Lyra uses it" second={opened.console} />
+          <PlainRow name="Example" second={opened.example} />
+        </ListCard>
+        {next ? (
+          <Action wide onClick={() => setIdea(idea + 1)}>{`Next: ${next.t}`}</Action>
+        ) : (
+          <Action wide onClick={() => setIdea(null)}>Back to the path</Action>
+        )}
+      </div>
+    );
+  }
+
+  const all = BEGINNER_LESSONS.length;
+  const known = progress !== null && !unread;
+  const done = known ? doneInTrack(progress, BEGINNER) : 0;
+  const firstOpen = known ? BEGINNER_LESSONS.findIndex((_, index) => !progress.done[lessonKey(BEGINNER.id, index + 1)]) : 0;
+  const nextLesson = firstOpen >= 0 ? BEGINNER_LESSONS[firstOpen] : undefined;
+  const picture = nextLesson ? lessonPicture(nextLesson) : undefined;
+  const after = AFTER[active];
+  const first = topics[0];
 
   return (
-    <section className="terminal-panel rounded-panel p-4">
-      {first && !showWalkthrough && !openTopic && active !== 'beginner' && (
-        <div className="mb-4 border-b border-line pb-4">
-          <p className="text-xs font-semibold text-blue-info">{LEVELS.find((l) => l.key === active)?.label} · Lesson 1 of {path.topics.length}</p>
-          <p className="mt-1 text-xl font-semibold leading-tight text-ink">{first.t}</p>
-          <p className="mb-3 mt-1 text-sub text-ink-2">{first.summary}</p>
-          <Action block onClick={start}>Start the first lesson</Action>
-        </div>
-      )}
-      {titled ? (
-        <div className="mb-2 flex items-center gap-2">
-          <GraduationCap size={16} className="text-blue-info" />
-          <h2 className="text-sm font-semibold text-ink-title">Your learning path</h2>
-        </div>
-      ) : null}
+    <div className="space-y-3">
+      <Chips label="Level" value={active} onChange={selectLevel} options={LEVELS} />
 
-      <div className="flex flex-wrap gap-1.5">
-        {LEVELS.map((l) => (
-          <button
-            key={l.key}
-            type="button"
-            aria-pressed={active === l.key}
-            onClick={() => selectLevel(l.key)}
-            className={`min-h-11 rounded-full border px-3 py-1.5 text-sub font-medium transition ${
-              active === l.key
-                ? 'border-blue-focus/60 bg-blue-tint text-blue-info'
-                : 'border-line bg-panel text-ink-3 hover:text-ink'
-            }`}
-          >
-            {l.label}
-            {yourLevel === l.key ? ' · you' : ''}
-          </button>
-        ))}
-      </div>
-
-      <p className="mt-2 text-xs leading-snug text-ink-2">{path.blurb}</p>
-
-      <div className="mt-2 space-y-1.5">
-        {path.topics.map((topic, i) => {
-          const open = openTopic === topic.t;
-          return (
-            <div key={topic.t} className="overflow-hidden rounded-md border border-line bg-panel">
-              <button
-                type="button"
-                ref={i === 0 ? lesson : undefined}
-                style={{ scrollMarginTop: 96 }}
-                onClick={() => setOpenTopic(open ? null : topic.t)}
-                aria-expanded={open}
-                className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:bg-panel-deep"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-blue-focus/60 bg-blue-tint font-mono text-xs font-semibold text-blue-info">
-                    {i + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[12px] font-semibold text-ink-title">{topic.t}</p>
-                    {!open && <p className="text-xs leading-snug text-ink-3">{topic.summary}</p>}
-                  </div>
-                </div>
-                <ChevronDown size={14} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
-              </button>
-              {open && (
-                <div className="space-y-2 border-t border-line px-2.5 py-2 text-xs leading-snug">
-                  {([
-                    ['What it is', topic.def, 'text-ink-3'],
-                    ['Why it matters', topic.why, 'text-ink-3'],
-                    ['How Lyra uses it', topic.console, 'text-blue-info'],
-                    ['Live example', topic.example, 'text-positive'],
-                  ] as const).map(([label, body, tone]) => (
-                    <div key={label}>
-                      <p className={`text-xs font-semibold uppercase tracking-[0.12em] ${tone}`}>{label}</p>
-                      <p className="mt-0.5 text-ink-2">{body}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {active === 'beginner' && (
-        <div className="mt-2">
-          {/* One line at 320 and 375 (GAPS row 88): capitals with wide letter spacing wrapped it inside the
-              card. In sentence case at the same 12px it measures 228px in the 256px a 320 screen leaves. */}
-          <button
-            type="button"
-            onClick={() => setShowWalkthrough((v) => !v)}
-            aria-expanded={showWalkthrough}
-            className={`inline-flex items-center gap-1.5 rounded-md border border-blue-focus/60 bg-blue-tint px-3 py-1.5 text-xs font-semibold text-blue-info transition hover:bg-blue-tint/70 max-md:min-h-11 ${TAP}`}
-          >
-            <GraduationCap size={13} /> {showWalkthrough ? 'Hide walkthrough' : 'Start the beginner walkthrough'}
-          </button>
-          {showWalkthrough && (
-            <div className="mt-2">
-              <EducationCarousel />
-            </div>
+      {active === 'beginner' ? (
+        <>
+          {unread ? (
+            <>
+              <Notice kind="trouble" headline="Your progress could not be read." lines={['Every lesson still opens.']} />
+              <Action quiet wide onClick={() => setUnread(learnProgressUnread())}>Try again</Action>
+            </>
+          ) : nextLesson ? (
+            <LessonCard
+              label={`${known && done > 0 ? 'Next' : 'Start here'} · ${minutes(nextLesson.minutes)}`}
+              line={nextLesson.title}
+              picture={picture ? <LessonFigure picture={picture} /> : undefined}
+            >
+              <div className="px-[16px] pb-[16px]">
+                <Action wide href={lessonHref(BEGINNER.id, firstOpen + 1)}>{`Start lesson ${firstOpen + 1}`}</Action>
+                <p data-path-count className="mt-[8px] min-h-[18px] text-center text-small text-ink-3">{known ? `${done} of ${all} done` : ''}</p>
+              </div>
+            </LessonCard>
+          ) : (
+            <LessonCard label="Beginner" line={`All ${all} done`}>
+              <div className="px-[16px] pb-[16px]">
+                {after ? <Action wide onClick={() => selectLevel(after)}>{`Go to ${LEVEL_NAME[after]}`}</Action> : null}
+                <p data-path-count className="mt-[8px] min-h-[18px] text-center text-small text-ink-3">{`${all} of ${all} done`}</p>
+              </div>
+            </LessonCard>
           )}
-        </div>
+
+          <ListCard label="Lessons">
+            {BEGINNER_LESSONS.map((lesson, index) => {
+              const finished = known && Boolean(progress.done[lessonKey(BEGINNER.id, index + 1)]);
+              return (
+                <PlainRow
+                  key={lesson.id}
+                  number={index + 1}
+                  name={lesson.title}
+                  second={minutes(lesson.minutes)}
+                  tag={finished ? { label: 'Done', kind: 'good' } : known && index === firstOpen ? { label: 'Next', kind: 'info' } : undefined}
+                  href={lessonHref(BEGINNER.id, index + 1)}
+                  chevron
+                />
+              );
+            })}
+          </ListCard>
+
+          {unread ? null : (
+            <ListCard label="Walkthrough">
+              <PlainRow icon={GraduationCap} group="learn" name="Beginner walkthrough" second={`${WALKTHROUGH_CARDS} cards`} onClick={() => setShowWalkthrough((shown) => !shown)} chevron />
+            </ListCard>
+          )}
+          {showWalkthrough ? <EducationCarousel /> : null}
+        </>
+      ) : (
+        <>
+          {first ? (
+            <LessonCard label={`Idea 1 of ${topics.length}`} line={first.t} lines={[first.summary]}>
+              <div className="px-[16px] pb-[16px]">
+                <Action wide onClick={() => setIdea(0)}>Open idea 1</Action>
+              </div>
+            </LessonCard>
+          ) : null}
+          <ListCard label="Ideas">
+            {topics.map((topic, index) => (
+              <PlainRow key={topic.t} number={index + 1} name={topic.t} second={topic.summary} onClick={() => setIdea(index)} chevron />
+            ))}
+          </ListCard>
+        </>
       )}
-    </section>
+    </div>
   );
 }

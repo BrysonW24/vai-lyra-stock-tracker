@@ -144,8 +144,9 @@ describe('the beginner walkthrough, one tap from Home (ruling, 21 Dec)', () => {
   it('opens Your learning path there with the walkthrough open, and Back goes back the way the reader came', async () => {
     window.history.replaceState(null, '', '/education/path?track=beginner');
     render(<>{await LearningPathPage()}</>);
-    const walk = await screen.findByRole('button', { name: /Hide walkthrough/ });
-    expect(walk.getAttribute('aria-expanded')).toBe('true');
+    // The walkthrough is already showing: its own title is on the page, under the row that opens it.
+    expect(await screen.findByRole('heading', { level: 2, name: 'Learn the basics' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Beginner walkthrough/ })).toBeTruthy();
     // The page's own Back, before its title, is a button that goes back (to Home, here), not a fixed
     // link to Your progress. The walkthrough below has a Back of its own for its steps.
     expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
@@ -166,16 +167,14 @@ describe('Your learning path, one tap from Your progress', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your learning path');
     expect(screen.queryByRole('heading', { level: 2, name: 'Your learning path' })).toBeNull();
     expect(screen.getAllByRole('button', { pressed: undefined }).filter((b) => b.hasAttribute('aria-pressed')).map((b) => b.textContent?.replace(' · you', ''))).toEqual(['Beginner', 'Intermediate', 'Advanced']);
-    expect(screen.getByRole('button', { name: /Start the beginner walkthrough/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Beginner walkthrough/ })).toBeTruthy();
   });
 
-  it('keeps Start the beginner walkthrough to one line on a phone, and 44px on touch (GAPS row 88)', async () => {
+  it('names the walkthrough in a row of its own and says how many cards it has (learn-path-v3.html)', async () => {
     render(<>{await LearningPathPage()}</>);
-    const walk = screen.getByRole('button', { name: 'Start the beginner walkthrough' });
-    // Capitals with wide letter spacing wrapped it at 320 and 375; sentence case at 12px fits.
-    expect(walk.className).not.toMatch(/(^|\s)uppercase(\s|$)/);
-    expect(walk.className).not.toMatch(/tracking-/);
-    expect(walk.className).toContain('text-xs');
-    expect(walk.className).toContain('[@media(pointer:coarse)]:min-h-11');
+    const walk = screen.getByRole('button', { name: /Beginner walkthrough/ });
+    expect(walk.textContent).toMatch(/\d+ cards/);
+    // Shut until asked for: the walkthrough's own title is not on the page yet.
+    expect(screen.queryByRole('heading', { level: 2, name: 'Learn the basics' })).toBeNull();
   });
 });
