@@ -22,7 +22,7 @@ import { DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
 import { tradingCurrency } from '@/lib/fx';
 import { ideaForSave, noteIndexAtSale, noteLyrasReading, type PaperIdea } from './paper-idea';
 import { beforeCurrencyCost, currencyCostOn, isOverCash, paperRates, paysCurrencyCost, practiceRoom, ratesFrom, type BeforeCurrencyCost, type PaperRates } from './paper-money';
-import { getPaperAccountSummary as getInMemorySummary, emptyPaperAccountSummary, computeTradeAnalytics, type PaperAccountSummary } from './paper-account-store';
+import { getPaperAccountSummary as getInMemorySummary, emptyPaperAccountSummary, computeTradeAnalytics, withPriceSessions, type PaperAccountSummary } from './paper-account-store';
 import type { OrderIntent } from './types';
 import type { PaperFill } from './paper-bot';
 
@@ -658,7 +658,7 @@ export async function readPersistedSummary(
     return rate === null ? [] : [{ ...t, realised_pnl: Number(t.realised_pnl ?? 0) * rate }];
   });
 
-  return rollupPersisted({
+  return withPriceSessions(rollupPersisted({
     positions: ((posRows ?? []) as DbPosition[]).map((p) => ({ symbol: p.symbol, quantity: Number(p.quantity), average_price: Number(p.average_price) })),
     feesBySymbol,
     priceOf,
@@ -671,7 +671,7 @@ export async function readPersistedSummary(
     closedNotCounted: closed.filter((t) => rates.perUnit(t.symbol) === null).map((t) => t.symbol),
     rates,
     currency,
-  });
+  }), data);
 }
 
 /**

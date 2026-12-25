@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { markPrice } from '@/lib/mark-price';
+import { markPrice, markSourceWords } from '@/lib/mark-price';
 
 const dashboard = vi.hoisted(() => ({ signals: [{ symbol: 'NVDA', close: 180, sample: true }] as Array<{ symbol: string; close: number; sample?: boolean }> }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => dashboard }));
@@ -27,5 +27,23 @@ describe('paper marks', () => {
     dashboard.signals = [{ symbol: 'NVDA', close: 120 }];
     const [position] = (await getPaperAccountSummary()).positions;
     expect(position.currentPrice).toBe(120);
+  });
+});
+
+describe('where a marked price is from', () => {
+  const now = new Date('2026-12-25T10:00:00Z');
+  const us = { market: 'US', open: false, day: '2026-12-24' };
+  const asx = { market: 'ASX', open: false, day: '2026-12-25' };
+
+  it('names Yahoo Finance and the one close every name shares', () => {
+    expect(markSourceWords([us], now)).toBe("Prices: Yahoo Finance, Thursday's close");
+    expect(markSourceWords([{ ...us, open: true }, { ...asx, open: true }], now)).toBe('Prices: Yahoo Finance, session open');
+  });
+  it('names each exchange once where their closes differ', () => {
+    expect(markSourceWords([us, asx], now)).toBe("Prices: Yahoo Finance, US Thursday's close, ASX Friday's close");
+    expect(markSourceWords([us, { ...asx, open: true }], now)).toBe("Prices: Yahoo Finance, US Thursday's close, ASX session open");
+  });
+  it('says nothing when no price has a day', () => {
+    expect(markSourceWords([], now)).toBeNull();
   });
 });

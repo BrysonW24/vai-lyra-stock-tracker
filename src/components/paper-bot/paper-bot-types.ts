@@ -138,6 +138,8 @@ export interface Account {
   notCounted?: string[];
   /** The site has accounts and nobody is signed in: a fill made now is saved nowhere. */
   signedOut?: boolean;
+  /** The session the positions' prices are from, one for each exchange. Absent when none is priced. */
+  priceSessions?: Array<{ market: string; open: boolean; day: string }>;
   /** Signed in, and no currency is saved to open an account in. */
   needsCurrency?: boolean;
 }

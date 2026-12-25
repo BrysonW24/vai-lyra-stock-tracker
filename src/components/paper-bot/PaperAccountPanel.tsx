@@ -6,6 +6,7 @@ import { Action, EmptyState, HeadlineFigure, ICON, KeyValueLine, ListCard } from
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
+import { markSourceWords } from '@/lib/mark-price';
 import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 import { MIN_SAMPLE_FOR_CONFIDENCE } from '@/lib/track-record';
 import { beforeCurrencyCostWords, closedBeforeCurrencyCostWords } from '@/lib/trading/currency-cost-words';
@@ -45,6 +46,8 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
   const [confirm, setConfirm] = useState<string | null>(null);
   const hasTrades = hasPaperTrades(account);
   const missing = account?.positions.some(p => p.priceMissing);
+  // Where the prices and the rate are from, and their day: on the page with the figures, not behind a press.
+  const prices = account?.positions.some(p => !p.priceMissing) ? markSourceWords(account.priceSessions ?? []) : null;
   const left = account?.notCounted;
   const cash = (amount: number) => cashText(amount, account?.currency);
   const signed = (amount: number, digits = 0) => signedMoney(amount, digits, account?.currency);
@@ -99,6 +102,10 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
         </details>
       </li>)}
     </ListCard>}
+    {prices || account?.rates?.length ? <div data-practice-source className="px-[4px] text-xs text-ink-3">
+      {prices ? <p>{prices}</p> : null}
+      {account?.rates?.map(r => <p key={r.from}>{`Exchange rate for ${r.from}: Yahoo Finance, ${dayMonth(r.session)}`}</p>)}
+    </div> : null}
     {/* Drawn only once there are trades: before that there is nothing to chart, close or alert on. */}
     {account && hasTrades && <ListCard label="Practice details">
       <>
