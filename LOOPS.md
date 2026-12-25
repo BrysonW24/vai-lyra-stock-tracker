@@ -1006,7 +1006,8 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
   right after (`worker:emerging-winner-monitor`); retraining is manual/periodic today
   (`worker:emerging-winner-train`) and becomes automatic once real outcomes mature.
 - **What it writes:** the immutable `emerging_winner_predictions` ledger stores features@T (point-in-time,
-  no look-ahead); `emerging_winner_outcomes` stores the matured first-touch barrier; the frozen champion
+  no look-ahead); `emerging_winner_outcomes` stores the matured first-touch barrier (600 companies a night in turn, the place
+  kept in `stock_scanner_runs`); the frozen champion
   `src/lib/generated/emerging-winner-model.json` is the deployed model artifact + its drift fixtures.
 - **Who reads it back:** `classify()` reads the champion for inference; `monitor.py` reads the ledger for
   drift-guard + live calibration/precision/lift; `dataset.assemble_training_rows` reads predictions x
