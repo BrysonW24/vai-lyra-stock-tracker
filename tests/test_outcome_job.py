@@ -123,9 +123,9 @@ def test_followup_body_is_engine_owned_and_says_how_similar_setups_went() -> Non
     assert research == "Research, not advice."
     assert "Research" not in figures
     # The results sit beside the word that the list they come from is untested, in the app's own words.
-    assert figures.endswith("). 1 of 3 similar setups rose more than 0.3% in 5 trading days. The Strong list is a reading list, not yet shown to beat the average scanned stock.")
+    assert figures.endswith("). 1 of 3 similar setups rose more than 0.3% in 5 trading days. A reading list: not yet shown to beat the average stock.")
     # With no similar setup measured yet, nothing is said of them.
-    assert build_followup_body(outcomes[0], []).split("\n")[0].endswith("). The Strong list is a reading list, not yet shown to beat the average scanned stock.")
+    assert build_followup_body(outcomes[0], []).split("\n")[0].endswith("). A reading list: not yet shown to beat the average stock.")
 
 
 # The same lines are asserted of the short message in telegram-cards.test.ts.
@@ -205,7 +205,7 @@ def test_compose_digest_summarises_engine_rows() -> None:
 
     assert title == "1 strong setup and 1 to watch today"
     assert "3 symbols scored, 1 strong setup, 1 watchlist setup, 1 alert sent." in body
-    assert "Top setups: NVDA 82/100 (+6), AMD 61/100.\nThe Strong list is a reading list, not yet shown to beat the average scanned stock.\nResearch, not advice." in body
+    assert "Top setups: NVDA 82/100 (+6), AMD 61/100.\nA reading list: not yet shown to beat the average stock.\nResearch, not advice." in body
     # A day with no setup names no list, so it says nothing of one.
     assert "reading list" not in compose_digest([], [], "today")[1]
     assert "Research, not advice." in body

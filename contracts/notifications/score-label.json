@@ -1,4 +1,4 @@
 {
-  "$comment": "What every message says beside a score or a strong setup while the score's market test (Track Record) reads Too early to say or Not passed. One contract, read by the app (src/lib/score-words.ts) and by the workers (workers/stock_scanner/score_label.py), so a message written in either says it in the same words. Once the test reads Passed so far, the line is taken out here and in both readers in one change.",
-  "untested": "The Strong list is a reading list, not yet shown to beat the average scanned stock."
+  "$comment": "What every message and screen says beside a score or a strong setup while the score's market test (Track Record) reads Too early to say or Not passed. One contract, read by the app (src/lib/score-words.ts) and by the workers (workers/stock_scanner/score_label.py), so both say it in the same words. A message cannot read the test's result when it is written, so the line is always said. The night the test reads Passed so far, scripts/track-record-measured.mjs says so as an error on the nightly run, and the line is taken out here and in its readers in one change.",
+  "untested": "A reading list: not yet shown to beat the average stock."
 }

@@ -64,7 +64,7 @@ const watched = (figures: Record<string, unknown>, over: Partial<NotificationEve
   );
 
 // The words every card with a score or a strong setup carries, as the contract has them.
-const UNTESTED = 'The Strong list is a reading list, not yet shown to beat the average scanned stock.';
+const UNTESTED = 'A reading list: not yet shown to beat the average stock.';
 
 describe('a level the reader set, crossed', () => {
   it('reads as the approved message: what happened, the company, the price, their own level', () => {
