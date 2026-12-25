@@ -15,11 +15,10 @@ import type { SmallCapDetail } from '@/lib/small-caps-view';
 /** Said under the contracts: USAspending holds the defense department's own back for 90 days. */
 const DEFENSE_IS_LATE = 'Defense contracts are published about 90 days late.';
 
-/** A company's once-a-day read, or why there is none to show. */
-export type LatestRead = DailyScore | 'none' | 'not lately' | 'unavailable';
+/** A company's once-a-day read, or why there is none to show while other companies have one. */
+export type LatestRead = DailyScore | 'not lately' | 'unavailable';
 
-/** With no row at all, a job that never ran and one that stopped look the same, so 'none' is worded to be true of both. */
-const NO_READ = { none: 'No recent read', 'not lately': `No read in the last ${DAILY_SCORE_DAYS} days`, unavailable: 'Data unavailable' } as const;
+const NO_READ = { 'not lately': `No read in the last ${DAILY_SCORE_DAYS} days`, unavailable: 'Data unavailable' } as const;
 
 /** Said with every price here: a small company's price is never shown without its risk. */
 const PRICE_RISK = ['Shares in a company this small are easy to push up or down, and can be hard to sell.', 'The company may also issue more shares.'];
@@ -46,7 +45,7 @@ function LatestReadCard({ read }: { read: LatestRead }) {
  * then its value chain and its ticker page. The pages the backing was read from are linked under the evidence.
  * `news` is the stock page's own "What is new" rows, for the names with no stock page too. It is drawn straight above the
  * evidence, whose last line is the risk, and is left out when there is nothing to show. `latest` is the once-a-day read,
- * for a company outside the scan. `filings` is the company's own SEC filings, read after the page is drawn.
+ * for a company outside the scan; with no company read lately there is nothing to say, so the page leaves it out. `filings` is the company's own SEC filings, read after the page is drawn.
  */
 export function SmallCapName({ detail, tickerPage, news = [], latest, filings }: { detail: SmallCapDetail; tickerPage: TickerPageState; news?: readonly NewItem[]; latest?: LatestRead; filings?: ReactNode }) {
   // Its price part names its own scan below, so the month is given to the written research alone.

@@ -32,8 +32,9 @@ export default async function SmallCapNamePage({ params }: { params: Promise<{ s
   // With no database there is no once-a-day read to speak of, and a company in the scan keeps the scan's own price.
   const read = daily?.find((row) => row.symbol === detail.symbol);
   const outside = data.mode === 'supabase' && inScan !== 'scanned';
-  // With the scan unread, nothing says the company is outside it, so a missing row is not called a missing read.
-  const missing = daily === null || inScan === 'unread' ? 'unavailable' : daily.length ? 'not lately' : 'none';
+  // With the scan unread, nothing says the company is outside it, so a missing row is not called a missing read. With no
+  // company read lately (the job is off, or stopped) there is no card: it would say only that there is nothing to say.
+  const missing = daily === null || inScan === 'unread' ? 'unavailable' : daily.length ? 'not lately' : undefined;
   const latest = outside ? (read ?? missing) : undefined;
   // The ticker page opens on the once-a-day score too, unless the scan could not be read: it is not asked for then.
   const opens = inScan === 'scanned' || (inScan === 'not-scanned' && read !== undefined && !data.retiredSymbols?.includes(detail.symbol));

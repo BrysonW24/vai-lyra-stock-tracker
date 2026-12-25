@@ -8,7 +8,7 @@ const TITLE = 'Filed with the SEC';
 const MOST = 8;
 
 /** What the list leaves out, so a quiet list is not read as a company that filed nothing at all. */
-const LEFT_OUT = 'Company reports and registration statements are listed here, but not their amendments or share sale documents (form 424B).';
+const LEFT_OUT = 'Listed here are annual, quarterly and current reports and forms S-1 and S-3, but not amendments, other registration forms, insider trades or share sale documents (form 424B).';
 
 const NOT_SHOWN = {
   unavailable: 'The SEC did not answer, so Lyra cannot say what this company filed.',
