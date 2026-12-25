@@ -3,8 +3,10 @@ one passes the guard, figures from code in every case, and one signed publish - 
 why not. The app's own checks on what arrives are tested in src/app/api/updates/publish."""
 from __future__ import annotations
 
+import html
 import json
 import logging
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -13,6 +15,7 @@ import workers.stock_scanner.daily_read as dr
 import workers.stock_scanner.free_daily_read as fdr
 import workers.stock_scanner.open_model as om
 from workers.stock_scanner.app_client import AppError, Facts
+from workers.stock_scanner.score_label import SCORE_FROM_HOURLY
 
 CONTRACTS = Path(__file__).resolve().parents[1] / "contracts" / "updates"
 FIXTURE = json.loads((CONTRACTS / "facts-fixture.json").read_text(encoding="utf-8"))
@@ -60,6 +63,13 @@ def test_the_figures_for_the_apps_facts_are_code_composed_and_name_the_transitio
 
 
 # --- compose_read --------------------------------------------------------------------------------
+
+
+def test_the_free_reads_figures_never_say_their_scores_are_hourly():
+    # These figures are the app's own daily scores, drawn on its Updates page.
+    assert SCORE_FROM_HOURLY not in "\n".join(dr.figure_sections(_facts()))
+    hourly = "\n".join(dr.figure_sections(replace(_facts(), daily=False)))
+    assert hourly.count(html.escape(SCORE_FROM_HOURLY, quote=False)) == 1
 
 
 def test_compose_read_sends_the_app_everything_it_checks_with_the_prose_and_its_writer(monkeypatch):

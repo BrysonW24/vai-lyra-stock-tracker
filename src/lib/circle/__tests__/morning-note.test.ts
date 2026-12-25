@@ -66,6 +66,21 @@ describe('the morning read in full', () => {
     expect(words({ ...monday(), holdings: ['KSTL'], prices: open }, before + 2 * HOUR, '2026-12-19')).not.toContain('so far');
   });
 
+  it('says once, in each message that prints a score, which prices the scores are from', () => {
+    const line = "Scores here are from hourly prices.\nThe app's score uses daily prices, so the two can differ.";
+    const base = monday();
+    const [seed] = base.scans;
+    const symbols = Array.from({ length: 140 }, (_, i) => `H${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}`);
+    const { messages } = note({ ...base, holdings: symbols, scans: [...base.scans, ...symbols.map((symbol) => ({ ...seed!, symbol }))] });
+    expect(messages.length).toBeGreaterThan(2);
+    const texts = messages.map((html) => visibleText(html));
+    for (const text of texts) {
+      expect(text.split(line)).toHaveLength(/ · score \d/.test(text) ? 2 : 1);
+      expect(text.length).toBeLessThanOrEqual(NOTE_CHARS);
+    }
+    expect(texts.filter((text) => text.includes(line)).length).toBeGreaterThan(1);
+  });
+
   it('never cuts a holding: a long list runs on into another message, each within Telegram’s limit', () => {
     const symbols = Array.from({ length: 50 }, (_, i) => `H${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}`);
     const input = { ...monday(), holdings: symbols, prices: new Map(symbols.map((s, i) => share(s, 10 + i, i % 3, 1))), companies: symbols.map((symbol) => ({ symbol, company_name: `${symbol} Company With A Long Name`, industry: 'Semiconductor Equipment' })) };
