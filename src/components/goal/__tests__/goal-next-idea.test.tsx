@@ -14,6 +14,15 @@ const part = () => screen.getByRole('region', { name: 'Next for your goal' });
 afterEach(cleanup);
 
 describe('the goal card’s one idea', () => {
+  it('says what its count was made on and to which day, and nothing without a count', () => {
+    const countFrom = 'Counted on Yahoo Finance prices, newest setup 1 Dec 2026';
+    render(<GoalNextIdea idea={idea({ countFrom })} company="Top Co" price="US$118.40" twoTaps />);
+    expect(part().textContent).toContain(countFrom);
+    cleanup();
+    render(<GoalNextIdea idea={idea({ count: null, countFrom })} company="Top Co" price="US$118.40" twoTaps />);
+    expect(part().textContent).not.toContain('Yahoo Finance');
+  });
+
   it('shows the name with its price, its reason, its count and its results day', () => {
     render(<GoalNextIdea idea={idea()} company="Top Co" price="US$118.40" twoTaps />);
     const text = part().textContent ?? '';
