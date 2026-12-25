@@ -91,6 +91,18 @@ describe('the page for a read the store could not serve', () => {
     expect(await pageOnce('k', claimsTable('never').client, 20)).toBe(true);
   });
 
+  it('always goes out for a forced re-send, even after the read has paged, and it does not use up the page', async () => {
+    const { client, rows } = claimsTable();
+    const forced = { kind: 'evening' as const, force: true };
+    expect((await storeAwayAnswer(forced, '2026-12-25', client)).page).toBe(true);
+    expect(rows.size).toBe(0);
+    expect((await storeAwayAnswer({ kind: 'evening' }, '2026-12-25', client)).page).toBe(true);
+    expect((await storeAwayAnswer({ kind: 'evening' }, '2026-12-25', client)).page).toBe(false);
+    // What someone tries after that first page: it must not come back quiet.
+    expect((await storeAwayAnswer(forced, '2026-12-25', client)).page).toBe(true);
+    expect(rows.size).toBe(1);
+  });
+
   it('always goes out for a rehearsal, and a rehearsal does not use up the read\'s page', async () => {
     const { client, rows } = claimsTable();
     const rehearsal = { kind: 'evening' as const, rehearsal: true };

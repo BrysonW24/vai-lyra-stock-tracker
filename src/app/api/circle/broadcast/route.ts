@@ -183,7 +183,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof CircleStoreUnavailable) return refuse('not_configured', 503);
     if (error instanceof CircleStoreUnreachable) {
-      // Nothing was sent. `page` is true on one firing per read, so the schedule pages once (src/lib/circle/store-away.ts).
+      // The read was not finished; some copies may have gone. `page` is true on one firing per read, so the schedule pages once (src/lib/circle/store-away.ts).
       const away = await storeAwayAnswer(body, sydneyDate(Date.now()), createSupabaseServiceClient());
       console.warn(JSON.stringify({ at: 'circle.broadcast', event: 'store_unreachable', page: away.page }));
       return NextResponse.json(away, { status: 503 });
