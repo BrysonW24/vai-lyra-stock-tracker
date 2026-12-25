@@ -160,7 +160,7 @@ const CAN_DO_EVIDENCE = {
   'kept-ideas': { lacks: [/\/(kept|its)[-_]ideas?/i] },
   'your-confidence': { lacks: [/\/(how[-_]sure|your[-_]confidence)/i] },
   'price-alert': { has: [['src/lib/ai/alert-request.ts', /offer: \{ type: 'set_level'/], ['src/components/chat/ChatWidget.tsx', /onClick=\{\(\) => runAction\(i\)\}[^>]*>[\s\S]{0,120}Confirm/]] },
-  'pretend-trade': { has: [['src/lib/trading/paper-bot.ts', /await runTradeReadiness\(/]], lacks: [[CHAT, /paper[-_]?(bot|trade)/i]] },
+  'pretend-trade': { has: [['src/lib/trading/paper-bot.ts', /await runTradeReadiness\(/], ['src/components/TickerDetail.tsx', /<TryWithPretendMoney /], ['src/components/plan/TradePlanCard.tsx', /<TryWithPretendMoney /]], lacks: [[CHAT, /paper[-_]?(bot|trade)/i]] },
 };
 
 const GROUP = 'src/lib/circle/converse.ts';

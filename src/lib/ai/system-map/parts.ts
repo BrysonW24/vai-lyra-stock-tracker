@@ -266,7 +266,7 @@ export const CAN_DO: Group[] = [
     name: 'Act, with your yes',
     items: [
       { id: 'price-alert', name: 'Price alert', state: 'working', today: ['Set only after you press Confirm.'] },
-      { id: 'pretend-trade', name: 'Pretend trade', state: 'partly', first: 'idea-record', today: ['The Paper Bot reads a pretend trade you type in.', 'Ask never leads you there.'], later: 'Ask offers it, and you press to try it' },
+      { id: 'pretend-trade', name: 'Pretend trade', state: 'partly', first: 'idea-record', today: ["You can try one on a stock's page, or under a plan.", 'The Paper Bot reads one you type in.', 'Ask never leads you there.'], later: 'Ask offers it, and you press to try it' },
     ],
   },
 ];

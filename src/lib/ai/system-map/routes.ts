@@ -147,7 +147,7 @@ export const ROUTES: Route[] = [
   {
     id: 'pretend', name: 'Trying it with pretend money', state: 'working',
     steps: [
-      { kind: 'you', title: 'You press Try it', line: 'Under a plan that fits your limits' },
+      { kind: 'you', title: 'You press Try it', line: "On a stock's page, or under a plan" },
       { kind: 'code', title: 'Works out the cost', line: 'And the practice cash you would have left', stop: 'Not enough practice cash: nothing to buy' },
       { kind: 'you', title: 'You press Buy', line: 'The second of two taps', stop: 'Not pressed: nothing is bought' },
       { kind: 'code', title: 'Checks it again, then buys', line: 'Pretend money, never a real order', stop: 'A check fails: nothing is bought' },

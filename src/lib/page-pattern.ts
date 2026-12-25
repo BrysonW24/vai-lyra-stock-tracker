@@ -19,7 +19,7 @@ const PAGES = [
   '/supply-chain/[link]', '/support', '/telegram', '/terms', '/themes', '/themes/[slug]', '/tickers/[symbol]', '/tickers/[symbol]/more', '/today', '/track-record',
   '/trades', '/trading',
   '/transparency', '/transparency/built-first', '/transparency/can-do', '/transparency/can-do/[group]', '/transparency/can-do/[group]/[item]',
-  '/transparency/helpers', '/transparency/measures', '/transparency/parts/[group]', '/transparency/parts/[group]/[item]', '/transparency/rules',
+  '/transparency/helpers', '/transparency/measures', '/transparency/parts/[group]', '/transparency/parts/[group]/[item]', '/transparency/routes', '/transparency/routes/[route]', '/transparency/rules',
   '/twin', '/updates', '/updates/read', '/usage', '/visual-library',
   '/visual-library/calendar', '/visual-library/ones-to-watch', '/visual-library/pretend-trade', '/watchlist', '/welcome', '/whats-new', '/wire',
 ];
