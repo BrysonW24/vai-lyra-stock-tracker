@@ -33,8 +33,8 @@ function WrittenNotice() {
 }
 
 /**
- * A theme's supply chain, as explore-supply-chain.html's first frame: the theme chips, the tightest
- * link, and a bar per link from demand down to the bottleneck, the tightest in amber. Each link opens
+ * A theme's supply chain, as explore-supply-chain.html's first frame, with the finding first: the tightest
+ * link, the theme chips, and a bar per link from demand down to the bottleneck, the tightest in amber. Each link opens
  * as its own screen (SupplyChainLink). The thesis and what the words mean sit behind How it works.
  */
 export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {}) {
