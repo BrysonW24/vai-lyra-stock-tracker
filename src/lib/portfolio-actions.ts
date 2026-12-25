@@ -12,6 +12,7 @@
  * what to do, is for the founder's own account (`directCallsAllowed` in ai/recommend/levels) and is
  * never given to Solo. Thresholds tune with risk comfort.
  */
+import { lossMark, lossMarkFrom, lossRead } from '@/lib/loss-mark';
 import { NO_COST, hasCost, isPriced, onePerName } from '@/lib/portfolio-totals';
 import type { ActionState, PortfolioHolding } from '@/types/scanner';
 import { FIRST_SCAN, isKnown, NO_SCORE_YET, SCORE_UNTESTED } from '@/lib/score-words';
@@ -63,7 +64,7 @@ export function thresholdsForRisk(riskComfort?: string | null, maxPositionPct?: 
   const conservative = r.includes('conservative') || r.includes('low');
   const aggressive = r.includes('aggressive') || r.includes('high');
   return {
-    cutLossPct: conservative ? -6 : aggressive ? -12 : -8,
+    cutLossPct: lossMark(riskComfort),
     takeProfitPct: conservative ? 12 : aggressive ? 25 : 18,
     maxPositionPct: oneNameLimit(maxPositionPct).pct,
     idleCashPct: 25,
@@ -177,18 +178,20 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
     }
 
     // 2. Through the loss line - a poor performer past where a stop would sit.
-    if (known && h.unrealisedPnlPercent <= t.cutLossPct) {
+    const loss = lossRead(h, input.riskComfort);
+    if (loss?.past) {
+      const fall = pct(loss.pct);
       actions.push({
         id: `cut-${sym}`,
         kind: 'cut_loss',
         urgency: 'urgent',
-        priority: 80 + Math.abs(h.unrealisedPnlPercent),
+        priority: 80 + Math.abs(loss.pct),
         symbol: sym,
         ...words(
-          { title: `${sym} is ${move}, past the ${t.cutLossPct}% loss line`, detail: `The line is ${t.cutLossPct}% ${lineOwner}. ${scoreRead(h)}` },
+          { title: `${sym} is ${fall}, past the ${loss.mark}% loss line`, detail: `The line is ${loss.mark}% ${lossMarkFrom(input.riskComfort)}. ${scoreRead(h)}` },
           {
-            title: `${sym} is ${move} - past your loss line`,
-            detail: `${sym} is down beyond the ${t.cutLossPct}% line for your risk profile. Decide now, before it decides for you: exit, or where exactly is your stop? A small loss taken on plan beats a large one taken on hope.`,
+            title: `${sym} is ${fall} - past your loss line`,
+            detail: `${sym} is down beyond the ${loss.mark}% line ${lossMarkFrom(input.riskComfort)}. Decide now, before it decides for you: exit, or where exactly is your stop? A small loss taken on plan beats a large one taken on hope.`,
           },
         ),
         href,

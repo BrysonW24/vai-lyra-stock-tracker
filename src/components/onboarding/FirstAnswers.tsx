@@ -50,11 +50,8 @@ type Answer = { value: string; label: string; second?: string; chosenSecond?: st
 /** The chosen risk answer's levels, as the render's Balanced row says them. */
 function riskLevels(risk: string): string {
   const { cutLossPct, takeProfitPct } = thresholdsForRisk(risk);
-  const balanced = thresholdsForRisk('balanced');
   const fall = Math.abs(cutLossPct);
-  // "Experimental" has no levels of its own; it says so rather than repeat Balanced's quietly.
-  const same = risk !== 'balanced' && cutLossPct === balanced.cutLossPct && takeProfitPct === balanced.takeProfitPct ? ', the same as Balanced' : '';
-  return `Lyra flags a holding at ${articleFor(fall)} ${fall}% fall or ${articleFor(takeProfitPct)} ${takeProfitPct}% gain${same}.`;
+  return `Lyra flags a holding at ${articleFor(fall)} ${fall}% fall or ${articleFor(takeProfitPct)} ${takeProfitPct}% gain.`;
 }
 
 /** Arrows move focus within the list. Only a deliberate activation advances the question. */

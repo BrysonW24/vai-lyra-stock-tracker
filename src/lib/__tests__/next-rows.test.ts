@@ -16,6 +16,8 @@ const holding = (symbol: string, weight: number, over: Partial<PortfolioHolding>
     symbol, quantity: 10, averagePrice: 100, currentPrice: 110, marketValue: 1100, unrealisedPnl: 100, unrealisedPnlPercent: 10,
     portfolioWeight: weight, currency: 'AUD', riskState: 'neutral', priceAsOf: CLOSE, purchaseDate: '2024-03-04', ...over,
   }) as PortfolioHolding;
+/** A holding this far below the 1,000 paid for it. */
+const fallen = (percent: number) => ({ marketValue: 1000 - percent * 10, unrealisedPnl: -percent * 10, unrealisedPnlPercent: -percent });
 const watch = (symbol: string, level: number | null, price: number, over: Partial<WatchlistRow> = {}) =>
   ({ symbol, targetBuyZone: level, currentPrice: price, priceAsOf: CLOSE, ...over }) as WatchlistRow;
 const results = (ticker: string, date: string) => ({ id: `${ticker}-${date}`, date, type: 'earnings', ticker, title: `${ticker} results`, importance: 'medium' }) as CalendarEvent;
@@ -115,7 +117,7 @@ describe('the rows as drawn', () => {
   });
 
   it('a loss past the line', () => {
-    expect(first({ holdings: [...BOOK.slice(1), holding('BHP.AX', 18, { unrealisedPnlPercent: -22.4 })] })).toMatchObject({
+    expect(first({ holdings: [...BOOK.slice(1), holding('BHP.AX', 18, fallen(22.4))] })).toMatchObject({
       key: 'loss:BHP.AX:-8:20', text: 'BHP.AX is 22.4% below what you paid', detail: 'Past the 8% loss line · Wed 23 Dec', action: { href: '/tickers/BHP.AX' },
     });
   });
@@ -165,7 +167,7 @@ describe('the ranking', () => {
   it('a failed message, then a line reached, then dates by the sooner, then doubt, then setup; three show and the rest are counted', () => {
     const everything = input({
       account: { telegramConnected: false, setupDone: false, failedMessage: { id: 'm1', at: '2026-12-23T09:01:00Z' } },
-      holdings: [holding('CBA.AX', 38), holding('CSL.AX', 22, { purchaseDate: '2025-12-28' }), holding('BHP.AX', 20, { priceAsOf: '2026-12-21T05:10:00Z' }), holding('WDS.AX', 20, { unrealisedPnlPercent: -15 })],
+      holdings: [holding('CBA.AX', 38), holding('CSL.AX', 22, { purchaseDate: '2025-12-28' }), holding('BHP.AX', 20, { priceAsOf: '2026-12-21T05:10:00Z' }), holding('WDS.AX', 20, fallen(15))],
       watchlist: [watch('HGD.AX', 4.8, 4.75), watch('KSL', null, 12)],
       events: [results('KSL', '2026-12-30')],
     });
@@ -245,7 +247,7 @@ describe('by whose names they are', () => {
   });
 
   it('limits that could not be read are not replaced by Lyra\'s own: no size row and no loss row, where none saved has both', () => {
-    const holdings = heavy.map((holding, at) => (at === 0 ? { ...holding, unrealisedPnlPercent: -60 } : holding));
+    const holdings = heavy.map((holding, at) => (at === 0 ? { ...holding, ...fallen(60) } : holding));
     const kinds = (over: Partial<NextInput>) => new Set(holdingRows(input({ holdings, maxPositionPct: null, ...over })).map(({ key }) => key.split(':')[0]));
     expect([...kinds({})]).toEqual(expect.arrayContaining(['loss', 'size']));
     const unread = kinds({ limitsUnread: true });
@@ -259,7 +261,7 @@ describe('by whose names they are', () => {
 
 describe('Not now', () => {
   /** Six holdings under the limit, one of them this far below what was paid. */
-  const down = (percent: number) => BOOK.map((h) => (h.symbol === 'WDS.AX' ? { ...h, unrealisedPnlPercent: -percent } : h));
+  const down = (percent: number) => BOOK.map((h) => (h.symbol === 'WDS.AX' ? { ...h, ...fallen(percent) } : h));
 
   it('takes the row away, lets the next one in, and never leaves the card saying all is quiet', () => {
     const events = [results('CSL.AX', '2026-12-29')];
@@ -278,7 +280,7 @@ describe('Not now', () => {
     expect(at(15)).toEqual([]);
     expect(at(17.4)).toEqual([]);
     expect(at(21)).toEqual(['loss:WDS.AX:-8:20']);
-    expect(at(15, 'conservative')).toEqual(['loss:WDS.AX:-6:15']);
+    expect(at(15, 'conservative')).toEqual(['loss:WDS.AX:-5:15']);
     expect(at(15, null, '2026-12-31')).toEqual(['results:KSL:2026-12-31']);
   });
 });

@@ -164,16 +164,15 @@ export const articleFor = (n: number) => (/^(8|11|18)/.test(String(n)) ? 'an' : 
 
 /**
  * What the risk answer changes, read from the same thresholds the portfolio cards use so the two
- * cannot drift (audit V4-019). "Experimental" has no levels of its own: it reads as Balanced.
+ * cannot drift (audit V4-019).
  */
 export function riskLine(risk: string | undefined): string {
   if (!risk) return 'This sets how far a holding can fall or rise before Lyra flags it for review.';
   const { cutLossPct, takeProfitPct } = thresholdsForRisk(risk);
   const name = risk.charAt(0).toUpperCase() + risk.slice(1);
-  const same = risk === 'experimental' ? ' (the same levels as Balanced)' : '';
   const a = articleFor;
   const fall = Math.abs(cutLossPct);
-  return `${name}: Lyra flags a holding for review at ${a(fall)} ${fall}% fall or ${a(takeProfitPct)} ${takeProfitPct}% gain${same}.`;
+  return `${name}: Lyra flags a holding for review at ${a(fall)} ${fall}% fall or ${a(takeProfitPct)} ${takeProfitPct}% gain.`;
 }
 
 export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Continue', revisiting = false }: OperatorProfileFormProps) {

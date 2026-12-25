@@ -5,8 +5,10 @@ import { summariseCalls, type CallRow } from '@/lib/calls/summary';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import type { PortfolioHolding } from '@/types/scanner';
 
+/** The gain and value behind a percentage on 1,000 paid: the loss mark works its own from these. */
+const gainOf = (percent = 2) => ({ marketValue: 1000 + percent * 10, unrealisedPnl: percent * 10 });
 const holding = (symbol: string, over: Partial<PortfolioHolding> = {}) =>
-  ({ symbol, riskState: 'neutral', unrealisedPnlPercent: 2, portfolioWeight: 10, signalScore: 50, scoreDelta: 0, currentPrice: 100, quantity: 1, averagePrice: 98, ...over }) as PortfolioHolding;
+  ({ symbol, riskState: 'neutral', unrealisedPnlPercent: 2, portfolioWeight: 10, signalScore: 50, scoreDelta: 0, currentPrice: 100, quantity: 1, averagePrice: 98, ...gainOf(over.unrealisedPnlPercent), ...over }) as PortfolioHolding;
 
 const actionsFor = (holdings: PortfolioHolding[]) => computePortfolioActions({ holdings, direct: true });
 
