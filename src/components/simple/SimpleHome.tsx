@@ -15,7 +15,7 @@ import { SimpleBook } from '@/components/simple/SimpleBook';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { SimpleWatching } from '@/components/simple/SimpleWatching';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
-import { latestSession } from '@/lib/home-words';
+import { marketSessions, moveSession, sessionWords } from '@/lib/home-words';
 import { SimpleBiggestMoves, biggestMoves } from '@/components/simple/SimpleBiggestMoves';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
 
@@ -31,40 +31,66 @@ import { SimpleSetup } from '@/components/simple/SimpleSetup';
  * on the demo tour under a label, and a live surface with no feed says so instead of inventing one.
  */
 
-/**
- * Where Home's figures are from and which close: "Prices: Yahoo Finance, scores: Lyra, Friday's close". The scores
- * are named with the prices only when every one is from that same close. While a session is open they are not, so
- * they say their own. Solo's book is priced on the device, so there the line speaks for the scanned names alone.
- */
-export function homeSource(data: DashboardData, now?: Date): string | undefined {
-  const session = latestSession(data, now);
-  if (!session) return undefined;
-  const real = data.signals.filter((signal) => !signal.sample);
-  const prices = `${data.mode === 'solo' ? 'Scanned prices' : 'Prices'}: ${priceSources([...real.map(() => ({})), ...data.portfolio, ...data.watchlist])}`;
-  const scored = real.filter((signal) => isKnown(signal.score));
-  if (session.open) {
-    const days = new Set(scored.map((signal) => signal.scoredDay ?? null));
-    const [day] = days;
-    return `${prices}, session open${days.size === 1 && day ? `, scores: Lyra, ${dayLabel(day)} close` : ''}`;
-  }
-  const together = scored.length > 0 && scored.every((signal) => signal.scoredDay && signal.scoredDay === signal.priceDay);
-  return `${prices}${together ? ', scores: Lyra' : ''}, ${session.day}'s close`;
+/** A price on Home that is not one of the scan's own rows: a holding, a watched name, a sample row. */
+type PricedRow = { priceSource?: string | null };
+
+export interface HomeSourceOptions {
+  now?: Date;
+  /**
+   * Prices on the page that `data` does not hold: Look around keeps its sample holdings and sample names apart from
+   * the visitor's own, so the page passes the ones it is showing.
+   */
+  shown?: readonly PricedRow[];
+  /**
+   * Some prices on the page are read in the browser (Solo's book, "Mine" on Look around), where the server cannot
+   * name their source. The line then speaks for the scanned prices alone and claims no others.
+   */
+  onDevice?: boolean;
 }
 
 /**
- * The one small line under the widgets: where the figures are from and which close, that this is research, and how it works.
- * `also` are the sources of Ones to watch's reasons, written as on the stock page: "Contracts: USAspending", each on one
- * line. They are named only while that card is on Home: which cards are on is known in the browser alone, so both lines
- * are here and the style sheet shows the one that is true.
+ * What Home's foot says about its figures, as short lines that each fit one line of a 320 phone, so the foot is one
+ * height whatever the markets are doing:
+ *   "Prices: Yahoo Finance and EODHD"      every source of a price on the page
+ *   "Closes: US Thursday, ASX Friday"      each exchange's session once, on its own clock (home-words.ts)
+ *   "Scores: Lyra"                         always, while a score is shown; with their close when it is not the prices'
+ * Nothing at all over samples or a failed read: no source is claimed for figures that are not there.
  */
-export function HomeFootLink({ data, also = [] }: { data?: DashboardData; also?: readonly string[] }) {
-  const prices = data ? homeSource(data) : undefined;
-  const all = [prices, ...also.map((source) => source.replace(/ /g, '\u00a0'))].filter(Boolean).join('\u00a0· ');
-  if (also.length === 0) return <div className="px-1 pt-1"><SourceLine source={prices} /></div>;
+export function homeSourceLines(data: DashboardData, { now, shown = [], onDevice = data.mode === 'solo' }: HomeSourceOptions = {}): string[] {
+  const sessions = marketSessions(data);
+  const closes = sessionWords(sessions, now);
+  if (!closes) return [];
+  const real = data.signals.filter((signal) => !signal.sample);
+  const prices = `${onDevice ? 'Scanned prices' : 'Prices'}: ${priceSources([...real.map(() => ({})), ...data.portfolio, ...data.watchlist, ...shown])}`;
+  const scored = real.filter((signal) => isKnown(signal.score));
+  if (scored.length === 0) return [prices, closes];
+  const scoredDays = new Set(scored.map((signal) => signal.scoredDay ?? null));
+  const [oneDay] = scoredDays;
+  const withPrices = scored.every((signal) => signal.scoredDay && signal.scoredDay === moveSession(signal)?.day);
+  const scores = withPrices
+    ? 'Scores: Lyra'
+    : scoredDays.has(null)
+      ? 'Scores: Lyra, close not recorded'
+      : scoredDays.size === 1 && oneDay
+        ? `Scores: Lyra, ${dayLabel(oneDay)} close`
+        : 'Scores: Lyra, not all from one close';
+  return [prices, closes, scores];
+}
+
+/** Only while Ones to watch is on Home. Which cards are on is known in the browser alone, so the style sheet decides. */
+const WITH_SETUPS = '[body:not(:has([data-widget=setups]))_&]:hidden';
+
+/**
+ * The small lines under the widgets: where the figures are from and which close, the sources of Ones to watch's
+ * reasons (`also`, written as on the stock page: "Contracts: USAspending"), that this is research, and how it works.
+ * Each is one line at 320, and the same lines are there in every state of the markets, so the foot is one height.
+ */
+export function HomeFootLink({ data, also = [], ...options }: { data?: DashboardData; also?: readonly string[] } & HomeSourceOptions) {
+  const lines = (data ? homeSourceLines(data, options) : []).map((text) => ({ text }));
+  const reasons = also.length ? [{ text: also.map((source) => source.replace(/ /g, '\u00a0')).join(' · '), className: WITH_SETUPS }] : [];
   return (
-    <div className="px-1 pt-1">
-      <div data-foot-with="setups" className="[body:not(:has([data-widget=setups]))_&]:hidden"><SourceLine source={all} /></div>
-      <div data-foot-without="setups" className="[body:has([data-widget=setups])_&]:hidden"><SourceLine source={prices} /></div>
+    <div className="px-1 pt-1" data-home-foot>
+      <SourceLine lines={[...lines, ...reasons]} />
     </div>
   );
 }

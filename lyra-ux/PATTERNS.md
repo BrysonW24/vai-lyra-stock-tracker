@@ -98,6 +98,8 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   between two sources, never inside a date. `href` opens the filing itself.
 - `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
+  With `lines` it is a few short lines, each one line at 320 (about 40 letters), then the research line: for a screen
+  with several things to say that must stay one height in every state, as Home's foot does.
   The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
   ("How alerts work", "How the score works", "AI system card" to /transparency).
 - `ScoreHead` (`ScreenKitCards.tsx`): an opened name's score at 34px bold, one 14px ink-3 line beside it

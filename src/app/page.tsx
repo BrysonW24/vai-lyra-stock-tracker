@@ -45,7 +45,7 @@ import { getUserConstraints } from '@/lib/ai/user-context';
 import { cookies } from 'next/headers';
 import { getDashboardData, getSampleBook, getSampleWatchlist } from '@/lib/data';
 import { TOUR_BOOK_COOKIE, TOUR_NAMES_COOKIE, tourShown } from '@/lib/looking-around';
-import { TourHomeBook, TourHomeDate, TourHomeNext, TourHomeSwitch, TourHomeWatching } from '@/components/simple/TourHome';
+import { TourHomeBook, TourHomeDate, TourHomeFoot, TourHomeNext, TourHomeSwitch, TourHomeWatching } from '@/components/simple/TourHome';
 import { getMarketContextLive, getMacroContextLive, getFxRatesLive } from '@/lib/market-context-live';
 import { getSetupStatus } from '@/lib/setup-status';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
@@ -121,6 +121,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const [sampleBook, sampleNames] = data.lookAround ? await Promise.all([getSampleBook().catch(() => null), getSampleWatchlist().catch(() => null)]) : [null, null];
   const jar = sampleBook ? await cookies() : null;
   const tour = tourShown(jar?.get(TOUR_BOOK_COOKIE)?.value);
+  const tourNames = tourShown(jar?.get(TOUR_NAMES_COOKIE)?.value);
 
   // Goal cockpit inputs: standing (equity = holdings + cash), return basis, and the risk/goal profile
   // that personalises the action thresholds. Deterministic; safe in demo (constraints null -> cash 0).
@@ -252,7 +253,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
         </Suspense>
       ) : null,
     },
-    sampleBook && sampleNames ? { id: 'watching', node: <TourHomeWatching data={data} sample={sampleNames} start={tourShown(jar?.get(TOUR_NAMES_COOKIE)?.value)} /> } : calmWidget('watching'),
+    sampleBook && sampleNames ? { id: 'watching', node: <TourHomeWatching data={data} sample={sampleNames} start={tourNames} /> } : calmWidget('watching'),
     // A public scan may be available even when the reader has no account.
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },
     calmWidget('setups'),
@@ -341,7 +342,20 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
         {/* The beta row is the last thing on Home: kept, slim, and still put away with its close button. */}
         {issuesOn ? <FeedbackCard /> : null}
 
-        <HomeFootLink data={data} also={watchReasons.sources} />
+        {sampleBook ? (
+          <TourHomeFoot
+            book={tour}
+            names={tourNames}
+            feet={{
+              sample: <HomeFootLink data={data} also={watchReasons.sources} shown={[...sampleBook, ...(sampleNames ?? [])]} />,
+              sampleBook: <HomeFootLink data={data} also={watchReasons.sources} shown={sampleBook} onDevice />,
+              sampleNames: <HomeFootLink data={data} also={watchReasons.sources} shown={sampleNames ?? []} onDevice />,
+              mine: <HomeFootLink data={data} also={watchReasons.sources} onDevice />,
+            }}
+          />
+        ) : (
+          <HomeFootLink data={data} also={watchReasons.sources} />
+        )}
       </div>
     </AppShell>
   );

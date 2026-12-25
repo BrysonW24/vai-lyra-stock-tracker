@@ -356,12 +356,19 @@ export function AskRow({ question, onAsk }: { question: string; onAsk: (question
  */
 export function SourceLine({
   source,
+  lines,
   words,
   href = '/account/how-it-works',
   linkLabel = 'How it works',
 }: {
   /** Short, no full stop: "Prices: Yahoo Finance, read 9:41pm". */
   source?: string;
+  /**
+   * In place of `source`, where a screen has several things to say and must stay one height: each on a line of its
+   * own, short enough for one line at 320 (about 40 letters), then the disclaimer and the link on the last. A line's
+   * `className` can hide it with the style sheet.
+   */
+  lines?: readonly { text: string; className?: string }[];
   /**
    * The screen's own words in place of `source` and the disclaimer, as the Watchlist and Portfolio
    * renders draw it: "Prices at the last close, Fri 11 Dec." The link follows after a space, or after
@@ -393,6 +400,14 @@ export function SourceLine({
     );
   }
   // The disclaimer is fixed on every screen; the link is How it works unless the screen names its own.
+  if (lines) {
+    return (
+      <p className="text-xs leading-relaxed text-ink-3">
+        {lines.map((line) => <span key={line.text} data-source-line className={`block ${line.className ?? ''}`}>{line.text}</span>)}
+        <span className="block">{'Research,\u00a0not\u00a0advice'} · {link}</span>
+      </p>
+    );
+  }
   return (
     <p className="text-xs leading-relaxed text-ink-3">
       {source ? `${source} · ` : ''}
