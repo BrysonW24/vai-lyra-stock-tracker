@@ -58,7 +58,8 @@ export function useWatchFormMore(): boolean {
 
 /** What the line under the list says, and which part of How it works explains it. */
 export function watchlistSource({ closeDay, from, formMore, soloMode, news }: { /** "News not counted for BHP.AX", where the list has such a name. */ news?: string | null; closeDay: string | null; /** Where the prices came from. Left out when none is shown. */ from?: string; formMore: boolean; soloMode: boolean }): { lines: readonly string[]; href: string } {
-  if (formMore) return { lines: SCORE_BANDS_LINES, href: howItWorks('score') };
+  // While More is open the score bands are added; where the prices are from, and their day, stays.
+  if (formMore) return { lines: [...(closeDay ? [`${lastCloseWords(closeDay, from)}.`] : from ? [`Prices from ${from}.`] : []), ...SCORE_BANDS_LINES], href: howItWorks('score') };
   const counted = news ? [`${news}.`] : [];
   if (closeDay) return { lines: [...counted, `${lastCloseWords(closeDay, from)}.`], href: howItWorks('watchlistPortfolio') };
   return { lines: [...counted, ...(from ? [`Prices from ${from}.`] : []), `${scoreCadenceShort(soloMode)}.`], href: howItWorks('pipeline') };

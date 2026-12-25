@@ -33,7 +33,7 @@ describe('the biggest move at the last close', () => {
 
   it('says the move, the material, whose price it is and the day', () => {
     render(<BiggestMove names={['Gold', 'Crude oil']} prices={{ Gold: close(1), 'Crude oil': close(-2.5) }} />);
-    expect(words(card())).toContain('Biggest move on the day');
+    expect(words(card())).toContain('Biggest move since the close before');
     expect(words(card())).toContain('-2.5%');
     expect(words(card())).toContain('Crude oil · Yahoo Finance futures · Wed 23 Dec');
   });

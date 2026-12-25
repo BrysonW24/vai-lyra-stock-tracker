@@ -5,7 +5,9 @@ import type { CommodityPrice } from '@/lib/world/commodity-prices';
 export type Move = { name: string; dayPct: number; session: string; tied: number };
 
 /**
- * The largest day's move among the recorded closes of the newest day, up or down. A close from an earlier day, or one
+ * The largest move among the recorded closes of the newest day, up or down. A move is the last recorded close against
+ * the recorded close before it, which is the day before only when no day was missed: the card says "since the close
+ * before" and never "on the day". A close from an earlier day, or one
  * with no usable move, never counts. Names tied on the size of the move come in the order given, and are counted.
  * Null when no close of the newest day has a move.
  */
@@ -32,7 +34,7 @@ export function BiggestMove({ names, prices }: { names: string[]; prices: Record
   return (
     <section data-biggest-move aria-label="Biggest move" className="terminal-panel rounded-panel p-[16px]">
       <HeadlineFigure
-        label="Biggest move on the day"
+        label="Biggest move since the close before"
         value={formatSignedPercent(move.dayPct)}
         valueTone={move.dayPct > 0 ? 'up' : 'down'}
         note={`${who} · Yahoo Finance futures · ${formatSessionDay(move.session)}`}

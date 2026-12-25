@@ -10,7 +10,8 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/lib/ticker-logos', async (original) => ({ ...(await original<typeof import('@/lib/ticker-logos')>()), tickerLogoSources: () => [] }));
 
-import { InvestigationGraph } from '@/components/findings/InvestigationGraph';
+import { InvestigationGraph, newestFindingDay } from '@/components/findings/InvestigationGraph';
+import type { Finding } from '@/lib/findings/types';
 import { MostLinked, mostLinked } from '@/components/findings/MostLinked';
 import { buildInvestigationGraph } from '@/lib/findings/graph';
 import { linkedTo } from '@/lib/findings/map-layout';
@@ -41,6 +42,22 @@ describe('the most linked name', () => {
     expect(words(card())).toContain('link');
     expect(words(card())).not.toContain('links');
     expect(words(card())).toContain('2 names tied, Orbital Co first · of 2 names on the map');
+  });
+
+  it('says the day of the newest finding counted, and no day on the example', () => {
+    const { unmount } = render(<MostLinked name="Orbital Co" links={3} tied={1} names={9} example={false} newest="12 Dec" />);
+    expect(words(card())).toContain('of 9 names on the map · Newest finding 12 Dec');
+    unmount();
+    render(<MostLinked name="Orbital Co" links={3} tied={1} names={9} example newest="12 Dec" />);
+    expect(words(card())).not.toContain('Newest finding');
+  });
+
+  it('takes that day from the newest finding, on the reader Sydney day', () => {
+    const at = (createdAt: string) => ({ createdAt }) as Finding;
+    // 2pm UTC on the 11th is the 12th in Sydney, whatever zone the machine keeps.
+    expect(newestFindingDay([at('2026-12-09T02:00:00Z'), at('2026-12-11T14:00:00Z')])).toBe('12 Dec');
+    expect(newestFindingDay([])).toBeNull();
+    expect(newestFindingDay([at('not a time')])).toBeNull();
   });
 
   it('draws nothing when no name has a link', () => {
