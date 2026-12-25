@@ -1,8 +1,8 @@
 {
-  "title": "Index fund or stocks: the groundwork",
+  "title": "Index fund or stocks",
   "highlights": [
-    "Lyra can now tell a company from a fund, in the US and on the ASX.",
-    "Nothing on your screens changes yet."
-  ],
-  "bump": "patch"
+    "A new page under Portfolio: What your companies made, beside the same money in an index fund over the same days.",
+    "Every company has its own row: Its gain, and the fund's for the same money, with the largest amount put in first.",
+    "It names the fund, whose prices they are and the day, and lists what it could not count and why."
+  ]
 }
