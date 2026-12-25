@@ -112,6 +112,13 @@ describe('Model Lab, as learn-model-lab.html draws it', () => {
     expect(how.textContent).not.toContain('illustrative set');
   });
 
+  it('puts a neutral letter tile beside the SEC, which has no logo here, and a mark beside no other source', () => {
+    render(<ModelLab data={DATA} ew={OFF} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Data sources, 7' }));
+    const boxes = [...screen.getByRole('dialog', { name: 'Data sources' }).querySelectorAll<HTMLElement>('[data-logo]')];
+    expect(boxes.map((box) => [box.closest('li')?.textContent?.includes('SEC filings'), box.dataset.letters, box.querySelector('img')])).toEqual([[true, 'S', null]]);
+  });
+
   it('draws the Data sources sheet row for row, with second lines only where the render has them', () => {
     render(<ModelLab data={DATA} ew={OFF} />);
     fireEvent.click(screen.getByRole('button', { name: 'Data sources, 7' }));

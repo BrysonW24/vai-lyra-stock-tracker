@@ -51,6 +51,13 @@ export const AI_LOGO_STATES = [
   },
   { ...base, name: 'ai-logos-own-key', before: status({ freeAvailable: true }), open: ownKey('Claude') },
   {
+    ...base, name: 'ai-logos-lab-sources', path: '/models',
+    open: async (page: Page) => {
+      await page.getByRole('button', { name: /^Data sources/ }).click();
+      await expect(page.getByRole('dialog', { name: 'Data sources' }).getByText('SEC filings')).toBeVisible();
+    },
+  },
+  {
     ...base, name: 'ai-logos-account', before: status({ freeAvailable: true }),
     open: async (page: Page) => {
       await ownKey('Google Gemini')(page);

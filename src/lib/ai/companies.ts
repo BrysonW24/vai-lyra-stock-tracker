@@ -3,9 +3,10 @@
  * landing page already serves, so the browser asks nobody else for a logo.
  *
  * A company with no `logo` gets the kit's neutral letters (LogoTile). xAI has none on purpose: the file the
- * landing page holds for it draws the X of SpaceX, and nobody has written down that it is xAI's own mark.
+ * landing page holds for it draws the X of SpaceX, and nobody has written down that it is xAI's own mark. The
+ * SEC, a part of the US government, has none either.
  */
-export type AiCompany = 'openai' | 'google' | 'openrouter' | 'anthropic' | 'xai' | 'cloudflare' | 'groq';
+export type AiCompany = 'openai' | 'google' | 'openrouter' | 'anthropic' | 'xai' | 'cloudflare' | 'groq' | 'yahoo' | 'sec';
 
 export const AI_COMPANIES: Record<AiCompany, { name: string; logo?: string }> = {
   openai: { name: 'OpenAI', logo: '/landing/ai/openai.png' },
@@ -15,6 +16,8 @@ export const AI_COMPANIES: Record<AiCompany, { name: string; logo?: string }> = 
   xai: { name: 'xAI' },
   cloudflare: { name: 'Cloudflare', logo: '/landing/ai/cloudflare.png' },
   groq: { name: 'Groq', logo: '/landing/ai/groq.png' },
+  yahoo: { name: 'Yahoo Finance', logo: '/landing/sources/yahoo-finance.png' },
+  sec: { name: 'SEC' },
 };
 
 /** Who runs the free models, as the sentence "hosted by Cloudflare or Groq" names them. */
