@@ -19,7 +19,7 @@ export function practiceRows(now) {
   const signal_outcomes = [];
   const stock_candles = [];
   for (const { symbol, score, start, drift } of NAMES) {
-    const candle = (at, close) => ({ only_for: ONLY, symbol, timeframe: '1h', candle_time: new Date(signal + at * STEP_MS).toISOString(), close: Number(close.toFixed(2)) });
+    const candle = (at, close) => ({ only_for: ONLY, symbol, timeframe: '1h', candle_time: new Date(signal + at * STEP_MS).toISOString(), close: Number(close.toFixed(2)), source: 'yfinance' });
     const before = Array.from({ length: 180 }, (_, at) => candle(at - 179, start * shape(at)));
     const entry = before[179].close;
     const after = Array.from({ length: 160 }, (_, at) => candle(at + 1, entry * (1 + ((at + 1) / 140) * drift + Math.sin(at / 9) * 0.02)));

@@ -117,3 +117,33 @@ it.each([
   expect(screen.queryByRole('heading', { name: 'Practice trade filled' })).toBeNull();
   expect(button('Change the order')).toBeTruthy();
 });
+
+const source = () => document.querySelector('[data-order-source]')?.textContent;
+const from = (day: string) => ({ sessions: [{ market: 'US' as const, open: false, day }] });
+
+it("keeps the price's source and day, and whose rates the costs are, through review and once filled", async () => {
+  const approved = { ...pending, status: 'approved' };
+  await openDraft(
+    { ...proposal, price: from('2026-12-22') },
+    { ok: true, status: 'approved', intent: approved, token: 'approved' },
+    // The fill reads the scan again, and a new close has come in since the review.
+    { ok: true, status: 'paper_executed', price: from('2026-12-23'), fill: { symbol: 'MSFT', quantity: 3, side: 'buy', fillPrice: 20, notional: 60, simulatedFee: 1, simulatedSlippage: 0 } },
+  );
+  const reviewed = source();
+  expect(reviewed).toMatch(/^Prices: Yahoo Finance, .+ close/);
+  expect(reviewed).toContain('own practice rates');
+  fireEvent.click(button(approve));
+  await screen.findByRole('heading', { name: 'Practice trade filled' });
+  expect(source()).toMatch(/^Prices: Yahoo Finance, .+ close/);
+  expect(source()).toContain('own practice rates');
+  expect(source()).not.toBe(reviewed);
+});
+
+it('says a price is a sample, or that its day was not read, and names no source for either', async () => {
+  await openDraft({ ...proposal, price: { sessions: [], sample: true } });
+  expect(source()).toContain('Price: sample figures');
+  cleanup();
+  await openDraft({ ...proposal, price: { sessions: [] } });
+  expect(source()).toContain('The day of this price was not read');
+  expect(source()).not.toContain('Yahoo');
+});

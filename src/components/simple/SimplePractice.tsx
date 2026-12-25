@@ -1,6 +1,7 @@
 import { Bot } from 'lucide-react';
 import { HeadlineFigure } from '@/components/ScreenKit';
 import { SimpleSection } from '@/components/simple/SimpleSection';
+import { rateSourceWords } from '@/lib/mark-price';
 import { moneyNamed } from '@/lib/money-named';
 import type { PaperAccountSummary } from '@/lib/trading/paper-account-store';
 
@@ -29,11 +30,15 @@ export function SimplePractice({ account }: { account: PaperAccountSummary | nul
   if (account.notCounted) {
     return <SimpleSection title="Practice trading" icon={Bot} group="practice" sub={`No total: no exchange rate for ${account.notCounted.join(', ')}`} href="/paper-bot" linkLabel="Open practice trading" />;
   }
-  const change = practiceChange(account);
+  // A share with no price is counted at what it was bought for, so the change is not a measurement: as on the page, it is left out.
+  const missing = account.positions.some((position) => position.priceMissing);
+  const change = missing ? null : practiceChange(account);
+  const notes = [...(missing ? ['A price is missing. That position is valued at entry.'] : []), ...rateSourceWords(account.rates)];
   return (
     <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="Pretend money" href="/paper-bot" linkLabel="Open practice trading">
       <div className="pb-2">
         <HeadlineFigure value={moneyNamed(account.equity, account.currency ?? 'USD')} change={change?.text} tone={change?.tone} />
+        {notes.map((note) => <p key={note} className="text-xs text-ink-3">{note}</p>)}
       </div>
     </SimpleSection>
   );

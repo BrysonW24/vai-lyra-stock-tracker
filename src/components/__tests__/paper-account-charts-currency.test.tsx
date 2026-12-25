@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The profit bars name the account's currency. The panel's own test leaves the charts out, so it is checked here. */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PaperAccountCharts } from '@/components/paper-bot/PaperAccountCharts';
 
@@ -13,7 +13,10 @@ const words = (currency?: string) => {
   fireEvent.click(screen.getByRole('button', { name: 'P&L' }));
   return container.textContent ?? '';
 };
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('the profit bars', () => {
   it.each([
@@ -32,5 +35,16 @@ describe('the profit bars', () => {
     const text = words();
     expect(text).toContain('% · +$38');
     expect(text).toContain('% · -$76');
+  });
+});
+
+describe('against the market', () => {
+  it('names the source and the day each index line ends on, and never calls daily prices live', async () => {
+    const line = { symbol: 'X', points: [100, 101] };
+    vi.stubGlobal('fetch', async () => Response.json({ benchmarks: [{ ...line, label: 'NASDAQ', to: '2026-12-23' }, { ...line, label: 'ASX 200' }] }));
+    const { container } = render(<PaperAccountCharts positions={positions} totalMarketValue={1130} equityCurve={[5000, 4962]} startingEquity={5000} />);
+    fireEvent.click(screen.getByRole('button', { name: 'vs Market' }));
+    await screen.findByText('Daily prices over 30 days: Yahoo Finance, NASDAQ to Wed 23 Dec, ASX 200 last day not read');
+    expect(container.textContent).not.toMatch(/\blive\b/i);
   });
 });

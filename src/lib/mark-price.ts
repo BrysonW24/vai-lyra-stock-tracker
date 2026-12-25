@@ -64,3 +64,27 @@ export function markSourceWords(sessions: readonly MarkSession[], now?: Date): s
   const one = sessions.every((session) => when(session) === when(first));
   return `Prices: Yahoo Finance, ${one ? when(first) : sessions.map((session) => `${session.market} ${when(session)}`).join(', ')}`;
 }
+
+/** "Exchange rate for USD: Yahoo Finance, 24 Dec", one line for each rate a total was worked out with. */
+export function rateSourceWords(rates: ReadonlyArray<{ from: string; session: string }> | undefined): string[] {
+  const dayMonth = (session: string) => new Date(`${session}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return (rates ?? []).map(({ from, session }) => `Exchange rate for ${from}: Yahoo Finance, ${dayMonth(session)}`);
+}
+
+/** What a practice order's price is: the sessions it is from, or a sample. */
+export interface OrderPriceFrom {
+  sessions: MarkSession[];
+  sample?: true;
+}
+
+/** Where the price an order is worked out from came from: the scan's own row for that name, never a quote looked up beside it. */
+export function orderPriceFrom(data: Pick<DashboardData, 'signals' | 'unavailable'>, symbol: string): OrderPriceFrom {
+  const sample = data.signals.some((signal) => signal.symbol === symbol && signal.sample);
+  return { sessions: markSessions(data, [symbol]), ...(sample ? { sample: true as const } : {}) };
+}
+
+/** The line under a practice order. With no day on the price it says so, and never names one. */
+export function orderPriceWords(from: OrderPriceFrom, now?: Date): string {
+  if (from.sample) return 'Price: sample figures';
+  return markSourceWords(from.sessions, now) ?? 'The day of this price was not read';
+}

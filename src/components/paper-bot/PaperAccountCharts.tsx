@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { PieChart, BarChart2, TrendingUp, Globe } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
+import { formatSessionDay } from '@/lib/format';
 import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 
 const SECTOR_MAP: Record<string, string> = {
@@ -70,7 +71,7 @@ const profitOf = (value: number, currency?: string) => {
   return `${value < 0 ? '-' : '+'}${currency === undefined ? `$${size.toFixed(0)}` : wholeMoneyNamed(size, currency)}`;
 };
 
-interface Benchmark { label: string; symbol: string; points: number[]; }
+interface Benchmark { label: string; symbol: string; points: number[]; /** The exchange day of the last point. */ to?: string; }
 
 // ─── SVG helpers ─────────────────────────────────────────────────────────────
 function pathFor(values: number[], w: number, h: number, min: number, max: number, pad = 8) {
@@ -373,10 +374,11 @@ function BenchmarkChart({
       </div>
 
       <p className="mt-2 text-xs text-ink-dim/80">
-        All series indexed to 100 at start. NASDAQ + ASX 200 are the last 30 days of live Yahoo Finance
-        data; Session is your live practice run, which spans a different (usually shorter) window - so the
-        lines share an index, not a calendar. Compare the shapes, not a head-to-head % return.
+        Every line starts at 100. Session is your practice run, which can cover fewer days, so compare the shapes and not the returns.
       </p>
+      {benchmarks.length > 0 && <p data-benchmark-source className="mt-1 text-xs text-ink-dim/80">
+        {`Daily prices over 30 days: Yahoo Finance, ${benchmarks.map(({ label, to }) => `${label} ${to ? `to ${formatSessionDay(to)}` : 'last day not read'}`).join(', ')}`}
+      </p>}
     </div>
   );
 }

@@ -68,13 +68,13 @@ describe('/settings/rules', () => {
   // Ruling, 21 Dec: the row names the bars of the score shown, not of the hourly scan behind the alerts.
   it.each([
     ['every score was worked out on daily bars', ['daily', 'daily', 'daily'], 'TimeframeDaily'],
-    ['one name kept the scan score', ['daily', 'daily', undefined], "TimeframeDaily1 name shows the last scan's score, hourly"],
+    ['one name kept the scan score', ['daily', 'daily', undefined], "TimeframeDaily1 name shows the last scan's score, hourly, 3 June, 6:00 am Sydney time"],
     ['no score was worked out again', [undefined, undefined, undefined], 'TimeframeHourly'],
   ] as const)('names the timeframe of the score shown: %s', async (_, scoredOn, words) => {
     const signals = demoDashboardData.signals.slice(0, 3).map((signal, i) => ({ ...signal, score: 70, sample: false, scoredOn: scoredOn[i] }));
     board.data = { ...demoDashboardData, mode: 'supabase', latestRun: { ...demoDashboardData.latestRun, timeframe: '1h' }, signals };
     const page = await import('@/app/settings/rules/page');
     render(<>{await page.default()}</>);
-    expect(screen.getByText('Timeframe').closest('li')?.textContent).toBe(words);
+    expect(screen.getByText('Timeframe').closest('li')?.textContent?.replace(/\s/g, ' ')).toBe(words);
   });
 });
