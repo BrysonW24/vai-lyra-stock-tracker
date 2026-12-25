@@ -4,11 +4,13 @@
  * one holding. Portfolio adds a fall over a month, with the index beside it. It reports, and never says what to do.
  */
 import type { CalendarDataset } from '@/lib/calendar-live';
+import { formatWholeCurrency } from '@/lib/format';
 import { holdingRows, type NextInput, type NextRow } from '@/lib/next-rows';
 import { dayOfWeekWords, signedPct } from '@/lib/portfolio-first-card';
 import type { IndexSeries } from '@/lib/portfolio-frame';
 import { holdingLines, indexLine, type ClosesBySymbol } from '@/lib/portfolio-lines';
-import { currencyOf, uniqueNames } from '@/lib/portfolio-totals';
+import { currencyOf, onePerName, uniqueNames } from '@/lib/portfolio-totals';
+import { oneNameLimit } from '@/lib/size-limit';
 import { buildNeedsYou } from '@/lib/today';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -28,6 +30,12 @@ function besideWords(currency: string, days: string[], to: string, indices: Reco
   if (!line) return null;
   const pct = signedPct(line.changePct);
   return pct === '0.0%' ? `${INDEX[currency]} did not move` : `${INDEX[currency]} ${pct.startsWith('+') ? 'rose' : 'fell'} ${pct.slice(1)}`;
+}
+
+/** "Your largest holding by A$9,500": over the next largest. */
+function largestWords(first: PortfolioHolding, next: PortfolioHolding): string {
+  const by = Math.round(first.marketValue - next.marketValue);
+  return by > 0 ? `Your largest holding by ${formatWholeCurrency(by, currencyOf(first))}` : `Level with ${next.symbol}, your two largest`;
 }
 
 /** What the card needs of the calendar: the results dates. One other date stands for "it was read" when it has none. */
@@ -61,10 +69,13 @@ export function needsALook({ holdings, closes, indices, calendar, reader, now = 
   if (names.length === 0) return null;
   const calendarRead = calendar !== undefined && calendar.calendarSource === 'live' && !calendar.calendarUnavailable && calendar.events.length > 0;
   const input = { events: [], calendarSource: 'sample' as const, ...calendar, ...reader, holdings, now };
+  // Lyra's own size line is not a limit the reader chose, so it is never shown as one: only the largest holding is named, and by how much.
+  const ownLimit = oneNameLimit(reader.maxPositionPct).own;
+  const largest = onePerName(holdings).sort((a, b) => b.marketValue - a.marketValue);
   const shared = holdingRows(input)
     // One holding is the whole portfolio: its size says nothing.
-    .filter((row) => names.length > 1 || !row.key.startsWith('size:'))
-    .map(({ key, text, detail, date }) => ({ key, text, detail, date, kind: key.startsWith('loss:') ? ('down' as const) : ('look' as const), symbol: key.split(':')[1]! }));
+    .filter((row) => !row.key.startsWith('size:') || (names.length > 1 && (ownLimit || row.key.split(':')[1] === largest[0]!.symbol)))
+    .map(({ key, text, detail, date }) => ({ key, text, detail: key.startsWith('size:') && !ownLimit ? largestWords(largest[0]!, largest[1]!) : detail, date, kind: key.startsWith('loss:') ? ('down' as const) : ('look' as const), symbol: key.split(':')[1]! }));
   const losing = new Set(shared.filter((row) => row.key.startsWith('loss:')).map((row) => row.key.split(':')[1]));
 
   // What the limits left out, in Home's own sentence: a price, a share count or a currency that keeps a holding from

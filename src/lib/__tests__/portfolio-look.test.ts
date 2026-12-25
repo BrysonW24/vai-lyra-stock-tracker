@@ -61,6 +61,19 @@ describe('needs a look', () => {
     expect(home).toEqual(expect.arrayContaining(card.rows.map((row) => row.text)));
   });
 
+  it('says a limit is theirs only when they set it; with none set, the largest holding is named and by how much', () => {
+    const holdings = [held('CBA.AX', 38), held('BHP.AX', 24), held('TLS.AX', 19), held('CSL.AX', 19)];
+    const closes = Object.fromEntries(holdings.map((row) => [row.symbol, flat]));
+    const sized = (maxPositionPct: number | null, rows = holdings) =>
+      look({ holdings: rows, closes, reader: { place: 'account', mode: 'supabase', signals: [], maxPositionPct } }).rows.map((row) => `${row.text} | ${row.detail}`);
+    // 3,800 against 2,400. BHP.AX is over Lyra's own line too, and is not the largest.
+    expect(sized(null)).toEqual(['CBA.AX is 38% of your portfolio | Your largest holding by A$1,400']);
+    expect(sized(null).join()).not.toMatch(/limit|20%/);
+    expect(sized(22)).toEqual([expect.stringMatching(/^CBA\.AX is 38% .*Above your limit of 22% in one name/), expect.stringMatching(/^BHP\.AX is 24% .*Above your limit of 22% in one name/)]);
+    const level = [held('CBA.AX', 38), held('BHP.AX', 38), held('TLS.AX', 12), held('CSL.AX', 12)];
+    expect(sized(null, level)).toEqual(['CBA.AX is 38% of your portfolio | Level with BHP.AX, your two largest']);
+  });
+
   it('names limits it could not read, uses none in their place, and never says all is quiet', () => {
     const reader = { place: 'account' as const, mode: 'supabase' as const, signals: [], limitsUnread: true };
     const holdings = [held('CBA.AX', 38, { unrealisedPnlPercent: -60 }), held('BHP.AX', 22), held('TLS.AX', 20), held('CSL.AX', 20)];

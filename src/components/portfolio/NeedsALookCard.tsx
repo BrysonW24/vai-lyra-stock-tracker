@@ -57,10 +57,10 @@ export function NeedsALookCard({ holdings, calendar, reader, onDevice, hrefOf, o
   const actionFor = (symbol: string) => {
     const holding = holdings.find((row) => row.symbol === symbol)!;
     const href = hrefOf(holding);
-    // Three rows with one word would read as three of the same button, so each names its holding, as Home's do.
-    const label = `Open ${symbol}`;
-    if (onOpen) return { label, onClick: () => onOpen(holding) };
-    return href ? { label, href, prefetch: false } : { label, onClick: onRest };
+    // The button shows "Open", as drawn, and says its holding aloud.
+    const words = { label: 'Open', about: symbol };
+    if (onOpen) return { ...words, onClick: () => onOpen(holding) };
+    return href ? { ...words, href, prefetch: false } : { ...words, onClick: onRest };
   };
   return (
     <ListCard title="Needs a look" foot={look.notes.length ? look.notes : undefined}>

@@ -41,7 +41,10 @@ describe('Needs a look on Portfolio', () => {
     render(<NeedsALookCard {...props()} />);
     expect(await screen.findByText('BHP.AX is down 8.0% over a month')).toBeTruthy();
     expect(screen.getByText('To Wed 23 Dec')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open BHP.AX' }).getAttribute('href')).toBe('/tickers/BHP.AX');
+    // It shows "Open", and says which holding aloud.
+    const open = screen.getByRole('link', { name: 'Open BHP.AX' });
+    expect(open.getAttribute('href')).toBe('/tickers/BHP.AX');
+    expect(open.querySelector('.sr-only')?.textContent).toBe('BHP.AX');
     expect(screen.queryByRole('button', { name: /Not now/ })).toBeNull();
   });
 

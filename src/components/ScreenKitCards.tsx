@@ -593,7 +593,8 @@ export function NextStepRow({
   fact: string;
   /** The date or the detail under it: "Results on Wed 30 Dec · on your watchlist". */
   second: string;
-  action: { label: string } & ({ href: string; prefetch?: boolean; onClick?: never } | { onClick: () => void; href?: never; prefetch?: never });
+  /** `about` is said aloud after the label, for rows that all show one word: "Open", spoken "Open NVDA". */
+  action: { label: string; about?: string } & ({ href: string; prefetch?: boolean; onClick?: never } | { onClick: () => void; href?: never; prefetch?: never });
   /** Left out, the row has no "Not now" and its button sits at the right of the words. */
   onNotNow?: () => void;
 }) {
@@ -604,14 +605,16 @@ export function NextStepRow({
       <span className="mt-[2px] block text-small text-ink-3">{second}</span>
     </span>
   );
+  // The space sits outside the hidden words: one inside them is dropped from the spoken name.
+  const label = action.about ? <span>{action.label} <span className="sr-only">{action.about}</span></span> : action.label;
   const button =
     action.href !== undefined ? (
       <Action quiet href={action.href} prefetch={action.prefetch} className="max-w-full">
-        {action.label}
+        {label}
       </Action>
     ) : (
       <Action quiet onClick={action.onClick} className="max-w-full">
-        {action.label}
+        {label}
       </Action>
     );
   if (!onNotNow) {
