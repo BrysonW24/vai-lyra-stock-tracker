@@ -44,6 +44,7 @@ import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { isTypedPair } from '@/lib/trading/trade-intent';
 import { explicitlyAsked, offerText } from '@/lib/ai/action-offer';
 import { RichText } from '@/components/chat/RichText';
+import { LearnLinks } from '@/components/chat/LearnLinks';
 import { cardChatReader, forgetCardChat, keepCardChat, keptCardChat, sameAsk } from '@/components/chat/card-answers';
 import { starterQuestions } from '@/components/chat/starters';
 import type { CardAsk } from '@/lib/launcher-events';
@@ -1271,6 +1272,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                         </p>
                       )}
                     </AnswerCard>
+                    {!m.feedback && !m.commandGuide && <LearnLinks question={[...shown.slice(0, i)].reverse().find((q) => q.role === 'user')?.content} />}
                     {m.action && m.actionStatus !== 'dismissed' && actionBlock(m, i, m.action)}
                     {m.feedback && (
                       <AskFeedback
