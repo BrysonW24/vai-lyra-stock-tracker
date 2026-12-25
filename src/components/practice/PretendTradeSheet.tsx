@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Action, KeyValueLine, KeyValueRow, ListCard, Notice, ReasonTags, TickerRow } from '@/components/ScreenKit';
 import { DoneLine, Segmented, Sheet, TextField } from '@/components/ScreenKitForms';
+import { levelOf, levelWrong, moreCouldFix, type LevelSide } from '@/components/practice/level';
 import { PinnedFoot } from '@/components/practice/PinnedFoot';
 import type { PlanToTry } from '@/components/practice/TryWithPretendMoney';
 import { dayInWords } from '@/lib/local-day';
@@ -55,30 +56,6 @@ const dayAndMonth = (day: string) => dayInWords(day).replace(/^\S+ /, '');
 
 /** A plan's price as the box shows it: "77.40", or every digit of one under a dollar. */
 const priceText = (price: number | undefined) => (!price ? '' : price >= 1 ? price.toFixed(2) : String(price));
-
-/** A level as typed. Null when the box is empty, NaN when it is not a price. */
-function levelOf(text: string): number | null {
-  const plain = text.replace(/[\s,]/g, '');
-  if (!plain) return null;
-  return /^(\d+\.?\d*|\.\d+)$/.test(plain) && Number(plain) > 0 ? Number(plain) : Number.NaN;
-}
-
-/** What is wrong with a stop or target as typed. It keeps Buy off, whether or not it is on the screen yet. */
-function levelWrong(text: string, price: number, side: 'stop' | 'target'): string | undefined {
-  const at = levelOf(text);
-  if (at === null) return undefined;
-  if (Number.isNaN(at)) return 'Enter a price.';
-  if (side === 'stop') return at >= price ? 'Needs to be below the price.' : undefined;
-  return at <= price ? 'Needs to be above the price.' : undefined;
-}
-
-/** Too soon to call it wrong: "1" may be the start of "100", and "0" of "0.50". Letters never become a price. */
-function halfTyped(text: string, price: number): boolean {
-  const plain = text.replace(/[\s,]/g, '');
-  if (!/^\d*\.?\d*$/.test(plain)) return false;
-  const digits = (amount: number) => String(Math.trunc(amount)).length;
-  return Number.isNaN(levelOf(text)) || digits(Number(plain)) < digits(price);
-}
 
 function countOf(text: string): number | null {
   const plain = text.replace(/[\s,]/g, '');
@@ -398,12 +375,21 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
   );
 }
 
+/** How long without typing counts as finished. */
+const PAUSE_MS = 1000;
+
 /**
- * A stop or target. What is wrong with it waits while the number is half typed, until the person leaves the box or it is
- * as long as the price. Once said, it stays until the number is right. A plan's own number, not typed here, never waits.
+ * A stop or target. What is wrong with it waits while more typing could still make it right, until the person leaves the
+ * box or stops typing. Once said it stays until the number is right, so a screen reader hears it once. A plan's own
+ * number, not typed here, never waits.
  */
-function LevelField({ label, side, typed, onType, price }: { label: string; side: 'stop' | 'target'; typed: string; onType: (text: string) => void; price: number }) {
+function LevelField({ label, side, typed, onType, price }: { label: string; side: LevelSide; typed: string; onType: (text: string) => void; price: number }) {
   const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const paused = setTimeout(() => setWaiting(false), PAUSE_MS);
+    return () => clearTimeout(paused);
+  }, [waiting, typed]);
   const wrong = levelWrong(typed, price, side);
   const said = waiting ? undefined : wrong;
   return (
@@ -414,7 +400,7 @@ function LevelField({ label, side, typed, onType, price }: { label: string; side
         inputMode="decimal"
         value={typed}
         onChange={(text) => {
-          setWaiting(!said && halfTyped(text, price));
+          setWaiting(!said && moreCouldFix(text, price, side));
           onType(text);
         }}
         placeholder="Optional"

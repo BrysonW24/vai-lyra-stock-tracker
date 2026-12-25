@@ -128,12 +128,9 @@ test('a box being typed in, and what is wrong with it, are never behind Buy on a
   // A person types some time after they tap: the sheet has settled round the box before the words under it appear.
   await page.evaluate(() => new Promise((settled) => requestAnimationFrame(() => requestAnimationFrame(settled))));
   const wrong = sheet.getByText('Needs to be above the price.');
-  const buy = sheet.getByRole('button', { name: 'Buy 7 with pretend money' });
-  // One digit may be the start of a longer number, so nothing is said yet, and Buy is off all the same.
   await target.fill('1');
-  await expect(buy).toBeDisabled();
-  await expect(wrong).toHaveCount(0);
-  await target.fill('10');
+  // Said once the person stops typing, which makes the field taller.
+  await expect(wrong).toBeVisible();
   for (const part of [target, wrong]) {
     await expect.poll(() => hidden(part)).toBe(0);
     await expect(part).toBeInViewport({ ratio: 1 });
@@ -145,7 +142,7 @@ test('a box being typed in, and what is wrong with it, are never behind Buy on a
     return panel.getBoundingClientRect().bottom - panel.querySelector('[data-pinned]')!.getBoundingClientRect().bottom;
   });
   expect(gap).toBeLessThanOrEqual(2);
-  await expect(buy).toBeDisabled();
+  await expect(sheet.getByRole('button', { name: 'Buy 7 with pretend money' })).toBeDisabled();
 });
 
 test('pressing Buy while it is off says what is wrong with a half-typed target, clear of Buy', async ({ page }) => {
@@ -163,6 +160,7 @@ test('pressing Buy while it is off says what is wrong with a half-typed target, 
   const at = (await sheet.getByRole('button', { name: 'Buy 7 with pretend money' }).boundingBox())!;
   await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
   const wrong = sheet.getByText('Needs to be above the price.');
+  await expect(wrong).toBeVisible();
   for (const part of [target, wrong]) {
     await expect.poll(() => hidden(part)).toBe(0);
     await expect(part).toBeInViewport({ ratio: 1 });
