@@ -564,8 +564,8 @@ export async function POST(request: NextRequest) {
     }
     // "What did you alert me to?" is only answerable from their own rows.
     const history = authenticated && last?.role === 'user' && asksAboutHistory(last.content) ? await loadReaderHistory() : '';
-    // Signed in: the same card a message is written from. A device-held book is its own authority.
-    const card = authenticated && !soloContext ? await loadReaderCard() : null;
+    // Signed in: the same card a message is written from, at the rate of the total on their pages. A device-held book is its own authority.
+    const card = authenticated && !soloContext ? await loadReaderCard(data.fx) : null;
     const constraintsBlock = constraints ? buildConstraintsBlock(constraints, Boolean(card?.goal)) : '';
     // Solo's Updates lists the strong setups of every listed name at the last close; the chat answers from that list.
     const closeSetups = soloMode ? await soloCloseSetups() : null;
