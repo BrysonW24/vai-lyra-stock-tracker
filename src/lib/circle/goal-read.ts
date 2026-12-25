@@ -13,7 +13,7 @@ import { INSIDER_WINDOW_DAYS } from '@/lib/ingestion/sourced-reasons';
 import { closeOn, exchangeOf, isTradingDayOn, nyParts, tradingDaysBetween } from '@/lib/market-calendar';
 import { SYDNEY } from '@/lib/notifications/briefing-mode';
 import { againstYearEarlier } from '@/lib/sec/quarters';
-import { keptQuarters } from '@/lib/sec/read';
+import { keptQuartersOrThrow } from '@/lib/sec/read';
 import { YARDSTICK_COLUMNS, type ScoreTestRow } from '@/lib/score-test';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import { fetchAllRows, SIGNAL_OUTCOMES_MAX_PAGES } from '@/lib/supabase/paging';
@@ -46,11 +46,12 @@ async function priceSourceOf(client: SupabaseLike): Promise<string | null> {
 
 /**
  * The newest quarter's sales against the year before, as each company filed them with the SEC and as Lyra already keeps
- * them: SEC is never asked here. A company with none kept has no line. Nor has one whose figures were restated since,
- * because the first two may no longer compare.
+ * them: SEC is never asked here. Left out when none are kept, or when either figure was restated since, because the
+ * first two may no longer compare: the message then says that its sales could not be checked. A read that fails is a
+ * throw, so no company is chosen.
  */
 async function salesOf(symbols: string[]): Promise<QuarterSales[]> {
-  const kept = await Promise.all(symbols.map(async (symbol) => ({ symbol, read: await keptQuarters(symbol) })));
+  const kept = await Promise.all(symbols.map(async (symbol) => ({ symbol, read: await keptQuartersOrThrow(symbol) })));
   return kept.flatMap(({ symbol, read }) => {
     const pair = read && againstYearEarlier(read.quarters, read.newestEnd);
     const [now, before] = [pair?.latest.sales, pair?.yearEarlier.sales];

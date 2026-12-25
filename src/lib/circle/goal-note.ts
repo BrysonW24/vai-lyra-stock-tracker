@@ -95,6 +95,8 @@ export interface Idea {
   price: (Dated & { value: number; change: number | null }) | null;
   reasons: Reason[];
   risks: Risk[];
+  /** How its sales are going could not be told, so the message says that. */
+  salesUnknown?: true;
 }
 
 export interface OwnName {
@@ -272,6 +274,8 @@ interface Pick {
   peer: OwnName | undefined;
   why: Line[];
   wrong: Line[];
+  /** A fall in sales is never left unsaid: when they cannot be told, that is said. */
+  salesUnknown: boolean;
 }
 
 /** The strongest first: what a company or its insiders did, before what its price did. The newer of two alike. */
@@ -308,8 +312,11 @@ function pickIdea(date: string, { own, ideas, past, shown }: Known, practice: Pr
     // What is new about it: its insiders bought, or a setup whose market test has not failed. Growing revenue only
     // adds to one of those, since it is true of most companies on any day.
     let fresh = false;
+    let salesUnknown = idea.salesUnknown === true;
     for (const r of idea.reasons) {
       const text = dated(r, date, FACT_DAYS) && !(r.key && told.has(r.key)) ? reasonText(r, date) : null;
+      // Sales too old to tell may have fallen since.
+      if (r.kind === 'revenue' && !text && !(r.key && told.has(r.key))) salesUnknown = true;
       // A test that cannot be told may have failed, so its setup is not told either.
       if (!text || (r.kind === 'setup' && r.record && !goodRecord(r.record, date))) continue;
       if (r.kind === 'insiders' || (r.kind === 'setup' && r.record?.mark !== 'not_passed')) fresh = true;
@@ -324,10 +331,12 @@ function pickIdea(date: string, { own, ideas, past, shown }: Known, practice: Pr
     for (const r of idea.risks) {
       const text = dated(r, date, FACT_DAYS) ? riskText(r, date) : null;
       if (text) wrong.push({ text, from: r, close: r.kind === 'run', rank: RISK_RANK[r.kind] });
+      // A fall that is too old to tell, or makes no sense, is still not nothing.
+      else if (r.kind === 'revenue') salesUnknown = true;
     }
     if (!fresh || !wrong.length) return [];
     const peer = own.find((n) => plain(n.industry) && plain(n.industry) === plain(idea.industry));
-    return [{ symbol, practice: link, idea, peer, why: [...strongest(why, test ? REASONS - 1 : REASONS), ...(test ? [test] : [])], wrong: strongest(wrong, RISKS) }];
+    return [{ symbol, practice: link, idea, peer, why: [...strongest(why, test ? REASONS - 1 : REASONS), ...(test ? [test] : [])], wrong: strongest(wrong, RISKS), salesUnknown }];
   });
   return ready.find((p) => p.peer) ?? ready[0] ?? null;
 }
@@ -401,12 +410,12 @@ export function composeGoalNote(input: GoalNoteInput, app: string, practice: Pra
     return { kind: known || shut ? 'quiet' : 'unread', text: said([top, ...owed, [why], end]), button: null, idea: null, keys: [] };
   }
 
-  const { peer, why, wrong } = pick;
+  const { peer, why, wrong, salesUnknown } = pick;
   const line = (l: Line) => `• ${l.text}${l.close ? closeOf(l.from) : from(l.from)}`;
   const tie = peer ? [`Same industry as ${esc(peer.company?.trim() || peer.symbol)}, which you ${peer.held ? 'hold' : 'watch'}`] : [];
   return {
     kind: 'idea',
-    text: said([top, ...owed, [`💡 ${bold('Worth a look')}`, `${nameLine(pick, date)}${closeOf(price)}`, ...tie, ...why.map(line)], [`⚖️ ${bold('What could go wrong')}`, ...wrong.map(line)], end]),
+    text: said([top, ...owed, [`💡 ${bold('Worth a look')}`, `${nameLine(pick, date)}${closeOf(price)}`, ...tie, ...why.map(line)], [`⚖️ ${bold('What could go wrong')}`, ...wrong.map(line), ...(salesUnknown ? ['• Lyra could not check its latest sales'] : [])], end]),
     button: { text: 'Try it with pretend money', url: to(pick.practice) },
     idea: pick.symbol,
     keys: [ideaKey(pick.idea.company), ...why.flatMap((l) => l.key ?? [])],
