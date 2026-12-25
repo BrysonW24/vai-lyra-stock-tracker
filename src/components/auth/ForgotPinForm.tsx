@@ -8,7 +8,7 @@ import { emailProblem } from '@/components/forms/checks';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, EmptyState, ICON, Notice } from '@/components/ScreenKit';
 import { PageHeader, StepHeader, TextField } from '@/components/ScreenKitForms';
-import { noteLinkAsked, notePinLinkAsked, plainPinError, sendWaitMs, takeForgotEmail } from '@/lib/auth/pin-link';
+import { askedAgainTooSoon, noteLinkAsked, notePinLinkAsked, plainPinError, sendWaitMs, takeForgotEmail } from '@/lib/auth/pin-link';
 
 /** Not in the drawing: the words for asking again too soon. */
 const WAIT = 'Wait a minute, then send it again.';
@@ -50,7 +50,8 @@ export function ForgotPinForm() {
     noteLinkAsked(Date.now());
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(to, { redirectTo: `${window.location.origin}/auth/callback` });
-      if (error) setFailed(plainPinError(error.message, 'send'));
+      // The service's own short wait is answered as the first ask was, so the page reads the same every time.
+      if (error && !askedAgainTooSoon(error.message)) setFailed(plainPinError(error.message, 'send'));
       else setSentTo(to);
     } catch {
       setFailed(plainPinError('', 'send'));

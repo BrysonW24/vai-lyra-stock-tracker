@@ -83,6 +83,14 @@ export function sendWaitMs(now: number): number {
   }
 }
 
+/**
+ * The account service's own short wait between two asks for one email. The page answers such an ask as it answered
+ * the first, with "Check your email", so Forgot your PIN reads the same every time.
+ */
+export function askedAgainTooSoon(message: string): boolean {
+  return message.toLowerCase().includes('security purposes');
+}
+
 /** What the account service said when a link could not be sent or a PIN could not be saved, in Lyra's words. */
 export function plainPinError(message: string, doing: 'send' | 'save'): string {
   const text = message.toLowerCase();
