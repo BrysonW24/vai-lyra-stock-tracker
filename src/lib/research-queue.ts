@@ -14,6 +14,11 @@ export interface SavedItem {
   /** Snapshot at save time, for the "what changed since" diff. */
   savedScore?: number;
   savedPrice?: number;
+  /** The exchange day (YYYY-MM-DD) that price is from, and whether its session had finished. Absent on a save from before they were kept. */
+  savedPriceDay?: string;
+  savedPriceFinal?: boolean;
+  /** The close the score counted to. */
+  savedScoreDay?: string;
   savedAt: string;
 }
 
