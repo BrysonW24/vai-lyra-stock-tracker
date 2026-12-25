@@ -7,11 +7,11 @@
 ## Start with a phone
 
 <p align="center">
-  <a href="screens/solo-radar.png"><img src="screens/solo-radar.png" width="318" alt="Today’s scan in Solo with Microsoft at 95 and Adobe at 85, plus filters for strong and forming setups"></a>
-  <a href="screens/lyra-msft.png"><img src="screens/lyra-msft.png" width="318" alt="Microsoft in the Lyra demo with a one-month price chart, a daily gain of 2.9% and a recovery score of 95"></a>
+  <a href="screens/solo-radar.png"><img src="screens/solo-radar.png" width="318" alt="Today’s scan in Solo: nine stocks, none strong or forming, each row with its price and day’s move"></a>
+  <a href="screens/lyra-ctsh.png"><img src="screens/lyra-ctsh.png" width="318" alt="Cognizant in the Lyra sample: price $60.64, up 1.5% on Thursday, a one-month line, and a score of 75 on a row that opens"></a>
 </p>
 
-Solo’s ranked scan and Microsoft’s chart in the Lyra demo, captured on 21 December 2026. [Follow the first scan](walkthroughs/README.md#find-the-reason-for-a-score), [browse the running apps](screens/README.md#running-apps) or [start a local copy](walkthroughs/02-run-it-yourself.md).
+Solo’s ranked scan and Cognizant’s page in the Lyra sample, captured on 25 December 2026. [Follow the first scan](walkthroughs/README.md#find-the-reason-for-a-score), [browse the running apps](screens/README.md#running-apps) or [start a local copy](walkthroughs/02-run-it-yourself.md).
 
 ## Choose a technical guide
 

@@ -61,11 +61,11 @@ Lyra is in beta. Ask for a feature, ask for a change or report a bug from inside
 
 [Open the slide (PDF)](docs/screens/lyra-capabilities.pdf) · [Phone version](docs/screens/capabilities-mobile.png) · [Browse the slide’s 48 in text](docs/screens/README.md#tools-and-views)
 
-The slide was drawn before the menu was regrouped. Today Lyra has 42 pages in five groups. **Explore** in the bottom bar lists most of them, and the rest open from Settings, from the foot of the menu or by their own address:
+The slide was drawn before the menu was regrouped. Today Lyra has 43 pages in five groups. **Explore** in the bottom bar lists most of them, and the rest open from Settings, from the foot of the menu or by their own address:
 
 - **Your desk** · what you own and act on. Home, Portfolio, Watchlist, Plan a trade, Your trades and How you trade.
 - **Discover** · find the next opportunity. Today’s scan, Themes, Rising names, Small companies, New listings, Calendar, Latest news, What Lyra found, Well-known investors and Smart Money.
-- **Research** · dig into the evidence. Updates, News that matters, Charts, Compare names, Company figures, Company filings, Insiders and expansion, Government contracts, Who supplies whom, Connections map, Commodities, Australian Economy and Stored data, plus the Evening Brief when it is switched on.
+- **Research** · dig into the evidence. Updates, News that matters, Charts, Compare names, Company figures, Company filings, Insiders and expansion, Government contracts, Who supplies whom, Connections map, The world today, Commodities, Australian Economy and Stored data, plus the Evening Brief when it is switched on.
 - **Practice** · test ideas with no real money. How past signals did, Test a rule, What-if tests, Practice account and Calculators.
 - **Learn** · get better, tune the rules. Guides, AI models, Saved, Scan list, Appearance and What’s New. Live trading is listed as switched off.
 
@@ -73,18 +73,25 @@ Themes follows eleven themes, Cybersecurity among them. **Ask** in the bottom ba
 
 ## Inside the running apps
 
-**Why did Microsoft score 95?** In this scan, MSFT earned full points on four of five measures. Its long-term trend earned 10 out of 15.
+**Why is Cognizant at the top of today’s scan?** Each row leads with the price and the day’s move. Open the stock, then open **Lyra’s score** to see what moved it: here 75, with momentum improving but not yet confirmed.
 
 <p align="center">
-  <a href="docs/screens/solo-radar.png"><img src="docs/screens/solo-radar.png" width="318" alt="Today’s scan in Solo with Microsoft at 95 and Adobe at 85, plus filters for strong and forming setups"></a>
-  <a href="docs/screens/lyra-msft.png"><img src="docs/screens/lyra-msft.png" width="318" alt="Microsoft in the Lyra demo with a one-month price chart, a daily gain of 2.9% and a recovery score of 95"></a>
+  <a href="docs/screens/lyra-radar.png"><img src="docs/screens/lyra-radar.png" width="318" alt="Today’s scan in the Lyra sample: 99 stocks scored at the 24 December close, 4 strong and 13 forming. Each row shows the logo, price and day’s move"></a>
+  <a href="docs/screens/lyra-score.png"><img src="docs/screens/lyra-score.png" width="318" alt="Cognizant’s score opened: 75, strong, beaten down and turning up, with RSI 47, MACD improving, 10.9% above its 60-day low and a strong trend"></a>
 </p>
 
-*Solo and Lyra on 21 December 2026 · v0.635.0 · 390 × 844. Prices and scores are snapshots.*
+**Would acting on the score have worked?** Lyra shows its own record, and today that answer is too early to say. Themes groups companies by what they work on, Cybersecurity among them.
 
-Choose **Look around first** on either site. Finish or skip the quick tour, then open **Explore → Discover → Today’s scan**. Tap a **score** to see how the points add up, or tap a **ticker** to open its chart.
+<p align="center">
+  <a href="docs/screens/lyra-track-record.png"><img src="docs/screens/lyra-track-record.png" width="318" alt="How past signals did. Does the score beat simply holding? Too early to say, with four-week bars against the average scanned stock"></a>
+  <a href="docs/screens/lyra-themes.png"><img src="docs/screens/lyra-themes.png" width="318" alt="Themes: eleven themes and the companies in them, with Power Grid, Semiconductors and Cybersecurity at the top"></a>
+</p>
 
-[See how Microsoft scored 95](docs/screens/README.md#where-the-points-came-from) · [Walk through both apps](docs/screens/README.md#running-apps)
+*Lyra on 25 December 2026 · v0.980.3 · 390 × 844, signed out. Prices and scores are snapshots, not advice.*
+
+Choose **Look around** on the welcome screen. Finish or skip the quick tour, then open **Explore → Discover → Today’s scan** and tap a stock.
+
+[See what is behind the score](docs/screens/README.md#where-the-points-came-from) · [Walk through both apps](docs/screens/README.md#running-apps)
 
 ## Telegram updates
 
@@ -205,7 +212,7 @@ npm ci
 npm run dev -- -p 3042
 ```
 
-1. Wait for **Ready**. Open [localhost:3042](http://localhost:3042) and choose **Look around first**.
+1. Wait for **Ready**. Open [localhost:3042](http://localhost:3042) and choose **Look around**.
 2. Open [Today’s scan](http://localhost:3042/radar). Tap a ticker and look for a score out of 100.
 3. Open [the health check](http://localhost:3042/api/health). In a fresh checkout you should see `"ok":true` and `"mode":"demo"`. Run `npm run doctor` in a second terminal if the mode differs.
 

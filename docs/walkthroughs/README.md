@@ -6,11 +6,11 @@
 
 ## Start on your phone
 
-Open [Solo](https://solo.lyra.vivacityai.com.au) or [Lyra](https://lyra.vivacityai.com.au) and tap **Look around first**. Neither requires an account to explore.
+Open [Solo](https://solo.lyra.vivacityai.com.au) or [Lyra](https://lyra.vivacityai.com.au) and tap **Look around**. Neither requires an account to explore.
 
 <p align="center">
-  <a href="../screens/solo-welcome.png"><img src="../screens/solo-welcome.png" width="318" alt="Solo welcome screen with Set up Lyra and Look around first"></a>
-  <a href="../screens/lyra-welcome.png"><img src="../screens/lyra-welcome.png" width="318" alt="Lyra welcome screen with Create account, Look around first and Sign in"></a>
+  <a href="../screens/solo-welcome.png"><img src="../screens/solo-welcome.png" width="318" alt="Solo welcome screen with Set up Lyra and Look around"></a>
+  <a href="../screens/lyra-welcome.png"><img src="../screens/lyra-welcome.png" width="318" alt="Lyra welcome screen with Create account, Look around and Sign in"></a>
 </p>
 
 - **Solo** saves your watchlist in this browser.
@@ -21,15 +21,15 @@ Open [Solo](https://solo.lyra.vivacityai.com.au) or [Lyra](https://lyra.vivacity
 ## Find the reason for a score
 
 1. Finish the quick tour or tap **Skip**. On Home, tap **Explore** in the bottom bar.
-2. Expand **Discover** and choose **Today’s scan**. Tap a score to see which factors earned points.
-3. Tap a ticker to open the company page. Compare the daily change with the recovery score and check the date under the price.
+2. Choose **Today’s scan** under **Discover**. Each row leads with the price and the day’s move.
+3. Tap a stock to open its page, then open **Lyra’s score** to see what moved it. Check the date under the price.
 
 <p align="center">
-  <a href="../screens/lyra-radar.png"><img src="../screens/lyra-radar.png" width="318" alt="Today’s scan in the Lyra demo with 99 stocks, 17 strong setups and 39 forming"></a>
-  <a href="../screens/lyra-ticker.png"><img src="../screens/lyra-ticker.png" width="318" alt="Nvidia in the Lyra demo with a daily gain of 2.5% and a score of 57, below the strong setup threshold of 75"></a>
+  <a href="../screens/lyra-radar.png"><img src="../screens/lyra-radar.png" width="318" alt="Today’s scan in the Lyra sample: 99 stocks scored at the 24 December close, 4 strong and 13 forming. Each row shows the logo, price and day’s move"></a>
+  <a href="../screens/lyra-ticker.png"><img src="../screens/lyra-ticker.png" width="318" alt="Nvidia in the Lyra sample: price $141.83, up 0.7% on Thursday, with a score of 47"></a>
 </p>
 
-In the demo, Nvidia gained **2.5%** at the 18 December close. Its score of **57** was still below the strong setup threshold of **75**. [See how the score works](05-understand-the-score.md).
+In this snapshot, Nvidia gained **0.7%** at the 24 December close. Its score of **47** was below the strong setup threshold of **75**. [See how the score works](05-understand-the-score.md).
 
 ## Run the demo on your computer
 
@@ -42,7 +42,7 @@ npm ci
 npm run dev -- -p 3042
 ```
 
-Wait for **Ready**, then open [localhost:3042](http://localhost:3042). Choose **Look around first**. In a second terminal, from the same folder, check the installation.
+Wait for **Ready**, then open [localhost:3042](http://localhost:3042). Choose **Look around**. In a second terminal, from the same folder, check the installation.
 
 ```sh
 npm run doctor
