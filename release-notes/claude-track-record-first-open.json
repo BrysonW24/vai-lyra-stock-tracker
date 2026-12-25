@@ -1,0 +1,8 @@
+{
+  "title": "Track Record opens without the long wait",
+  "highlights": [
+    "Track Record keeps a copy of its last measured results, so the page no longer works out every past signal again each time it is opened.",
+    "The page still says when the results were measured. No figure is worked out differently."
+  ],
+  "bump": "patch"
+}
