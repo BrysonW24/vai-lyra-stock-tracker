@@ -1,0 +1,36 @@
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
+
+/** The parts of an answer in Ask that can say a score or name a strong setup. */
+interface Answer {
+  content: string;
+  rows?: { score: number }[];
+  chart?: { scores: number[] };
+  facts?: { pulse: string };
+  action?: { score?: number | null };
+  actionStatus?: string;
+}
+
+/**
+ * "score 81", "its score has climbed to 72", "scans as strong at 91", "72/100", "3 strong setups". A number that is a
+ * price move or a count of something ("no score yet, +1.2%", "scores 100 names") is not a score.
+ */
+const SAYS_ONE = new RegExp(
+  [
+    String.raw`\bscor(?:e|es|ed|ing)\b(?!\s+yet)[^\d\n.;+$%-]{0,40}(?:100|\d{1,2})(?![\d%]|[.,]\d|\s?(?:%|percent|per cent|names?|stocks?|companies|setups?|days?|weeks?|months?|points?|things?)\b)`,
+    String.raw`\b\d{1,3}\s?(?:\/|out of)\s?100\b`,
+    String.raw`\bstrong set-?ups?\b`,
+    String.raw`\bscans? as (?:a )?strong at \d`,
+  ].join('|'),
+  'i',
+);
+
+export function saysScore({ content, rows, chart, facts, action, actionStatus }: Answer): boolean {
+  if (rows?.length || chart || facts) return true;
+  if (typeof action?.score === 'number' && actionStatus !== 'dismissed') return true;
+  return SAYS_ONE.test(content);
+}
+
+/** The one line on what the score is worth, once under an answer that says a score, whoever wrote it. */
+export function AnswerScoreLabel({ answer }: { answer: Answer }) {
+  return saysScore(answer) ? <ScoreLabel /> : null;
+}

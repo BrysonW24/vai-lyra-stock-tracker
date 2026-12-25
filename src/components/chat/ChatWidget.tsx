@@ -44,6 +44,7 @@ import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { isTypedPair } from '@/lib/trading/trade-intent';
 import { explicitlyAsked, offerText } from '@/lib/ai/action-offer';
 import { RichText } from '@/components/chat/RichText';
+import { AnswerScoreLabel } from '@/components/chat/AnswerScoreLabel';
 import { cardChatReader, forgetCardChat, keepCardChat, keptCardChat, sameAsk } from '@/components/chat/card-answers';
 import { starterQuestions } from '@/components/chat/starters';
 import { ASK_WAIT_MS, STATUS_WAIT_MS, askBody, failureLines, lostReason, refusedReason, type AskFailure } from '@/components/chat/ask-request';
@@ -1348,6 +1349,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                         </div>
                       )}
                     </AnswerCard>
+                    <AnswerScoreLabel answer={m} />
                     {m.action && m.actionStatus !== 'dismissed' && actionBlock(m, i, m.action)}
                     {/* Under the confirm card, never above it: the links load a moment after the answer, and Confirm must not move. */}
                     {!m.feedback && !m.commandGuide && (
