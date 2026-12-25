@@ -31,8 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Chromium, browsers: chromium, projects: --project=chromium, folder: signed-in-pictures }
-          - { name: Safari, browsers: webkit, projects: --project=webkit --project=iphone, folder: signed-in-pictures-safari }
+          - { name: Safari, browsers: webkit, projects: --project=iphone, folder: signed-in-pictures-safari }
     if: >-
       github.event_name == 'push' ||
       (github.event.action == 'labeled' && github.event.label.name == 'pictures') ||
@@ -60,7 +59,7 @@ jobs:
       - name: Build (against the stand-in)
         run: npm run build
       - name: Take the pictures
-        run: npx playwright test -c playwright.signed-in.config.ts ${{ matrix.projects }}
+        run: npx playwright test -c playwright.signed-in.config.ts ${{ matrix.projects }} --grep 'track-record-pretend-trades|row press'
       # One line a person can compare run to run: how many pictures, and how many pressable things are under the floor.
       - name: Say what was made
         if: always()

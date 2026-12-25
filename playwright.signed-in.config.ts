@@ -16,10 +16,13 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   fullyParallel: true,
   workers: 2,
-  retries: process.env.CI ? 1 : 0,
+  retries: 0,
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
+  outputDir: 'signed-in-pictures/press',
   use: {
+    trace: 'retain-on-failure',
+    actionTimeout: 20_000,
     ...devices['Desktop Chrome'],
     baseURL: `http://localhost:${PORT}`,
     timezoneId: 'Australia/Sydney',
@@ -30,7 +33,7 @@ export default defineConfig({
     // What two people on one browser see is checked in WebKit, Safari's engine, as well.
     { name: 'webkit', testMatch: '**/two-accounts.shots.ts', use: { ...devices['Desktop Safari'] } },
     // The same pictures on an iPhone, at the phone widths. One pixel per pixel, so they sit beside Chromium's.
-    { name: 'iphone', testMatch: '**/pictures.shots.ts', grepInvert: / at 1280 /, use: { ...devices['iPhone 15'], deviceScaleFactor: 1 } },
+    { name: 'iphone', testMatch: ['**/pictures.shots.ts', '**/row-press.shots.ts'], grepInvert: / at 1280 /, use: { ...devices['iPhone 15'], deviceScaleFactor: 1 } },
   ],
   webServer: [
     {
