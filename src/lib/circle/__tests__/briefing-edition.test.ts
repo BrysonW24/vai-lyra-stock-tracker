@@ -289,8 +289,9 @@ describe('private delivery', () => {
   it('shows a tagged story with the company it names, once', async () => {
     const { tables, io } = setup();
     const story = { headline: 'Brightwater Cloud wins a government contract', source: 'Wire', url: 'https://example.test/bwcl', published_at: new Date(morning - 3600_000).toISOString() };
-    tables.news_tag_snapshot = [{ articles: [{ ...story, tickers: ['BWCL'] }] }];
+    tables.news_tag_snapshot = [{ articles: [{ ...story, tickers: ['BWCL', 'NVDA'] }] }];
     tables.news_items = [{ title: story.headline, source: story.source, url: story.url, published_at: story.published_at, created_at: story.published_at }];
+    tables.ticker_news_map = [{ ticker: 'NVDA', headline: story.headline, source: story.source, published_at: story.published_at }];
     io.now = () => morning;
     expect(await sendEdition(io)).toBe('sent');
     expect(everyWord(io).match(/example\.test\/bwcl/g)).toHaveLength(1);

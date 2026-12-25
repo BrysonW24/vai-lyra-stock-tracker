@@ -159,12 +159,12 @@ const MONITORED = [
   { table: 'notification_engagements', ageColumn: 'engaged_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', feeds: 'personalization - which alerts actually get acted on' },
   // Audited: no code reader today (worker computes hype from fresh provider fetches). Budget
   // guard only; ~25 tiny rows/night once migration 049 is applied.
-  { table: 'news_items', ageColumn: 'published_at', horizonDays: 10, budgetMb: 20, prunedBy: 'nightly prune-old-rows.sql (under PRUNE_OLD_ROWS, on since 10 Dec 2026)', feeds: 'the Sydney briefings (30 hours) + market story (since the last US close) + newest 120 headlines - 10 days stays past the 7-day fetch' },
+  { table: 'news_items', ageColumn: 'published_at', horizonDays: 10, budgetMb: 20, prunedBy: 'nightly prune-old-rows.sql (under PRUNE_OLD_ROWS, on since 10 Dec 2026)', feeds: 'the Sydney briefings (30 hours) + market story (since the last US close) + newest 240 headlines + the own stories of a stock page - 10 days stays past the 7-day fetch' },
   // Audited 18 Dec 2026 (DATA-ECONOMICS.md section 12): readers look back at most a calendar month plus 7
   // days (the AI budget ledgers) or a fixed count of runs (the briefing page's newest 21). Proposed, not
   // written: 62 days keeping each job's newest 30 runs - a flat 62 days would delete every paid briefing.
   { table: 'stock_scanner_runs', ageColumn: 'started_at', horizonDays: null, budgetMb: 20, prunedBy: 'none (rule proposed, not written)', feeds: 'monthly AI budget ledgers + latest run + briefing pages (newest 21) + schedule watch (7d) + morning guide (8d)' },
-  { table: 'ticker_news_map', ageColumn: 'published_at', horizonDays: 10, budgetMb: 25, prunedBy: 'nightly prune-old-rows.sql (under PRUNE_SCORES_NEWS, on since 18 Dec 2026)', feeds: 'ticker tags for the newest 120 headlines (intelligence-live.ts) - 10 days stays past the 7-day news fetch, so a deleted link cannot come straight back' },
+  { table: 'ticker_news_map', ageColumn: 'published_at', horizonDays: 10, budgetMb: 25, prunedBy: 'nightly prune-old-rows.sql (under PRUNE_SCORES_NEWS, on since 18 Dec 2026)', feeds: 'ticker tags for the newest 240 headlines (intelligence-live.ts), the own stories of a stock page (company-news.ts) and which stories the messages may choose (message-news.ts) - 10 days stays past the 7-day news fetch, so a deleted link cannot come straight back' },
   // Capped by migration 112's trigger. The newest 8 are kept whatever their age (a returning user must
   // not be a cold start), so no age horizon is counted here. Gap-miner needs only 30d.
   { table: 'chat_turns', ageColumn: 'created_at', horizonDays: null, budgetMb: 10, prunedBy: 'trigger (migration 112)', feeds: 'copilot cross-session memory + gap-miner 30d; 200 turns and 90 days per reader, newest 8 kept (consent-gated)' },

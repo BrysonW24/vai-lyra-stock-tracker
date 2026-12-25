@@ -8,7 +8,10 @@ Scores based on symbol/company-name match, category weight, and recency.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from datetime import datetime, timezone
+
+from workers.intelligence_worker.company_names import MESSAGE_NAMES, SAME_COMPANY, Names, how_named, prepared
 
 
 def map_news_to_tickers(
@@ -17,6 +20,7 @@ def map_news_to_tickers(
     source_domain: str,
     published_at: datetime,
     universe: dict[str, dict] | None = None,
+    companies: Mapping[str, Names] | None = None,
 ) -> list[tuple[str, str, int]]:
     """
     Map a news item to relevant ticker symbols.
@@ -24,6 +28,9 @@ def map_news_to_tickers(
     Returns: list of (ticker, relevance_level, relevance_score)
     where relevance_level is 'high' | 'medium' | 'low'
     and relevance_score is 0-100.
+
+    `companies` are the other scanned companies (company_names.companies_from), looked for by the stricter rule
+    there. `universe` keeps its own rule, so what the Telegram reads take their stories from does not move.
     """
     if universe is None:
         universe = _default_universe()
@@ -48,13 +55,27 @@ def map_news_to_tickers(
         )
 
         if score > 0:
-            relevance_level = "high" if score >= 75 else ("medium" if score >= 50 else "low")
-            matched.append((symbol, relevance_level, score))
+            matched.append((symbol, _level(score), score))
+
+    if companies:
+        strict = prepared(headline, summary)
+        matched += [(share, *found) for share, main in SAME_COMPANY.items() if share in companies for symbol, *found in matched if symbol == main]
+        for symbol, company in companies.items():
+            if symbol in SAME_COMPANY:
+                continue
+            by_ticker, by_name = how_named(strict, company)
+            if by_ticker or by_name:
+                score = _score(by_ticker, by_name, _infer_category(headline), published_at)
+                matched.append((symbol, _level(score), score))
 
     # Sort by score descending
     matched.sort(key=lambda x: x[2], reverse=True)
 
     return matched
+
+
+def _level(score: int) -> str:
+    return "high" if score >= 75 else ("medium" if score >= 50 else "low")
 
 
 # Everyday phrases that use a company name as a word. Capitalised at the start of a sentence they
@@ -101,15 +122,12 @@ def _compute_relevance_score(
     - Category weight: +15-25
     - Recency: +0-5 (more recent = higher)
     """
-    score = 0
+    return _score(symbol in text, bool(company_name) and company_name.upper() in text, category, published_at)
 
-    # Symbol match (highest confidence)
-    if symbol in text:
-        score += 50
 
-    # Company name match
-    if company_name and company_name.upper() in text:
-        score += 30
+def _score(by_ticker: bool, by_name: bool, category: str, published_at: datetime) -> int:
+    # A ticker is the surest sign.
+    score = (50 if by_ticker else 0) + (30 if by_name else 0)
 
     # Category weight
     category_weights = {
@@ -169,21 +187,5 @@ def _infer_category(headline: str) -> str:
 
 
 def _default_universe() -> dict[str, dict]:
-    """Default ticker universe for scoring."""
-    return {
-        "NVDA": {"company_name": "NVIDIA"},
-        "AMD": {"company_name": "AMD"},
-        "MSFT": {"company_name": "MICROSOFT"},
-        "GOOGL": {"company_name": "GOOGLE"},
-        "SNOW": {"company_name": "SNOWFLAKE"},
-        "CRWD": {"company_name": "CROWDSTRIKE"},
-        "PANW": {"company_name": "PALO ALTO"},
-        "AVGO": {"company_name": "BROADCOM"},
-        "CRM": {"company_name": "SALESFORCE"},
-        "NOW": {"company_name": "SERVICENOW"},
-        "DDOG": {"company_name": "DATADOG"},
-        "ADBE": {"company_name": "ADOBE"},
-        "AAPL": {"company_name": "APPLE"},
-        "AMZN": {"company_name": "AMAZON"},
-        "META": {"company_name": "META"},
-    }
+    """The companies the Telegram reads take stored news about, by the word each is looked for by."""
+    return {symbol: {"company_name": name} for symbol, name in MESSAGE_NAMES.items()}
