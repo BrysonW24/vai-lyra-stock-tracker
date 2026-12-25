@@ -64,6 +64,19 @@ describe('Home on a laptop', () => {
     expect(off.pairs[0]).toEqual(['book', 'needs-you']);
   });
 
+  it('a reader who saved the order of before 25 Dec keeps it: Ones to watch counts as theirs to place, so the columns give way to their own order', () => {
+    // What this reader gets today, written down so a change to it is seen. Their first row and tapes are as before. Ones to
+    // watch sits where they left it, which is no longer Lyra's place for it, so from that card on Home is in their order,
+    // and the two cards above it share a row in place of the two columns.
+    const ORDER = ['book', 'needs-you', 'setups', 'markets-tape', 'market-map', 'watching', 'telegram', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
+    const SAVED = ['book', 'needs-you', 'markets-tape', 'market-map', 'watching', 'telegram', 'setups', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
+    expect(stacksThenRest(SAVED, ORDER)).toEqual({
+      stacks: { lead: ['book', 'needs-you'], top: ['markets-tape', 'market-map'], left: [], right: [], bottom: [] },
+      pairs: [['watching', 'telegram']],
+      rest: ['setups', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'],
+    });
+  });
+
   it('sends a widget with no side of its own to the shorter stack, and a wide one after the stacks to the foot', () => {
     expect(homeStacks(['news-tape', 'book', 'market-story', 'economy', 'daily-brief', 'unknown-board'])).toEqual({
       lead: [],

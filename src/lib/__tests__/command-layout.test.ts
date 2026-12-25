@@ -149,10 +149,17 @@ describe('Home on a laptop, with the reader\'s own money first (24 Dec)', () => 
     expect(stacks.bottom).toEqual(['news-tape']);
   });
 
-  it('leads with nothing when a tape is first, or when more than two cards come before the first tape', () => {
+  it('leads with nothing when a tape is first, or when more than three cards come before the first tape', () => {
     expect(homeStacks(['markets-tape', 'book', 'needs-you']).lead).toEqual([]);
-    expect(homeStacks(['book', 'needs-you', 'watching', 'markets-tape']).lead).toEqual([]);
-    expect(homeStacks(['book', 'needs-you', 'watching', 'markets-tape']).bottom).toEqual(['markets-tape']);
+    // Four cards ahead of the first tape: no first row, and the tape follows the stacks to the foot.
+    expect(homeStacks(['book', 'needs-you', 'watching', 'telegram', 'markets-tape']).lead).toEqual([]);
+    expect(homeStacks(['book', 'needs-you', 'watching', 'telegram', 'markets-tape']).bottom).toEqual(['markets-tape']);
     expect(homeStacks(['book', 'needs-you']).lead).toEqual([]);
+  });
+
+  it('with three cards before the first tape, leads with the first two, runs the tape across and starts the stacks with the third (25 Dec)', () => {
+    // Until 25 Dec this order led with nothing and sent the tape to the foot. Ones to watch is third now, so the rule changed.
+    const stacks = homeStacks(['book', 'needs-you', 'watching', 'markets-tape']);
+    expect(stacks).toEqual({ lead: ['book', 'needs-you'], top: ['markets-tape'], left: [], right: ['watching'], bottom: [] });
   });
 });
