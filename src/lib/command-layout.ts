@@ -46,6 +46,7 @@ export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   watching: { label: 'Names you watch', group: 'money', on: true, side: 'right' },
   telegram: { label: 'Lyra on Telegram', group: 'money', on: true, side: 'right' },
   setups: { label: 'Ones to watch', group: 'setups', on: true, side: 'left' },
+  world: { label: 'Markets', hint: 'By region', group: 'markets', on: true },
   movers: { label: 'Biggest moves', group: 'markets', on: true, side: 'right' },
   'themes-week': { label: 'Themes this week', group: 'markets', on: true, wide: true },
   'news-tape': { label: 'News tape', group: 'markets', on: true, wide: true },
@@ -54,7 +55,6 @@ export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   alerts: { label: 'Your alerts', group: 'money', on: true, side: 'left' },
   'au-tape': { label: 'Australia tape', group: 'markets', on: 'australia', wide: true },
 
-  world: { label: 'World markets', hint: 'By region', group: 'markets' },
   'evening-briefing': { label: 'Evening briefing', group: 'markets' },
   'market-story': { label: "Today's market story", group: 'markets' },
   economy: { label: "Australia's economy", group: 'markets' },

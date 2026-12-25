@@ -48,7 +48,7 @@ describe('Customise Home', () => {
     fireEvent.click(screen.getByText('Customise'));
     const names = (group: string) => [...document.querySelectorAll(`[data-widget-group="${group}"] [data-off-widget] > span:not([aria-hidden])`)].map((name) => name.textContent).filter(Boolean);
     expect(names('markets')).toEqual([
-      'Australia tape', 'World marketsBy region', 'Evening briefing', "Today's market story", "Australia's economy", 'Countdown to big dates',
+      'Australia tape', 'Evening briefing', "Today's market story", "Australia's economy", 'Countdown to big dates',
       'Government money and themes', 'Daily brief',
     ]);
     expect(names('money')).toEqual(['Your goal and cash', 'Your holdings in depthTrend and spread', 'Names near your price levels', 'What to check next']);
