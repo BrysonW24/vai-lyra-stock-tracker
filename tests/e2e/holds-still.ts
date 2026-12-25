@@ -51,7 +51,8 @@ function watch(part: 'screen' | 'beside the row' | 'above the row') {
     const seen: Seen = {};
     const times: Record<string, number> = {};
     for (const thing of document.querySelectorAll('main a, main button, main summary')) {
-      if (thing.closest('[role="dialog"]')) continue;
+      // A tape moves by design, so what rides on it is not watched.
+      if (thing.closest('[role="dialog"], [data-tape]')) continue;
       const box = thing.getBoundingClientRect();
       if (!box.width || !box.height) continue;
       // A laptop sets its lower cards in two columns once the app starts. That is not the setup row's doing, so there
