@@ -38,7 +38,8 @@ function PriorPrices({ rows, refreshing }: { rows: PriorQuote[]; refreshing: boo
 }
 
 /** By the symbols alone, before a price has said its currency: anything listed outside the US has a suffix. The early script asks the same. */
-const allInUsDollars = (rows: ReadonlyArray<{ symbol: string }>) => rows.every((row) => tradeCurrency(row.symbol) === 'USD');
+/** Something held is listed in the US, so the card keeps room for its chart (`canChartHome`). */
+const someInUsDollars = (rows: ReadonlyArray<{ symbol: string }>) => rows.some((row) => tradeCurrency(row.symbol) === 'USD');
 
 /** The widget's card: the header row, and a body only when there is something to say. */
 function BookCard({ sub, sample = false, children }: { sub?: string; sample?: boolean; children?: ReactNode }) {
@@ -245,7 +246,7 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
         {priorRows.length ? <PriorPrices rows={priorRows} refreshing={refreshing} /> : null}
       </PortfolioAgainstIndex>
     );
-    if (localRead || !soloMode) return waiting(allInUsDollars(local?.length ? local : data.portfolio));
+    if (localRead || !soloMode) return waiting(someInUsDollars(local?.length ? local : data.portfolio));
     // Only this browser knows what is held, so each card is sent and the early script's word picks one before the first paint.
     return (
       <>

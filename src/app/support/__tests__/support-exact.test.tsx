@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-/** /support as support.html draws it: the bar, the head, one gradient, three cards, rows that open in place. */
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+/** /support as support-v3.html draws it: the bar, one gradient, four pictures of what to send, rows that open in place. */
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -25,11 +25,11 @@ afterEach(() => {
 });
 
 const icons = (root: Element) => Array.from(root.querySelectorAll('svg')).map((svg) => [...svg.classList].find((name) => name.startsWith('lucide-') && name !== 'lucide'));
-const lines = (details: Element) => Array.from(details.querySelectorAll('p > span')).map((line) => line.textContent);
+const lines = (details: Element) => Array.from(details.querySelectorAll('summary + div > span')).map((line) => line.textContent);
 const row = (container: HTMLElement, name: string) =>
   Array.from(container.querySelectorAll('details')).find((d) => d.querySelector('summary > span')?.firstChild?.textContent === name)!;
 
-describe('/support, as support.html draws it', () => {
+describe('/support, as support-v3.html draws it', () => {
   it('opens on the plain Lyra bar, Back, the title and its line, and no date', () => {
     const { container } = render(<SupportPage />);
     const bar = container.querySelector('header')!;
@@ -56,17 +56,34 @@ describe('/support, as support.html draws it', () => {
     expect(address.className).not.toContain('sm:block');
   });
 
-  it('draws Tell us with its four rows and icons', () => {
+  it('copies the address, says so, and says when it could not', async () => {
+    const copied = vi.fn<(text: string) => Promise<void>>().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('blocked'));
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copied } });
+    try {
+      render(<SupportPage />);
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Copy the address' })));
+      expect(copied).toHaveBeenCalledWith('support@vivacityai.com.au');
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Copied' })));
+      expect(screen.getByRole('button', { name: 'Could not copy it' })).toBeTruthy();
+      // The address is still there to read.
+      expect(screen.getByText('support@vivacityai.com.au', { selector: 'p' })).toBeTruthy();
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('draws Tell us as four pictures, none of them a control', () => {
     render(<SupportPage />);
     const card = screen.getByRole('region', { name: 'Tell us' });
     expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('Tell us');
     expect(within(card).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'What you were doing', 'The ticker or screen', 'Your device', 'A screenshot, if you have one',
     ]);
-    expect(icons(card)).toEqual(['lucide-clock', 'lucide-search', 'lucide-cpu', 'lucide-plus']);
+    expect(icons(card)).toEqual(['lucide-mouse-pointer2', 'lucide-search', 'lucide-smartphone', 'lucide-camera']);
+    expect(card.querySelectorAll('a, button')).toHaveLength(0);
   });
 
-  it('opens each question in place on a right arrow that turns down, one sentence to a line', () => {
+  it('opens each question in place on a down arrow that turns up, one sentence to a line', () => {
     const { container } = render(<SupportPage />);
     const card = screen.getByRole('region', { name: 'Common questions' });
     const summaries = Array.from(card.querySelectorAll('summary'));
@@ -79,14 +96,14 @@ describe('/support, as support.html draws it', () => {
       expect(summary.className).not.toContain('pointer:coarse');
       expect(summary.className).toContain('text-[16px]');
       const arrow = summary.querySelector('svg')!;
-      expect(icons(summary)).toEqual(['lucide-chevron-right']);
-      expect(arrow.getAttribute('class')).toContain('group-open/open:rotate-90');
+      expect(icons(summary)).toEqual(['lucide-chevron-down']);
+      expect(arrow.getAttribute('class')).toContain('group-open/open:rotate-180');
     }
-    // The render's own words for the scores, cut to short lines.
-    expect(lines(row(container, 'Where do the scores come from?'))).toEqual([
-      'Code works out every number from published prices and volume.',
-      'The AI only words the result.',
-      'It never changes a score.',
+    // Where a score comes from is three numbered steps, in the order it happens.
+    expect(Array.from(row(container, 'Where do the scores come from?').querySelectorAll('ol > li')).map((step) => step.textContent)).toEqual([
+      '1Published prices and volume',
+      '2Code works out every numberFrom those prices and volume',
+      '3The AI only words the resultIt never changes a score',
     ]);
     expect(lines(row(container, 'Is this financial advice?'))).toEqual([
       'No. Lyra is informational research software.',
@@ -109,7 +126,9 @@ describe('/support, as support.html draws it', () => {
       expect(link.className).toContain('min-h-[52px]');
       expect(link.className).not.toContain('pointer:coarse');
       expect(link.className).toContain('text-[16px]');
-      expect(icons(link)).toEqual(['lucide-chevron-right']);
+      // Delete your data has a tile of its own; the legal pages are words.
+      expect(icons(link).at(-1)).toBe('lucide-chevron-right');
+      expect(icons(link)).toHaveLength(link === links[0] ? 2 : 1);
     }
   });
 

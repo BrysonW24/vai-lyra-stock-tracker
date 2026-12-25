@@ -81,20 +81,20 @@ describe('Solo "Clear local data"', () => {
 
   it('keeps the book when the reader cancels or presses Escape, and gives focus back to the button', () => {
     const sheet = openSheet();
-    expect(document.activeElement).toBe(within(sheet).getByRole('button', { name: 'Cancel' }));
+    expect(document.activeElement).toBe(within(sheet).getByRole('button', { name: 'Keep it' }));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(lyraKeys()).toHaveLength(STORED);
 
     fireEvent.click(screen.getByRole('button', { name: CLEAR_LOCAL_LABEL }));
-    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Keep it' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(lyraKeys()).toHaveLength(STORED);
   });
 
-  it('removes every Lyra key, and only those, on "Clear everything"', () => {
+  it('removes every Lyra key, and only those, on "Clear this device"', () => {
     const sheet = openSheet();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Clear everything' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: CLEAR_LOCAL_LABEL }));
     expect(lyraKeys()).toEqual([]);
     expect(window.localStorage.getItem('someone-elses-key')).toBe('kept');
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -150,7 +150,7 @@ describe('Solo "Clear local data"', () => {
     expect(sheet.textContent).toContain(LOCAL_COPY_LEAVES_OUT);
     expect(LOCAL_COPY_LEAVES_OUT).toContain('community voting key');
     expect(window.localStorage.getItem(COMMUNITY_KEY)).toBe('a-community-key');
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Clear everything' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: CLEAR_LOCAL_LABEL }));
     expect(window.localStorage.getItem(COMMUNITY_KEY)).toBeNull();
   });
 });

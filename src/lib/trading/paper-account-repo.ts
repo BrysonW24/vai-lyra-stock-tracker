@@ -201,6 +201,8 @@ export function rollupPersisted(input: {
     equityCurve: input.equityCurve.length >= 1 ? input.equityCurve : [input.startingCash, equity],
     realisedPnl: analytics.realisedPnl,
     closedTrades: analytics.closedTrades,
+    wins: analytics.wins,
+    losses: analytics.losses,
     winRate: analytics.winRate,
     avgWin: analytics.avgWin,
     avgLoss: analytics.avgLoss,
