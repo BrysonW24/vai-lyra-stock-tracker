@@ -1,7 +1,0 @@
-{
-  "title": "Edit on the Watchlist brings the form into view in Safari",
-  "highlights": [
-    "Edit and Set level now bring the whole form above the bottom bar in Safari, as they do in Chrome."
-  ],
-  "bump": "patch"
-}

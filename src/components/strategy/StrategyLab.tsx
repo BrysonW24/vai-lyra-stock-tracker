@@ -19,6 +19,7 @@ import { DataMark } from '@/components/phone/DataLabel';
 import { FIXED_KEY_HEAD, FIXED_KEY_CELL } from '@/components/tables/fit';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import { changeText, isKnown, scoreText } from '@/lib/score-words';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 interface StrategyLabProps {
   signals: SignalRow[];
@@ -266,6 +267,7 @@ export function StrategyLab({ signals, industries = {} }: StrategyLabProps) {
                   />
                 ))}
               </ul>
+              <ScoreLabel className="px-4" />
             </section>
           )}
 

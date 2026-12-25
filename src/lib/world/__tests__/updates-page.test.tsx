@@ -26,7 +26,9 @@ import UpdatesPage from '@/app/updates/page';
 import { PlainRow } from '@/components/ScreenKit';
 import { TryAgain } from '@/components/TryAgain';
 import { MarketReadView } from '@/components/updates/MarketReadView';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { WorldBoardLoader } from '@/components/updates/WorldBoardView';
+import type { SessionView } from '@/lib/updates/session-view';
 import { forgetLastReadForTests } from '@/lib/updates/last-read';
 
 /** Every element in a rendered tree that `match` accepts. */
@@ -52,6 +54,14 @@ describe('the Updates page', () => {
     const [boundary] = findAll(page, (element) => element.type === Suspense);
     expect(boundary).toBeDefined();
     expect(findAll((boundary!.props as { children?: ReactNode }).children, (element) => element.type === WorldBoardLoader)).toHaveLength(1);
+  });
+
+  it('hands Worth a look the line on what the score is worth, while its closes are read and after', async () => {
+    const [readView] = findAll((await UpdatesPage()) as ReactElement, (element) => element.type === MarketReadView);
+    const view: SessionView = { names: 1, up: 1, down: 0, flat: 0, middle: 0.4, strong: [{ symbol: 'AAA', company: 'Triple A', group: 'Chips', score: 91, isNew: true }], left: [], rises: [], falls: [], groups: [] };
+    const card = (readView!.props as { worth: (view: SessionView) => ReactElement }).worth(view);
+    const { fallback, children } = card.props as { fallback: ReactElement; children: ReactElement };
+    for (const drawn of [fallback, children]) expect((drawn.props as { label?: ReactElement }).label?.type).toBe(ScoreLabel);
   });
 
   it('says a failed briefing read failed, with Try again, and never that none is published', async () => {
