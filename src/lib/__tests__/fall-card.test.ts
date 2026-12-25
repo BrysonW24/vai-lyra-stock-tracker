@@ -68,6 +68,8 @@ describe('everything you hold', () => {
     // More than all of it, because another name rose, is not a part of it.
     expect(fallCard(lost([['NWR.AX', -7_900], ['OAK.AX', 3_000]]), '1Y', TWENTY, 'AUD')!.most).toMatchObject({ name: 'NWR.AX fell the most', second: 'A$7,900 since your peak' });
     expect(fallCard(lost([['NWR.AX', -7_900]]), '1Y', TWENTY, 'AUD')!.most).toBeNull();
+    // Two that lost the same: neither is the one.
+    expect(fallCard(lost([['NWR.AX', -7_900], ['OAK.AX', -7_900]]), '1Y', TWENTY, 'AUD')!.most).toBeNull();
   });
 
   it('exactly at the limit is not past it, and one it came back from is not past now', () => {
@@ -83,6 +85,12 @@ describe('everything you hold', () => {
 
   it('says a limit that could not be read is not drawn, and never that there is none', () => {
     expect(fallCard(held({ fall: fall(700, { 257: -8 }) }), '1Y', { state: 'unread' }, 'AUD')!.facts).toContain('Your limit could not be read just now, so it is not drawn.');
+  });
+
+  it('before there is anywhere to keep a limit, still draws the fall and says so', () => {
+    const card = fallCard(held({ fall: fall(700, { 257: -8 }) }), '1Y', { state: 'nowhere' }, 'AUD')!;
+    expect(card).toMatchObject({ value: '-8.0%', picture: { limitPct: null } });
+    expect(card.facts).toContain("Your own limit can't be saved yet, so none is drawn.");
   });
 
   it('with a few days of prices it counts them and offers no periods', () => {
@@ -122,10 +130,18 @@ describe('a small picture a name', () => {
   });
 });
 
+describe('a share whose prices stopped', () => {
+  const long = { dates: ['2025-01-20', '2025-01-21', '2025-01-22'], closes: [100, 90, 80], lastDayFinished: true };
+  it('is not drawn up to today, and says when its prices stopped', () => {
+    expect(fallTiles(['NWR', 'GONE'], { NWR: series([50, 51, 52]), GONE: long }, null).tiles[1]).toEqual({ symbol: 'GONE', depths: null, words: 'No prices since 22 Jan 2025' });
+    expect(nameFall('GONE', long, 'USD', '1Y', 20, '2026-12-23')).toMatchObject({ label: 'Below its peak at its last close', facts: ['No prices since 22 Jan 2025.'] });
+  });
+});
+
 describe('one name opened', () => {
   const closes = Array.from({ length: 366 }, (_, at) => (at < 20 ? 270 + at : at === 246 ? 220 : at > 246 ? 241 : 260));
   it('says where it is, when it went past, its peak and the rise back', () => {
-    expect(nameFall('NWR.AX', series(closes), 'AUD', '1Y', 20)).toMatchObject({
+    expect(nameFall('NWR.AX', series(closes), 'AUD', '1Y', 20, '2026-12-23')).toMatchObject({
       label: 'Below its peak now', value: '-16.6%', sub: 'It went past 20% in Aug',
       peak: { day: '11 Jan 2026', price: 'A$289.00' }, toGetBack: '+19.9%',
       picture: { limitPct: 20, worst: { day: '25 Aug 2026', pct: '-23.9%' } },

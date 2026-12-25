@@ -143,13 +143,16 @@ const DEEPEST_IN: Record<FallSpan, string> = {
 
 /**
  * The name that lost most since the high. "Did most of it" is said only when it is true: at least half of the money
- * lost, and no more than all of it. With one name there is nobody to compare it with, so nothing is said.
+ * lost, and no more than all of it. With one name there is nobody to compare it with, and when two lost the same, to
+ * the whole dollar shown, neither is the one: nothing is said.
  */
 function mostOf(held: HoldingsFall, currency: string): FallRow | null {
   const since = held.sincePeak;
   const first = since?.names[0];
   if (!since || !first || since.names.length < 2 || first.money >= 0) return null;
   const money = (amount: number) => formatWholeCurrency(Math.abs(amount), currency);
+  const next = since.names[1]!;
+  if (next.money < 0 && money(next.money) === money(first.money)) return null;
   const part = since.money < 0 && first.money >= since.money;
   return {
     symbol: first.symbol,
@@ -166,6 +169,7 @@ export function fallCard(held: HoldingsFall, span: FallSpan, limit: LimitRead, c
   const limitPct = limit.state === 'set' ? limit.pct : null;
   const past = limitPct === null ? null : pastLimit(fall, limitPct);
   const facts = held.lastDayOpen ? ['The last point is today so far, not a close.'] : [];
+  if (limit.state === 'nowhere') facts.push("Your own limit can't be saved yet, so none is drawn.");
   if (limit.state === 'unread') facts.push('Your limit could not be read just now, so it is not drawn.');
 
   const few = fall.days.length < FEW_CLOSES;
@@ -221,6 +225,10 @@ export function fallCard(held: HoldingsFall, span: FallSpan, limit: LimitRead, c
   };
 }
 
+/** A share whose last close is this far behind has stopped being priced: where it stood then is not where it stands now. */
+const STOPPED_DAYS = 31;
+const stoppedBy = (fall: Fall, today: string) => Date.parse(today) - Date.parse(fall.days[fall.days.length - 1]!) > STOPPED_DAYS * 86_400_000;
+
 /* ---- a small picture a name ---- */
 
 export interface FallTile {
@@ -242,11 +250,13 @@ export interface FallTiles {
 /** Every name over the last year on one scale, in the order given. */
 export function fallTiles(symbols: string[], closes: ClosesBySymbol, limitPct: number | null): FallTiles {
   const falls = symbols.map((symbol) => ({ symbol, fall: shareFall(closes[symbol]) }));
+  const newest = falls.reduce((latest, { fall }) => (fall && fall.days[fall.days.length - 1]! > latest ? fall.days[fall.days.length - 1]! : latest), '');
   // The days of the longest year read, so a share listed part-way through it starts part-way along.
-  const shown = falls.map(({ fall }) => (fall ? fall.depths.slice(fall.days.findIndex((day) => day >= spanStart(fall, '1Y'))) : null));
+  const shown = falls.map(({ fall }) => (fall && !stoppedBy(fall, newest) ? fall.depths.slice(fall.days.findIndex((day) => day >= spanStart(fall, '1Y'))) : null));
   const length = Math.max(0, ...shown.map((depths) => depths?.length ?? 0));
   const tiles = falls.map(({ symbol, fall }, place): FallTile => {
     const depths = shown[place];
+    if (fall && !depths) return { symbol, depths: null, words: `No prices since ${dayWords(fall.days[fall.days.length - 1]!)}` };
     if (!fall || !depths) return { symbol, depths: null, words: 'No past prices read' };
     const worst = Math.min(...depths);
     const now = fall.now === 0 ? 'At its peak' : `${downWords(fall.now)} below`;
@@ -279,7 +289,7 @@ export interface NameFall {
 }
 
 /** Null when its closes were not read. The limit is only drawn to compare with, so the words give its figure and not "your limit". */
-export function nameFall(symbol: string, series: ClosesBySymbol[string], currency: string, span: FallSpan, limitPct: number | null): NameFall | null {
+export function nameFall(symbol: string, series: ClosesBySymbol[string], currency: string, span: FallSpan, limitPct: number | null, today: string = new Date().toISOString().slice(0, 10)): NameFall | null {
   const fall = shareFall(series);
   if (!series || !fall) return null;
   const last = fall.days[fall.days.length - 1]!;
@@ -292,15 +302,17 @@ export function nameFall(symbol: string, series: ClosesBySymbol[string], currenc
     : crossed ? (crossed.until ? `It went past ${limitPct}% in ${monthOf(crossed.from, last)}` : `Past ${limitPct}% since ${dayOf(crossed.from, last)}`)
     : deepest ? `${fallPct(deepest.pct)} at worst, ${dayWords(deepest.day)}` : 'At its peak throughout';
   const value = fallPct(fall.now);
+  const stopped = stoppedBy(fall, today);
+  const when = stopped ? 'at its last close' : 'now';
   return {
-    label: fall.now === 0 ? 'At its peak now' : 'Below its peak now',
+    label: `${fall.now === 0 ? 'At its peak' : 'Below its peak'} ${when}`,
     value,
     sub,
     picture: pictureOf(fall, start, few ? null : limitPct, !few),
     periods: !few,
     peak: { day: dayWords(fall.peakDay), price: formatCurrency(series.closes[series.dates.indexOf(fall.peakDay)]!, currency) },
     toGetBack: fall.now === 0 ? null : backWords(fall.toGetBackPct),
-    facts: fall.lastDayOpen ? ['The last point is today so far, not a close.'] : [],
-    spoken: `${symbol} is ${fall.now === 0 ? 'at its peak' : `${downWords(fall.now)} below its peak of ${dayWords(fall.peakDay)}`}. ${sub}.`,
+    facts: stopped ? [`No prices since ${dayWords(last)}.`] : fall.lastDayOpen ? ['The last point is today so far, not a close.'] : [],
+    spoken: `${symbol} ${stopped ? 'was' : 'is'} ${fall.now === 0 ? 'at its peak' : `${downWords(fall.now)} below its peak of ${dayWords(fall.peakDay)}`}. ${sub}.`,
   };
 }
