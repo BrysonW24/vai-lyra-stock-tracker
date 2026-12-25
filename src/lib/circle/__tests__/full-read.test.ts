@@ -220,7 +220,7 @@ describe('reading the Full read', () => {
   });
 
   it('leaves the new-contract rows of the awards table to their own reader', async () => {
-    const tables: Record<string, Row[]> = { gov_awards: [{ ...award, kind: 'contract' }, { ...award, kind: 'new_contract', recipient: 'Not This One', source_url: 'https://www.usaspending.gov/award/FOUR' }] };
+    const tables: Record<string, Row[]> = { gov_awards: [{ ...award, kind: 'contract' }, { ...award, kind: 'new_contract', recipient: 'Not This One', source_url: 'https://www.usaspending.gov/award/FOUR' }, { ...award, kind: 'small_contract', recipient: 'Nor This One', source_url: 'https://www.usaspending.gov/award/FIVE' }] };
     const live = io(fakeSupabase(tables));
     expect(said(byId((await readMarketPart(live.client, MS, live)).sections, 'government'))).toEqual(['US$42M to Harrow Space | NASA · Thu 10 Dec']);
   });

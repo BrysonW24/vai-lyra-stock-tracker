@@ -199,6 +199,14 @@ describe('sourced reasons for a list of names', () => {
     expect(await purposeOf('The purpose of this requisition is to: 1. Buy spares')).toBe('The purpose of this requisition is to: 1. Buy spares');
   });
 
+  it('dates a contract a small company won by its signing, and lists it once when it is also among the largest', async () => {
+    const { db } = fakeDb({ gov_awards: [won({ id: 'small-1', kind: 'small_contract' }), won({ id: 'new-1' })] });
+    const { NVDA } = await readSourcedReasons(db, ['NVDA'], { now: NOW, perName: 5 });
+    expect(NVDA).toHaveLength(1);
+    expect(NVDA[0]).toMatchObject({ kind: 'gov_award', date: '2026-11-02' });
+    expect(NVDA[0]).not.toHaveProperty('dateIs');
+  });
+
   it('says when the date is the day work starts, and lists a contract stored twice once, by its signing date', async () => {
     const { db } = fakeDb({
       insider_buys: [],

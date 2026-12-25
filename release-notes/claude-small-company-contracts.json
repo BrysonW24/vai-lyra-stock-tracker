@@ -1,0 +1,7 @@
+{
+  "title": "Contracts small companies win",
+  "highlights": [
+    "A small company's page can now show the US government contracts it won, each with the day it was signed. Lyra used to keep only the week's 25 largest, which small companies rarely reach."
+  ],
+  "bump": "patch"
+}

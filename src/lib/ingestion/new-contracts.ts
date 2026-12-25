@@ -15,6 +15,8 @@ import { formatUsd, isSameRecipient, NAMESAKE_UEIS, type FetchImpl } from '@/lib
 
 const ENDPOINT = 'https://api.usaspending.gov/api/v2/search/spending_by_award/';
 export const NEW_CONTRACT_KIND = 'new_contract';
+/** One a small listed company won, too small for that list (workers/small_contracts). Also dated by the day it was signed. */
+export const SMALL_CONTRACT_KIND = 'small_contract';
 export const NEW_CONTRACTS_COVERAGE =
   'Defense contracts are published about 90 days late, so this list is mostly the other US federal departments.';
 /** For the Telegram message, where room is short (65 characters at most). */

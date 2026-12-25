@@ -101,6 +101,12 @@ def test_a_source_that_cannot_be_read_costs_only_its_own_names():
     assert fe.fresh_names(None, COMPANIES, today=MONDAY) == []
 
 
+def test_a_contract_a_small_company_won_brings_it_forward_until_its_week_is_over():
+    small = contract("SMALL ROCKET WORKS LLC", kind="small_contract", tickers=["SMLR"])
+    assert fresh(gov_awards=[small]) == ["SMLR"]
+    assert fresh(gov_awards=[{**small, "award_date": "2026-03-02"}]) == []
+
+
 POOLS = {"us": [f"U{i}" for i in range(700)], "au": [f"A{i}.AX" for i in range(160)]}
 
 
