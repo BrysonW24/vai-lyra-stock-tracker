@@ -35,6 +35,12 @@ const LESSONS: Array<{ name: string; path: string; open: (page: Page) => Promise
   { name: 'lesson-lines', path: '/education/lesson/how-markets-fit-together/5', open: next(1) },
   { name: 'lesson-moves', path: '/education/lesson/how-markets-fit-together/4', open: next(1) },
   { name: 'lesson-amounts', path: '/education/lesson/lyra-itself/5', open: next(1) },
+  // The picture-first lessons (learn-lesson-visuals-1-9-b-v3.html), each on its picture.
+  ...['managing-emotions/fear', 'managing-emotions/greed', 'managing-emotions/revenge-trades', 'managing-emotions/sitting-on-your-hands', 'managing-emotions/size-so-you-can-sleep', 'reading-patterns/trend', 'reading-patterns/support-and-resistance', 'reading-patterns/the-setup-lyra-scores', 'reading-patterns/volume', 'reading-patterns/what-rsi-is-saying', 'reading-patterns/what-macd-is-saying', 'reading-patterns/which-chart-to-read', 'the-calendar/earnings-day', 'the-calendar/rate-decisions', 'the-calendar/ex-dividend-dates', 'the-calendar/before-and-after', 'putting-it-together/from-a-score-to-a-plan', 'putting-it-together/entry', 'putting-it-together/size', 'putting-it-together/level-and-exit', 'putting-it-together/review', 'what-you-can-own/etfs', 'what-you-can-own/bonds', 'what-you-can-own/term-deposits', 'what-you-can-own/reits', 'what-you-can-own/currencies'].map((lesson) => ({
+    name: `lesson-${lesson.split('/')[1]}`,
+    path: `/education/lesson/${lesson}`,
+    open: async (page: Page) => page.getByRole('link', { name: /Try it/ }).waitFor(),
+  })),
   {
     name: 'lesson-answered',
     path: '/education/lesson/lyra-itself/1',
