@@ -27,10 +27,19 @@ for (const engine of [chromium, webkit]) {
             if (words.children.length === 0 && words.scrollWidth > words.clientWidth) wrong.push(`"${words.textContent}" is cut short`);
           }
         }
-        return { name: card.getAttribute('data-markets'), height: Math.round(card.getBoundingClientRect().height), wrong };
+        // Where each tile sits in the card, for the states that draw the four: waiting for figures, and with them.
+        const places = Array.from(card.querySelectorAll('ul[aria-label="Markets by region"] a')).map((tile) => {
+          const box = tile.getBoundingClientRect();
+          return [box.left - body.left, box.top - body.top, box.width, box.height].map(Math.round).join(' ');
+        }).join(' | ');
+        return { name: card.getAttribute('data-markets'), height: Math.round(card.getBoundingClientRect().height), wrong, places };
       }));
       for (const card of seen) expect(card.wrong, `${card.name} at ${width}`).toEqual([]);
       expect(new Set(seen.map((card) => card.height)).size, `one height at ${width}: ${JSON.stringify(seen.map(({ name, height }) => [name, height]))}`).toBe(1);
+      // A tile is in one place and one size in every state that draws it, so nothing drops when the figures arrive.
+      const drawn = seen.filter((card) => card.places);
+      expect(drawn.length, `states with tiles at ${width}`).toBeGreaterThanOrEqual(8);
+      expect(new Set(drawn.map((card) => card.places)).size, `one place for each tile at ${width}: ${JSON.stringify(drawn.map(({ name, places }) => [name, places]))}`).toBe(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `sideways at ${width}`).toBeLessThanOrEqual(0);
     }
     await browser.close();

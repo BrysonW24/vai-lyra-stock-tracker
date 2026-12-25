@@ -258,6 +258,9 @@ describe('the Markets card', () => {
     expect(Array.from(document.querySelectorAll('[aria-busy="true"] a')).map((link) => `${link.getAttribute('aria-label')} > ${link.getAttribute('href')}`)).toEqual([
       'Australia, reading, open Updates > /updates', 'Asia, reading, open Updates > /updates', 'Europe, reading, open Updates > /updates', 'United States, reading, open Updates > /updates',
     ]);
+    // The waiting tiles fill the kept height in two rows of one height, as the finished ones do, so none drops when its figure comes.
+    expect(document.querySelector('[aria-busy="true"]')?.className).toBe('grid');
+    expect(document.querySelector('[data-markets-body]')?.className).toContain('[&_ul]:auto-rows-fr');
     expect(document.querySelector('[aria-busy="true"]')?.textContent).toBe('AustraliaReadingAsiaReadingEuropeReadingUnited StatesReadingReading the markets');
   });
 
