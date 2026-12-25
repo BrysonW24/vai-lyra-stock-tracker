@@ -9,8 +9,8 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GettingStartedBanner } from '@/components/GettingStartedBanner';
 import { TourHomeBook, TourHomeDate, TourHomeSwitch, TourHomeWatching } from '@/components/simple/TourHome';
-import { saveLocalHoldings } from '@/lib/local-portfolio';
-import { addLocalWatchItem } from '@/lib/local-watchlist';
+import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
+import { addLocalWatchItem, loadLocalWatchlist, saveLocalWatchlist } from '@/lib/local-watchlist';
 import type { TourShown } from '@/lib/looking-around';
 import type { DashboardData, PortfolioHolding, WatchlistRow } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -66,6 +66,21 @@ describe('Home on Look around', () => {
     expect(document.cookie).toContain('lyra_tour_book=mine');
     addLocalWatchItem({ symbol: 'AMD' });
     expect(document.cookie).toContain('lyra_tour_names=mine');
+  });
+
+  it('still keeps a holding and a name where a cookie cannot be written: the cookie is no part of the save', () => {
+    const cookie = vi.spyOn(Document.prototype, 'cookie', 'set').mockImplementation(() => {
+      throw new Error('cookies are blocked');
+    });
+    try {
+      expect(saveLocalHoldings([BHP])).toBe(true);
+      expect(loadLocalHoldings().map((holding) => holding.symbol)).toEqual(['BHP.AX']);
+      expect(saveLocalWatchlist([{ symbol: 'AMD' }])).toBe(true);
+      expect(loadLocalWatchlist().map((item) => item.symbol)).toEqual(['AMD']);
+      expect(cookie).toHaveBeenCalled();
+    } finally {
+      cookie.mockRestore();
+    }
   });
 
   it('opens on the sample, and the page and each card say it is one', async () => {
