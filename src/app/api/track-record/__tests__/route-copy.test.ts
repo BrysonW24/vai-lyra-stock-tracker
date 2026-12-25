@@ -1,6 +1,6 @@
 /**
  * Track Record from its second copy, kept in the site's own cache for when the shared store gives nothing. Here that
- * cache is a small stand-in that does what Next's does: gives an old copy at once, works the new one out behind it,
+ * cache is a small stand-in that does what Next's does: finds a copy by the function's text and key, gives an old one at once, works the new one out behind it,
  * and keeps the old one when that fails.
  */
 import { NextRequest } from 'next/server';
@@ -35,7 +35,7 @@ vi.mock('@/lib/cache', () => ({
 }));
 vi.mock('next/cache', () => ({
   unstable_cache: (work: () => Promise<unknown>, parts: string[], { revalidate }: { revalidate: number }) => async () => {
-    const key = parts.join(',');
+    const key = `${work.toString()}-${parts.join(',')}`;
     const measured = async () => {
       const value = await work();
       hoisted.copies.set(key, { value: JSON.stringify(value), at: Date.now() });
@@ -167,5 +167,55 @@ describe('GET /api/track-record from its second copy', () => {
     hoisted.publicClient = table(async () => { throw new Error('read again'); });
     expect(await ask()).toEqual(first);
     expect((await ask('?mark=1')).body).toEqual({ ok: true, mark: first.body.scoreTest!.passMark });
+  });
+
+  describe('the verdict for the label beside a score', () => {
+    const mark = async () => (await ask('?mark=1')).body as unknown;
+    /** From here, every read of the table is counted. */
+    const watched = () => {
+      const rows = holding(outcomes(40));
+      hoisted.publicClient = rows;
+      hoisted.client = rows;
+      return rows.range;
+    };
+
+    it('comes from the second copy when the first is not there, and nothing is measured', async () => {
+      hoisted.publicClient = holding(outcomes(40));
+      const { body } = await ask();
+      const reads = watched();
+      expect(await mark()).toEqual({ ok: true, mark: body.scoreTest!.passMark });
+      expect(reads).not.toHaveBeenCalled();
+      expect(hoisted.behind).toEqual([]);
+    });
+
+    it('is null, so still a reading list, when there is no copy at all', async () => {
+      const reads = watched();
+      expect(await mark()).toEqual({ ok: true, mark: null });
+      expect(reads).not.toHaveBeenCalled();
+      expect(hoisted.behind).toEqual([]);
+      // Asking did not leave an empty copy behind for Track Record.
+      expect((await ask()).body.totalOutcomes).toBe(40);
+    });
+
+    it('still comes from an old copy without measuring again, and not from one over 30 days old', async () => {
+      hoisted.publicClient = holding(outcomes(40));
+      const { body } = await ask();
+      const reads = watched();
+      at('2027-01-20T22:00:00Z');
+      expect(await mark()).toEqual({ ok: true, mark: body.scoreTest!.passMark });
+      expect(reads).not.toHaveBeenCalled();
+      expect(hoisted.behind).toEqual([]);
+      at('2027-01-23T22:00:00Z');
+      expect(await mark()).toEqual({ ok: true, mark: null });
+      expect(reads).not.toHaveBeenCalled();
+    });
+
+    it('takes the first copy over the second, even when the first has no verdict', async () => {
+      hoisted.store = 'none';
+      hoisted.publicClient = holding(outcomes(40));
+      expect((await ask()).body.scoreTest!.passMark).toBeTruthy();
+      hoisted.memory.set('track-record:v4', JSON.stringify({ scoreTest: null }));
+      expect(await mark()).toEqual({ ok: true, mark: null });
+    });
   });
 });
