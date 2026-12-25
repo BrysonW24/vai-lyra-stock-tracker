@@ -70,7 +70,7 @@ describe('the goal sentence agrees with the figures beside it', () => {
     const g = computeGoalProgress({ equity: 1000, investedBasis: 0, cashAvailable: 1000 , currency: 'USD' });
     expect(g.remaining).toBe(1500);
     expect(g.subline).toContain('US$1,500.00 to go');
-    expect(g.subline).not.toContain('US$2k');
+    expect(g.subline).not.toContain('$2k');
     expect(g.headline).toContain('US$1,000.00 of US$2,500.00');
   });
 

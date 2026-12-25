@@ -52,7 +52,7 @@ describe('1 of 2: How much to invest?', () => {
 
   it('follows the account currency', () => {
     render(<Money start={{ baseCurrency: 'USD', monthlyContribution: 500 }} />);
-    expect(box('Added each month').value).toBe('$500');
+    expect(box('Added each month').value).toBe('US$500');
   });
 
   it('turns Continue quiet while a box is wrong', () => {
