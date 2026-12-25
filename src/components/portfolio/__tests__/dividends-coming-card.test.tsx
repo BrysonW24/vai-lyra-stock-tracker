@@ -19,7 +19,10 @@ const draw = (holdings: PortfolioHolding[]) =>
   render(<DividendsComingCard holdings={holdings} account currencies={['USD']} into={(amount, from, to) => (from === to ? amount : null)} />);
 const card = () => screen.getByRole('region', { name: 'Dividends coming' });
 
-beforeEach(() => request.mockReset());
+// Braces matter: a function handed back here is run as clean-up, and this mock can wait for ever.
+beforeEach(() => {
+  request.mockReset();
+});
 afterEach(cleanup);
 
 describe('Dividends coming on Portfolio', () => {
