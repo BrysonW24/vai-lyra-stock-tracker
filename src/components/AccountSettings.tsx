@@ -4,7 +4,7 @@ import { Action, IconTile, ListCard, Notice, PlainRow, SourceLine } from '@/comp
 import { Toggle } from '@/components/Toggle';
 import { ActRow } from '@/components/account/ActRow';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bot, BrainCircuit, Check, ChevronDown, ClipboardPaste, Database, Download, Eye, KeyRound, Trash2 } from 'lucide-react';
+import { Bot, BrainCircuit, Check, ChevronDown, ClipboardPaste, KeyRound, Trash2 } from 'lucide-react';
 import {
   CURRENCIES,
   DEFAULT_AI,
@@ -28,7 +28,8 @@ import { KeepActivitySwitch } from '@/components/account/KeepActivitySwitch';
 import { AdvancedSettings } from '@/components/account/AdvancedSettings';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { syncAccountProfile } from '@/lib/sync-onboarding';
-import { ClearLocalDataSheet, DOWNLOAD_COPY_LABEL, DownloadCopyButton } from '@/components/account/ClearLocalDataSheet';
+import { ClearLocalDataSheet } from '@/components/account/ClearLocalDataSheet';
+import { DataOutlines, DataTiles } from '@/components/account/DataTiles';
 import { NotificationsSetup } from '@/components/NotificationsSetup';
 import { PageHeader, OpeningRow, Sheet, TextField } from '@/components/ScreenKitForms';
 import { SoloNotificationLimits } from '@/components/notifications/PushNotificationSetup';
@@ -163,6 +164,8 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   }, [serverDeleteBusy]);
   const [clearOpen, setClearOpen] = useState(false);
   const closeClear = useCallback(() => setClearOpen(false), []);
+  /** The activity switch did not save: said at the top of Data and privacy, and nothing was changed. */
+  const [keepUnsaved, setKeepUnsaved] = useState(false);
   // Export and delete act on an account; a reader with no session has none to export or delete.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const canChangeAiSettings = soloMode || signedIn === true;
@@ -391,7 +394,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
 
   return (
     // Data and privacy, AI and the Profile form take the Account hub's centred column.
-    <div className={section === 'data' || section === 'ai' || section === 'profile' ? 'mx-auto max-w-xl space-y-2.5' : 'space-y-2.5'}>
+    <div className={section === 'data' || section === 'ai' || section === 'profile' ? `mx-auto max-w-xl space-y-2.5 ${section === 'data' ? 'xl:max-w-[960px]' : ''}` : 'space-y-2.5'}>
       <PageHeader backHref="/account" title={sectionHeader.title}
         sub={section === 'ai' ? undefined : sectionHeader.subtitle} />
 
@@ -702,26 +705,26 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
         </div>
         )}
 
-        {section === 'data' && (
-        // account-data.html: three cards, the delete of what was kept between them, one foot line.
+        {section === 'data' && !soloMode && signedIn === null && <DataOutlines />}
+        {section === 'data' && (soloMode || signedIn !== null) && (
+        // account-data-v3.html: three picture tiles, what is kept, what can be removed, one foot line. On a
+        // laptop the tiles go across and the two cards sit side by side.
         <>
-        <ListCard title="Your data">
-          <PlainRow name="What Lyra knows" href="/account/knows" icon={Eye} group="discover" chevron />
-          <PlainRow name="Stored data" href="/data" icon={Database} group="discover" chevron />
-          {soloMode && <DownloadCopyButton row />}
-          {/* Signed in, the copy is the account's: the same row name, as drawn. */}
-          {isSupabaseConfigured() && signedIn && (
-            <ActRow href="/api/account/export" icon={Download} group="discover" name={DOWNLOAD_COPY_LABEL} chevron />
-          )}
-        </ListCard>
-        {(soloMode || signedIn) && <KeepActivitySwitch />}
+        {keepUnsaved && <Notice kind="trouble" headline="Not saved" lines={['Check your connection and try again.']} />}
+        <DataTiles copy={soloMode ? 'device' : signedIn ? 'account' : null} />
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 xl:grid-cols-2 xl:items-start xl:gap-[16px]">
+        {(soloMode || signedIn) && (
+          <div className="grid gap-2.5">
+            <KeepActivitySwitch onUnsaved={setKeepUnsaved} />
+          </div>
+        )}
         {/* Row 436: the clear is in its own card, away from "Download a copy". Its warning is in the sheet it opens. */}
         <ListCard title="Remove">
           <ActRow
             name={CLEAR_LOCAL_LABEL}
             second={
               soloMode
-                ? 'This browser is the only place your Solo book lives'
+                ? 'Removes everything Lyra keeps here'
                 : signedIn
                   ? 'Your account is not touched'
                   : 'Only what this browser keeps is removed'
@@ -733,6 +736,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
             <ActRow name="Delete my account" chevron buttonRef={deleteOpenerRef} disabled={serverDeleteBusy} onClick={() => setDeleteConfirmation('')} />
           )}
         </ListCard>
+        </div>
         {privacyNote && !deleteOpen && <p role="status" className="px-1 text-sm leading-snug text-ink-2">{privacyNote}</p>}
         {clearOpen && <ClearLocalDataSheet onlyCopy={soloMode} onCancel={closeClear} onClear={wipeEverything} />}
         <Sheet open={deleteOpen} title="Delete my account" onClose={closeDelete}>
@@ -774,8 +778,8 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
             </fieldset>
           </form>
         </Sheet>
-        {/* Lyra-comms, 24 Dec: the foot says "Private to you." and makes no "never sold" promise. */}
-        <SourceLine words="Private to you." href={DATA_HANDLING_HREF} linkLabel={DATA_HANDLING_LABEL} />
+        {/* Lyra-comms, 24 Dec: signed in, the foot says "Private to you." and makes no "never sold" promise. */}
+        <SourceLine words={keepUnsaved ? 'Nothing was changed.' : signedIn ? 'Private to you.' : 'Kept on this device only.'} href={DATA_HANDLING_HREF} linkLabel={DATA_HANDLING_LABEL} />
         </>
         )}
       </div>
