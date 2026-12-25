@@ -1,0 +1,7 @@
+{
+  "title": "No company left out as the list grows",
+  "highlights": [
+    "The Telegram reads, the calendar and event messages now read every company, however long the list gets. Before, they would have dropped some without saying so once Lyra covered more than about 500 companies."
+  ],
+  "bump": "patch"
+}

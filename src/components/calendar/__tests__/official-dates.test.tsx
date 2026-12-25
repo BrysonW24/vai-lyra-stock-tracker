@@ -29,7 +29,7 @@ const earnings: CalendarEvent = { id: 'e1', date: '2027-01-05', type: 'earnings'
 const failedRead = () => {
   const chain: Record<string, unknown> = {};
   for (const step of ['select', 'gte', 'lte', 'order']) chain[step] = () => chain;
-  chain.limit = async () => ({ data: null, error: { message: 'upstream timed out' } });
+  chain.limit = chain.range = async () => ({ data: null, error: { message: 'upstream timed out' } });
   return readCalendarRows({ from: () => chain } as never, new Date());
 };
 const words = (el: Element) => el.textContent!.replace(/\s+/g, ' ');
