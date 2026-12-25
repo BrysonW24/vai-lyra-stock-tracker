@@ -10,6 +10,8 @@ const stored = vi.hoisted(() => ({ side: 'sell' as string | undefined }));
 const book = vi.hoisted(() => ({
   lots: [{ quantity: 10, average_buy_price: 150, purchase_date: '2026-06-01' }] as Array<{ quantity: number; average_buy_price: number | null; purchase_date: string | null }>,
   history: { splits: [], dividends: [], closes: {} } as { splits: Array<{ date: string; factor: number; label: string }>; dividends: never[]; closes: Record<string, number>; splitsKnown?: boolean } | null,
+  /** The moment the split list had to be read from. */
+  from: [] as number[],
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -33,7 +35,7 @@ vi.mock('@/lib/market/quote', () => {
   return { lookupMarketQuote: quote, lookupMarketQuoteUncached: quote };
 });
 vi.mock('@/lib/messaging/next-step', () => ({ countTradeAfterMessage: async () => {} }));
-vi.mock('@/lib/market/corporate-actions', () => ({ readHoldingActions: async () => ({ NVDA: book.history }) }));
+vi.mock('@/lib/market/corporate-actions', () => ({ readHoldingActions: async (_symbols: string[], _now: number, _fetch: unknown, from = 0) => (book.from.push(from), { NVDA: book.history }) }));
 
 import { DELETE, POST } from '../route';
 
@@ -49,6 +51,7 @@ beforeEach(() => {
   stored.side = 'sell';
   book.lots = [{ quantity: 10, average_buy_price: 150, purchase_date: '2026-06-01' }];
   book.history = { splits: [], dividends: [], closes: {} };
+  book.from = [];
 });
 
 describe('POST /api/trades with a sale', () => {
@@ -57,6 +60,14 @@ describe('POST /api/trades with a sale', () => {
     expect(res.ok).toBe(true);
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc.mock.calls[0]).toEqual(['log_sell_trade', { p_symbol: 'NVDA', p_quantity: 4, p_fill_price: 180.5, p_source: 'chat', p_raw_text: null, p_currency: 'USD', p_fee: 9.5, p_traded_on: '2026-12-01' }]);
+  });
+
+  it('checks a list of splits read now, never one kept from earlier in the day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T16:00:00Z'));
+    await sell({ tradedOn: '2026-12-07', timezone: 'America/New_York' });
+    vi.useRealTimers();
+    expect(book.from).toEqual([Date.parse('2026-12-07T16:00:00Z')]);
   });
 
   it("leaves out a fee that was not typed, and sends the reader's own today when no day was", async () => {

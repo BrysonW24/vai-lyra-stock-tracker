@@ -228,9 +228,11 @@ async function splitInTheWay(supabase: SupabaseServerClient, symbol: string, sal
   const { data: lots, error } = await supabase.from('portfolio_positions').select('quantity, average_buy_price, purchase_date').eq('symbol', symbol).eq('is_active', true);
   if (error) return unread;
   if (!lots || lots.length !== 1) return null;
-  const history = knownSplits((await readHoldingActions([symbol]).catch(() => ({}) as Awaited<ReturnType<typeof readHoldingActions>>))[symbol]);
+  // Asked for again, never a list kept from earlier today: a split this morning would not be on it.
+  const now = Date.now();
+  const history = knownSplits((await readHoldingActions([symbol], now, fetch, now).catch(() => ({}) as Awaited<ReturnType<typeof readHoldingActions>>))[symbol]);
   if (!history) return unread;
-  const today = sessionDay(new Date().toISOString(), symbol) ?? new Date().toISOString().slice(0, 10);
+  const today = sessionDay(new Date(now).toISOString(), symbol) ?? new Date(now).toISOString().slice(0, 10);
   const lot = lots[0] as { average_buy_price: number | null; purchase_date: string | null };
   const found = holdingSplit({ purchaseDate: lot.purchase_date, averagePrice: Number(lot.average_buy_price ?? 0) }, history, today, quotePrice);
   const since = found && found.state !== 'after' ? found.splits.at(-1) : history.splits.filter((each) => each.date <= today && each.date > saleDay).at(-1);
