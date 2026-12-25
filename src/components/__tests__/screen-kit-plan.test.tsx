@@ -159,6 +159,12 @@ describe('RangeBar', () => {
     expect(key()).toEqual(['Limit 10%']);
   });
 
+  it('names one fill too when it has a figure, each figure after its name', () => {
+    render(<RangeBar fills={[{ name: 'CBA.AX', share: 0.38, tone: 'accent', figure: '38%' }]} mark={{ at: 0.2, name: 'Your limit', figure: '20%' }} label="CBA.AX is 38% of your portfolio" />);
+    expect(fills()).toEqual([['CBA.AX', '0%', '38%']]);
+    expect(key()).toEqual(['CBA.AX 38%', 'Your limit 20%']);
+  });
+
   it('stops at the end of the track', () => {
     render(<RangeBar fills={[{ name: 'Held', share: 0.8, tone: 'quiet' }, { name: 'This trade', share: 0.6, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} label="NVDA in your account" />);
     expect(fills()).toEqual([['Held', '0%', '80%'], ['This trade', '80%', '20%']]);

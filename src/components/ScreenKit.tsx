@@ -1149,12 +1149,15 @@ export function ListCard({
   label,
   title,
   titleLook = 'title',
+  sub,
   foot,
   actions,
 }: {
   children: ReactNode;
   label?: string;
   title?: string;
+  /** A few quiet words under the title, as goal-limit-home-card-v3.html counts its rows ("2 holdings"). Drawn only with a title. */
+  sub?: string;
   titleLook?: 'title' | 'label';
   /** The note's sentences, one to a line. */
   foot?: string[];
@@ -1167,6 +1170,7 @@ export function ListCard({
         // -mx-4 undoes the card's 15px sides, so the title starts 16px in, as drawn (12px above, 4px below).
         <h2 className={`-mx-4 px-[16px] pb-[4px] pt-[12px] ${titleLook === 'label' ? kitLabelClass : 'text-body font-[650] text-ink'}`}>{title}</h2>
       ) : null}
+      {title && sub ? <p className="-mx-4 px-[16px] pb-[4px] text-xs text-ink-3">{sub}</p> : null}
       {/* A picked first or last row has the card's own corners: its tint reaches the card's edges. */}
       <ul className={`${title ? '' : '[&>li:first-child]:rounded-t-panel'} ${actions || foot?.length ? '' : '[&>li:last-child]:rounded-b-panel'}`}>{children}</ul>
       {actions ? <div data-card-actions className="grid gap-[12px] py-[16px]">{actions}</div> : null}

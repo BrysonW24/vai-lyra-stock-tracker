@@ -155,7 +155,13 @@ export function PlanLine({
  * is being added. `blue` is how far along, `own` is the first series colour (what happened, against a mark for what was
  * expected). `up` and `down` are green and red, only for a rise or a fall whose figure is printed beside it.
  */
-export type RangeFill = { name: string; share: number; tone: keyof typeof FILL };
+export type RangeFill = {
+  name: string;
+  share: number;
+  tone: keyof typeof FILL;
+  /** Its share in words, bold after its name in the key ("CBA.AX 38%"). A fill with one is in the key even when it is the only fill. */
+  figure?: string;
+};
 
 const FILL = { quiet: 'bg-ink-3', accent: 'bg-accent', blue: 'bg-blue', own: 'bg-series-1', up: 'bg-positive', down: 'bg-negative' } as const;
 const RANGE_KEY = 'inline-flex min-h-[24px] items-center gap-[6px]';
@@ -163,7 +169,7 @@ const RANGE_KEYS = 'flex flex-wrap gap-x-[12px] gap-y-[4px] text-small text-ink-
 
 /**
  * A share on a track, as the kit's range rows: fills laid end to end from the left, and an ink mark where a
- * limit sits (`mark.at`, 0 to 1). A fill that is drawn is at least 2px wide, and the fills stop at the end of the track. Under it, a key: each fill's name
+ * limit sits (`mark.at`, 0 to 1, with a `figure` of its own if it has one). A fill that is drawn is at least 2px wide, and the fills stop at the end of the track. Under it, a key: each fill's name
  * with its colour when there are two or more, then the mark's name ("Limit 10%"). With no fills it draws the
  * empty track and no key, for a share that is not known: the caller says why. `label` is what a screen
  * reader hears of the track. The key is plain text outside it, as under `PlanLine`.
@@ -172,7 +178,7 @@ const RANGE_KEYS = 'flex flex-wrap gap-x-[12px] gap-y-[4px] text-small text-ink-
  * `mark.known` keeps the mark on an empty track, where nothing has filled it yet but the mark is known. A mark with no
  * name has no key: several bars then share one `RangeKey`.
  */
-export function RangeBar({ fills, mark, label, head }: { fills: RangeFill[]; mark?: { at: number; name?: string; known?: boolean } | null; label: string; head?: { name: string; figure: string } }) {
+export function RangeBar({ fills, mark, label, head }: { fills: RangeFill[]; mark?: { at: number; name?: string; figure?: string; known?: boolean } | null; label: string; head?: { name: string; figure: string } }) {
   const shown = fills.filter((fill) => Number.isFinite(fill.share) && fill.share > 0);
   let from = 0;
   const placed = shown.map((fill) => {
@@ -181,6 +187,7 @@ export function RangeBar({ fills, mark, label, head }: { fills: RangeFill[]; mar
     return { ...fill, start, width: Math.min(1, from) - start };
   });
   const marked = mark && (shown.length > 0 || mark.known) && Number.isFinite(mark.at) && mark.at >= 0 && mark.at <= 1 ? mark : null;
+  const keyed = placed.length > 1 ? placed : placed.filter((fill) => fill.figure);
   return (
     <div data-range-bar>
       {head ? (
@@ -199,27 +206,33 @@ export function RangeBar({ fills, mark, label, head }: { fills: RangeFill[]; mar
         ))}
         {marked ? <span data-range-mark className="absolute bottom-[-5px] top-[-5px] ml-[-1px] w-[2px] bg-ink" style={{ left: percent(marked.at) }} /> : null}
       </div>
-      {marked?.name || placed.length > 1 ? (
+      {marked?.name || keyed.length > 0 ? (
         <p className={`mt-[6px] ${RANGE_KEYS}`}>
-          {placed.length > 1
-            ? placed.map((fill) => (
-                <span key={fill.name} className={RANGE_KEY}>
-                  <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${FILL[fill.tone]}`} />
-                  {fill.name}
-                </span>
-              ))
-            : null}
-          {marked?.name ? <MarkKey name={marked.name} /> : null}
+          {keyed.map((fill) => (
+            <FillKey key={fill.name} fill={fill} />
+          ))}
+          {marked?.name ? <MarkKey name={marked.name} figure={marked.figure} /> : null}
         </p>
       ) : null}
     </div>
   );
 }
 
-const MarkKey = ({ name }: { name: string }) => (
+const KeyFigure = ({ words }: { words?: string }) => (words ? <>{' '}<b className="font-semibold tabular-nums text-ink">{words}</b></> : null);
+
+const FillKey = ({ fill }: { fill: Pick<RangeFill, 'name' | 'tone' | 'figure'> }) => (
+  <span className={RANGE_KEY}>
+    <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${FILL[fill.tone]}`} />
+    {fill.name}
+    <KeyFigure words={fill.figure} />
+  </span>
+);
+
+const MarkKey = ({ name, figure }: { name: string; figure?: string }) => (
   <span className={RANGE_KEY}>
     <span aria-hidden className="h-[14px] w-[2px] shrink-0 bg-ink" />
     {name}
+    <KeyFigure words={figure} />
   </span>
 );
 
@@ -227,12 +240,7 @@ const MarkKey = ({ name }: { name: string }) => (
 export function RangeKey({ fill, mark }: { fill?: Pick<RangeFill, 'name' | 'tone'>; mark: string }) {
   return (
     <p data-range-key className={RANGE_KEYS}>
-      {fill ? (
-        <span className={RANGE_KEY}>
-          <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${FILL[fill.tone]}`} />
-          {fill.name}
-        </span>
-      ) : null}
+      {fill ? <FillKey fill={fill} /> : null}
       <MarkKey name={mark} />
     </p>
   );

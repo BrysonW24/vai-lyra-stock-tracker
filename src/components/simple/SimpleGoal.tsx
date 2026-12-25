@@ -6,6 +6,7 @@ import { Flag } from 'lucide-react';
 import type { GoalProgress } from '@/lib/goal';
 import type { PortfolioAction } from '@/lib/portfolio-actions';
 import { Action, RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
+import { useDirectCalls } from '@/components/DirectCalls';
 import { useGradientTaken } from '@/components/GradientTaken';
 import { useHomeCards } from '@/components/HomeCard';
 import { Segmented, TextField } from '@/components/ScreenKitForms';
@@ -35,9 +36,12 @@ export const FLAGS_IN_SIGHT = 3;
  * Which flags on the book the card lists, in order: every exit and urgent flag, then the opportunity
  * flags, then "Nothing flagged yet" (weights and loss lines not checked - never an all-clear). The idle
  * cash and behind-pace notes and the true all-clear are left out. `folded` are the opportunity rows past
- * the first three rows in all; exit and urgent rows never fold.
+ * the first three rows in all; exit and urgent rows never fold. A holding's size is left to the "Past your limit" card,
+ * which holds it to the reader's own limit and never to Lyra's 20%. `direct` is the founder's own account
+ * (`useDirectCalls`): its line on size says more than that card does, so it stays here.
  */
-export function goalFlags(actions: PortfolioAction[]): { shown: PortfolioAction[]; folded: PortfolioAction[] } {
+export function goalFlags(all: PortfolioAction[], direct = false): { shown: PortfolioAction[]; folded: PortfolioAction[] } {
+  const actions = direct ? all : all.filter((action) => action.kind !== 'trim_concentration');
   const protect = actions.filter((action) => PROTECT.has(action.urgency));
   const chances = actions.filter((action) => action.urgency === 'opportunity');
   const unchecked = actions.filter((action) => action.id === 'splits-unchecked');
@@ -67,7 +71,7 @@ function FlagRow({ flag }: { flag: PortfolioAction }) {
 
 function Flags({ actions }: { actions: PortfolioAction[] }) {
   const [open, setOpen] = useState(false);
-  const { shown, folded } = goalFlags(actions);
+  const { shown, folded } = goalFlags(actions, useDirectCalls());
   if (shown.length === 0 && folded.length === 0) return null;
   return (
     <div className="mt-2 border-t border-line pt-2">
