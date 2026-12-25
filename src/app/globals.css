@@ -568,6 +568,7 @@ pre[class*='font-mono'] {
  * (lib/setup-first-draw) leaves words in data-setup on <html>; a part drawn for one of them shows only with it, and a
  * part that does not suit it goes. Only the first drawing carries these marks: once the app has read the browser they are gone.
  */
+html:not([data-setup~='holds']) [data-setup-if='holds'],
 html:not([data-setup~='holds-us']) [data-setup-if='holds-us'],
 html:not([data-setup~='holds-other']) [data-setup-if='holds-other'],
 html:not([data-setup~='set-up']) [data-setup-if='set-up'],
@@ -591,6 +592,10 @@ html[data-setup~='skip-markets'] [data-setup-unless~='skip-markets'],
 html[data-setup~='skip-strategy'] [data-setup-unless~='skip-strategy'],
 html[data-setup~='skip-capital'] [data-setup-unless~='skip-capital'],
 html[data-setup~='names'] [data-setup-closes] > :not(summary) {
+  display: none !important;
+}
+/* A Home cell that holds only a card for someone who owns something takes no room, and no gap, for anyone else. */
+html:not([data-setup~='holds']) [data-widget]:has(> [data-setup-if='holds']:only-child) {
   display: none !important;
 }
 html[data-setup~='names'] [data-setup-closes] > summary > svg {

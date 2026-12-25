@@ -253,6 +253,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
         </Suspense>
       ) : null,
     },
+    // Under the markets, as home-v3.html has it; on a laptop it sits under the book. Only for someone who owns something.
+    calmWidget('moved'),
     sampleBook && sampleNames ? { id: 'watching', node: <TourHomeWatching data={data} sample={sampleNames} start={tourShown(jar?.get(TOUR_NAMES_COOKIE)?.value)} /> } : calmWidget('watching'),
     // A public scan may be available even when the reader has no account.
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },

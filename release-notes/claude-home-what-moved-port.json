@@ -1,0 +1,8 @@
+{
+  "title": "Home shows what moved your portfolio",
+  "highlights": [
+    "Home has a new card, What moved your portfolio: one bar for each holding, in money, the largest lift first, adding up to the change on the card above.",
+    "The card says the day the moves are from, where the prices are from, the day of the exchange rate when one was used, and which holdings have no bar and why.",
+    "The card keeps the same height while it loads and after, so nothing under it moves."
+  ]
+}
