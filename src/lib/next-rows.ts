@@ -86,14 +86,22 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 const inDays = (days: number) => (days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`);
 const openName = (symbol: string) => ({ label: `Open ${symbol}`, href: `/tickers/${symbol}` });
+/** Your money, in setup: where the most to hold in one name is chosen. */
+const YOUR_MONEY = '/onboarding?beat=capital&only=1';
 const OPEN_PORTFOLIO = { label: 'Open portfolio', href: '/portfolio' };
 /** Steps of five points, so a share of the holdings that drifts by one is the same fact, and one that keeps growing is not. */
 const step = (value: number) => Math.floor(Math.abs(value) / 5) * 5;
+
+/** The largest first, one row to a name. One with no price has no size to compare, so it is left out. */
+export const largestFirst = (holdings: PortfolioHolding[]) => onePerName(holdings).filter(isPriced).sort((a, b) => b.portfolioWeight - a.portfolioWeight);
 
 function reachedRows(input: NextInput): NextRow[] {
   const limit = oneNameLimit(input.maxPositionPct);
   // A line the reader may have set, that Lyra could not read, is never replaced by Lyra's own.
   const facts = everyReached(input).filter((fact) => !input.limitsUnread || (fact.kind !== 'loss' && fact.kind !== 'size'));
+  // Lyra's own size line is nobody's limit, so it is never said as one: with none saved, only the largest holding is named.
+  const [largest, second] = largestFirst(input.holdings);
+  const sizes = (fact: ReachedFact) => limit.own || (fact.symbol === largest?.symbol && second !== undefined);
   const of = (kind: ReachedFact['kind'], sort: (a: ReachedFact, b: ReachedFact) => number) => facts.filter((fact) => fact.kind === kind).sort(sort);
   const on = (fact: ReachedFact) => (fact.day ? ` · ${dayInWords(fact.day)}` : '');
   return [
@@ -117,14 +125,25 @@ function reachedRows(input: NextInput): NextRow[] {
       date: fact.day,
       action: openName(fact.symbol),
     })),
-    ...of('size', (a, b) => b.value - a.value).map((fact): NextRow => {
+    ...of('size', (a, b) => b.value - a.value).filter(sizes).map((fact): NextRow => {
       const whole = Math.round(fact.value);
+      if (!limit.own) {
+        const level = second !== undefined && Math.round(second.portfolioWeight) === whole;
+        return {
+          key: `size:${fact.symbol}:${fact.line}:${step(fact.value)}`,
+          kind: 'look',
+          text: level ? `${fact.symbol} is one of your largest holdings, ${whole}% of your portfolio` : `Your largest holding is ${fact.symbol}, ${whole}% of your portfolio`,
+          detail: `You have not set a limit for one name${on(fact)}`,
+          date: fact.day,
+          action: { label: 'Set your own limit', href: YOUR_MONEY },
+        };
+      }
       return {
         key: `size:${fact.symbol}:${fact.line}:${step(fact.value)}`,
         kind: 'look',
         // 25.3% beside a limit of 25% needs its decimal, or the row contradicts itself.
         text: `${fact.symbol} is ${whole > (fact.line as number) ? whole : fact.value.toFixed(1)}% of your portfolio`,
-        detail: `${limit.own ? `Above your limit of ${limit.pct}% in one name` : `Above ${limit.pct}% in one name, the limit until you set yours`}${on(fact)}`,
+        detail: `Above your limit of ${limit.pct}% in one name${on(fact)}`,
         date: fact.day,
         action: { label: 'Open the trade check', href: tradeCheckHref(), handsOver: { to: 'trade-check', symbol: fact.symbol } },
       };

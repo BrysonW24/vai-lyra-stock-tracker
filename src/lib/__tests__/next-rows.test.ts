@@ -77,7 +77,6 @@ describe('the rows as drawn', () => {
       key: 'size:CBA.AX:25:35', kind: 'look', text: 'CBA.AX is 38% of your portfolio', detail: 'Above your limit of 25% in one name · Wed 23 Dec', date: '2026-12-23',
       action: { label: 'Open the trade check', href: '/portfolio#check-buy', handsOver: { to: 'trade-check', symbol: 'CBA.AX' } },
     });
-    expect(first({ holdings: heavy, maxPositionPct: null })?.detail).toBe('Above 20% in one name, the limit until you set yours · Wed 23 Dec');
     expect(first({ holdings: [holding('CBA.AX', 25.3), ...BOOK.slice(0, 4)] })?.text).toBe('CBA.AX is 25.3% of your portfolio');
   });
 
@@ -176,6 +175,23 @@ describe('the ranking', () => {
       'old-price:BHP.AX@2026-12-21', 'setup', 'telegram', 'no-level:CBA.AX',
     ]);
     expect(next.more).toBe(7);
+  });
+
+  it('with no limit of their own it names the largest holding and where to set one, and shows no number as a limit', () => {
+    const none = (holdings: PortfolioHolding[]) => nextRows(input({ holdings, maxPositionPct: null })).rows.filter((row) => row.key.startsWith('size:'));
+    // BHP.AX, at 22%, is over Lyra's own line too, and is not the largest.
+    expect(none(heavy)).toEqual([{
+      key: 'size:CBA.AX:20:35', kind: 'look', text: 'Your largest holding is CBA.AX, 38% of your portfolio', detail: 'You have not set a limit for one name · Wed 23 Dec', date: '2026-12-23',
+      action: { label: 'Set your own limit', href: '/onboarding?beat=capital&only=1' },
+    }]);
+    expect(none([holding('CBA.AX', 40), holding('BHP.AX', 40), holding('CSL.AX', 20)]).map((row) => row.text)).toEqual(['CBA.AX is one of your largest holdings, 40% of your portfolio']);
+    // One holding is the whole portfolio, which says nothing.
+    expect(none([holding('CBA.AX', 100)])).toEqual([]);
+    // One with no price has no size to compare, wherever it sits in the list.
+    const noPrice = holding('BHP.AX', Number.NaN, { marketValue: Number.NaN });
+    const [a, b] = [holding('CBA.AX', 60), holding('CSL.AX', 40)];
+    for (const list of [[a, noPrice, b], [noPrice, a, b]]) expect(none(list).map((row) => row.text)).toEqual(['Your largest holding is CBA.AX, 60% of your portfolio']);
+    expect(none([holding('CBA.AX', 100), noPrice])).toEqual([]);
   });
 
   it('never gives the score as a reason, and what it hides does not hide the size limit behind it', () => {

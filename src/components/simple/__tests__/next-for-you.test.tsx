@@ -136,11 +136,11 @@ describe('Next for you on Home', () => {
   });
 
   describe('while the split read for a holding is late, failed or unclear', () => {
-    // One holding is 100% of the book, so once its figures settle it is over the 20% limit.
+    // One holding is 100% of the book, so once its figures settle it is over the limit of 20% they set.
     const book = (quote: Record<string, unknown>) => {
       const signals = [signal('NVDA', 100)];
       const holdings = buildLocalPortfolioHoldings([{ symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 }] as never, signals, { NVDA: { price: 100, currency: 'USD', ...quote } } as never, { awaitSplits: true });
-      return props({ place: 'solo', mode: 'solo', holdings, signals, watchlist: [], watchedSymbols: ['NVDA'], maxPositionPct: null });
+      return props({ place: 'solo', mode: 'solo', holdings, signals, watchlist: [], watchedSymbols: ['NVDA'], maxPositionPct: 20 });
     };
 
     it('says it is still checking, and states no limit', () => {

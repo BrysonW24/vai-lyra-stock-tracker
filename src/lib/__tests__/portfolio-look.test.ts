@@ -71,7 +71,12 @@ describe('needs a look', () => {
     expect(sized(null).join()).not.toMatch(/limit|20%/);
     expect(sized(22)).toEqual([expect.stringMatching(/^CBA\.AX is 38% .*Above your limit of 22% in one name/), expect.stringMatching(/^BHP\.AX is 24% .*Above your limit of 22% in one name/)]);
     const level = [held('CBA.AX', 38), held('BHP.AX', 38), held('TLS.AX', 12), held('CSL.AX', 12)];
-    expect(sized(null, level)).toEqual(['CBA.AX is 38% of your portfolio | Level with BHP.AX, your two largest']);
+    expect(sized(null, level)).toEqual(['CBA.AX is 38% of your portfolio | One of your largest holdings, level with BHP.AX']);
+    // One with no price has no size to compare, wherever it sits in the list.
+    const noPrice = held('TLS.AX', Number.NaN, { marketValue: Number.NaN });
+    const [a, b] = [held('CBA.AX', 60), held('BHP.AX', 40)];
+    for (const list of [[a, noPrice, b], [noPrice, a, b]]) expect(sized(null, list)).toEqual(['CBA.AX is 60% of your portfolio | Your largest holding by A$2,000']);
+    expect(sized(null, [held('CBA.AX', 100), noPrice])).toEqual([]);
   });
 
   it('names limits it could not read, uses none in their place, and never says all is quiet', () => {
@@ -125,8 +130,13 @@ describe('needs a look', () => {
     expect(look({ holdings, closes: steady })).toMatchObject({ quiet: expect.stringContaining('No holding is past a limit'), notes: [] });
   });
 
-  it('never calls one holding too large, and draws nothing with none', () => {
-    expect(look({ holdings: [held('CBA.AX', 100)] }).rows).toEqual([]);
+  it('holds one holding to a limit they set and to no other, and draws nothing with none', () => {
+    const one = (maxPositionPct: number | null) =>
+      look({ holdings: [held('CBA.AX', 100)], closes: { 'CBA.AX': flat }, reader: { place: 'account', mode: 'supabase', signals: [], maxPositionPct } });
+    expect(said(one(25))).toEqual([expect.stringMatching(/^CBA\.AX is 100% .*Above your limit of 25% in one name/)]);
+    expect(one(25).quiet).toBeNull();
+    expect(one(null).rows).toEqual([]);
+    expect(one(null).quiet).toContain('No holding is past a limit');
     expect(needsALook({ holdings: [], closes: null, indices: null, reader: { place: 'account', mode: 'supabase', signals: [] } })).toBeNull();
   });
 });
