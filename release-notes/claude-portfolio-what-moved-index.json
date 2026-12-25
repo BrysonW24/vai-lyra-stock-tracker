@@ -1,9 +1,0 @@
-{
-  "title": "What moved your portfolio now says what the S&P 500 did that day",
-  "bump": "patch",
-  "highlights": [
-    "On Portfolio, the card of each holding's part in the day is now titled What moved your portfolio, with its day.",
-    "Under it is the S&P 500's move on its own latest day, with where the closes are from. When your holdings moved on a different day, as Australian shares do, both days are named.",
-    "When the index cannot be read the card says there is no index price. It never shows 0 in its place."
-  ]
-}
