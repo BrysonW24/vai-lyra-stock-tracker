@@ -2,9 +2,11 @@
 
 import { MoversStrip } from '@/components/radar/MoversStrip';
 import { ScanCard, ScanCardPending, type ScanGroup, type ScanView } from '@/components/radar/ScanDots';
+import { UpTheListRow } from '@/components/radar/UpTheList';
 import { WhyItScored, type StatusRecord } from '@/components/radar/WhyItScored';
 import { allDaily, rowMove, scannedWords, scoredLabel } from '@/components/radar/words';
 import type { StockDots } from '@/lib/market/dot-plot';
+import type { UpTheList } from '@/lib/market/up-the-list';
 import type { TrackRecordGroup } from '@/lib/track-record';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -205,6 +207,7 @@ function FromHome({ words, clear, onClear, mark }: { words: string; clear: strin
 export function RadarList({
   signals,
   dots,
+  topEight,
   groups,
   portfolioSymbols,
   watchlistSymbols,
@@ -220,6 +223,8 @@ export function RadarList({
   signals: SignalRow[];
   /** The same names on two measures at once, still being read when the list is drawn. Leave out where Lyra's own scan is not running. */
   dots?: { scan: Promise<StockDots | null>; sub: string; source: string };
+  /** The top eight over five closes, still being worked out when the list is drawn. Leave out where no name has a daily score. */
+  topEight?: Promise<UpTheList | null>;
   /** Each scanned name's group from the scan list, by its group name. A name without one shows its company alone. */
   groups: Record<string, string>;
   portfolioSymbols: string[];
@@ -606,6 +611,9 @@ export function RadarList({
           )}
         </>
       )}
+
+      {/* One tap from the list in score order, which is the order it is about. */}
+      {topEight && sort === 'score' && signals.length > 0 ? <UpTheListRow list={topEight} /> : null}
 
       {/* The render's own words; examples have no price source, so they keep the kit's line. */}
       <SourceLine words={!examples && readAt ? `Prices: Yahoo Finance, ${allDaily(signals) ? 'read' : 'scanned'} ${scannedWords(readAt, zone)}` : undefined} />
