@@ -1,5 +1,6 @@
 'use client';
 
+import { HandsOver } from '@/components/HandsOver';
 import { endedListing, holdingAdvice } from '@/lib/ended-listings';
 import { dayMove } from '@/lib/day-move';
 import { moveDayWords } from '@/lib/home-words';
@@ -8,7 +9,7 @@ import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
 import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
-import { bookOf, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal, addPurchaseDateHref, splitUnclearFix, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
+import { bookOf, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal, ADD_PURCHASE_DATE_HREF, splitUnclearFix, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -684,7 +685,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
             <p>Share count unclear after a split for {unresolvedNames.join(', ')}. Left out of value, cost and gain.</p>
             {unclearFix.lines.map((line) => <p key={line}>{line}</p>)}
             {unclearFix.needDate.map((symbol) => (
-              <TextAction key={symbol} href={addPurchaseDateHref(symbol)} label={unclearFix.needDate.length > 1 ? `Add purchase date for ${symbol}` : 'Add purchase date'} ariaLabel={`Add purchase date for ${symbol}`} />
+              <HandsOver key={symbol} to="purchase-date" symbol={symbol}>
+                <TextAction href={ADD_PURCHASE_DATE_HREF} label={unclearFix.needDate.length > 1 ? `Add purchase date for ${symbol}` : 'Add purchase date'} ariaLabel={`Add purchase date for ${symbol}`} />
+              </HandsOver>
             ))}
           </div>
         )}
