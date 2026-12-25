@@ -3,6 +3,7 @@ import { Notice, SourceLine } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { LoopGoalCard, LoopIdeaCard, LoopPaidCard, LoopSteps, LoopTryingCard } from '@/components/loop/LoopCards';
 import { LoopTry } from '@/components/loop/LoopTry';
+import { CannotTry } from '@/components/practice/CannotTry';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getDashboardData } from '@/lib/data';
 import { goalNow, moneyUnread } from '@/lib/goal-now';
@@ -13,6 +14,7 @@ import type { TodaysIdea } from '@/lib/loop/idea';
 import { readTodaysIdea } from '@/lib/loop/read-idea';
 import { aheadBehind, checkedTo, latestResult, tryingNow } from '@/lib/loop/trades';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { whyNotTry } from '@/lib/trading/can-try';
 import { readPretendTrades, type PretendTradesRead } from '@/lib/trading/pretend-trades';
 import { readTradeSplits } from '@/lib/trading/trade-splits-read';
 
@@ -54,6 +56,12 @@ export default async function TestAnIdeaPage() {
   // Only while it is in Trying now: once its checks are done the idea's evidence is shown again.
   const tryingIdea = idea.state === 'idea' && trying.some((row) => row.symbol === idea.idea.symbol);
 
+  // An idea can rest on insider buying alone, so its company may have no score. The button is offered only where the order can be placed.
+  const tryIt = (symbol: string) => {
+    const why = data.unavailable ? null : whyNotTry(data.signals.find((row) => row.symbol === symbol), symbol, now);
+    return why ? <CannotTry why={why} /> : <LoopTry symbol={symbol} />;
+  };
+
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-[16px] pb-28 text-ink lg:max-w-[1160px] xl:pb-6">
@@ -64,9 +72,9 @@ export default async function TestAnIdeaPage() {
           </section>
         ) : (
           <>
-            <LoopSteps on={[goal.state === 'standing', idea.state === 'idea', trying.length > 0, result !== null]} />
+            <LoopSteps on={[goal.state === 'standing' || goal.state === 'no_standing', idea.state === 'idea', trying.length > 0, result !== null]} />
             <LoopGoalCard goal={goal} />
-            <LoopIdeaCard read={idea} trying={tryingIdea} action={(symbol) => <LoopTry symbol={symbol} />} />
+            <LoopIdeaCard read={idea} trying={tryingIdea} action={tryIt} />
             <LoopTryingCard state={tradesState} rows={trying} />
             <LoopPaidCard state={tradesState} result={result} counts={trades.state === 'ready' ? aheadBehind(trades.counts) : null} countsTo={checkedTo(kept)} />
             {/* Each card names its own figures' sources and days: one line here could not, and read as the source of them all. */}

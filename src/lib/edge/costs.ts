@@ -38,6 +38,9 @@ export const DEFAULT_COST_MODEL: CostModel = {
  */
 export const DEFAULT_PAPER_STARTING_CASH = 5000;
 
+/** The amounts a pretend trade offers. Yen has no cents, so a hundred times the figure is the same sort of size. */
+export const amountsIn = (currency: string): number[] => [500, 1000, 2000].map((amount) => (currency === 'JPY' ? amount * 100 : amount));
+
 /**
  * Flat per-fill slippage the paper-bot fill simulator applies to the reference price (0.1%). Lives
  * here in the cost model (its former home, paper-trading.ts, was ~90% dead code and was removed in

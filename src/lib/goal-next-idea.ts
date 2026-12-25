@@ -1,11 +1,9 @@
 import type { DashboardData, SignalRow } from '@/types/scanner';
 import type { CalendarEvent } from '@/lib/calendar';
 import { formatNumber } from '@/lib/format';
-import { tradingCurrency } from '@/lib/fx';
-import { markPrice } from '@/lib/mark-price';
 import type { SignalHistory } from '@/lib/outcomes';
-import { isKnown } from '@/lib/score-words';
 import { dayWords } from '@/lib/track-record';
+import { whyNotTry } from '@/lib/trading/can-try';
 import { onesToWatch, type WatchReason } from '@/lib/watch-reasons';
 
 /**
@@ -31,9 +29,6 @@ export interface GoalIdea {
  */
 export const GOAL_CARD_TRADES_KEPT = true;
 
-/** A pretend trade needs a real price in a currency practice money is kept in: the stock page's own rule. */
-const canTry = (signal: SignalRow) => isKnown(signal.score) && markPrice(signal) > 0 && tradingCurrency(signal.symbol) !== null;
-
 /**
  * "41 of 58 strong setups rose above costs in 20 trading days". It names what was counted, because it sits under one
  * name's own reasons and is not a count of those; "rose" is above the cost of trading (outcomes.ts). Only a real
@@ -55,16 +50,18 @@ export function ideaResults(events: readonly CalendarEvent[] | null, symbol: str
  * with a reason to show. Null for a reader with no account's book (the sample, Solo), when the day's rows could not
  * be read, and on a day with no such name: the card then ends as it did before.
  */
-export function goalIdea({ data, sourced, history, events, today }: {
+export function goalIdea({ data, sourced, history, events, today, now }: {
   data: Pick<DashboardData, 'mode' | 'unavailable' | 'signals' | 'watchlist' | 'portfolio'>;
   sourced: Record<string, readonly WatchReason[]>;
   history: SignalHistory | undefined;
   events: readonly CalendarEvent[] | null;
   today: string;
+  /** The time now: a price older than the last finished session can't be tried, so that name is passed over. */
+  now: Date;
 }): GoalIdea | null {
   if (data.mode !== 'supabase' || data.unavailable) return null;
   const mine = [...data.watchlist, ...data.portfolio].map((row) => row.symbol);
-  const one = onesToWatch(data.signals, mine).ones.find(({ signal }) => canTry(signal));
+  const one = onesToWatch(data.signals, mine).ones.find(({ signal }) => whyNotTry(signal, signal.symbol, now) === null);
   if (!one) return null;
   return {
     signal: one.signal,
