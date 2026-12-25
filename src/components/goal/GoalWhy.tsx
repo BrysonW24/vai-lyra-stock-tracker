@@ -121,7 +121,7 @@ function SharesCard({ path, shares, today, rows }: { path: PathNow; shares: Shar
             subTone={row?.tone ?? 'flat'}
             href={`/tickers/${symbol}`}
             prefetch={false}
-            below={<RangeBar fills={[{ name: symbol, share: Math.abs(change) / most, tone: change < 0 ? 'down' : 'up' }]} label={`${symbol} ${figure}`} />}
+            below={<RangeBar fills={[{ name: symbol, share: Math.abs(change) / most, tone: change < 0 ? 'negative' : 'positive' }]} label={`${symbol} ${figure}`} />}
           />
         );
       })}

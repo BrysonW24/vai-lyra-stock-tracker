@@ -153,7 +153,7 @@ export function PlanLine({
 /**
  * One fill of a `RangeBar`: its share of the track (0 to 1) and its look. `quiet` is what is already there, `accent` what
  * is being added. `blue` is how far along, `own` is the first series colour (what happened, against a mark for what was
- * expected). `up` and `down` are green and red, only for a rise or a fall whose figure is printed beside it.
+ * expected). `positive` and `negative` are a gain and a loss, whose words beside the bar say which.
  */
 export type RangeFill = {
   name: string;
@@ -163,7 +163,7 @@ export type RangeFill = {
   figure?: string;
 };
 
-const FILL = { quiet: 'bg-ink-3', accent: 'bg-accent', blue: 'bg-blue', own: 'bg-series-1', up: 'bg-positive', down: 'bg-negative' } as const;
+const FILL = { quiet: 'bg-ink-3', accent: 'bg-accent', blue: 'bg-blue', own: 'bg-series-1', positive: 'bg-positive', negative: 'bg-negative' } as const;
 const RANGE_KEY = 'inline-flex min-h-[24px] items-center gap-[6px]';
 const RANGE_KEYS = 'flex flex-wrap gap-x-[12px] gap-y-[4px] text-small text-ink-2';
 
