@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { markPrice, markSessions, markSourceWords, orderPriceFrom, orderPriceWords, rateSourceWords } from '@/lib/mark-price';
+import { markPrice, markSessions, markSourceWords } from '@/lib/mark-price';
 
 const dashboard = vi.hoisted(() => ({ signals: [{ symbol: 'NVDA', close: 180, sample: true }] as Array<{ symbol: string; close: number; sample?: boolean }> }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => dashboard }));
 
 import { getPaperAccountSummary, recordPaperFill } from '@/lib/trading/paper-account-store';
+import { orderPriceFrom, orderPriceWords, rateSourceWords } from '@/lib/mark-price';
 
 describe('markPrice', () => {
   it('is not a sample close, or a missing or bad one', () => {
