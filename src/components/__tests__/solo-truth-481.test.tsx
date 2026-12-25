@@ -29,12 +29,12 @@ const nvda = {
 
 describe('V5B-035 the unmet gate comes first', () => {
   it('names price against the buy level before the engine volume note', () => {
-    expect(watchRuleReason(nvda)).toBe('Price $132.82 is $12.82 above your $120.00. Score 60 meets your 60.');
+    expect(watchRuleReason(nvda)).toBe('Price US$132.82 is US$12.82 above your US$120.00. Score 60 meets your 60.');
     // The reason sits behind each row's "More" on the one list.
     render(<WatchTriggers rows={[nvda]} signals={[]} soloMode={false} simple />);
     const text = document.querySelector('[data-watch-list] [data-watch-reason]')?.textContent ?? '';
-    expect(text.indexOf('$12.82 above your $120.00')).toBeGreaterThan(-1);
-    expect(text.indexOf('$12.82 above')).toBeLessThan(text.indexOf('Volume confirmation is weak'));
+    expect(text.indexOf('US$12.82 above your US$120.00')).toBeGreaterThan(-1);
+    expect(text.indexOf('US$12.82 above')).toBeLessThan(text.indexOf('Volume confirmation is weak'));
   });
 });
 

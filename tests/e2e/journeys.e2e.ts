@@ -107,7 +107,7 @@ test.describe('someone already set up', () => {
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     // The compact gap bar formats a whole-dollar level without the cents.
     const row = page.locator('[data-watch-list] > li', { hasText: 'AMD' });
-    const level = /your \$460 level/;
+    const level = /your US\$460 level/;
     await expect(row).toContainText(level);
 
     await page.reload();

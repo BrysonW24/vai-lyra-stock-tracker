@@ -57,7 +57,7 @@ describe('/trades for a visitor on Look around', () => {
     window.localStorage.setItem('lyra.trades.logs', JSON.stringify([trade]));
     book.data = served({ lookAround: true });
     render(await TradesPage());
-    expect(await screen.findByRole('button', { name: /^BUY KESTR 10 shares at \$100\.00/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^BUY KESTR 10 shares at US\$100\.00/ })).toBeTruthy();
     expect(screen.getByText('Bought')).toBeTruthy();
     expect(asked()).not.toContain('/api/trades');
   });

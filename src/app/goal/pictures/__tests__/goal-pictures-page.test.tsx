@@ -52,7 +52,7 @@ describe('/goal/pictures, the six cards', () => {
     expect(screen.getByRole('heading', { name: 'Growth on growth' })).toBeTruthy();
     expect(text()).toContain('Your goal in six pictures · 1 of 6');
     expect(text()).toContain('Growth in year 8');
-    expect(text()).toMatch(/Arithmetic on your answers at \d+(\.\d)?% a year\s+Not a forecast/);
+    expect(text()).toMatch(/Arithmetic on your answers at \d+(\.\d)?% a year, from the day you set your goal\s+Not a forecast/);
     expect(hrefOf('Next')).toBe('/goal/pictures?card=2');
     expect(screen.queryByRole('link', { name: 'Set a goal' })).toBeNull();
   });

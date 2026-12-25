@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import { savedDayWords } from '@/components/trades/trade-day';
-import { formatCurrency, formatNumber, formatShares } from '@/lib/format';
+import { formatNumber, formatSharePrice, formatShares } from '@/lib/format';
 import { dayLabel } from '@/lib/local-day';
 import { loadLocalTradeLogs, LOCAL_TRADE_ID_PREFIX, TRADES_CHANGED_EVENT } from '@/lib/local-trades';
 import { currencyForSymbol } from '@/lib/symbols';
@@ -67,7 +67,7 @@ function currencyOf(trade: HoldingTrade): string {
 /** What one share was bought or sold at, in the trade's own currency. */
 export function tradePrice(trade: HoldingTrade): string {
   const code = currencyOf(trade);
-  return /^[A-Z]{3}$/.test(code) ? formatCurrency(trade.fill_price, code) : `${formatNumber(trade.fill_price, 2)} (currency unknown)`;
+  return /^[A-Z]{3}$/.test(code) ? formatSharePrice(trade.fill_price, code) : `${formatNumber(trade.fill_price, 2)} (currency unknown)`;
 }
 
 /** "Bought 10 at US$100.00", the price in the trade's own currency. */

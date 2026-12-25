@@ -25,10 +25,10 @@ describe('Solo watch rule rows', () => {
     expect(rows).toHaveLength(2);
     // The price is the first figure on a row's second line.
     const first = rows.map((row) => within(row).getAllByRole('paragraph')[0].textContent);
-    expect(first[0]).toMatch(/^\$132\.82/);
+    expect(first[0]).toMatch(/^US\$132\.82/);
     expect(first[1]).toMatch(/^Price unavailable/);
-    expect(rows[0].textContent).toContain('your $150 level');
-    expect(within(rows[0]).getByLabelText(/your \$150\.00 level/)).toBeTruthy();
+    expect(rows[0].textContent).toContain('your US$150 level');
+    expect(within(rows[0]).getByLabelText(/your US\$150\.00 level/)).toBeTruthy();
     expect(rows[1].querySelector('[data-level-gap]')).toBeNull();
   });
 });

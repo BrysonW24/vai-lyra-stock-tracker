@@ -44,9 +44,9 @@ describe('the plan tag on a holding row', () => {
   });
 
   it('names the level, whole dollars when it is whole, else the review date', () => {
-    expect(tag(plan({ level: 430 }))).toEqual({ text: 'Plan: level $430', kind: 'info' });
-    expect(tag(plan({ level: 127.5 }))?.text).toBe('Plan: level $127.50');
-    expect(tag(plan({ level: 400, levelTo: 380 }))?.text).toBe('Plan: $380 to $400');
+    expect(tag(plan({ level: 430 }))).toEqual({ text: 'Plan: level US$430', kind: 'info' });
+    expect(tag(plan({ level: 127.5 }))?.text).toBe('Plan: level US$127.50');
+    expect(tag(plan({ level: 400, levelTo: 380 }))?.text).toBe('Plan: US$380 to US$400');
     expect(tag(plan({ reviewDate: '2027-01-15' }))).toEqual({ text: 'Plan: review 15 Jan', kind: 'info' });
     expect(tag(plan({ reason: 'chips' }))?.text).toBe('Plan saved');
   });

@@ -68,7 +68,7 @@ export function formatCurrency(value: number, currency = 'USD'): string {
 export const currencySign = (currency: string): string => (currency === 'USD' ? 'US$' : formatCurrency(0, currency).replace(/[\d.,\s]/g, ''));
 
 /**
- * Book money in whole dollars, as the approved Portfolio render draws it ("$10,078", "Paid $2,404").
+ * Book money in whole dollars, with no country on a US figure ("$10,078"). Beside other money use formatWholeMoney.
  * A price per share keeps its cents through formatCurrency. Under half a dollar reads as $0, never -$0.
  */
 export function formatWholeCurrency(value: number, currency = 'USD'): string {
@@ -93,9 +93,32 @@ export function formatCompactCurrency(value: number, currency = 'USD'): string {
   return formatCurrency(value, currency);
 }
 
-/** A price or level in its listing's currency: BHP.AX in A$, a US name in $, any other a plain number. */
+/** Puts "US" before a US dollar sign, wherever the minus is: "-$58" is "-US$58". Any other currency has its own sign already. */
+const withUs = (plain: string, currency: string): string => (currency === 'USD' ? plain.replace('$', 'US$') : plain);
+
+/**
+ * What a share costs, or what is held in it: "US$182.40", "A$45.10". A US figure says "US", since it is read beside
+ * totals in Australian dollars, where a bare "$" can be taken for either. A currency Lyra could not tell stays a
+ * plain number. On one row the price, the cost and the value all come from here or from the two under it, so they
+ * never disagree.
+ */
+export function formatSharePrice(value: number, currency: string): string {
+  return withUs(formatCurrency(value, currency), currency);
+}
+
+/** The same in whole money, for what a holding is worth: "US$10,078", "-US$58". */
+export function formatWholeMoney(value: number, currency: string): string {
+  return withUs(formatWholeCurrency(value, currency), currency);
+}
+
+/** The same for a tight chip: "US$13.1K". */
+export function formatCompactMoney(value: number, currency: string): string {
+  return withUs(formatCompactCurrency(value, currency), currency);
+}
+
+/** A price or level in its listing's currency: BHP.AX in A$, a US name in US$, any other a plain number. */
 export function formatListingPrice(value: number, symbol: string): string {
-  return formatCurrency(value, tradeCurrency(symbol));
+  return formatSharePrice(value, tradeCurrency(symbol));
 }
 
 /**

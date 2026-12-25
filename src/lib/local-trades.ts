@@ -76,7 +76,7 @@ import {
   type LocalHolding,
 } from './local-portfolio';
 import { tradeCurrency } from './symbols';
-import { formatCurrency, formatSessionDay, formatShares } from './format';
+import { formatSessionDay, formatSharePrice, formatShares } from './format';
 import {
   loadOnboardingSummary,
   saveOnboardingSummary,
@@ -341,8 +341,8 @@ async function planCash(cashDelta: number, tradeIn: string | undefined, tradedOn
     const moved = cents(cashDelta * fx.rate);
     fields = { cash_moved: moved, cash_currency: cashIn, fx_rate: fx.rate, fx_session: fx.session, ...(fx.source ? { fx_source: fx.source } : {}) };
     const rate = `${rateWords(fx.rate)} ${cashIn} per ${tradeIn}`;
-    words = `This buy comes to ${formatCurrency(Math.abs(moved), cashIn)} at ${rate}, more than the cash you have saved in Lyra, so it was not logged.`;
-    const amount = formatCurrency(Math.abs(moved), cashIn);
+    words = `This buy comes to ${formatSharePrice(Math.abs(moved), cashIn)} at ${rate}, more than the cash you have saved in Lyra, so it was not logged.`;
+    const amount = formatSharePrice(Math.abs(moved), cashIn);
     const day = formatSessionDay(fx.session);
     // A back-dated trade still takes the latest rate Lyra has: say so, rather than imply it is that day's.
     // A trade dated today is not back-dated, even when the latest rate is yesterday's close.

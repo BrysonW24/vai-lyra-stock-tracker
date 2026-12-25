@@ -70,7 +70,7 @@ describe('an opened holding on an account', () => {
   it('adds only what the head lacks: the two moves in dollars, then shares, average price and paid', () => {
     const area = one(account);
     // 1,200 after a 2% day: 1,200 - 1,200 / 1.02 = 23.53.
-    expect(lines(area)).toEqual(['Today: +$24', 'Since you bought: +$200', 'You hold: 10 shares', 'Average price: $100.00', 'Paid: $1,000']);
+    expect(lines(area)).toEqual(['Today: +US$24', 'Since you bought: +US$200', 'You hold: 10 shares', 'Average price: US$100.00', 'Paid: US$1,000']);
     // The head carries both percents, the worth and the share of the book: none of them again here.
     expect(area.textContent).not.toMatch(/%|Worth|Share of your book/);
   });
@@ -107,8 +107,8 @@ describe('an opened holding on an account', () => {
     opened(container, 'NVDA');
     const trades = container.querySelector('[data-holding-trades="NVDA"]') as HTMLElement;
     await waitFor(() => expect(trades.textContent).toContain('1 logged, 1 undone'));
-    expect(trades.textContent).toContain('Bought 10 at $100.00');
-    expect(trades.textContent).toContain('Bought 2 at $100.00, undone');
+    expect(trades.textContent).toContain('Bought 10 at US$100.00');
+    expect(trades.textContent).toContain('Bought 2 at US$100.00, undone');
     expect(trades.textContent).not.toContain('AMD');
     expect(within(trades).getByRole('link', { name: 'Trade log' }).getAttribute('href')).toBe('/trades');
   });

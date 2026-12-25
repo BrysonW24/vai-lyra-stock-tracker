@@ -28,6 +28,6 @@ it('uses the split-adjusted Solo level in Today instead of the price typed in ol
     signedIn={false}
     nowIso="2026-12-13T00:00:00Z"
   />);
-  await waitFor(() => expect(screen.getByText(/NVDA is \$90\.00, at or below the \$100\.00 level you set/)).toBeTruthy());
+  await waitFor(() => expect(screen.getByText(/NVDA is US\$90\.00, at or below the US\$100\.00 level you set/)).toBeTruthy());
   expect(screen.queryByText(/\$1,000\.00 level you set/)).toBeNull();
 });

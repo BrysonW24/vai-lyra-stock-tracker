@@ -15,7 +15,7 @@ import { WATCHLIST_EDIT_EVENT } from '@/lib/local-watchlist';
 import { DEFAULT_WATCHLIST_ALERT_PCTS } from '@/lib/onboarding';
 import { STRONG_SCORE } from '@/lib/score-bands';
 import { LEVEL_HELD } from '@/lib/alert-status';
-import { formatCurrency } from '@/lib/format';
+import { formatSharePrice } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
 import type { NotificationPreferences } from '@/lib/notifications/types';
 import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
@@ -183,7 +183,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     : [];
   const level = selected?.targetBuyZone;
   const levelText = selected?.levelUnchecked ? 'Level not checked' : level && Number.isFinite(level)
-    ? formatCurrency(level, tradeCurrency(selected!.symbol)) : 'No level set';
+    ? formatSharePrice(level, tradeCurrency(selected!.symbol)) : 'No level set';
   const hasLevel = !!level && Number.isFinite(level) && !selected?.levelUnchecked;
   const levelOf = (name: Name) => !!name.targetBuyZone && Number.isFinite(name.targetBuyZone) && !name.levelUnchecked;
   function description(name: Name) {
@@ -193,7 +193,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     const sizes = levelsOnly ? [] : moveLabels(portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : name.movementAlertPcts ?? []);
     if ((portfolio || WATCHLIST_ALERTS_SENT) && prefs?.[movement] && sizes.length) parts.push(`${sizes.join(', ')} moves`);
     // A whole-dollar level reads "$430 level", as the list is drawn; cents stay when the level has them.
-    if (prefs?.levelAlerts && name.targetBuyZone && !name.levelUnchecked) parts.push(`${formatCurrency(name.targetBuyZone, tradeCurrency(name.symbol)).replace(/\.00$/, '')} level`);
+    if (prefs?.levelAlerts && name.targetBuyZone && !name.levelUnchecked) parts.push(`${formatSharePrice(name.targetBuyZone, tradeCurrency(name.symbol)).replace(/\.00$/, '')} level`);
     if (prefs?.strongSetupAlerts && !levelsOnly) parts.push('strong setup');
     return parts.join(' · ') || name.symbol;
   }

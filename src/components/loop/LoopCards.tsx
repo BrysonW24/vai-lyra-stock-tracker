@@ -71,7 +71,7 @@ export function LoopSteps({ on }: { on: [boolean, boolean, boolean, boolean] }) 
 function Head({ step, href, tag, meta }: { step: number; href: string; tag?: { label: string; kind?: TagKind }; meta?: string }) {
   const { name, icon, group } = STEPS[step];
   return (
-    <ul>
+    <ul className="px-[16px]">
       <HeadlineRow title={name} icon={icon} group={group} href={href} tag={tag} meta={meta} metaWraps />
     </ul>
   );
@@ -148,7 +148,7 @@ export function LoopIdeaCard({ read, trying, action }: { read: TodaysIdea; tryin
   return (
     <section className={CARD} data-loop-card="idea">
       <Head step={1} href={`/tickers/${idea.symbol}`} />
-      <ul>
+      <ul className="px-[16px]">
         <TickerRow
           symbol={idea.symbol}
           company={idea.company}

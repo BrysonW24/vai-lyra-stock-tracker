@@ -26,7 +26,7 @@ describe('a name the reader holds but Lyra does not score (row 457)', () => {
     const text = screen.getByTestId('owned-not-scored').textContent ?? '';
     expect(text).toContain('You hold this');
     // No date came with the price, so it is never called the price now.
-    expect(text).toContain('At its last close $55.00');
+    expect(text).toContain('At its last close US$55.00');
     expect(text).not.toContain('Now');
     expect(text).toContain('does not score BHP');
   });
