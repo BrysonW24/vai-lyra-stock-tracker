@@ -3,6 +3,8 @@ import { asReturningVisitor, expect, test } from './support';
 const LESSONS = ['order-types', 'stops-and-stop-limits', 'short-selling', 'options-a-call', 'options-a-put', 'margin-loans', 'leveraged-and-inverse-funds'];
 
 /** Lessons 27 to 33 (learn-lessons-new-instruments-v3.html) on the narrowest phone: every word on the picture read, none over another, and a Try it row of a fair height. */
+const PAYOFF = ['short-selling', 'options-a-call', 'options-a-put'];
+
 for (const lesson of LESSONS) {
   test(`${lesson}: every word on its picture can be read at 320`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 740 });
@@ -16,7 +18,9 @@ for (const lesson of LESSONS) {
     const card = (await page.locator('section').filter({ has: row }).boundingBox())!;
     // A box holds a line's room above and under its letters too, so 2px of each is left out.
     const labels = await Promise.all((await page.locator('[data-sketch] text').all()).map(async (label) => ({ says: await label.textContent(), box: await label.boundingBox().then((full) => ({ ...full!, y: full!.y + 2, height: full!.height - 4 })) })));
-    expect(labels.length).toBeGreaterThan(0);
+    // Three lessons draw the kit's payoff chart, which places its own words and is held by its own tests.
+    if (PAYOFF.some((id) => lesson.endsWith(id))) await expect(page.locator('[data-payoff-chart]')).toBeVisible();
+    else expect(labels.length).toBeGreaterThan(0);
     for (const [place, { says, box }] of labels.entries()) {
       expect(box.x, `${says} starts inside the card`).toBeGreaterThanOrEqual(card.x);
       expect(box.x + box.width, `${says} ends inside the card`).toBeLessThanOrEqual(card.x + card.width);
