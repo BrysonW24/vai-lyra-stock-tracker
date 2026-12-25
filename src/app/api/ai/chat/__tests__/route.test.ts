@@ -795,6 +795,13 @@ describe("POST /api/ai/chat and the reader's card", () => {
     expect(shown()).not.toContain(`- ${holding.symbol}: $`);
   });
 
+  it("reads the card at the exchange rate of the total on the reader's pages", async () => {
+    const fx = { asOf: '24 Dec', usdPer: { AUD: 0.65 }, source: 'European Central Bank' };
+    mocks.data = { ...demoDashboardData, mode: 'supabase', fx } satisfies DashboardData;
+    await ask('How much of my book is AMD?');
+    expect(mocks.loadReaderCard).toHaveBeenCalledWith(fx);
+  });
+
   it('strips a figure that is neither on the card nor in the scan', async () => {
     mocks.answerWith.mockResolvedValue({ ok: true, text: 'AMD is 33.06% of your book. It is worth A$987,654.32.', provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
     const reply = await ask('How much of my book is AMD?');

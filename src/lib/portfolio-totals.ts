@@ -159,6 +159,8 @@ export interface FxRates {
   /** The day the rates are from, as shown to the reader, e.g. "10 Dec", or "read 10 Dec" when only the read is known. */
   asOf: string;
   usdPer: Record<string, number>;
+  /** Who published the rates and what was done to them, said beside the day wherever a total uses one. */
+  source?: string;
 }
 
 /** An amount in another currency at the day's rate, or null when there is no rate for it. */
