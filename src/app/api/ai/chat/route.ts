@@ -42,7 +42,6 @@ import { buildHybridKnowledgeBlock } from '@/lib/knowledge/hybrid';
 import { getUserConstraints, buildConstraintsBlock } from '@/lib/ai/user-context';
 import { toneFor } from '@/lib/ai/system-prompt';
 import { recordAiRun, hashInput } from '@/lib/ai/audit';
-import { recordQuestionSignal } from '@/lib/ai/question-signals';
 import { resolveAiCredentials } from '@/lib/ai/credentials';
 import { guardAiRoute } from '@/lib/api/ai-guard';
 import { parseTradeLogIntent, parseSellLogIntent, detectSellLogIntent, detectPriceWithoutAmount } from '@/lib/trading/trade-intent';
@@ -284,7 +283,6 @@ export async function POST(request: NextRequest) {
 
     // Advice is refused in code, before any model: one plain answer, the same on every deploy.
     if (last?.role === 'user' && asksForAdvice(last.content) && !parseTradeLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) }) && !parseSellLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) })) {
-      if (authenticated) recordQuestionSignal(last.content);
       return NextResponse.json({ ok: true, ...adviceRefusal(last.content, Boolean(soloContext?.withheld)) });
     }
 
@@ -311,7 +309,6 @@ export async function POST(request: NextRequest) {
         watching: new Set([...(authenticated && data && data.mode !== 'demo' && !data.unavailable ? data.watchlist : []), ...(soloContext?.watchlist ?? [])].map((row) => row.symbol)),
       });
       if (reply) {
-        if (authenticated) recordQuestionSignal(last.content);
         return NextResponse.json({
           ok: true,
           text: reply.text,
@@ -339,7 +336,6 @@ export async function POST(request: NextRequest) {
         ...(levels?.hold ? { held: LEVEL_HELD[levels.hold] } : {}),
         off: levels?.off,
       });
-      if (authenticated) recordQuestionSignal(last.content);
       return NextResponse.json({
         ok: true,
         text: reply.text,
@@ -407,7 +403,6 @@ export async function POST(request: NextRequest) {
     // did and places no order; the save itself refuses a name not held, more than held, or a share split in the way.
     const explicitSale = !explicitTrade && last?.role === 'user' ? parseSellLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) }) : null;
     if (last && explicitSale?.shares && explicitSale.price) {
-      if (authenticated) recordQuestionSignal(last.content);
       const saleCurrency = tradeCurrencyFor(explicitSale.symbol);
       return NextResponse.json({
         ok: true,
@@ -431,8 +426,6 @@ export async function POST(request: NextRequest) {
     // amount and a quote: ask for the two, instead of letting it fall through to a generic answer (a question
     // like "should I sell NVDA?" is not caught here: it was refused above).
     if (!explicitTrade && last?.role === 'user' && detectSellLogIntent(last.content)) {
-      // Raw question signals are an account product-learning feature, never Solo telemetry.
-      if (authenticated) recordQuestionSignal(last.content);
       return NextResponse.json({
         ok: true,
         text: 'Nothing was logged, because a sale needs the shares you sold and the price of each: type it like "I sold 10 shares of NVDA at $180", with your own count and price.',
@@ -442,7 +435,6 @@ export async function POST(request: NextRequest) {
 
     const priceOnly = !explicitTrade && last?.role === 'user' ? detectPriceWithoutAmount(last.content) : null;
     if (priceOnly) {
-      if (authenticated) recordQuestionSignal(last.content);
       return NextResponse.json({
         ok: true,
         text: `How much did you buy? That gives a price for ${priceOnly} but no amount, so nothing was logged. Type it like "I bought 10 shares of ${priceOnly} at $180", with your own count and price, or "I bought $500 of ${priceOnly}".`,
@@ -451,7 +443,6 @@ export async function POST(request: NextRequest) {
     }
 
     if (explicitTrade) {
-      if (authenticated) recordQuestionSignal(last.content);
       // A quote is reference context for an amount-only request. The reader must enter the shares
       // and actual fill price before confirmation; neither save path may turn a later quote into
       // an undisclosed fill.
@@ -674,9 +665,6 @@ export async function POST(request: NextRequest) {
     const named = answerRows(removeRealTimeClaims(finished.text, scanBasisSentence(data.latestRun?.finishedAt, new Date())).text, data, closeSetups);
     // What the reader was told in full, whatever of it the rows and the note now carry.
     const finalText = [named.said ?? named.text, ...(named.note ?? [])].join('\n\n');
-
-    // The Listening layer captures the question on purpose; the run itself is already on record.
-    if (authenticated && last?.role === 'user') recordQuestionSignal(last.content);
 
     // Persist this exchange for cross-session recall (opt-in + RLS enforced inside; best-effort).
     if (authenticated && last?.role === 'user') {
