@@ -63,6 +63,9 @@ jobs:
         run: npm run build
       - name: Take the pictures
         run: npx playwright test -c playwright.signed-in.config.ts ${{ matrix.projects }}
+      # For the walk below: one of its tests runs the nightly job itself (tests/signed-in/nightly-job.py).
+      - uses: ./.github/actions/setup-worker
+        if: ${{ !cancelled() && matrix.loop }}
       # The goal's whole loop, on the same build: a goal, an idea, two taps, a result (tests/signed-in/goal.loop.ts).
       # The two jobs with a `loop` walk it, each in its own engine: the phone in Safari's, the laptop in Chromium.
       # It starts a stand-in of its own at the same address, and must not read prices the pictures' run saved.
