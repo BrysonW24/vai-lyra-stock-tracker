@@ -2009,7 +2009,7 @@ export const TRACKS: Track[] = [
               'Here the currency took back more than half of the gain.',
               'It works the other way too, when the foreign currency gets stronger.',
             ],
-            tryIt: { screen: 'economy', does: 'what the dollar buys', group: 'research' },
+            tryIt: { screen: 'economy', does: 'the dollar, in American dollars', group: 'research' },
           },
           {
             kind: 'question',
