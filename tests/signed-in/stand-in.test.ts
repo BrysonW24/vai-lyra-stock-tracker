@@ -12,6 +12,7 @@ import { readStoredSessions } from '@/lib/world/stored';
 import { readMarketMood, readMoodPast } from '@/lib/market-mood/read';
 import { rankThemes } from '@/lib/world/theme-ranks';
 import { daysOf, worldOf } from '@/lib/world-today/world';
+import { newsAgainstUsual } from '@/lib/news/against-usual';
 // @ts-expect-error a plain Node module, run as it is by the picture job
 import { STAND_IN_PORT, holds, read, startStandIn, tokenFor } from './stand-in.mjs';
 
@@ -175,6 +176,15 @@ describe('the stand-in for Supabase', () => {
     expect(ask('at=is.null')).toEqual([1]);
     expect(ask('at=not.is.null&order=at.asc')).toEqual([2, 3]);
     expect(ask('missing_column=eq.x&order=n.asc')).toEqual([1, 2, 3]);
+  });
+
+  it('holds a counted week of news for the stock page the pictures draw, and finds a story by the company it names', async () => {
+    const { data: days } = await as(ALERTS).from('scout_company_days').select('day, source_id, companies, lists').order('day', { ascending: true }).limit(1000);
+    const counted = (days ?? []).map((row) => ({ day: row.day as string, source: row.source_id as string, companies: row.companies as Record<string, number>, lists: row.lists as string }));
+    expect(newsAgainstUsual('NVDA', counted, new Date().toISOString().slice(0, 10))).toMatchObject({ state: 'counted', count: 9, usual: 3, weeksCounted: 12, feeds: ['CISA'] });
+    const named = (symbol: string) => as(ALERTS).from('scout_story_companies').select('story_id').contains('symbols', [symbol]);
+    expect((await named('NVDA')).data).toHaveLength(9);
+    expect((await named('MSFT')).data).toHaveLength(0);
   });
 
   it("reads the nightly job's own question: the pretend buys still short of a result", () => {

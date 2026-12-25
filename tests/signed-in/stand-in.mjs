@@ -26,6 +26,7 @@ import { practiceRows } from './practice-rows.mjs';
 import { themeRows } from './theme-rows.mjs';
 import { worldRows } from './world-rows.mjs';
 import { companyRows } from './company-rows.mjs';
+import { newsRows } from './news-rows.mjs';
 import { makeStore } from './store-stand-in.mjs';
 import { updatesStore } from './updates-rows.mjs';
 
@@ -78,7 +79,7 @@ function list(text) {
   return text.replace(/^\(|\)$/g, '').split(',').map((item) => item.replace(/^"|"$/g, ''));
 }
 
-/** One PostgREST filter, such as eq.5, in.(a,b), is.null, not.is.null, gte.2026-01-01. */
+/** One PostgREST filter, such as eq.5, in.(a,b), is.null, not.is.null, gte.2026-01-01, cs.{a,b} (a list that holds each). */
 function passes(cell, filter) {
   const negate = filter.startsWith('not.');
   const [op, ...rest] = (negate ? filter.slice(4) : filter).split('.');
@@ -92,6 +93,7 @@ function passes(cell, filter) {
   else if (op === 'gte') ok = compare(cell, text) >= 0;
   else if (op === 'lt') ok = compare(cell, text) < 0;
   else if (op === 'lte') ok = compare(cell, text) <= 0;
+  else if (op === 'cs') ok = Array.isArray(cell) && text.replace(/^\{|\}$/g, '').split(',').map((item) => item.replace(/^"|"$/g, '')).every((item) => cell.includes(item));
   return negate ? !ok : ok;
 }
 
@@ -285,6 +287,7 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     if (rows.scan) openScan(rows.tables, rows.scan, started);
     Object.assign(rows.tables, worldRows(started), themeRows(started));
     for (const [table, more] of [goalRows(started), practiceRows(started)].flatMap((made) => Object.entries(made))) rows.tables[table] = [...(rows.tables[table] ?? []), ...more];
+    for (const [table, more] of Object.entries(newsRows(started))) rows.tables[table] = [...(rows.tables[table] ?? []), ...more];
     // The loop's rows also hold the readers of the monthly goal check-in (goal-monthly.loop.ts), on the loop's fixed day.
     if (rowsFile.endsWith('loop-rows.json')) {
       const monthly = JSON.parse(readFileSync(join(HERE, 'goal-monthly-rows.json'), 'utf8'));

@@ -7,7 +7,7 @@ import { TapTip } from '@/components/TapTip';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
-import { EmptyState, KeyValueLine, RowActions as OpenActions, TextAction, Tag, TickerRow, type Fact } from '@/components/ScreenKit';
+import { EmptyState, KeyValueLine, NewsTag, RowActions as OpenActions, TextAction, Tag, TickerRow, type Fact } from '@/components/ScreenKit';
 import { useBookBell } from '@/components/watchlist/BookAlerts';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -30,6 +30,7 @@ import { FIXED_ACTION_CELL, FIXED_ACTION_HEAD, FIXED_KEY_CELL, FIXED_KEY_HEAD } 
 import { WatchlistSource } from '@/components/watchlist/WatchlistIntro';
 import { companyLine } from '@/lib/group-names';
 import { dayLabel } from '@/lib/local-day';
+import type { RowNewsMark } from '@/lib/news/against-usual';
 import { scanTimeWords, priceSources, sharedCloseDay, sourceTimeWords } from '@/lib/price-as-of';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import { ScoreLabel } from '@/components/track-record/ScoreLabel';
@@ -44,18 +45,20 @@ interface Props {
   simple?: boolean;
   /** Each scanned name's industry group, where the worker has one (src/lib/group-names.ts). */
   groups?: Readonly<Record<string, string>>;
+  /** News against usual for the list's names, where it is counted: a mark for a name well above its usual week. */
+  news?: { marks: Readonly<Record<string, RowNewsMark>>; notCounted: string | null };
 }
 
 /**
  * The card the list sits in, then the one line under it. The empty list's card stays while the add form's More is
  * open: the form is under it now, so a card that went away would move More from under the finger.
  */
-function Card({ children, closeDay, from, soloMode }: { children: ReactNode; closeDay: string | null; from?: string; soloMode: boolean }) {
+function Card({ children, closeDay, from, soloMode, news }: { children: ReactNode; closeDay: string | null; from?: string; soloMode: boolean; news?: string | null }) {
   return (
     <>
       <section className="overflow-hidden rounded-panel border border-line bg-panel">{children}</section>
       <ScoreLabel />
-      <WatchlistSource closeDay={closeDay} from={from} soloMode={soloMode} />
+      <WatchlistSource closeDay={closeDay} from={from} soloMode={soloMode} news={news} />
     </>
   );
 }
@@ -260,6 +263,11 @@ function Detail({ label, title, children }: { label: string; title?: string; chi
 export function WatchTriggers(props: Props) {
   const soloScores = props.soloMode && !props.hostedScores;
   const bell = useBookBell();
+  // The kit's tag draws nothing under its own thresholds; a row with no mark has no line at all.
+  const newsMark = (symbol: string, more = '') => {
+    const mark = props.news?.marks[symbol.toUpperCase()];
+    return mark ? <span data-row-news className={`mt-1 block ${more}`.trim()}><NewsTag count={mark.count} usual={mark.usual} from={mark.from} /></span> : null;
+  };
   const { rows: watchlist, items, loading } = useTriggerRows(props);
   const dayWords = (item: Row) => moveDayWords([item.moveDay ? { symbol: item.symbol, ...item.moveDay } : {
     symbol: item.symbol, priceDay: item.priceBarDay, priceFinal: item.priceFinal,
@@ -321,7 +329,7 @@ export function WatchTriggers(props: Props) {
     ) : null;
 
   return (
-    <Card closeDay={closeDay} from={priced.length > 0 ? priceSources(priced) : undefined} soloMode={soloScores}>
+    <Card closeDay={closeDay} from={priced.length > 0 ? priceSources(priced) : undefined} soloMode={soloScores} news={props.news?.notCounted}>
       {/* Row 615: the table fits its box at laptop and tablet widths. It used to be 14 columns and at least
           1120px, so at 1280 (797px beside the watch rule form) and 768 (721px) the last columns sat behind a
           sideways scroll. The columns that judge a trigger stay; Category, the three technicals, the level
@@ -361,6 +369,7 @@ export function WatchTriggers(props: Props) {
                         <TickerLogo symbol={item.symbol} companyName={item.companyName} size={16} />
                         {item.symbol} <ArrowUpRight size={11} />
                       </Link>
+                      {newsMark(item.symbol, 'font-sans font-normal')}
                       <span className="block max-w-[11rem] whitespace-normal break-words font-sans font-normal text-ink-3">{item.companyName}</span>
                     </td>
                     <td className={cell}>
@@ -444,6 +453,7 @@ export function WatchTriggers(props: Props) {
               bell={bell(item.symbol)}
               below={
                 <>
+                  {newsMark(item.symbol)}
                   {!closeDay && asOf(item, 'mt-1 block')}
                   {!item.watchOnly && barReady && (
                     <div data-level-gap>
