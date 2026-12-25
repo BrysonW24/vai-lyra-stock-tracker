@@ -1,0 +1,9 @@
+{
+  "bump": "patch",
+  "title": "Portfolio's sample chart no longer pushes the page down as it loads.",
+  "highlights": [
+    "The chart of the sample holdings against the S&P 500 now has its whole room from the start: its lines, its names and its notes. What is under it stays where it is when the prices arrive.",
+    "The same goes for a portfolio of Australian shares only.",
+    "When the prices cannot be read, the card is as short as what it says."
+  ]
+}
