@@ -27,7 +27,7 @@ from typing import Any
 MAX_SENTENCES = 5
 MIN_SENTENCES = 2
 MAX_SENTENCE_CHARS = 260
-READ_NEEDS = 90  # current charts (compile.CURRENT_FOR_A_READ)
+READ_NEEDS = 90  # current charts, at the least
 
 CLASS_LABELS = {
     "shares": "Shares",
@@ -301,6 +301,11 @@ def parse_sentences(payload: object) -> list[Sentence]:
     return out
 
 
+def needed_for_a_read(charts: int) -> int:
+    """How many charts must be current before a day is read: nine in ten, and never under READ_NEEDS."""
+    return max(READ_NEEDS, -(-9 * charts // 10))
+
+
 def closing_line(summary: dict[str, Any]) -> str:
     """The read's last line, always written by code."""
     return (f"From {summary['current']} of {summary['charts']} charts at the {_day(summary['as_of'])} close. "
@@ -312,7 +317,7 @@ def no_read_line(summary: dict[str, Any], why: str) -> str:
     """A day with no read, said plainly by code."""
     if why == "too_few_current":
         return (f"No read today: {summary['current']} of {summary['charts']} charts were current at the "
-                f"{_day(summary['as_of'])} close, and a read needs {READ_NEEDS}.")
+                f"{_day(summary['as_of'])} close, and a read needs {needed_for_a_read(summary['charts'])}.")
     return f"No read today: the written read for the {_day(summary['as_of'])} close did not pass Lyra's checks."
 
 

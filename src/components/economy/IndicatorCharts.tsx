@@ -65,6 +65,9 @@ export function IndicatorChart({ indicator: i, tiny = false, opened = false }: {
   // A figure worked out from two series (what pay buys) has no one publication, so it keeps its key.
   const def = economySeriesById(i.id);
   const published = (def && publicationOf(def)) ?? key;
+  // Read from an RBA table in the ABS's place: the credit names both, as each asks to be.
+  const credit = i.kept?.via ? `${i.agency}, through RBA table ${i.kept.via}, ${shortLabel(last.period)}`
+    : `${i.agency}, ${opened ? `${published}, ${shortLabel(last.period)}` : `${i.seriesKey}, ${periodLabel(last.period)}`}`;
   return (
     <figure className="min-w-0 space-y-2">
       {opened && basis === labelOf(i) ? null : <p className="text-sub font-semibold text-ink">{basis}</p>}
@@ -79,7 +82,7 @@ export function IndicatorChart({ indicator: i, tiny = false, opened = false }: {
       )}
       <figcaption className="break-words text-xs text-ink-3">
         {/* Frame 3's credit, one sentence to a line, naming the publication and the period in the render's short form ("Oct 2026"). */}
-        <Sentences plain headline={`Lyra's chart from ${i.agency} data.`} lines={[`Source: ${i.agency}, ${opened ? `${published}, ${shortLabel(last.period)}` : `${i.seriesKey}, ${periodLabel(last.period)}`}.`]} />
+        <Sentences plain headline={`Lyra's chart from ${i.agency} data.`} lines={[`Source: ${credit}.`]} />
       </figcaption>
       <details>
         <summary className="min-h-11 cursor-pointer py-3 text-sub text-blue-info">View readings</summary>
