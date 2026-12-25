@@ -248,7 +248,7 @@ export function PlainRow({
   tag?: { label: string; kind?: TagKind };
   /**
    * The share done, 0 to 1, drawn as learn-home.html's track bar under the second line: 8px, round,
-   * the well with a blue fill. The second line says it in words ("2 of 5 lessons"), so the bar is not
+   * the empty track with a blue fill. The second line says it in words ("2 of 5 lessons"), so the bar is not
    * read out.
    */
   progress?: number;
@@ -301,7 +301,7 @@ export function PlainRow({
         </>
       )}
       {progress !== undefined ? (
-        <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-well">
+        <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-track">
           <span className={`block h-full rounded-full ${progressTone === 'accent' ? 'bg-accent' : 'bg-blue'}`} style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }} />
         </span>
       ) : null}
@@ -496,7 +496,7 @@ export function ScoreMeter({ score, strongAt = 75, watchAt = 60 }: { score: numb
     <div
       role="img"
       aria-label={`${shown == null ? 'Not scored yet' : `Score ${Math.round(shown)} of 100`}; strong setups start at ${strongAt}`}
-      className="relative mb-[6px] mt-[12px] h-[8px] rounded-full bg-well"
+      className="relative mb-[6px] mt-[12px] h-[8px] rounded-full bg-track"
     >
       {shown == null ? null : <span className={`absolute inset-y-0 left-0 rounded-full ${fill}`} style={{ width: `${shown}%` }} />}
       <span className="absolute -bottom-[4px] -top-[4px] w-[2px] bg-ink-2" style={{ left: `${strongAt}%` }} />
@@ -558,6 +558,35 @@ export type TagKind = keyof typeof TAG;
 /** A short label, never a sentence. */
 export function Tag({ children, kind = 'info' }: { children: string; kind?: keyof typeof TAG }) {
   return <span className={`inline-block rounded-full px-[10px] py-[2px] text-xs font-semibold ${TAG[kind]}`}>{children}</span>;
+}
+
+/** Under either of these the news is as usual: one more story than none is not "3 times". */
+export const NEWS_TIMES = 3;
+export const NEWS_STORIES = 5;
+
+/**
+ * "News 3x usual" with two small bars before it, the usual week in grey and this week in blue, to one scale, as
+ * news-against-usual-v3.html draws it. It shows only from 3 times the usual and 5 stories; otherwise it draws
+ * nothing. A count, so never green or red. Leave `count` or `usual` null where the news was not counted: that is not
+ * a quiet week, and the caller's source line says so. `from` is who counted it and to which day ("CISA, Thu 24 Dec").
+ */
+export function NewsTag({ count, usual, from }: { count: number | null; usual: number | null; from?: string }) {
+  if (count === null || usual === null || !Number.isFinite(count) || !(usual > 0)) return null;
+  if (count < NEWS_STORIES || count < usual * NEWS_TIMES) return null;
+  const usualHigh = Math.max(1, (usual / count) * 12);
+  return (
+    <span data-news-tag className="inline-flex flex-wrap items-center gap-x-[8px] gap-y-[4px] text-xs text-ink-3">
+      <span className={`inline-flex items-center gap-[6px] whitespace-nowrap rounded-full px-[10px] py-[2px] font-semibold ${TAG.plain}`}>
+        <svg aria-hidden viewBox="0 0 12 12" className="h-[12px] w-[12px] shrink-0">
+          <rect data-bar="usual" x={0} y={12 - usualHigh} width={5} height={usualHigh} className="fill-ink-3" />
+          <rect data-bar="now" x={7} y={0} width={5} height={12} className="fill-series-1" />
+        </svg>
+        {/* Rounded down, so the words never say more than the count does. */}
+        News {Math.floor(count / usual)}x usual
+      </span>
+      {from}
+    </span>
+  );
 }
 
 /**
