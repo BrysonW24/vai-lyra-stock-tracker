@@ -79,7 +79,7 @@ describe('Compare names', () => {
     holds('AAA', 'BHP.AX');
     render(<ComparisonLab data={{ ...data, signals: [signal('AAA', 40, 70, { close: 123.45, priceChange1d: -1.25, priceDay: '2026-06-02' }), signal('BHP.AX', 60, 50, { close: 45.1, priceChange1d: 0.8, priceDay: '2026-06-02' })] }} />);
     expect(columns()).toEqual(['BHP.AX', 'AAA']);
-    expect(within(screen.getByRole('row', { name: /^Price/ })).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['A$45.10', '$123.45']);
+    expect(within(screen.getByRole('row', { name: /^Price/ })).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['A$45.10', 'US$123.45']);
     expect(within(screen.getByRole('row', { name: /^Move on Tue 2 June/ })).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['+0.8%', '-1.3%']);
   });
 
@@ -132,7 +132,7 @@ describe('Compare names', () => {
     render(<ComparisonLab data={{ ...data, signals: [signal('AAA', 40, 70, { close: 20, priceChange1d: Number.NaN }), signal('BBB', 60, 50, { close: 0, priceChange1d: 0 })] }} />);
     expect(columns()).toEqual(['BBB', 'AAA']);
     expect(within(screen.getByRole('row', { name: /^Move on Tue 2 June/ })).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['+0.0%', '-']);
-    expect(within(screen.getByRole('row', { name: /^Price/ })).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['-', '$20.00']);
+    expect(within(screen.getByRole('row', { name: /^Price/ })).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['-', 'US$20.00']);
     // Sorted by the move, the name whose move is not known goes last either way.
     fireEvent.click(screen.getByRole('button', { name: 'Sort by Move on Tue 2 June' }));
     expect(columns()).toEqual(['BBB', 'AAA']);
