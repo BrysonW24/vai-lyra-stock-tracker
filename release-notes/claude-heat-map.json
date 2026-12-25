@@ -1,0 +1,10 @@
+{
+  "title": "The market and your holdings as a map",
+  "highlights": [
+    "Home has a map of the US names Lyra scans, by sector. The bigger the tile, the more the companies are worth.",
+    "Press a sector to see its names, largest first.",
+    "Portfolio has the same map of what you hold, sized by what each name is worth.",
+    "Names with no company value are counted in words, never given a guessed size.",
+    "You can move the map or take it off Home in Customise."
+  ]
+}
