@@ -129,6 +129,7 @@
         "src/lib/strong-setups.ts",
         "src/lib/setup-changes.ts",
         "src/lib/score-breakdown.ts",
+        "src/lib/score-label.ts",
         "src/lib/score-model.ts",
         "src/lib/track-record.ts",
         "src/lib/track-record-signals.ts",
