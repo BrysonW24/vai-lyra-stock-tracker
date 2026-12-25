@@ -175,6 +175,8 @@ function PlanLinks({ plan, currentTarget }: { plan: GoalCardPlan; currentTarget:
       <ShowOnHome />
       <RowActions>
         <TextAction label={plan.state === 'none' || plan.noDate ? 'Add a date to see the road to it' : 'Change goal'} href="/goal/set" />
+        {/* One tap to the whole loop: the goal, today's idea, pretend money, and whether it paid. */}
+        {plan.state === 'saved' ? <TextAction label="Test an idea" href="/test-an-idea" /> : null}
       </RowActions>
     </div>
   );

@@ -90,6 +90,8 @@ const SCREENS: Screen[] = [
   { name: 'home', path: '/', darkAt320: true },
   // Home's card with made-up names, a contract and insider purchases: on Home itself they depend on the day.
   { name: 'ones-to-watch', path: '/visual-library/ones-to-watch', only: ['alerts-on'] },
+  // The loop on one page, every state, with made-up companies: on the real page they depend on the reader and the day.
+  { name: 'test-an-idea', path: '/visual-library/test-an-idea', only: ['alerts-on'] },
   { name: 'portfolio', path: '/portfolio', darkAt320: true },
   { name: 'updates', path: '/updates' },
   // Only its bell differs between the two account states, so it is pictured once.

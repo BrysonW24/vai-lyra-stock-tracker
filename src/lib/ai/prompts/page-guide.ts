@@ -49,6 +49,8 @@ export function pageGuide(path: string, reader: PageReader): [label: string, fac
       return ['Your goal in six pictures', "Six cards, each one figure, one picture and one line: growth on growth, adding each month or all at once, what fees take, one share or many, how often the US share market's years fell, and its long-run average. Cards 1 to 4 are arithmetic on the reader's own goal and holdings, or on an example when they have no goal. The market cards are whole past years of US shares in US dollars. None of it is a forecast. The two limits are the reader's own answers: never suggest a figure for either."];
     case '/goal/set':
       return ['Set a goal', 'Four boxes: a dollar target or a growth rate, a date, what they have now and what they add each month. The answer is arithmetic on those four, never a forecast. Never say a goal is good or bad, or what to buy to reach it.'];
+    case '/test-an-idea':
+      return ['Test an idea', "Four cards on one page: the reader's real goal against its path, today's idea with what past setups like it did one by one, their pretend trades under way, and whether the newest one beat its index fund; the goal is real money and the trades are pretend money, so never mix the two, never turn the counts into a rate or a chance, and never tell the reader to buy or sell."];
     case '/saved':
       return ['Saved', [
         'Bookmarks are saved on this device. Find a name opens Radar when the list is empty. Tap a saved row to compare its original figures with the latest available scan, edit a note, add the name to Watchlist or remove the bookmark.',

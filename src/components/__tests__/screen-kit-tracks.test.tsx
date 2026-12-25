@@ -5,7 +5,7 @@
  */
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ProgressTrack, TradeBar } from '@/components/ScreenKitTracks';
+import { ProgressTrack, TrackKey, TradeBar } from '@/components/ScreenKitTracks';
 
 afterEach(cleanup);
 
@@ -90,6 +90,18 @@ describe('ProgressTrack', () => {
     rerender(<ProgressTrack share={null} ticks={[0.5]} label="Not known" />);
     expect(fill()).toBeUndefined();
     expect(ticks()).toEqual(['50%']);
+  });
+
+  it('has one key for several bars, outside their pictures', () => {
+    render(
+      <>
+        <ProgressTrack share={2 / 60} ticks={[5 / 60]} tone="accent" label="AAPL, day 2 of 60" />
+        <ProgressTrack share={36 / 60} ticks={[5 / 60]} tone="accent" label="MSFT, day 36 of 60" />
+        <TrackKey>Days 5, 20</TrackKey>
+      </>,
+    );
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+    expect(screen.getByText('Days 5, 20').closest('[role="img"]')).toBeNull();
   });
 
   it('draws no tick on or past either end', () => {

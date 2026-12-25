@@ -22,7 +22,7 @@ export type ResultDays = (typeof RESULT_DAYS)[number];
 const COLUMNS =
   'paper_trade_id, symbol, bought_at, reason, currency, entry_price, stop_price, target_price, index_symbol, index_entry_price, index_exit_price, ' +
   'stop_reached_on, target_reached_on, levels_checked_to, return_5d, return_20d, return_60d, index_return_5d, index_return_20d, index_return_60d, ' +
-  'paper_trades(entry_price, price_day:signal_snapshot->>priceDay, reasons:signal_snapshot->reasons, exit_time, exit_price)';
+  'paper_trades(quantity, entry_price, price_day:signal_snapshot->>priceDay, reasons:signal_snapshot->reasons, exit_time, exit_price)';
 
 interface TradeRow {
   entry_price: number | null;
@@ -30,7 +30,7 @@ interface TradeRow {
   price_day?: string | null;
   /** The reason tags Lyra's scan showed when it was bought, as kept with the trade. Missing on a trade saved before they were kept. */
   reasons?: unknown;
-  /** How many shares were bought. Only asked for by the one-trade read. */
+  /** How many shares the pretend money bought. Missing from a reply made before it was read. */
   quantity?: number | null;
   exit_time: string | null;
   exit_price: number | null;
@@ -110,6 +110,8 @@ export interface PretendTrade {
   /** Trading days on its own exchange since that day, to today. Null past the end of the exchange's holiday list, where it would be a guess. */
   daysIn: number | null;
   boughtPrice: number | null;
+  /** How many shares it bought, for what the pretend money became. Left out when it is not known. */
+  shares?: number | null;
   indexSymbol: string | null;
   steps: ResultStep[];
   /** The longest result there is. Null before the first one: show the price paid, never a made-up result. */
@@ -246,6 +248,7 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
     countedFrom: from,
     daysIn: today > CALENDAR_END[exchange] ? null : today > from ? tradingDaysBetween(from, today, exchange) : 0,
     boughtPrice,
+    ...(price(row.paper_trades?.quantity) !== null ? { shares: price(row.paper_trades?.quantity) } : {}),
     indexSymbol: row.index_symbol,
     steps,
     latest: last?.move ? { ...last.move, days: last.days } : null,
@@ -310,8 +313,8 @@ export async function readPretendTrades(client: SupabaseClient, userId: string, 
   }
 }
 
-/** The list's columns, with where the idea came from and how many shares were bought. */
-const ONE_COLUMNS = `came_from, ${COLUMNS.replace('paper_trades(', 'paper_trades(quantity, ')}`;
+/** The list's columns (they already hold how many shares were bought), with where the idea came from. */
+const ONE_COLUMNS = `came_from, ${COLUMNS}`;
 
 export type PretendTradeRead =
   /** `shares`, `cameFrom` and `fundPaid` (the index fund's price kept with the buy) are null when the row does not hold them. */
