@@ -192,7 +192,13 @@ describe('which way a question is answered', () => {
   const questions = TRACKS.flatMap((track) =>
     track.lessons.flatMap((lesson) => lesson.cards.flatMap((card) => (card.kind === 'question' ? [{ where: `${track.id} ${lesson.id}`, card }] : []))),
   );
-  // No lesson uses the piece yet, so the same rules are also held against the made-up questions of this file.
+  it('is in use: at least one lesson is answered with pictures and one with points', () => {
+    const lived = TRACKS.flatMap((track) => track.lessons.flatMap((lesson) => lesson.cards.flatMap((card) => (card.kind === 'question' ? [answerMode(card)] : []))));
+    expect(lived).toContain('pictures');
+    expect(lived).toContain('points');
+  });
+
+  // The same rules are also held against the made-up questions of this file.
   questions.push({ where: 'made-up pictures', card: { kind: 'question', line: QUESTION, answers: PICTURES, right: 'up' } }, { where: 'made-up points', card: { kind: 'question', line: QUESTION, answers: POINTS, right: 'last', on: ON } });
 
   // A half-made set would quietly show written answers, so the lessons themselves are held to a whole one.
@@ -225,9 +231,6 @@ describe('which way a question is answered', () => {
       expect(labelled, `${answer.label}: its redrawn picture says nothing about the mistake`).toBe(true);
     }
   });
-
-  // 'Is in use' (a lesson answered with pictures, and one with points) comes back with the first real lesson: until the
-  // drawing has the founder's yes, no live lesson uses the piece.
 });
 
 describe('in a lesson', () => {
