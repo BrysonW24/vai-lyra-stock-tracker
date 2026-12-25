@@ -77,17 +77,22 @@ export function sourceName(source: string | null | undefined): string | null {
   return /yahoo|yfinance/i.test(text) ? 'Yahoo Finance' : text;
 }
 
+/** Each strong setup's move over the next 20 trading days, in percent, counted as `strongRecord` counts them. */
+export function strongMoves(outcomes: ScoreTestRow[]): number[] {
+  const since = SCORE_CHANGED_ON ? Date.parse(SCORE_CHANGED_ON) : -Infinity;
+  const at = (row: ScoreTestRow) => Date.parse(row.signal_candle_time ?? '');
+  const live = outcomes.filter((row) => row.symbol && at(row) >= since);
+  const from = live.reduce((first, row) => Math.min(first, at(row)), Infinity);
+  return oncePerStretch(live.filter((row) => row.signal_status === 'strong_setup'), from).flatMap((row) => finite(row.return_20d) ?? []);
+}
+
 /**
  * What strong setups did over the next 20 trading days, each stock counted once in each four-week stretch, as the
  * market test counts them. The totals on the Track Record count every hourly signal, so a name that stayed strong
  * for a week would be told as dozens of setups. "Up" is up by more than the cost of a round trip.
  */
 export function strongRecord(outcomes: ScoreTestRow[], on: string): SetupRecord | null {
-  const since = SCORE_CHANGED_ON ? Date.parse(SCORE_CHANGED_ON) : -Infinity;
-  const at = (row: ScoreTestRow) => Date.parse(row.signal_candle_time ?? '');
-  const live = outcomes.filter((row) => row.symbol && at(row) >= since);
-  const from = live.reduce((first, row) => Math.min(first, at(row)), Infinity);
-  const moves = oncePerStretch(live.filter((row) => row.signal_status === 'strong_setup'), from).flatMap((row) => finite(row.return_20d) ?? []);
+  const moves = strongMoves(outcomes);
   if (!moves.length) return null;
   return {
     rose: moves.filter((move) => move > WIN_THRESHOLD_PCT).length,
@@ -161,7 +166,9 @@ export function goalIdeas(rows: GoalIdeaRows): Idea[] | null {
   // The day's last bar opens within the hour before the close. An earlier one is not a closing price.
   const closed = current && lastBar + HOUR >= closeOn(session).getTime();
   const priceSource = sourceName(rows.priceSource);
-  const record = strongRecord(rows.outcomes, rows.labelledOn);
+  const counted = strongRecord(rows.outcomes, rows.labelledOn);
+  // The picture draws a bar for each one, so each one's move goes with the count.
+  const record = counted && { ...counted, moves: strongMoves(rows.outcomes).sort((a, b) => a - b), cost: WIN_THRESHOLD_PCT };
 
   // With no industry on file it may be a fund, which is not a company to look at.
   const companies = new Map(rows.companies.flatMap((c) => (c.company_name?.trim() && c.industry?.trim() ? [[name(c.symbol), c] as const] : [])));

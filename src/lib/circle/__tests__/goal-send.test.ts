@@ -375,3 +375,132 @@ describe('what it shows only once', () => {
     expect(sent[0]!.text).not.toMatch(/ahead|behind/);
   });
 });
+
+describe('with a picture above it', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9]);
+  interface Photo {
+    chatId: string;
+    png: Uint8Array;
+    text: string;
+    replyMarkup: unknown;
+  }
+  type Drawn = Parameters<NonNullable<GoalSendIo['picture']>>[0];
+  type Outcome = Awaited<ReturnType<NonNullable<GoalSendIo['sendPhoto']>>>;
+  function withPicture(data: Record<string, Row[]>, outcome: Outcome = { status: 'sent', messageId: '5' }, extra: Partial<GoalSendIo> = {}) {
+    const photos: Photo[] = [];
+    const asked: Drawn[] = [];
+    const run = rig(data, {
+      picture: async (picture) => {
+        asked.push(picture);
+        return PNG;
+      },
+      sendPhoto: async (chatId, png, caption, options) => {
+        photos.push({ chatId, png, text: visibleText(caption), replyMarkup: options?.replyMarkup });
+        return outcome;
+      },
+      ...extra,
+    });
+    return { ...run, photos, asked };
+  }
+
+  it('sends the picture with fewer words under it, and the same two buttons', async () => {
+    const { io, sent, photos, asked } = withPicture(hadOne(tables([{ id: '1' }])));
+    expect(await sendGoalMessages(TEN, io)).toMatchObject({ status: 'sent', delivered: 1, ideas: 1, pictures: 1, failed: 0 });
+    expect(sent).toHaveLength(0);
+    expect(asked).toEqual([{ day: 'Thu 24 Dec', standing: { words: 'Ahead of your path', figure: 'A$2,300', tone: 'good', from: 'Yahoo Finance, Wed 23 Dec close' }, setups: null }]);
+    expect(photos).toHaveLength(1);
+    expect(photos[0]!.chatId).toBe('101');
+    expect(photos[0]!.png).toBe(PNG);
+    expect(photos[0]!.text).toBe(`🧭 Lyra goal · Thu 24 Dec
+Up A$600 on the day
+
+💡 Harbourline Security (HLSX) US$118.40 (+1.8%)
+Same industry as Quillgate, which you hold
+• 2 insiders bought US$2.6M (SEC Form 4, 21 Dec)
+• Sales for the quarter to 31 Oct up 14% on a year before (SEC 10-Q, 4 Dec)
+
+⚖️ What could go wrong
+• Already up 11% in 30 days
+
+Prices: Yahoo Finance, Wed 23 Dec close
+Research, not financial advice · You decide`);
+    const row = (photos[0]!.replyMarkup as { inline_keyboard: Array<Array<{ text: string }>> }).inline_keyboard.flat();
+    expect(row.map((button) => button.text)).toEqual(['Try it with pretend money', 'Stop this daily message']);
+  });
+
+  it('goes once a day with a picture, as without one', async () => {
+    const { io, sent, photos } = withPicture(hadOne(tables([{ id: '1' }])));
+    await sendGoalMessages(TEN, io);
+    expect(await sendGoalMessages(HALF_PAST, io)).toMatchObject({ delivered: 0, pictures: 0 });
+    expect([photos.length, sent.length]).toEqual([1, 0]);
+  });
+
+  it('says that it is new above the words under the first one', async () => {
+    const { io, photos } = withPicture(tables([{ id: '1' }]));
+    await sendGoalMessages(TEN, io);
+    expect(photos[0]!.text.startsWith('New: one message a day about the goal you set.\nThe button below stops it.\n\n🧭 Lyra goal · Thu 24 Dec')).toBe(true);
+  });
+
+  it('sends the whole message as words when the picture cannot be drawn', async () => {
+    for (const picture of [async () => null, async () => Promise.reject(new Error('no picture'))]) {
+      const { io, sent, photos } = withPicture(hadOne(tables([{ id: '1' }])), undefined, { picture });
+      expect(await sendGoalMessages(TEN, io)).toMatchObject({ delivered: 1, ideas: 1, pictures: 0, failed: 0 });
+      expect(photos).toHaveLength(0);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.text).toContain('A$2,300 ahead of your path to A$250,000 by June 2034. Up A$600 on the day.');
+      expect(sent[0]!.text).toContain('• 2 insiders bought US$2.6M of shares, filed since 16 Dec (SEC Form 4, 21 Dec)');
+      expect(buttons(sent[0]!).map((button) => button.text)).toEqual(['Try it with pretend money', 'Stop this daily message']);
+    }
+  });
+
+  it('sends the whole message as words when Telegram refuses the picture', async () => {
+    const { io, sent, photos } = withPicture(hadOne(tables([{ id: '1' }])), { status: 'refused', errorMessage: 'telegram sendPhoto 400: Bad Request' });
+    expect(await sendGoalMessages(TEN, io)).toMatchObject({ delivered: 1, ideas: 1, pictures: 0, failed: 0 });
+    expect(photos).toHaveLength(1);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain('💡 Worth a look');
+  });
+
+  it('sends nothing more when there was no clear answer about the picture, because it may have arrived', async () => {
+    const { io, sent, photos } = withPicture(hadOne(tables([{ id: '1' }])), { status: 'unknown', errorMessage: 'telegram sendPhoto timed out after 8000ms' });
+    expect(await sendGoalMessages(TEN, io)).toMatchObject({ delivered: 0, pictures: 0, failed: 1 });
+    expect(await sendGoalMessages(HALF_PAST, io)).toMatchObject({ delivered: 0, failed: 0 });
+    expect([photos.length, sent.length]).toEqual([1, 0]);
+  });
+
+  it('draws no picture on a quiet day or at the weekend: the words go alone', async () => {
+    const quiet = withPicture(hadOne(tables([{ id: '1' }])), undefined, { ideaRows: async (_ms, date) => shared({ date, ...NOTHING_NEW }) });
+    expect(await sendGoalMessages(TEN, quiet.io)).toMatchObject({ delivered: 1, ideas: 0, pictures: 0 });
+    const weekend = withPicture(hadOne(tables([{ id: '1' }])), undefined, { standing: async () => ({ ...AHEAD!, on: '2026-12-24' }) });
+    expect(await sendGoalMessages(SATURDAY, weekend.io)).toMatchObject({ delivered: 1, ideas: 0, pictures: 0 });
+    for (const run of [quiet, weekend]) {
+      expect([run.asked.length, run.photos.length, run.sent.length]).toEqual([0, 0, 1]);
+    }
+    expect(weekend.sent[0]!.text).toContain('🌙 Markets are shut for the weekend, so there is no company today.');
+  });
+
+  it('draws and sends nothing while the rule stands, which it does today', async () => {
+    expect(GOAL_RULE_STANDS).toBe(true);
+    const { io, sent, photos, asked } = withPicture(hadOne(tables([{ id: '1' }])), undefined, { ruleStands: undefined });
+    expect(await sendGoalMessages(TEN, io)).toMatchObject({ status: 'rule_stands', delivered: 0, pictures: 0 });
+    expect([asked.length, photos.length, sent.length]).toEqual([0, 0, 0]);
+  });
+
+  it('draws and sends nothing while the switch is off', async () => {
+    vi.stubEnv('GOAL_MESSAGE_ENABLED', '');
+    const { io, sent, photos, asked } = withPicture(hadOne(tables([{ id: '1' }])));
+    expect(await sendGoalMessages(TEN, io)).toMatchObject({ status: 'off', delivered: 0 });
+    expect([asked.length, photos.length, sent.length]).toEqual([0, 0, 0]);
+  });
+});
+
+describe('the time the route has', () => {
+  it('begins nobody too late to finish, and leaves them for the next firing with their claim untaken', async () => {
+    const times = [TEN, TEN + 26_000];
+    const late = rig(hadOne(tables([{ id: '1' }])), { clock: () => times.shift() ?? TEN + 26_000 });
+    expect(await sendGoalMessages(TEN, late.io)).toMatchObject({ delivered: 0, waiting: 1 });
+    expect(late.sent).toHaveLength(0);
+    expect(await sendGoalMessages(HALF_PAST, { ...late.io, clock: undefined })).toMatchObject({ delivered: 1, waiting: 0 });
+    expect(late.sent).toHaveLength(1);
+  });
+});
