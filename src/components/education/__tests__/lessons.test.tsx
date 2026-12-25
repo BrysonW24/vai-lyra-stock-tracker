@@ -28,6 +28,7 @@ import EducationPage from '@/app/education/page';
 import { getModule } from '@/lib/education';
 import { LESSON_COUNT, TRACKS, getLesson, lessonLink, lessonNumber } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+import { NAMES_NONE, NAMES_ONE, sharesNamed } from './names-a-share';
 import { DESCRIBED, TOLD, tellsToTrade } from './tells-to-trade';
 
 beforeEach(installMemoryStorage);
@@ -217,10 +218,18 @@ describe('the lessons as written', () => {
     // founder's rule for samples); nothing the lesson teaches, asks or says aloud names a real share.
     const samples = lesson.cards.flatMap((card) => ('picture' in card && card.picture && /^(MSFT|AAPL|ADBE|NVDA) · .*made-up/.test(card.picture.caption) ? [card.picture.caption] : []));
     for (const line of words(lesson).filter((words) => !samples.includes(words))) {
-      for (const caps of line.match(/\b[A-Z]{2,5}\b/g) ?? []) expect(['RSI', 'MACD'], line).toContain(caps);
+      expect(sharesNamed(line), line).toEqual([]);
     }
     // A line may describe how a trade works; it may not tell or urge the reader to make one (tells-to-trade.ts).
     expect(taught.filter(tellsToTrade)).toEqual([]);
+  });
+
+  it.each(NAMES_ONE)('refuses a line that names a real share: %s', (line, share) => {
+    expect(sharesNamed(line)).toEqual([share]);
+  });
+
+  it.each(NAMES_NONE)('allows a line that names none: %s', (line) => {
+    expect(sharesNamed(line)).toEqual([]);
   });
 
   it.each(TOLD)('refuses a line that tells or urges a trade: %s', (line) => {
