@@ -168,6 +168,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     uncostedValue: book.uncostedValue,
     noReturn: book.noGain,
     returnDoubted: book.doubted,
+    // This card writes its figures in whole dollars, so its sentences do.
+    wholeMoney: true,
     currency: book.currency,
     cashAvailable,
     monthlyContribution: inBase ? (constraints?.monthlyContribution ?? null) : null,
