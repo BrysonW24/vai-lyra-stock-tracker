@@ -150,7 +150,7 @@ export function unpricedNote(holdings: PortfolioHolding[]): string | null {
 
 /** Exchange rates for one day: how many US dollars one unit of each currency buys. USD is always 1. */
 export interface FxRates {
-  /** The day the rates are from, as shown to the reader, e.g. "10 Dec". */
+  /** The day the rates are from, as shown to the reader, e.g. "10 Dec", or "read 10 Dec" when only the read is known. */
   asOf: string;
   usdPer: Record<string, number>;
 }

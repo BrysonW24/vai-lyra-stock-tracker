@@ -126,3 +126,15 @@ it('leaves a row kept from the authored sample out of the list and the count', (
   expect(screen.queryByText('OLD')).toBeNull();
   expect(buildDailyBrief(data, demoMarketContext).headline).toContain('2 strong setups');
 });
+
+it('names a day over the list only when every name on it is from that day', () => {
+  render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup'), sig('BBB', 80, 'strong_setup', { priceDay: '2026-12-10' })])} />);
+  expect(screen.getByText('2 names')).toBeTruthy();
+  expect(screen.queryByText(/^2 on/)).toBeNull();
+});
+
+it("does not date the list by a name that is not on it", () => {
+  // A newer close elsewhere in the scan says nothing about when this name's figures are from.
+  render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup', { priceDay: '2026-12-10' }), sig('BBB', 40, 'no_signal', { volumeRatio: 1 })])} />);
+  expect(screen.getByText('1 on Thursday')).toBeTruthy();
+});

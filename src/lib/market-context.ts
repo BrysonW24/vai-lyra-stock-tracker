@@ -33,7 +33,7 @@ export interface MarketContextSnapshot {
   fearGreedLabel: string | null;
   regime: MarketRegime;
   /** The exchange's own trading day (YYYY-MM-DD) of each figure. One whose day was not stored is absent. */
-  days?: { sp500?: string; nasdaq?: string; ndx?: string; dow?: string; axjo?: string; gold?: string };
+  days?: { sp500?: string; nasdaq?: string; ndx?: string; dow?: string; axjo?: string; gold?: string; audusd?: string };
   /**
    * When each figure whose session had not finished last traded (ISO). A figure with a day and no time here is
    * that day's close. Absent on a snapshot stored before the times were kept, which cannot say which it is.

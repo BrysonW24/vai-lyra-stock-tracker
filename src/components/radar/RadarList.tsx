@@ -1,7 +1,7 @@
 'use client';
 
 import { WhyItScored, type StatusRecord } from '@/components/radar/WhyItScored';
-import { rowMove, scannedWords } from '@/components/radar/words';
+import { allDaily, rowMove, scannedWords, scoredLabel } from '@/components/radar/words';
 import type { TrackRecordGroup } from '@/lib/track-record';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -474,7 +474,7 @@ export function RadarList({
         <Notice kind="caution" icon={FlaskConical} headline="Sample data" lines={['No live scan is connected.', 'These are built-in examples.']} />
       ) : signals.length > 0 ? (
         <div className={`${panelClass} p-4`}>
-          <HeadlineFigure label={readToday ? 'Scanned today' : 'Last scan'} value={total} note={`${strong} strong · ${forming} forming`} />
+          <HeadlineFigure label={scoredLabel(signals, readToday)} value={total} note={`${strong} strong · ${forming} forming`} />
         </div>
       ) : null}
 
@@ -551,7 +551,7 @@ export function RadarList({
       )}
 
       {/* The render's own words; examples have no price source, so they keep the kit's line. */}
-      <SourceLine words={!examples && readAt ? `Prices: Yahoo Finance, scanned ${scannedWords(readAt, zone)}` : undefined} />
+      <SourceLine words={!examples && readAt ? `Prices: Yahoo Finance, ${allDaily(signals) ? 'read' : 'scanned'} ${scannedWords(readAt, zone)}` : undefined} />
 
       <Sheet open={sheetOpen} title="Filter and sort" onClose={() => setSheetOpen(false)}>
         <div className="space-y-3">

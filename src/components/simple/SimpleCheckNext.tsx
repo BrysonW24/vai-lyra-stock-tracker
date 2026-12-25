@@ -5,22 +5,36 @@ import { ListChecks } from 'lucide-react';
 import { TickerRow } from '@/components/ScreenKit';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
-import { companyLine } from '@/lib/home-words';
+import { companyLine, sharedSession } from '@/lib/home-words';
 import { reportsToday } from '@/lib/own-reports';
 import { STRONG_SCORE } from '@/lib/score-bands';
 import { isKnown } from '@/lib/score-words';
 import { reportNextActions } from '@/lib/today';
 import type { CalendarEvent } from '@/lib/calendar';
-import type { DashboardData } from '@/types/scanner';
+import type { DashboardData, SignalRow, WatchlistItem } from '@/types/scanner';
 import { computeNextBestActions, type NbaHolding, type NbaProfile, type NbaSignal, type NbaWatch, type NextAction } from '@/lib/next-best-actions';
 
 /** Home shows this many. */
 const SHOWN = 3;
 
-type Scored = NbaSignal & { scoreDelta?: number | null };
+type Scored = NbaSignal & { scoreDelta?: number | null } & Partial<Pick<SignalRow, 'scoredDay' | 'priceDay' | 'lastUpdated' | 'sample'>>;
+type Watched = NbaWatch & Partial<Pick<WatchlistItem, 'priceAsOf' | 'priceBarDay' | 'priceSessionDate' | 'priceFinal'>>;
 
-/** The latest session as a row names it: "Fri", "Fri 11 Dec" once it is a week old, or "Today" while it is still open. */
-const shortDay = (session: { open: boolean; day: string }): string => (session.open ? 'Today' : /\d/.test(session.day) ? session.day : session.day.slice(0, 3));
+/** A session as a row names it: "Fri", "Fri 11 Dec" once it is a week old, or "Today" while it is still open. */
+const shortDay = (session: { open: boolean; day: string } | null): string | undefined =>
+  session ? (session.open ? 'Today' : /\d/.test(session.day) ? session.day : session.day.slice(0, 3)) : undefined;
+
+/**
+ * The day of the figure a row states: a score's is the close it counts to, which stays yesterday's while today's
+ * session is open, and a price level's is the watched price's own.
+ */
+function dayOf(action: NextAction, signal: Scored | undefined, watch: Watched | undefined): string | undefined {
+  if (action.kind === 'watch_setup' && signal) return shortDay(sharedSession([{ symbol: signal.symbol, sample: signal.sample, sessionDate: signal.scoredDay ?? signal.priceDay, lastUpdated: signal.lastUpdated }]));
+  if (action.kind === 'approaching_target' && watch) {
+    return shortDay(sharedSession([{ symbol: watch.symbol, sessionDate: watch.priceSessionDate, priceDay: watch.priceBarDay, asOf: watch.priceAsOf, priceFinal: watch.priceFinal }]));
+  }
+  return undefined;
+}
 
 /**
  * One short fact for the row's right side: the day of the close it is from, then what happened. None says what
@@ -55,16 +69,13 @@ export function SimpleCheckNext({
   portfolio,
   watchlist,
   tickers = [],
-  session = null,
   events = null,
 }: {
   signals: Scored[];
   portfolio: NbaHolding[];
-  watchlist: NbaWatch[];
+  watchlist: Watched[];
   /** For the industry beside the company. */
   tickers?: DashboardData['tickers'];
-  /** The session these figures are from; without it a row states its fact with no day. */
-  session?: { open: boolean; day: string } | null;
   /** The calendar's dates, or null when it was not read: then no row says a name reports. */
   events?: CalendarEvent[] | null;
 }) {
@@ -78,6 +89,7 @@ export function SimpleCheckNext({
     [signals, portfolio, watchlist, profile],
   );
   const scores = new Map(signals.map((s) => [s.symbol, s]));
+  const watches = new Map(watchlist.map((w) => [w.symbol, w]));
   const reporting = events ? reportsToday(new Date(), events, [...portfolio.map((h) => h.symbol), ...watchlist.map((w) => w.symbol)]) : [];
   const urgent = rows.filter((a) => a.kind === 'review_position');
   // One row a name: its loss first, then its report, then anything else about it.
@@ -91,7 +103,6 @@ export function SimpleCheckNext({
     </SimpleSection>
   );
   if (rows.length === 0 && reports.length === 0) return card('Nothing new');
-  const day = session ? shortDay(session) : undefined;
   const shown: Array<NextAction | string> = [...urgent, ...reports, ...rest].slice(0, SHOWN);
   return card(undefined, (
     <ul>
@@ -99,8 +110,8 @@ export function SimpleCheckNext({
         const symbol = typeof row === 'string' ? row : (row.symbol as string);
         const signal = scores.get(symbol);
         const company = signal?.companyName ? companyLine({ tickers }, symbol, signal.companyName) : '';
-        const fact: ReturnType<typeof rowFact> = typeof row === 'string' ? { value: 'Today', sub: 'Earnings' } : rowFact(row, day, signal);
-        // With no session to name, a setup shows its score and band instead.
+        const fact: ReturnType<typeof rowFact> = typeof row === 'string' ? { value: 'Today', sub: 'Earnings' } : rowFact(row, dayOf(row, signal, watches.get(symbol)), signal);
+        // With no day to name, a setup shows its score and band instead.
         const scored = typeof row !== 'string' && row.kind === 'watch_setup' && !fact.value && signal && isKnown(signal.score) ? signal.score : undefined;
         return (
           <TickerRow

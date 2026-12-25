@@ -79,6 +79,7 @@ function daysOf(payload: Record<string, unknown>): NonNullable<MarketContextSnap
     dow: day(all.dow),
     axjo: day(all.axjo),
     gold: day(all.gold),
+    audusd: day(all.audusd),
   };
 }
 
@@ -305,7 +306,8 @@ async function readMarketSnapshotRow(): Promise<SnapshotRow | null> {
 
 /**
  * The day's exchange rate for the book's total (board row 297): AUD/USD from the latest hourly market
- * snapshot, dated by when that snapshot was taken. Null when there is no snapshot or no AUD/USD in it,
+ * snapshot, dated by the rate's own day. A snapshot stored before that day was kept knows only when it was
+ * taken, so the rate then says it was read that day. Null when there is no snapshot or no AUD/USD in it,
  * in which case the book keeps showing other currencies beside the total rather than guessing a rate.
  */
 export async function getFxRatesLive(): Promise<FxRates | null> {
@@ -313,7 +315,9 @@ export async function getFxRatesLive(): Promise<FxRates | null> {
   if (!row?.payload) return null;
   const captured = row.captured_at ? new Date(row.captured_at) : null;
   if (!captured || Number.isNaN(captured.getTime())) return null;
-  const asOf = captured.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'Australia/Sydney' });
+  const words = (at: Date, timeZone: string) => at.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone });
+  const own = daysOf(row.payload).audusd;
+  const asOf = own ? words(new Date(`${own}T12:00:00Z`), 'UTC') : `read ${words(captured, 'Australia/Sydney')}`;
   return fxFromAudUsd(num(row.payload, 'audusd_price'), asOf);
 }
 
