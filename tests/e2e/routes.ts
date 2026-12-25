@@ -16,6 +16,8 @@ export const DYNAMIC: Record<string, string> = {
   // The first story of the sample news read, which CI serves with no database.
   '/intelligence/[story]': '/intelligence/intel-001',
   '/ipos/[symbol]': '/ipos/MRDC9',
+  // A sector's page says there is no map here without a database.
+  '/market/[sector]': '/market/technology',
   '/small-caps/[symbol]': '/small-caps/POWL',
   // A link of the written supply-chain research, which CI serves with no database.
   '/supply-chain/[link]': '/supply-chain/agi-transformers-switchgear',
