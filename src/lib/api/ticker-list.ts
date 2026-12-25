@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { readJsonCapped } from '@/lib/api/body';
+import { isTickerSymbol } from '@/lib/recent-tickers';
 import { normaliseSymbol } from '@/lib/symbols';
 
 /** The thirty longest tickers are under 1 KB. A page that sends its whole list fits about five hundred. */
@@ -11,7 +12,7 @@ const MAX_TICKERS = 30;
 const listSchema = z
   .object({ symbols: z.array(z.unknown()).catch([]), range: z.unknown() })
   .catch({ symbols: [], range: undefined });
-const tickerSchema = z.string().max(20).transform(normaliseSymbol).pipe(z.string().regex(/^[A-Z0-9.\-]{1,12}$/));
+const tickerSchema = z.string().max(20).transform(normaliseSymbol).refine(isTickerSymbol);
 
 /** The tickers a public lookup asks about, each once. An empty or unreadable request asks about none. */
 export async function readTickerList(request: NextRequest): Promise<{ tooLarge: boolean; symbols: string[]; range?: unknown }> {

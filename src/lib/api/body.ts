@@ -6,14 +6,14 @@ export const SETTINGS_SAVE_BYTES = 64 * 1024;
 export const BOOK_SAVE_BYTES = 1024 * 1024;
 
 /**
- * Reads a JSON body and stops at the limit. The bytes are counted as they arrive, because a chunked
- * request carries no Content-Length and a header can be wrong. A header that already says too much
- * is refused before anything is read.
+ * Reads the exact text of a body and stops at the limit. The bytes are counted as they arrive, because
+ * a chunked request carries no Content-Length and a header can be wrong. A header that already says too
+ * much is refused before anything is read.
  */
-export async function readJsonCapped<T>(
+export async function readBodyText(
   request: NextRequest,
   maxBytes: number,
-): Promise<{ body?: T; tooLarge?: boolean; invalid?: boolean }> {
+): Promise<{ text?: string; tooLarge?: boolean; invalid?: boolean }> {
   if (Number(request.headers.get('content-length') || 0) > maxBytes) return { tooLarge: true };
   const decoder = new TextDecoder();
   let raw = '';
@@ -29,7 +29,21 @@ export async function readJsonCapped<T>(
       }
       raw += decoder.decode(value, { stream: true });
     }
-    return { body: JSON.parse(raw + decoder.decode()) as T };
+    return { text: raw + decoder.decode() };
+  } catch {
+    return { invalid: true };
+  }
+}
+
+/** The same for a JSON body. */
+export async function readJsonCapped<T>(
+  request: NextRequest,
+  maxBytes: number,
+): Promise<{ body?: T; tooLarge?: boolean; invalid?: boolean }> {
+  const { text, ...refused } = await readBodyText(request, maxBytes);
+  if (text === undefined) return refused;
+  try {
+    return { body: JSON.parse(text) as T };
   } catch {
     return { invalid: true };
   }
