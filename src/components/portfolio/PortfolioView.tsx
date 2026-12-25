@@ -921,7 +921,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         <NeedsALookCard
           holdings={holdings}
           calendar={calendar}
-          reader={{ place: soloMode ? 'solo' : onDevice ? 'visitor' : 'account', mode: data.mode, signals: data.signals, maxPositionPct: limits ? limits.maxPositionPct : sizeLimit.own ? sizeLimit.pct : null, riskComfort: limits?.riskComfort, limitsUnread: data.mode === 'supabase' && !onDevice && limits === null, unavailable: data.unavailable }}
+          reader={{ place: soloMode ? 'solo' : onDevice ? 'visitor' : 'account', mode: data.mode, signals: data.signals, maxPositionPct: limits ? limits.maxPositionPct : sizeLimit.own ? sizeLimit.pct : null, riskComfort: limits?.riskComfort, limitsUnread: data.mode === 'supabase' && !onDevice && limits === null, unavailable: data.unavailable, fx: data.fx, baseCurrency }}
           onDevice={onDevice}
           hrefOf={(holding) => (openState(holding) === 'retired' ? undefined : `/tickers/${holding.symbol}`)}
           onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}

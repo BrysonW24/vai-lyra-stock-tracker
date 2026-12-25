@@ -363,6 +363,19 @@ export function withPortfolioWeights(holdings: PortfolioHolding[]): PortfolioHol
 /** " of AUD" after a weight within one currency; nothing when Lyra cannot tell which, so no "of unknown". */
 const ofCurrency = (holding: { symbol?: string; currency?: string }) => (currencyOf(holding) === 'unknown' ? '' : ` of ${currencyOf(holding)}`);
 
+/**
+ * Each holding's share of everything held. One currency: as it came. Two: worked out at the day's exchange rate, or
+ * null when there is no rate between them, so a size is never guessed.
+ */
+export function sharesOfAll(holdings: PortfolioHolding[], fx: FxRates | null): PortfolioHolding[] | null {
+  const priced = holdings.filter(isPriced);
+  if (new Set(priced.map(currencyOf)).size < 2) return holdings;
+  const worth = new Map(priced.map((holding) => [holding, convert(holding.marketValue, currencyOf(holding), 'USD', fx)]));
+  if ([...worth.values()].includes(null)) return null;
+  const total = [...worth.values()].reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  return holdings.map((holding) => (worth.has(holding) ? { ...holding, portfolioWeight: ((worth.get(holding) ?? 0) / total) * 100 } : holding));
+}
+
 /** The weight as shown: "40.0%", or "62.0% of USD" when two currencies are held, or "-". */
 export function weightText(holding: Pick<PortfolioHolding, 'portfolioWeight' | 'currencyWeight' | 'currency'> & { symbol?: string } & { splitCheck?: PortfolioHolding['splitCheck'] }): string {
   // A weight is a share of value, and value is not known until the split check is.

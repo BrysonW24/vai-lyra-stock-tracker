@@ -16,7 +16,7 @@
 import { anniversaryOf, CGT_APPROACH_WINDOW_DAYS, cgtStatusFor } from '@/lib/cgt';
 import { formatCurrency } from '@/lib/format';
 import { dayInWords, DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
-import { isPriced, onePerName, uniqueNames } from '@/lib/portfolio-totals';
+import { isPriced, onePerName, sharesOfAll, uniqueNames } from '@/lib/portfolio-totals';
 import { priceAsOf } from '@/lib/price-as-of';
 import { oneNameLimit } from '@/lib/size-limit';
 import { tradeCurrency } from '@/lib/symbols';
@@ -95,12 +95,17 @@ const step = (value: number) => Math.floor(Math.abs(value) / 5) * 5;
 /** The largest first, one row to a name. One with no price has no size to compare, so it is left out. */
 export const largestFirst = (holdings: PortfolioHolding[]) => onePerName(holdings).filter(isPriced).sort((a, b) => b.portfolioWeight - a.portfolioWeight);
 
+/** " · rate 24 Dec": the day of the exchange rate behind a size, where two currencies were put together. */
+export const rateDay = ({ holdings, fx }: Pick<NextInput, 'holdings' | 'fx'>) =>
+  fx && sharesOfAll(holdings, null) === null && sharesOfAll(holdings, fx) !== null ? ` · rate ${fx.asOf}` : '';
+
 function reachedRows(input: NextInput): NextRow[] {
   const limit = oneNameLimit(input.maxPositionPct);
   // A line the reader may have set, that Lyra could not read, is never replaced by Lyra's own.
   const facts = everyReached(input).filter((fact) => !input.limitsUnread || (fact.kind !== 'loss' && fact.kind !== 'size'));
   // Lyra's own size line is nobody's limit, so it is never said as one: with none saved, only the largest holding is named.
-  const [largest, second] = largestFirst(input.holdings);
+  const sizedAt = rateDay(input);
+  const [largest, second] = largestFirst(sharesOfAll(input.holdings, input.fx ?? null) ?? input.holdings);
   const sizes = (fact: ReachedFact) => limit.own || (fact.symbol === largest?.symbol && second !== undefined);
   const of = (kind: ReachedFact['kind'], sort: (a: ReachedFact, b: ReachedFact) => number) => facts.filter((fact) => fact.kind === kind).sort(sort);
   const on = (fact: ReachedFact) => (fact.day ? ` · ${dayInWords(fact.day)}` : '');
@@ -133,7 +138,7 @@ function reachedRows(input: NextInput): NextRow[] {
           key: `size:${fact.symbol}:${fact.line}:${step(fact.value)}`,
           kind: 'look',
           text: level ? `${fact.symbol} is one of your largest holdings, ${whole}% of your portfolio` : `Your largest holding is ${fact.symbol}, ${whole}% of your portfolio`,
-          detail: `You have not set a limit for one name${on(fact)}`,
+          detail: `You have not set a limit for one name${on(fact)}${sizedAt}`,
           date: fact.day,
           action: { label: 'Set your own limit', href: YOUR_MONEY },
         };
@@ -143,7 +148,7 @@ function reachedRows(input: NextInput): NextRow[] {
         kind: 'look',
         // 25.3% beside a limit of 25% needs its decimal, or the row contradicts itself.
         text: `${fact.symbol} is ${whole > (fact.line as number) ? whole : fact.value.toFixed(1)}% of your portfolio`,
-        detail: `Above your limit of ${limit.pct}% in one name${on(fact)}`,
+        detail: `Above your limit of ${limit.pct}% in one name${on(fact)}${sizedAt}`,
         date: fact.day,
         action: { label: 'Open the trade check', href: tradeCheckHref(), handsOver: { to: 'trade-check', symbol: fact.symbol } },
       };

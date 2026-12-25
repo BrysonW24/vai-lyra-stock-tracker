@@ -194,6 +194,13 @@ describe('the ranking', () => {
     expect(none([holding('CBA.AX', 100), noPrice])).toEqual([]);
   });
 
+  it('sizes a portfolio in two currencies at the day\'s rate, with the rate\'s day', () => {
+    const held = [holding('CBA.AX', Number.NaN, { marketValue: 1000 }), holding('NVDA', Number.NaN, { marketValue: 1000, currency: 'USD' })];
+    const sizes = (fx: NextInput['fx']) => nextRows(input({ holdings: held, fx })).rows.filter((row) => row.key.startsWith('size:')).map((row) => `${row.text} | ${row.detail}`);
+    expect(sizes({ asOf: '24 Dec', usdPer: { AUD: 0.25 } })).toEqual([expect.stringMatching(/^NVDA is 80% of your portfolio \| .* · rate 24 Dec$/)]);
+    expect(sizes(null)).toEqual([]);
+  });
+
   it('never gives the score as a reason, and what it hides does not hide the size limit behind it', () => {
     const holdings = [holding('CBA.AX', 38, { riskState: 'elevated_risk' }), holding('BHP.AX', 22, { riskState: 'invalidated' }), holding('CSL.AX', 20), holding('WDS.AX', 20)];
     expect(said({ holdings, watchlist: [watch('CBA.AX', 90, 110)] })).toEqual(['CBA.AX is 38% of your portfolio']);

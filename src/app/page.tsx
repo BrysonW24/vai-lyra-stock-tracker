@@ -224,6 +224,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
               watchlist={data.watchlist}
               watchedSymbols={data.watchlist.map((row) => row.symbol)}
               signals={data.signals}
+              fx={data.fx}
               riskComfort={next.limits?.riskComfort ?? null}
               maxPositionPct={next.limits?.maxPositionPct ?? null}
               limitsUnread={Boolean(user) && next.limits === null}

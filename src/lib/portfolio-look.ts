@@ -5,13 +5,13 @@
  */
 import type { CalendarDataset } from '@/lib/calendar-live';
 import { formatWholeCurrency } from '@/lib/format';
-import { holdingRows, largestFirst, type NextInput, type NextRow } from '@/lib/next-rows';
+import { holdingRows, largestFirst, rateDay, type NextInput, type NextRow } from '@/lib/next-rows';
 import { dayOfWeekWords, signedPct } from '@/lib/portfolio-first-card';
 import type { IndexSeries } from '@/lib/portfolio-frame';
 import { holdingLines, indexLine, type ClosesBySymbol } from '@/lib/portfolio-lines';
-import { currencyOf, uniqueNames } from '@/lib/portfolio-totals';
+import { convert, currencyOf, sharesOfAll, uniqueNames, type FxRates } from '@/lib/portfolio-totals';
 import { oneNameLimit } from '@/lib/size-limit';
-import { buildNeedsYou } from '@/lib/today';
+import { buildNeedsYou, TWO_CURRENCIES } from '@/lib/today';
 import type { PortfolioHolding } from '@/types/scanner';
 
 /** A fall this large over a month, in percent, is worth a row. */
@@ -33,11 +33,12 @@ function besideWords(currency: string, days: string[], to: string, indices: Reco
 }
 
 /** "CBA.AX is 38% of your portfolio", "Your largest holding by A$9,500": over the next largest. */
-function largestWords(first: PortfolioHolding, next: PortfolioHolding): { text: string; detail: string } {
-  const by = Math.round(first.marketValue - next.marketValue);
+function largestWords(first: PortfolioHolding, next: PortfolioHolding, currency: string, fx: FxRates | null): { text: string; detail: string } {
+  const worth = (holding: PortfolioHolding) => convert(holding.marketValue, currencyOf(holding), currency, fx) ?? holding.marketValue;
+  const by = Math.round(worth(first) - worth(next));
   return {
     text: `${first.symbol} is ${Math.round(first.portfolioWeight)}% of your portfolio`,
-    detail: by > 0 ? `Your largest holding by ${formatWholeCurrency(by, currencyOf(first))}` : `One of your largest holdings, level with ${next.symbol}`,
+    detail: by > 0 ? `Your largest holding by ${formatWholeCurrency(by, currency)}` : `One of your largest holdings, level with ${next.symbol}`,
   };
 }
 
@@ -55,7 +56,7 @@ export interface LookInput {
   /** The calendar as it was read. Left out where the page has none: then nothing is said of results. */
   calendar?: Pick<NextInput, 'events' | 'calendarSource' | 'calendarUnavailable'>;
   /** The reader's settings and whose holdings these are, as Home passes them. */
-  reader: Pick<NextInput, 'place' | 'mode' | 'signals' | 'maxPositionPct' | 'riskComfort' | 'limitsUnread' | 'unavailable'>;
+  reader: Pick<NextInput, 'place' | 'mode' | 'signals' | 'maxPositionPct' | 'riskComfort' | 'limitsUnread' | 'unavailable' | 'fx' | 'baseCurrency'>;
   now?: Date;
 }
 
@@ -74,14 +75,25 @@ export function needsALook({ holdings, closes, indices, calendar, reader, now = 
   const input = { events: [], calendarSource: 'sample' as const, ...calendar, ...reader, holdings, now };
   // With no limit of the reader's own, the one size row is the largest holding, and this page says by how much.
   const ownLimit = oneNameLimit(reader.maxPositionPct).own;
-  const largest = largestFirst(holdings);
+  const fx = reader.fx ?? null;
+  const largest = largestFirst(sharesOfAll(holdings, fx) ?? holdings);
+  const sizedAt = rateDay({ holdings, fx });
+  /** What a difference between two holdings is said in: their own currency, or the total's where they have two. */
+  const saidIn = sizedAt && reader.baseCurrency ? reader.baseCurrency : currencyOf(largest[0] ?? holdings[0]!);
+  const sizeWords = () => {
+    const words = largestWords(largest[0]!, largest[1]!, saidIn, fx);
+    return { ...words, detail: `${words.detail}${sizedAt}` };
+  };
   const shared = holdingRows(input)
-    .map(({ key, text, detail, date }) => ({ key, date, ...(key.startsWith('size:') && !ownLimit ? largestWords(largest[0]!, largest[1]!) : { text, detail }), kind: key.startsWith('loss:') ? ('down' as const) : ('look' as const), symbol: key.split(':')[1]! }));
+    .map(({ key, text, detail, date }) => ({ key, date, ...(key.startsWith('size:') && !ownLimit ? sizeWords() : { text, detail }), kind: key.startsWith('loss:') ? ('down' as const) : ('look' as const), symbol: key.split(':')[1]! }));
   const losing = new Set(shared.filter((row) => row.key.startsWith('loss:')).map((row) => row.key.split(':')[1]));
 
   // What the limits left out, in Home's own sentence: a price, a share count or a currency that keeps a holding from
   // being checked. A limit may have been passed unseen.
-  const limitsLeftOut = buildNeedsYou({ ...input, watchlist: [], watchedSymbols: [] }).note;
+  const { gaps } = buildNeedsYou({ ...input, watchlist: [], watchedSymbols: [] });
+  // Two currencies and no rate: the size is the one thing not checked, so the rest is still said, beside that.
+  const sizeUnchecked = gaps.includes(TWO_CURRENCIES);
+  const limitsLeftOut = gaps.filter((gap) => gap !== TWO_CURRENCIES).join('. ');
   let unread = closes === null;
   /** Prices were read, but the month's change could not be worked out for these. */
   const monthLeftOut: string[] = [];
@@ -123,9 +135,12 @@ export function needsALook({ holdings, closes, indices, calendar, reader, now = 
     ...(calendar !== undefined && !calendarRead ? ['Results dates could not be read.'] : []),
   ];
   const all = !unread && !reader.limitsUnread && !limitsLeftOut && monthLeftOut.length === 0 && !reader.unavailable && (calendar === undefined || calendarRead);
+  const quiet = rows.length === 0 && all;
+  if (sizeUnchecked) notes.push(`${TWO_CURRENCIES}.`);
+  else if (quiet && sizedAt) notes.push(`Size checked at the exchange${sizedAt.replace(' ·', '')}.`);
   return {
     rows: rows.slice(0, LOOK_ROWS),
-    quiet: rows.length === 0 && all ? `No holding is past a limit${calendarRead ? `, down ${MONTH_FALL_PCT}% over a month or reporting this week` : ` or down ${MONTH_FALL_PCT}% over a month`}.` : null,
+    quiet: quiet ? `No holding is past ${sizeUnchecked ? 'the loss line' : 'a limit'}${calendarRead ? `, down ${MONTH_FALL_PCT}% over a month or reporting this week` : ` or down ${MONTH_FALL_PCT}% over a month`}.` : null,
     notes,
   };
 }
