@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
 import { FALL_STATES } from './fall-states';
 import { LINE_STATES } from './line-states';
+import { RULES_STATES } from './rules-states';
 import { SPAN_STATES } from './span-states';
 import { TILE_STATES } from './tile-states';
 import { reader, signIn, type SampleUser } from './session';
@@ -202,6 +203,8 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   ...FALL_STATES,
   // The marks on your line and the list under it.
   ...LINE_STATES,
+  // Strategy rules, closed and open.
+  ...RULES_STATES,
   // A small chart for each holding.
   ...TILE_STATES,
   ...SPAN_STATES,
