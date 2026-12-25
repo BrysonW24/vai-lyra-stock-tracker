@@ -190,6 +190,13 @@ export function VisualShowcase() {
           <TilesOutline count={2} />
         </div>
       ))}
+      {frame('Theme maps on a phone, with uneven counts', (
+        <div className="grid gap-3">
+          {[[61, 45, 40, 35, 11], [77, 9, 7, 5, 3], [72, 55, 52, 45, 39, 16]].map((counts, order) => (
+            <ThemeMap key={order} tall label={`Example map ${order + 1}`} blocks={counts.map((weight, place) => ({ name: ['One', 'Two', 'Three', 'Four', 'Five', 'Quantum'][place]!, weight, move: 1.2 - place, text: `${place > 1 ? '' : '+'}${(1.2 - place).toFixed(1)}%`, href: '/visual-library' }))} />
+          ))}
+        </div>
+      ))}
       {frame('Heat map, being read, and not read', (
         <div data-heat-states className="grid gap-3">
           <div className="h-[220px]"><HeatTiles label="Example heat map" tiles={exampleHeat} /></div>

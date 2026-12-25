@@ -667,6 +667,13 @@ type Box = { left: number; top: number; width: number; height: number };
 /** 80 of the 254px a map has on a 320 phone: the longest theme name in the widest font a phone falls back to, and its edges. */
 const LEAST_WIDTH = (80 / 254) * 100;
 
+/** 46 of a tall map's 288px: 44 to press, and the 1px each side that parts a block from its neighbours. */
+const LEAST_HEIGHT = (46 / 288) * 100;
+/** The most blocks `fairMap` tries every arrangement of: six take a few thousand steps, eight a hundred thousand. */
+const MOST_TRIED = 6;
+/** Room for rounding when two sizes are compared, in percent. */
+const HAIR = 1e-6;
+
 /** The map is drawn about 2.6 times as wide as it is high, and a block reads best about twice as wide as high. */
 const MAP_SHAPE = 2.6;
 const BLOCK_SHAPE = 2;
@@ -723,14 +730,65 @@ function layOutIn(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock
   layOutIn(blocks.slice(cut), restBox, out, least);
 }
 
+type Placed = Array<{ block: ThemeBlock; box: Box }>;
+const wideAndHigh = (box: Box) => box.width >= LEAST_WIDTH - HAIR && box.height >= LEAST_HEIGHT - HAIR;
+const areaOf = (box: Box) => box.width * box.height;
+
+/** Every block wide enough for its name and high enough to press, and none as big as one that weighs more. */
+function readsRight(placed: Placed): boolean {
+  return placed.every((one) => wideAndHigh(one.box) && placed.every((other) => one.block.weight <= other.block.weight || areaOf(one.box) > areaOf(other.box) + HAIR));
+}
+
+/** The best-shaped way to place blocks in a box by these weights with none too small, or null when there is none. */
+function bestFit(weights: number[], box: Box): { off: number; boxes: Box[] } | null {
+  if (!wideAndHigh(box)) return null;
+  if (weights.length === 1) return { off: offShape(box), boxes: [box] };
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let best: { off: number; boxes: Box[] } | null = null;
+  let head = 0;
+  for (let cut = 1; cut < weights.length; cut += 1) {
+    head += weights[cut - 1]!;
+    const share = head / total;
+    const ways: Array<[Box, Box]> = [
+      [{ ...box, width: box.width * share }, { ...box, left: box.left + box.width * share, width: box.width * (1 - share) }],
+      [{ ...box, height: box.height * share }, { ...box, top: box.top + box.height * share, height: box.height * (1 - share) }],
+    ];
+    for (const [firstBox, restBox] of ways) {
+      const first = bestFit(weights.slice(0, cut), firstBox);
+      const rest = first && bestFit(weights.slice(cut), restBox);
+      if (rest && (!best || first.off + rest.off < best.off - HAIR)) best = { off: first.off + rest.off, boxes: [...first.boxes, ...rest.boxes] };
+    }
+  }
+  return best;
+}
+
+/**
+ * A tall map, heaviest first. `layOut` draws it where that reads right. Where it does not (a block too narrow or too
+ * low, or a lighter one drawn bigger), the weights are brought closer together, a twentieth at a time, until an
+ * arrangement fits. That never changes which of two is bigger, so "a bigger block holds more" is true on every map.
+ */
+function fairMap(blocks: ThemeBlock[]): Placed {
+  const whole: Box = { left: 0, top: 0, width: 100, height: 100 };
+  const first: Placed = [];
+  layOut(blocks, whole, first, LEAST_WIDTH);
+  if (blocks.length > MOST_TRIED || readsRight(first)) return first;
+  const even = blocks.reduce((sum, block) => sum + block.weight, 0) / blocks.length;
+  for (let step = 0; step <= 20; step += 1) {
+    const fit = bestFit(blocks.map((block) => block.weight + ((even - block.weight) * step) / 20), whole);
+    if (fit) return blocks.map((block, order) => ({ block, box: fit.boxes[order]! }));
+  }
+  return first;
+}
+
 /**
  * Themes as a map, as home-v3.html draws "Themes this week": one block a theme, its area by `weight` (how many
  * names Lyra scans in it), green for a rise and red for a fall, pale under 1% and solid from 1%, grey for no
  * move. Each block prints its name and its move (on one line where the block is wide, the move under the name
  * where it is narrow), so the colour never says it alone; a block too small for its words still says them to a
  * screen reader. A block with `href` opens the theme. 120px high, or 288 with `tall`: the height at which the
- * smallest of Home's five themes can still be pressed on a 320 phone. There a narrow block is also kept wide enough
- * for its name, so an area can be a little off its share (on Home the two smallest are 8% over, AI 3% under). The caller picks
+ * smallest of Home's five themes can still be pressed on a 320 phone. There every block is also kept wide enough
+ * for its name, so an area can be a little off its share (on Home the two smallest are 8% over, AI 3% under), and with
+ * up to six themes a bigger block always holds more (`fairMap`). The caller picks
  * the themes; the heaviest sits first. `label` names the list ("Themes this week").
  *
  * It is the money map too (portfolio-v3.html): one block a holding, `weight` the money held in it, `move`
@@ -739,8 +797,9 @@ function layOutIn(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock
 export function ThemeMap({ blocks, label, tall = false }: { blocks: ThemeBlock[]; label: string; tall?: boolean }) {
   const shown = blocks.filter((block) => Number.isFinite(block.weight) && block.weight > 0 && Number.isFinite(block.move)).sort((a, b) => b.weight - a.weight);
   if (shown.length === 0) return null;
-  const placed: Array<{ block: ThemeBlock; box: Box }> = [];
-  layOut(shown, { left: 0, top: 0, width: 100, height: 100 }, placed, tall ? LEAST_WIDTH : 0);
+  let placed: Placed = [];
+  if (tall) placed = fairMap(shown);
+  else layOut(shown, { left: 0, top: 0, width: 100, height: 100 }, placed);
   return (
     <ul aria-label={label} className={`relative ${tall ? 'h-[288px]' : 'h-[120px]'}`}>
       {placed.map(({ block, box }) => {
