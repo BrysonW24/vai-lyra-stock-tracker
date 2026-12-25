@@ -145,7 +145,7 @@ def standing_results(
 
 
 def standing_yardsticks(
-    yardsticks: Yardsticks, symbol: str, start: datetime, marker: object, old: Mapping[str, Any] | None
+    yardsticks: Yardsticks, symbol: str, start: datetime, marker: object, old: Mapping[str, Any] | None, own: CloseSeries | None = None
 ) -> dict[str, float | None]:
     """The yardstick fields for one row, each moving with its result.
 
@@ -153,16 +153,21 @@ def standing_yardsticks(
     calendar each night. For a result saved the old way, a saved yardstick stays exactly as saved and an empty one
     is measured over the old count of hourly prices, the hours that result was read over. A measure that finds
     nothing never blanks a yardstick that is saved.
+
+    `own` is the closes of a name that has left the scan. They measure a result that comes in with this run only: one
+    saved before with no yardstick keeps none.
     """
     by_day = read_by_day(marker)
     by_calendar = yardsticks.fields(symbol, start)
+    by_own = by_calendar if own is None else yardsticks.fields(symbol, start, own)
     by_count: dict[str, float | None] | None = None
     fields: dict[str, float | None] = {}
     for horizon in HORIZON_DAYS:
-        old_way = horizon not in by_day and bool(old) and old.get(f"return_{horizon}") is not None
+        saved_before = bool(old) and old.get(f"return_{horizon}") is not None
+        old_way = horizon not in by_day and saved_before
         if old_way and by_count is None:
             by_count = yardsticks.fields_by_count(symbol, start, HORIZONS_BARS)
-        source = by_count if old_way else by_calendar
+        source = by_count if old_way else by_calendar if saved_before else by_own
         for name in (f"scan_return_{horizon}", f"index_return_{horizon}"):
             if name not in source:  # the index fields are absent when the index was not read
                 continue
@@ -292,16 +297,41 @@ def load_index(provider: MarketDataProvider, timeframe: str, start: datetime, no
     return index
 
 
+def closes_off_the_scan(
+    repo: SupabaseRepository, timeframe: str, outcomes: list[OutcomeResult], yardsticks: Yardsticks
+) -> dict[str, CloseSeries]:
+    """The stored closes of each US name with an outcome that is no longer scanned, from its first setup on.
+
+    A name whose closes cannot be read is left out, and its results are saved with no yardstick.
+    """
+    first: dict[str, datetime] = {}
+    for outcome in outcomes:
+        if is_us_name(outcome.symbol) and not yardsticks.scans(outcome.symbol):
+            first[outcome.symbol] = min(outcome.signal_candle_time, first.get(outcome.symbol, outcome.signal_candle_time))
+    closes: dict[str, CloseSeries] = {}
+    for symbol, start in first.items():
+        try:
+            closes[symbol] = CloseSeries.build(repo.load_closes_from(symbol, timeframe, start))
+        except Exception as exc:  # noqa: BLE001 - the yardsticks are extra, the labels come first
+            LOGGER.warning("No yardsticks for one name that has left the scan: %s", describe_error(exc))
+    return closes
+
+
 def outcome_records(
-    outcomes: list[OutcomeResult], yardsticks: Yardsticks | None, saved: Mapping[Key, Mapping[str, Any]] | None = None
+    outcomes: list[OutcomeResult],
+    yardsticks: Yardsticks | None,
+    saved: Mapping[Key, Mapping[str, Any]] | None = None,
+    off_scan: Mapping[str, CloseSeries] | None = None,
 ) -> list[dict[str, Any]]:
-    """The rows to store: each outcome, with its yardsticks where there are any. `saved` is what is stored already."""
+    """The rows to store: each outcome, with its yardsticks where there are any. `saved` is what is stored already,
+    and `off_scan` the closes of the names that have left the scan."""
     saved = saved or {}
+    off_scan = off_scan or {}
     records = []
     for outcome in outcomes:
         old = saved.get((outcome.symbol, outcome.signal_candle_time, outcome.signal_type, outcome.signal_status))
         measured = (
-            standing_yardsticks(yardsticks, outcome.symbol, outcome.signal_candle_time, outcome.sample_horizon_bars, old)
+            standing_yardsticks(yardsticks, outcome.symbol, outcome.signal_candle_time, outcome.sample_horizon_bars, old, off_scan.get(outcome.symbol))
             if yardsticks else {}
         )
         records.append({**outcome.to_record(), **measured})
@@ -499,7 +529,8 @@ def main() -> None:
         yardsticks = (
             load_yardsticks(repo, settings, create_provider(settings.market_data_provider), min(starts)) if starts else None
         )
-        saved = repo.save_signal_outcomes(outcome_records(outcomes, yardsticks, standing))
+        off_scan = closes_off_the_scan(repo, settings.default_timeframe, outcomes, yardsticks) if yardsticks else {}
+        saved = repo.save_signal_outcomes(outcome_records(outcomes, yardsticks, standing, off_scan))
         if older and yardsticks:
             relabelled = {(o.symbol, o.signal_candle_time, o.signal_type, o.signal_status) for o in outcomes}
             older = [

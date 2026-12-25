@@ -129,6 +129,10 @@ class Yardsticks:
         """Whether the index was read this run. Without it the index fields are left out of every row."""
         return self._index is not None
 
+    def scans(self, symbol: str) -> bool:
+        """Whether the name is one of those scanned now."""
+        return symbol in self._names
+
     def _scan_average(self, start: datetime, end: datetime) -> float | None:
         window = (start, end)
         if window not in self._averages:
