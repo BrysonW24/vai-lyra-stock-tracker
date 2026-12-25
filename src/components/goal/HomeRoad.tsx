@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Action } from '@/components/ScreenKit';
 import { SKELETON } from '@/components/phone/Figure';
 import { NoGoalYet } from '@/components/goal/NoGoal';
-import { NothingToDraw, RoadFailed, RoadPicture, RoadSource } from '@/components/goal/RoadViews';
+import { NothingToDraw, RoadCredits, RoadFailed, RoadPicture, RoadSource } from '@/components/goal/RoadViews';
 import type { GoalRoad } from '@/lib/goal-road';
 
 /** Only a 502 is the market history. Every other refusal is about the reader or their goal, and says so. */
@@ -67,7 +67,10 @@ export function HomeRoad({ amountNow, currency }: { amountNow: number; currency:
   return (
     <>
       <RoadPicture road={road} />
-      <div className="px-[16px] pb-[12px] pt-[8px]"><RoadSource road={road} /></div>
+      <div className="grid gap-[4px] px-[16px] pb-[12px] pt-[8px]">
+        <RoadSource road={road} />
+        <RoadCredits road={road} prices={road.todaysMoney} />
+      </div>
     </>
   );
 }

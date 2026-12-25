@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { askedNames } from '@/lib/ai/asked-names';
 import { buildGrounding } from '@/lib/ai/chat-context';
 import { demoDashboardData } from '@/lib/demo-data';
+import { moveDayWords } from '@/lib/home-words';
+import { watchReasons } from '@/lib/watch-reasons';
 import { UNIVERSE_TICKERS } from '@/lib/universe';
+import type { SignalRow } from '@/types/scanner';
 import type { StoredFundMove } from '@/lib/world-radar';
 
 const NOW = new Date('2026-12-21T05:25:00Z');
@@ -34,6 +37,16 @@ describe('the score of a name outside the top eight', () => {
   it('reaches Ask for a name the scan covers and the built-in list does not', () => {
     expect(UNIVERSE_TICKERS.some((t) => t.symbol === 'DELL')).toBe(false);
     expect(given('Why does DELL score 44?')).toMatch(/- DELL: score 44/);
+  });
+
+  it("gives its move with its day, and the reasons Home shows for a name it lists as one to watch", () => {
+    const listed: SignalRow = { ...nvda, sample: undefined, status: 'strong_setup' as const, scoredOn: 'daily' as const, volumeRatio: 2.4, priceChange1d: 1.8, priceDay: '2026-12-18', priceFinal: true };
+    const about = (signal: SignalRow) => buildGrounding({ ...data, signals: [...higher, signal] }, NOW, undefined, { asked: ['NVDA'] }).split('\n').find((line) => line.startsWith('- NVDA: score'))!;
+    const reasons = watchReasons(listed).map(({ long }) => long);
+    expect(reasons.length).toBeGreaterThan(0);
+    expect(about(listed)).toContain(`Price +1.8% ${moveDayWords([listed])}. One to watch because: ${reasons.join('; ')}.`);
+    expect(about({ ...listed, status: 'no_signal' })).not.toContain('One to watch because');
+    expect(about({ ...listed, priceChange1d: Number.NaN })).toContain("Day's move not read");
   });
 
   it('was missing before: with no name asked about, the only figure out of 100 on its own line is not its score', () => {

@@ -283,7 +283,8 @@ describe('a press', () => {
   });
 
   it('on Ask, with a question written, sends nothing', async () => {
-    await open('/portfolio', <ChatWidget open question={QUESTION} onClose={() => {}} />, () => screen.getByDisplayValue(QUESTION));
+    await open('/portfolio', <ChatWidget open onClose={() => {}} />, () => screen.getByRole('textbox'));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: QUESTION } });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^send/i }));
     });
@@ -293,7 +294,7 @@ describe('a press', () => {
   });
 
   it.each<[string, string, ReactElement, RegExp[]]>([
-    ['a question asked, then saved', '/ask', <ChatWidget key="a" open question={QUESTION} onClose={() => {}} />, [/^send/i, /You asked: Should I trim QZXW/, /Save question/]],
+    ['a card\'s question, asked by the tap, then saved', '/ask', <ChatWidget key="a" open ask={{ question: QUESTION, card: 'QZXW', about: 'QZXW' }} onClose={() => {}} />, [/You asked: Should I trim QZXW/, /Save question/]],
     ['a saved question', '/ask', <ChatWidget key="s" open onClose={() => {}} />, [/^\s*Should I trim QZXW/]],
     ['Plan, on the stock chosen and the limits', '/plan', PLAN, [/QZXW/, /Change ticker, currently QZXW/, /QZXW/, /Your limits, \$43,210 account/]],
     ['Practice, on a trade, its plan and its mood', '/education/practice', <PracticeView key="r" read={{ state: 'none' }} solo={false} />, [/Your QZXW trade/, /Yes, but I changed it/, /Rushed/, /^\s*Save\s*$/]],
