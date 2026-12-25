@@ -1,6 +1,7 @@
 import { DRAWN, FEW, LOST, serveFlags } from './flags-sample';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import { ASK_CARD_STATES } from './ask-card-states';
 import { expect, expectNoCrash, test } from '../e2e/support';
 import { FALL_STATES } from './fall-states';
 import { LINE_STATES } from './line-states';
@@ -202,6 +203,7 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   ...FALL_STATES,
   // The marks on your line and the list under it.
   ...LINE_STATES,
+  ...ASK_CARD_STATES,
   // A small chart for each holding.
   ...TILE_STATES,
   ...SPAN_STATES,

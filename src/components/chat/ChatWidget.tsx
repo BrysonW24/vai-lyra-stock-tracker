@@ -46,7 +46,8 @@ import { explicitlyAsked, offerText } from '@/lib/ai/action-offer';
 import { RichText } from '@/components/chat/RichText';
 import { cardChatReader, forgetCardChat, keepCardChat, keptCardChat, sameAsk } from '@/components/chat/card-answers';
 import { starterQuestions } from '@/components/chat/starters';
-import type { CardAsk } from '@/lib/launcher-events';
+import { factsAsText } from '@/components/chat/card-facts';
+import type { CardAsk, CardFacts } from '@/lib/launcher-events';
 
 interface ProposedAction {
   type: 'add_watchlist' | 'add_portfolio' | 'log_trade' | 'set_level';
@@ -156,6 +157,8 @@ export interface ChatMessage {
   commandGuide?: boolean;
   rows?: AnswerRow[];
   research?: CompanyResearch[];
+  /** A card's own answer: a row for each fact with its source, the last for what could go wrong. */
+  facts?: CardFacts;
   /** Code's lines on the names in the answer that got no row. */
   note?: string[];
   /** The first name's score at each close over 30 days, worked out by the engine. */
@@ -584,6 +587,14 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     const before = keptCardChat(asked, signedIn);
     startOver();
     setCard(asked);
+    // The card holds the answer: it is drawn at once from the same figures, and no model is asked.
+    if (!before && asked.facts) {
+      const { facts } = asked;
+      setMessages([{ role: 'user', content: asked.question }, { role: 'assistant', content: facts.pulse, said: factsAsText(facts), facts }]);
+      setSuggestions(facts.asks);
+      setNextLink(facts.open);
+      return;
+    }
     if (!before) {
       void send(asked.question, [], true, asked);
       return;
@@ -1245,9 +1256,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                 ) : (
                   <div key={i} className="space-y-3">
                     <AnswerCard
-                      rows={m.rows?.map(({ symbol, company, score }) => (
-                        <TickerRow key={symbol} symbol={symbol} company={company} score={score} word={false} />
-                      ))}
+                      rows={m.facts
+                        ? [...m.facts.rows.map(({ fact, source }) => <PlainRow key={fact} name={fact} second={source} />),
+                            <PlainRow key="risk" name="What could go wrong" second={`${m.facts.risk.fact} · ${m.facts.risk.source}`} />]
+                        : m.rows?.map(({ symbol, company, score }) => (
+                            <TickerRow key={symbol} symbol={symbol} company={company} score={score} word={false} />
+                          ))}
                       note={m.note?.map((line) => <p key={line}>{line}</p>)}
                       chart={
                         m.chart && (
