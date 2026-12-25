@@ -34,7 +34,8 @@ export function HeatTiles({ tiles, label }: { tiles: HeatTile[]; label: string }
   return (
     <ul aria-label={label} className="relative h-full">
       {tiles.map(({ key, name, text, shade, place, tooSmall, href, onPress, picked }) => {
-        const look = `block h-full w-full overflow-hidden rounded-[4px] border border-panel px-[6px] py-[4px] text-left text-small leading-[1.3] ${LOOK[shade]} ${picked ? 'outline outline-2 -outline-offset-[3px] outline-ink' : FOCUS}`;
+        // A column from the top: a button left to itself centres its words down the tile.
+        const look = `flex h-full w-full flex-col justify-start overflow-hidden rounded-[4px] border border-panel px-[6px] py-[4px] text-left text-small leading-[1.3] ${LOOK[shade]} ${picked ? 'outline outline-2 -outline-offset-[3px] outline-ink' : FOCUS}`;
         const words = (
           <>
             <b className="block truncate font-semibold">{name}</b>

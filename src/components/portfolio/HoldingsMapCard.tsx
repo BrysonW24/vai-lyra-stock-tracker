@@ -4,7 +4,7 @@ import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
 import { SKELETON } from '@/components/phone/Figure';
 import { kitLabelClass, ListCard, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { formatCurrency, formatWholeCurrency } from '@/lib/format';
-import { missingLines, moveTogether, shadeOf } from '@/lib/market/heat-words';
+import { missingLines, moveTogether, rowDay, shadeOf } from '@/lib/market/heat-words';
 import { currencyOf, uniqueNames } from '@/lib/portfolio-totals';
 import type { HeldName, holdingsMap } from '@/lib/portfolio-map';
 import { treeMap, type MapSize } from '@/lib/tree-map';
@@ -106,7 +106,7 @@ export function HoldingsMapCard({
                   prefetch={false}
                   note={<span className="block text-xs text-ink-3">{`${formatWholeCurrency(weight, currency)} · ${Math.round(share) || 'under 1'}% of ${maps.length > 1 ? `your ${currency}` : 'yours'}`}</span>}
                   value={formatCurrency(holding.currentPrice, currencyOf(holding))}
-                  sub={move === null ? 'No price yet' : `${formatMove(move)} ${whenOf(holding)}`}
+                  sub={move === null ? 'No price yet' : `${formatMove(move)} ${rowDay(whenOf(holding))}`}
                   subTone={move === null ? 'flat' : moveSide(move)}
                 />
               );

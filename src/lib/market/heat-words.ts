@@ -37,6 +37,9 @@ export function togetherWords(names: ReadonlyArray<{ weight: number; move: numbe
 /** "The market today", "Technology on Wednesday", and "The market, last session" when no single day is known. */
 export const titled = (name: string, when: string) => (when === 'last session' ? `${name}, last session` : `${name} ${when}`);
 
+/** The day beside a move in a row, "Thu" for "on Thursday": at 320 the whole word leaves the ticker no room. The card's title says it in full. */
+export const rowDay = (when: string) => when.replace(/^on (\w{3})\w*day$/, '$1');
+
 export type Shade = 'up-strong' | 'up' | 'flat' | 'down' | 'down-strong';
 
 /** The colour follows the figure as printed: a tile that says +1.0% is solid, and one that says 0.0% is grey. */
