@@ -1,6 +1,6 @@
 import { ListCard } from '@/components/ScreenKit';
 import { RoadFan } from '@/components/goal/RoadFan';
-import { AddingMore, DrawnFrom, EndedRows, NothingToDraw, RoadLead, RoadSource, TooFew } from '@/components/goal/RoadViews';
+import { AddingMore, DrawnFrom, EndedRows, NothingToDraw, RoadCredits, RoadLead, RoadSource, TooFew } from '@/components/goal/RoadViews';
 import type { GoalRoad } from '@/lib/goal-road';
 
 const CARD = 'terminal-panel rounded-panel';
@@ -8,7 +8,7 @@ const CARD = 'terminal-panel rounded-panel';
 /** chart-goal-fan-v3.html, frames 2 to 4: the picture and where the stretches ended first; two columns on a laptop. */
 export function RoadPage({ road, names }: { road: GoalRoad; names: number }) {
   if (road.status === 'nothing') return <section className={CARD}><NothingToDraw lines={road.lines} button={road.button} /></section>;
-  if (road.status === 'too_few') return <><TooFew road={road} /><RoadSource road={road} /></>;
+  if (road.status === 'too_few') return <><TooFew road={road} /><RoadSource road={road} /><div className="px-[4px]"><RoadCredits road={road} /></div></>;
   return (
     <div className="grid gap-[16px] lg:grid-cols-[3fr_2fr] lg:items-start">
       <div className="contents lg:grid lg:gap-[16px]">

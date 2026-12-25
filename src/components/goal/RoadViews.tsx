@@ -4,6 +4,7 @@ import { Action, EmptyState, HeadlineFigure, ListCard, NOTICE_LINK, Notice, Plai
 import { RoadFan } from '@/components/goal/RoadFan';
 import { monthWords, roundly } from '@/lib/goal-chart';
 import { HISTORY_CREDIT, PRICES_CREDIT } from '@/lib/goal-range';
+import { writtenDay } from '@/lib/local-day';
 import { FIRST_YEARS, lengthWords, type GoalRoad } from '@/lib/goal-road';
 import { formatWholeCurrency } from '@/lib/format';
 
@@ -98,15 +99,27 @@ export function DrawnFrom({ road, names }: { road: DrawnRoad; /** How many compa
         ) : null}
         <PlainRow tall name="Tax, fees and the dollar are left out" second="They would change every figure here" />
       </ListCard>
-      <div className="px-[4px] pt-[8px] text-small text-ink-3">
-        <p>Market figures: <Credit {...HISTORY_CREDIT} /></p>
-        {road.status === 'ready' && road.pricesReadOn ? (
-          <>
-            <p>Prices: <Credit name={PRICES_CREDIT.name} href={PRICES_CREDIT.href} /></p>
-            <p>{PRICES_CREDIT.note}</p>
-          </>
-        ) : null}
-      </div>
+      <div className="px-[4px] pt-[8px]"><RoadCredits road={road} /></div>
+    </div>
+  );
+}
+
+/**
+ * Who made the figures a road is worked out from, wherever one is shown: the market history's own rule, and the
+ * price index's, which asks for its sentence and the day it was read. `prices` is whether what is drawn here used
+ * the index: Home's card does only for a goal in today's money.
+ */
+export function RoadCredits({ road, prices = road.status === 'ready' && Boolean(road.pricesReadOn) }: { road: DrawnRoad; prices?: boolean }) {
+  const readOn = road.status === 'ready' ? road.pricesReadOn : null;
+  return (
+    <div className="text-small text-ink-3">
+      <p>Market figures: <Credit {...HISTORY_CREDIT} /></p>
+      {prices && readOn ? (
+        <>
+          <p>Prices: <Credit name={PRICES_CREDIT.name} href={PRICES_CREDIT.href} />, read {writtenDay(readOn)}</p>
+          <p>{PRICES_CREDIT.note}</p>
+        </>
+      ) : null}
     </div>
   );
 }
