@@ -1073,8 +1073,9 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
   ledger payload, not in the summary the read is handed.
 - **Who reads the summary:** the read step, once a day, and only that day's summary (one left unread by a
   failed run is not read a day late). It writes only the `read_*` columns.
-- **Who reads the market mood:** no screen yet; the card waits for its drawing and the founder's yes. The
-  read is not told it (`facts_from_summary` picks its facts by name), and the run warns when a part is missing.
+- **Who reads the market mood:** the Market mood page (`/world/mood`), its row in Home's Markets card and the arc
+  on World markets, all through `src/lib/market-mood/read.ts`. The read is not told it (`facts_from_summary` picks
+  its facts by name), and the run warns when a part is missing.
 - **Known open half-loop:** no screen or message reads `read_text` or `indicator_days` yet. The screen
   (mockup first, with Lyra-ux-ui) and a section of the morning read (Lyra-messaging) are the next steps.
 

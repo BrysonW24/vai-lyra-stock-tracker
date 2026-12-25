@@ -9,6 +9,7 @@ import { standingOn } from '@/lib/goal';
 import { GOAL_COLUMNS, planFromRow } from '@/lib/goal-input';
 import { readWorldToday, resetWorldTodayForTests } from '@/lib/world-today/read';
 import { readStoredSessions } from '@/lib/world/stored';
+import { readMarketMood, readMoodPast } from '@/lib/market-mood/read';
 import { rankThemes } from '@/lib/world/theme-ranks';
 import { daysOf, worldOf } from '@/lib/world-today/world';
 // @ts-expect-error a plain Node module, run as it is by the picture job
@@ -106,6 +107,14 @@ describe('the stand-in for Supabase', () => {
     expect(changed.charts).toBeGreaterThan(30);
     expect(changed.groups.map(({ title }) => title)).toEqual(['Trend turned', 'Crossed an average', 'Yearly high or low']);
     expect([moves.length > 0, pair !== null]).toEqual([true, true]);
+  });
+
+  it('holds a Market mood the app reads, and the same day in its past', async () => {
+    const mood = await readMarketMood(Date.now(), fetch, addressOf(server), 'sample-anon-key');
+    if (mood.status !== 'ok') throw new Error(`the mood read as ${mood.status}`);
+    expect([mood.latest.reading, mood.latest.parts.filter(({ score }) => score !== null).length]).toEqual([44, 5]);
+    const past = await readMoodPast(Date.now(), fetch, addressOf(server), 'sample-anon-key', async () => null);
+    expect(past).toEqual({ days: [mood.latest.as_of], readings: [44], index: null });
   });
 
   it('keeps a pretend buy once, with its idea, and shows one reader the scan only they have', async () => {
