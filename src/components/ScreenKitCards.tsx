@@ -40,9 +40,12 @@ function MoverColumn({ label, movers, divided }: { label: string; movers: Mover[
             <>
               <span className="flex min-w-0 items-center gap-2">
                 <LogoTile symbol={mover.symbol} name={mover.company} size="tile" />
-                <span className="min-w-0 flex-1 truncate text-base font-semibold text-ink">{mover.symbol}</span>
-                {/* 14px, not the render's 16: at 375px wide, 16 cuts four-letter symbols beside "+12.3%"; 14 cuts only the widest five-letter ones. */}
-                <span className={`shrink-0 font-mono text-sub font-semibold tabular-nums ${MOVE_TONE[mover.tone]}`}>{mover.move}</span>
+                {/* Neither is ever cut: where both do not fit on one line, the move goes under the symbol. */}
+                <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2">
+                  <span className="whitespace-nowrap text-base font-semibold text-ink">{mover.symbol}</span>
+                  {/* 14px, not the render's 16: at 375px wide a four-letter symbol then keeps "+12.3%" beside it. */}
+                  <span className={`whitespace-nowrap font-mono text-sub font-semibold tabular-nums ${MOVE_TONE[mover.tone]}`}>{mover.move}</span>
+                </span>
               </span>
               {second ? <span className="mt-0.5 block break-words text-xs text-ink-3">{second}</span> : null}
             </>
