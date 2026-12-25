@@ -37,7 +37,7 @@ const ROW: FundamentalsRow = {
   forward_pe: null,
   price_to_sales: '28.4',
   ev_to_ebitda: null,
-  source_name: 'Finnhub company profile and metrics',
+  source_name: 'Finnhub company profile and metrics, market value in USD, country US',
   source_url: 'https://finnhub.io/docs/api/company-basic-financials',
   read_at: '2026-12-10T22:20:00Z',
 };
@@ -91,6 +91,25 @@ describe('FundamentalsPanel', () => {
 
   it('draws nothing on Solo, which stores no company figures', () => {
     expect(renderToStaticMarkup(<FundamentalsPanel symbol="NVDA" read={{ status: 'no_database' }} />)).toBe('');
+  });
+});
+
+describe('a market cap not known to be in US dollars', () => {
+  const panel = (f: ReturnType<typeof mapFundamentalsRow>) => renderToStaticMarkup(<FundamentalsPanel symbol="TSM" read={{ status: 'ok', fundamentals: f! }} />);
+  const old = { ...ROW, symbol: 'TSM', market_cap: '53550', source_name: 'Finnhub company profile and metrics' };
+
+  it('is never drawn as dollars, and the panel says why and keeps the other figures', () => {
+    const html = panel(mapFundamentalsRow(old, { TSM: false }));
+    expect(html).not.toContain('$53.55T');
+    expect(html).not.toContain('>Market cap<');
+    expect(html).toContain('Market cap is left out because its currency is not certain.');
+    expect(html).toContain('52.3x');
+  });
+
+  it('is left out when nothing says what currency an older row is in', () => {
+    const f = mapFundamentalsRow(old)!;
+    expect(f.marketCapBillions).toBeNull();
+    expect(panel(f)).toContain('until the next nightly read');
   });
 });
 

@@ -1,0 +1,10 @@
+{
+  "title": "Stock search puts bigger companies first",
+  "bump": "patch",
+  "highlights": [
+    "Stock search could list companies in yen or rupiah above larger US ones, because it compared the figures without their currencies.",
+    "US companies now come first among equal matches, biggest first, and the rest follow.",
+    "A company whose size is not surely in US dollars no longer gets a size group.",
+    "Typing a one or two letter symbol now always finds that company, when the list has it."
+  ]
+}
