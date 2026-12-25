@@ -10,6 +10,7 @@ import { openInAddress, parseStack } from '@/lib/findings/stack';
 import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { Chips, OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { InvestigationDrawerStack } from './InvestigationDrawerStack';
+import { MostLinked, mostLinked } from './MostLinked';
 
 /**
  * The connections map as explore-graph.html draws it: one map of every name across the findings, so a reader
@@ -69,6 +70,12 @@ const upperFirst = (words: string) => words.charAt(0).toUpperCase() + words.slic
 
 /** A company's ticker. Any other kind's `ref` is an id, which a reader never sees. */
 const tickerOf = (node: GraphNode) => (node.type === 'company' ? node.ref : undefined);
+
+/** "12 Dec", the Sydney day of the newest finding the map counts; null when none carries a time. */
+export function newestFindingDay(findings: Finding[]): string | null {
+  const newest = findings.map((finding) => Date.parse(finding.createdAt)).filter((at) => Number.isFinite(at)).sort((a, b) => a - b).pop();
+  return newest === undefined ? null : new Date(newest).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'Australia/Sydney' });
+}
 
 /** The map itself. Every name on it is a button, as large as its own space. */
 function NameMap({ graph, kind, selected, onSelect }: { graph: Graph; kind: string; selected: GraphNode; onSelect: (node: GraphNode) => void }) {
@@ -306,6 +313,9 @@ export function InvestigationGraph({ findings, industries = {} }: {
   return (
     <div className="space-y-[12px]">
       <PageHeader title="Connections map" sub="How the names connect" />
+      {/* The finding leads (v3 review, money screens, 5). The chips stay above the map: a large map is drawn again at a
+          new height when a chip is picked, and chips under it would move from under the finger. */}
+      <MostLinked {...mostLinked(ranked.map((node) => ({ name: node.name, links: linkedTo(node.id, graph.nodes, graph.edges).length })))} example={!isLive} newest={isLive ? newestFindingDay(findings ?? []) : null} />
       {example}
       <Chips
         label="Show names by kind"

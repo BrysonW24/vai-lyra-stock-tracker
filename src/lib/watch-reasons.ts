@@ -19,9 +19,10 @@ import { isStrongSetup } from '@/lib/strong-setups';
 /**
  * One reason, said twice. `short` is the chip. `long` names the span and the number the chip leaves out, for a
  * reason written out as a line and for a screen reader. A chip never says more than its long form can back: a
- * reason whose span cannot be named is not given (Lyra-comms, 24 Dec 2026).
+ * reason whose span cannot be named is not given (Lyra-comms, 24 Dec 2026). `from` is the record behind it and its
+ * day ("Award record · 11 Sep"), for a reason that does not come from the day's prices.
  */
-export type WatchReason = { short: string; long: string };
+export type WatchReason = { short: string; long: string; from?: string };
 
 /** How many names Home's card lists. The rest are on the radar, one tap from the card's last row. */
 export const WATCH_SHOWN = 3;

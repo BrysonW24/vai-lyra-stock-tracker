@@ -5,7 +5,7 @@ export const metadata = { title: 'Sign in' };
 // Human wording for /auth/callback failure codes - a failed confirmation link used to
 // bounce silently to /welcome with no explanation at all. A headline, then further lines.
 const CALLBACK_ERRORS: Record<string, string[]> = {
-  confirm_failed: ['That link did not work.', 'It may have expired or been used.', 'Sign in with your PIN, or sign up again.'],
+  confirm_failed: ['That link did not work.', 'It may have expired or been used.', 'Sign in, or press Forgot your PIN?'],
   missing_code: ['That link was incomplete.', 'Open the newest email and tap the button again.'],
 };
 

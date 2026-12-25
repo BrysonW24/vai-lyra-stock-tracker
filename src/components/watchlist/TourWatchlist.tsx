@@ -26,9 +26,6 @@ export function TourWatchlist({ sample, signals, groups, simple, start }: {
     <>
       <WatchlistHeading sample={!mine} />
       {mine ? <SoloWatchlistMetrics signals={signals} simple={simple} /> : <WatchlistCounts rows={sample} simple={simple} />}
-      <section id="watch-rule" className="scroll-mt-20 rounded-panel border border-line bg-panel px-[12px] pb-[2px] pt-[12px]">
-        <AddWatchRuleForm onTour />
-      </section>
       <WatchTriggers
         key={mine ? 'mine' : 'sample'}
         rows={mine ? [] : sample.map((row) => ({ ...row, watchOnly: true, notes: '' }))}
@@ -38,6 +35,10 @@ export function TourWatchlist({ sample, signals, groups, simple, start }: {
         simple={simple}
         groups={groups}
       />
+      {/* Under the names, as on the reader's own list. */}
+      <section id="watch-rule" className="scroll-mt-20 rounded-panel border border-line bg-panel px-[12px] pb-[2px] pt-[12px]">
+        <AddWatchRuleForm onTour />
+      </section>
     </>
   );
 }

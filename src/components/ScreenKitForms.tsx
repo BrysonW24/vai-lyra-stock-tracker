@@ -8,6 +8,7 @@ import { Action, ICON, IconTile, Notice, SampleTag, ScoreChip, Tag, TextAction, 
 import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
 import { useModalDialog } from '@/components/useModalDialog';
+import type { AiCompany } from '@/lib/ai/companies';
 import type { LogoBroker } from '@/lib/ticker-logos';
 import { Toggle } from '@/components/Toggle';
 
@@ -573,6 +574,7 @@ export function OpeningRow({
   chevron = 'down',
   value,
   openGroup,
+  onOpen,
   secondWraps = false,
   secondStays = false,
   score,
@@ -585,6 +587,8 @@ export function OpeningRow({
    * element's own name, so no script runs). Leave out for rows that open on their own.
    */
   openGroup?: string;
+  /** Called each time the row opens: for content that is read only once it is asked for. */
+  onOpen?: () => void;
   /** A preview below the header, replaced by the full content when open. */
   preview?: ReactNode;
   /** A line under the name while closed. */
@@ -621,7 +625,7 @@ export function OpeningRow({
   return (
     <li className="border-b border-line last:border-b-0">
       {/* A named group: a row inside an open row turns only by its own state, not its parent's. */}
-      <details open={open} name={openGroup} className="group/open peer">
+      <details open={open} name={openGroup} onToggle={onOpen ? (event) => { if (event.currentTarget.open) onOpen(); } : undefined} className="group/open peer">
         <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
           {icon || broker ? (
             <span className="flex min-w-0 items-center gap-[12px]">
@@ -665,6 +669,53 @@ export function SheetHead({ title, sub, onBack, backRef }: { title: string; sub?
         <h2 className="break-words text-title font-bold leading-tight tracking-[-0.01em] text-ink">{title}</h2>
         {sub ? <p className="break-words text-sub text-ink-3">{sub}</p> : null}
       </div>
+    </div>
+  );
+}
+
+/** One step of a `Trail`: the name of a place, and what goes back to it. The last step is where the reader is. */
+export type TrailStep = { name: string; onOpen?: () => void };
+
+/**
+ * The line of names at the top of a view opened from another, as kit-charts-lyra-draw-1-v3.html draws it: "Radar › NVDA ›
+ * TSM", each earlier name a way back to it and the last in ink. From three names it starts with a back arrow, which
+ * goes one step back. A long trail wraps and no name is cut. `onClose` adds
+ * Close at the right. The names only: what is under them, and how the view opens, is the screen's own.
+ */
+export function Trail({ steps, onClose }: { steps: TrailStep[]; onClose?: () => void }) {
+  if (steps.length === 0) return null;
+  const before = steps.length > 2 ? steps[steps.length - 2] : undefined;
+  return (
+    <div className="flex items-start justify-between gap-[8px]">
+      <nav aria-label="How you got here" className="flex min-w-0 flex-1 items-start">
+        {before?.onOpen ? (
+          <button type="button" aria-label={`Back to ${before.name}`} onClick={before.onOpen} className={BACK}>
+            <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+          </button>
+        ) : null}
+        <ol className="flex min-w-0 flex-wrap items-center gap-x-[8px] text-sub">
+          {steps.map(({ name, onOpen }, place) => {
+            const here = place === steps.length - 1;
+            return (
+              <li key={`${place}-${name}`} className="flex min-h-11 min-w-0 items-center gap-[8px]">
+                {here || !onOpen ? (
+                  <span aria-current={here || undefined} className={`min-w-0 break-words ${here ? 'font-semibold text-ink' : 'text-ink-2'}`}>{name}</span>
+                ) : (
+                  <button type="button" onClick={onOpen} className="min-h-11 min-w-11 break-words text-left text-blue-info underline underline-offset-2">
+                    {name}
+                  </button>
+                )}
+                {here ? null : <span aria-hidden className="text-ink-3">›</span>}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+      {onClose ? (
+        <button type="button" aria-label="Close" onClick={onClose} className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-2">
+          <X aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -766,7 +817,7 @@ export function ConfirmSheet({
 }
 
 /** One choice in a ChoiceList: its name, at most one muted line, and for `pick` an optional icon tile. */
-export type Choice<T extends string> = { value: T; label: string; second?: string; icon?: LucideIcon; group?: TileGroup };
+export type Choice<T extends string> = { value: T; label: string; second?: string; icon?: LucideIcon; group?: TileGroup; /** The mark of the company the choice is about, before its name. */ company?: AiCompany };
 
 /** The keyboard mark for a row whose input is hidden: the app's 2px blue ring, drawn inside the row. */
 const FOCUS_ROW =
@@ -838,6 +889,7 @@ export function ChoiceList<T extends string>(props: ChoiceListProps<T>) {
                   className="sr-only"
                 />
                 {mark === 'pick' && choice.icon ? <IconTile icon={choice.icon} group={choice.group} row /> : null}
+                {choice.company ? <LogoTile company={choice.company} size="tile" /> : null}
                 <span className="min-w-0 flex-1">
                   <span id={nameId} className={`block text-body text-ink ${mark === 'check' ? '' : 'font-semibold'}`}>
                     {choice.label}{tile && on && <Check aria-hidden size={15} strokeWidth={3} className="ml-1 inline text-blue-info" />}
@@ -928,10 +980,10 @@ export function StaticChips({ items, label }: { items: string[]; label: string }
 export type LessonAnswer<T extends string> = { value: T; label: string; why: string };
 
 /**
- * The answers to a lesson question, as learn-lesson.html draws them, on the browser's own radio
- * buttons: before a tap every answer is 16px medium; a tap shows that answer's one-line why under it
- * (14px ink-2, the answer semibold) and tags the right one "Yes". No score: the reader may tap another.
- * Sits in a `LessonCard` under its question, with a line above the first answer, as drawn.
+ * The answers to a lesson question, as learn-lesson-v3.html draws them, on the browser's own radio
+ * buttons: each answer is its own 60px box, 16px semibold. A tap turns that box blue, shows its one-line
+ * why (12px, in ink-2: ink-3 on the blue tint is too faint to read) and tags the right one "Yes". No score:
+ * the reader may tap another. The boxes are their own cards: put them on the page under the question, not in one.
  */
 export function LessonAnswers<T extends string>({
   label,
@@ -951,14 +1003,14 @@ export function LessonAnswers<T extends string>({
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">{label}</legend>
-      <ul>
+      <ul className="grid gap-[8px]">
         {answers.map((answer, index) => {
           const on = picked === answer.value;
           const nameId = `${name}-${index}-name`;
           const whyId = `${name}-${index}-why`;
           return (
-            <li key={answer.value} className="border-t border-line">
-              <label className={`flex min-h-[52px] w-full cursor-pointer items-center gap-[12px] px-[16px] py-[6px] text-left ${FOCUS_ROW}`}>
+            <li key={answer.value}>
+              <label className={`flex min-h-[60px] w-full cursor-pointer items-center gap-[12px] rounded-card border px-[16px] py-[8px] text-left ${on ? 'border-blue bg-blue-tint' : 'border-line-strong bg-panel'} ${FOCUS_ROW}`}>
                 <input
                   type="radio"
                   name={name}
@@ -970,11 +1022,11 @@ export function LessonAnswers<T extends string>({
                   className="sr-only"
                 />
                 <span className="min-w-0 flex-1">
-                  <span id={nameId} className={`block text-body text-ink ${on ? 'font-semibold' : 'font-medium'}`}>
+                  <span id={nameId} className="block text-body font-semibold text-ink">
                     {answer.label}
                   </span>
                   {on ? (
-                    <span id={whyId} className="block text-sub text-ink-2">
+                    <span id={whyId} className="block text-small text-ink-2">
                       {answer.why}
                     </span>
                   ) : null}
@@ -986,6 +1038,37 @@ export function LessonAnswers<T extends string>({
         })}
       </ul>
     </fieldset>
+  );
+}
+
+/**
+ * How far something has run, as learn-model-lab-v3.html draws it: a 4px strip a step, blue when it is done, with
+ * "2 of 6 steps" beside it. `stopped` is a run that failed on the next step: that step is red and the words say
+ * "Stopped at 3 of 6" (learn-model-lab-failed-run-v3.html), so it never rests on the colour. For a run, not for the
+ * reader's own place in setup, which is `StepHeader`.
+ */
+export function StepStrip({ done, of, stopped = false, label }: {
+  /** Steps finished. */
+  done: number;
+  of: number;
+  stopped?: boolean;
+  /** Names the strip for a screen reader ("Steps done"). */
+  label: string;
+}) {
+  const total = Math.max(1, Math.round(of));
+  const finished = Math.min(Math.max(Math.round(done), 0), total);
+  const failed = stopped && finished < total ? finished : null;
+  const words = failed === null ? `${finished} of ${total} steps` : `Stopped at ${failed + 1} of ${total}`;
+  return (
+    <div className="flex items-center gap-[8px]">
+      <span role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={finished} aria-valuetext={words} className="flex min-w-0 flex-1 gap-[8px]">
+        {Array.from({ length: total }, (_, step) => {
+          const state = step < finished ? 'done' : step === failed ? 'stopped' : 'waiting';
+          return <span key={step} data-step={state} className={`h-[4px] flex-1 rounded-full ${{ done: 'bg-blue', stopped: 'bg-negative', waiting: 'bg-track' }[state]}`} />;
+        })}
+      </span>
+      <span aria-hidden className="shrink-0 whitespace-nowrap text-xs text-ink-3">{words}</span>
+    </div>
   );
 }
 
@@ -1040,7 +1123,7 @@ export function StepHeader({
           aria-valuemax={total}
           aria-valuenow={at}
           aria-valuetext={words}
-          className="h-[6px] overflow-hidden rounded-full bg-well"
+          className="h-[6px] overflow-hidden rounded-full bg-track"
         >
           <span className="block h-full rounded-full bg-blue" style={{ width: `${(at / total) * 100}%` }} />
         </div>

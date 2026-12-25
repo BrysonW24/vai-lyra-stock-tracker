@@ -49,14 +49,14 @@ describe('choosing a level on the learning path', () => {
   it('keeps it: the path opens on it again and Your progress shows it', async () => {
     setup('beginner');
     const first = render(<LearningPath />);
-    expect(pressed()).toEqual(['Beginner · you']);
+    expect(pressed()).toEqual(['Beginner']);
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
-    expect(pressed()).toEqual(['Advanced · you']);
+    expect(pressed()).toEqual(['Advanced']);
     expect(window.localStorage.getItem(LEARN_LEVEL_KEY)).toBe('advanced');
     first.unmount();
 
     const again = render(<LearningPath />);
-    expect(pressed()).toEqual(['Advanced · you']);
+    expect(pressed()).toEqual(['Advanced']);
     expect(screen.getByText('Market regimes')).toBeTruthy();
     again.unmount();
 
@@ -75,7 +75,19 @@ describe('choosing a level on the learning path', () => {
     expect(loadOnboardingSummary()?.experienceLevel).toBe('beginner');
   });
 
-  it('still shows the level when this device will not store it, and does not say it is yours', () => {
+  it('opens on Beginner from the walkthrough link and keeps the level chosen before', () => {
+    saveLearnLevel('advanced');
+    window.history.replaceState(null, '', '/education/path?track=beginner');
+    try {
+      render(<LearningPath />);
+      expect(pressed()).toEqual(['Beginner']);
+      expect(loadLearnLevel()).toBe('advanced');
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('still shows the level when this device will not store it, and Your progress keeps the one it has', () => {
     setup('beginner');
     render(<LearningPath />);
     vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
@@ -83,8 +95,8 @@ describe('choosing a level on the learning path', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
     expect(pressed()).toEqual(['Advanced']);
-    expect(screen.getByRole('button', { name: 'Beginner · you' })).toBeTruthy();
     expect(screen.getByText('Market regimes')).toBeTruthy();
+    expect(loadLearnLevel()).toBe('beginner');
   });
 
   it('Your progress shows the setup level until one is chosen', async () => {

@@ -152,6 +152,8 @@ export function SoloCommandLayout({
     uncostedValue: book.uncostedValue,
     noReturn: book.noGain,
     returnDoubted: book.doubted,
+    // This card writes its figures in whole dollars, so its sentences do.
+    wholeMoney: true,
     currency: book.currency,
     cashAvailable,
     monthlyContribution: inBase ? (capital?.monthlyContribution ?? null) : null,
@@ -192,6 +194,7 @@ export function SoloCommandLayout({
       watchedSymbols={localWatchlist.map((item) => item.symbol)}
       signals={sourceData.signals}
       fx={sourceData.fx}
+      baseCurrency={baseCurrency}
       riskComfort={summary?.riskComfort ?? null}
       maxPositionPct={capital?.maxPositionSizePct ?? null}
       nowIso={nowIso}

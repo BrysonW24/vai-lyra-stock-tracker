@@ -47,7 +47,7 @@ it('keeps the reply to a fill typed in the sheet on screen until the sheet is cl
     return new Response(null, { status: 404 });
   }));
   render(<PaperBotView />);
-  await screen.findByText('No paper trades yet.');
+  await screen.findByText('No practice trades yet.');
   fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
   const sheet = () => screen.getByRole('dialog', { name: 'How it works' });
   const commandLines = () => document.querySelectorAll<HTMLInputElement>('input[aria-label="Command"]');

@@ -163,9 +163,9 @@ describe('Practice trading', () => {
     expect(container.textContent).not.toMatch(/No (paper|pretend) trades yet/);
   });
 
-  it('says there are no paper trades yet and offers the first one', () => {
+  it('says there are no practice trades yet and offers the first one', () => {
     const { container } = render(<SimplePractice account={emptyPaperAccountSummary()} />);
-    expect(screen.getByText('No paper trades yet')).toBeTruthy();
+    expect(screen.getByText('No practice trades yet')).toBeTruthy();
     expect(container.querySelector('a[href="/paper-bot?tour=true"]')).toBeTruthy();
     expect(container.textContent).not.toContain('US$');
   });

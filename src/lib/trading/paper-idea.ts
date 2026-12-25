@@ -17,7 +17,7 @@ import type { PaperFill } from './paper-bot';
 /** The same list and limits as the table's own rules. Anything else in the request is refused, not ignored. */
 export const PaperIdeaInput = z
   .object({
-    cameFrom: z.enum(['stock_page', 'radar', 'small_caps', 'ask', 'message', 'plan', 'own_idea']),
+    cameFrom: z.enum(['stock_page', 'radar', 'small_caps', 'ask', 'message', 'plan', 'own_idea', 'goal_card']),
     reason: z.string().trim().max(300).optional(),
     stopPrice: z.number().positive().finite().optional(),
     targetPrice: z.number().positive().finite().optional(),

@@ -276,6 +276,7 @@ def test_the_scout_run_records_what_answered_and_a_failed_count_turns_it_red(mon
     monkeypatch.setattr(scout, "_load_recent_unmapped", lambda repo, days=14: [])
     calls = []
     monkeypatch.setattr(scout, "record_theme_days", lambda client, items, now, **how: calls.append((len(items), how["count"])) or 3)
+    monkeypatch.setattr(scout, "record_company_days", lambda client, today, **how: 0)  # its own tests: test_scout_company_days.py
     repo = SimpleNamespace(client=object())
     summary = scout.run_scout_worker(object(), repo, items_only=items_only)
     assert summary["status"] == "ok" and summary["theme_days"] == 3 and calls == [(1, not items_only)]

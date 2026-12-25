@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { BookOpen, Flag, Gift, List, Lock, SlidersHorizontal, Target } from 'lucide-react';
-import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
-import { PageHeader, Sheet, fieldLabelClass, compactFieldClass } from '@/components/ScreenKitForms';
+import Link from 'next/link';
+import { BookOpen, Flag, Gift, List, Lock, SlidersHorizontal, Target, type LucideIcon } from 'lucide-react';
+import { Action, IconTile, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
+import { PageHeader, Sheet, TextField } from '@/components/ScreenKitForms';
+import { loadsAhead } from '@/components/kitLink';
 import { ActRow } from '@/components/account/ActRow';
 import { Sentences } from '@/components/Sentences';
 import { TOUR_REPLAY_KEY } from '@/components/ProductTour';
@@ -12,39 +14,60 @@ import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { APP_VERSION } from '@/lib/version';
 
-const inputClass = compactFieldClass;
+const TILE = 'grid min-h-[84px] w-full min-w-0 content-start gap-[6px] rounded-control border border-line p-[8px] transition hover:bg-well';
 
-/** One sentence to a line. */
-function Lines({ lines }: { lines: string[] }) {
-  return (
+/** One of the four ways to get help: a picture, its name and at most a short value. The whole tile is the link. */
+function HelpTile({ name, href, icon, value, onClick }: { name: string; href: string; icon: LucideIcon; value?: string; /** Home has to load afresh for the tour, so a tile with something to do first is a plain link. */ onClick?: () => void }) {
+  const inside = (
     <>
-      {lines.map((line) => (
-        <span key={line} className="block">
-          {line}
-        </span>
-      ))}
+      <IconTile icon={icon} group="learn" row />
+      <span className="block text-sub font-semibold text-ink">{name}</span>
+      {value ? <span className="block text-xs text-ink-3">{value}</span> : null}
     </>
+  );
+  return (
+    <li className="flex min-w-0">
+      {onClick ? (
+        <a href={href} onClick={onClick} className={TILE}>
+          {inside}
+        </a>
+      ) : (
+        <Link href={href} prefetch={loadsAhead(href)} className={TILE}>
+          {inside}
+        </Link>
+      )}
+    </li>
   );
 }
 
+/** What the page says once the lock has been turned on or off. */
+const LOCK_SAID = {
+  on: { headline: 'Lock is on', line: 'Lyra asks for this PIN when it opens on this device.' },
+  off: { headline: 'Lock is off', line: 'Lyra opens on this device without a PIN.' },
+} as const;
+
 /**
- * Account > Advanced as account-advanced.html draws it: the rarely used things, each one row. Device
- * lock opens a sheet with the same PIN fields and checks it had as a panel; the other rows go where
- * the panel's links went, plus the tour and the release notes from the account menu. The sheet is the
- * drawing's too: the two boxes, "Turn on lock", then one line and More. What the panel said about
- * sign-in and the stored hash is behind More; what a reset clears stays in sight above the button.
+ * Account > Advanced as account-advanced-v3.html draws it: three settings as rows, then help as four
+ * tiles. Device lock opens a sheet: the two boxes, what a forgotten PIN costs, "Turn on lock", then one
+ * line and More. What a reset clears stays in sight above the button, never behind More, since on Solo
+ * this device holds the only copy of the book.
  */
-export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
+export function AdvancedSettings({ scanCount }: { /** null: the names could not be read. */ scanCount?: number | null }) {
   const soloMode = !isSupabaseConfigured();
   const [lock, setLock] = useState<LockSettings>(DEFAULT_LOCK);
   const [open, setOpen] = useState(false);
   const [pin, setPin] = useState('');
   const [pinConfirm, setPinConfirm] = useState('');
-  const [pinError, setPinError] = useState<string[] | null>(null);
-  const [lockNote, setLockNote] = useState<string[] | null>(null);
+  const [pinError, setPinError] = useState<string | null>(null);
+  /** This device would not keep the change: nothing was changed, and the button tries again. */
+  const [notSaved, setNotSaved] = useState(false);
+  const [said, setSaid] = useState<keyof typeof LOCK_SAID | null>(null);
+  /** False until this device's lock has been read: the row says neither On nor Off before then. */
+  const [lockRead, setLockRead] = useState(false);
 
   useEffect(() => {
     setLock(loadLock());
+    setLockRead(true);
   }, []);
 
   function close() {
@@ -52,40 +75,40 @@ export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
     setPin('');
     setPinConfirm('');
     setPinError(null);
+    setNotSaved(false);
   }
 
   async function enablePin() {
     setPinError(null);
+    setNotSaved(false);
     if (!/^\d{4,6}$/.test(pin)) {
-      setPinError(['PIN must be 4-6 digits.']);
+      setPinError('PIN must be 4 to 6 digits.');
       return;
     }
     if (pin !== pinConfirm) {
-      setPinError(['PINs do not match.']);
+      setPinError('PINs do not match.');
       return;
     }
     const pinHash = await hashPin(pin);
     const next: LockSettings = { enabled: true, pinHash };
     if (!saveLock(next)) {
-      setPinError(['Could not save the PIN on this device.', 'Check browser storage permissions.']);
+      setNotSaved(true);
       return;
     }
     setLock(next);
     close();
-    setLockNote(['Local lock enabled.', 'You will be asked for this PIN when Lyra opens on this device.']);
-    setTimeout(() => setLockNote(null), 4000);
+    setSaid('on');
   }
 
   function disablePin() {
     const next: LockSettings = { enabled: false, pinHash: null };
     if (!saveLock(next)) {
-      setPinError(['Could not update the local lock.', 'Check browser storage permissions.']);
+      setNotSaved(true);
       return;
     }
     setLock(next);
     close();
-    setLockNote(['Local lock removed.']);
-    setTimeout(() => setLockNote(null), 3000);
+    setSaid('off');
   }
 
   /** As the account menu's Take the tour: Home opens the tour once when it next loads. The row is a link to Home. */
@@ -98,80 +121,71 @@ export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
   }
 
   return (
-    <div className="mx-auto max-w-xl space-y-2.5">
+    <div className="mx-auto max-w-xl space-y-[12px]">
       <PageHeader backHref="/account" title="Advanced" />
+
+      {said ? <Notice headline={LOCK_SAID[said].headline} lines={[LOCK_SAID[said].line]} /> : null}
 
       <ListCard label="Advanced settings">
         <ActRow
           icon={Lock}
-          group="learn"
           name="Device lock"
-          value={lock.enabled ? 'On' : 'Off'}
+          value={lockRead ? (lock.enabled ? 'On' : 'Off') : undefined}
           expanded={open}
           chevron
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setSaid(null);
+            setOpen(true);
+          }}
         />
-        <PlainRow name="Scan list" value={scanCount ? `${scanCount} ${scanCount === 1 ? 'name' : 'names'}` : undefined} href="/settings" icon={List} group="research" chevron />
-        <PlainRow name="Strategy rules" href="/settings/rules" icon={Target} group="research" chevron />
+        <PlainRow name="Scan list" value={scanCount === null ? 'Could not be read' : scanCount ? `${scanCount} ${scanCount === 1 ? 'name' : 'names'}` : undefined} href="/settings" icon={List} chevron />
+        <PlainRow name="Strategy rules" href="/settings/rules" icon={Target} chevron />
       </ListCard>
 
-      <ListCard title="Help">
-        <PlainRow name="How Lyra works" href="/account/how-it-works" icon={BookOpen} group="learn" chevron />
-        <ActRow icon={Flag} group="learn" name="Take the tour" href="/" onClick={markTour} chevron />
-        <PlainRow name="Change my setup" href={CHANGE_SETUP_HREF} icon={SlidersHorizontal} group="learn" chevron />
-        <PlainRow name="What's new" value={APP_VERSION} href="/whats-new" icon={Gift} group="learn" chevron />
-      </ListCard>
+      <section aria-labelledby="advanced-help" className="terminal-panel rounded-panel">
+        <h2 id="advanced-help" className="px-[16px] pb-[8px] pt-[12px] text-body font-[650] text-ink">
+          Help
+        </h2>
+        <ul className="grid grid-cols-2 gap-[8px] px-[16px] pb-[16px]">
+          <HelpTile name="How Lyra works" href="/account/how-it-works" icon={BookOpen} />
+          <HelpTile name="Take the tour" href="/" icon={Flag} onClick={markTour} />
+          <HelpTile name="Change my setup" href={CHANGE_SETUP_HREF} icon={SlidersHorizontal} />
+          <HelpTile name="What's new" href="/whats-new" icon={Gift} value={APP_VERSION} />
+        </ul>
+      </section>
 
-      {/* The drawing's foot line carries no link: How Lyra works is the first Help row, just above. */}
+      {/* The drawing's foot line carries no link: How Lyra works is the first Help tile, just above. */}
       <p className="text-xs leading-relaxed text-ink-3">Research only, not financial advice.</p>
-
-      {lockNote && (
-        <p role="status" className="terminal-panel rounded-panel border-positive/40 px-4 py-2 text-xs text-positive">
-          <Lines lines={lockNote} />
-        </p>
-      )}
 
       <Sheet open={open} title="Device lock" onClose={close}>
         <div className="space-y-3">
+          {notSaved ? <Notice kind="trouble" headline="Not saved" lines={['Check browser storage permissions and try again.']} /> : null}
           {lock.enabled ? (
             <Action quiet wide onClick={disablePin}>
-              Turn off lock
+              {notSaved ? 'Try again' : 'Turn off lock'}
             </Action>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={fieldLabelClass} htmlFor="acct-pin">
-                    Set PIN
-                  </label>
-                  <input
-                    id="acct-pin"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    type="password"
-                    maxLength={6}
-                    className={inputClass}
-                    value={pin}
-                    placeholder="4-6 digits"
-                    onChange={(event) => setPin(event.target.value.replace(/\D/g, ''))}
-                  />
-                </div>
-                <div>
-                  <label className={fieldLabelClass} htmlFor="acct-pin-confirm">
-                    Confirm PIN
-                  </label>
-                  <input
-                    id="acct-pin-confirm"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    type="password"
-                    maxLength={6}
-                    className={inputClass}
-                    value={pinConfirm}
-                    placeholder="4-6 digits"
-                    onChange={(event) => setPinConfirm(event.target.value.replace(/\D/g, ''))}
-                  />
-                </div>
+              <div className="grid grid-cols-2 items-start gap-[12px]">
+                <TextField
+                  label="Set PIN"
+                  type="password"
+                  inputMode="numeric"
+                  placeholder="4 to 6 digits"
+                  value={pin}
+                  onChange={(value) => setPin(value.replace(/\D/g, ''))}
+                  input={{ autoComplete: 'off', maxLength: 6 }}
+                />
+                <TextField
+                  label="Confirm PIN"
+                  type="password"
+                  inputMode="numeric"
+                  placeholder="4 to 6 digits"
+                  value={pinConfirm}
+                  onChange={(value) => setPinConfirm(value.replace(/\D/g, ''))}
+                  error={pinError}
+                  input={{ autoComplete: 'off', maxLength: 6 }}
+                />
               </div>
               {/* A reset wipes what this device keeps, on Solo the only copy of the book, so this stays
                   in sight, never behind More. The drawing's own line under the button says the rest. */}
@@ -180,17 +194,12 @@ export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
                 <p>That clears what this device keeps.</p>
               </div>
               <Action block onClick={() => void enablePin()}>
-                Turn on lock
+                {notSaved ? 'Try again' : 'Turn on lock'}
               </Action>
             </>
           )}
-          {pinError && (
-            <p role="alert" className="text-xs text-negative">
-              <Lines lines={pinError} />
-            </p>
-          )}
           <p className="text-xs leading-relaxed text-ink-3">
-            <Sentences plain headline="Locks this browser only." lines={['Forgotten PINs cannot be recovered.']} />
+            {notSaved ? 'Nothing was changed.' : <Sentences plain headline="Locks this browser only." lines={['Forgotten PINs cannot be recovered.']} />}
           </p>
           <details>
             <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-medium text-blue-info [&::-webkit-details-marker]:hidden">

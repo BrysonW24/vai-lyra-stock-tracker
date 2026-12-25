@@ -209,10 +209,10 @@ describe('page help in the rendered Ask Lyra prompt', () => {
   it('tells a signed-in reader how a trade gets into the log, and offers no form the page does not have', () => {
     const system = ask('/trades');
     expect(system).toContain('The reader is signed in. This page has no form to log a trade');
-    expect(system).toContain('They log a buy by telling Lyra in chat');
-    // Chat and /api/trades take a buy only.
-    expect(system).toContain('A sale cannot be logged yet, here or in chat');
-    expect(system).toContain('change or remove the holding in Portfolio');
+    expect(system).toContain('They log a buy or a sale they made by telling Lyra in chat');
+    // Chat and /api/trades take a sale too, with the shares and the price typed.
+    expect(system).toContain('A sale needs the shares sold and the price of each');
+    expect(system).toContain('places no order');
     expect(system).not.toContain('Log a trade opens');
   });
 

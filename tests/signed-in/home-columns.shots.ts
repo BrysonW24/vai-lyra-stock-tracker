@@ -1,0 +1,46 @@
+import { expect, test } from '../e2e/support';
+import { reader, signIn } from './session';
+
+/**
+ * Home's two columns on a laptop (lyra-draw-7's look at batch 36, 25 Dec): the left one ended at Your alerts and left
+ * about 650px blank beside Lyra on Telegram, Biggest moves and New this week. Telegram is on the left now. A reader
+ * with Telegram connected and alerts on is the one who has every card, so their Home is the one measured, in the
+ * build with accounts, in both engines.
+ */
+test('Home at 1280 ends its two columns near each other, each in the phone order', async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page, reader('alerts-reader@example.test'));
+  await page.goto('/');
+  await expect(page.locator('[data-home-wide]')).toBeVisible({ timeout: 30_000 });
+  const left = page.locator('[data-home-stack="left"]');
+  const right = page.locator('[data-home-stack="right"]');
+  await expect(left).toBeVisible();
+  await expect(right).toBeVisible();
+  // New this week arrives after the page: measured once it has its words.
+  await expect(right.locator('[data-widget="new-this-week"]')).toContainText('New this week');
+
+  const read = () =>
+    page.evaluate(() => {
+      const stack = (side: string) => {
+        const box = document.querySelector(`[data-home-stack="${side}"]`)!;
+        const cards = [...box.querySelectorAll(':scope > [data-widget]')].filter((card) => card.getBoundingClientRect().height > 0);
+        return { ids: cards.map((card) => card.getAttribute('data-widget')), bottom: Math.max(...cards.map((card) => card.getBoundingClientRect().bottom + window.scrollY)), tallest: Math.max(...cards.map((card) => card.getBoundingClientRect().height)) };
+      };
+      return { left: stack('left'), right: stack('right') };
+    });
+  const first = await read();
+  // Read top to bottom, each column is in the order a phone shows the cards.
+  // Ones to watch is third on a phone since 25 Dec (after Next for you, ahead of the tapes), so it heads its column here.
+  const PHONE = ['setups', 'watching', 'telegram', 'world', 'movers', 'new-this-week', 'coming-up', 'alerts'];
+  for (const side of [first.left, first.right]) expect(side.ids).toEqual(PHONE.filter((id) => side.ids.includes(id)));
+  expect(first.left.ids).toContain('telegram');
+  // Near each other: the blank beside the longer column is less than the smallest move could close, a short card's
+  // height. It was about 650px.
+  const blank = Math.abs(first.left.bottom - first.right.bottom);
+  expect(blank, `left ends at ${first.left.bottom}, right at ${first.right.bottom}`).toBeLessThan(200);
+
+  // Nothing changes size once drawn.
+  await page.waitForTimeout(800);
+  expect(await read()).toEqual(first);
+  await page.screenshot({ path: `signed-in-pictures/home-columns/home-1280-${browserName}.png`, fullPage: true });
+});

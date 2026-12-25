@@ -1,0 +1,7 @@
+{
+  "title": "New or lasting is easier to scan",
+  "bump": "patch",
+  "highlights": [
+    "In New or lasting, on Portfolio and Watchlist, a span where the price rose now has a green cell and one where it fell a red cell. The colour says which way the price went, not what to do."
+  ]
+}

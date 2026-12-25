@@ -40,6 +40,8 @@ function Tile({ id }: { id: string }) {
   return <IconTile icon={icon} group={group} />;
 }
 
+const NONE_ALSO_ON: readonly string[] = [];
+
 interface CommandLayoutProps {
   sections: CommandSectionNode[];
   /** Rendered on the left of the top row (e.g. the local context bar). */
@@ -63,6 +65,11 @@ interface CommandLayoutProps {
    * columns and no card is rebuilt once the app starts. Only a start: the real width is still checked here.
    */
   startWide?: boolean;
+  /**
+   * Cards that are on by default for this reader: the goal card, for a reader with a goal (founder, 24 Dec 2026).
+   * A default only. A reader who has saved their own Home keeps it as they saved it.
+   */
+  alsoOn?: readonly string[];
 }
 
 /** A widget a link asked for, and what Home says when that widget has nothing to draw. */
@@ -86,12 +93,13 @@ const QUIET_ICON_BUTTON =
  * on this device. The first paint is the plain default (the same on the server), in two columns where `startWide` says so; the reader's own
  * choices, and the Australia tape for a reader in Australia, apply after mount.
  */
-export function CommandLayout({ sections, leading, afterHeader, afterBook, asked, gradientHolder, startWide = false }: CommandLayoutProps) {
+export function CommandLayout({ sections, leading, afterHeader, afterBook, asked, gradientHolder, startWide = false, alsoOn = NONE_ALSO_ON }: CommandLayoutProps) {
   const knownIds = useMemo(() => sections.map((s) => s.id), [sections]);
   const byId = useMemo(() => new Map(sections.map((s) => [s.id, s.node])), [sections]);
   const knownKey = knownIds.join(',');
 
-  const [state, setState] = useState<CommandLayoutState>(() => defaultLayout(knownIds));
+  const alsoOnKey = alsoOn.join(',');
+  const [state, setState] = useState<CommandLayoutState>(() => defaultLayout(knownIds, false, alsoOn));
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const router = useRouter();
@@ -116,9 +124,9 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
   };
 
   useEffect(() => {
-    setState(loadCommandLayout(knownIds, isAustralianReader()));
+    setState(loadCommandLayout(knownIds, isAustralianReader(), alsoOn));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [knownKey]);
+  }, [knownKey, alsoOnKey]);
 
   const persist = (next: CommandLayoutState) => {
     setState(next);
@@ -136,7 +144,7 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
   }, [focusAfter, state]);
   const reset = () => {
     clearCommandLayout();
-    setState(defaultLayout(knownIds, isAustralianReader()));
+    setState(defaultLayout(knownIds, isAustralianReader(), alsoOn));
   };
 
   const hiddenSet = new Set(state.hidden);
@@ -189,14 +197,17 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
     >
       {/* One widget that fails to draw never takes the rest of Home with it. */}
       <CardErrorBoundary>{byId.get(id)}</CardErrorBoundary>
-      {id === 'book' && afterBook ? <div data-after-book className="mt-[12px] empty:hidden">{afterBook}</div> : null}
+      {/* The gap belongs to the row, so a row that is put away leaves none behind. */}
+      {id === 'book' && afterBook ? <div data-after-book className="empty:hidden [&>*]:mt-[12px]">{afterBook}</div> : null}
     </div>
   ) : null;
 
   return (
     <HomeGradientProvider taken={gradientTaken(gradientHolder, shown)}>
     <HomeCardsProvider value={cards}>
-      <div className="flex items-center justify-end gap-2 min-[375px]:gap-3">
+      {/* The wider gap is for 375 and up. Safari's engine leaves a scroll bar out of that width, so it is asked for from 366:
+          else the gap would change, and Refresh move, as a panel hides the bar. */}
+      <div className="flex items-center justify-end gap-2 min-[366px]:gap-3">
         {/* Keep the page heading inside the row so it doesn't add an extra stack gap. */}
         <h1 className="sr-only">Home</h1>
         <div className="min-w-0 flex-1">{leading}</div>
@@ -229,8 +240,11 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
       ) : null}
 
       {/* One column on a phone. Two from 1100px, where a tape or a wide board takes both. home.html's gaps, in px because the root font is 15px: 12 between cards and down a stack, 16 both ways on a laptop.
-          Everything outside the stacks is in rows that wrap: two cards share a row, and one with no partner (the next is wide, or draws nothing) takes the whole row, never leaving half of it blank. */}
-      <div data-home-widgets data-home-wide={wide ? true : undefined} className="grid grid-cols-1 gap-[12px] min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-[16px] min-[1100px]:flex min-[1100px]:flex-wrap">
+          Everything outside the stacks is in rows that wrap: two cards share a row, and one with no partner (the next is wide, or draws nothing) takes the whole row, never leaving half of it blank.
+          The cards settle after the first paint, and the foot of the page would ride up and down the screen with them. So they
+          are never shorter than the screen under the header (the row above and its gaps are 132px or more), and the foot
+          starts below it. In vh, which stays put as a phone's toolbar slides away. With nothing on Home there is nothing to settle. */}
+      <div data-home-widgets data-home-wide={wide ? true : undefined} className={`grid grid-cols-1 content-start gap-[12px] min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-[16px] min-[1100px]:flex min-[1100px]:flex-wrap ${inPlace.length ? 'min-h-[calc(100vh-132px)]' : ''}`}>
         {wide ? (
           <>
             {wide.stacks.lead.length ? (

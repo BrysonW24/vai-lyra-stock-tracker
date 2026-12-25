@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AskAbout } from '@/components/chat/AskAbout';
-import { askComingUp, askNamesYouWatch, askOnesToWatch, askStock, askWhatMoved, askYourDay } from '@/components/chat/card-questions';
+import { askComingUp, askNamesYouWatch, askOnesToWatch, askPastLimit, askStock, askWhatMoved, askYourDay } from '@/components/chat/card-questions';
 import { WhyOneToWatch } from '@/components/tickers/WhyOneToWatch';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { CardAsk } from '@/lib/launcher-events';
@@ -39,6 +39,10 @@ describe('the question on each card', () => {
     expect(askYourDay(account, 'Your day', [push('AAA', 40)], () => 'on Friday')?.question).toBe('Why did AAA move on Friday?');
   });
 
+  it('asks a holding past the limit for its two figures, and never what to do with it', () => {
+    expect(askPastLimit(account, 'AAA')).toEqual({ card: 'Past your limit', question: 'How much of my portfolio is AAA, and what limit did I set?', about: 'AAA' });
+  });
+
   it('asks nothing about a flat day, or a name whose move Ask is not given', () => {
     expect(askYourDay(account, 'Your day', [push('AAA', 0)], today)).toBeNull();
     expect(askYourDay(account, 'Your day', [push('AAA', 40)], () => null)).toBeNull();
@@ -48,13 +52,14 @@ describe('the question on each card', () => {
 
 describe('who it is offered to', () => {
   it('is never offered on example data', () => {
-    const asks = [askOnesToWatch(demo, 'NWR'), askWhatMoved(demo), askNamesYouWatch(demo), askComingUp(demo), askStock(demo, 'NWR', { results: true, reasons: true }), askYourDay(demo, 'Your day', [push('AAA', 40)], today)];
+    const asks = [askOnesToWatch(demo, 'NWR'), askWhatMoved(demo), askNamesYouWatch(demo), askComingUp(demo), askStock(demo, 'NWR', { results: true, reasons: true }), askYourDay(demo, 'Your day', [push('AAA', 40)], today), askPastLimit(demo, 'AAA')];
     expect(asks).toEqual(asks.map(() => null));
   });
 
   it("asks about a reader's own names only for a signed-in account", () => {
     for (const page of [visitor, solo]) {
       expect(askNamesYouWatch(page)).toBeNull();
+      expect(askPastLimit(page, 'AAA')).toBeNull();
       expect(askYourDay(page, 'Your day', [push('AAA', 40)], today)).toBeNull();
       expect(askWhatMoved(page)).not.toBeNull();
     }

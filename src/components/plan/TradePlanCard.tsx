@@ -12,15 +12,16 @@ import { usePlanQuote } from '@/components/plan/use-plan-quote';
 import { companyLine } from '@/lib/group-names';
 import { changesMoney, normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 import { barPriceAsOf, sourceTimeWords } from '@/lib/price-as-of';
+import { takePlanFigures } from '@/lib/hand-over';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { oneNameLimit } from '@/lib/size-limit';
-import { anniversaryOf } from '@/lib/cgt';
+import { CGT_SOURCE_LINES, anniversaryOf, cgtRuleLines } from '@/lib/cgt';
 import { dayInWords, localDayIso } from '@/lib/local-day';
 import { dayWords } from '@/lib/track-record';
 import { tradeCheckHref } from '@/lib/trade-check';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildTradePlan, MAX_PORTFOLIO_HEAT_PCT, renderTradePlanText, type TradePlan, type TradePlanFlag } from '@/lib/edge/trade-plan';
 import type { ExpectancyInput } from '@/lib/edge/expectancy';
 import { historyShort, historyWords, type SignalHistory } from '@/lib/outcomes';
@@ -179,14 +180,16 @@ export function planSizeCheck({ positionValue, heldOfName, account, limitPct }: 
  * buy price, at the dated rate for the other currency. Undefined when one holding cannot be valued in
  * it: then none is counted rather than part of the book.
  */
-function heldIn(currency: string, holdings: readonly LocalHolding[], closeOf: (symbol: string) => number | undefined, audPerUsd: number | null): { value: number | undefined; unvalued: number; byName: Map<string, number> } {
+export function heldIn(currency: string, holdings: readonly LocalHolding[], closeOf: (symbol: string) => number | undefined, audPerUsd: number | null): { value: number | undefined; unvalued: number; byName: Map<string, number> } {
   let sum = 0;
   let unvalued = 0;
   const byName = new Map<string, number>();
   for (const holding of holdings) {
     const value = holding.quantity * (closeOf(holding.symbol) || holding.averageBuyPrice);
     const from = tradeCurrency(holding.symbol);
-    const inCurrency = !Number.isFinite(value)
+    // A holding saved with no known cost is kept at a price of 0. With no close either it comes to 0, which is a
+    // value nobody has: it is left out and counted as one that could not be valued, never added as worth nothing.
+    const inCurrency = !Number.isFinite(value) || !(value > 0)
       ? null
       : from === currency
         ? value
@@ -351,6 +354,32 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const autoAccount = soloMode && soloCash !== null ? Math.round((soloCash + (soloHeld ?? 0)) * 100) / 100 : defaultAccountSize;
   const accountSize: number | string = typedAccount ?? autoAccount;
   const exampleInUse = !capitalOnFile && typedAccount === null;
+
+  // "Take this to a trade plan" on the position size calculator hands over the figures typed there. The account and
+  // risk fill their boxes now. The entry and stop wait for the first company chosen, since the calculator has none.
+  const [handedPrices, setHandedPrices] = useState<{ entry: number; stop?: number } | null>(null);
+  const askedFigures = useRef(false);
+  useEffect(() => {
+    if (askedFigures.current) return;
+    askedFigures.current = true;
+    const { account, riskPct: risk, prices } = takePlanFigures();
+    if (account) setTypedAccount(String(account));
+    if (risk) setRiskPct(risk);
+    if (prices) setHandedPrices(prices);
+  }, []);
+  // A name outside the scan has no known currency until its price is read.
+  const companyKnown = picked !== '' && !reading;
+  useEffect(() => {
+    if (!handedPrices || !companyKnown) return;
+    setHandedPrices(null);
+    // The calculator's prices have no currency and these boxes are in the account's. For a share priced in another
+    // one, 160 could mean either, so the plan keeps its own converted price.
+    if (!sameCurrency) return;
+    // Both boxes or neither: a stop set for the calculator's entry says nothing about one typed here while a price was read.
+    if (manualPrice !== null || stopPrice !== '') return;
+    setManualPrice(String(handedPrices.entry));
+    if (handedPrices.stop) setStopPrice(String(handedPrices.stop));
+  }, [handedPrices, companyKnown, sameCurrency, manualPrice, stopPrice]);
 
   const onPickSymbol = (next: string) => {
     if (next !== symbol) {
@@ -675,6 +704,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                       costs={costsAt === null ? null : { price: costsAt, text: `Costs covered: ${cur(costsAt)}` }}
                       loss={lossText}
                       gain={gainText}
+                      gainIsLoss={gain !== null && gain < 0}
                       label={planLineLabel}
                     />
                   </div>
@@ -727,8 +757,15 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                 </li>
                 {taxDay && (
                   <li className="border-b border-line py-[12px] last:border-b-0">
-                    <p className="mb-[6px] text-sub text-ink-2">12-month tax discount</p>
-                    <SpanDashes from="Today" to={taxDay} label={`The 12-month tax discount starts ${taxDay}`} />
+                    <p className="mb-[6px] text-sub text-ink-2">12 months held</p>
+                    <SpanDashes from="Today" to={taxDay} label={`Bought today, you reach 12 months held on ${taxDay}`} />
+                    {/* The rule changes on 1 July 2027, so no discount is promised on that date. */}
+                    <div data-cgt-rule className="mt-[6px] text-small text-ink-2">
+                      {cgtRuleLines(today!).map((line) => <p key={line}>{line}</p>)}
+                    </div>
+                    <div className="mt-[2px] text-small text-ink-3">
+                      {CGT_SOURCE_LINES.map((line) => <p key={line}>{line}</p>)}
+                    </div>
                   </li>
                 )}
               </ListCard>

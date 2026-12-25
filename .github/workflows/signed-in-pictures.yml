@@ -40,7 +40,7 @@ jobs:
       (github.event.action != 'labeled' && (startsWith(github.head_ref, 'claude/batch-') ||
       contains(github.event.pull_request.labels.*.name, 'pictures')))
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       NEXT_PUBLIC_SUPABASE_ANON_KEY: sample-anon-key

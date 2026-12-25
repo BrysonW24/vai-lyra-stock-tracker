@@ -1,0 +1,7 @@
+{
+  "title": "Lessons call the usual chart settings usual",
+  "highlights": [
+    "The RSI and Bollinger Bands lessons now say that 70, 30 and the width of the band are the usual settings."
+  ],
+  "bump": "patch"
+}

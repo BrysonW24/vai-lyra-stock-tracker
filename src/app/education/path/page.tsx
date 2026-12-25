@@ -6,7 +6,7 @@ import { getDashboardData } from '@/lib/data';
 export const metadata = { title: 'Your learning path' };
 
 /**
- * Your learning path: the three levels, each level's topics and the beginner walkthrough. It sat on
+ * Your learning path (learn-path-v3.html): the three levels, the next step, the whole path and the beginner walkthrough. It sat on
  * Guides until Guides took learn-home.html's shape; it opens from the Level row on Your progress, where
  * learn-progress.html puts the level choice, so nothing it held is lost. Home's beginner link lands
  * here too (/education?track=beginner), with the walkthrough open. Back goes where the reader came
@@ -18,7 +18,7 @@ export default async function LearningPathPage() {
     <AppShell data={data}>
       <div className="mx-auto max-w-xl space-y-3 pb-28 xl:pb-6">
         <PageHeader title="Your learning path" backFallback="/education/progress" />
-        <LearningPath titled={false} />
+        <LearningPath />
       </div>
     </AppShell>
   );

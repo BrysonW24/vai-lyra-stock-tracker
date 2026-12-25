@@ -1,0 +1,9 @@
+{
+  "title": "Portfolio names where each price came from",
+  "highlights": [
+    "The map of holdings now names the price feeds actually used, where it always said Yahoo Finance.",
+    "On Look around, when only some of your prices could be read, the ones shown say their source and day.",
+    "A holding's 12-month line now gives only the date. The tax rule stays on the trade check and the trade plan, where its source is shown."
+  ],
+  "bump": "patch"
+}

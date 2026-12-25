@@ -144,6 +144,20 @@ describe('Mine when the prices could not be read (frame 6)', () => {
     const rows = within(screen.getByRole('region', { name: 'Your holdings' })).getAllByRole('listitem').map((row) => row.textContent);
     expect(rows).toEqual([expect.stringMatching(/QDA\.AX.*10 shares.*A\$20/), expect.stringMatching(/QDB\.AX.*5 shares.*No price right nowQDB\.AX details/)]);
     expect(total()).toBeNull();
+    // The price that was read says where it is from, under the line on where the holdings are kept.
+    const foot = document.querySelector('[data-portfolio-source]')!.textContent ?? '';
+    expect(foot).toContain('Kept on this device, not in an account.');
+    expect(foot).toContain('Yahoo Finance');
+  });
+
+  it('with no price read at all, the foot names no source: there is no price to credit', async () => {
+    lookup = async () => down();
+    saveLocalHoldings([held('QDA.AX', 10), held('QDB.AX', 5)]);
+    render(<PortfolioView data={visitor} sample={SAMPLE} />);
+    expect(await screen.findByText('Prices could not be read just now')).toBeTruthy();
+    const foot = document.querySelector('[data-portfolio-source]')!.textContent ?? '';
+    expect(foot).toContain('Kept on this device, not in an account.');
+    expect(foot).not.toMatch(/Yahoo|Prices/);
   });
 
   it('says so when the price source did not answer, which the lookup sends as a plain "not valid"', async () => {

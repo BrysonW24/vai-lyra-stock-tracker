@@ -1,6 +1,6 @@
 import { Sentences } from '@/components/Sentences';
 
-/** The two candle pictures and the worked example on the "candle closes" topic. Unchanged from the old topic panel. */
+/** The two candle pictures and the worked example on the "candle closes" topic. Every price in it is made up, and it says so. */
 export function CandleCloseVisuals() {
   return (
       <div className="space-y-4 rounded-lg border border-line-strong bg-ground p-4">
@@ -90,24 +90,26 @@ export function CandleCloseVisuals() {
               </p>
             </div>
           </div>
+          <p className="mt-2 text-xs text-ink-3">The $204 level is made up, to show the two shapes.</p>
         </div>
         <div className="border-t border-line pt-3">
           <p className="text-sub font-semibold text-ink">
-            Real Chart Examples & Strategy
+            A made-up example
           </p>
+          <p className="mt-1 text-xs text-ink-3">No real share, day or price: the figures are invented to show the idea.</p>
           <div className="mt-2 space-y-1.5 font-mono text-xs text-ink-2 leading-normal">
             <p>
               <Sentences
                 plain
-                headline={<>• <span className="text-ink-title font-bold">SPCX Reversal (17 Jun 2026):</span> Flush low at $195.13 was defended on a pullback at $200.50 (forming a higher low).</>}
-                lines={['Price bounced to $204.88, testing the middle Bollinger Band at $204.79.']}
+                headline={<>• <span className="text-ink-title font-bold">The reversal:</span> A share falls to $195, then holds $200 on the next dip, which makes a higher low.</>}
+                lines={['It bounces to $205, testing a level it had lost.']}
               />
             </p>
             <p>
               <Sentences
                 plain
-                headline={<>• <span className="text-ink-title font-bold">The Confirmation:</span> Chasing the immediate 1m candle spike at 00:20:14 when it was only 14s old was risky.</>}
-                lines={['The mature play was waiting for the 5m candle to close above $204.80 to confirm the higher low was actually held.']}
+                headline={<>• <span className="text-ink-title font-bold">The confirmation:</span> Chasing the first 1m candle, seconds after it starts, is a guess.</>}
+                lines={['Waiting for the 5m candle to close above $205 shows whether the higher low held.']}
               />
             </p>
           </div>

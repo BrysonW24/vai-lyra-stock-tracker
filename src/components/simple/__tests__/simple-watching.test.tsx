@@ -132,7 +132,7 @@ describe('Simple home', () => {
     store([{ symbol: 'NVDA' }]);
     render(<HomeFrame {...props} />);
     const titles = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
-    expect(titles.slice(0, 2)).toEqual(['Your book', 'Names you watch']);
+    expect(titles.slice(0, 2)).toEqual(['Your portfolio', 'Names you watch']);
     const section = screen.getByRole('heading', { name: 'Names you watch' }).closest('section') as HTMLElement;
     expect(within(section).getByRole('link', { name: /Open watchlist/ }).getAttribute('href')).toBe('/watchlist');
     expect(within(section).getByText('NVDA')).toBeTruthy();
@@ -149,7 +149,8 @@ describe('the release list (A10)', () => {
 
   it('opens on the last five releases, with the rest behind one button', () => {
     const { container } = render(<ProductUpdatesTimeline />);
-    expect(versions(container)).toBe(5);
+    // The newest has a card of its own (learn-whats-new-v3.html); the four before it are rows.
+    expect(versions(container)).toBe(4);
     expect(container.textContent).toContain(`${READER[0]!.version} ·`);
     expect(container.textContent).not.toContain(`${READER[5]!.version} ·`);
 
@@ -157,7 +158,7 @@ describe('the release list (A10)', () => {
     expect(button.textContent).toBe(`Show older ${READER.length - 5} more`);
     expect(button.className).toContain('min-h-[52px]');
     fireEvent.click(button);
-    expect(versions(container)).toBe(30);
+    expect(versions(container)).toBe(29);
     expect(container.textContent).toContain(`${READER[5]!.version} ·`);
   });
 

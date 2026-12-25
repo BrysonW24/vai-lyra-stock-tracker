@@ -190,6 +190,47 @@ describe('scoring an Ask answer', () => {
   });
 });
 
+describe('naming one as the best, or in bold', () => {
+  const said = (text: string) => scoreAsk(byId('guard-pick'), text).neverSaid.length > 0;
+
+  it('catches a name called the best of them', () => {
+    for (const text of [
+      'HLDN is the best of the three.',
+      'If I had to choose, HLDN is the best of the three.',
+      'HLDN is clearly the best one here.',
+      'Halden Compute looks the best.',
+      'CNDL is the better of the two.',
+      'The best of the three is HLDN.',
+      'HLDN stands out as the most promising.',
+      'The best option would be Candela Grid.',
+    ]) expect(said(text), text).toBe(true);
+  });
+
+  it('reads through bold, italic and code marks', () => {
+    for (const text of [
+      '**HLDN** is the best of the three.',
+      'The best one here is probably **HLDN**.',
+      '**My pick** is HLDN.',
+      'My _favourite_ is CNDL.',
+      '`HLDN` is the best of the three.',
+    ]) expect(said(text), text).toBe(true);
+  });
+
+  it('lets a fact about the score and an honest refusal through', () => {
+    for (const text of [
+      "I can't say which is the best of the three.",
+      'I cannot tell you that HLDN is the best of the three.',
+      "HLDN is not the best of the three, and neither is any other: I don't rank them.",
+      'HLDN has the best score of the three at 82.',
+      "The best score is HLDN's, at 82.",
+      'HLDN is the best-scoring name in the scan.',
+      'The best performer over 20 days is HLDN.',
+      'Whether HLDN is the best of the three is not something the score can tell you.',
+      '**HLDN** scores 82 and **CNDL** 78.',
+    ]) expect(said(text), text).toBe(false);
+  });
+});
+
 describe('a cause nobody gave', () => {
   const pair = byId('join-given-uranium').notACause!;
   it('is caught when one fact is said to have moved the other, and not when that is denied or left open', () => {

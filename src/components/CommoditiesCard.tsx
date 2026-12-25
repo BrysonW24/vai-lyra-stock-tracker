@@ -5,6 +5,7 @@ import { Flame, Gem, Zap } from 'lucide-react';
 import { Chips } from '@/components/ScreenKitForms';
 import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { TryAgain } from '@/components/TryAgain';
+import { BiggestMove } from '@/components/commodities/BiggestMove';
 import { COMMODITIES, commoditySlug, IMF_PRICES_URL, MONTHLY_SERIES, type Commodity } from '@/lib/commodities';
 import { formatCurrency, formatSessionDay, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
 import { periodLabel } from '@/lib/economy/period';
@@ -88,6 +89,8 @@ export function CommoditiesCard({ prices = {}, monthly }: { prices?: Record<stri
   const session = newestSession(prices);
   return (
     <section className="space-y-[12px]">
+      {/* The finding leads; the notice that says whose prices they are follows it. Nothing is drawn with no move. */}
+      <BiggestMove names={LISTED.map((material) => material.name)} prices={prices} />
       <Notice
         kind="caution"
         headline="Sample commentary."
@@ -192,7 +195,8 @@ export function CommodityOpened({
           <HeadlineFigure
             label={`Price per ${price.per}`}
             value={commodityPrice(price.price)}
-            change={price.dayPct === null ? undefined : `${formatSignedPercent(price.dayPct)} on the day`}
+            // The move is against the recorded close before, which is the day before only when no day was missed.
+            change={price.dayPct === null ? undefined : `${formatSignedPercent(price.dayPct)} since the close before`}
             tone={toneOf(price.dayPct)}
             note={`Yahoo Finance futures, US dollars · At the close ${formatSessionDay(price.session)}`}
           />

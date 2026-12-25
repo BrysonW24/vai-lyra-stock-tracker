@@ -521,6 +521,7 @@
         "src/lib/market-board.ts",
         "src/lib/market-context.ts",
         "src/lib/market-context-live.ts",
+        "src/lib/market-mood/",
         "src/lib/small-cap-lifecycle.ts",
         "src/lib/small-cap-research.ts",
         "src/lib/small-caps-view.ts",
@@ -551,6 +552,7 @@
         "src/lib/line-marks.ts",
         "src/lib/portfolio-figures.ts",
         "src/lib/portfolio-tiles.ts",
+        "src/lib/portfolio-dividends.ts",
         "src/lib/fair-value/"
       ],
       "chains": [
@@ -725,9 +727,10 @@
       ]
     },
     {
-      "section": "Scout worker (broad signal -> ideas board)",
+      "section": "Scout worker (broad signal -> ideas board; the nightly counts by theme and by company, and the screens' read of this week's news against the usual week)",
       "paths": [
-        "workers/scout/"
+        "workers/scout/",
+        "src/lib/news"
       ],
       "chains": [
         "scout-intel"
@@ -769,6 +772,7 @@
         "src/lib/goal-target-amount.ts",
         "src/lib/sentry-scrub.ts",
         "src/app/api/account/",
+        "src/app/api/csp-report/",
         "SECURITY.md",
         "PRIVACY.md",
         "docs/security/"
@@ -789,6 +793,10 @@
         "src/lib/goal-input.ts",
         "src/lib/goal-backwards.ts",
         "src/lib/goal-deposits.ts",
+        "src/lib/goal-monthly.ts",
+        "src/lib/goal-months-read.ts",
+        "src/lib/goal-colour.ts",
+        "src/lib/goal-colour-read.ts",
         "src/lib/goal-chart.ts",
         "src/lib/goal-now.ts",
         "src/lib/goal-saved.ts",
@@ -803,7 +811,16 @@
         "src/app/api/findings/",
         "src/lib/goal-range.ts",
         "src/lib/goal-road.ts",
-        "src/lib/goal-road-read.ts"
+        "src/lib/goal-road-read.ts",
+        "src/lib/goal-pictures.ts",
+        "src/lib/goal-pictures-read.ts",
+        "src/lib/goal-pictures-row.ts",
+        "src/lib/goal-picture-cards.ts",
+        "src/lib/goal-next-idea.ts",
+        "src/lib/loop/",
+        "src/app/test-an-idea/",
+        "src/lib/goal-why.ts",
+        "src/lib/goal-why-read.ts"
       ],
       "chains": [
         "logs-to-genui"
@@ -834,6 +851,7 @@
       "paths": [
         "src/lib/version.ts",
         "src/lib/release-reader.ts",
+        "src/lib/release-pace.ts",
         "src/app/whats-new/",
         "src/app/api/health/",
         "scripts/",
@@ -957,11 +975,16 @@
         "src/lib/home-account.ts",
         "src/lib/home-gradient.ts",
         "src/lib/home-width.ts",
+        "src/lib/setup-first-draw.ts",
         "src/lib/home-words.ts",
         "src/lib/watch-lines.ts",
         "src/lib/watch-reasons.ts",
         "src/lib/education.ts",
         "src/lib/lessons.ts",
+        "src/lib/lesson-charts.ts",
+        "src/lib/lessons-orders.ts",
+        "src/lib/lessons-more-instruments.ts",
+        "src/lib/lesson-tiles.ts",
         "src/lib/glossary.ts",
         "src/lib/learn-progress.ts",
         "src/lib/learn-level.ts",
@@ -1090,7 +1113,7 @@
     {
       "name": "Deploy smoke",
       "command": "npm run check:deploy",
-      "enforces": "the LIVE SITE serves the version just pushed and its surfaces respond (health + content + middleware liveness); a deploy still pending is waited for, and fails once main has been 45 minutes ahead. CI proves the build; this proves the deployment - six live-only bugs once shipped behind green CI",
+      "enforces": "the LIVE SITE serves the version just pushed and its surfaces respond (health + content + middleware liveness), then a real browser opens Home, Updates, Portfolio and a stock page, signed out and in Look around, and fails on an error page or an error boundary (npm run check:deploy-pages); a deploy still pending is waited for, and fails once main has been 45 minutes ahead. CI proves the build; this proves the deployment - six live-only bugs once shipped behind green CI",
       "runsIn": "deploy-smoke workflow on every push to main"
     },
     {

@@ -1,0 +1,9 @@
+{
+  "title": "Every lesson has a picture",
+  "highlights": [
+    "Each lesson now has a picture with a scale, so you can see the idea before you read it.",
+    "A strip of steps shows how far through a lesson you are, and the arrow takes you back a card.",
+    "If your device cannot keep a finished lesson, Lyra says so and lets you try again."
+  ],
+  "bump": "minor"
+}

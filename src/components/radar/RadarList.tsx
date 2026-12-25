@@ -1,9 +1,12 @@
 'use client';
 
+import { MoversStrip } from '@/components/radar/MoversStrip';
 import { ScanCard, ScanCardPending, type ScanGroup, type ScanView } from '@/components/radar/ScanDots';
+import { UpTheListRow } from '@/components/radar/UpTheList';
 import { WhyItScored, type StatusRecord } from '@/components/radar/WhyItScored';
 import { allDaily, rowMove, scannedWords, scoredLabel } from '@/components/radar/words';
 import type { StockDots } from '@/lib/market/dot-plot';
+import type { UpTheList } from '@/lib/market/up-the-list';
 import type { TrackRecordGroup } from '@/lib/track-record';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -204,6 +207,7 @@ function FromHome({ words, clear, onClear, mark }: { words: string; clear: strin
 export function RadarList({
   signals,
   dots,
+  topEight,
   groups,
   portfolioSymbols,
   watchlistSymbols,
@@ -219,6 +223,8 @@ export function RadarList({
   signals: SignalRow[];
   /** The same names on two measures at once, still being read when the list is drawn. Leave out where Lyra's own scan is not running. */
   dots?: { scan: Promise<StockDots | null>; sub: string; source: string };
+  /** The top eight over five closes, still being worked out when the list is drawn. Leave out where no name has a daily score. */
+  topEight?: Promise<UpTheList | null>;
   /** Each scanned name's group from the scan list, by its group name. A name without one shows its company alone. */
   groups: Record<string, string>;
   portfolioSymbols: string[];
@@ -398,6 +404,7 @@ export function RadarList({
     return () => document.removeEventListener('click', onClick, true);
   }, [opened]);
   const { held, saved } = useOwnNames(solo, portfolioSymbols, watchlistSymbols);
+  const own = useMemo(() => new Set([...held, ...saved]), [held, saved]);
   // The sizes ticked at setup, kept on this device. Someone who ticked penny sees shares under US$5 first.
   const [chosenSizes, setChosenSizes] = useState<CapTier[]>([]);
   useEffect(() => {
@@ -481,6 +488,10 @@ export function RadarList({
   };
   const more = !all && rows.length > TOP;
   const bandWords = band && bandEdges ? scoreBandEdge(band, bandEdges) : null;
+  // A list opened from Home keeps the names it was opened for first. The strip is on both views, so the switch under it
+  // stays where it was pressed.
+  const cameFor = Boolean(bandWords || (setupsFromHome && prime));
+  const strip = cameFor ? null : <MoversStrip signals={signals} own={own} waits={solo} />;
   const card = dots ? (
     <Suspense fallback={<ScanCardPending view={scanView} />}>
       <ScanCard
@@ -501,8 +512,7 @@ export function RadarList({
         }}
         picked={dot}
         onPick={setDot}
-        // A list opened from Home keeps the names it was opened for first.
-        short={Boolean(bandWords || (setupsFromHome && prime))}
+        short={cameFor}
       />
     </Suspense>
   ) : null;
@@ -510,6 +520,7 @@ export function RadarList({
     return (
       <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:max-w-none xl:pb-6">
         {header}
+        {strip}
         {card}
       </div>
     );
@@ -518,6 +529,7 @@ export function RadarList({
   return (
     <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:max-w-none xl:pb-6">
       {header}
+      {strip}
       {card}
       {examples ? (
         <Notice kind="caution" icon={FlaskConical} headline="Sample data" lines={['No live scan is connected.', 'These are built-in examples.']} />
@@ -599,6 +611,9 @@ export function RadarList({
           )}
         </>
       )}
+
+      {/* One tap from the list in score order, which is the order it is about. */}
+      {topEight && sort === 'score' && signals.length > 0 ? <UpTheListRow list={topEight} /> : null}
 
       {/* The render's own words; examples have no price source, so they keep the kit's line. */}
       <SourceLine words={!examples && readAt ? `Prices: Yahoo Finance, ${allDaily(signals) ? 'read' : 'scanned'} ${scannedWords(readAt, zone)}` : undefined} />

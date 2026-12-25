@@ -27,6 +27,7 @@ from workers.scout.cluster import IdeaCandidate, cluster_unmapped, drumbeats
 from workers.scout.outcomes import load_attach_exceptions, load_stoplist, stamp_outcomes
 from workers.scout.providers import ScoutItem, demo_items, fetch_source
 from workers.scout.sources import active_sources, gated_sources, load_sources
+from workers.scout.company_days import record as record_company_days
 from workers.scout.theme_days import listings, record as record_theme_days
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.supabase_repo import SupabaseRepository, every_row
@@ -82,6 +83,7 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
         "ideas_filed": 0,
         "window_saturated": False,
         "theme_days": 0,
+        "company_days": 0,
         "error": None,
     }
     try:
@@ -218,6 +220,10 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
         if persist_live:
             summary["theme_days"] = record_theme_days(
                 repo.client, fetched_all, datetime.now(timezone.utc), count=True, held_days=RETENTION_DAYS, exceptions=exceptions
+            )
+            # By company, from the days that count has just written.
+            summary["company_days"] = record_company_days(
+                repo.client, datetime.now(timezone.utc).date(), held_days=RETENTION_DAYS, exceptions=exceptions
             )
 
         summary["status"] = "ok"

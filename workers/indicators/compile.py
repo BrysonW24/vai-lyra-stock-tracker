@@ -21,9 +21,11 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from workers.indicators import facts as f
+from workers.indicators.mood import market_mood
 from workers.indicators.read_guard import needed_for_a_read
 from workers.indicators.registry import all_markets
 from workers.indicators.sources import PUBLISHERS
+from workers.indicators.turning import holding_up, themes_against_index
 from workers.world_sessions.sessions import closed_at
 
 Series = list[tuple[str, float]]
@@ -293,7 +295,8 @@ def sources_down(charts: list[dict[str, Any]], raw: dict[str, Series], states: d
 def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[str],
                 contract: dict[str, Any], now: datetime, settle_minutes: int,
                 last_stored: dict[str, str],
-                stored_closes: dict[str, tuple[str, float]] | None = None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+                stored_closes: dict[str, tuple[str, float]] | None = None,
+                themes: dict[str, list[str]] | None = None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """The rows to store (new bars only: a chart whose bar the store already holds keeps its row) and the
     day's summary, which is what the read is handed. The summary's "settle" key is the run's own check
     (settle_check) and is not for the read: the job takes it out before storing."""
@@ -367,6 +370,12 @@ def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[
                     if c["source"] == "breadth" and states[c["id"]]["why"] is None},
         "funds": {label: _group([e for e in funds if e["exchange"] == exchange], states, names)
                   for exchange, label in FUND_GROUPS.items()},
+        # How nervous or confident US shares look, 0 to 100, with its five parts (mood.py). The read is not told it.
+        "mood": market_mood(raw, sessions["US"].isoformat()),
+        # How many scanned names hold above their 50-day average, and each theme against the S&P 500 (turning.py).
+        # The app draws them; the read is not told them.
+        "holding_up": holding_up(raw, members, sessions["US"].isoformat()),
+        "themes_against_index": themes_against_index(raw, themes or {}, sessions["US"].isoformat()),
         "quotable_today": quotable[:QUOTABLE_LIMIT],
         "changes_today": len(changes),
         "charts_changed_today": len({chart_name for chart_name, _ in changes}),

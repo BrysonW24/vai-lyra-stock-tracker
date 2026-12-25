@@ -6,7 +6,7 @@
  * have the reasons why". So a row reads the name, its price and the day's move, with the reasons under
  * it; a tap on the row opens the stock; and the score is not on Home at all.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -101,6 +101,20 @@ it('ends its names in a row that opens the radar and says how many names Lyra sc
   expect(rows[rows.length - 1]?.textContent).toContain('Why is AAA on this list?');
 });
 
+it('hands Ask the first name\'s own facts, so the answer is the card\'s and not a guess', () => {
+  const sent = vi.fn();
+  const heard = (event: Event) => sent((event as CustomEvent).detail);
+  window.addEventListener('lyra:open-launcher', heard);
+  const sourced = { AAA: [{ short: 'US Army contract, US$48m so far', long: 'long', from: 'Award record · 1 Dec' }] };
+  render(<SimpleSetups data={account([strong('AAA', { volumeRatio: 2, scoredDay: '2026-12-09' })])} sourced={sourced} lines={{ AAA: [day(1, 10), day(9, 11)] }} />);
+  fireEvent.click(screen.getByRole('button', { name: /Why is AAA on this list\?/ }));
+  window.removeEventListener('lyra:open-launcher', heard);
+  const { facts } = sent.mock.calls[0]![0].ask;
+  expect(facts.rows[0]).toEqual({ fact: 'US Army contract, US$48m so far', source: 'Award record · 1 Dec' });
+  expect(facts.rows[1]).toEqual({ fact: 'Volume 2 times its 20-day average', source: 'Daily prices · Wed 9 Dec' });
+  expect(facts.risk).toEqual({ fact: 'Already up 10% in 8 days', source: 'Daily closes to Wed 9 Dec' });
+});
+
 const day = (n: number, close: number | null) => ({ day: `2026-12-${String(n).padStart(2, '0')}`, close });
 
 it('draws a small line where the closes were read, and says once what span the lines show', () => {
@@ -111,6 +125,29 @@ it('draws a small line where the closes were read, and says once what span the l
   // A name whose closes could not be read keeps its row and has no line.
   expect(second?.querySelector('svg path')).toBeNull();
   expect(container.textContent?.match(/lines show 30 days/g)).toHaveLength(1);
+});
+
+it('draws two lines on one scale, whatever each share costs, and names its ends', () => {
+  const lines = { AAA: [day(1, 10), day(2, 12)], BBB: [day(1, 400), day(2, 408)] };
+  const { container } = render(<SimpleSetups data={account([strong('AAA'), strong('BBB', { score: 80 })])} lines={lines} />);
+  const ends = names().slice(0, 2).map((row) => Number(row!.querySelector('svg path')!.getAttribute('d')!.split(' ').at(-1)));
+  // +20% reaches the top of the scale; +2% is a tenth of the way up it.
+  expect(ends).toEqual([4, 86.8]);
+  expect(container.textContent).toContain('lines show 30 days, 0% to +20%');
+});
+
+it('keeps the row that names the lines before they are read, so the card does not grow when they join it', () => {
+  const data = account([strong('AAA'), strong('BBB', { score: 80 })]);
+  const row = (lines?: WatchLines) => {
+    const { container, unmount } = render(<SimpleSetups data={data} lines={lines} />);
+    const found = [...container.querySelectorAll('[data-lines-span]')].map((span) => ({ look: span.className, said: span.textContent, silent: span.getAttribute('aria-hidden') }));
+    unmount();
+    return found;
+  };
+  const waiting = row();
+  const read = row({ AAA: [day(1, 10), day(2, 12)], BBB: [day(1, 400), day(2, 408)] });
+  expect(waiting).toEqual([{ look: read[0]!.look, said: '\u00a0', silent: 'true' }]);
+  expect(read).toEqual([{ look: waiting[0]!.look, said: 'lines show 30 days, 0% to +20%', silent: null }]);
 });
 
 it('says nothing about lines when none is drawn', () => {
