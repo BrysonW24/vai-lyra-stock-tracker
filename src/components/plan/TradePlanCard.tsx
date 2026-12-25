@@ -675,6 +675,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                       costs={costsAt === null ? null : { price: costsAt, text: `Costs covered: ${cur(costsAt)}` }}
                       loss={lossText}
                       gain={gainText}
+                      gainIsLoss={gain !== null && gain < 0}
                       label={planLineLabel}
                     />
                   </div>
