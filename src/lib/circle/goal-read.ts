@@ -246,6 +246,8 @@ export async function readStanding(io: StandingSources, userId: string, plan: Sa
   if (!source) return null;
   const priced = await Promise.all(
     card.holdings.map(async ({ symbol, value, price, priceAsOf, ownPrice, split }) => {
+      // The card holds a price back while a share split is in doubt: there is one, so it is not said to be missing.
+      if (split === 'unchecked' || split === 'unclear') return null;
       if (!price || !priceAsOf) return 'no_price' as const;
       if (value === null) return null;
       const ownerId = ownPrice ? userId : undefined;

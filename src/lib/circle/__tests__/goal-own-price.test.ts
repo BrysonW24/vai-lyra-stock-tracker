@@ -42,7 +42,8 @@ function database(change: Record<string, Row[]> = {}) {
   };
   return { tables, client: fakeSupabase(tables) as unknown as SupabaseClient };
 }
-const standing = ({ client }: { client: SupabaseClient }, userId: string, plan = goal) => readStanding({ client, card: (id) => goalCard(client, id, deps) }, userId, plan, DATE, 'yfinance');
+const standing = ({ client }: { client: SupabaseClient }, userId: string, change: Partial<ContextCardDeps> = {}) =>
+  readStanding({ client, card: (id) => goalCard(client, id, { ...deps, ...change }) }, userId, goal, DATE, 'yfinance');
 /** What the message says for a standing. */
 const told = (read: GoalSet['standing']) =>
   visibleText(composeGoalNote({ goal: { state: 'set', kind: 'amount', target: 10_000, currency: 'AUD', by: null, standing: read }, ideas: [], watched: [], held: [], shown: [], date: DATE, appUrl: 'https://lyra.test' } as never)!.text);
@@ -111,6 +112,16 @@ describe('a holding a person added themselves', () => {
     expect(ann).not.toMatch(/HOWN|HLSX/);
     expect(told(await standing(database(none), 'ben'))).toContain('found no closing price for your one holding.');
     expect(told(await standing(database({ ...none, stock_indicators: [] }), 'ann'))).toContain('found no closing price for any of your 2 holdings.');
+  });
+
+  it('is not said to be missing when only the share-split check could not be read', async () => {
+    const splits = async () => ({});
+    for (const userId of ['ann', 'ben']) {
+      const read = await standing(database(), userId, { splits });
+      expect(read).toBeNull();
+      expect(told(read)).toContain('Your total could not be worked out today.');
+      expect(told(read)).not.toContain('closing price');
+    }
   });
 
   it('writes nothing, and stays out of the card every other part of Lyra reads', async () => {
