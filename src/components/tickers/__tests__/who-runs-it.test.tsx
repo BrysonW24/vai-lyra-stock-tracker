@@ -6,11 +6,15 @@ import type { CompanyFacts, CompanyFactsRead } from '@/lib/ingestion/company-fac
 import { WhoRunsIt, WhoRunsItLoading } from '../WhoRunsIt';
 import { initials, monthStrip, readSpan, spanWords } from '../who-runs-it';
 
-const read = vi.hoisted(() => ({ company: vi.fn() }));
+const read = vi.hoisted(() => ({ company: vi.fn(), big: vi.fn() }));
 vi.mock('../read-company', () => ({ readCompany: read.company }));
+vi.mock('../read-big-investors', () => ({ readBigInvestors: read.big }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
-beforeEach(() => void read.company.mockReset());
+beforeEach(() => {
+  read.company.mockReset();
+  read.big.mockReset().mockResolvedValue({ rows: [], failed: false });
+});
 afterEach(cleanup);
 
 const SEC = 'https://www.sec.gov/Archives/edgar/data/7/';
@@ -115,6 +119,35 @@ describe('who is buying and selling', () => {
   });
 });
 
+describe('big investors', () => {
+  const rows = [
+    { id: 'a', title: 'Harbourline Capital added', meta: 'Big investor · quarter to 30 Sep', value: '1.2m shares', href: `${SEC}h-index.htm` },
+    { id: 'b', title: 'Kestrel Partners held', meta: 'Big investor · on 30 Sep', value: '42.6m shares' },
+  ];
+
+  it('end the card, after the insiders, and open their own filings', async () => {
+    read.big.mockResolvedValue({ rows, failed: false });
+    await show({ runs, insiders });
+    const names = screen.getAllByRole('listitem').map((item) => item.textContent);
+    expect(names.slice(-2)).toEqual(['Harbourline Capital addedBig investor · quarter to 30 Sep1.2m shares', 'Kestrel Partners heldBig investor · on 30 Sep42.6m shares']);
+    expect(within(screen.getByRole('list', { name: 'Big investors' })).getAllByRole('listitem')).toHaveLength(2);
+    expect(link(/Harbourline Capital added/)).toBe(`${SEC}h-index.htm`);
+  });
+
+  it('are the card on their own when nothing else is known yet', async () => {
+    read.big.mockResolvedValue({ rows, failed: false });
+    await show({});
+    expect(headings()).toEqual(['Who is buying and selling']);
+    expect(within(screen.getByRole('list', { name: 'Big investors' })).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('say they did not load, and never that nobody holds it', async () => {
+    read.big.mockResolvedValue({ rows: [], failed: true });
+    await show({ insiders });
+    expect(screen.getByText('What big investors hold did not load.')).toBeTruthy();
+  });
+});
+
 describe('when there is nothing to show', () => {
   it('draws nothing for a US company with neither fact', async () => {
     expect((await show({ does: undefined })).container.innerHTML).toBe('');
@@ -128,6 +161,7 @@ describe('when there is nothing to show', () => {
   it('draws no card for an ASX company, and reads nothing', async () => {
     expect((await show({ runs, insiders }, {}, 'EXA.AX')).container.innerHTML).toBe('');
     expect(read.company).not.toHaveBeenCalled();
+    expect(read.big).not.toHaveBeenCalled();
   });
 
   it('holds its place, marked busy, while the facts are read', () => {

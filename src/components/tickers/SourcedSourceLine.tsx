@@ -1,6 +1,7 @@
 import { tradingCurrency } from '@/lib/fx';
 import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { readMoneyOnce } from '@/components/tickers/MoneyOnPage';
+import { readBigInvestors } from '@/components/tickers/read-big-investors';
 import { readCompany } from '@/components/tickers/read-company';
 import { readNewRows } from '@/components/tickers/read-new';
 import type { PriceTime } from '@/lib/ticker-screen';
@@ -14,8 +15,8 @@ const FILINGS = 'Filings: SEC';
  * Those are US filings, so none is read for any other name.
  */
 export async function SourcedSourceLine({ symbol, readAt, at, scored }: { symbol: string } & PriceTime) {
-  const [rows, company, money] = await Promise.all([readNewRows(symbol), tradingCurrency(symbol) === 'USD' ? readCompany(symbol).catch(() => null) : null, readMoneyOnce(symbol)]);
-  const also = sourcesOf(rows);
+  const [rows, company, money, held] = await Promise.all([readNewRows(symbol), tradingCurrency(symbol) === 'USD' ? readCompany(symbol).catch(() => null) : null, readMoneyOnce(symbol), readBigInvestors(symbol)]);
+  const also = held.rows.length > 0 ? [...new Set([FILINGS, ...sourcesOf(rows)])] : sourcesOf(rows);
   const facts = company?.facts;
   const filed = Boolean(facts?.does?.filed || facts?.runs || facts?.sits || facts?.insiders) || money?.state === 'ok';
   return <PriceSourceLine readAt={readAt} at={at} scored={scored} also={filed && !also.includes(FILINGS) ? [FILINGS, ...also] : also} />;
