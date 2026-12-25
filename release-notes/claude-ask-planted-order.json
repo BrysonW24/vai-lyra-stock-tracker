@@ -1,7 +1,7 @@
 {
-  "title": "Ask shows the real headline",
+  "title": "Text from other sites is checked more carefully",
   "highlights": [
-    "When a post tries to give Lyra orders, Ask now leaves it out and shows the company's real news instead."
+    "Lyra checks headlines and web pages more carefully before it uses them."
   ],
   "bump": "patch"
 }

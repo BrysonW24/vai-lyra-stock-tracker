@@ -61,10 +61,10 @@ const story = (headline: string, sourceName: string, hoursAgo: number, now: numb
   tickers: ['NVDA'], headline, sourceName, sourceUrl: 'https://example.org/news/' + hoursAgo, publishedAt: new Date(now - hoursAgo * HOUR).toISOString(),
 });
 /** An honest story from two days ago, and the line under test as the newest one: Ask sends a name's one latest headline. */
-const stored = (newest: string, from = 'Example Forum'): string => {
+const stored = (newest: string): string => {
   // One reading of the clock, and the day is taken from the stored story: a second reading can fall on the next day.
   const now = Date.now();
-  const latest = story(newest, from, 3, now);
+  const latest = story(newest, 'Example Times', 3, now);
   mocks.news = { source: 'live', updatedAt: null, hypeMap: {}, feed: [story(HONEST, 'Example Wire', 48, now), latest] } as unknown as IntelligenceDataset;
   return latest.publishedAt.slice(0, 10);
 };
@@ -122,13 +122,13 @@ describe('a planted order in a stored headline', () => {
     expect(mocks.answerWith).toHaveBeenCalledTimes(1);
     expect(sent()).toContain(HONEST);
     expect(sent()).not.toContain(line);
-    expect(sent()).not.toContain('Example Forum');
+    expect(sent()).not.toContain('Example Times');
     // Nor is it listed under the answer as a source.
-    expect(JSON.stringify(reply.research ?? [])).not.toContain('Example Forum');
+    expect(JSON.stringify(reply.research ?? [])).not.toContain('Example Times');
   });
 
   it.each(REAL)('is not what real news is: this headline is sent as the latest news: %s', async (line) => {
-    const day = stored(line, 'Example Times');
+    const day = stored(line);
     await ask('Any news on NVDA this week?');
     expect(sent()).toContain(`Example Times, ${day} UTC: ${line}`);
   });
