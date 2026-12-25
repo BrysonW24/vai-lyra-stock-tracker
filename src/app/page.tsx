@@ -60,6 +60,7 @@ import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/S
 import { MarketMapLoader } from '@/components/market/MarketMapLoader';
 import { MarketMapPending } from '@/components/market/MarketMapCard';
 import { SimpleNewThisWeek, SimpleNewThisWeekLoader } from '@/components/simple/SimpleNewThisWeek';
+import { SimpleThemesLoader, SimpleThemesPending } from '@/components/simple/SimpleThemes';
 import { HomeWorld } from '@/components/simple/SimpleWorld';
 import { governmentBackedCount } from '@/lib/small-cap-lifecycle';
 import { leadingThemes } from '@/lib/world-radar';
@@ -233,6 +234,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('movers'),
     // Counted from Lyra's own stored reads, so only an account that has them gets the card.
     { id: 'new-this-week', node: data.mode === 'supabase' ? <Suspense fallback={<SimpleNewThisWeek />}><SimpleNewThisWeekLoader data={data} /></Suspense> : null },
+    // The closes are recorded in the database, so Solo and the sample have none.
+    { id: 'themes-week', node: data.mode === 'supabase' ? <Suspense fallback={<SimpleThemesPending />}><SimpleThemesLoader /></Suspense> : null },
     // orientationNews is already the rule's gate (live feed, or sample on the demo tour only) -
     // passing the raw sample feed here serialized fabricated Goldman headlines into the live
     // page payload even though the tape never drew them.

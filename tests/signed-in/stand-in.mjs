@@ -8,7 +8,7 @@
  *
  * It answers three things:
  *   - who the reader is (/auth/v1/user), from the made-up session the test puts in a cookie
- *   - table reads (/rest/v1/<table>), from rows.json, world-rows.mjs and goal-rows.mjs, with the plain filters the app uses
+ *   - table reads (/rest/v1/<table>), from rows.json and the *-rows.mjs files, with the plain filters the app uses
  *   - everything else with an empty answer, so a write or an unknown call does nothing
  * It keeps three kinds of write for as long as it runs: a pretend buy with Lyra's note and results on it (pretend-trade.shots.ts
  * buys one and then looks for it on Track Record, and nightly-result.loop.ts has the nightly job work its result out), a goal set, changed or cleared (goal-setup.shots.ts), and a buy the
@@ -21,6 +21,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { goalRows } from './goal-rows.mjs';
+import { themeRows } from './theme-rows.mjs';
 import { worldRows } from './world-rows.mjs';
 import { companyRows } from './company-rows.mjs';
 
@@ -250,7 +251,7 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
       return ago ? new Date(started - Number(ago[1] ?? 0) * UNIT[ago[2] ?? 'm']).toISOString() : value;
     });
     if (rows.scan) openScan(rows.tables, rows.scan, started);
-    Object.assign(rows.tables, worldRows(started));
+    Object.assign(rows.tables, worldRows(started), themeRows(started));
     for (const [table, more] of Object.entries(goalRows(started))) rows.tables[table] = [...(rows.tables[table] ?? []), ...more];
     return rows;
   };

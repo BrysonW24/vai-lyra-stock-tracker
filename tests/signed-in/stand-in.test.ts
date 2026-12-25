@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { standingOn } from '@/lib/goal';
 import { GOAL_COLUMNS, planFromRow } from '@/lib/goal-input';
 import { readWorldToday, resetWorldTodayForTests } from '@/lib/world-today/read';
+import { readStoredSessions } from '@/lib/world/stored';
+import { rankThemes } from '@/lib/world/theme-ranks';
 import { daysOf, worldOf } from '@/lib/world-today/world';
 // @ts-expect-error a plain Node module, run as it is by the picture job
 import { holds, read, startStandIn, tokenFor } from './stand-in.mjs';
@@ -37,6 +39,12 @@ describe('the stand-in for Supabase', () => {
     expect(known.data.user).toMatchObject({ id: ALERTS, user_metadata: { onboarded: true } });
     const unknown = await as(ALERTS).auth.getUser('not-a-session');
     expect(unknown.data.user).toBeNull();
+  });
+
+  it('gives Themes this week a figure for each of its five themes', async () => {
+    const ranks = rankThemes(await readStoredSessions(Date.now(), fetch, `http://127.0.0.1:${PORT}`, 'sample-anon-key'));
+    const read = ranks.status === 'ok' ? ranks.themes.map(({ theme }) => theme) : [];
+    expect(read).toEqual(expect.arrayContaining(['ai', 'chips', 'robotics', 'cybersecurity', 'quantum']));
   });
 
   it('gives each goal reader a goal the app can read, set today, behind its path or ahead of it', async () => {

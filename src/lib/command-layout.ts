@@ -47,6 +47,7 @@ export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   telegram: { label: 'Lyra on Telegram', group: 'money', on: true, side: 'right' },
   setups: { label: 'Ones to watch', group: 'setups', on: true, side: 'left' },
   movers: { label: 'Biggest moves', group: 'markets', on: true, side: 'right' },
+  'themes-week': { label: 'Themes this week', group: 'markets', on: true, wide: true },
   'news-tape': { label: 'News tape', group: 'markets', on: true, wide: true },
   'coming-up': { label: 'Coming up', group: 'markets', on: true, side: 'left' },
   'new-this-week': { label: 'New this week', group: 'markets', on: true, side: 'right' },
