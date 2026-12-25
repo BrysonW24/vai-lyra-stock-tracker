@@ -168,7 +168,7 @@ describe('the latest results among the rows', () => {
     mocks.read.mockResolvedValue({});
     mocks.quarters.mockResolvedValue(KEPT);
     render(await WhatIsNew({ symbol: 'NWR' }));
-    expect(within(screen.getByTestId('ticker-what-is-new')).getByRole('listitem').textContent).toMatch(/^Sales up 22% on a year earlierResults · filed \d+ \w+US\$412m$/);
+    expect(within(screen.getByTestId('ticker-what-is-new')).getByRole('listitem').textContent).toMatch(/^Sales up 22% on a year earlierResults to \d+ \w+ · filed \d+ \w+US\$412m$/);
     const line = render(await SourcedSourceLine({ symbol: 'NWR', readAt: null }));
     expect(line.container.textContent!.replace(/\s/g, ' ')).toContain('Filings: SEC');
   });

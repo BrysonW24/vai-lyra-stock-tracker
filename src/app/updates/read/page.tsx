@@ -22,7 +22,7 @@ export default async function FullReadPage() {
   return (
     <AppShell data={data} publicPage>
       <div className="grid min-w-0 grid-cols-1 gap-[12px] pb-28 xl:pb-6">
-        <PageHeader title="Full read" sub={sessionLabel(sydneyDay(now))} backHref="/updates" />
+        <PageHeader title="Full read" sub={`Read ${sessionLabel(sydneyDay(now))}`} backHref="/updates" />
         <ul className={`${panelClass} px-[16px] empty:hidden`}>
           <Suspense fallback={null}>
             <WorldBoardLoader open />

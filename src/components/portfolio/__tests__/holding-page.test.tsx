@@ -97,7 +97,7 @@ describe('a holding opened on a phone', () => {
     try {
       render(<PortfolioView data={book({ priceBarDay: '2026-12-11', priceFinal: true, priceAsOf: '2026-12-11T21:00:00Z' })} />);
       tapRow();
-      expect(document.querySelector('[data-portfolio-source]')!.textContent).toBe('Price at the last close, Fri 11 Dec. Gain is before tax. How it works');
+      expect(document.querySelector('[data-portfolio-source]')!.textContent).toBe('Price at the last close, Fri 11 Dec, Yahoo Finance. Gain is before tax. How it works');
     } finally {
       vi.useRealTimers();
     }

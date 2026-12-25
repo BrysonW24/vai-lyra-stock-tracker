@@ -153,6 +153,32 @@ describe('the Quick tour', () => {
   });
 });
 
+describe('the page under an open panel', () => {
+  const layout = (shown: number) => Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: shown });
+  afterEach(() => {
+    delete (document.documentElement as { clientWidth?: number }).clientWidth;
+    document.body.removeAttribute('style');
+  });
+
+  it('keeps the room its scroll bar took, so nothing moves sideways, and gives it back on closing', () => {
+    layout(window.innerWidth - 8);
+    document.body.style.paddingRight = '4px';
+    render(<ProductTour />);
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(document.body.style.paddingRight).toBe('12px');
+    press('Escape');
+    expect(document.body.style.overflow).toBe('');
+    expect(document.body.style.paddingRight).toBe('4px');
+  });
+
+  it('adds nothing on a phone, where the bar takes no room', () => {
+    layout(window.innerWidth);
+    render(<ProductTour />);
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(document.body.style.paddingRight).toBe('');
+  });
+});
+
 describe('the search box', () => {
   it('marks focus with a solid blue edge, not a half-strength one', () => {
     render(<TickerQuickSearch />);

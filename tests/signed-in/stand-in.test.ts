@@ -2,9 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
 import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
+import { join } from 'node:path';
 import { standingOn } from '@/lib/goal';
 import { GOAL_COLUMNS, planFromRow } from '@/lib/goal-input';
-import { readWorldToday } from '@/lib/world-today/read';
+import { readWorldToday, resetWorldTodayForTests } from '@/lib/world-today/read';
 import { daysOf, worldOf } from '@/lib/world-today/world';
 // @ts-expect-error a plain Node module, run as it is by the picture job
 import { read, startStandIn, tokenFor } from './stand-in.mjs';
@@ -131,5 +132,57 @@ describe('the stand-in for Supabase', () => {
     expect(ask('at=is.null')).toEqual([1]);
     expect(ask('at=not.is.null&order=at.asc')).toEqual([2, 3]);
     expect(ask('missing_column=eq.x&order=n.asc')).toEqual([1, 2, 3]);
+  });
+});
+
+describe('the stand-in, with the loop test\'s rows', () => {
+  const READER = '00000000-0000-4000-8000-0000000100b5';
+  let loop: Server;
+  const reader = (userId = READER) =>
+    createClient(`http://127.0.0.1:${PORT + 10}`, 'sample-anon-key', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${tokenFor(userId)}` } },
+    });
+  const goal = async () => (await reader().from('operator_profiles').select('*').eq('user_id', READER).maybeSingle()).data?.goal_target_amount ?? null;
+  const ideas = async () => (await reader().from('paper_trade_ideas').select('*').eq('user_id', READER).order('bought_at', { ascending: false })).data?.map((row) => [row.symbol, row.return_20d]);
+
+  beforeAll(async () => {
+    loop = (await startStandIn({ port: PORT + 10, rowsFile: join(__dirname, 'loop-rows.json') })) as Server;
+  });
+  afterAll(() => new Promise((done) => loop.close(done)));
+
+  it('keeps a goal and a pretend buy beside the finished trade, then starts again from its rows', async () => {
+    expect(await goal()).toBeNull();
+    await reader().rpc('save_account_goal', { p_kind: 'amount', p_target_value: 50000, p_target_date: '2032-06-30', p_starting_amount: 10000, p_started_on: '2026-12-24', p_monthly_addition: 500, p_addition_day: 24, p_currency: 'AUD' });
+    expect(await goal()).toBe(50000);
+    await reader().rpc('save_paper_fill', { p_account_id: '00000000-0000-4000-8000-00000000acc7', p_order_id: 'order-1', p_symbol: 'NWRB', p_quantity: 7, p_fill_price: 84.14, p_fee: 1, p_idea: { came_from: 'stock_page', reason: null, stop_price: null, target_price: null } });
+    expect(await ideas()).toEqual([['NWRB', null], ['NVDA', 4.2]]);
+
+    await fetch(`http://127.0.0.1:${PORT + 10}/start-again`, { method: 'POST' });
+    expect(await goal()).toBeNull();
+    expect(await ideas()).toEqual([['NVDA', 4.2]]);
+    // The world's charts are made apart from the rows file, and a fresh start keeps them too.
+    resetWorldTodayForTests();
+    expect((await readWorldToday(Date.now(), fetch, `http://127.0.0.1:${PORT + 10}`, 'sample-anon-key')).status).toBe('ok');
+  });
+
+  it('keeps a logged buy with the day given, today when none is, and no day when it is not known', async () => {
+    const DOLLARS = '00000000-0000-4000-8000-0000000100d5';
+    const dollars = reader(DOLLARS);
+    const buy = { p_symbol: 'NWRB', p_notional: 400, p_quantity_delta: 5, p_fill_price: 80, p_source: 'form', p_raw_text: null, p_currency: 'USD' };
+    const heldSince = async () => (await dollars.from('portfolio_positions').select('*').eq('user_id', DOLLARS)).data?.map((row) => row.purchase_date);
+    const again = () => fetch(`http://127.0.0.1:${PORT + 10}/start-again`, { method: 'POST' });
+
+    expect((await dollars.rpc('log_buy_trade', { ...buy, p_traded_on: '2026-12-01' })).data).toMatchObject({ tradedOn: '2026-12-01', cashAvailable: 9600 });
+    expect(await heldSince()).toEqual(['2026-12-01']);
+    await again();
+    await dollars.rpc('log_buy_trade', buy);
+    expect(await heldSince()).toEqual([new Date().toISOString().slice(0, 10)]);
+    await again();
+    expect((await dollars.rpc('log_buy_trade_day_unknown', buy)).data).toMatchObject({ tradedOn: null, holdingHasDay: false });
+    expect(await heldSince()).toEqual([null]);
+    await again();
+    // An account kept in Australian dollars is refused, as the database refuses it.
+    expect((await reader().rpc('log_buy_trade', buy)).error?.message).toContain('Cross-currency trade not supported yet');
   });
 });

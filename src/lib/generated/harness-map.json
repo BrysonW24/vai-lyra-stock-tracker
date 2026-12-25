@@ -789,6 +789,7 @@
         "src/lib/goal-setup.ts",
         "src/app/goal/",
         "src/lib/below-peak.ts",
+        "src/lib/fall-card.ts",
         "src/lib/fall-limit.ts",
         "src/lib/portfolio-actions.ts",
         "src/lib/orientation.ts",

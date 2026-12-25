@@ -178,7 +178,7 @@ const WHY: Record<NotInLine, string> = {
 };
 
 /** "AMD (no price); part of TSLA (no purchase date)": each reason once, with the names it holds for. */
-function whyWords(rows: Array<LeftOutOfLine & { partly?: boolean }>): string {
+export function whyWords(rows: Array<LeftOutOfLine & { partly?: boolean }>): string {
   const groups: Array<{ reason: NotInLine; partly: boolean; names: string[] }> = [];
   for (const { symbol, reason, partly = false } of rows) {
     const group = groups.find((g) => g.reason === reason && g.partly === partly);

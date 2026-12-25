@@ -65,6 +65,15 @@ describe('keeping the record', () => {
     expect(options).toEqual({ onConflict: 'user_id,symbol,call,called_on', ignoreDuplicates: true });
   });
 
+  it("keeps the exchange day the price is from beside Lyra's read time", () => {
+    const dayKept = (over: Record<string, unknown>) => {
+      const held = [holding('AAA', { riskState: 'invalidated', priceAsOf: '2026-12-12T21:30:00Z', ...over })];
+      return callsFrom(actionsFor(held), held)[0].context;
+    };
+    expect(dayKept({ priceBarDay: '2026-12-11' })).toMatchObject({ priceDay: '2026-12-11', priceAsOf: '2026-12-12T21:30:00Z' });
+    expect(dayKept({})).toMatchObject({ priceDay: null });
+  });
+
   it('never throws, and never logs a held name', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const failing = { from: () => ({ upsert: () => Promise.resolve({ error: { code: '42P01', message: 'AAA' } }) }) } as unknown as SupabaseClient;

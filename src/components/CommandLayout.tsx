@@ -191,7 +191,9 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
   return (
     <HomeGradientProvider taken={gradientTaken(gradientHolder, shown)}>
     <HomeCardsProvider value={cards}>
-      <div className="flex items-center justify-end gap-2 min-[375px]:gap-3">
+      {/* The wider gap is for 375 and up. Safari's engine leaves a scroll bar out of that width, so it is asked for from 366:
+          else the gap would change, and Refresh move, as a panel hides the bar. */}
+      <div className="flex items-center justify-end gap-2 min-[366px]:gap-3">
         {/* Keep the page heading inside the row so it doesn't add an extra stack gap. */}
         <h1 className="sr-only">Home</h1>
         <div className="min-w-0 flex-1">{leading}</div>
@@ -224,8 +226,11 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
       ) : null}
 
       {/* One column on a phone. Two from 1100px, where a tape or a wide board takes both. home.html's gaps, in px because the root font is 15px: 12 between cards and down a stack, 16 both ways on a laptop.
-          Everything outside the stacks is in rows that wrap: two cards share a row, and one with no partner (the next is wide, or draws nothing) takes the whole row, never leaving half of it blank. */}
-      <div data-home-widgets data-home-wide={wide ? true : undefined} className="grid grid-cols-1 gap-[12px] min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-[16px] min-[1100px]:flex min-[1100px]:flex-wrap">
+          Everything outside the stacks is in rows that wrap: two cards share a row, and one with no partner (the next is wide, or draws nothing) takes the whole row, never leaving half of it blank.
+          The cards settle after the first paint, and the foot of the page would ride up and down the screen with them. So they
+          are never shorter than the screen under the header (the row above and its gaps are 132px or more), and the foot
+          starts below it. In vh, which stays put as a phone's toolbar slides away. With nothing on Home there is nothing to settle. */}
+      <div data-home-widgets data-home-wide={wide ? true : undefined} className={`grid grid-cols-1 content-start gap-[12px] min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-[16px] min-[1100px]:flex min-[1100px]:flex-wrap ${inPlace.length ? 'min-h-[calc(100vh-132px)]' : ''}`}>
         {wide ? (
           <>
             {wide.stacks.lead.length ? (
