@@ -47,6 +47,7 @@ const FRAMES: Frame[] = [
   { name: 'dots-another', path: '/radar', chart: main, open: async (page) => { await toDots(page); await pressDot(page, 'NFLX'); }, noMap: true },
   { name: 'dots-off', path: '/radar', chart: main, open: async (page) => { await toDots(page); await pressChip(page, 'No profit', 'SNOW'); }, noMap: true },
   { name: 'dots-list', path: '/radar', chart: main, noMap: true },
+  { name: 'movers', path: '/radar', chart: (page) => page.locator('[data-movers]'), noMap: true },
   {
     name: 'dots-list-off', path: '/radar', chart: main, noMap: true,
     open: async (page) => {
@@ -129,6 +130,18 @@ function faults(floor: number) {
     labels.forEach(({ name, box }, index) => {
       if (box.left < card.left || box.right > card.right) found.push(`${name} runs off the card`);
       for (const other of labels.slice(index + 1)) if (box.left < other.box.right && other.box.left < box.right && box.top + 2 < other.box.bottom && other.box.top + 2 < box.bottom) found.push(`${name} sits on ${other.name}`);
+    });
+  }
+  // The Movers strip: every dot and word on its card, and no name on another.
+  for (const strip of document.querySelectorAll<HTMLElement>('[data-movers]')) {
+    const card = strip.getBoundingClientRect();
+    const words = [...strip.querySelectorAll<HTMLElement>('[data-own-label]')].map((label) => ({ name: label.dataset.ownLabel, box: label.getBoundingClientRect() }));
+    for (const mark of strip.querySelectorAll<HTMLElement>('[data-mover], [data-own-label], [data-middle]')) {
+      const box = mark.getBoundingClientRect();
+      if (box.left < card.left || box.right > card.right || box.top < card.top) found.push(`${mark.dataset.mover ?? mark.textContent} runs off the Movers strip`);
+    }
+    words.forEach(({ name, box }, index) => {
+      for (const other of words.slice(index + 1)) if (box.left < other.box.right && other.box.left < box.right && box.top + 1 < other.box.bottom && other.box.top + 1 < box.bottom) found.push(`${name} sits on ${other.name} on the Movers strip`);
     });
   }
   const rows = [...document.querySelectorAll<HTMLElement>('[aria-label="Largest first"], [aria-label="Your largest names"]')].flatMap((card) => [...card.querySelectorAll<HTMLElement>('a .truncate')]);
