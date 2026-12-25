@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Row 482 (V9-S061): /account/ai draws nothing about who answers until /api/ai/status has, and on the free model says a key is optional. */
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountSettings } from '@/components/AccountSettings';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
@@ -37,12 +37,14 @@ describe('the AI settings never contradict themselves', () => {
     expect(text()).not.toMatch(/No hosted model on this deployment/);
     expect(text()).not.toMatch(/free open-source model/);
     expect(text()).not.toMatch(/Lyra explains in plain English/);
-    expect(screen.queryByText(/^(On|Off)$/)).toBeNull();
+    // The card that says On or Off is not drawn yet. The key row's own Off is about the reader's key.
+    expect(screen.queryByRole('region', { name: 'AI' })).toBeNull();
 
     await act(async () => {
       answer(Response.json(FREE));
     });
     expect(await screen.findByText('A key of your own is optional.')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'AI' })).getByText('On')).toBeTruthy();
     expect(text()).not.toMatch(/Add your own key below to turn it on/);
     // Who answers without a key is said in the key sheet.
     fireEvent.click(screen.getByRole('button', { name: /^Choose a different AI/ }));
