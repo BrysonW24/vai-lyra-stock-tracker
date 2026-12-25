@@ -29,7 +29,7 @@ import { FIXED_ACTION_CELL, FIXED_ACTION_HEAD, FIXED_KEY_CELL, FIXED_KEY_HEAD } 
 import { useWatchFormMore, WatchlistSource } from '@/components/watchlist/WatchlistIntro';
 import { companyLine } from '@/lib/group-names';
 import { dayLabel } from '@/lib/local-day';
-import { scanTimeWords, sharedCloseDay } from '@/lib/price-as-of';
+import { scanTimeWords, sharedCloseDay, sourceTimeWords } from '@/lib/price-as-of';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 
 interface Props {
@@ -256,7 +256,7 @@ function Detail({ label, title, children }: { label: string; title?: string; chi
 export function WatchTriggers(props: Props) {
   const bell = useBookBell();
   const { rows: watchlist, items, loading } = useTriggerRows(props);
-  const dayWords = (item: Row) => moveDayWords([{
+  const dayWords = (item: Row) => moveDayWords([item.moveDay ? { symbol: item.symbol, ...item.moveDay } : {
     symbol: item.symbol, priceDay: item.priceBarDay, priceFinal: item.priceFinal,
     sessionDate: item.priceSessionDate, asOf: item.priceAsOf,
   }]);
@@ -447,7 +447,7 @@ export function WatchTriggers(props: Props) {
                         level={item.targetBuyZone}
                         distance={item.distanceToTarget}
                         currency={currency}
-                        asOf={item.priceFinal === false ? 'price in the session now' : 'last close'}
+                        asOf={sourceTimeWords({ stamp: item.priceAsOf, symbol: item.symbol, priceDay: item.priceBarDay ?? item.priceSessionDate, priceFinal: item.priceFinal }) ?? 'latest price'}
                       />
                     </div>
                   )}

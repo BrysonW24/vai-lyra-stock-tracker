@@ -228,6 +228,8 @@ describe('getDashboardData in live mode', () => {
     expect(data.watchlist[0]).toMatchObject({ signalScore: 73, alertScanScore: 88, targetSignalScore: 75, triggerState: 'triggered' });
     expect(data.watchlist[0].priceAsOf).toBe(now);
     expect(data.watchlist[0].priceBarDay).toBeUndefined();
+    // The price is the alert scan's and the move the signal's, so the move keeps the signal's own time.
+    expect(data.watchlist[0].moveDay).toEqual({ priceDay: data.signals[0].priceDay, priceFinal: data.signals[0].priceFinal, asOf: data.signals[0].lastUpdated });
   });
 
   it('dates a met rule by the scan that last wrote its overlay, and gives no time when the row has none', async () => {

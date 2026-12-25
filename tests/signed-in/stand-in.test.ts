@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
+import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { standingOn } from '@/lib/goal';
 import { GOAL_COLUMNS, planFromRow } from '@/lib/goal-input';
@@ -43,6 +44,13 @@ describe('the stand-in for Supabase', () => {
       expect(standingOn(planFromRow(row)!, new Date().toISOString().slice(0, 10), money!.cash_available).status).toBe(status);
     }
     expect((await as(ALERTS).from('account_goals').select(GOAL_COLUMNS).eq('user_id', ALERTS).maybeSingle()).data).toBeNull();
+  });
+
+  it('names each table of sample rows once: joining two branches can name one twice, and the first list is then lost', () => {
+    const text = readFileSync('tests/signed-in/rows.json', 'utf8');
+    const named = [...text.slice(text.indexOf('\n "tables": {')).matchAll(/^ {2}"(\w+)": /gm)].map((found) => found[1]);
+    expect(new Set(named)).toEqual(new Set(Object.keys(JSON.parse(text).tables)));
+    expect(named.filter((name, i) => named.indexOf(name) !== i)).toEqual([]);
   });
 
   it('gives each reader their own row: one with stock alerts, one in Briefs only', async () => {
