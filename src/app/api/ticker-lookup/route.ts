@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { readJsonCapped, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { normaliseSymbol } from '@/lib/symbols';
 import { rateLimitShared } from '@/lib/ratelimit';
@@ -14,7 +15,8 @@ import { clientIp } from '@/lib/api/ai-guard';
 
 /** The app asks with POST, so no ticker from a reader's book sits in a web address. */
 export async function POST(request: NextRequest) {
-  const body = (await request.json().catch(() => null)) as { symbol?: unknown } | null;
+  const { body, tooLarge } = await readJsonCapped<{ symbol?: unknown }>(request, SETTINGS_SAVE_BYTES);
+  if (tooLarge) return NextResponse.json({ valid: false, error: 'That is too long to be a ticker.' }, { status: 413 });
   return lookup(request, typeof body?.symbol === 'string' ? body.symbol : '');
 }
 

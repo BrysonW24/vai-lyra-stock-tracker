@@ -87,6 +87,37 @@ test('the control: the router alone shows the page it kept', async ({ page }) =>
   await expect(heading(page, 'Watchlist')).toBeVisible();
 });
 
+/**
+ * Two tabs, one browser. Sign out is pressed in the second, then the reader comes back to the first, opened before.
+ * Playwright keeps every tab awake and in front, so the browser's word that a tab is looked at again is sent by hand.
+ */
+for (const [path, name] of [['/portfolio', 'Portfolio'], ['/watchlist', 'Watchlist']] as const) {
+  test(`a tab left open on ${path} opens the welcome page after Sign out in another tab`, async ({ page, context }) => {
+    const lookAgain = () => page.evaluate(() => void window.dispatchEvent(new Event('focus')));
+    const theirs = page.locator('main').getByText('NVDA').locator('visible=true').first();
+    await signIn(page, FIRST, 'sample-session');
+    await page.goto(path);
+    await expect(heading(page, name)).toBeVisible();
+    await expect(theirs).toBeVisible();
+    // Still signed in: coming back to the tab does not load it again.
+    await page.evaluate(() => void Object.assign(window, { samePage: true }));
+    await lookAgain();
+    await expect(theirs).toBeVisible();
+    expect(await page.evaluate(() => 'samePage' in window)).toBe(true);
+
+    const second = await context.newPage();
+    await second.goto('/portfolio');
+    await openMenu(second);
+    await signOut(second).click();
+    await expect(second).toHaveURL(/\/welcome$/);
+
+    await page.bringToFront();
+    await lookAgain();
+    await expect(page).toHaveURL(/\/welcome$/);
+    await expect(heading(page, name)).toHaveCount(0);
+  });
+}
+
 /** Values as they were stored before each account had its own. */
 const seed = (page: Page, email?: string) =>
   page.addInitScript((address) => {

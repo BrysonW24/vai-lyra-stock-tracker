@@ -2,6 +2,7 @@ import { BRIEFINGS_ONLY } from '@/lib/notifications/briefing-mode';
 import { randomUUID } from 'node:crypto';
 import { accountReadsOn, marketReadsOf } from '@/lib/preferences/market-reads';
 import { NextRequest, NextResponse } from 'next/server';
+import { readSave, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
 import { saveRefused } from '@/lib/api/save-refused';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 import { voiceFirstName } from '@/lib/notifications/voice';
@@ -278,7 +279,9 @@ export async function PATCH(request: NextRequest) {
     const user = userData.user;
     if (!user) return unauthenticated();
 
-    const body = (await request.json()) as PreferencePatchBody | Partial<NotificationPreferences>;
+    const sent = await readSave<PreferencePatchBody | Partial<NotificationPreferences>>(request, SETTINGS_SAVE_BYTES);
+    if (sent.refusal) return sent.refusal;
+    const body = sent.body;
     const preferences = 'preferences' in body && body.preferences ? body.preferences : (body as Partial<NotificationPreferences>);
     const patch: Record<string, unknown> = { user_id: user.id, updated_at: new Date().toISOString() };
 

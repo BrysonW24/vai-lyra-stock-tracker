@@ -28,7 +28,7 @@ import { buildPaperOrderIntent } from './order-intent-builder';
 import { PAPER_BOT_MAX_SHARES } from './paper-bot-link';
 import { checkPracticeBuy, executeBotRun, readRoom, simulatePaperFill, snapshotOf, type BotRun, type PaperFill } from './paper-fills';
 import { indexFor, type PaperIdea } from './paper-idea';
-import { costIn, paperRates, type PracticeRoom } from './paper-money';
+import { costIn, paperRates, shareOfAccount, type PracticeRoom } from './paper-money';
 import { readPaperRisk, type PaperRisk } from './paper-risk';
 import { RESULT_DAYS, tradingDayAfter, type ResultDays } from './pretend-trades';
 import { siteHasAccounts } from './site-accounts';
@@ -60,6 +60,8 @@ export interface PaperTrySize {
   /** The part of `cost` that is for changing money. 0: the share is in the account's currency. Null: Lyra can't tell, so none is counted. */
   currencyCost: number | null;
   cashLeft: number;
+  /** How much of the practice account this share would be, in percent, with what is already held. Null: nothing would be bought, or the account's value is not known. */
+  accountShare: number | null;
   /** The amount would have bought more, but this is the most shares one pretend trade can hold. */
   mostShares: boolean;
   /** Allows this order and no other. Null: it cannot be bought, and `refused` says why. */
@@ -169,13 +171,14 @@ function sizeOf(shares: number, amount: number | null, built: BuiltOrder, room: 
   const size = {
     amount, shares, cost: round2(cost), costOwn: round2(ownCost(fill)), cashLeft: round2(Math.max(0, room.cash - cost)),
     currencyCost: fill.currencyCost === null ? null : round2(fill.currencyCost * room.perUnit),
+    accountShare: shareOfAccount(room, intent.notionalValue),
     mostShares: amount !== null && shares === PAPER_BOT_MAX_SHARES,
   };
-  if (shares === 0) return { ...size, cost: 0, costOwn: 0, currencyCost: 0, cashLeft: round2(room.cash), token: null };
+  if (shares === 0) return { ...size, cost: 0, costOwn: 0, currencyCost: 0, cashLeft: round2(room.cash), accountShare: null, token: null };
   const report = checkPracticeBuy(intent, fill, room);
   if (report.passed) return { ...size, token: signClaim(claimOf({ id: intent.id, symbol: intent.symbol, quantity: shares }, caller)) };
   const stopped = report.blocking[0];
-  return { ...size, token: null, refused: { headline: `${stopped?.label ?? 'This order did not pass the checks'}.`, line: stopped?.detail ?? 'Nothing was bought.' } };
+  return { ...size, accountShare: null, token: null, refused: { headline: `${stopped?.label ?? 'This order did not pass the checks'}.`, line: stopped?.detail ?? 'Nothing was bought.' } };
 }
 
 /**

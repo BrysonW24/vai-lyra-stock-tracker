@@ -6,7 +6,7 @@ import { TryWithPretendMoney, type PlanToTry } from '@/components/practice/TryWi
 import type { PaperTryOffer, PaperTrySize } from '@/lib/trading/paper-try';
 
 const size = (amount: number | null, shares: number, cost: number, over: Partial<PaperTrySize> = {}): PaperTrySize => ({
-  amount, shares, cost, costOwn: Math.round((cost / 1.5385) * 100) / 100, currencyCost: 0, cashLeft: 10_000 - cost, mostShares: false, token: shares ? `token-${shares}` : null, ...over,
+  amount, shares, cost, costOwn: Math.round((cost / 1.5385) * 100) / 100, currencyCost: 0, cashLeft: 10_000 - cost, accountShare: shares ? shares * 1.2939 : null, mostShares: false, token: shares ? `token-${shares}` : null, ...over,
 });
 const OFFER: PaperTryOffer = {
   ok: true, id: 'intent_NWR_1798153200000', symbol: 'NWR', company: 'Northwind Robotics', price: 84.1, currency: 'USD',
@@ -69,6 +69,27 @@ describe('the first tap', () => {
     expect((await open()).queryByText('Currency cost')).toBeNull();
     cleanup();
     expect((await open({ ...OFFER, sizes: [size(1000, 7, 911.19, { currencyCost: null })] })).getByText('Not counted')).toBeTruthy();
+  });
+
+  it('says how much of the practice account the share would be, for every amount', async () => {
+    const sheet = await open();
+    for (const [amount, words] of [['A$500', '4%'], ['A$1,000', '9%'], ['A$2,000', '19%']]) {
+      fireEvent.click(sheet.getByRole('radio', { name: amount }));
+      expect(sheet.getByText(`NWR would be ${words} of your practice account.`)).toBeTruthy();
+      expect(buyButton(sheet)).toHaveProperty('disabled', false);
+    }
+    cleanup();
+    expect((await open({ ...OFFER, sizes: [size(null, 2, 263.64)] }, { shares: 2 })).getByText('NWR would be 3% of your practice account.')).toBeTruthy();
+    cleanup();
+    expect((await open({ ...OFFER, sizes: [size(1000, 7, 911.19, { accountShare: 0.4 })] })).getByText('NWR would be less than 1% of your practice account.')).toBeTruthy();
+  });
+
+  it.each([
+    ["the account's value is not known", [size(1000, 7, 911.19, { accountShare: null })]],
+    ['the amount buys no shares', [size(1000, 0, 0)]],
+    ['there is not enough practice cash', []],
+  ])('leaves that line out when %s', async (_what, sizes) => {
+    expect((await open({ ...OFFER, sizes })).queryByText(/of your practice account/)).toBeNull();
   });
 
   it('keeps the total beside Buy, once, and says why when there is none yet', async () => {

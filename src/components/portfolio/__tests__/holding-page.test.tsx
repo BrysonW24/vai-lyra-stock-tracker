@@ -211,6 +211,14 @@ describe('the way on from an opened holding to its ticker page', () => {
     expect(plain(opened)).not.toMatch(/does not scan|cannot say/);
   });
 
+  it('says what became of a name that ended, with the date and the source, and offers the new ticker', () => {
+    render(<PortfolioView data={book({ symbol: 'PSTG', retired: true })} />);
+    const opened = tapRow('PSTG');
+    expect(plain(opened)).toContain('Trades as P since 17 Apr 2026, not priced');
+    expect(plain(opened)).toContain('Your holding is kept as you saved it. To see its price here, add it as P and remove PSTG.');
+    expect(within(opened).getByRole('link', { name: /Everpure/ }).getAttribute('href')).toMatch(/^https:\/\/www\.everpuredata\.com\//);
+  });
+
   it('claims neither when the scan could not be read', () => {
     render(<PortfolioView data={outside({ unavailable: true })} />);
     const opened = tapRow();

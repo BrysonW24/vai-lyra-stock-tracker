@@ -8,7 +8,7 @@ import { asReturningVisitor, expect, test } from './support';
  * It runs in Safari's engine too, since the pinned part of the sheet is where the two differ.
  */
 const size = (amount: number | null, shares: number) => ({
-  amount, shares, cost: shares * 193, costOwn: shares * 85.15, currencyCost: shares * 0.26, cashLeft: 10_000 - shares * 193, mostShares: false, token: shares ? `sample-${shares}` : null,
+  amount, shares, cost: shares * 193, costOwn: shares * 85.15, currencyCost: shares * 0.26, cashLeft: 10_000 - shares * 193, accountShare: shares ? shares * 1.29 : null, mostShares: false, token: shares ? `sample-${shares}` : null,
 });
 const offer = {
   ok: true, id: 'intent_NWR_1', symbol: 'NWR', company: 'Northwind Robotics International Holdings', price: 84.1, currency: 'USD', move: { text: '+1.8% today', tone: 'up' },
@@ -156,3 +156,66 @@ test('a buy with no clear answer leads to the practice account, and never to a s
   await expect(sheet.getByText('Lyra did not get an answer.')).toBeInViewport({ ratio: 1 });
   await expect(sheet.getByRole('button', { name: /^Buy/ })).toHaveCount(0);
 });
+
+for (const width of [320, 375, 430]) {
+  test(`picking an amount moves nothing above it, and its share of the account is whole at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 740 });
+    await asReturningVisitor(page);
+    await page.route('**/api/trading/paper-try', (route) => route.fulfill({ json: { ...offer, sizes: [size(500, 3), size(1000, 7), size(2000, 15)] } }));
+    await page.goto('/visual-library/pretend-trade');
+    await page.getByRole('region', { name: 'From a stock' }).getByRole('button', { name: 'Try it with pretend money' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Try it with pretend money' });
+    const line = sheet.locator('[data-account-share]');
+    await expect(line).toHaveText('NWR would be 9% of your practice account.');
+    await line.evaluate((part) => part.scrollIntoView({ block: 'center' }));
+    const place = () => line.evaluate((part) => { const box = part.getBoundingClientRect(); return [box.top, box.height].map(Math.round); });
+    const before = await place();
+    for (const [amount, words] of [['A$2,000', '19%'], ['A$500', '4%']]) {
+      await sheet.getByText(amount, { exact: true }).click();
+      await expect(line).toHaveText(`NWR would be ${words} of your practice account.`);
+      expect(await place()).toEqual(before);
+      await expect.poll(() => hidden(line)).toBe(0);
+    }
+  });
+}
+
+/** How the row at the top of the sheet sits: what is cut or broken in it, and how many lines the move takes. */
+const nameRow = (sheet: Locator) => sheet.getByRole('listitem').first().evaluate((row) => {
+  const leaf = [...row.querySelectorAll('span')].filter((part) => !part.children.length && part.textContent);
+  const lines = (part: Element, from: number, to: number) => {
+    const range = document.createRange();
+    range.setStart(part.firstChild!, from);
+    range.setEnd(part.firstChild!, to);
+    return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size;
+  };
+  const broken = leaf.flatMap((part) => [...part.textContent!.matchAll(/[^ ]+/g)].filter((word) => lines(part, word.index, word.index + word[0].length) > 1).map((word) => word[0]));
+  const move = leaf.find((part) => part.textContent!.includes('%'))!;
+  const edge = row.closest('[role="dialog"]')!.getBoundingClientRect().right;
+  return {
+    broken, cut: leaf.filter((part) => part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflow === 'hidden').map((part) => part.textContent),
+    outside: leaf.filter((part) => part.getBoundingClientRect().right > edge).map((part) => part.textContent), moveLines: lines(move, 0, move.textContent!.length),
+  };
+});
+
+for (const width of [320, 375, 430]) {
+  test(`the code, the company's words and the day of the move are each whole at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 740 });
+    await asReturningVisitor(page);
+    let share: object = {};
+    await page.route('**/api/trading/paper-try', (route) => route.fulfill({ json: { ...offer, ...share, sizes: [size(500, 3), size(1000, 7), size(2000, 15)] } }));
+    for (const [symbol, company, text, lines] of [
+      ['NWRB', 'Northwind Robotics', '+0.4% on Wednesday', width === 320 ? 2 : null],
+      ['BHP.AX', 'Northwind International Telecommunications Holdings', '-12.4% on Wednesday', width === 320 ? 2 : null],
+      ['BHP.AX', 'Northwind International Telecommunications Holdings', '+12.4% on Thursday', width === 320 ? 2 : null],
+      ['NWRB', 'Northwind Robotics', '-1.8% today', 1],
+    ] as const) {
+      share = { symbol, company, move: { text, tone: text.startsWith('-') ? 'down' : 'up' } };
+      await page.goto('/visual-library/pretend-trade');
+      await page.getByRole('region', { name: 'From a stock' }).getByRole('button', { name: 'Try it with pretend money' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Try it with pretend money' });
+      await expect(sheet.getByText(text)).toBeVisible();
+      const seen = await nameRow(sheet);
+      expect(seen, `${symbol} ${text}`).toMatchObject({ broken: [], cut: [], outside: [], ...(lines ? { moveLines: lines } : {}) });
+    }
+  });
+}

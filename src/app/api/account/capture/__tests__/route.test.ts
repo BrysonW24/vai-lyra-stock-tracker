@@ -1,6 +1,6 @@
 /** An account that never chose keeps; one that chose off does not; an unreadable switch keeps nothing. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NextRequest } from 'next/server';
+import { NextRequest } from 'next/server';
 
 let settings: { data: unknown; error: unknown };
 let writes: { table: string; row: unknown }[];
@@ -25,7 +25,7 @@ import { POST as record } from '@/app/api/interaction/route';
 import { PERSON_TABLES } from '@/lib/person-data';
 import { GET, POST } from '../route';
 
-const request = (body: unknown) => ({ json: async () => body }) as unknown as NextRequest;
+const request = (body: unknown) => new NextRequest('http://lyra.test/api', { method: 'POST', body: JSON.stringify(body) });
 const search = () => record(request({ eventType: 'ticker_search', entityType: 'ticker', entityId: 'TXN' }));
 
 beforeEach(() => {

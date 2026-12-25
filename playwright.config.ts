@@ -36,7 +36,7 @@ export default defineConfig({
     { name: 'phone', use: { ...devices['Pixel 7'] }, testIgnore: '**/safari.e2e.ts' },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testMatch: '**/pages.e2e.ts' },
     // Safari's engine, for the few checks where it differs from Chrome's: its own file, how it keeps history, the laptop bar, and the pretend trade's pinned part.
-    { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: ['**/safari.e2e.ts', '**/back-after-hash.e2e.ts', '**/top-bar-from-1024.e2e.ts', '**/pretend-trade.e2e.ts'] },
+    { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: ['**/safari.e2e.ts', '**/back-after-hash.e2e.ts', '**/back-while-loading.e2e.ts', '**/top-bar-from-1024.e2e.ts', '**/pretend-trade.e2e.ts'] },
   ],
   webServer: [
     {

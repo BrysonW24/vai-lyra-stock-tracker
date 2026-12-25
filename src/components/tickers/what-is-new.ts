@@ -30,6 +30,8 @@ export interface NewItem {
   id: string;
   kind: 'insider' | 'contract' | 'results';
   title: string;
+  /** Fewer words for its dot on the price line ("US Army contract"). Absent when the title is short enough. */
+  short?: string;
   /** A contract's own words for what was bought, as its record wrote them. Absent when it says nothing. */
   purpose?: string;
   /** "Insider · 10 Dec", "Contract · 11 Sep", "Contract · work from 11 Sep", "Results · filed 12 Nov". */
@@ -107,6 +109,7 @@ function contractRow(reason: AwardReason): NewItem {
     id: `contract:${reason.date}:${reason.sourceUrl}`,
     kind: 'contract',
     title: contractTitle(reason.agency, purpose),
+    short: `${reason.agency} contract`,
     ...(purpose ? { purpose } : {}),
     meta: `Contract · ${started ? 'work from ' : ''}${dayWords(reason.date)}`,
     ...(value ? { value, valueNote: 'so far' } : {}),

@@ -22,6 +22,8 @@ import { figuresOnlyAnswer } from '@/lib/ai/figures-answer';
 import { explicitlyAsked, isOfferable, offerText, tradeOfferText } from '@/lib/ai/action-offer';
 import { addReply, addRequest } from '@/lib/ai/add-request';
 import { alertReply, alertRequest } from '@/lib/ai/alert-request';
+import { LEVEL_HELD } from '@/lib/alert-status';
+import { getLevelHold } from '@/lib/home-account';
 import { adviceRefusal, asksForAdvice } from '@/lib/ai/advice-question';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
@@ -326,12 +328,15 @@ export async function POST(request: NextRequest) {
       const guest = !authenticated && !soloMode;
       const data = guest || soloMode ? null : await getDashboardData().catch(() => null);
       const own = data && data.mode === 'supabase' && !data.unavailable ? data : null;
+      const levels = own ? await getLevelHold() : null;
       const reply = alertReply(alerting, {
         guest,
         solo: soloMode,
         names: [...(own?.tickers ?? []).map((row) => ({ symbol: row.symbol, name: row.companyName })), ...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS],
         scanned: own ? new Map(own.signals.filter((row) => !row.sample).map((row) => [row.symbol, row.close])) : null,
         watching: own?.watchlist ?? [],
+        ...(levels?.hold ? { held: LEVEL_HELD[levels.hold] } : {}),
+        off: levels?.off,
       });
       if (authenticated) recordQuestionSignal(last.content);
       return NextResponse.json({

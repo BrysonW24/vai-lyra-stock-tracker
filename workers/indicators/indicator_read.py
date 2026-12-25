@@ -14,7 +14,8 @@ How it stays to the summary (read_guard.py):
   3. Fewer than MIN_SENTENCES left: the next model in the chain tries; when none passes, the day says
      "No read today" in code's own words.
   4. The last line is always code's: how many charts, at which close, and the record rule.
-Under nine charts in ten current there is no read, and code says so. One read a day: a summary that already has
+Under nine charts in ten current there is no read, and code says so. When one publisher could not be read at
+all its charts are set aside from that count, and the last line names it. One read a day: a summary that already has
 one is left alone.
 
 Public logs: this repository's Actions logs are public. The facts, the prompt and the read are never
