@@ -3,7 +3,8 @@
 import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
 import { PortfolioHolding } from '@/lib/onboarding';
 import { TickerLogo } from '@/components/TickerLogo';
-import { TickerLookupInput, pricedFrom, rowPriceDay, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
+import { TickerLookupInput, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
+import { pricedFrom, rowPriceDay } from '@/components/onboarding/row-price';
 import { priceSources } from '@/lib/price-as-of';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { X } from 'lucide-react';

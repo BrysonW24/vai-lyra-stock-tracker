@@ -17,7 +17,8 @@ import { firstRunQuestions, firstRunUnsure, type Beat } from '@/lib/onboarding-b
 import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
 import { thresholdsForRisk } from '@/lib/portfolio-actions';
 import { EXPERIENCED_QUESTIONS, articleFor } from './OperatorProfileForm';
-import { TickerLookupInput, pricedFrom, type TickerLookup } from './TickerLookupInput';
+import { TickerLookupInput, type TickerLookup } from './TickerLookupInput';
+import { pricedFrom } from './row-price';
 
 /** One, two or three solid bars of three, as onboarding.html draws the experience levels. */
 const levelBars = (solid: number) => createLucideIcon(`LevelBars${solid}`, ['M5 21v-6', 'M12 21V9', 'M19 21V3'].map((d, i): IconNode[number] => (
