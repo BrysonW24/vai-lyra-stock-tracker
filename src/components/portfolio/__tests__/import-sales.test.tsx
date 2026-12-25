@@ -57,7 +57,10 @@ it('sends the sales of ticked names only: none of one unticked or left out', asy
   expect(sent.sales![1]).toMatchObject({ quantity: 10, boughtOn: null, soldOn: '2026-05-04', proceeds: 1490, piece: 1 });
   expect(body).not.toMatch(/ZZB|ZZC/);
   expect(said).toContain('Saved 2 sales from the file.');
-  expect(said).toContain('The file sells more ZZD.AX than it shows bought. A sale Lyra has no purchase for is saved without one, and is in no gain or tax figure. Import the earlier files to add the purchases.');
+  // Three sentences on three lines.
+  expect(said).toContain('The file sells more ZZD.AX than it shows bought.');
+  expect(said).toContain('A sale Lyra has no purchase for is saved without one, and is in no gain or tax figure.');
+  expect(said).toContain('Import the earlier files to add the purchases.');
   // Unticking was the reader's own choice, so it is not called a failure.
   expect(said).not.toMatch(/ZZB|ZZC|could not be saved/);
 });
