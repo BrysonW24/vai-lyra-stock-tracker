@@ -34,6 +34,7 @@ import { RsiReading } from '@/components/ScreenKitLevel';
 import { GitHubMark } from '@/components/GitHubMark';
 import { LogoTile } from '@/components/LogoTile';
 import { TelegramLogo } from '@/components/TelegramLogo';
+import { MoneyPairChart, PairBars, PairFigures, PairKeys, PairRows } from '@/components/ScreenKitPair';
 import { BandChart, PayoffChart } from '@/components/ScreenKitShaded';
 import { DataMark } from '@/components/phone/DataLabel';
 import { HomeTape } from '@/components/HomeTape';
@@ -303,6 +304,13 @@ export function VisualShowcase() {
       ))}
       {frame('Opening row with a tile, add-row box', <div className="grid gap-3"><ul><OpeningRow name="Dividends" icon={Briefcase} group="discover" chevron="right">Example dividends line</OpeningRow><OpeningRow name="Example: a value" icon={Briefcase} group="discover" value="$0.80 a year">Example dividends line</OpeningRow></ul><TextField label="Ticker" hideLabel compact placeholder="Ticker" value={tickerTyped} onChange={setTickerTyped} /></div>)}
       {frame('The two ends of a scale', <EndsLine left="Below 30 oversold" right="Above 70 overbought" />)}
+      {frame('One amount of money put two ways', <div className="grid gap-3">
+        <PairFigures own={{ name: 'Example companies', value: '+20.2%', money: '+A$1,092' }} other={{ name: 'Example fund', value: '+23.9%', money: '+A$1,290' }} drawn="line" />
+        <MoneyPairChart own={[0, 300, -200, 700, 1092]} other={[0, 250, 100, 800, 1290]} days={['10 Feb 2025', '22 Dec 2026']} currency="AUD" marks={[{ at: 0, kind: 'buy' }, { at: 3, kind: 'sell' }]} label="Example: made-up companies up A$1,092 and a made-up fund up A$1,290" />
+        <PairBars own={1092} other={1290} label="Example: A$1,092 beside A$1,290" />
+        <ul><PairRows own="Example company" other="Example fund" rows={[{ symbol: 'EXA', own: 975, other: 416, ownText: '+A$975', otherText: '+A$416' }, { symbol: 'EXB', note: 'Sold', own: -230, other: 310, ownText: '-A$230', otherText: '+A$310' }]} /></ul>
+        <PairKeys label="Example bars" own="Example company" other="Example fund" />
+      </div>)}
       {frame('Upright columns, standing, hanging and in two parts', <div className="grid gap-4">
         <ColumnsChart label="Example: what a yearly fee takes by year, from 800 in year 1 to 15,400 in year 8" foot="ends" format={(value) => (value === 0 ? '0' : `${value / 1000}k`)} columns={[800, 1900, 3200, 4900, 6800, 9200, 12000, 15400].map((value, at) => ({ name: `Year ${at + 1}`, value, tone: 'negative' as const }))} />
         <ColumnsChart label="Example: what is left when one share halves" marks={[100, 50, 0]} format={(value) => (value === 100 ? 'All' : value === 50 ? 'Half' : 'None')} columns={([['In 1', 50], ['Yours', 81], ['In 10', 95], ['In 25', 98]] as const).map(([name, left]) => ({ name, value: left, over: { value: 100 - left, tone: 'negative' as const }, text: `-${100 - left}%` }))} />

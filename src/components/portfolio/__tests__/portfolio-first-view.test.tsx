@@ -131,6 +131,11 @@ describe('the portfolio first view', () => {
     expect(document.activeElement).toBe(container.querySelector('[data-holdings-list]'));
   });
 
+  it('opens Index fund or stocks from Look closer', () => {
+    render(<PortfolioView data={data} firstView />);
+    expect(screen.getByRole('link', { name: /Index fund or stocks/ }).getAttribute('href')).toBe('/portfolio/index-or-stocks');
+  });
+
   it('puts the counts, cost and scan details behind one closed row, with how the book is split', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
     const more = container.querySelector('[data-book-stats]')!.closest('details') as HTMLDetailsElement;

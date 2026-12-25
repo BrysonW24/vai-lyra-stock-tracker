@@ -9,6 +9,7 @@ import { chartAddress } from '@/lib/market/chart-address';
 import { isTickerSymbol } from '@/lib/recent-tickers';
 import { env } from '@/lib/env';
 import type { Split } from '@/lib/holding-splits';
+import { sourceKind, type SourceKind } from './holding-kind';
 import { canReadAsxFeed, isAsxSymbol, readAsxActions } from './eodhd-asx';
 
 export interface Dividend {
@@ -18,6 +19,8 @@ export interface Dividend {
 
 export interface CorporateActions {
   currency: string | null;
+  /** A company or a fund, as the price source has it. Left out when it does not say (lib/market/holding-kind.ts). */
+  kind?: SourceKind;
   /** Oldest first. */
   dividends: Dividend[];
   splits: Split[];
@@ -39,7 +42,7 @@ const AHEAD_DAYS = 120;
 interface Chart {
   chart?: {
     result?: Array<{
-      meta?: { currency?: string; exchangeTimezoneName?: string };
+      meta?: { currency?: string; exchangeTimezoneName?: string; instrumentType?: string; longName?: string; shortName?: string };
       timestamp?: number[];
       indicators?: { quote?: Array<{ close?: Array<number | null> }> };
       events?: {
@@ -67,8 +70,10 @@ export function parseActions(json: unknown, readAt: string): CorporateActions | 
       ? [{ date: dayIn(date, zone), factor: numerator / denominator, label: `${numerator}-for-${denominator}` }]
       : [],
   );
+  const kind = sourceKind(result.meta);
   return {
     currency: result.meta.currency ?? null,
+    ...(kind ? { kind } : {}),
     dividends: dividends.sort((a, b) => a.exDate.localeCompare(b.exDate)),
     splits: splits.sort((a, b) => a.date.localeCompare(b.date)),
     readAt,
@@ -128,12 +133,12 @@ export async function readStoredDividends(
   }
 }
 
-/** Splits alone, from the price history; null when the source did not answer. */
-async function readSplits(symbol: string, nowMs: number, fetchImpl: typeof fetch): Promise<Split[] | null> {
+/** Splits, and whether it is a company or a fund, from the price history; null when the source did not answer. */
+async function readSplits(symbol: string, nowMs: number, fetchImpl: typeof fetch): Promise<Pick<CorporateActions, 'splits' | 'kind'> | null> {
   try {
     const now = nowMs / 1000;
     const parsed = parseActions(await chart(symbol, now - BACK_DAYS * DAY_S, now, 'interval=1mo&events=splits', fetchImpl), new Date(nowMs).toISOString());
-    return parsed ? parsed.splits : null;
+    return parsed && { splits: parsed.splits, ...(parsed.kind ? { kind: parsed.kind } : {}) };
   } catch {
     return null;
   }
@@ -147,16 +152,17 @@ async function readSplits(symbol: string, nowMs: number, fetchImpl: typeof fetch
 export async function readActions(symbol: string, nowMs: number = Date.now(), fetchImpl: typeof fetch = fetch): Promise<CorporateActions | null> {
   if (!isTickerSymbol(symbol)) return null;
   if (process.env.EODHD_ASX_FULL_HISTORY === 'true' && isAsxSymbol(symbol) && await canReadAsxFeed()) return readAsxActions(symbol, nowMs);
-  const key = `actions:v2:${symbol}`;
+  // v3: an answer kept before it carried `kind` would leave every company unknown for six hours.
+  const key = `actions:v3:${symbol}`;
   const kept = await cacheGet<CorporateActions>(key);
   if (kept) return kept;
   const stored = await readStoredDividends(symbol, nowMs, fetchImpl);
   const fresh = stored !== null && nowMs - Date.parse(stored.readAt) < STORED_FRESH_DAYS * DAY_S * 1000;
   if (stored && fresh) {
-    const splits = await readSplits(symbol, nowMs, fetchImpl);
-    const result: CorporateActions = { ...stored, splits: splits ?? [], source: 'stored', ...(splits ? {} : { splitsKnown: false }) };
+    const read = await readSplits(symbol, nowMs, fetchImpl);
+    const result: CorporateActions = { ...stored, ...(read ?? { splits: [], splitsKnown: false }), source: 'stored' };
     // Only a complete answer is kept: a failed splits read must not be pinned for six hours.
-    if (splits) await cacheSet(key, result, TTL_SECONDS);
+    if (read) await cacheSet(key, result, TTL_SECONDS);
     return result;
   }
   try {

@@ -44,14 +44,15 @@ interface Input {
 const BOTH = 'Return, held and sold';
 
 /** A book in one of the two dollars is given in it, as its worth is. One in both is given in the reader's own. */
-function currencyFor({ parcels }: Parcels, base: string | null): { currency: ReturnCurrency; both: boolean } | null {
+export function currencyFor({ parcels }: Parcels, base: string | null): { currency: ReturnCurrency; both: boolean } | null {
   const usd = parcels.some(({ currency }) => currency === 'USD');
   const aud = parcels.some(({ currency }) => currency === 'AUD');
   if (usd && aud) return { currency: base === 'USD' ? 'USD' : 'AUD', both: true };
   return usd || aud ? { currency: usd ? 'USD' : 'AUD', both: false } : null;
 }
 
-const reasons = (withDividends: boolean): Record<ReturnLeftOut['reason'], string> => ({
+/** Why something is not in the figure, as the end of a sentence. */
+export const reasons = (withDividends: boolean): Record<ReturnLeftOut['reason'], string> => ({
   unclear: SHARES_UNCLEAR,
   price: 'no price',
   checking: 'checking for a split',
