@@ -7,11 +7,23 @@
  *
  * The market test (src/lib/score-test.ts) does not read this: its comparison group is its own rule.
  */
+import { countedOnce, type ScoreTestRow } from '@/lib/score-test';
 import { getSmallCapCompanies } from '@/lib/world-radar';
 
 const SMALL = new Set(getSmallCapCompanies().map((company) => company.symbol.toUpperCase()));
 
 export const isSmallName = (symbol: string | null | undefined): boolean => SMALL.has(String(symbol ?? '').trim().toUpperCase());
+
+/**
+ * The setups the main figures count, each stock once a stretch and no small company. The Track Record's groups and the
+ * past results quoted in the drawer, Plan a trade and Ask all read this, so they can never show different counts. The
+ * stretches start where the market test's do, so the small companies are taken out after the count, not before.
+ */
+export function mainSetups<T extends ScoreTestRow>(rows: readonly T[]): { live: T[]; setups: T[] } {
+  const { live, setups } = countedOnce(rows);
+  const main = (row: T) => !isSmallName(row.symbol);
+  return { live: live.filter(main), setups: setups.filter(main) };
+}
 
 /** Whether a message may name this company to someone who holds or watches `own`. */
 export function mayName(own: Iterable<string>): (symbol: string) => boolean {
