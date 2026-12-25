@@ -1,0 +1,7 @@
+{
+  "title": "A check on Log a trade no longer depends on timing",
+  "highlights": [
+    "Nothing changes on any screen. The check that a lost answer brings Open your trade log into view now waits for the page to scroll, so it no longer fails at random."
+  ],
+  "bump": "patch"
+}

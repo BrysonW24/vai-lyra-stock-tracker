@@ -129,6 +129,8 @@ test('the Telegram guide comes back on the part it was left on', async ({ page }
   await expect(part).toHaveAttribute('aria-current', 'page');
   await page.getByRole('link', { name: 'Lyra home' }).first().click();
   await expect(part).toHaveCount(0);
+  // Fully arrived first: this is about the part of the guide, not about leaving a page while it still loads.
+  await title(page, 'Which stocks are bouncing back?');
 
   await page.goBack();
   await at(page, '/telegram#commands');

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readSave, BOOK_SAVE_BYTES } from '@/lib/api/body';
+import { saveRefused } from '@/lib/api/save-refused';
 import { lotKey, MAX_IMPORT_ROWS, rowProblem, type IfHeld, type ImportRow } from '@/lib/portfolio-import/parse';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ensureTickerExists } from '@/lib/supabase/ticker';
@@ -11,6 +12,12 @@ import { normaliseSymbol } from '@/lib/symbols';
  * for a name that did not save whole. A replaced name keeps the levels and notes its lots had.
  * Reads and writes go through the RLS client, so a person can only touch their own rows.
  */
+
+/** No code: the answer was lost on the way back, so the holding may be saved. */
+const notSaved = (error: { code?: string | null }) =>
+  error.code
+    ? 'Lyra could not save this holding, so it was left as it was.'
+    : 'Lyra could not confirm this holding was saved, so check your portfolio before you try again.';
 
 interface StoredLot {
   id: string;
@@ -137,7 +144,7 @@ export async function POST(request: NextRequest) {
           inPlace.push({ id: match.id, row });
         } else if (match) {
           const result = await setActive(match.id, { ...values(row), ...carried() });
-          if (result.error) error = result.error.message;
+          if (result.error) error = saveRefused(result.error, 'portfolio.import', notSaved(result.error));
           else written.push(match.id);
         } else {
           const result = await supabase
@@ -145,7 +152,7 @@ export async function POST(request: NextRequest) {
             .insert({ user_id: user.id, symbol, ...values(row), ...carried() })
             .select()
             .single();
-          if (result.error) error = result.error.message;
+          if (result.error) error = saveRefused(result.error, 'portfolio.import', notSaved(result.error));
           else written.push((result.data as StoredLot).id);
         }
         if (error) break;
