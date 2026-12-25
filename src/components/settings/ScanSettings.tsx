@@ -1,11 +1,11 @@
 'use client';
 
-import { Suspense, use, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Database, Palette, Search, SlidersHorizontal, UserRound, X } from 'lucide-react';
 import type { DashboardData, SignalRow, TickerSetting } from '@/types/scanner';
 import { LocalTime } from '@/components/LocalTime';
 import { Action, EmptyState, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, TickerRow } from '@/components/ScreenKit';
-import { SplitBar, Spark } from '@/components/ScreenKitCharts';
+import { Spark, SplitBar, lineRangeWords, oneScale, percentFromStart } from '@/components/ScreenKitCharts';
 import { TryAgain } from '@/components/TryAgain';
 import { known, useScanSort } from '@/components/settings/ScanSort';
 import { formatSignedPercent } from '@/lib/format';
@@ -30,16 +30,15 @@ function Key({ filled, words }: { filled: boolean; words: string }) {
   );
 }
 
-/** A name's last 30 days. Its room is kept while the prices are read, so nothing moves when the line arrives. */
-function RowLine({ lines, symbol }: { lines: Promise<ScanLines>; symbol: string }) {
-  const closes = use(lines)[symbol];
-  return closes ? <Spark values={closes} /> : null;
-}
-
-/** Said only when a row on screen has a line. The small line is dropped under 360px wide, and these words with it. */
-function LineWords({ lines, symbols }: { lines: Promise<ScanLines>; symbols: string[] }) {
-  const read = use(lines);
-  return symbols.some((symbol) => read[symbol]) ? <span className="max-[359px]:hidden">{' · '}lines show 30 days</span> : null;
+/** The lines once they are read. Until then, and when they cannot be, there are none and the rows stand without. */
+function useLines(lines: Promise<ScanLines>): ScanLines {
+  const [read, setRead] = useState<ScanLines>({});
+  useEffect(() => {
+    let here = true;
+    lines.then((arrived) => { if (here) setRead(arrived); }, () => undefined);
+    return () => { here = false; };
+  }, [lines]);
+  return read;
 }
 
 /** What day the moves are from, said once for the list: a closed market's move is not today's. */
@@ -132,6 +131,7 @@ function Names({ data, lines }: { data: DashboardData; lines: Promise<ScanLines>
   const [openAll, setOpenAll] = useState(false);
   const { tickers } = data;
   const { sorted, button, sheet, manySectors } = useScanSort(tickers);
+  const closes = useLines(lines);
   const signals = new Map(data.signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal]));
 
   const needle = query.trim().toLowerCase();
@@ -142,6 +142,9 @@ function Names({ data, lines }: { data: DashboardData; lines: Promise<ScanLines>
     : openAll
       ? sorted(tickers)
       : scanned.slice(0, FIRST);
+  // Percent changes on one scale for the rows on screen, so a name that went twice as far is drawn twice as tall.
+  const drawn = new Map(shown.filter((ticker) => isScanned(ticker) && signals.has(ticker.symbol) && closes[ticker.symbol]).map(({ symbol }) => [symbol, percentFromStart(closes[symbol]!)]));
+  const range = oneScale([...drawn.values()]);
   const outside = outsideWords(tickers);
   const more = !openAll && !needle && tickers.length > shown.length;
 
@@ -149,13 +152,17 @@ function Names({ data, lines }: { data: DashboardData; lines: Promise<ScanLines>
     <section aria-label="Names" className="terminal-panel rounded-panel px-4">
       <h2 className="pt-[12px] text-body font-[650] text-ink">The scan list</h2>
       <p role="status" className="text-xs text-ink-3">
-        {needle ? (
-          shown.length > 0 ? `${shown.length} of ${tickers.length} names` : null
-        ) : (
+        {needle ? `${shown.length} of ${tickers.length} names` : moveWords([...signals.values()])}
+      </p>
+      {/* As on Home: a row of its own, kept while there is no line, so nothing moves when the lines arrive. The kit
+          drops the small line under 360px wide, and these words go with it. Under 375 they are shortened to fit one row. */}
+      <p data-lines-span aria-hidden={drawn.size > 0 ? undefined : true} className="text-xs text-ink-3 first-letter:uppercase max-[359px]:hidden">
+        {drawn.size > 0 ? (
           <>
-            {moveWords([...signals.values()])}
-            <Suspense fallback={null}><LineWords lines={lines} symbols={shown.map(({ symbol }) => symbol)} /></Suspense>
+            <span className="max-[374px]:hidden">lines show </span>30 days{range ? <span data-lines-range>{`, ${lineRangeWords(range)}`}</span> : null}
           </>
+        ) : (
+          '\u00a0'
         )}
       </p>
       <div className="mt-[8px] flex min-h-11 items-center gap-2 rounded border border-line-strong bg-panel px-2">
@@ -186,6 +193,7 @@ function Names({ data, lines }: { data: DashboardData; lines: Promise<ScanLines>
       ) : (
         <ul>
           {shown.map((ticker) => {
+            const line = drawn.get(ticker.symbol);
             const signal = isScanned(ticker) ? signals.get(ticker.symbol) : undefined;
             const move = signal && Number.isFinite(signal.priceChange1d) ? signal.priceChange1d : null;
             // What kind of name it is: on the row on a laptop, and on a phone once the whole list is open.
@@ -204,7 +212,7 @@ function Names({ data, lines }: { data: DashboardData; lines: Promise<ScanLines>
                 subTone={move === null || move === 0 ? 'flat' : move > 0 ? 'up' : 'down'}
                 spark={
                   <span data-line-room className="flex h-[24px] w-[44px] shrink-0 max-[359px]:hidden">
-                    <Suspense fallback={null}><RowLine lines={lines} symbol={ticker.symbol} /></Suspense>
+                    {line ? <Spark values={line} range={range} /> : null}
                   </span>
                 }
               />

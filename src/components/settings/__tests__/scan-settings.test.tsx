@@ -126,17 +126,49 @@ describe('the rows', () => {
 });
 
 describe('the 30-day lines', () => {
-  it('join rows already on screen, and only then does the card say what they show', async () => {
+  const span = () => names().querySelector('[data-lines-span]')!;
+  /** How tall a row's line is drawn, in the picture's own 0 to 100. */
+  const tall = (symbol: string) => {
+    const heights = [...rowOf(symbol).querySelector('[data-line]')!.getAttribute('d')!.matchAll(/[ML][\d.-]+ ([\d.-]+)/g)].map((match) => Number(match[1]));
+    return Math.max(...heights) - Math.min(...heights);
+  };
+
+  it('join rows already on screen, into room kept for them and for the words that name them', async () => {
     let arrive!: (lines: ScanLines) => void;
     await draw(account(), new Promise<ScanLines>((resolve) => { arrive = resolve; }));
     expect(rows()).toHaveLength(4);
     expect(rowOf('AAAA').querySelector('[data-line]')).toBeNull();
-    expect(names().textContent).not.toContain('lines show 30 days');
+    expect(rowOf('AAAA').querySelector('[data-line-room]')).toBeTruthy();
+    expect(span().textContent).toBe('\u00a0');
+    expect(span().getAttribute('aria-hidden')).toBe('true');
     await act(async () => arrive({ AAAA: [10, null, 12], BBBB: [12, 11, 10] }));
     expect(rowOf('AAAA').querySelector('[data-line]')?.getAttribute('data-line')).toBe('up');
     expect(rowOf('BBBB').querySelector('[data-line]')?.getAttribute('data-line')).toBe('down');
     expect(rowOf('CCCC').querySelector('[data-line]')).toBeNull();
-    expect(names().textContent).toContain('lines show 30 days');
+    expect(span().getAttribute('aria-hidden')).toBeNull();
+  });
+
+  it('share one scale, printed once: a name that went ten times as far is drawn ten times as tall', async () => {
+    await draw(account(), Promise.resolve({ AAAA: [100, 102], BBBB: [50, 60] }));
+    expect(tall('BBBB') / tall('AAAA')).toBeCloseTo(10, 0);
+    expect(span().textContent).toBe('lines show 30 days, 0% to +20%');
+  });
+
+  it('take the scale from the names on screen, not from one still behind Show all', async () => {
+    await draw(account(), Promise.resolve({ AAAA: [100, 102], BBBB: [50, 60], FFFF: [10, 30] }));
+    expect(span().textContent).toBe('lines show 30 days, 0% to +20%');
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 6' }));
+    expect(span().textContent).toBe('lines show 30 days, 0% to +200%');
+  });
+
+  it('leave the rows standing when they cannot be read', async () => {
+    const cut = Promise.reject<ScanLines>(new Error('cut off'));
+    // The page takes hold of it only once drawn, so the test run is told now that it is expected.
+    cut.catch(() => undefined);
+    await draw(account(), cut);
+    expect(rows()).toHaveLength(4);
+    expect(rowOf('AAAA').textContent).toContain('100.00');
+    expect(span().textContent).toBe('\u00a0');
   });
 });
 
@@ -154,6 +186,7 @@ describe('finding and sorting', () => {
     search('zzqq');
     expect(within(names()).getByText('No name matches "zzqq"')).toBeTruthy();
     expect(within(names()).getByText('Try the ticker or the company name.')).toBeTruthy();
+    expect(within(names()).getByRole('status').textContent).toBe('0 of 6 names');
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(rows()).toHaveLength(4);
   });
