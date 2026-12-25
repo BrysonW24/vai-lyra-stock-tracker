@@ -1,19 +1,20 @@
 /**
- * How your holdings have moved together: pair by pair, what they share, and what past market falls would have done to
- * the shares held today. Every figure is of the past and says what it rests on. Nothing here is a forecast, a chance or
+ * How your holdings have moved together: pair by pair, what they share, their worst days, and what past market falls
+ * would have done to the shares held today. Every figure is of the past and says what it rests on. Nothing here is a forecast, a chance or
  * advice, and a screen must not word it as one.
  *
  * - BY WEEK, NOT BY DAY. The ASX shuts hours before New York opens, so the same date is not the same news. An ASX close
  *   is set beside the last US close before it, and moves are taken over five sessions, where the hours left matter little.
  * - EVERY STARTING DAY. Weeks counted from a Monday and from a Thursday give different answers, so the strength is the
  *   average of all five. How sure it is rests on the separate weeks only, never on the overlapping ones.
- * - TOO LITTLE IS SAID AS THAT. Under LEAST_WEEKS separate weeks a pair has no link, and a fall that past prices cover
- *   for less than half of today's money has no figure.
+ * - TOO LITTLE IS SAID AS THAT. Under LEAST_WEEKS separate weeks a pair has no link, under LEAST_DAYS days there are no
+ *   worst days, and a day or a fall that past prices cover for less than half of today's money has no figure.
+ * - SHARE PRICES ONLY. A past day or fall is the move in the share price, in the share's own currency. It leaves out
+ *   what the exchange rate did, and a screen must say so. Today's rate is used once, to add US and Australian money up.
  *
  * Closes have share splits taken out and dividends not put back in.
  */
 import { fallFrom } from '@/lib/below-peak';
-import { rateOn, type DailyRates } from '@/lib/market/aud-per-usd';
 import { sectorOf } from '@/lib/market/sectors';
 import { exchangeOf, type Exchange } from '@/lib/market-calendar';
 import { themesOf, type IndexSeries } from '@/lib/portfolio-frame';
@@ -30,8 +31,11 @@ export const CLOSE_LINK = 0.7;
 export const CLEAR_LINK = 0.3;
 /** A fall in an index counts from here, in percent below its high. */
 export const LEAST_FALL_PCT = 10;
-/** Past prices must cover this much of today's money before a fall is given a figure. */
+/** Past prices must cover this much of today's money before a day or a fall is given a figure. A choice, not a measured limit: show the share covered beside the figure. */
 export const LEAST_COVERED_PCT = 50;
+/** Days with a figure needed before any are called the worst. */
+export const LEAST_DAYS = 60;
+export const WORST_DAYS = 10;
 
 const WEEK = 5;
 /** A close further than this from the day asked for is a share that was not trading, not a long weekend. */
@@ -81,6 +85,13 @@ function finished(series: NonNullable<ClosesBySymbol[string]>): IndexSeries {
   const end = series.lastDayFinished === false ? series.dates.length - 1 : series.dates.length;
   const kept = series.dates.slice(0, end).flatMap((day, at) => (series.closes[at]! > 0 ? [[day, series.closes[at]!] as const] : []));
   return { dates: kept.map(([day]) => day), closes: kept.map(([, close]) => close) };
+}
+
+/** A name's finished closes, or null when there are none to read. */
+function readCloses(closes: ClosesBySymbol, symbol: string): IndexSeries | null {
+  const read = closes[symbol];
+  const series = read ? finished(read) : null;
+  return series && series.dates.length > 0 ? series : null;
 }
 
 type Side = IndexSeries & { market: Exchange };
@@ -174,8 +185,11 @@ interface Worth {
   currency: string;
 }
 
-/** Why a holding is not in a figure. `then` is no price on the days of that fall: not listed yet, or not trading. */
-export type NotCounted = 'unclear' | 'price' | 'rate' | 'then';
+/**
+ * Why a holding is not in a figure. `read` is closes that could not be read now, which says nothing about the share.
+ * `then` is closes that were read with no price on the days of that fall: not listed yet, or not trading.
+ */
+export type NotCounted = 'unclear' | 'price' | 'rate' | 'read' | 'then';
 export interface NotInFigure {
   symbol: string;
   reason: NotCounted;
@@ -244,6 +258,106 @@ export function sharedExposures(holdings: PortfolioHolding[], audPerUsd: number 
   return { biggest, leftOut };
 }
 
+/* ---- the worst days ---- */
+
+export interface BookDay {
+  /** The ASX day, or the US day when nothing held is listed on the ASX. */
+  day: string;
+  /** The move of today's money that had prices, in percent. */
+  pct: number;
+  /** How much of today's money that is, in percent. Holdings with no worth now are only in `leftOut`. */
+  coveredPct: number;
+  /** The largest holding first. Null is no new price that day, its market shut or the share not trading: a blank, never 0. */
+  moves: Array<{ symbol: string; pct: number | null }>;
+  /** Names that fell. */
+  fell: number;
+  /** Names whose move that day is not known, such as a share not listed yet. A share whose market was shut is not one: it did not fall. */
+  unknown: number;
+}
+
+export type WorstDays = { leftOut: NotInFigure[] } & (
+  | {
+      status: 'ready';
+      /** Every day with a figure, the oldest first. */
+      days: BookDay[];
+      /** Up to WORST_DAYS of them, the deepest fall first. A day that did not fall is never here. */
+      worst: BookDay[];
+      /** The least of today's money any of these days rests on, in percent. */
+      leastCoveredPct: number;
+    }
+  | {
+      status: 'not_enough';
+      /** Days with a figure, under LEAST_DAYS. */
+      count: number;
+    }
+);
+
+/**
+ * Each day of the past year on the shares held today, and the worst of them. Every day starts from today's money, so a
+ * share weighs the same in all of them: it is not what was held then.
+ *
+ * With an ASX share held, the days are the ASX's, and a US share has the New York closes since the ASX day before:
+ * none when New York was shut, so its last move is not taken twice, and more than one after an ASX holiday, so none is lost.
+ * A New York close the ASX has not answered yet is in no day.
+ * `asxDays` is the days the ASX 200 traded, so a share listed late does not shorten the year for the others.
+ * Null when nothing held has a worth now.
+ */
+export function worstDays(holdings: PortfolioHolding[], closes: ClosesBySymbol, audPerUsd: number | null, asxDays: string[]): WorstDays | null {
+  const { worth, leftOut } = worthOf(holdings.filter((holding) => holding.quantity > 0), audPerUsd);
+  const total = [...worth.values()].reduce((sum, { aud }) => sum + aud, 0);
+  if (!(total > 0)) return null;
+  const sides: Array<Side & { symbol: string; aud: number }> = [];
+  for (const [symbol, { aud }] of [...worth].sort(([a, x], [b, y]) => y.aud - x.aud || a.localeCompare(b))) {
+    const series = readCloses(closes, symbol);
+    if (series) sides.push({ symbol, aud, market: exchangeOf(symbol), ...series });
+    else leftOut.push({ symbol, reason: 'read' });
+  }
+  const lead: Exchange = sides.some(({ market }) => market === 'ASX') ? 'ASX' : 'US';
+  const own = sides.filter(({ market }) => market === lead).flatMap(({ dates }) => dates).sort();
+  const last = own[own.length - 1] ?? '';
+  const start = last ? dayBefore(last, { months: 12 }) : '';
+  // Nothing after the last finished close: the index may already have a day that is still trading.
+  const calendar = [...new Set([...own, ...(lead === 'ASX' ? asxDays : [])])].filter((day) => day >= start && day <= last).sort();
+  // Which close each share has by the end of each day. A US share beside an ASX day has the last one before it.
+  const places = sides.map(({ dates, market }) => {
+    let next = 0;
+    return calendar.map((day) => {
+      while (next < dates.length && (market === lead ? dates[next]! <= day : dates[next]! < day)) next++;
+      return next - 1;
+    });
+  });
+  const days: BookDay[] = [];
+  calendar.forEach((day, at) => {
+    if (at === 0) return;
+    let [money, counted, fell, unknown] = [0, 0, 0, 0];
+    const moves = sides.map(({ symbol, aud, dates, closes: prices }, side) => {
+      const [was, now] = [places[side]![at - 1]!, places[side]![at]!];
+      // Closes further apart than this are not one day's move, and one this old is not a price that day.
+      if (was < 0 || daysBetween(dates[was]!, now > was ? dates[now]! : day) > NEAR_DAYS) {
+        unknown += 1;
+        return { symbol, pct: null };
+      }
+      counted += aud;
+      if (now === was) return { symbol, pct: null };
+      const change = prices[now]! / prices[was]! - 1;
+      money += aud * change;
+      if (change < 0) fell += 1;
+      return { symbol, pct: change * 100 };
+    });
+    const coveredPct = (counted / total) * 100;
+    if (coveredPct >= LEAST_COVERED_PCT) days.push({ day, pct: (money / counted) * 100, coveredPct, moves, fell, unknown });
+  });
+  if (days.length < LEAST_DAYS) return { status: 'not_enough', count: days.length, leftOut };
+  const worst = days.filter(({ pct }) => pct < 0).sort((a, b) => a.pct - b.pct || b.day.localeCompare(a.day)).slice(0, WORST_DAYS);
+  return { status: 'ready', days, worst, leastCoveredPct: Math.min(...days.map(({ coveredPct }) => coveredPct)), leftOut };
+}
+
+/** On how many of these days at least `least` names fell, and out of how many. A day that could go either way, for want of a price, is in neither. */
+export function fellTogether(days: BookDay[], least: number): { times: number; of: number } {
+  const known = days.filter(({ fell, unknown }) => fell >= least || fell + unknown < least);
+  return { times: known.filter(({ fell }) => fell >= least).length, of: known.length };
+}
+
 /* ---- past market falls ---- */
 
 export interface MarketFall {
@@ -257,7 +371,7 @@ export interface MarketFall {
   days: number;
   /** The first close back at the high. Null while it is still below. */
   backOn: string | null;
-  /** False when the high is the first close read, so the fall may have started earlier and been deeper. */
+  /** False when the high is the first close read, so the fall may have started earlier and been deeper. True says only that: never "this was the top". */
   highKnown: boolean;
 }
 
@@ -303,7 +417,8 @@ export type FallOnHoldings = {
 
 /**
  * The close that goes with a day on the index's own market. A day in New York ends after the ASX has shut, so it reaches
- * the next ASX close; a day in Sydney ends before New York opens, so it goes with the US close before.
+ * the next ASX close; a day in Sydney ends before New York opens, so it goes with the US close before. When the ASX has
+ * not closed since a New York day, its last close is used, and that one is from before the news.
  */
 function closeAt(series: IndexSeries, day: string, share: Exchange, index: Exchange): number | null {
   const after = series.dates.findIndex((date) => date > day);
@@ -318,15 +433,15 @@ function closeAt(series: IndexSeries, day: string, share: Exchange, index: Excha
 }
 
 /**
- * What one past fall would have done to the shares held today, from the index's high to its low. A US share also carries
- * the exchange rate of those two days. It is not the worst these shares did: their own low can fall on another day.
+ * What one past fall would have done to the shares held today, from the index's high to its low, on share prices alone:
+ * what the exchange rate did between those days is not in it. It is not the worst these shares did: their own low can
+ * fall on another day.
  * Null when nothing held has a worth now.
  */
 export function fallOnHoldings(
   holdings: PortfolioHolding[],
   closes: ClosesBySymbol,
   audPerUsd: number | null,
-  rates: DailyRates | null,
   fall: Pick<MarketFall, 'from' | 'to'>,
   index: Exchange,
 ): FallOnHoldings | null {
@@ -335,19 +450,14 @@ export function fallOnHoldings(
   if (!(total > 0)) return null;
   const names: Array<{ symbol: string; money: number; pct: number }> = [];
   let counted = 0;
-  for (const [symbol, { aud, currency }] of worth) {
-    const series = closes[symbol];
-    const [was, then] = series ? [fall.from, fall.to].map((day) => closeAt(finished(series), day, exchangeOf(symbol), index)) : [null, null];
+  for (const [symbol, { aud }] of worth) {
+    const series = readCloses(closes, symbol);
+    const [was, then] = series ? [fall.from, fall.to].map((day) => closeAt(series, day, exchangeOf(symbol), index)) : [null, null];
     if (!was || !then) {
-      leftOut.push({ symbol, reason: 'then' });
+      leftOut.push({ symbol, reason: series ? 'then' : 'read' });
       continue;
     }
-    const [rateWas, rateThen] = currency === 'AUD' ? [1, 1] : [fall.from, fall.to].map((day) => (rates ? rateOn(rates, day)?.audPerUsd : null) ?? null);
-    if (!rateWas || !rateThen) {
-      leftOut.push({ symbol, reason: 'rate' });
-      continue;
-    }
-    const change = (then * rateThen) / (was * rateWas) - 1;
+    const change = then / was - 1;
     names.push({ symbol, money: aud * change, pct: change * 100 });
     counted += aud;
   }

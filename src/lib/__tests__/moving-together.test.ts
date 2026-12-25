@@ -1,7 +1,6 @@
-/** How your holdings have moved together: pairs by week, what they share, and past market falls on today's shares. Every expected figure is worked by hand. */
+/** How your holdings have moved together: pairs by week, what they share, the worst days, and past market falls on today's shares. Every expected figure is worked by hand. */
 import { describe, expect, it } from 'vitest';
-import type { DailyRates } from '@/lib/market/aud-per-usd';
-import { fallOnHoldings, marketFalls, movedTogether, sharedExposures } from '@/lib/moving-together';
+import { fallOnHoldings, fellTogether, marketFalls, movedTogether, sharedExposures, worstDays } from '@/lib/moving-together';
 import type { IndexSeries } from '@/lib/portfolio-frame';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -155,38 +154,144 @@ describe('past market falls', () => {
 
 describe("a past fall on today's shares", () => {
   const fall = { from: '2025-01-03', to: '2025-01-07' };
-  const rates: DailyRates = { dates: ['2025-01-03', '2025-01-07'], audPerUsd: [1.4, 1.6], source: 'made up', readOn: '2026-12-24' };
   const us = series([['2025-01-02', 190], ['2025-01-03', 200], ['2025-01-06', 180], ['2025-01-07', 150], ['2025-01-08', 160]]);
   const asx = series([['2025-01-02', 9], ['2025-01-03', 10], ['2025-01-06', 12], ['2025-01-07', 11], ['2025-01-08', 9]]);
   const book = [held('AAA', 1000), held('BBB.AX', 500)];
 
-  it('moves a US share with the exchange rate of those days, and an ASX share by its next close', () => {
-    // AAA is A$1,500 today. (150 x 1.6) / (200 x 1.4) = 0.857143, so it loses A$214.29.
+  it('moves each share by its own price, an ASX share by its next close', () => {
+    // AAA is A$1,500 today. 200 to 150 is a quarter: A$375.
     // BBB.AX answers New York the next session: 12 on Monday 6 to 9 on Wednesday 8, a quarter of A$500 = A$125.
-    const read = fallOnHoldings(book, { AAA: us, 'BBB.AX': asx }, 1.5, rates, fall, 'US')!;
+    const read = fallOnHoldings(book, { AAA: us, 'BBB.AX': asx }, 1.5, fall, 'US')!;
     if (read.status !== 'ready') throw new Error('expected a figure');
-    expect(read.names.map(({ symbol, money }) => [symbol, Number(money.toFixed(2))])).toEqual([['AAA', -214.29], ['BBB.AX', -125]]);
-    expect(read.money).toBeCloseTo(-339.2857, 3);
+    expect(read.names.map(({ symbol, money }) => [symbol, Number(money.toFixed(2))])).toEqual([['AAA', -375], ['BBB.AX', -125]]);
+    expect(read.money).toBeCloseTo(-500, 9);
     // Of A$2,000.
-    expect(read.pct).toBeCloseTo(-16.9643, 3);
+    expect(read.pct).toBeCloseTo(-25, 9);
     expect(read).toMatchObject({ coveredPct: 100, leftOut: [] });
   });
 
   it('sets a fall in Sydney beside the US close before each day', () => {
     // AAA: 190 on Thursday 2 to 180 on Monday 6. BBB.AX: its own days, 10 to 11.
-    const read = fallOnHoldings(book, { AAA: us, 'BBB.AX': asx }, 1.5, { ...rates, audPerUsd: [1.5, 1.5] }, fall, 'ASX')!;
+    const read = fallOnHoldings(book, { AAA: us, 'BBB.AX': asx }, 1.5, fall, 'ASX')!;
     if (read.status !== 'ready') throw new Error('expected a figure');
     expect(read.names.map(({ symbol, pct }) => [symbol, Number(pct.toFixed(4))])).toEqual([['AAA', -5.2632], ['BBB.AX', 10]]);
   });
 
   it('has no figure when prices then cover under half of the money, and says who is missing', () => {
     const late = series([['2026-01-02', 5], ['2026-01-05', 6]]);
-    expect(fallOnHoldings(book, { AAA: late, 'BBB.AX': asx }, 1.5, rates, fall, 'US')).toEqual({ status: 'not_enough', coveredPct: 25, leftOut: [{ symbol: 'AAA', reason: 'then' }] });
-    expect(fallOnHoldings(book, { AAA: us, 'BBB.AX': late }, 1.5, rates, fall, 'US')).toMatchObject({ status: 'ready', coveredPct: 75, leftOut: [{ symbol: 'BBB.AX', reason: 'then' }] });
+    expect(fallOnHoldings(book, { AAA: late, 'BBB.AX': asx }, 1.5, fall, 'US')).toEqual({ status: 'not_enough', coveredPct: 25, leftOut: [{ symbol: 'AAA', reason: 'then' }] });
+    expect(fallOnHoldings(book, { AAA: us, 'BBB.AX': late }, 1.5, fall, 'US')).toMatchObject({ status: 'ready', coveredPct: 75, leftOut: [{ symbol: 'BBB.AX', reason: 'then' }] });
   });
 
-  it('never moves a US share without the rates of those days', () => {
-    expect(fallOnHoldings(book, { AAA: us, 'BBB.AX': asx }, 1.5, null, fall, 'US')).toMatchObject({ status: 'not_enough', leftOut: [{ symbol: 'AAA', reason: 'rate' }] });
-    expect(fallOnHoldings([held('AAA', Number.NaN)], { AAA: us }, 1.5, rates, fall, 'US')).toBeNull();
+  it('does not say a share was not trading when its closes could not be read', () => {
+    expect(fallOnHoldings(book, { AAA: null, 'BBB.AX': asx }, 1.5, fall, 'US')).toEqual({ status: 'not_enough', coveredPct: 25, leftOut: [{ symbol: 'AAA', reason: 'read' }] });
+    expect(fallOnHoldings(book, { AAA: us }, 1.5, fall, 'US')).toMatchObject({ status: 'ready', coveredPct: 75, leftOut: [{ symbol: 'BBB.AX', reason: 'read' }] });
+  });
+
+  it('needs a worth today, and today\'s rate for a US share', () => {
+    expect(fallOnHoldings([held('AAA', Number.NaN)], { AAA: us }, 1.5, fall, 'US')).toBeNull();
+    expect(fallOnHoldings(book, { AAA: us, 'BBB.AX': asx }, null, fall, 'US')).toMatchObject({ status: 'ready', coveredPct: 100, leftOut: [{ symbol: 'AAA', reason: 'rate' }] });
+  });
+});
+
+describe('the worst days', () => {
+  // Friday 18 September to Thursday 24 December 2026. Prices stand at 100 but for the falls each test names.
+  const days = weekdays(70);
+  const flat = (falls: Record<string, number>, on = days) => {
+    let price = 100;
+    return { dates: on, closes: on.map((day) => (price *= 1 + (falls[day] ?? 0) / 100)) };
+  };
+  const without = (day: string) => days.filter((one) => one !== day);
+  // A$1,500 and A$500.
+  const book = [held('AAA', 1000), held('BBB.AX', 500)];
+  const read = (closes: Parameters<typeof worstDays>[1], holdings = book, asxDays = days) => {
+    const found = worstDays(holdings, closes, 1.5, asxDays)!;
+    if (found.status !== 'ready') throw new Error('expected days');
+    return found;
+  };
+  const rounded = (found: ReturnType<typeof read>) => found.worst.map(({ day, pct, moves }) => [day, Number(pct.toFixed(6)), ...moves.map((move) => move.pct === null ? null : Number(move.pct.toFixed(6)))]);
+
+  it('sets each ASX day beside the New York day that closed that morning', () => {
+    // New York falls 10% on Tuesday 10 November, the ASX share 2% the next day: A$150 and A$10 of A$2,000.
+    const found = read({ AAA: flat({ '2026-11-10': -10 }), 'BBB.AX': flat({ '2026-11-11': -2 }) });
+    expect(rounded(found)).toEqual([['2026-11-11', -8, -10, -2]]);
+    expect(found).toMatchObject({ leastCoveredPct: 100, leftOut: [] });
+    // 70 days are 69 moves, and on the first of them New York has no close before to move from.
+    expect(found.days).toHaveLength(68);
+  });
+
+  it('takes a US move once when New York is shut the next day', () => {
+    // Down 10% on Wednesday 25 November, then Thanksgiving. The ASX has the fall on Thursday 26. On Friday 27 the
+    // US share is a blank, and the ASX share's 4% is A$20 of all A$2,000.
+    const found = read({ AAA: flat({ '2026-11-25': -10 }, without('2026-11-26')), 'BBB.AX': flat({ '2026-11-27': -4 }) });
+    expect(rounded(found)).toEqual([['2026-11-26', -7.5, -10, 0], ['2026-11-27', -1, null, -4]]);
+    expect(found.worst[1]).toMatchObject({ coveredPct: 100, fell: 1, unknown: 0 });
+  });
+
+  it('puts the US days an ASX holiday missed into the next ASX day', () => {
+    // The ASX is shut on Wednesday 4 November. New York falls 10% on Tuesday 3 and again on Wednesday 4.
+    // 0.9 x 0.9 = 0.81, so Thursday 5 has 19% of A$1,500 = A$285.
+    const open = without('2026-11-04');
+    const found = read({ AAA: flat({ '2026-11-03': -10, '2026-11-04': -10 }), 'BBB.AX': flat({}, open) }, book, open);
+    expect(rounded(found)).toEqual([['2026-11-05', -14.25, -19, 0]]);
+  });
+
+  it('weighs every day by today\'s money', () => {
+    // The second fall is from a lower price, and still 10% of the same A$1,500.
+    const found = read({ AAA: flat({ '2026-10-06': -10, '2026-11-10': -10 }), 'BBB.AX': flat({}) });
+    expect(rounded(found)).toEqual([['2026-11-11', -7.5, -10, 0], ['2026-10-07', -7.5, -10, 0]]);
+  });
+
+  it('leaves a share blank before it was listed, and says how much of the money is left', () => {
+    const late = { AAA: flat({ '2026-10-06': -10 }), 'BBB.AX': flat({}, days.slice(-30)) };
+    const found = read(late);
+    expect(found.worst[0]).toMatchObject({ day: '2026-10-07', coveredPct: 75, fell: 1, unknown: 1, moves: [{ symbol: 'AAA' }, { symbol: 'BBB.AX', pct: null }] });
+    // Of the A$1,500 that had a price.
+    expect(found.worst[0]!.pct).toBeCloseTo(-10, 9);
+    expect(found).toMatchObject({ leastCoveredPct: 75, leftOut: [] });
+    // Had the new share been most of the money, only its own 29 days would have a figure.
+    expect(worstDays([held('AAA', 100), held('BBB.AX', 500)], late, 1.5, days)).toEqual({ status: 'not_enough', count: 29, leftOut: [] });
+  });
+
+  it('does not make one day of a long stretch without prices', () => {
+    // No ASX close from Monday 2 to Friday 13 November, then 40% lower.
+    const kept = days.filter((day) => day < '2026-11-02' || day > '2026-11-13');
+    const found = read({ AAA: flat({}), 'BBB.AX': flat({ '2026-11-16': -40 }, kept) });
+    expect(found.worst).toEqual([]);
+    expect(found.days.find(({ day }) => day === '2026-11-16')).toMatchObject({ unknown: 1, coveredPct: 75 });
+  });
+
+  it('names a share whose closes could not be read', () => {
+    expect(read({ AAA: flat({}), 'BBB.AX': null })).toMatchObject({ leastCoveredPct: 75, leftOut: [{ symbol: 'BBB.AX', reason: 'read' }] });
+    expect(worstDays(book, { AAA: null, 'BBB.AX': flat({}) }, 1.5, days)).toEqual({ status: 'not_enough', count: 0, leftOut: [{ symbol: 'AAA', reason: 'read' }] });
+  });
+
+  it('uses a one-market book\'s own days', () => {
+    expect(rounded(read({ AAA: flat({ '2026-11-10': -10 }) }, [held('AAA', 1000)]))).toEqual([['2026-11-10', -10, -10]]);
+    expect(rounded(read({ 'BBB.AX': flat({ '2026-11-10': -10 }) }, [held('BBB.AX', 500)]))).toEqual([['2026-11-10', -10, -10]]);
+  });
+
+  it('says nothing from 59 days and something from 60, and leaves out a day still trading', () => {
+    const closes = (count: number, patch = {}) => ({ AAA: { ...flat({}, days.slice(-count)), ...patch } });
+    const alone = [held('AAA', 1000)];
+    expect(worstDays(alone, closes(60), 1.5, [])).toEqual({ status: 'not_enough', count: 59, leftOut: [] });
+    expect(worstDays(alone, closes(61), 1.5, [])).toMatchObject({ status: 'ready' });
+    expect(worstDays(alone, closes(61, { lastDayFinished: false }), 1.5, [])).toMatchObject({ status: 'not_enough', count: 59 });
+    // The index already has Thursday 24 December, and the ASX share does not: no day is made of New York alone.
+    const open = read({ AAA: flat({ '2026-12-23': -10 }), 'BBB.AX': { ...flat({}), lastDayFinished: false } });
+    expect(open.days[open.days.length - 1]!.day).toBe('2026-12-23');
+    expect(open.worst).toEqual([]);
+  });
+
+  it('gives ten days at most, the deepest first', () => {
+    const falls = Object.fromEntries(days.slice(1, 13).map((day, at) => [day, -(at + 1)]));
+    const found = read({ AAA: flat(falls) }, [held('AAA', 1000)]);
+    expect(found.worst.map(({ pct }) => Math.round(pct))).toEqual([-12, -11, -10, -9, -8, -7, -6, -5, -4, -3]);
+  });
+
+  it('counts the days most of them fell, and neither way when a price is missing', () => {
+    const day = (fell: number, unknown: number) => ({ day: '', pct: 0, coveredPct: 100, moves: [], fell, unknown });
+    // With three names needed: yes, no, could be, yes, and no even with the one not known.
+    expect(fellTogether([day(3, 0), day(2, 0), day(2, 1), day(3, 1), day(1, 1)], 3)).toEqual({ times: 2, of: 4 });
   });
 });

@@ -1,7 +1,7 @@
 {
   "title": "The sums for how your holdings move together",
   "highlights": [
-    "Lyra can now work out how your holdings have moved together, what most of them share, and what past market falls would have done to the shares you hold today.",
+    "Lyra can now work out how your holdings have moved together, what most of them share, their worst days of the past year, and what past market falls would have done to the shares you hold today.",
     "No screen shows it yet. Nothing on your Portfolio page changes."
   ],
   "bump": "patch"
