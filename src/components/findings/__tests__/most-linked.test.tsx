@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The finding that leads the Connections map: the most linked name, above the map, with the chips under the map. */
+/** The finding that leads the Connections map: the most linked name, above the chips and the map. */
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -50,14 +50,14 @@ describe('the most linked name', () => {
 });
 
 describe('the Connections map', () => {
-  it('opens on the finding, then the map, then the chips', () => {
+  it('opens on the finding, then the chips, then the map, so the chips never move when the map is drawn again', () => {
     render(<InvestigationGraph />);
     const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     const map = document.querySelector('svg g[data-node]')!;
     const chips = screen.getByRole('group', { name: 'Show names by kind' });
-    expect(before(card()!, map)).toBe(true);
-    expect(before(map, chips)).toBe(true);
-    expect(before(chips, screen.getByRole('region', { name: 'Selected name' }))).toBe(true);
+    expect(before(card()!, chips)).toBe(true);
+    expect(before(chips, map)).toBe(true);
+    expect(before(map, screen.getByRole('region', { name: 'Selected name' }))).toBe(true);
   });
 
   it('counts links as the page counts them, on the example map and marked as an example', () => {

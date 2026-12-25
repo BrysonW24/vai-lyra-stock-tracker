@@ -307,9 +307,19 @@ export function InvestigationGraph({ findings, industries = {} }: {
   return (
     <div className="space-y-[12px]">
       <PageHeader title="Connections map" sub="How the names connect" />
-      {/* The finding and its picture lead, the chips under them (v3 review, money screens, 5). */}
+      {/* The finding leads (v3 review, money screens, 5). The chips stay above the map: a large map is drawn again at a
+          new height when a chip is picked, and chips under it would move from under the finger. */}
       <MostLinked {...mostLinked(ranked.map((node) => ({ name: node.name, links: linkedTo(node.id, graph.nodes, graph.edges).length })))} example={!isLive} />
       {example}
+      <Chips
+        label="Show names by kind"
+        value={kind}
+        onChange={(next) => {
+          setKind(next);
+          setPicked(null);
+        }}
+        options={[{ value: 'all', label: `All ${ranked.length}` }, ...kinds.map((type) => ({ value: type as string, label: KIND[type].many }))]}
+      />
       <NameMap
         graph={graph}
         kind={kind}
@@ -319,15 +329,6 @@ export function InvestigationGraph({ findings, industries = {} }: {
           if (kind !== 'all' && node.type !== kind) setKind('all');
           setPicked(node.id);
         }}
-      />
-      <Chips
-        label="Show names by kind"
-        value={kind}
-        onChange={(next) => {
-          setKind(next);
-          setPicked(null);
-        }}
-        options={[{ value: 'all', label: `All ${ranked.length}` }, ...kinds.map((type) => ({ value: type as string, label: KIND[type].many }))]}
       />
       <GroupLabel>Selected</GroupLabel>
       <ListCard label="Selected name" foot={[linked]}>
