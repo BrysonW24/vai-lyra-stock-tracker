@@ -1,4 +1,6 @@
 import { cacheGet, cacheSet } from '@/lib/cache';
+import { chartAddress } from '@/lib/market/chart-address';
+import { isTickerSymbol } from '@/lib/recent-tickers';
 import { NOT_COVERED } from '@/lib/request-quote';
 import { isRetired } from '@/lib/retired-symbols';
 import { canReadAsxFeed, isAsxSymbol, readAsxQuote } from './eodhd-asx';
@@ -82,7 +84,7 @@ function isListingAsked(chart: YahooChart, symbol: string): boolean {
 
 async function yahooChart(symbol: string, range: '1d' | '5d'): Promise<ChartRead> {
   try {
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`;
+    const url = chartAddress(symbol, `range=${range}&interval=1d`);
     // Never Next's saved answer: after its window Next serves the old answer once more, however old,
     // and refreshes behind it, so the first asker after a quiet spell got the last asker's price.
     const res = await fetch(url, {
@@ -126,7 +128,7 @@ const notCovered = (symbol: string): MarketQuote => ({
 
 export async function lookupMarketQuote(rawSymbol: string): Promise<MarketQuote> {
   const raw = rawSymbol.toUpperCase().trim();
-  if (!raw || !/^[A-Z0-9.\-]{1,12}$/.test(raw)) {
+  if (!isTickerSymbol(raw)) {
     return { valid: false, symbol: raw, name: null, price: null, currency: null, exchange: null, changePercent: null, error: 'Enter a ticker symbol.' };
   }
 
@@ -147,7 +149,7 @@ export async function lookupMarketQuote(rawSymbol: string): Promise<MarketQuote>
 /** Cache-bypassing lookup for the paths where staleness matters (logging a fill price). */
 export async function lookupMarketQuoteUncached(rawIn: string): Promise<MarketQuote> {
   const raw = rawIn.toUpperCase().trim();
-  if (!raw || !/^[A-Z0-9.\-]{1,12}$/.test(raw)) {
+  if (!isTickerSymbol(raw)) {
     return { valid: false, symbol: raw, name: null, price: null, currency: null, exchange: null, changePercent: null, error: 'Enter a ticker symbol.' };
   }
   if (await isRetired(raw)) return notCovered(raw);

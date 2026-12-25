@@ -7,6 +7,7 @@ import { SimpleNeedsYou } from '@/components/simple/SimpleNeedsYou';
 import { addLocalHolding } from '@/lib/local-portfolio';
 import { saveOnboardingSummary, type OnboardingSummary } from '@/lib/onboarding-summary';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
+import { handOver } from '@/lib/hand-over';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }));
@@ -51,7 +52,8 @@ const answered = (maxPositionSizePct: number) =>
 
 /** One share more of NVDA, checked from the link: still about 15% to 16% of the book. */
 async function checked(over: Partial<DashboardData>) {
-  window.history.replaceState(null, '', '/portfolio#check-buy-NVDA');
+  handOver('trade-check', 'NVDA');
+  window.history.replaceState(null, '', '/portfolio#check-buy');
   render(<PortfolioView data={data(over)} />);
   fireEvent.change(await screen.findByLabelText('Shares'), { target: { value: '1' } });
   return (await screen.findByRole('region', { name: 'What this trade would do' })).textContent;

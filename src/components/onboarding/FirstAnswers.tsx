@@ -196,9 +196,14 @@ const alertChoices = [
   { value: 'off', label: 'Not now', icon: BellOff },
 ];
 
-export function FirstAnswers({ state, update, held, busy, device, error, notice, back, finish, skipSetup }: {
+export function FirstAnswers({ state, update, held, busy, device, visitor = false, error, notice, back, finish, skipSetup }: {
   state: Setup; update: (state: Setup) => void; held: Set<string> | null;
-  busy: boolean; device: boolean; error: ReactNode; notice?: ReactNode;
+  busy: boolean;
+  /** The answers stay on this device: Solo, or looking around the main site with no account. */
+  device: boolean;
+  /** Of those two, the one on the main site, where an account is a link away. */
+  visitor?: boolean;
+  error: ReactNode; notice?: ReactNode;
   back: () => void; finish: (state: Setup) => void; skipSetup: () => void;
 }) {
   const [problem, setProblem] = useState('');
@@ -213,10 +218,14 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
   const total = 8 + Number(!device) - [5, 6, 7].filter((at) => leftOut(at, beginner)).length;
   const preview = first === 8 && device;
   const channels = first === 9 && !device;
+  // The screen after the last question is not a question, so it is not counted a second time.
+  const closing = preview || channels;
+  // The first answer settles whether holdings are asked. Until then no total would be sure to hold.
+  const unsure = first === 0 && !have.has('holdings');
   const question = EXPERIENCED_QUESTIONS[first];
   const title = ['How experienced are you?', 'What is your style?', 'What matters most?', 'Your timeframe?',
     'How much risk?', 'Which company sizes?', 'What will you watch?', 'What do you own?',
-    device ? 'Solo cannot message you' : 'Do you want alerts?', 'How can we reach you?'][first];
+    visitor ? 'Alerts need an account' : device ? 'Solo cannot message you' : 'Do you want alerts?', 'How can we reach you?'][first];
   const picked = first === 0 && beginner ? 'new' : question && state.profile?.[question.key];
 
   useEffect(() => {
@@ -288,6 +297,7 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
   const previous = () => first === 0 ? back() : move(state, first - 1, true);
   // Its number among the questions asked: one left out is not counted.
   const count = Math.min(total, first + 1 - [5, 6, 7].filter((at) => at < first && leftOut(at, beginner)).length);
+  const says = closing ? 'Last step' : unsure ? 'Question 1' : undefined;
   // The one muted line, only where onboarding.html draws it: the first question, holdings, alerts and
   // channels. An answered question shows the hint in its place.
   const hint = Boolean(picked && question);
@@ -306,11 +316,11 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
     {notice}
     <fieldset disabled={busy} className="min-w-0">
       <div className="mx-auto flex min-h-[100dvh] w-full max-w-[375px] flex-col px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
-        <StepHeader label="Question" step={count} of={total} onBack={previous}
-          onSkip={preview || channels ? undefined : () => question ? choose() : multi(true)} skipLabel="Skip" />
+        <StepHeader label="Question" step={count} of={total} says={says} onBack={previous}
+          onSkip={closing ? undefined : () => question ? choose() : multi(true)} skipLabel="Skip" />
         <section key={first} className="mt-[16px] space-y-[12px]">
           <h1 id="first-heading" ref={heading} tabIndex={-1} className="text-[clamp(1.25rem,6.1vw,1.5rem)] font-bold leading-[1.15] tracking-[-0.025em] outline-none">
-            <span className="sr-only">Question {count} of {total} · </span>{title}
+            {!closing && <span className="sr-only">{says ?? `Question ${count} of ${total}`} · </span>}{title}
           </h1>
           {error}
           {first === 4 && <p className="text-sub text-ink-2">This sets when Lyra flags a holding for review.</p>}
@@ -327,7 +337,7 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
             {problem && <p role="alert" className="text-sub text-negative-soft">{problem}</p>}
           </>}
           {preview && <>
-            <p className="text-sub text-ink-2">It runs on this device only.</p>
+            <p className="text-sub text-ink-2">{visitor ? 'Without one, Lyra cannot message you.' : 'It runs on this device only.'}</p>
             <p className={kitLabelClass}>A free account adds</p>
             <ul className={list}>
               {/* The founder's line, "A morning and evening read, and alerts on your names", is true once
@@ -350,7 +360,8 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
           {first >= 5 && first <= 7 && <Action block quiet={first === 6 && !state.watchlist.length} onClick={() => multi()}>{first === 7 && device ? 'Finish' : 'Continue'}</Action>}
           {preview ? <>
             <Action block onClick={() => finish(state)}>Finish</Action>
-            <Action quiet block className="mt-[12px]" href="https://lyra.vivacityai.com.au">Open Lyra with accounts</Action>
+            {/* The questions answered so far wait on this device and come along to the account. */}
+            <Action quiet block className="mt-[12px]" href={visitor ? '/auth/signup' : 'https://lyra.vivacityai.com.au'}>{visitor ? 'Create a free account' : 'Open Lyra with accounts'}</Action>
           </> : footParts && <p className="mt-[12px] text-xs text-ink-3 md:order-first md:mb-[12px] md:mt-0">
             <Sentences plain headline={footParts[0]} lines={footParts.slice(1)} />
           </p>}

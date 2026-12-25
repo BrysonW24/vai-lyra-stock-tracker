@@ -4,8 +4,8 @@
  * price card, or the block under it) must not widen the page.
  *
  * At 1280 the two columns also stack on their own, as drawn: the score starts 12px under the price card, and on the
- * right More about and the source line sit 12px apart under the buttons, however tall the price card is. Measured
- * on the page, not read from class names.
+ * right the pretend trade sits 8px under the two buttons, then More about and the source line 12px apart, however tall
+ * the price card is. Measured on the page, not read from class names.
  */
 import { expect, test } from './support';
 
@@ -31,15 +31,19 @@ test('at 1280 each column stacks its cards 12px apart, whatever the other column
   await page.context().addCookies(['lyra_explore', 'lyra_onboarded'].map((name) => ({ name, value: '1', url: test.info().project.use.baseURL! })));
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/tickers/NVDA');
-  const ids = ['ticker-quote', 'ticker-actions', 'ticker-reading', 'ticker-yours', 'ticker-about-row', 'ticker-source'] as const;
+  const ids = ['ticker-quote', 'ticker-buttons', 'ticker-actions', 'ticker-reading', 'ticker-yours', 'ticker-about-row', 'ticker-source'] as const;
   for (const id of ids) await page.getByTestId(id).waitFor({ state: 'visible' });
-  const [price, actions, reading, yours, more, source] = await Promise.all(ids.map(async (id) => (await page.getByTestId(id).boundingBox())!));
+  const [price, buttons, actions, reading, yours, more, source] = await Promise.all(ids.map(async (id) => (await page.getByTestId(id).boundingBox())!));
   const bottom = (box: { y: number; height: number }) => box.y + box.height;
   // Two columns: the price card on the left, the two buttons on the right, level at the top.
   expect(price.x + price.width).toBeLessThan(actions.x);
   expect(Math.abs(price.y - actions.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(reading.y - bottom(price) - 12), 'price card to the score').toBeLessThanOrEqual(1);
+  // The pretend trade is the last of the buttons, on its own row (mockups/pretend-trade).
+  const tryIt = (await page.getByTestId('ticker-buttons').getByRole('button', { name: 'Try it with pretend money' }).boundingBox())!;
+  expect(Math.abs(tryIt.y - bottom(actions) - 8), 'the two buttons to the pretend trade').toBeLessThanOrEqual(1);
+  expect(Math.abs(bottom(buttons) - bottom(tryIt)), 'the pretend trade ends the buttons').toBeLessThanOrEqual(1);
   // A fresh browser holds no book for the name, so More about sits right under the buttons, then the source line.
-  expect(Math.abs(yours.y - bottom(actions) - 12), 'buttons to More about').toBeLessThanOrEqual(1);
+  expect(Math.abs(yours.y - bottom(buttons) - 12), 'buttons to More about').toBeLessThanOrEqual(1);
   expect(Math.abs(source.y - bottom(more) - 12), 'More about to the source line').toBeLessThanOrEqual(1);
 });

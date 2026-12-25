@@ -19,6 +19,7 @@ import { tradeCurrency, normaliseSymbol } from '@/lib/symbols';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
+import { takeHandOver } from '@/lib/hand-over';
 import type { DashboardData } from '@/types/scanner';
 
 /**
@@ -120,13 +121,13 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
     open({ name: 'form', editing: null });
   };
 
-  // Portfolio and Home link here as /holdings?date=AAPL when a split cannot be checked without the
-  // purchase date: open that holding's form with the date box showing. Once, when the rows are read.
+  // Portfolio, Home and the trade log hand over a holding whose purchase date is missing (hand-over.ts):
+  // open its form with the date box showing. Once, when the rows are read.
   const askedDate = useRef(false);
   useEffect(() => {
     if (!ready || askedDate.current) return;
     askedDate.current = true;
-    const wanted = normaliseSymbol(new URLSearchParams(window.location.search).get('date') ?? '');
+    const wanted = normaliseSymbol(takeHandOver('purchase-date') ?? '');
     // Only a name held as one row. A name bought more than once has no Edit in the list, because its
     // form saves one row in place of the name's whole record: the link must not go around that.
     const held = wanted ? rows.filter((candidate) => candidate.symbol === wanted) : [];

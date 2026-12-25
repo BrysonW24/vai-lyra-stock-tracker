@@ -42,16 +42,12 @@ describe('every sum that holds a name to it', () => {
 });
 
 describe('the address that opens the trade check', () => {
-  it('names one ticker and a side, and is read back as the same trade', () => {
-    for (const symbol of ['NVDA', 'CBA.AX', 'BRK-B']) {
-      const [path, hash] = tradeCheckHref(symbol.toLowerCase()).split('#');
-      expect(path).toBe('/portfolio');
-      expect(askedTradeCheck(`#${hash}`)).toEqual({ side: 'buy', symbol });
-    }
-    expect(askedTradeCheck(tradeCheckHref('NVDA', 'sell').slice('/portfolio'.length))).toEqual({ side: 'sell', symbol: 'NVDA' });
+  it('says a side and no name, and is read back as the same side', () => {
+    expect([tradeCheckHref(), tradeCheckHref('sell')]).toEqual(['/portfolio#check-buy', '/portfolio#check-sell']);
+    expect(['#check-buy', '#check-sell'].map(askedTradeCheck)).toEqual(['buy', 'sell']);
   });
 
   it('is nothing for any other address', () => {
-    for (const other of ['', '#add-holding', '#check-buy-', '#check-hold-NVDA', '#check-buy-<b>', '#check-buy-NVDA/x']) expect(askedTradeCheck(other)).toBeNull();
+    for (const other of ['', '#add-holding', '#check-buy-', '#check-hold', '#check-buy-NVDA']) expect(askedTradeCheck(other)).toBeNull();
   });
 });

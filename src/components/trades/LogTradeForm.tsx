@@ -1,5 +1,7 @@
 'use client';
 
+import { HandsOver } from '@/components/HandsOver';
+import { ADD_PURCHASE_DATE_HREF } from '@/lib/portfolio-totals';
 import { useEffect, useRef, useState } from 'react';
 import { Calendar } from 'lucide-react';
 import { Action, ICON, KeyValueLine, Notice } from '@/components/ScreenKit';
@@ -296,7 +298,9 @@ export function LogTradeForm({
         {!undated.holdingHasDay && (
           <>
             <p className="text-sub text-ink-2">Lyra leaves this holding out of your return against the index until it has a day.</p>
-            <Action wide href={`/holdings?date=${encodeURIComponent(undated.symbol)}`}>Add the day</Action>
+            <HandsOver to="purchase-date" symbol={undated.symbol}>
+              <Action wide href={ADD_PURCHASE_DATE_HREF}>Add the day</Action>
+            </HandsOver>
           </>
         )}
         <Action wide quiet={!undated.holdingHasDay} onClick={() => { setUndated(null); setDone(null); onDone?.(); }}>Done</Action>
