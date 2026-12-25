@@ -112,6 +112,8 @@ export function answeredNote(answer: DepositAnswer, ask: Pick<DepositDue, 'amoun
 
 /** What is typed for a different amount, as an amount above zero in whole cents, or null. Commas and a currency sign are let through. */
 export function typedAmount(typed: string): number | null {
+  // A comma groups thousands, so three digits follow it. "350,50" is not A$35,050.
+  if (/,(?!\d{3}(?:\D|$))/.test(typed)) return null;
   const text = typed.replace(/[\s,]/g, '').replace(/^[A-Za-z]{0,3}\$?/, '');
   if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
   const amount = Number(text);
@@ -154,7 +156,11 @@ export function clearWords(months: readonly DepositMonth[], usual: string, /** T
   const latest = latestMonth<Pick<DepositMonth, 'month'>>(asked ? [asked, ...months] : months);
   return {
     headline: months.length === 1 ? 'Your answer and your reason go for good.' : `Your answers for all ${months.length} months and your reasons go for good.`,
-    lines: [...(latest ? [`${monthName(latest.month)} stays as Not answered, so Lyra does not ask again.`] : []), `Your goal and your ${usual} a month stay.`],
+    lines: [
+      ...(latest ? [`${monthName(latest.month)} stays as Not answered, so Lyra does not ask again.`] : []),
+      ...(months.some((kept) => kept.pathStartOn) ? ['Where your path started before goes too.'] : []),
+      `Your goal and your ${usual} a month stay.`,
+    ],
   };
 }
 

@@ -147,7 +147,8 @@ export async function PUT(request: NextRequest) {
     // No row changed means the answer is not kept, whatever the database says about the call.
     if (error || data?.length !== 1) return failed();
     if (!again || !goal) return NextResponse.json({ ok: true });
-    const moved = await session.supabase.rpc('save_account_goal', saveArgsFromPlan({ ...again.plan, currency: goal.currency }));
+    // A save that throws is a save that failed: the same is done for both.
+    const moved = await Promise.resolve(session.supabase.rpc('save_account_goal', saveArgsFromPlan({ ...again.plan, currency: goal.currency }))).catch(() => ({ error: true as const }));
     if (moved.error) {
       // The answer is kept and the path is where it was, so the month must not say it moved.
       await session.supabase.from('account_deposits').update({ path_start_amount: null, path_start_on: null }).eq('user_id', session.userId).eq('month', month);
@@ -168,12 +169,13 @@ export async function DELETE() {
     // The latest month Lyra asked about stays, as not answered and still listed, so the question does not come back.
     const latest = latestMonth(held.months);
     if (!latest) return NextResponse.json({ ok: true });
-    const gone = await session.supabase.from('account_deposits').delete().eq('user_id', session.userId).neq('month', latest.month);
-    if (gone.error) return failed();
+    // The month that stays is blanked first: if that fails, nothing has gone.
     // What they said goes with the answer: the amount they gave, and where the path started before it.
     const blank = { answer: null, reason: null, answered_on: null, ...(held.differs ? { added_amount: null } : {}), ...(held.keeps ? { path_start_amount: null, path_start_on: null } : {}) };
     const { data, error } = await session.supabase.from('account_deposits').update(blank).eq('user_id', session.userId).eq('month', latest.month).select('month');
-    return error || data?.length !== 1 ? failed() : NextResponse.json({ ok: true });
+    if (error || data?.length !== 1) return failed();
+    const gone = await session.supabase.from('account_deposits').delete().eq('user_id', session.userId).neq('month', latest.month);
+    return gone.error ? failed() : NextResponse.json({ ok: true });
   } catch {
     return failed();
   }

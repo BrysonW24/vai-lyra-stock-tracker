@@ -50,6 +50,7 @@ function table(name: string) {
 /** The database's own goal save (save_account_goal, migration 132): it writes the signed-in reader's one goal. */
 async function rpc(name: string, args: Row) {
   db.rpcs.push({ name, args });
+  if (db.fail[`rpc.${name}`] === 'throws') throw new Error('the connection dropped');
   if (db.fail[`rpc.${name}`]) return { data: null, error: { code: db.fail[`rpc.${name}`] } };
   const row = (db.tables.account_goals ?? []).find((goal) => goal.user_id === db.user);
   if (row) {
@@ -142,6 +143,10 @@ describe('the monthly amount', () => {
     db.fail['account_deposits.update'] = '57014';
     expect((await DELETE()).status).toBe(500);
     expect(mine()).toMatchObject([{ answer: 'skipped', reason: 'Car repairs' }]);
+    // With several months: the one that stays is blanked first, so when that fails no older month has gone.
+    db.tables.account_deposits.push({ user_id: 'owner', month: '2026-12-01', agreed_amount: 500, currency: 'AUD', due_on: '2026-12-01', asked_on: '2026-12-02', answer: 'added', reason: null, answered_on: '2026-12-02' });
+    expect((await DELETE()).status).toBe(500);
+    expect(mine().map((row) => [row.month, row.answer])).toEqual([['2027-01-01', 'skipped'], ['2026-12-01', 'added']]);
   });
 
   it('keeps the history of someone who has since removed their goal, and asks nothing', async () => {
@@ -268,6 +273,13 @@ describe('the path starting again', () => {
     expect(theGoal()).toMatchObject({ starting_amount: 82000, started_on: '2026-12-24' });
     expect(mine()).toMatchObject([{ answer: 'skipped', path_start_amount: null, path_start_on: null }]);
     expect((await (await get()).json()).history[0]).not.toHaveProperty('pathStartOn');
+  });
+
+  it('does the same when the goal save throws: the answer is kept, and the month does not say the path moved', async () => {
+    db.fail['rpc.save_account_goal'] = 'throws';
+    expect(await (await put({ ...now, answer: 'skipped' })).json()).toEqual({ ok: true });
+    expect(theGoal()).toMatchObject({ starting_amount: 82000, started_on: '2026-12-24' });
+    expect(mine()).toMatchObject([{ answer: 'skipped', path_start_amount: null, path_start_on: null }]);
   });
 
   it('refuses an amount for today that is not one', async () => {

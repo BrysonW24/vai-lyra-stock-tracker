@@ -103,6 +103,8 @@ describe('your months', () => {
     expect(latestMonth([])).toBeNull();
     expect(clearWords(SIX, 'A$500')).toEqual({ headline: 'Your answers for all 6 months and your reasons go for good.', lines: ['December stays as Not answered, so Lyra does not ask again.', 'Your goal and your A$500 a month stay.'] });
     expect(clearWords(SIX.slice(0, 1), 'A$500').headline).toBe('Your answer and your reason go for good.');
+    // A month that keeps where the path started before: said before the press, since it goes too.
+    expect(clearWords([{ ...SIX[0]!, pathStartAmount: 82_000, pathStartOn: '2026-06-23' }, ...SIX.slice(1)], 'A$500').lines).toEqual(['December stays as Not answered, so Lyra does not ask again.', 'Where your path started before goes too.', 'Your goal and your A$500 a month stay.']);
     // With December being asked about and not kept yet, December is the month that stays, and five answers go.
     expect(clearWords(SIX.slice(1), 'A$500', askedMonth(ask, '2026-12-24'))).toEqual({ headline: 'Your answers for all 5 months and your reasons go for good.', lines: ['December stays as Not answered, so Lyra does not ask again.', 'Your goal and your A$500 a month stay.'] });
     expect(clearWords(SIX.slice(1), 'A$500').lines[0]).toBe('November stays as Not answered, so Lyra does not ask again.');
@@ -173,5 +175,7 @@ describe('a different amount', () => {
   it('reads what is typed as an amount above zero in whole cents, or not at all', () => {
     expect(['350', ' 1,250.50 ', '$350', 'A$350', '0.01'].map(typedAmount)).toEqual([350, 1250.5, 350, 350, 0.01]);
     expect(['', '0', '-5', '3.505', 'abc', '1e3', '9999999999999'].map(typedAmount)).toEqual([null, null, null, null, null, null, null]);
+    // A comma that does not group thousands is refused: 350,50 is not A$35,050.
+    expect(['350,50', '1,2', '1,350', '12,345,678'].map(typedAmount)).toEqual([null, null, 1350, 12_345_678]);
   });
 });
