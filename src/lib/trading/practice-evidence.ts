@@ -22,7 +22,7 @@ export interface PracticeFact {
 }
 
 export interface PracticeEvidence {
-  /** What its volume, 60-day low and 50-day average say, from the scan. Empty when none stands out; null when its daily prices were not read. */
+  /** What its volume, 60-day low and 50-day average say, from the scan. Empty when none stands out; null when its daily prices were not read, or carry no day. */
   reasons: PracticeFact[] | null;
   /** How past strong setups turned out. Only for a name that is one now: of any other the count says nothing. */
   count: PracticeFact | null;
@@ -48,13 +48,13 @@ async function read(symbol: string, now: Date): Promise<PracticeEvidence | null>
   ]);
   const day = signal.scoredDay ?? priceDayOf(signal);
   const scan = day ? `Lyra's scan, ${dayInWords(day)}` : "Lyra's scan, its day was not read";
-  const history = past?.[STRONG_STATUS];
+  const counted = past?.[STRONG_STATUS];
   // A count with no day it runs to is left out, as any figure with no day is.
-  const upTo = history?.state === 'counted' ? history.newest : null;
-  const count = upTo ? ideaCount(history) : null;
+  const upTo = counted?.state === 'counted' ? counted.newest : null;
+  const count = upTo ? ideaCount(counted) : null;
   const solo = data.mode === 'solo';
   return {
-    reasons: isStoredRead(signal, solo) ? null : watchReasons(signal, solo).map((reason) => ({ fact: reason.long, from: reason.from ?? scan })),
+    reasons: isStoredRead(signal, solo) || !day ? null : watchReasons(signal, solo).map((reason) => ({ fact: reason.long, from: reason.from ?? scan })),
     count: count && upTo ? { fact: count, from: `Track Record, every past strong setup to ${dayInWords(upTo)}` } : null,
     risk,
   };

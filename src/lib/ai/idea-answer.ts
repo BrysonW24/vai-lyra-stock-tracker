@@ -31,19 +31,23 @@ export interface IdeaReply {
 
 const UNREAD_RISK: IdeaLine = { fact: 'Lyra could not check what could go wrong', source: 'Not read just now, which does not mean there is no risk' };
 
+const scanDay = (signal: SignalRow) => signal.scoredDay ?? priceDayOf(signal);
+
 /** The scan's facts, sorted into what speaks for the name and what speaks against it. */
 function sides(signal: SignalRow, evidence: PracticeEvidence | null, solo: boolean): { good: IdeaLine[]; bad: IdeaLine[] } {
-  const day = signal.scoredDay ?? priceDayOf(signal);
+  const day = scanDay(signal);
   const source = day ? `Lyra's scan, ${dayInWords(day)}` : "Lyra's scan, its day was not read";
   const said = (long: string): IdeaLine => ({ fact: long, source });
   const strong = isStrongSetup(signal.status);
-  const read = !isStoredRead(signal, solo);
+  // A figure with no day is left out; what the scan calls the name has no figure, so it stays.
+  const read = Boolean(day) && !isStoredRead(signal, solo);
   const average = signal.priceVsSma50;
   const below = read && Number.isFinite(average) && average < 0 ? said(`${Math.round(-average) || 'Less than 1'}% below its 50-day average`) : null;
   // Near its low, or trading more than usual, speaks for a name the engine calls a strong setup. Of any other it does not.
-  const reasons = strong
+  const all = strong
     ? watchReasons(signal, solo)
     : watchReasons({ ...signal, volumeRatio: Number.NaN, distanceFromLow: Number.NaN }, solo);
+  const reasons = all.filter((reason) => day || reason.from);
   return {
     good: [...(strong ? [said("A strong setup on Lyra's scan")] : []), ...reasons.map((reason) => (reason.from ? { fact: reason.long, source: reason.from } : said(reason.long)))],
     bad: [
@@ -62,7 +66,7 @@ async function ideaOf(signal: SignalRow, solo: boolean, note: string[]): Promise
   const known = price > 0 && Number.isFinite(move) ? moveWithDay(formatSignedPercent(move), dayOfMove(signal)) : null;
   const day = priceDayOf(signal);
   const count = evidence?.count;
-  const unread = [...(price > 0 ? [] : ['its price today']), ...(isStoredRead(signal, solo) ? ['its daily prices'] : []), 'news'];
+  const unread = [...(price > 0 ? [] : ['its price today']), ...(isStoredRead(signal, solo) || !scanDay(signal) ? ['its daily prices'] : []), 'news'];
   return {
     symbol: signal.symbol,
     company: signal.companyName,
@@ -71,7 +75,7 @@ async function ideaOf(signal: SignalRow, solo: boolean, note: string[]): Promise
     groups: [
       { label: 'Against', lines: bad },
       { label: 'For', lines: good },
-      { label: 'How often this setup rose', lines: count ? [{ fact: count.fact, source: `${count.from}. Past results do not predict the next one` }] : [] },
+      { label: 'How often strong setups rose', lines: count ? [{ fact: count.fact, source: `${count.from}. Past results do not predict the next one` }] : [] },
     ].filter((group) => group.lines.length > 0),
     note: [...note, ...(price > 0 ? [`Price from ${priceSources([{}])}, ${day ? dayInWords(day) : 'its day was not read'}.`] : []), `Not checked: ${unread.join(', ')}.`],
   };

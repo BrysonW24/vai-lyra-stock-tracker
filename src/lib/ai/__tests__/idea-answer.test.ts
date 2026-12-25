@@ -28,7 +28,7 @@ describe('"Should I buy it?" and "Buy it for me"', () => {
     expect(reply?.text).toMatch(/^Lyra does not say what to buy or sell\. Here is what is on record\.$/);
     expect(reply?.idea).toMatchObject({ symbol: 'NVDA', price: 'US$182.40', move: { tone: 'up' } });
     expect(reply?.idea.note).toContain('Price from Yahoo Finance, Wed 23 Dec.');
-    expect(reply?.idea.groups.map((one) => one.label)).toEqual(['Against', 'For', 'How often this setup rose']);
+    expect(reply?.idea.groups.map((one) => one.label)).toEqual(['Against', 'For', 'How often strong setups rose']);
     expect(group(reply, 'For')).toEqual([
       { fact: "A strong setup on Lyra's scan", source: "Lyra's scan, Wed 23 Dec" },
       { fact: 'Volume 2.1 times its 20-day average', source: "Lyra's scan, Wed 23 Dec" },
@@ -54,6 +54,12 @@ describe('"Should I buy it?" and "Buy it for me"', () => {
     got.evidence.mockResolvedValue(null);
     const reply = await buyReply('question', 'NVDA', data([row({ scoredOn: undefined })]));
     expect(group(reply, 'Against')).toEqual([{ fact: 'Lyra could not check what could go wrong', source: 'Not read just now, which does not mean there is no risk' }]);
+    expect(reply?.idea.note).toContain('Not checked: its daily prices, news.');
+  });
+
+  it('leave out a scan figure that has no day', async () => {
+    const reply = await buyReply('question', 'NVDA', data([row({ scoredDay: undefined, priceDay: undefined, lastUpdated: undefined })]));
+    expect(group(reply, 'For').map((line) => line.fact)).toEqual(["A strong setup on Lyra's scan"]);
     expect(reply?.idea.note).toContain('Not checked: its daily prices, news.');
   });
 

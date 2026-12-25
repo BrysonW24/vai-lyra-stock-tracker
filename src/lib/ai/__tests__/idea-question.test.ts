@@ -40,5 +40,5 @@ describe('the name a buy question is about', () => {
 describe('a question for a new idea', () => {
   const starter = starterQuestions({ watches: false }).find((one) => one.q.includes('radar'))!.q;
   it.each([starter, 'Any new ideas?', 'Give me a stock idea', 'Show me some trade ideas', 'any new names today?'])('is one: %s', (asked) => expect(asksForIdeas(asked)).toBe(true));
-  it.each(['Any idea why NVDA fell?', 'Any ideas how the score works?', 'What is the radar?', 'What is new with NVDA?', 'What moved the market today?'])('is not: %s', (asked) => expect(asksForIdeas(asked)).toBe(false));
+  it.each(['Any ideas on why NVDA fell?', 'Any idea whether NVDA reports this week?', 'Any idea why NVDA fell?', 'Any ideas how the score works?', 'What is the radar?', 'What is new with NVDA?', 'What moved the market today?'])('is not: %s', (asked) => expect(asksForIdeas(asked)).toBe(false));
 });

@@ -28,6 +28,11 @@ describe('the evidence above a practice trade', () => {
     expect(got.risk).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'NVDA', checkDay: null }));
   });
 
+  it('gives no reason from prices that carry no day', async () => {
+    delete got.row.scoredDay;
+    expect((await readPracticeEvidence('NVDA', NOW))?.reasons).toBeNull();
+  });
+
   it('counts past strong setups only for a name that is one now', async () => {
     got.row.status = 'watch';
     expect((await readPracticeEvidence('NVDA', NOW))?.count).toBeNull();

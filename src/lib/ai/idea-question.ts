@@ -73,7 +73,7 @@ export function notScannedName(signals: Parameters<typeof buyName>[0], listed: P
 
 const ASKS_FOR_IDEAS = [
   /\bwhat(?:['\u2019]s| is| are)? new on (?:the |my )?radar\b/i,
-  /^\W*(?:(?:do you have|have you got|got|give me|show me|find me|are there|is there)\s+)?(?:any|a|an|some)\s+(?:(?:new|fresh|good|other|stock|share|trade|trading)\s+)*ideas?\b(?!\s+(?:how|what|why|when|where|of|about|if))/i,
+  /^\W*(?:(?:do you have|have you got|got|give me|show me|find me|are there|is there)\s+)?(?:any|a|an|some)\s+(?:(?:new|fresh|good|other|stock|share|trade|trading)\s+)*ideas?\b(?!\s+(?:how|what|why|when|where|whether|who|which|on|of|about|if))/i,
   /\b(?:any|show me|what are the) new names\b(?: (?:today|to (?:watch|look at)))?\W*$/i,
 ];
 
