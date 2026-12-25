@@ -18,7 +18,9 @@ vi.mock('@/lib/supabase/client', () => ({
 }));
 
 import OnboardingPage from '@/app/onboarding/page';
+import { OperatorProfileForm } from '@/components/onboarding/OperatorProfileForm';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
+import type { OperatorProfile } from '@/lib/onboarding';
 
 /** What the server says of someone with no session. */
 const NOBODY: SetupStatus = { signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false };
@@ -59,6 +61,18 @@ describe('"Set your goal and risk", with no account', () => {
     press('Save answers');
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
     expect(loadOnboardingSummary()).toMatchObject({ tradedBefore: 'no', riskComfort: 'conservative' });
+  });
+
+  it('asks someone who answered before it was a question, and still lets them save without it', () => {
+    const before: OperatorProfile = {
+      tradedBefore: 'no', beginnerMotivation: 'grow_savings', beginnerKnowledge: 'scratch', beginnerInvolvement: 'guide_me',
+      beginnerLearningStyle: 'plain_english', beginnerHorizon: 'few_months',
+    };
+    const saved = vi.fn();
+    render(<OperatorProfileForm profile={before} onChange={() => {}} onNext={saved} nextLabel="Save answers" revisiting />);
+    expect(screen.getByRole('button', { name: 'Conservative' }).getAttribute('aria-pressed')).toBe('false');
+    press('Save answers');
+    expect(saved).toHaveBeenCalledOnce();
   });
 
   it('counts as done on Home once saved, and again after a reload', async () => {
