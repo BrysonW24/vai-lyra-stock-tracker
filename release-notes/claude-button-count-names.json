@@ -1,0 +1,8 @@
+{
+  "title": "Visitor counts keep to the page and a fixed button name",
+  "highlights": [
+    "Lyra's visitor counts now send only the kind of page you opened and whether Ask or Explore was opened from the menu.",
+    "The privacy page says exactly what is counted."
+  ],
+  "bump": "patch"
+}
