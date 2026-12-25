@@ -21,7 +21,7 @@ limits are not restated here. The nightly gate's 250 MB and 300 MB lines are unc
 
 | Question | Answer |
 |---|---|
-| Cash cost today | **Supabase's Pro plan, and $0 for the rest** - every other dependency is on a free tier; the repo is public so GitHub Actions is unconditionally free |
+| Cash cost today | **Supabase's Pro plan is the one monthly invoice** (Apple's developer membership is a yearly fee, in `COSTS.md`) - every other dependency is on a free tier; the repo is public so GitHub Actions is unconditionally free |
 | Database used | **87 MB** in July 2026, 89 public tables (later measures: sections 10 and 11). The database is on Supabase's Pro plan |
 | Database growth | **~1.1 MB/day ≈ 33 MB/mo** measured in July 2026 (later rates: sections 10 and 11) |
 | Biggest grower | `stock_candles` - ~45% of all growth; the audited 380-day retention horizon (section 6) caps it at ~66 MB steady-state |
@@ -122,8 +122,8 @@ Notes:
 | GitHub Actions | $0 (public) | ~4,000 min/mo | never while public | Going private -> ~US$12-20/mo at current cadence |
 | Hosted AI budget | ≈ $0 | hard ceiling 250k tokens/day | can't overrun - budget verdict blocks, fallback stands | Raise `LYRA_HOSTED_TOKENS_PER_DAY` only with a costed reason |
 
-The honest summary: the database is on Supabase's Pro plan, which is the one invoice today. The next
-would be a licensing-driven Vercel Pro / droplet the day Lyra charges users.
+The honest summary: the database is on Supabase's Pro plan, which is the one monthly invoice today
+(Apple's developer membership is a yearly fee, in `COSTS.md`). The next would be a licensing-driven Vercel Pro / droplet the day Lyra charges users.
 
 ---
 

@@ -265,7 +265,7 @@
       "source": "COSTS.md",
       "docTitle": "COSTS.md - what Lyra costs to run, fully itemised",
       "heading": "COSTS.md - what Lyra costs to run, fully itemised",
-      "text": "Every service in the stack, priced. All prices are **USD, verified on the provider's own\npricing page on 2026-07-16** unless marked otherwise. Prices drift - if this file is more\nthan a few months old, spot-check the sources before budgeting.\n\nCompanion file: `DATA-ECONOMICS.md` - what the live deployment actually\nconsumes (measured call volumes, table growth, free-tier runway). Prices live here; usage lives there."
+      "text": "Every service in the stack, priced. All prices are **USD, verified on the provider's own\npricing page on 2026-07-16** unless marked otherwise. Prices drift - if this file is more\nthan a few months old, spot-check the sources before budgeting.\n\nCompanion file: `DATA-ECONOMICS.md` - what the live deployment actually\nconsumes (measured call volumes, table growth, free-tier runway). Prices live here; usage lives there.\n\n**Lyra's own deployment:** its database is on Supabase's Pro plan. The free-plan rows and the first\ngotcha below describe a fresh copy somebody else sets up for themselves, which starts on the free plan."
     },
     {
       "id": "costs-md--tl-dr-four-cost-scenarios",
