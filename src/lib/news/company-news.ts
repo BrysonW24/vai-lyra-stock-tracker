@@ -20,14 +20,15 @@ export async function readCompanyNews(symbol: string): Promise<CompanyNews | nul
     const db = await createSupabaseServerClient();
     if (!db) return null;
     const [tags, count] = await Promise.all([
-      db.from('ticker_news_map').select('headline, source').eq('ticker', symbol).order('published_at', { ascending: false }).limit(TAKEN),
+      db.from('ticker_news_map').select('headline, source, published_at').eq('ticker', symbol).order('published_at', { ascending: false }).limit(TAKEN),
       db.from('hype_scores').select('computed_at').eq('ticker', symbol).limit(1),
     ]);
     if (tags.error || count.error) return { status: 'unavailable' };
     const wanted = new Set((tags.data ?? []).map((tag) => JSON.stringify([tag.headline, tag.source])));
     const readAt = (count.data?.[0]?.computed_at as string | undefined) ?? null;
     if (wanted.size === 0) return { status: 'read', stories: [], readAt };
-    const found = await db.from('news_items').select('*').in('headline', [...new Set((tags.data ?? []).map((tag) => tag.headline))]).limit(100);
+    // Asked for by time and matched by headline below: a headline with a quote and a comma in it breaks a request.
+    const found = await db.from('news_items').select('*').in('published_at', [...new Set((tags.data ?? []).map((tag) => tag.published_at))]).limit(200);
     if (found.error) return { status: 'unavailable' };
     const stories = ((found.data ?? []) as NewsRow[])
       .filter((row) => wanted.has(JSON.stringify([row.headline, row.source])))

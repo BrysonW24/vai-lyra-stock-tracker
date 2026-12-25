@@ -131,6 +131,18 @@ def test_the_words_of_everyday_headlines_name_nobody():
         assert tagged(headline) == []
 
 
+@pytest.mark.parametrize(("headline", "symbol"), [
+    ("2026 Tesla sales rise in China", "TSLA"), ("3 Tesla rivals to watch", "TSLA"), ("Top 10 Micron customers named", "MU"),
+])
+def test_a_number_before_a_name_is_not_a_measure(headline, symbol):
+    assert symbol in tagged(headline)
+
+
+def test_a_measure_is_still_not_a_company():
+    assert tagged("Hospital buys a 7 Tesla scanner") == []
+    assert tagged("5-Micron Filters Sell Out") == []
+
+
 def test_the_company_finnhub_was_asked_about_is_not_enough():
     assert tagged("Three software names to watch", "Growth stocks fell on Tuesday.") == []
 
@@ -210,3 +222,24 @@ def test_the_count_is_of_stories_and_a_company_read_with_none_is_nought():
 def test_names_cut_to_one_word_are_never_trusted_unchecked():
     names = names_of("NEW", "Advanced Technologies")
     assert names.alone == ("Advanced Technologies",) and names.beside == ("Advanced",)
+
+
+def test_the_published_snapshot_holds_the_message_names_only(monkeypatch):
+    sent = {}
+
+    class Client(Saved):
+        def rpc(self, name, args):
+            sent[name] = args["batch"]
+            return SimpleNamespace(execute=lambda: SimpleNamespace(data=len(args["batch"])))
+
+    class News:
+        is_live = True
+
+        def fetch_company_news(self, symbol, days=7):
+            return [item("Cloudflare outage hits sites"), item("Nvidia ships a chip")]
+
+    monkeypatch.setenv("ENABLE_NEWS_TAG_SNAPSHOT", "true")
+    monkeypatch.setattr(worker, "create_news_provider", News)
+    tickers = [SimpleNamespace(symbol="NET", company_name="Cloudflare")]
+    worker.run_intelligence_worker(None, SimpleNamespace(enabled=True, client=Client(), load_active_tickers=lambda: tickers))
+    assert [(row["headline"], row["tickers"]) for row in sent["publish_news_tag_snapshot"]] == [("Nvidia ships a chip", ["NVDA"])]

@@ -143,7 +143,7 @@ export function freshRanks(pulse: PulseInputs, world: WorldSnapshot | null, ms: 
 async function storedNews(client: SupabaseLike | null, ms: number) {
   type Row = { title: string; source: string; url: string; published_at: string; created_at: string | null };
   const since = new Date(ms - 30 * 3_600_000).toISOString();
-  const found = client ? await storedForMessages<Row>(client, 'title,source,url,published_at,created_at', since).catch(() => null) : null;
+  const found = client ? await storedForMessages<Row>(client, 'title,headline,source,url,published_at,created_at', since).catch(() => null) : null;
   return (found ?? []).slice(0, 100);
 }
 

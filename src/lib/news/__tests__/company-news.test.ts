@@ -30,6 +30,21 @@ describe("a company's own stored stories", () => {
     expect([newsSource, newsReadAt]).toEqual(['live', hour(1)]);
   });
 
+  it('asks for stories by time, never by headline, so a quote and a comma in one cannot break the read', async () => {
+    const headline = 'Okta "beats", shares rise (again)';
+    const db = fakeSupabase({ news_tag_snapshot: [], news_items: [story(headline, 2)], ticker_news_map: [tag('OKTA', headline, 2)], hype_scores: [read('OKTA', 1)] });
+    const asked: string[] = [];
+    held.client = { from: (table: string) => {
+      const query = db.from(table);
+      const plain = query.in.bind(query);
+      query.in = (column: string, values: unknown[]) => { asked.push(column); return plain(column, values); };
+      return query;
+    } };
+    expect((await getIntelligenceLive()).feed.map((item) => item.headline)).toEqual([headline]);
+    expect(await readCompanyNews('OKTA')).toMatchObject({ stories: [{ headline }] });
+    expect([...new Set(asked)]).toEqual(['published_at']);
+  });
+
   it('lists a story that is in both reads once', async () => {
     held.client = fakeSupabase({ news_tag_snapshot: [], news_items: [story('Micron and Okta rise', 2)], ticker_news_map: [tag('MU', 'Micron and Okta rise', 2), tag('OKTA', 'Micron and Okta rise', 2)], hype_scores: [read('OKTA', 1)] });
     expect(withCompanyNews('OKTA', await getIntelligenceLive(), await readCompanyNews('OKTA')).news).toHaveLength(1);

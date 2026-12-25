@@ -18,7 +18,7 @@ const tables = () => ({
     tag('AAPL', 'Micron lifts its outlook', 20, 'Other'),
   ],
 });
-const wanted = ['Nvidia and Micron rally', 'Untagged story', 'Micron lifts its outlook'];
+const wanted = ['Nvidia and Micron rally', 'Micron lifts its outlook'];
 
 /** The database, with one table that cannot be read. */
 const without = (table: string) => {
@@ -32,7 +32,7 @@ describe('the stored news the messages choose from', () => {
     expect([...MESSAGE_NEWS_NAMES].sort()).toEqual(['AAPL', 'ADBE', 'AMD', 'AMZN', 'AVGO', 'CRM', 'CRWD', 'DDOG', 'GOOGL', 'META', 'MSFT', 'NOW', 'NVDA', 'PANW', 'SNOW']);
   });
 
-  it('leaves out a story tagged only to other companies, and keeps the rest, newest first', async () => {
+  it('leaves out a story tagged only to other companies, and one whose tags are not saved yet', async () => {
     const found = await storedForMessages<{ headline: string }>(fakeSupabase(tables()), '*', at(60 * 24));
     expect(found?.map((row) => row.headline)).toEqual(wanted);
   });
@@ -56,6 +56,7 @@ describe('the stored news the messages choose from', () => {
     const told = JSON.stringify(await marketInputs(io, ms));
     expect(told).toContain('Nvidia and Micron rally');
     expect(told).toContain('"source":"Other"');
+    expect(told).not.toContain('Untagged story');
     expect(told.match(/Micron lifts its outlook/g)).toHaveLength(1);
   });
 

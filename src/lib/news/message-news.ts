@@ -15,8 +15,9 @@ type Tag = { ticker?: string | null; headline?: string | null; source?: string |
 const keyOf = (story: Story) => JSON.stringify([story.headline ?? story.title, story.source]);
 
 /**
- * Stored stories published since `since`, newest first, leaving out each one tagged only to companies outside the
- * 15. Null when the stories or their tags could not be read in full: without the tags nobody can tell them apart.
+ * Stored stories published since `since` that are tagged to one of the 15, newest first. A story with no tag is left out:
+ * the worker saves stories before their tags, so it may be another company's. Null when the stories or their tags could
+ * not be read in full.
  */
 export async function storedForMessages<T extends Story>(db: SupabaseLike, columns: string, since: string, until?: string): Promise<T[] | null> {
   const page = (table: string, wanted: string) => (from: number, to: number) => {
@@ -29,7 +30,6 @@ export async function storedForMessages<T extends Story>(db: SupabaseLike, colum
   ]);
   if (!stories.complete || !tags.complete) return null;
   const ours = new Set<string>();
-  const others = new Set<string>();
-  for (const tag of tags.rows) if (tag.ticker) (MESSAGE_NEWS_NAMES.has(tag.ticker) ? ours : others).add(keyOf(tag));
-  return stories.rows.filter((story) => ours.has(keyOf(story)) || !others.has(keyOf(story)));
+  for (const tag of tags.rows) if (tag.ticker && MESSAGE_NEWS_NAMES.has(tag.ticker)) ours.add(keyOf(tag));
+  return stories.rows.filter((story) => ours.has(keyOf(story)));
 }

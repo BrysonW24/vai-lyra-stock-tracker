@@ -103,7 +103,9 @@ def run_intelligence_worker(settings: Settings, repo: SupabaseRepository) -> dic
             if snapshot_enabled and fetch_errors:
                 save_failures.append("news tag snapshot kept: provider fetch incomplete")
             else:
-                persisted_count = _persist_news_to_supabase(repo, scored_items, save_failures, snapshot=snapshot_enabled)
+                # The messages read the snapshot whole, so it holds the names they may take news about and no others.
+                to_save = [item for item in scored_items if item["ticker"] in MESSAGE_NAMES] if snapshot_enabled else scored_items
+                persisted_count = _persist_news_to_supabase(repo, to_save, save_failures, snapshot=snapshot_enabled)
             hype_count = _compute_and_persist_hype(repo, all_news, companies, answered)
         elif repo.enabled:
             logger.info("demo news provider (no FINNHUB_API_KEY) - fetched for shape, NOT persisted to live tables")

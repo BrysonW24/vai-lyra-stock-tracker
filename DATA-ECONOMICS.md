@@ -366,6 +366,13 @@ threshold and is left as it is.
 
 ### `news_items`: 10 days on `published_at`
 
+**Before the scanned list grows to 600, news storage needs another look.** On 26 Dec 2026 `news_items` held 2,535 rows in
+7.5 MB (about 3 kB a story with its indexes), all naming one of 15 companies. Tagging all 99 is estimated to add at most
+2,400 stories and 3,300 tags held at 10 days: about 29 stories and 39 tags a company. At 600 companies, at that same rate,
+that is about 19,000 stories (about 57 MB, past this table's 20 MB budget) and 26,000 tags. It is an upper estimate, since
+smaller companies get fewer stories. Measure a week of real runs first, then choose fewer days, shorter summaries or a
+larger budget. The nightly read would also take about 11 minutes at Finnhub's free limit.
+
 Readers: `circle/send-edition.ts:111` (30 hours, limit 100), `market-story/server-load.ts:30` (since the
 previous US close less a margin, `market-story/load.ts:101`), `intelligence-live.ts:143` (newest 120). The
 nightly fetch reads 7 days and inserts with ignore-duplicates (`intelligence_worker/main.py:60,272`), so 10

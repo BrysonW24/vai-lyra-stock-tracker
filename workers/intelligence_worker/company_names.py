@@ -68,7 +68,9 @@ PHRASES = tuple(re.compile(phrase, re.IGNORECASE) for phrase in (
     r"\bmichael dell\b|\bdell (?:children|medical|seton)\b",
     r"\bintel(?:ligence)? (?:chiefs?|agenc(?:y|ies)|committee|officials?|sharing|leaks?|briefings?|community|sources?|officers?)\b",
     r"\b(?:threat|house|senate|military|us|u\.s\.) intel\b",
-    r"\b\d[\d.]*[ -]?(?:micron|tesla)s?\b|\bsub-?micron\b",
+    # A measure, by the words round it: a number alone may be a year or a count ("2026 Tesla sales").
+    r"\b[\d.]+-micron\b|\bmicron (?:filters?|filtration|solutions)\b|\bsub-?micron\b",
+    r"\b[\d.]+[- ]tesla (?:mri|magnets?|scanners?)\b",
     r"\bnikola tesla\b|\btesla coils?\b",
     r"\boracle (?:of omaha|park|arena|bones?|problem|networks?)\b",
     r"\breddit (?:users?|posts?|threads?|traders?|communit\w+|forums?|crowd|favou?rites?|ama|investors?)\b",

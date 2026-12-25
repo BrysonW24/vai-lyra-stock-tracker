@@ -175,8 +175,8 @@ export function storyItem(row: NewsRow, tickers: string[]): IntelligenceItem | n
 
 /** The newest stories the feed reads. Every scanned company's stories are stored, so this is about a day of them. */
 const FEED_STORIES = 240;
-/** Headlines asked about at a time, so no one address grows too long. */
-const HEADLINES_ASKED = 25;
+/** Story times asked about at once, so no one address grows too long. */
+const TIMES_ASKED = 60;
 
 /** All intelligence for the feed. Rows with no ticker mapping are dropped (the feed is ticker-tagged). */
 export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
@@ -204,12 +204,13 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
       if (news.error) return noRows('unavailable');
       newsRows = (news.data ?? []) as NewsRow[];
       const keys = new Set(newsRows.flatMap((row) => row.headline && row.source ? [keyFor(row.headline, row.source)] : []));
-      // Avoid one long URL and page every matching association in a stable order.
-      const headlines = [...new Set(newsRows.flatMap((row) => row.headline ? [row.headline] : []))];
-      for (let offset = 0; offset < headlines.length; offset += HEADLINES_ASKED) {
+      // Avoid one long URL and page every matching association in a stable order. Asked for by time and matched by
+      // headline below: one headline with a quote and a comma in it would break the request, and lose the whole feed.
+      const times = [...new Set(newsRows.flatMap((row) => row.published_at ? [row.published_at] : []))];
+      for (let offset = 0; offset < times.length; offset += TIMES_ASKED) {
         const { rows, complete } = await fetchAllRows<TickerMapRow>((from, to) =>
           supabase.from('ticker_news_map').select('ticker, headline, source')
-            .in('headline', headlines.slice(offset, offset + HEADLINES_ASKED)).order('id').range(from, to),
+            .in('published_at', times.slice(offset, offset + TIMES_ASKED)).order('id').range(from, to),
         );
         if (!complete) return noRows('unavailable');
         for (const row of rows) {

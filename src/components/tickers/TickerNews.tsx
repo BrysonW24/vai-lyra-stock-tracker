@@ -1,6 +1,7 @@
 import { DataMark } from '@/components/phone/DataLabel';
 import { CardLoadFailure } from '@/components/CardErrorBoundary';
 import { HeadlineRow, ListCard } from '@/components/ScreenKit';
+import { Sentences } from '@/components/Sentences';
 import { safeSourceUrl } from '@/components/SourceLink';
 import { storyHref } from '@/components/intelligence/story-words';
 import type { TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
@@ -56,7 +57,7 @@ export function TickerNews({ signal, news, newsSource, newsReadAt, pageMode }: T
       <div data-testid="ticker-news">
         <ListCard title={TITLE}>
           <li className="py-[12px] text-sub text-ink-2">
-            No story Lyra read names {signal.symbol} in the 7 days to {read}, New York time. A story counts only when it names the company.
+            <Sentences plain headline={`No story Lyra read names ${signal.symbol} in the 7 days to ${read}, New York time.`} lines={['A story counts only when it names the company.']} />
           </li>
         </ListCard>
       </div>
