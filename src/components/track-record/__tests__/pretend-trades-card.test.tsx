@@ -226,6 +226,14 @@ describe('with nothing to list', () => {
   it('draws nothing for a visitor', () => {
     expect(show({ state: 'signed_out' }).container.innerHTML).toBe('');
   });
+
+  it('says the sign-in has ended, with a way back in, for someone who was signed in', () => {
+    render(<PretendTradesCard read={{ state: 'signed_out' }} onRetry={() => {}} mine now={NOW} />);
+    expect(screen.getByText('Sign in to see them')).toBeTruthy();
+    expect(screen.getByText('You are signed out')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Sign in', hidden: true }).getAttribute('href')).toBe('/auth/login');
+    expect(screen.queryByText('No pretend trades yet')).toBeNull();
+  });
 });
 
 describe('its own address', () => {
@@ -258,6 +266,20 @@ describe('on Track Record', () => {
     expect(await screen.findByText('Could not load the track record.')).toBeTruthy();
     expect(fetched.mock.calls.map(([url]) => url)).toEqual(['/api/track-record']);
     expect(screen.queryByText('Your pretend trades')).toBeNull();
+  });
+
+  it('stops waiting for trades that never answer, and offers Try again', async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => (url === '/api/trading/pretend-trades'
+      ? new Promise((_, fail) => init!.signal!.addEventListener('abort', () => fail(new Error('timed out'))))
+      : Promise.resolve({ ok: false, status: 500 }))));
+    render(<TrackRecordView mine />);
+    expect(await screen.findByText('Could not load the track record.')).toBeTruthy();
+    expect(screen.getByText('Reading your trades')).toBeTruthy();
+    act(() => limit.abort());
+    expect(await screen.findByText('Could not be read')).toBeTruthy();
+    timeout.mockRestore();
   });
 
   it("still shows a person's own trades when the public record cannot be read", async () => {

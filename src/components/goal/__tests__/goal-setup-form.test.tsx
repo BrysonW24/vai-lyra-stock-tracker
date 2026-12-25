@@ -16,6 +16,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('Set a goal', () => {
@@ -65,7 +66,8 @@ describe('Set a goal', () => {
     expect(text()).not.toContain('very high');
   });
   it.each([
-    ['is refused', () => Promise.resolve(Response.json({ ok: false }, { status: 500 })), 'That did not save', 'Nothing changed.', 'tell whether'],
+    ['is refused', () => Promise.resolve(Response.json({ ok: false, error: 'A goal starts today.' }, { status: 400 })), 'That did not save', 'Nothing changed.', 'tell whether'],
+    ['breaks off part way', () => Promise.resolve(Response.json({ ok: false }, { status: 500 })), 'No answer came back', 'tell whether that saved', 'Nothing changed'],
     ['gets no answer', () => Promise.reject(new Error('offline')), 'No answer came back', 'tell whether that saved', 'Nothing changed'],
   ])('keeps the answers when a save %s, and never says more than it knows', async (_, reply, headline, says, never) => {
     show({ ...blank, target: '250,000', by: 'Jun 2034' });
@@ -77,6 +79,24 @@ describe('Set a goal', () => {
     expect((screen.getByLabelText('Target') as HTMLInputElement).value).toBe('250,000');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
+  });
+  it('gives a way to sign in when the sign-in has ended, and says how long the answers last', async () => {
+    show({ ...blank, target: '250,000', by: 'Jun 2034' });
+    answer.mockResolvedValue(Response.json({ ok: false, error: 'Sign in to set a goal.' }, { status: 401 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save goal' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login'));
+    expect(text()).toContain('Your answers stay here until you leave this page.');
+    expect((screen.getByLabelText('Target') as HTMLInputElement).value).toBe('250,000');
+  });
+  it('stops waiting for a save that never answers', async () => {
+    const limit = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+    show({ ...blank, target: '250,000', by: 'Jun 2034' });
+    answer.mockImplementation((_url: string, init: RequestInit) => new Promise((_, fail) => init.signal!.addEventListener('abort', () => fail(new Error('timed out')))));
+    fireEvent.click(screen.getByRole('button', { name: 'Save goal' }));
+    limit.abort();
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('No answer came back'));
+    expect((screen.getByRole('button', { name: 'Try again' }) as HTMLButtonElement).disabled).toBe(false);
   });
   it('sends nothing it cannot read, and names the box once it is left', () => {
     show({ ...blank, target: '250,000' });
