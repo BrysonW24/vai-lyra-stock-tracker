@@ -149,6 +149,8 @@ describe('a book in US dollars', () => {
     expect(within(card).getByText('Left out: AMD (no purchase date).')).toBeTruthy();
     const way = within(card).getByRole('link', { name: 'Open AMD to add its purchase date' });
     expect(way.getAttribute('href')).toBe('/holdings');
+    // Its own box, so the line of actions keeps its height.
+    expect(way.parentElement!.classList.contains('contents')).toBe(false);
     document.addEventListener('click', (event) => event.preventDefault(), { capture: true, once: true });
     fireEvent.click(way);
     expect(takeHandOver('purchase-date')).toBe('AMD');

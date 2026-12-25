@@ -22,6 +22,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { readTextWithin, tooLargeAnswer } from '@/lib/api/size-limit';
 import type { InboundCommand } from '@/lib/notifications/types';
 import { maskDestination, sendWhatsAppMessage } from '@/lib/notifications/whatsapp';
 import { verifyWhatsAppSignature } from '@/lib/notifications/whatsapp-signature';
@@ -173,15 +174,25 @@ const PAIRING_REPLY =
   'and add this number under Settings > Notifications. Accounts are never created from ' +
   'WhatsApp. Lyra is a research platform - not financial advice.';
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
-  // Raw body FIRST - the signature is over the exact bytes, not a re-serialisation.
-  const rawBody = await request.text();
-  const signatureHeader = request.headers.get('x-hub-signature-256');
+/**
+ * Meta sends at most 3 MB, and a picture arrives as an id, not as a file
+ * (developers.facebook.com/docs/whatsapp/cloud-api/guides/set-up-webhooks, read 25 Dec 2026).
+ * Anything but a 200 is sent again for up to seven days, so the limit sits above their own.
+ */
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
-  if (!verifyWhatsAppSignature(rawBody, signatureHeader, process.env.WHATSAPP_APP_SECRET)) {
-    // Covers missing header, unset secret (fail closed), and any HMAC mismatch.
-    return NextResponse.json({ ok: false, error: 'invalid signature' }, { status: 401 });
-  }
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const signatureHeader = request.headers.get('x-hub-signature-256');
+  const appSecret = process.env.WHATSAPP_APP_SECRET;
+  const unsigned = () => NextResponse.json({ ok: false, error: 'invalid signature' }, { status: 401 });
+
+  // With no signature, or no secret to check it with (fail closed), nothing is read.
+  if (!signatureHeader || !appSecret) return unsigned();
+
+  // The raw text, not a re-serialisation: the signature is over exactly what was sent.
+  const rawBody = await readTextWithin(request, MAX_BODY_BYTES);
+  if (rawBody === null) return tooLargeAnswer('That is too much to send at once, so nothing was read.');
+  if (!verifyWhatsAppSignature(rawBody, signatureHeader, appSecret)) return unsigned();
 
   let parsedJson: unknown;
   try {

@@ -8,7 +8,7 @@ import { getDemoFinding } from '@/lib/findings/demo-findings';
 import { getLiveFindings } from '@/lib/findings/server';
 import { buildDefaultGenUIView, type GenUIFraming } from '@/lib/findings/genui';
 import { getUserConstraints } from '@/lib/ai/user-context';
-import { loadTwinReflection } from '@/lib/twin/repo';
+import { loadTwinForModel } from '@/lib/twin/repo';
 import type { Finding } from '@/lib/findings/types';
 
 /**
@@ -49,12 +49,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, view: fallback, reason: 'no_key' });
     }
 
-    // Read-only twin framing (authenticated users only). It tunes emphasis, never the numbers.
+    // Read-only twin framing (authenticated users only). It tunes emphasis, never the numbers, and holds no pretend trade.
     let framing: GenUIFraming | undefined;
     if (guard.authenticated) {
       const [constraints, twin] = await Promise.all([
         getUserConstraints().catch(() => null),
-        loadTwinReflection().catch(() => null),
+        loadTwinForModel().catch(() => null),
       ]);
       framing = {
         riskPosture: twin?.reconciliation.statedRisk && twin.reconciliation.statedRisk !== 'unknown'

@@ -99,6 +99,8 @@ describe('the check before a planned trade', () => {
     const more = within(screen.getByRole('region', { name: 'Plan figures' }));
     const sell = more.getByRole('link', { name: /Selling instead\?/ });
     expect(sell.getAttribute('href')).toBe('/portfolio#check-sell');
+    // The row's own box, so the line above it is drawn.
+    expect(sell.parentElement!.classList.contains('contents')).toBe(false);
     document.addEventListener('click', (event) => event.preventDefault(), { capture: true, once: true });
     fireEvent.click(sell);
     expect(takeHandOver('trade-check')).toBe('KESTR');

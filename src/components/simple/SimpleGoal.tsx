@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Flag } from 'lucide-react';
 import type { GoalProgress } from '@/lib/goal';
 import type { PortfolioAction } from '@/lib/portfolio-actions';
 import { Action, RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
 import { useGradientTaken } from '@/components/GradientTaken';
+import { useHomeCards } from '@/components/HomeCard';
 import { TextField } from '@/components/ScreenKitForms';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -92,16 +93,52 @@ function Flags({ actions }: { actions: PortfolioAction[] }) {
   );
 }
 
+/** This card's name in Home's layout (`HOME_WIDGETS`). */
+const GOAL_CARD = 'goal-cockpit';
+
+/**
+ * After a save, when this card is only here because a link asked for it: one press adds it to the reader's own Home.
+ * It never adds itself, and it says nothing to a reader who already has the card.
+ */
+function ShowOnHome() {
+  const cards = useHomeCards();
+  const [pressed, setPressed] = useState(false);
+  const said = useRef<HTMLParagraphElement>(null);
+  const on = cards?.isOn(GOAL_CARD) ?? true;
+  // The button goes when it is pressed, so the focus moves to the words that replace it.
+  useEffect(() => {
+    if (pressed && on) said.current?.focus();
+  }, [pressed, on]);
+  if (!cards || (on && !pressed)) return null;
+  return on ? (
+    <p ref={said} tabIndex={-1} role="status" className="text-sub text-ink-2 outline-none">On your Home</p>
+  ) : (
+    <Action
+      quiet
+      wide
+      onClick={() => {
+        setPressed(true);
+        cards.show(GOAL_CARD);
+      }}
+    >
+      Show it on Home
+    </Action>
+  );
+}
+
 function GoalEditor({ currentTarget, startOpen }: { currentTarget: number | null; startOpen: boolean }) {
-  const { open, setOpen, value, edit, saving, error, submit } = useGoalTarget(currentTarget, startOpen);
+  const { open, setOpen, value, edit, saving, saved, error, submit } = useGoalTarget(currentTarget, startOpen);
   // On Home, the setup row or Connect Telegram may already hold the page's one gradient button. With
   // neither, this Save holds it while the editor is open.
   const taken = useGradientTaken();
   if (!open) {
     return (
-      <RowActions>
-        <TextAction label={currentTarget ? 'Change goal' : 'Set a goal'} onClick={() => setOpen(true)} />
-      </RowActions>
+      <div className={saved ? 'grid gap-[12px] pt-[4px]' : undefined}>
+        {saved ? <ShowOnHome /> : null}
+        <RowActions>
+          <TextAction label={currentTarget ? 'Change goal' : 'Set a goal'} onClick={() => setOpen(true)} />
+        </RowActions>
+      </div>
     );
   }
   return (

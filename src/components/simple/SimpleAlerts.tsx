@@ -14,6 +14,7 @@ const NO_LEVELS = { none: 'No price levels set', off: 'Price level alerts are of
 export function alertsLine(alerts: NonNullable<HomeAccount['alerts']>): string {
   if (alerts.state === 'off') return 'Off for every name';
   if (alerts.state === 'muted') return 'Muted for every name';
+  if (alerts.state === 'briefs') return 'Briefs only, no stock alerts';
   const names = `${alerts.names} ${alerts.names === 1 ? 'name' : 'names'}`;
   if (alerts.levels) return alerts.levels === 'on' ? `Price levels on ${names}` : NO_LEVELS[alerts.levels];
   return alerts.names === 0 ? 'No alerts on yet' : `On for ${names}`;

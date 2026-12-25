@@ -3,6 +3,7 @@ import { buildLiveSignal } from '@/lib/live-signals';
 import { formatMeasuredOutcome, historyWords, type SignalHistory } from '@/lib/outcomes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { rateLimitShared } from '@/lib/ratelimit';
+import { isTickerSymbol } from '@/lib/recent-tickers';
 import { readSignalHistory } from '@/lib/signal-history';
 import { MIN_SAMPLE_FOR_CONFIDENCE, dateWithAge } from '@/lib/track-record';
 import { clientIp } from '@/lib/api/ai-guard';
@@ -15,7 +16,7 @@ import { clientIp } from '@/lib/api/ai-guard';
  * numbers, not the page-load snapshot.
  */
 
-const SYMBOL_RE = /^[A-Z0-9.\-]{1,10}$/;
+const MAX_SYMBOL_LENGTH = 10;
 // The averages and the rate are caveated as low-confidence until the sample is comfortably large.
 const LOW_CONFIDENCE_BELOW = 40;
 
@@ -57,7 +58,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const { symbol: raw } = await params;
   const symbol = raw.toUpperCase().trim();
-  if (!SYMBOL_RE.test(symbol)) {
+  if (!isTickerSymbol(symbol) || symbol.length > MAX_SYMBOL_LENGTH) {
     return NextResponse.json({ ok: false, reason: 'bad_symbol' }, { status: 400 });
   }
 
