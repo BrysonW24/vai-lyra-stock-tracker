@@ -117,9 +117,17 @@ export async function openHome(browser: Browser, reader: Reader, width: number, 
   const started = new Promise<void>((resolve) => { start = resolve; });
   await page.route((url) => url.hostname !== 'localhost' && url.hostname !== '127.0.0.1', (route) => route.fulfill({ status: 200, body: '', contentType: 'text/plain' }));
   await page.route('**/_next/static/chunks/**/*.js*', async (route) => { await started; await route.continue(); });
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const sent = await (await page.goto('/', { waitUntil: 'domcontentloaded' }))!.text();
   await expect(page.locator('[data-home-widgets] [data-widget="book"]')).toBeVisible();
+  // A card sent late is held back for a moment after it arrives, so being sent is not being on screen. React marks the
+  // place of each with a template, and brings its content in a hidden box; both go when the card shows.
+  if (sent.includes('<!--$?-->')) expect(sent, 'the marks of a late card have changed, so nothing would be waited for').toMatch(/<template id="B:/);
+  await page.waitForFunction(() => !document.querySelector('template[id^="B:"], div[hidden][id^="S:"]'));
   await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    // What a lower card showed on its way in, and no longer does, was never part of the first drawing.
+    const { first, now } = window.holdsStill;
+    const here = now();
+    for (const [what, at] of Object.entries(first)) if (at.lower && !here[what]) delete first[what];
     document.documentElement.setAttribute('data-first-drawn', '');
     done();
   }))));
