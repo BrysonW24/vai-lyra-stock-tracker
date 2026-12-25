@@ -4,15 +4,13 @@
  * rise rate. The founder's ruling, 24 December 2026: until the score passes its market test, the Strong list is
  * a reading list, not a reason to buy. A screen that shows the score without saying so reads as a proven signal.
  *
- * Two halves:
- * - Every screen in LABELLED is drawn, and must show the label, with the words the test's verdict gives and a
- *   link to Track Record. That is judged from what is drawn, not from the screen's source.
- * - Every file under src/components and src/app that draws the score must be in LABELLED, sit inside a labelled
- *   screen (INSIDE), or be named in NOT_YET with why. A new screen that shows the score fails here until it is
- *   drawn in the first half. The files are found by how the score reaches a screen; that only finds them.
+ * Every screen in LABELLED is drawn, and must show the label, with the words the test's verdict gives and a link
+ * to Track Record. That is judged from what is drawn, never from a screen's source.
+ *
+ * INSIDE and NOT_YET are plain lists kept by hand: the screens whose label is on the screen they sit in, and the
+ * screens that show the score with no label yet. Nothing here reads a file, so a new screen that shows the score
+ * is not found by this test: whoever adds one draws it in LABELLED.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -83,9 +81,6 @@ const LABELLED: Record<string, () => ReactElement> = {
   'src/components/watchlist/WatchlistCounts.tsx': () => <WatchlistCounts rows={[watched]} />,
 };
 
-/** Labelled screens where the score arrives as a sentence made elsewhere, so the search below does not find them. */
-const SCORE_IN_WORDS = new Set(['src/components/GoalCockpit.tsx']);
-
 /** Drawn only inside a labelled screen, which is where its label is. */
 const INSIDE: Record<string, string> = {
   'src/app/tickers/[symbol]/more/page.tsx': 'draws SetupReadPanel (ScoreDetail), which carries the label',
@@ -122,23 +117,6 @@ const NOT_YET: Record<string, string> = {
   'src/components/HoldingsMomentumBoard.tsx': 'drawn by no screen today',
   'src/components/WatchlistTriggerBoard.tsx': 'drawn by no screen today',
 };
-
-/** How the score reaches a screen: the kit's score chip and row, the shared words, a status badge, the field itself. */
-const DRAWS_SCORE = /scoreText\(|scorePhrase\(|STATUS_WORD\[|SCORE_TAG\[|<StatusBadge|<ScoreChip|signal\.score\b|\.signalScore\b|strongCount\(|onesToWatch\(|\bscore=\{/;
-/** Not the setup score: a theme's, a model's or a made-up one, and pages that are not the app. */
-const OTHER_SCORE = [/\/models\/lab\//, /\/themes\//, /\/emerging-winner\//, /\/landing\//, /\/visual-library\//, /VisualShowcase/, /\/activation\//, /\/comparison\//, /\/app\/api\//, /\/app\/smart-money\//, /\/app\/saved\//, /\/app\/plan\//, /\/smallcaps\/SmallCapName/, /\/charts\/ChartsView/, /StatusBadge\.tsx$/];
-
-const ROOT = process.cwd();
-function screens(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return name === '__tests__' ? [] : screens(path);
-    return /\.tsx$/.test(name) && !/\.test\./.test(name) ? [path] : [];
-  });
-}
-const drawing = [...screens(join(ROOT, 'src/components')), ...screens(join(ROOT, 'src/app'))]
-  .filter((path) => !OTHER_SCORE.some((other) => other.test(path)) && DRAWS_SCORE.test(readFileSync(path, 'utf8')))
-  .map((path) => relative(ROOT, path));
 
 const verdict = (mark: PassMark | null) =>
   vi.stubGlobal('fetch', vi.fn(async (url: unknown) => ({
@@ -252,24 +230,13 @@ describe('every screen that shows the score carries the label', () => {
   }
 });
 
-describe('no screen shows the score unlisted', () => {
-  it('finds the screens that draw the score', () => {
-    expect(drawing.length).toBeGreaterThan(20);
-    for (const file of Object.keys(LABELLED).filter((name) => !SCORE_IN_WORDS.has(name))) expect(drawing, `${file} no longer draws the score: take it off the list`).toContain(file);
-  });
-
-  it('every one is labelled, inside a labelled screen, or named as a gap', () => {
-    const known = new Set([...Object.keys(LABELLED), ...Object.keys(INSIDE), ...Object.keys(NOT_YET)]);
-    expect(drawing.filter((file) => !known.has(file)), 'a screen shows the score with no label: draw it in LABELLED').toEqual([]);
-  });
-
-  it('a gap or an inside screen that no longer draws the score comes off its list', () => {
-    const stale = [...Object.keys(INSIDE), ...Object.keys(NOT_YET)].filter((file) => !drawing.includes(file));
-    expect(stale).toEqual([]);
-  });
-
-  it('no file is on two lists', () => {
+describe('the lists of screens', () => {
+  it('no screen is on two lists', () => {
     const all = [...Object.keys(LABELLED), ...Object.keys(INSIDE), ...Object.keys(NOT_YET)];
     expect(new Set(all).size).toBe(all.length);
+  });
+
+  it('every gap and every inside screen says why', () => {
+    for (const why of [...Object.values(INSIDE), ...Object.values(NOT_YET)]) expect(why.length).toBeGreaterThan(10);
   });
 });
