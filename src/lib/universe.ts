@@ -89,12 +89,12 @@ export const UNIVERSE_TICKERS: UniverseTicker[] = [
   { symbol: 'ZS', name: 'Zscaler' },
 ];
 
-/** Where a match stands among equals: a size known in US dollars, then one in another currency, then no size. */
+/** Where a match stands among equals: a size known in US dollars, then any other size, then none. */
 const sizeGroup = (t: UniverseTicker): 0 | 1 | 2 => (t.marketCapUsdM ? 0 : t.marketCapM && t.currency ? 1 : 2);
 
 /**
  * Biggest company first among equal matches, never by comparing two currencies: the raw figure put yen and rupiah
- * companies above larger US ones. Sizes in another currency follow, each currency by itself, and names with no size last.
+ * companies above larger US ones. Sizes not known to be US dollars follow, each currency by itself, and names with no size last.
  */
 function bySize(a: UniverseTicker, b: UniverseTicker): number {
   const group = sizeGroup(a);

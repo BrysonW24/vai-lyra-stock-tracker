@@ -13,6 +13,15 @@ export interface CompanySize {
   marketCapUsdM: number;
 }
 
+/**
+ * The US exchanges, as Finnhub spells them in the reference list (read 26 December 2026). Whole names only: "NYSE
+ * EURONEXT" and "NASDAQ OMX" are European. A figure marked USD on any other exchange is not proven to be US dollars:
+ * four Indonesian companies carry rupiah under that label.
+ */
+export const US_EXCHANGES = ['NEW YORK STOCK EXCHANGE, INC.', 'NASDAQ NMS - GLOBAL MARKET', 'NYSE MKT LLC', 'BATS EXCHANGE', 'OTC MARKETS'];
+
+export const isUsExchange = (exchange: string | null | undefined): boolean => US_EXCHANGES.includes(exchange ?? '');
+
 /** US dollars per one unit of the currency; only currencies the reference list holds. */
 export type UsdRates = Record<string, number>;
 

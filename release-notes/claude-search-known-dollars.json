@@ -3,6 +3,7 @@
   "bump": "patch",
   "highlights": [
     "Stock search could list companies in yen or rupiah above larger US ones, because it compared the figures without their currencies.",
-    "It now sorts by size in US dollars, ASX companies included, and lists the rest after."
+    "Companies on US exchanges with a size in US dollars now come first, biggest first, and the rest follow.",
+    "Typing a one or two letter symbol now always finds that company, when the list has it."
   ]
 }
