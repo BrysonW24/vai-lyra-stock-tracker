@@ -19,6 +19,7 @@ import { TickerMonthPrice } from '@/components/tickers/TickerMonthPrice';
 import { OutcomeHistoryPanel } from '@/components/tickers/OutcomeHistoryPanel';
 import { ScoreFiguresPanel, SetupReadPanel } from '@/components/tickers/ScoreDetail';
 import { getDashboardData } from '@/lib/data';
+import { savedZone } from '@/lib/local-day-server';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { getInsiderFilings, getInsiderFilingsKept } from '@/lib/emerging-winner/insider-filings';
 import { getTickerFundamentals } from '@/lib/fundamentals-live';
@@ -115,10 +116,13 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
   // read. A closed insider row counts the trades from what is already known (the scan's read, or SEC EDGAR's last read
   // kept). When nothing is, the row draws its plain line and the count follows once SEC answers, so the page never waits.
   // A read that failed is said to have failed, never shown as empty.
-  const [insider, figures] = await Promise.all([
+  const [insider, figures, zone] = await Promise.all([
     open.includes('insider') ? getInsiderFilings(signal.symbol) : getInsiderFilingsKept(signal.symbol),
     getTickerFundamentals(signal.symbol),
+    savedZone(),
   ]);
+  // The reader's own day, so a coming report is never counted from the server's.
+  const clock = { now: new Date(), zone };
   const insiderFailed = insider?.status === 'unavailable';
   const figuresFailed = figures.status === 'unavailable';
   const failed = [figuresFailed ? 'Company figures' : null, insiderFailed ? 'insider trades' : null].filter((name): name is string => name !== null);
@@ -161,8 +165,8 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
           <section aria-label="Coming up" className="terminal-panel rounded-panel px-4">
             <h2 className="-mx-4 px-[16px] pb-[4px] pt-[12px] text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">Coming up</h2>
             <ul>
-              <MoreRow id="earnings" name="Next earnings" line={earningsLine(signal.symbol, events, eventsSource, data.mode)} symbol={signal.symbol} open={open} view={view} tone={eventsSource === 'unavailable' ? 'trouble' : 'flat'}>
-                <NextCatalyst symbol={signal.symbol} events={events} eventsSource={eventsSource} pageMode={data.mode} />
+              <MoreRow id="earnings" name="Next earnings" line={earningsLine(signal.symbol, events, eventsSource, data.mode, clock)} symbol={signal.symbol} open={open} view={view} tone={eventsSource === 'unavailable' ? 'trouble' : 'flat'}>
+                <NextCatalyst symbol={signal.symbol} events={events} eventsSource={eventsSource} pageMode={data.mode} {...clock} />
               </MoreRow>
             </ul>
           </section>
@@ -184,7 +188,7 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
                   </Suspense>
                 ) : null}
               </MoreRow>
-              <MoreRow id="insider" name="Insider trades" line={insider || data.mode === 'demo' ? insiderLine(insider) : <Suspense fallback={insiderLine(null)}><InsiderCount symbol={signal.symbol} /></Suspense>} tone={insiderFailed ? 'trouble' : 'flat'} symbol={signal.symbol} open={open} view={view}>
+              <MoreRow id="insider" name="Insider trades" line={insider || data.mode === 'demo' ? insiderLine(insider, { dated: true }) : <Suspense fallback={insiderLine(null)}><InsiderCount symbol={signal.symbol} /></Suspense>} tone={insiderFailed ? 'trouble' : 'flat'} symbol={signal.symbol} open={open} view={view}>
                 {insider ? <InsiderFilingsPanel read={insider} /> : null}
               </MoreRow>
               <MoreRow id="research" name="Research summary" line="Written when you ask, with sources" symbol={signal.symbol} open={open} view={view}>

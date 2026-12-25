@@ -28,7 +28,7 @@ describe('the numbers on the line and on the rows', () => {
     expect(down(items)).toEqual([3, 2, 1]);
     expect(numbered(items).dots).toEqual([
       { number: 1, session: '2026-04-14', title: 'An officer bought shares', detail: '14 Apr · US$1.0m' },
-      { number: 2, session: '2026-09-11', title: 'US Army contract', detail: '11 Sep · US$48m so far' },
+      { number: 2, session: '2026-09-11', title: 'US Army contract', detail: '11 Sep · US$48m so far, read 23 Dec' },
       { number: 3, session: '2026-12-10', title: 'An officer bought shares', detail: '10 Dec · US$1.0m' },
     ]);
   });

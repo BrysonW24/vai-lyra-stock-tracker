@@ -15,7 +15,7 @@ const filed = (symbol: string, millionShares: number | null, reason: string | nu
   symbol, read_at: daysAgo(1), price_at_read: '10', profit_usd: null, profit_from: null, profit_to: null, no_profit_reason: 'quarter_missing',
   diluted_shares: null, cover_shares: millionShares === null ? null : String(millionShares * 1e6), cover_on: millionShares === null ? null : '2026-10-30', no_value_reason: reason,
 });
-const priced = (symbol: string, more: object = {}) => ({ symbol, close: 10, ...more });
+const priced = (symbol: string, more: object = {}) => ({ symbol, close: 10, priceDay: '2026-12-23', ...more });
 
 const SHARES: Record<string, number> = { NWR: 960, AAA: 2000, BBB: 50, CCC: 40, DDD: 30, EEE: 20 };
 const NAMES = Object.keys(SHARES);
@@ -27,8 +27,15 @@ const values = Object.fromEntries(NAMES.map((name) => [name, filed(name, SHARES[
 describe('a place by size', () => {
   it('is among the scanned companies SEC puts in the same industry, from reported shares and the price', () => {
     expect(rankBySize('NWR', tickers, signals, industries, values, NOW)).toEqual({
-      rank: { place: 2, of: 6, withoutSize: 0, industry: 'Industrial Machinery', usd: 9.6e9, sharesOn: '2026-10-30' },
+      rank: { place: 2, of: 6, withoutSize: 0, industry: 'Industrial Machinery', usd: 9.6e9, sharesOn: '2026-10-30', pricesOn: { from: '2026-12-23', to: '2026-12-23' } },
     });
+  });
+
+  it('keeps the oldest and newest price day of the companies compared, and none when one is not known', () => {
+    const older = signals.map((signal) => (signal.symbol === 'AAA' ? { ...signal, priceDay: '2026-12-21' } : signal));
+    expect(rankBySize('NWR', tickers, older, industries, values, NOW)).toMatchObject({ rank: { pricesOn: { from: '2026-12-21', to: '2026-12-23' } } });
+    const unknown = signals.map((signal) => (signal.symbol === 'AAA' ? { ...signal, priceDay: null } : signal));
+    expect(rankBySize('NWR', tickers, unknown, industries, values, NOW)).toMatchObject({ rank: { pricesOn: null } });
   });
 
   it('leaves another industry, an ASX company and a sample out of the count', () => {

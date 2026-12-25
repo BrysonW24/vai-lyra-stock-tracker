@@ -129,7 +129,7 @@ describe('the reasons a stored filing or award adds', () => {
     mocks.read.mockResolvedValue({ NWR: [BUY, AWARD] });
     render(await SourcedWatchTags({ symbol: 'NWR', scan }));
     expect(chips().map((chip) => chip!.split('Department of Defense contract, signed')[0]!.split('An officer bought US$1.0m of')[0])).toEqual([
-      'Department of Defense contract, US$48m so far, signed 11 Sep',
+      'Department of Defense contract, US$48m so far (read 11 Dec), signed 11 Sep',
       'An officer bought US$1.0m on 10 Dec',
       expect.stringContaining('Above its 50-day line'),
     ]);

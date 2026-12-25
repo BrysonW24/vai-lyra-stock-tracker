@@ -1,0 +1,9 @@
+{
+  "title": "A stock's page says what day its figures are from",
+  "highlights": [
+    "The next earnings date counts from your own day, and a US report is not called reported until the day is over in New York.",
+    "The figures behind a score now give the price its own day, beside the day the score is from.",
+    "Government contracts, company size, health checks and insider trades now say the day they were read or the period they cover."
+  ],
+  "bump": "patch"
+}
