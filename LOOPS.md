@@ -113,6 +113,9 @@ load every setup in the 90d window + stored candles, page by page (the API stops
   v
 label forward returns: 1d / 5d / 20d / 60d  -->  signal_outcomes (upsert; resolved rows
   |                                              never change again - the distilled learning)
+  |   each read at the setup's own hour on the Nth day its exchange trades (outcome_days.py), never
+  |   by counting hourly prices: an early close has fewer. Results read a day late before 25 Dec 2026
+  |   are corrected once by hand, old figures kept in before_day_fix (outcome_day_fix.py, migration 145)
   |   each with its yardsticks: the average scanned name and QQQ over the same hours
   |   (outcome_baseline.py) --> "Against the market" on /track-record, whose pass mark is in
   |   src/lib/score-test.ts and was written before any result was seen. Each stock counts once in

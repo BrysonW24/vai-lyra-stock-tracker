@@ -31,6 +31,17 @@
  * could count as two: a history with a single falling stretch could pass. Both now start where the verdict starts.
  * MIN_SPELLS_EACH_WAY did not change.
  *
+ * RESULTS READ A DAY LATE WERE MEASURED AGAIN on 25 December 2026, also after results had been seen. The worker read a
+ * result by counting hourly prices, seven to a day. A day that closes early has about four (27 November and
+ * 24 December 2026), so 414 of 19,918 five-day results, 317 of 16,416 twenty-day and 1,462 of 10,877 sixty-day were
+ * read from the next trading day. A result is now read at the setup's own hour on the Nth day its exchange trades
+ * (workers/stock_scanner/outcome_days.py), the setup and both yardsticks over the same hours, and the saved ones are
+ * corrected by workers/stock_scanner/outcome_day_fix.py, which keeps every old figure (migration 145). Measured before
+ * the correction, the Strong 20-day gap after costs went from -0.08 to -0.01 against the average scanned stock and from
+ * +2.58 to +2.68 against the Nasdaq-100: clear neither before nor after, so the mark stayed "too early". The first
+ * counting's smallest showable gap went from 1.0006 to 0.9865, under MEANINGFUL_EDGE_PCT, so its line reads "not
+ * passed". The pass mark, the costs, the yardsticks, the counting and every threshold did not change.
+ *
  * The rows are the worker's own scores, made from HOURLY bars. Screens show a score remade from daily bars.
  *
  * Pure: it only averages rows the worker already labelled.

@@ -3,9 +3,11 @@ setup the scanner published, then sends the coaching follow-up ("your NVDA setup
 Jul 9 is +8.2% after 5 days; cohort median +3.2%") once a signal's 5-day horizon resolves.
 
 Everything here is deterministic and engine-owned: returns come from the SAME stored
-candles the score used (`stock_candles`), horizons/medians from `outcome_engine`. Signals
-inside the window are re-labeled every night (upsert) so horizons fill in as bars accrue;
-once all horizons resolve the numbers stop changing forever.
+candles the score used (`stock_candles`), medians from `outcome_engine`. A result is read at
+the setup's own hour on the Nth day its exchange trades (`outcome_days`), never by counting
+hourly prices: a day that closes early has fewer of them. Signals inside the window are
+re-labeled every night (upsert) so horizons fill in as days pass; once all horizons resolve
+the numbers stop changing forever.
 
 Run: python -m workers.stock_scanner.outcome_job (scheduled by nightly-maintenance.yml).
 Backfill: OUTCOME_LOOKBACK_DAYS=365 (outcome-backfill.yml, run by hand) labels older setups and
@@ -16,6 +18,8 @@ Demo-safe: no Supabase configured = clean no-op.
 from __future__ import annotations
 
 import os
+from bisect import bisect_left
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from statistics import median
 from typing import Any
@@ -27,6 +31,7 @@ from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.market_data import MarketDataProvider, create_provider
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.outcome_baseline import INDEX_SYMBOL, CloseSeries, Yardsticks, is_us_name
+from workers.stock_scanner.outcome_days import HORIZON_DAYS, price_time_on_day
 from workers.stock_scanner.outcome_engine import (
     WIN_THRESHOLD_PCT,
     OutcomeResult,
@@ -45,10 +50,13 @@ LOGGER = get_logger("stock_scanner.outcome_job")
 # only costs rows read, not rows written.
 LOOKBACK_DAYS = 125
 LABELED_STATUSES: tuple[str, ...] = ("strong_setup", "watchlist_setup")
-# Hourly-bar horizons, matching outcome_engine defaults (7 bars ~ 1 US trading day).
+# A full US day has 7 hourly prices. These counts no longer decide which price a result is read from
+# (outcome_days.py does, by the exchange's calendar): they only say when a setup is old enough to label at
+# all, and how far max upside and drawdown look.
 HORIZONS_BARS = {"1d": 7, "5d": 35, "20d": 140, "60d": 420}
 MIN_BARS_TO_LABEL = HORIZONS_BARS["1d"]
-FOLLOWUP_MIN_BARS = HORIZONS_BARS["5d"]
+# How the results in a stored row were measured.
+MEASURED_BY = {"rule": "trading_days", **HORIZON_DAYS}
 # Only follow up on recent signals so a first-ever backfill can't spam months of history.
 FOLLOWUP_MAX_AGE_DAYS = 14
 # A busy fortnight holds hundreds of resolved setups: send the strongest few, one per symbol.
@@ -76,6 +84,25 @@ def lookback_days() -> int:
     if not raw.isdigit() or int(raw) < 1:
         raise SystemExit("OUTCOME_LOOKBACK_DAYS must be a whole number of days, 1 or more")
     return int(raw)
+
+
+def priced_closes(candles: list[Any]) -> tuple[list[datetime], list[float]]:
+    """A share's priced bars as two lists in step, oldest first: when, and the close."""
+    priced = sorted((c.candle_time, float(c.close)) for c in candles if c.close is not None and c.close > 0)
+    return [at for at, _ in priced], [close for _, close in priced]
+
+
+def returns_by_trading_day(
+    symbol: str, start: datetime, entry_price: float, priced: tuple[list[datetime], list[float]]
+) -> dict[str, float | None]:
+    """Each result column, in percent from `entry_price`: the close at the setup's own hour on the Nth day its
+    exchange trades (outcome_days.py). None until that price is stored, and when that day has no price."""
+    times, closes = priced
+    returns: dict[str, float | None] = {}
+    for horizon, days in HORIZON_DAYS.items():
+        at = price_time_on_day(times, symbol, start, days) if entry_price > 0 else None
+        returns[f"return_{horizon}"] = None if at is None else (closes[bisect_left(times, at)] - entry_price) / entry_price * 100
+    return returns
 
 
 def label_outcomes(
@@ -111,6 +138,8 @@ def label_outcomes(
         for symbol, start in earliest_by_symbol.items()
     }
 
+    priced_by_symbol = {symbol: priced_closes(candles) for symbol, candles in candles_by_symbol.items()}
+
     outcomes: list[OutcomeResult] = []
     followup_candidates: list[dict[str, Any]] = []
     followup_age_floor = now - timedelta(days=FOLLOWUP_MAX_AGE_DAYS)
@@ -141,9 +170,14 @@ def label_outcomes(
             candles_after=candles_after,
             horizons_bars=HORIZONS_BARS,
         )
+        outcome = replace(
+            outcome,
+            **returns_by_trading_day(symbol, candle_time, float(entry.close), priced_by_symbol[symbol]),
+            sample_horizon_bars=MEASURED_BY,
+        )
         outcomes.append(outcome)
 
-        if len(candles_after) >= FOLLOWUP_MIN_BARS and candle_time >= followup_age_floor:
+        if outcome.return_5d is not None and candle_time >= followup_age_floor:
             followup_candidates.append({**row, "outcome": outcome})
 
     return outcomes, followup_candidates
@@ -182,7 +216,7 @@ def load_yardsticks(
         LOGGER.warning("Index yardstick skipped: %s", describe_error(exc))
     if index is None:
         LOGGER.warning("No %s prices this run: the index columns are left as they are", INDEX_SYMBOL)
-    return Yardsticks(scanned, index, HORIZONS_BARS)
+    return Yardsticks(scanned, index, HORIZON_DAYS)
 
 
 def outcome_records(outcomes: list[OutcomeResult], yardsticks: Yardsticks | None) -> list[dict[str, Any]]:

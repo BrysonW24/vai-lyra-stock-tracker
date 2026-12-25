@@ -1,0 +1,9 @@
+{
+  "title": "Signal results are read on the right trading day",
+  "highlights": [
+    "A result is for the stock's own exchange calendar: A setup's 1, 5, 20 and 60 day results are read at the hour it was flagged, on that many trading days later. A day that closes early no longer pushes a result to the next day.",
+    "The yardsticks move with it: The average scanned stock and the Nasdaq-100 fund are measured over the same hours as the setup.",
+    "The change is on the record: The score's market test notes the change beside its two earlier ones. Its pass mark and thresholds are the same."
+  ],
+  "bump": "minor"
+}
