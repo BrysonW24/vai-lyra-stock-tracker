@@ -1074,7 +1074,7 @@ export const TRACKS: Track[] = [
             picture: {
               kind: 'sketch',
               label: 'Ten thousand dollars in the American index from 2006 to 2025: staying in ended at 80,619 dollars, missing the ten best days at 35,866 dollars, and missing the ten worst days would have ended higher',
-              caption: '$10,000 in the American index, 2 Jan 2006 to 31 Dec 2025, before fees: JPMorgan Asset Management, Guide to Retirement 2026, read 25 Dec 2026; the third bar is a made-up shape with no figure',
+              caption: '$10,000 in the American index with dividends put back in, 2 Jan 2006 to 31 Dec 2025, before fees: JPMorgan Asset Management, Guide to Retirement 2026, read 25 Dec 2026; the third bar is a made-up shape with no figure',
               size: [256, 182],
               parts: [
                 { box: [52, 50, 56, 100], round: 4, fill: 'one' },

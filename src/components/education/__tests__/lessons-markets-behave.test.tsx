@@ -109,7 +109,7 @@ describe('How markets behave, as written', () => {
 
   it('gives the sitting-out figures with their source, their dates and the day they were read, and no figure for the third bar', () => {
     const card = pictureCard(track.lessons[3]!);
-    expect(card.picture.caption).toContain('$10,000 in the American index, 2 Jan 2006 to 31 Dec 2025, before fees: JPMorgan Asset Management, Guide to Retirement 2026, read 25 Dec 2026');
+    expect(card.picture.caption).toContain('$10,000 in the American index with dividends put back in, 2 Jan 2006 to 31 Dec 2025, before fees: JPMorgan Asset Management, Guide to Retirement 2026, read 25 Dec 2026');
     expect(card.picture.caption).toContain('the third bar is a made-up shape with no figure');
     const said = card.picture.parts.flatMap((part) => ('says' in part ? [part.says] : []));
     expect(said.filter((word) => word.startsWith('$'))).toEqual(['$10,000', '$80,619', '$35,866']);
