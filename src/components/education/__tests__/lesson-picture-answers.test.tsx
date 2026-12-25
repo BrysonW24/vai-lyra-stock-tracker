@@ -37,8 +37,8 @@ const PICTURES: LessonAnswerData[] = [
 ];
 const ON = line('A rising line', [8, 9, 10, 11]);
 const POINTS: LessonAnswerData[] = [
-  { value: 'first', label: 'The first week', why: 'The fastest.', at: [11, 68] },
-  { value: 'last', label: 'The last week', why: 'The slowest.', at: [74, 12] },
+  { value: 'first', label: 'The first week', why: 'The fastest.', spot: [11, 68] },
+  { value: 'last', label: 'The last week', why: 'The slowest.', spot: [74, 12] },
 ];
 
 /** The piece as the lesson holds it: the pick lives in the page, and nowhere else. */
@@ -90,7 +90,7 @@ describe('answers that are pictures', () => {
 
   it('says once, under the set, that the shapes are made up', () => {
     render(<Held answers={PICTURES} right="up" />);
-    expect(screen.getAllByText('Made-up shapes').filter((node) => !node.closest('[aria-hidden]'))).toHaveLength(1);
+    expect(screen.getAllByText('Made-up shapes')).toHaveLength(1);
   });
 });
 
@@ -106,6 +106,19 @@ describe('answers that are points on one picture', () => {
     // One picture, silent: the points carry the names.
     expect(screen.queryByRole('img', { name: 'A rising line' })).toBeNull();
     expect(screen.queryByLabelText('A rising line')).toBeTruthy();
+  });
+
+  it('measures the points on the plot itself, not on the days and key under it', () => {
+    const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+    const measured = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      // The sheet is 300 by 240 at 20, 100; the plot inside it is 250 by 200, starting 10 in and 5 down.
+      return this.tagName.toLowerCase() === 'svg' ? box(30, 105, 250, 200) : box(20, 100, 300, 240);
+    });
+    render(<Held answers={POINTS} right="last" on={ON} />);
+    const [first] = options() as [HTMLElement];
+    expect(first.style.left).toBe(`${10 + 0.11 * 250}px`);
+    expect(first.style.top).toBe(`${5 + 0.68 * 200}px`);
+    measured.mockRestore();
   });
 
   it('says why on a tap and marks the right point', () => {
@@ -132,13 +145,13 @@ describe('which way a question is answered', () => {
 
   it.each(questions)('$where takes one way for all its answers, with points on the sheet and pictures that say they are made up', ({ card }) => {
     const withPicture = card.answers.filter((answer) => answer.picture).length;
-    const withPoint = card.answers.filter((answer) => answer.at).length;
+    const withPoint = card.answers.filter((answer) => answer.spot).length;
     expect([0, card.answers.length]).toContain(withPicture);
     expect([0, card.answers.length]).toContain(withPoint);
     expect(withPicture && withPoint).toBe(0);
     expect(Boolean(card.on)).toBe(withPoint > 0);
     for (const answer of card.answers) {
-      for (const at of answer.at ?? []) {
+      for (const at of answer.spot ?? []) {
         expect(at).toBeGreaterThanOrEqual(0);
         expect(at).toBeLessThanOrEqual(100);
       }
