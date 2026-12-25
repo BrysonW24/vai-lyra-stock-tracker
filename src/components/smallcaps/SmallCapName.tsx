@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { FactorCard } from '@/components/ScreenKitCards';
 import { PageHeader } from '@/components/ScreenKitForms';
@@ -45,9 +46,9 @@ function LatestReadCard({ read }: { read: LatestRead }) {
  * then its value chain and its ticker page. The pages the backing was read from are linked under the evidence.
  * `news` is the stock page's own "What is new" rows, for the names with no stock page too. It is drawn straight above the
  * evidence, whose last line is the risk, and is left out when there is nothing to show. `latest` is the once-a-day read,
- * for a company outside the scan.
+ * for a company outside the scan. `filings` is the company's own SEC filings, read after the page is drawn.
  */
-export function SmallCapName({ detail, tickerPage, news = [], latest }: { detail: SmallCapDetail; tickerPage: TickerPageState; news?: readonly NewItem[]; latest?: LatestRead }) {
+export function SmallCapName({ detail, tickerPage, news = [], latest, filings }: { detail: SmallCapDetail; tickerPage: TickerPageState; news?: readonly NewItem[]; latest?: LatestRead; filings?: ReactNode }) {
   // Its price part names its own scan below, so the month is given to the written research alone.
   const scanned = detail.parts.some((part) => part.name === 'Price momentum' && part.share !== null);
   return (
@@ -74,6 +75,7 @@ export function SmallCapName({ detail, tickerPage, news = [], latest }: { detail
           ))}
         </div>
       ) : null}
+      {filings}
       <Action quiet wide href={`/supply-chain?theme=${detail.themeSlug}`}>
         See its value chain
       </Action>

@@ -10,6 +10,8 @@ vi.mock('@/lib/data', () => ({ getDashboardData: vi.fn() }));
 vi.mock('@/lib/retired-symbols', () => ({ isRetired: async () => false }));
 vi.mock('@/lib/investor-filings', async (original) => ({ ...(await original<object>()), getFundMovesRead: async () => ({ moves: [], status: 'read' }) }));
 vi.mock('@/components/tickers/read-new', async (original) => ({ ...(await original<object>()), readNew: async () => [] }));
+// The page asks the SEC for the company opened. These tests never reach it: company-filings.test.tsx covers the read.
+vi.mock('@/lib/sec/company-filings', () => ({ readCompanyFilings: async () => ({ status: 'unavailable' }) }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock('@/lib/daily-scores', async (original) => ({ ...(await original<object>()), readDailyScores: vi.fn() }));
 
