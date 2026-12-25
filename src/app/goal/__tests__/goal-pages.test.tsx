@@ -138,6 +138,32 @@ describe('/goal, the monthly amount', () => {
     expect(text()).not.toContain('a month stay');
   });
 
+  it('after Clear goal, still lists the months kept under the no-goal card, to see and clear', async () => {
+    at.saved = { state: 'none' };
+    const november = { ...december, month: '2026-11-01', dueOn: '2026-11-24', askedOn: '2026-11-25', answer: 'skipped', reason: 'car repairs', answeredOn: '2026-11-25' };
+    at.months = { months: [december, november], differs: true, keeps: true };
+    render(await GoalPage({}));
+    // The card that says there is no goal, then what they said before.
+    for (const words of ['What you said', 'November', 'Had to skip the month · car repairs', 'December', 'Not answered']) expect(text()).toContain(words);
+    for (const words of ['Did you add it?', 'Your monthly amount']) expect(text()).not.toContain(words);
+    expect(screen.queryByRole('button', { name: /^Answer/ })).toBeNull();
+    // Clear is theirs to press, and its sheet speaks of no goal and no amount.
+    fireEvent.click(screen.getByRole('button', { name: 'Clear these months' }));
+    expect(text()).toContain('Your answers for all 2 months and your reasons go for good.');
+    for (const words of ['Your goal stays', 'a month stay']) expect(text()).not.toContain(words);
+  });
+
+  it('after Clear goal with no month kept, or months that did not load, shows the no-goal card alone', async () => {
+    at.saved = { state: 'none' };
+    at.months = { months: [], differs: true, keeps: true };
+    render(await GoalPage({}));
+    for (const words of ['What you said', 'Nothing asked yet', 'Your months did not load']) expect(text()).not.toContain(words);
+    cleanup();
+    at.months = null;
+    render(await GoalPage({}));
+    for (const words of ['What you said', 'Your months did not load']) expect(text()).not.toContain(words);
+  });
+
   it('shows no months to a reader who adds nothing each month and has none kept', async () => {
     at.saved = { state: 'saved', goal: { ...goal, monthlyAddition: 0 } };
     at.months = { months: [], differs: true, keeps: true };

@@ -18,7 +18,7 @@ import { formatRate } from '@/lib/goal';
 import { monthWords } from '@/lib/goal-chart';
 import type { SavedGoal } from '@/lib/goal-input';
 import { goalNow, leftOutNote, moneyUnread, roadStart, type RoadStart } from '@/lib/goal-now';
-import { monthlyNow, monthsKeptOnly } from '@/lib/goal-monthly';
+import { monthlyNow, monthsKeptOnly, monthsWithoutGoal } from '@/lib/goal-monthly';
 import { readGoalMonths } from '@/lib/goal-months-read';
 import { readGoalRoad } from '@/lib/goal-road-read';
 import { localDayIso } from '@/lib/local-day';
@@ -54,6 +54,8 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
   const monthly = goal && kept ? monthlyNow(goal, kept.months, localDayIso(new Date()), { differs: kept.differs, keeps: kept.keeps, amountNow: start && 'amount' in start && !start.given && (now.whole ?? !now.note) ? start.amount : null }) : null;
   // A reader who adds nothing each month now still sees the months kept from when they did, and can clear them. They are never asked.
   const before = goal && !monthly && kept && kept.months.length > 0 ? <YourMonths monthly={monthsKeptOnly(goal, localDayIso(new Date()))} months={kept.months} /> : null;
+  // After Clear goal the months and reasons are still kept. They are listed under the card, with Clear: nothing is deleted unasked, and nothing kept is hidden.
+  const left = saved.state === 'none' && kept ? monthsWithoutGoal(kept.months, localDayIso(new Date())) : null;
   const months = monthly && kept ? <YourMonths monthly={monthly} months={kept.months} /> : before ? before : goal && goal.monthlyAddition > 0 && !kept ? <MonthsNotLoaded /> : null;
   return (
     <AppShell data={data}>
@@ -62,7 +64,7 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
         {saved.state === 'signed_out' || data.mode !== 'supabase' ? (
           <NoAccountGoal solo={data.mode === 'solo'} />
         ) : saved.state === 'none' ? (
-          <section className={CARD}><NoGoalYet /></section>
+          <><section className={CARD}><NoGoalYet /></section>{left && kept ? <YourMonths monthly={left} months={kept.months} noGoal /> : null}</>
         ) : !goal || !start || data.unavailable ? (
           <DataUnavailable what={!goal ? 'your goal' : unread ? 'your cash and currency' : 'your holdings'} />
         ) : (
