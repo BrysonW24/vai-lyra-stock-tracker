@@ -44,6 +44,26 @@ describe('Home on a laptop', () => {
     });
   });
 
+  it('with Ones to watch third, ahead of the tapes: the first row is still the two, the tapes run across, and it heads the left stack', () => {
+    // Lyra's order since 25 Dec: your money, what needs you, the opportunities, then the market.
+    const ORDER = ['book', 'needs-you', 'setups', 'markets-tape', 'market-map', 'watching', 'telegram', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
+    expect(homeStacks(ORDER)).toEqual({
+      lead: ['book', 'needs-you'],
+      top: ['markets-tape', 'market-map'],
+      left: ['setups', 'telegram', 'coming-up', 'alerts'],
+      right: ['watching', 'movers'],
+      bottom: ['news-tape', 'au-tape'],
+    });
+    // The stacks hold for the whole of that order, so a laptop draws two level columns and no rows of two.
+    const wide = stacksThenRest(ORDER, ORDER)!;
+    expect(wide.pairs).toEqual([]);
+    expect(wide.rest).toEqual([]);
+    expect(wide.stacks.left[0]).toBe('setups');
+    // With the tapes off, three narrow cards open the page and nothing wide follows them at once: rows of two, the first still the two.
+    const off = stacksThenRest(ORDER.filter((id) => id !== 'markets-tape' && id !== 'market-map'), ORDER)!;
+    expect(off.pairs[0]).toEqual(['book', 'needs-you']);
+  });
+
   it('sends a widget with no side of its own to the shorter stack, and a wide one after the stacks to the foot', () => {
     expect(homeStacks(['news-tape', 'book', 'market-story', 'economy', 'daily-brief', 'unknown-board'])).toEqual({
       lead: [],

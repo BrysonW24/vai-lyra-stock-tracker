@@ -219,7 +219,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // The order here is the DEFAULT order; the reader reorders, adds and removes in Customise.
   // First the widgets that are on before the reader has chosen, then the ones that wait there.
   const sections: CommandSectionNode[] = [
-    // Your own money first, then what needs you, then the market (founder, 24 Dec).
+    // Your own money first, then what needs you, then the opportunities, then the market (founder, 24 Dec; Lyra-comms, 25 Dec).
     sampleBook ? { id: 'book', node: <TourHomeBook data={data} sample={sampleBook} market={marketContext} start={tour} /> } : calmWidget('book'),
     {
       id: 'needs-you',
@@ -246,6 +246,9 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
         </>
       ),
     },
+    // The opportunities come after what needs you and ahead of the market (Lyra-comms, 25 Dec): third on a phone.
+    // On a laptop the first row is still the two cards above, the tapes run across under it, and this card heads the left stack.
+    calmWidget('setups'),
     { id: 'markets-tape', node: <MarketContextStrip data={marketContext} /> },
     // Lyra's own scan only: Solo and the sample have no company values to size it by, and before a first scan there is
     // nothing to draw. Home never waits on its read.
@@ -260,8 +263,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     sampleBook && sampleNames ? { id: 'watching', node: <TourHomeWatching data={data} sample={sampleNames} start={tourNames} /> } : calmWidget('watching'),
     // A public scan may be available even when the reader has no account.
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },
-    calmWidget('setups'),
-    // Third on Home, as home-v3.html draws it. The closes are recorded in the database, so Solo and the sample have none.
+    // Markets by region, as home-v3.html draws it. The closes are recorded in the database, so Solo and the sample have none.
     { id: 'world', node: data.mode === 'supabase' ? <HomeMarkets /> : null },
     calmWidget('movers'),
     // Counted from Lyra's own stored reads, so only an account that has them gets the card.
