@@ -19,7 +19,7 @@ const dayAndMonth = (day: string) => dayInWords(day).replace(/^\S+ /, '');
 
 /**
  * The one rule for whether a company can be tried with pretend money, or null when it can. The server refuses an order
- * by it, and every screen that offers the button asks it first, so nobody is offered a trade that can only be refused.
+ * by it, and Home, Ask, the stock page and Test an idea ask it before they offer the button. A trade plan does not yet.
  * The price must be from the exchange's current session or its last finished one, so a weekend or a holiday never
  * refuses a good close.
  */
