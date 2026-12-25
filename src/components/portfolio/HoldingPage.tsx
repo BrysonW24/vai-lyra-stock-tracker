@@ -11,6 +11,7 @@ import { HoldingDividends } from '@/components/portfolio/DividendsPanel';
 import { HoldingTradesRow } from '@/components/portfolio/HoldingTrades';
 import { Action, HeadlineFigure, IconTile, Notice, TextAction, type FigureLine } from '@/components/ScreenKit';
 import { BackRow } from '@/components/ScreenKitForms';
+import { SourceLink } from '@/components/SourceLink';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { TradeLogRead } from '@/components/trades/useTradeLogs';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -142,7 +143,7 @@ export function HoldingPage({
   /** `sub` says in words why there is no figure. `reading` stands in while the price is read. */
   worth: { value: string; lines: FigureLine[]; sub?: string; reading?: ReactNode };
   /** The holding's state, or what a share split did to it: one amber notice. */
-  notice: { headline: string; lines: string[]; split?: boolean } | null;
+  notice: { headline: string; lines: string[]; split?: boolean; source?: { name: string; url: string } } | null;
   figures: HoldingFigure[];
   /** `onOpen` is left out while the plans are read, or when they could not be. */
   plan: { label: string; second?: string | null; due: boolean; onOpen?: () => void };
@@ -187,6 +188,7 @@ export function HoldingPage({
       {notice ? (
         <div data-testid={notice.split ? 'split-note' : 'state-notice'}>
           <Notice kind="caution" headline={notice.headline} lines={notice.lines} />
+          {notice.source ? <SourceLink name={notice.source.name} href={notice.source.url} /> : null}
         </div>
       ) : null}
 

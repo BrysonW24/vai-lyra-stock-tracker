@@ -17,6 +17,7 @@ name: Indicators
 # 21:10 UTC is 10 minutes after the US close in the northern winter (8:10am Sydney in December) and 70
 # minutes after it in summer. A chart whose newest bar is behind is named in the summary, not counted;
 # under nine charts in ten current the run stores what it has, then fails so the pager tells the operator.
+# A publisher nothing could be read from for three days in a row fails it the same way, with the day stored.
 
 on:
   schedule:
@@ -70,7 +71,7 @@ jobs:
       - uses: ./.github/actions/notify-failure
         with:
           title: Lyra indicators FAILED
-          detail: compile=${{ needs.compile.result }} - fewer than nine in ten of the 200 charts were current (no read today), or a fetch or write failed.
+          detail: compile=${{ needs.compile.result }} - fewer than nine in ten of the 200 charts were current (no read today), one source has been shut for three days in a row, or a fetch or write failed.
           telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
           telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
           slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}

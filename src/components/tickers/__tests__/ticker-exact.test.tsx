@@ -3,7 +3,7 @@
  * The ticker page drawn to its render (mockups/ticker.html, approved 13 Dec 2026): the render's sections in
  * its order, real figures or "-", one gradient, and a red notice when the live read failed.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TickerDetail } from '@/components/TickerDetail';
@@ -12,6 +12,7 @@ import { ScoreFiguresPanel, SetupReadPanel } from '@/components/tickers/ScoreDet
 import { demoDashboardData } from '@/lib/demo-data';
 import { addLocalWatchItem, loadLocalWatchlist } from '@/lib/local-watchlist';
 import { readClock } from '@/lib/ticker-screen';
+import type { PaperTryOffer } from '@/lib/trading/paper-try';
 import type { SignalRow } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -213,6 +214,64 @@ describe('the ticker page, as its render draws it', () => {
     expect(more).toContain('href="https://finance.yahoo.com/quote/NVDA"');
     // The who row is the tap that reaches More about.
     expect(html).toContain('href="/tickers/NVDA/more"');
+  });
+});
+
+describe('trying it with pretend money', () => {
+  const TRY = 'Try it with pretend money';
+  const shown = (signal: SignalRow, extra: Partial<React.ComponentProps<typeof TickerDetail>> = {}) => {
+    render(<TickerDetail signal={signal} intel={intel} now={NOW} {...extra} />);
+    return screen.queryByRole('button', { name: TRY });
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('comes straight after the two buttons, and asks about this stock only once it is pressed', async () => {
+    const asked = vi.fn((_address: string, _init: RequestInit) => answer({ ok: false, reason: 'Sign in to keep a pretend trade.', signIn: true }, 401));
+    vi.stubGlobal('fetch', asked);
+    const press = shown(read)!;
+    const row = screen.getByTestId('ticker-actions');
+    expect(row.compareDocumentPosition(press) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(press.compareDocumentPosition(screen.getByTestId('ticker-score')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const tries = () => asked.mock.calls.filter(([address]) => address === '/api/trading/paper-try').map(([, init]) => JSON.parse(String(init.body)));
+    expect(tries()).toEqual([]);
+    fireEvent.click(press);
+    // A visitor is told to sign in, inside the sheet.
+    const sheet = await screen.findByRole('dialog', { name: TRY });
+    expect((await within(sheet).findByRole('link', { name: 'Sign in' })).getAttribute('href')).toBe('/auth/login');
+    expect(tries()).toEqual([{ action: 'offer', symbol: 'NVDA' }]);
+  });
+
+  it('says a buy came from the stock page', async () => {
+    const size = { amount: 1000, shares: 3, cost: 850, costOwn: 552, currencyCost: 5.52, cashLeft: 9150, accountShare: 8.5, mostShares: false, token: 't' };
+    const offer: PaperTryOffer = {
+      ok: true, id: 'i', symbol: 'NVDA', company: 'NVIDIA Corporation', price: 182.4, currency: 'USD', move: { text: '+1.2% today', tone: 'up' }, reasons: [],
+      risk: { fact: 'Its biggest fall in the past year was 23%.', from: 'US$212.40 on 14 July to US$163.50 on 9 Oct (Yahoo).' },
+      account: 'AUD', cash: 10_000, rate: { rate: 1.5385, day: '2026-12-11' }, oneCosts: 283, smallest: 500, sizes: [size],
+    };
+    const bodies: Array<{ action?: string; idea?: unknown }> = [];
+    vi.stubGlobal('fetch', vi.fn((address: string, init?: RequestInit) => {
+      if (address !== '/api/trading/paper-try') return answer({});
+      bodies.push(JSON.parse(String(init!.body)));
+      return answer(bodies.length === 1 ? offer : { ok: false, reason: 'Nothing was bought.' });
+    }));
+    fireEvent.click(shown(read)!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Buy 3 with pretend money' }));
+    await waitFor(() => expect(bodies[1]).toMatchObject({ action: 'buy', symbol: 'NVDA', quantity: 3, idea: { cameFrom: 'stock_page' } }));
+  });
+
+  it.each<[string, Partial<SignalRow>]>([
+    ['with no score', { score: Number.NaN }],
+    ['with no price', { close: Number.NaN }],
+    ['whose figures are a sample', { sample: true }],
+    ['priced in a currency Lyra cannot name', { symbol: 'VOD.L' }],
+  ])('is left off a stock %s, since it could only be refused', (_, over) => {
+    expect(shown({ ...read, ...over })).toBeNull();
+    // The other two stay.
+    expect(screen.getByRole('link', { name: 'Log a trade' })).toBeTruthy();
+  });
+
+  it('is there for an Australian share, and for one whose day change is not known', () => {
+    expect(shown({ ...read, symbol: 'BHP.AX', priceChange1d: Number.NaN })).toBeTruthy();
   });
 });
 

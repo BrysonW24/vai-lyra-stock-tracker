@@ -133,19 +133,52 @@ export function homeStacks(shown: string[]): HomeStacks {
   return stacks;
 }
 
+/** Lyra's half-width cards two by two, each beside one of about its own height. */
+const HOME_PAIRS: readonly (readonly string[])[] = [['book', 'needs-you'], ['watching', 'coming-up'], ['telegram', 'alerts'], ['setups', 'movers']];
+/** Two of these left without a partner share a row. The others are too tall to sit beside a short card. */
+const SHORT_CARDS = [...HOME_PAIRS[1]!, ...HOME_PAIRS[2]!];
+
+/** The rows for `cards`, in the order of each row's first card. A card with no partner has a row to itself. */
+function homePairs(cards: string[]): string[][] {
+  const rows: string[][] = [];
+  for (const id of cards) {
+    const partners = HOME_PAIRS.find((pair) => pair.includes(id)) ?? [id];
+    const row = rows.find(([first]) => partners.includes(first!));
+    if (row) row.push(id);
+    else rows.push([id]);
+  }
+  const single = rows.filter((row) => row.length === 1 && SHORT_CARDS.includes(row[0]!));
+  for (let at = 0; at + 1 < single.length; at += 2) single[at]!.push(...single[at + 1]!.splice(0));
+  return rows.filter((row) => row.length > 0);
+}
+
+export interface WideHome {
+  stacks: HomeStacks;
+  /** Rows drawn where the two stacks would be. Both stacks are then empty. */
+  pairs: string[][];
+  rest: string[];
+}
+
 /**
  * Home on a wide screen for any set of cards. The cards that still stand in Lyra's order, from the top, keep her two
- * stacks. Whatever follows them (cards added in Customise, or moved) is drawn after them, in the reader's own order.
- * Null when that leaves nothing for one of the stacks, or when Home would open on the stacks with Your book in one (the
- * Markets tape is off): the book is so tall that the other stack would end far above it. All of Home is then in the
- * reader's order.
+ * stacks while every half-width card of hers is among them. The stacks are only level with all of them there, so with
+ * one off, or with Your book in a stack (the Markets tape is off), those cards are in rows of two instead, and a card
+ * with nothing beside it takes its row. Whatever follows them (cards added in Customise, or moved) is drawn after them, in
+ * the reader's own order. Null when a moved card leaves no stacks to keep: all of Home is then in the reader's order.
  */
-export function stacksThenRest(shown: string[], known: string[]): { stacks: HomeStacks; rest: string[] } | null {
+export function stacksThenRest(shown: string[], known: string[]): WideHome | null {
   const outOfOrder = shown.findIndex((id, at) => !HOME_WIDGETS[id]?.on || (at > 0 && known.indexOf(id) < known.indexOf(shown[at - 1])));
   const end = outOfOrder === -1 ? shown.length : outOfOrder;
-  const stacks = homeStacks(shown.slice(0, end));
+  const lyras = shown.slice(0, end);
+  const rest = shown.slice(end);
+  const stacks = homeStacks(lyras);
   const opensOnBook = !stacks.lead.length && !stacks.top.length && stacks.left[0] === 'book';
-  return stacks.left.length && stacks.right.length && !opensOnBook ? { stacks, rest: shown.slice(end) } : null;
+  const canStack = stacks.left.length > 0 && stacks.right.length > 0 && !opensOnBook;
+  const hasAll = HOME_PAIRS.flat().every((id) => !known.includes(id) || lyras.includes(id));
+  if (canStack && hasAll) return { stacks, pairs: [], rest };
+  if (!canStack && rest.some((id) => HOME_WIDGETS[id]?.on)) return null;
+  const inStacks = lyras.filter((id) => stacks.left.includes(id) || stacks.right.includes(id));
+  return inStacks.length ? { stacks: { ...stacks, left: [], right: [] }, pairs: homePairs(inStacks), rest } : null;
 }
 
 export function widgetLabel(id: string): string {

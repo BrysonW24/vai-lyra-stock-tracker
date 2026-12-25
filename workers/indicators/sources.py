@@ -236,6 +236,19 @@ OFFICIAL: dict[str, Callable[[set[str], str, Callable[[str], str]], dict[str, Se
     "ofr": read_ofr,
 }
 
+# Who publishes each source that is not Yahoo, by the name a reader is shown when nothing could be read from it.
+PUBLISHERS = {
+    "treasury": "US Treasury",
+    "treasury_real": "US Treasury",
+    "rba": "Reserve Bank of Australia",
+    "ecb_fx": "European Central Bank",
+    "ecb_yc": "European Central Bank",
+    "mof": "Japan's Ministry of Finance",
+    "boc": "Bank of Canada",
+    "norges": "Norges Bank",
+    "ofr": "US Office of Financial Research",
+}
+
 
 def fetch_all(
     registry: dict[str, Any],

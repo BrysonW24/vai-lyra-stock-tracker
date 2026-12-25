@@ -1,5 +1,6 @@
 'use client';
 
+import { endedListing, holdingAdvice } from '@/lib/ended-listings';
 import { dayMove } from '@/lib/day-move';
 import { moveDayWords, moveSession } from '@/lib/home-words';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
@@ -561,6 +562,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       figures.push({ label: 'Share of your book', value: rowWeightText(holding).replace(/ of book$/, '') });
     }
     const note = holding.explanation.riskNotes[0];
+    const ended = holding.retired ? endedListing(holding.symbol) : null;
     return (
       <HoldingPage
         key={keyOf(holding)}
@@ -570,13 +572,14 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         bell={alerts.bell(symbol)}
         worth={{
           value: splitUnresolved(holding) ? '-' : formatWholeCurrency(holding.marketValue, currencyOf(holding)),
-          sub: holding.retired ? 'No longer covered, not priced' : splitUnresolved(holding) ? 'Share count unclear' : isPriced(holding) ? undefined : 'Not priced yet',
+          sub: holding.retired ? `${ended?.short ?? 'No longer covered'}, not priced` : splitUnresolved(holding) ? 'Share count unclear' : isPriced(holding) ? undefined : 'Not priced yet',
           lines: worthMoves(holding, dayMove),
           reading: waitingFor(holding) ? <div><p className={kitLabelClass}>Worth</p><div className="mt-1 min-h-10">{readingPrices}</div></div> : undefined,
         }}
         // What a split did to the figures comes before the scan's state, which the list still tags.
         notice={
           holding.splitNote ? { headline: holding.splitUnclear ? 'Share count unclear' : 'Split after you bought', lines: [holding.splitNote], split: true }
+            : ended ? { headline: ended.short, lines: [ended.sentence, ...holdingAdvice(ended)], source: ended.source }
             : isFlagged(holding) ? { headline: RISK_READ[holding.riskState], lines: note ? [note] : [] }
             : null
         }
@@ -845,7 +848,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                             those rows say "not scanned" instead (2026-08-11 audit). */}
                         {holding.scanned === false ? (
                           <>
-                            <td className={`${cell('signal')} text-ink-dim`}>- <span className="text-xs">{holding.retired ? 'no longer covered, not priced' : 'not scanned, price only'}</span></td>
+                            <td className={`${cell('signal')} text-ink-dim`}>- <span className="text-xs">{holding.retired ? `${endedListing(holding.symbol)?.short ?? 'no longer covered'}, not priced` : 'not scanned, price only'}</span></td>
                             <td className={`${cell('rsi')} text-ink-dim`}>-</td>
                           </>
                         ) : (
@@ -906,7 +909,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       const move = holding.splitCheck ? 0 : holding.unrealisedPnl;
                       facts.push({ text: `${move > 0 ? '+' : ''}${formatPercent(holding.unrealisedPnlPercent)} since bought${splitCaveat(holding)}`, tone: 'muted' });
                     }
-                    if (holding.retired) facts.push({ text: 'no longer covered, not priced', tone: 'muted' });
+                    if (holding.retired) facts.push({ text: `${endedListing(holding.symbol)?.short ?? 'no longer covered'}, not priced`, tone: 'muted' });
                   }
                   return (
                     <TickerRow

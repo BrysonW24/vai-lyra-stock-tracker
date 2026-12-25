@@ -10,6 +10,7 @@
  * Lyra cannot tell, one it does not scan, or a price in another currency gets a plain no, never a level
  * that would sit there unchecked.
  */
+import { LEVEL_HELD } from '@/lib/alert-status';
 import { addedSymbol } from '@/lib/ai/add-request';
 import { moneyNamed } from '@/lib/money-named';
 import { tradeCurrency } from '@/lib/symbols';
@@ -32,6 +33,8 @@ export interface LevelOffer {
   level: number;
   /** The watch row to change, and the level it has now. Absent for a name not watched yet. */
   watch?: { id: string; level: number | null };
+  /** The level is saved, but the reader's settings send no alert at it, so the card never calls it one. */
+  silent?: true;
 }
 
 const POLITE = String.raw`(?:(?:please|pls|hey|hi|ok|okay|lyra)[,!]?\s+)*`;
@@ -119,6 +122,10 @@ export interface AlertReader {
   /** What the scan read, with its last price; null when the account could not be read. */
   scanned: ReadonlyMap<string, number> | null;
   watching: readonly { id?: string; symbol: string; targetBuyZone: number | null; levelUnchecked?: boolean; levelNote?: string }[];
+  /** Why the reader's settings send no alert at a level (LEVEL_HELD), when they do not. */
+  held?: string;
+  /** The names whose alerts the reader turned off. */
+  off?: readonly string[];
 }
 
 export interface AlertReply {
@@ -142,6 +149,10 @@ export function alertReply(request: AlertRequest, reader: AlertReader): AlertRep
   const symbol = find(request.said) ?? find(`${request.said}.AX`);
   if (!symbol) return none([`I could not tell which share you mean by "${request.said}".`, 'Try its ticker, like "Tell me if NVDA drops below $150".']);
 
+  const nameOff = !reader.held && reader.off?.includes(symbol) === true;
+  const held = nameOff ? LEVEL_HELD.name : reader.held;
+  // One name is turned back on at its bell on Watchlist; everything else is on the settings page.
+  const link = nameOff ? WATCHLIST : SETTINGS;
   const price = reader.scanned.get(symbol);
   if (price === undefined) return none([`Lyra does not scan ${symbol} yet, and it checks price levels only on names it scans.`], symbol);
   const currency = tradeCurrency(symbol);
@@ -151,11 +162,13 @@ export function alertReply(request: AlertRequest, reader: AlertReader): AlertRep
   const level = moneyNamed(request.level, currency);
   // A share split touched the level, so what is saved is not what is shown: that is settled on the watchlist.
   if (watched && (watched.levelUnchecked || watched.levelNote || !watched.id)) return none([`Your ${symbol} level needs a look on your watchlist first.`], symbol, WATCHLIST);
-  if (watched?.targetBuyZone === request.level) return { text: `Your ${symbol} alert is already set at ${level}.`, symbol, offer: null, link: SETTINGS };
+  if (watched?.targetBuyZone === request.level) return { text: held ? `Your ${symbol} level is already set at ${level}.\n${held}` : `Your ${symbol} alert is already set at ${level}.`, symbol, offer: null, link };
 
-  const lines = [`I can set a price alert on ${symbol} at ${level}.`, 'Lyra checks each hourly close and tells you when one crosses it, up or down.'];
+  const lines = held
+    ? [`I can save a price level on ${symbol} at ${level}.`, held]
+    : [`I can set a price alert on ${symbol} at ${level}.`, 'Lyra checks each hourly close and tells you when one crosses it, up or down.'];
   const past = price > 0 && (request.side === 'below' ? price < request.level : request.side === 'above' ? price > request.level : false);
-  if (past) lines.push(`It is already ${request.side} that, at ${moneyNamed(price, currency)}, so you would hear when it next crosses.`);
+  if (past) lines.push(`It is already ${request.side} that, at ${moneyNamed(price, currency)}${held ? '' : ', so you would hear when it next crosses'}.`);
   else if (price > 0) lines.push(`It was ${moneyNamed(price, currency)} at the last check.`);
   if (!watched) lines.push(`This also adds ${symbol} to your watchlist${WATCHLIST_ALERTS_SENT ? ', with its usual move alerts' : ''}.`);
   else if (watched.targetBuyZone) lines.push(`It replaces the ${moneyNamed(watched.targetBuyZone, currency)} level you set.`);
@@ -163,7 +176,7 @@ export function alertReply(request: AlertRequest, reader: AlertReader): AlertRep
   return {
     text: lines.join('\n'),
     symbol,
-    offer: { type: 'set_level', symbol, level: request.level, ...(watched?.id ? { watch: { id: watched.id, level: watched.targetBuyZone } } : {}) },
-    link: SETTINGS,
+    offer: { type: 'set_level', symbol, level: request.level, ...(watched?.id ? { watch: { id: watched.id, level: watched.targetBuyZone } } : {}), ...(held ? { silent: true as const } : {}) },
+    link,
   };
 }
