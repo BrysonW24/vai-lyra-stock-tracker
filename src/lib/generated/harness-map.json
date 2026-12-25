@@ -493,6 +493,7 @@
     {
       "section": "Market-intel data libs",
       "paths": [
+        "src/lib/market-mood/",
         "src/lib/price-context.ts",
         "src/lib/price-context-live.ts",
         "src/lib/backing-checks.ts",

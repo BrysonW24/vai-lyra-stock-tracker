@@ -45,6 +45,8 @@ export function pageGuide(path: string, reader: PageReader): [label: string, fac
       return ['Gov Awards', 'US government contracts from USAspending that match tracked companies. Use Largest or Newest and open an award for its details. A complete search with no matches differs from a failed or partial search. AusTender and GrantConnect are not connected. An award amount does not establish profit.'];
     case '/goal':
       return ['Your goal', "The road to the reader's own goal: past stretches of the US share market as long as the goal is away, replayed from what they have now. The count is of stretches that overlap, so never call it a chance, odds or a forecast. The band is where the middle 8 in 10 stood. Tax, fees and the currency are left out, and a few names can swing much further than the market."];
+    case '/goal/pictures':
+      return ['Your goal in six pictures', "Six cards, each one figure, one picture and one line: growth on growth, adding each month or all at once, what fees take, one share or many, how often the US share market's years fell, and its long-run average. Cards 1 to 4 are arithmetic on the reader's own goal and holdings, or on an example when they have no goal. The market cards are whole past years of US shares in US dollars. None of it is a forecast. The two limits are the reader's own answers: never suggest a figure for either."];
     case '/goal/set':
       return ['Set a goal', 'Four boxes: a dollar target or a growth rate, a date, what they have now and what they add each month. The answer is arithmetic on those four, never a forecast. Never say a goal is good or bad, or what to buy to reach it.'];
     case '/saved':

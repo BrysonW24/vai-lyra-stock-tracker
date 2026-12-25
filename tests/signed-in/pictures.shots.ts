@@ -163,6 +163,14 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   { name: 'home-goal', path: '/?goal=1', user: reader('goal-ahead-reader@example.test'), open: toTheGoal },
   { name: 'goal', path: '/goal', user: reader('goal-behind-reader@example.test'), open: async (page) => { await expect(page.getByText(ROAD_OR_FAILED).first()).toBeAttached({ timeout: 30_000 }); } },
   { name: 'goal-set', path: '/goal/set', user: reader('goal-behind-reader@example.test') },
+  // Your goal in six pictures, from the same reader's goal: the cards led by columns and lines, then the two limits.
+  { name: 'goal-pictures-growth', path: '/goal/pictures?card=1', user: reader('goal-behind-reader@example.test') },
+  { name: 'goal-pictures-adding', path: '/goal/pictures?card=2', user: reader('goal-behind-reader@example.test') },
+  { name: 'goal-pictures-fees', path: '/goal/pictures?card=3', user: reader('goal-behind-reader@example.test') },
+  { name: 'goal-pictures-spread', path: '/goal/pictures?card=4', user: reader('goal-behind-reader@example.test') },
+  { name: 'goal-pictures-long-run', path: '/goal/pictures?card=6', user: reader('goal-behind-reader@example.test') },
+  { name: 'goal-pictures-one-share', path: '/goal/pictures?limit=one-share', user: reader('goal-behind-reader@example.test') },
+  { name: 'goal-pictures-fall', path: '/goal/pictures?limit=fall', user: reader('goal-behind-reader@example.test') },
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },
   // Did stronger flags pay, from made-up flags: the chart, a bar pressed, how sure it is, and a band too small to draw.
   ...VERDICT_STATES,

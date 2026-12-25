@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
 import { ChartOutline } from '@/components/ScreenKitCharts';
 import { DataUnavailable } from '@/components/DataUnavailable';
-import { NOTICE_LINK } from '@/components/ScreenKit';
+import { ListCard, NOTICE_LINK, PlainRow } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { TryAgain } from '@/components/TryAgain';
+import { limitHref, pictureHref } from '@/components/goal/GoalPictureCard';
 import { NoAccountGoal, NoGoalYet } from '@/components/goal/NoGoal';
 import { NothingToDraw, RoadFailed } from '@/components/goal/RoadViews';
 import { RoadPage } from '@/components/goal/RoadPage';
@@ -16,6 +17,7 @@ import { getDashboardData } from '@/lib/data';
 import { formatWholeCurrency } from '@/lib/format';
 import { formatRate } from '@/lib/goal';
 import { monthWords } from '@/lib/goal-chart';
+import { PICTURES_ROW_LINE } from '@/lib/goal-picture-cards';
 import type { SavedGoal } from '@/lib/goal-input';
 import { goalNow, leftOutNote, moneyUnread, roadStart, type RoadStart } from '@/lib/goal-now';
 import { monthlyNow, monthsKeptOnly, monthsWithoutGoal } from '@/lib/goal-monthly';
@@ -82,6 +84,14 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
             <p className="px-[4px] text-sub"><Link href="/goal/set" className={NOTICE_LINK}>Change your goal</Link></p>
           </>
         )}
+        {saved.state !== 'signed_out' && data.mode === 'supabase' ? (
+          // One tap down: the goal explained in pictures, and what each of the reader's two limits means.
+          <ListCard label="Your goal explained">
+            <PlainRow name="See it in six pictures" second={PICTURES_ROW_LINE} href={pictureHref(1)} chevron />
+            <PlainRow name="Most in one share" second="What this limit means" href={limitHref('one-share')} chevron />
+            <PlainRow name="Deepest fall you would sit through" second="What this limit means" href={limitHref('fall')} chevron />
+          </ListCard>
+        ) : null}
       </div>
     </AppShell>
   );
