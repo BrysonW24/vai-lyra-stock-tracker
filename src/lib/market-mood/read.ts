@@ -44,6 +44,19 @@ export function resetMarketMoodForTests(): void {
 
 const fresh = (at: number, nowMs: number) => nowMs >= at && nowMs - at < MEMO_MS;
 
+/**
+ * One row for each US close, newest first as asked. After a US holiday the job stores the same close again, and a fault
+ * in that second run must not hide the reading the first one kept: of two rows for one close, the one with a reading stands.
+ */
+function onePerClose<T>(rows: T[], closeOf: (row: T) => string, readingOf: (row: T) => number | null): T[] {
+  const kept = new Map<string, T>();
+  for (const row of rows) {
+    const other = kept.get(closeOf(row));
+    if (!other || (readingOf(other) === null && readingOf(row) !== null)) kept.set(closeOf(row), row);
+  }
+  return [...kept.values()];
+}
+
 async function ask(query: string, url: string, key: string, fetchImpl: typeof fetch): Promise<unknown[]> {
   const res = await fetchImpl(`${url}/rest/v1/indicator_summaries?${query}`, { headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
   const rows: unknown = res.ok ? await res.json() : null;
@@ -61,7 +74,7 @@ export async function readMarketMood(
   if (memo && fresh(memo.at, nowMs)) return memo.read;
   try {
     const rows = z.array(z.object({ mood: moodSchema.nullish() })).parse(await ask(`select=mood:summary->mood&order=as_of.desc&limit=${NEWEST}`, url, key, fetchImpl));
-    const moods = rows.flatMap((row) => (row.mood ? [row.mood] : []));
+    const moods = onePerClose(rows.flatMap((row) => (row.mood ? [row.mood] : [])), (mood) => mood.as_of, (mood) => mood.reading);
     const latest = moods[0];
     const read: MoodRead = latest ? { status: 'ok', latest, before: moods.find((mood) => mood.reading !== null && mood.as_of < latest.as_of) ?? null } : { status: 'empty' };
     memo = { at: nowMs, read };
@@ -73,7 +86,10 @@ export async function readMarketMood(
 
 const pastRow = z.object({ day: z.string().nullish(), reading: z.number().min(0).max(100).nullish() });
 
-/** The past year's readings, or null when they could not be read. A US holiday repeats the day before it, kept once. */
+/**
+ * The past year's readings, or null when they could not be read. A close the job never ran for has no row, so the
+ * index's own dates put that day back with no reading, and the line breaks there instead of joining across it.
+ */
 export async function readMoodPast(
   nowMs: number = Date.now(),
   fetchImpl: typeof fetch = fetch,
@@ -85,11 +101,12 @@ export async function readMoodPast(
   if (pastMemo && fresh(pastMemo.at, nowMs)) return pastMemo.past;
   try {
     const rows = z.array(pastRow).parse(await ask(`select=day:summary->mood->>as_of,reading:summary->mood->reading&order=as_of.desc&limit=${YEAR_ROWS}`, url, key, fetchImpl));
-    const byDay = new Map<string, number | null>();
-    for (const { day, reading } of rows) if (day && !byDay.has(day)) byDay.set(day, reading ?? null);
+    const stored = rows.flatMap(({ day, reading }) => (day ? [{ day, reading: reading ?? null }] : []));
+    const byDay = new Map(onePerClose(stored, ({ day }) => day, ({ reading }) => reading).map(({ day, reading }) => [day, reading]));
     const last = [...byDay.keys()].sort().at(-1);
-    const days = last ? [...byDay.keys()].filter((day) => Date.parse(last) - Date.parse(day) <= YEAR_MS).sort() : [];
-    const index = days.length > 1 ? await readIndex('^GSPC') : null;
+    const own = last ? [...byDay.keys()].filter((day) => Date.parse(last) - Date.parse(day) <= YEAR_MS).sort() : [];
+    const index = own.length > 1 ? await readIndex('^GSPC') : null;
+    const days = [...new Set([...own, ...(index?.dates.filter((day) => day > own[0]! && day < last!) ?? [])])].sort();
     const closes = index && new Map(index.dates.map((day, at) => [day, index.closes[at] ?? null]));
     const past = { days, readings: days.map((day) => byDay.get(day) ?? null), index: closes && days.map((day) => closes.get(day) ?? null) };
     pastMemo = { at: nowMs, past };

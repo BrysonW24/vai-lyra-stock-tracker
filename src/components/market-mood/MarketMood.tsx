@@ -5,10 +5,10 @@ import { PageHeader } from '@/components/ScreenKitForms';
 import { TryAgain } from '@/components/TryAgain';
 import { SKELETON } from '@/components/phone/Figure';
 import { MoodArc, MoodRings } from '@/components/market-mood/MoodPictures';
-import { MoodPastCard } from '@/components/market-mood/MoodPastCard';
+import { MoodPastOutline } from '@/components/market-mood/MoodPastCard';
 import { dayLabel } from '@/lib/local-day';
 import { BANDS, missing, PART_KEYS, PART_WORDS, PARTS_NEEDED, scored, sourcesOf, whyMissing, type Mood } from '@/lib/market-mood/mood';
-import type { MoodPast, MoodRead } from '@/lib/market-mood/read';
+import type { MoodRead } from '@/lib/market-mood/read';
 
 const CARD = 'terminal-panel rounded-card p-[16px]';
 const COUNT = ['None', 'One', 'Two', 'Three', 'Four', 'Five'];
@@ -58,13 +58,13 @@ function HowItWorks() {
 }
 
 /** One day's Market mood. With under four parts there is no reading, and the last one is offered under its own date. */
-export function MarketMood({ mood, before, past, lastHref }: { mood: Mood; before: Mood | null; past: MoodPast | null; /** Opens `before`. */ lastHref?: string }) {
+export function MarketMood({ mood, before, past, lastHref }: { mood: Mood; before: Mood | null; past: ReactNode; /** Opens `before`. */ lastHref?: string }) {
   const out = missing(mood);
   const source = <p className="text-small text-ink-3">{`Lyra's sum from ${sourcesOf(mood)} closes · parts shown rounded`}</p>;
   if (mood.reading === null) {
     return (
       <>
-        <Columns past={<MoodPastCard past={past} />}>
+        <Columns past={past}>
           <Notice
             kind="caution"
             headline="No reading for this close"
@@ -81,7 +81,7 @@ export function MarketMood({ mood, before, past, lastHref }: { mood: Mood; befor
   }
   return (
     <>
-      <Columns past={<MoodPastCard past={past} />}>
+      <Columns past={past}>
         <section aria-label="The reading" className={CARD}>
           <MoodArc reading={mood.reading} />
           <p className="mt-[8px] text-sub text-ink-2">{GAUGE_LINE}</p>
@@ -103,8 +103,8 @@ export function MarketMood({ mood, before, past, lastHref }: { mood: Mood; befor
 
 export const MOOD_TITLE = 'Market mood';
 
-/** The whole page under the app's header, in every state. `last` opens the newest day that has a reading. */
-export function MoodScreen({ read, past, last = false, lastHref }: { read: MoodRead; past: MoodPast | null; last?: boolean; lastHref?: string }) {
+/** The whole page under the app's header, in every state. `past` is the card a laptop shows beside it. `last` opens the newest day that has a reading. */
+export function MoodScreen({ read, past, last = false, lastHref }: { read: MoodRead; past: ReactNode; last?: boolean; lastHref?: string }) {
   const newest = read.status === 'ok' ? read.latest : null;
   const mood = read.status === 'ok' && last && read.latest.reading === null && read.before ? read.before : newest;
   return (
@@ -134,7 +134,7 @@ export function MarketMoodOutline() {
   const bar = (size: string) => <span className={`block ${size} ${SKELETON}`} />;
   return (
     <div aria-hidden data-mood-outline>
-      <Columns past={<div className={`${CARD} grid gap-[12px]`}>{bar('h-[20px] w-2/5')}{bar('h-[96px] w-full')}{bar('h-[96px] w-full')}</div>}>
+      <Columns past={<MoodPastOutline />}>
         <div className={`${CARD} grid gap-[12px]`}>
           <span className={`mx-auto block aspect-[311/146] w-full max-w-[311px] ${SKELETON}`} />
           {bar('h-[12px] w-full')}

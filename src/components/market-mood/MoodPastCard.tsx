@@ -1,5 +1,6 @@
 import { FootDays } from '@/components/ScreenKitCharts';
 import { Notice } from '@/components/ScreenKit';
+import { SKELETON } from '@/components/phone/Figure';
 import { dayLabel } from '@/lib/local-day';
 import type { MoodPast } from '@/lib/market-mood/read';
 
@@ -72,5 +73,14 @@ export function MoodPastCard({ past }: { past: MoodPast | null }) {
       )}
       {kept.length >= CLOSES_FOR_A_LINE ? <p className="text-small text-ink-3">{figures.length > 1 ? "Lyra's readings, kept at each close · S&P 500 closes: Yahoo Finance" : "Lyra's readings, kept at each close"}</p> : null}
     </section>
+  );
+}
+
+/** The card's shape while its figures are read. */
+export function MoodPastOutline() {
+  return (
+    <div aria-hidden className="terminal-panel grid gap-[12px] rounded-card p-[16px]">
+      {['h-[20px] w-2/5', 'h-[96px] w-full', 'h-[96px] w-full'].map((size, at) => <span key={at} className={`block ${size} ${SKELETON}`} />)}
+    </div>
   );
 }

@@ -41,6 +41,14 @@ describe('the newest Market mood', () => {
     expect(read.before?.as_of).toBe('2026-12-21');
   });
 
+  it('keeps the reading of a close stored twice when the second run, after a US holiday, had a fault', async () => {
+    const read = await latest(answers([{ mood: mood('2026-12-23', null, null) }, { mood: mood('2026-12-23', 44) }, { mood: mood('2026-12-22', 47) }]));
+    if (read.status !== 'ok') throw new Error(read.status);
+    expect([read.latest.as_of, read.latest.reading, read.before?.as_of]).toEqual(['2026-12-23', 44, '2026-12-22']);
+    const kept = await past(answers([{ day: '2026-12-23', reading: null }, { day: '2026-12-23', reading: 44 }, { day: '2026-12-22', reading: 47 }]));
+    expect(kept?.readings).toEqual([47, 44]);
+  });
+
   it('says a read failed, and asks again next time', async () => {
     expect(await latest(answers([], false))).toEqual({ status: 'failed' });
     expect(await latest(answers({ message: 'no' }))).toEqual({ status: 'failed' });
@@ -74,6 +82,11 @@ describe('the past readings', () => {
     const index = vi.fn(async () => ({ dates: ['2026-12-18', '2026-12-21', '2026-12-23'], closes: [5990, 6000, 6060] }));
     expect(await past(answers(rows), index)).toEqual({ days: ['2026-12-21', '2026-12-22', '2026-12-23'], readings: [51, null, 44], index: [6000, null, 6060] });
     expect(index).toHaveBeenCalledWith('^GSPC');
+  });
+
+  it('put back a close the job never ran for, with no reading, from the days the index traded', async () => {
+    const index = async () => ({ dates: ['2026-12-18', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24'], closes: [5990, 6000, 6030, 6060, 6070] });
+    expect(await past(answers([{ day: '2026-12-23', reading: 44 }, { day: '2026-12-21', reading: 51 }]), index)).toEqual({ days: ['2026-12-21', '2026-12-22', '2026-12-23'], readings: [51, null, 44], index: [6000, 6030, 6060] });
   });
 
   it('stop a year back, and stand without the index when it cannot be read', async () => {

@@ -13,7 +13,7 @@ afterEach(cleanup);
 const words = () => document.body.textContent ?? '';
 const page = (name: string) => {
   const { read, past, last } = PAGE_STATES[name]!;
-  return render(<MoodScreen read={read} past={past} last={last} lastHref="/world/mood?close=last" />);
+  return render(<MoodScreen read={read} past={<MoodPastCard past={past} />} last={last} lastHref="/world/mood?close=last" />);
 };
 const GAUGE = 'A mood gauge, not a signal to buy or sell.';
 

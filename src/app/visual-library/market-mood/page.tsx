@@ -1,6 +1,7 @@
 import { AppShell } from '@/components/AppShell';
 import { MarketMoodOutline, MOOD_TITLE, MoodScreen } from '@/components/market-mood/MarketMood';
 import { MoodOnBoard } from '@/components/market-mood/MoodOnBoard';
+import { MoodPastCard } from '@/components/market-mood/MoodPastCard';
 import { MoodRow } from '@/components/market-mood/MoodRow';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { SimpleMarkets, type MarketsRead } from '@/components/simple/SimpleMarkets';
@@ -46,7 +47,7 @@ export default async function VisualLibraryMarketMoodPage({ searchParams }: { se
             <MarketMoodOutline />
           </>
         ) : (
-          <MoodScreen read={shown.read} past={shown.past} last={shown.last} lastHref="/visual-library/market-mood?state=last-reading" />
+          <MoodScreen read={shown.read} past={<MoodPastCard past={shown.past} />} last={shown.last} lastHref="/visual-library/market-mood?state=last-reading" />
         )}
       </div>
     </AppShell>
