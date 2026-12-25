@@ -1,5 +1,6 @@
 import { DID_IT_PAY_STATES } from './did-it-pay-states';
 import { DRAWN, FEW, LOST, serveFlags } from './flags-sample';
+import { TWIN_STATES } from './twin-states';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { ASK_CARD_STATES } from './ask-card-states';
@@ -211,6 +212,7 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
       await expect(page.getByText('Measuring the record...')).toBeVisible();
     },
   },
+  ...TWIN_STATES,
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
   // How Lyra works, closed and opened.
   ...HOW_IT_WORKS_STATES,
