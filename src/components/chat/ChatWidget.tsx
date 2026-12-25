@@ -1099,16 +1099,17 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     if (m.actionStatus === 'demo' && level) {
       return (
         <div>
-          <Notice kind="caution" headline={`You're in demo mode - sign in to save ${symbol} to your real watchlist.`} />
+          <Notice kind="caution" headline={`Sign in to save ${symbol} to your watchlist.`} lines={['Nothing was saved.']} />
           <TextAction href="/auth/login" label="Sign in" />
         </div>
       );
     }
     if (m.actionStatus === 'demo') {
       return (
-        <p className="text-xs leading-snug text-accent">
-          You&apos;re in demo mode - <Link href="/auth/login" className="underline">sign in</Link> to save {symbol} to your real {type === 'add_watchlist' || type === 'set_level' ? 'watchlist' : type === 'add_portfolio' ? 'portfolio' : 'trade log'}.
-        </p>
+        <div className="text-xs leading-snug text-accent">
+          <p><Link href="/auth/login" className="underline">Sign in</Link> to save {symbol} to your {type === 'add_watchlist' || type === 'set_level' ? 'watchlist' : type === 'add_portfolio' ? 'portfolio' : 'trade log'}.</p>
+          <p>Nothing was saved.</p>
+        </div>
       );
     }
 
