@@ -25,11 +25,11 @@ const ideaState = (name: string, question: string, text: string, label: string, 
     } }));
   },
   open: async (page: Page) => {
-    // A phone opens Ask from the bottom bar; a wide screen from the floating button.
-    const ask = page.getByRole('button', { name: /^(Open )?Ask Lyra$/ }).filter({ visible: true }).first();
+    // A phone's bar opens Ask as a page; a wide screen's opens it as a panel beside the page.
+    const ask = page.locator('[data-count="ask-open"]').filter({ visible: true }).first();
     await started(ask);
     await ask.click();
-    const sheet = page.getByRole('dialog', { name: 'Lyra copilot chat' });
+    const sheet = (page.viewportSize()?.width ?? 0) < 1024 ? page.getByRole('main') : page.getByRole('dialog', { name: 'Ask Lyra' });
     await sheet.getByLabel('Message to Lyra').fill(question);
     await sheet.getByLabel('Message to Lyra').press('Enter');
     await expect(sheet.getByRole('button', { name: label })).toBeVisible();
