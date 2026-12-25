@@ -194,10 +194,10 @@ function Result({ read, now }: { read: Ready; now: Date }) {
               ))}
             </p>
           ) : (
-            <p className="text-body font-semibold text-ink">{tags ? 'Nothing to flag that day' : 'No reason kept'}</p>
+            <p className="text-body font-semibold text-ink">{tags ? 'No tags were shown' : 'No reason kept'}</p>
           )}
           <p className="text-xs text-ink-3">
-            {tags && trade.lyraReasons
+            {tags?.length && trade.lyraReasons
               ? `Lyra's scan showed, ${dayOf(trade.lyraReasons.day, now, true)}${from ? ` · Tried from ${from}` : ''}`
               : from
                 ? `Tried from ${from}`

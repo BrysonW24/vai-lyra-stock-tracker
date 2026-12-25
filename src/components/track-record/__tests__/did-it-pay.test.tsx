@@ -139,6 +139,13 @@ describe('the idea', () => {
     expect(page()).toContain('Tried from your plan');
   });
 
+  it('says only that no tags were shown when the kept list is empty, never that there was nothing to flag', () => {
+    show(ready({ ...TXN, paper_trades: { entry_price: 170, price_day: '2026-09-28', reasons: [], exit_time: null, exit_price: null } }));
+    expect(page()).toContain('No tags were shown');
+    expect(page()).not.toContain("Lyra's scan showed");
+    expect(page()).toContain('Tried from the stock page');
+  });
+
   it("keeps the reader's own words apart from Lyra's tags", () => {
     show(ready({ ...TXN, reason: 'Data centre orders are growing' }));
     expect(page()).toContain('Your reason: Data centre orders are growing');
