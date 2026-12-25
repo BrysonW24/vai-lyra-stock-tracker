@@ -214,7 +214,7 @@ describe('getDashboardData in live mode', () => {
     tables.portfolio_positions = { data: [position], error: null };
     tables.portfolio_signal_overlay = { data: [scoredOverlay(new Date().toISOString())], error: null };
     const [holding] = (await getDashboardData()).portfolio;
-    expect(holding).toMatchObject({ scanned: true, currentPrice: 130, signalScore: 72, scoreDelta: 5, rsi: 44, macdState: 'improving' });
+    expect(holding).toMatchObject({ scanned: true, currentPrice: 130, signalScore: 72, hourlyScore: true, scoreDelta: 5, rsi: 44, macdState: 'improving' });
   });
 
   it('keeps the account watch setup equal to its name page while naming a different alert scan score', async () => {

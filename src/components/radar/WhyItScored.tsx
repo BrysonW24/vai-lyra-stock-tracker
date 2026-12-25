@@ -150,6 +150,8 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
                 <p>A stock counts once in four weeks.</p>
               </>
             )}
+            <p>These results are for scores from hourly prices.</p>
+            {signal.scoredOn === 'daily' ? <p>The score above is from daily prices.</p> : null}
             <p>Past results for {isSetup ? 'setups' : 'names'} like this, not a forecast for {signal.symbol}.</p>
             <Link href="/track-record" prefetch={false} className="inline-flex min-h-11 items-center font-medium text-blue-info hover:underline">
               See the track record

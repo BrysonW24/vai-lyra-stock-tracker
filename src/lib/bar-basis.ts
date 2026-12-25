@@ -15,4 +15,12 @@ export const STORED_BARS_LINE =
   'These averages are from the last hourly scan, so they count hourly bars, not days: the 200 covers about 31 trading days.';
 
 /** The visible mark (a phone shows no tooltip): this row is the last hourly scan. */
-export const HOURLY_MARK = 'hourly bars';
+export const HOURLY_MARK = 'hourly prices';
+
+/**
+ * Two scores for one name (26 December 2026). Screens score daily prices; the scan behind the alerts and the daily
+ * messages scores hourly prices, and the market test on Track Record is of the hourly score. One sentence to a line.
+ */
+export const SCREEN_SCORE_LINE = 'The score on screen is worked out from daily prices.';
+export const MESSAGE_SCORE_LINE = 'Alerts and daily messages use hourly prices, so the two can differ.';
+export const TESTED_SCORE_LINE = 'Track Record tests the hourly one.';

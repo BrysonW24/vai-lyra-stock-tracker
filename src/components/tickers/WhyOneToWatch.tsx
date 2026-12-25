@@ -7,6 +7,7 @@ import { ListCard, PlainRow, ReasonTags, Tag } from '@/components/ScreenKit';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { scanReasons } from '@/components/tickers/scan-reasons';
 import { SCORE_TAG, STRONG_LINE, figuresShown, scoreDrivers, scoreRead, type TickerPageMode } from '@/lib/ticker-screen';
+import { MESSAGE_SCORE_LINE, SCREEN_SCORE_LINE, TESTED_SCORE_LINE } from '@/lib/bar-basis';
 import { isKnown } from '@/lib/score-words';
 import type { WatchReason } from '@/lib/watch-reasons';
 import type { SignalRow } from '@/types/scanner';
@@ -54,6 +55,14 @@ export function WhyOneToWatch({ signal, mode, tags, ask }: { signal: SignalRow; 
                   ))}
                 </ul>
               </div>
+              {signal.scoredOn === 'daily' && signal.sample !== true ? (
+                <div data-score-prices className="text-sub leading-relaxed text-ink-2">
+                  <p>{SCREEN_SCORE_LINE}</p>
+                  {/* Solo sends no messages, so there is no second score to tell apart. */}
+                  {solo ? null : <p>{MESSAGE_SCORE_LINE}</p>}
+                  {solo ? null : <p>{TESTED_SCORE_LINE}</p>}
+                </div>
+              ) : null}
             </>
           ) : null}
         </div>

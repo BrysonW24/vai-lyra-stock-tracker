@@ -211,6 +211,16 @@ describe('The score verdict', () => {
     expect(said()).toContain('The score on your screens comes from daily prices.');
   });
 
+  it('says on the first view, beside the reading-list line, which score was tested, and nothing when a reply does not say', () => {
+    const test = testScore(levelWithList);
+    show(test);
+    expect(plain(card())).toContain('Tested on scores from hourly prices.');
+    expect(plain(card())).toContain('Scores on screen use daily prices.');
+    cleanup();
+    show({ ...test, basis: undefined } as unknown as ScoreTest);
+    expect(plain(card())).not.toMatch(/hourly|daily/);
+  });
+
   // Lyra-comms, 24 Dec 2026: the first count may sit one tap down only if the first view says when its verdict differs.
   it('says on the first view, in its one sentence, when the first count gave a different verdict', () => {
     const test = testScore(levelWithList);

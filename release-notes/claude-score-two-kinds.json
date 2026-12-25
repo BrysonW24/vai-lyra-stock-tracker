@@ -1,0 +1,9 @@
+{
+  "title": "Lyra says which prices a score comes from",
+  "bump": "patch",
+  "highlights": [
+    "The score on screen uses daily prices, while alerts and daily messages use hourly prices, so the two can differ. How Lyra works and the stock page now say so.",
+    "Track Record says on its first view that the hourly score is the one it tests.",
+    "In a list of scores, a row that is still on the hourly score now carries a small mark."
+  ]
+}

@@ -92,6 +92,20 @@ describe('the score row, opened', () => {
     ]);
   });
 
+  it('says the score is from daily prices, that messages use hourly, and which was tested; a stored row makes no daily claim', () => {
+    const { container, rerender } = render(<WhyOneToWatch signal={{ ...nwr, scoredOn: 'daily', sample: false }} mode="supabase" />);
+    const said = () => [...container.querySelectorAll('[data-score-prices] p')].map((line) => line.textContent);
+    expect(said()).toEqual([
+      'The score on screen is worked out from daily prices.',
+      'Alerts and daily messages use hourly prices, so the two can differ.',
+      'Track Record tests the hourly one.',
+    ]);
+    rerender(<WhyOneToWatch signal={{ ...nwr, scoredOn: 'daily', sample: false }} mode="solo" />);
+    expect(said()).toEqual(['The score on screen is worked out from daily prices.']);
+    rerender(<WhyOneToWatch signal={{ ...nwr, scoredOn: undefined, sample: false }} mode="supabase" />);
+    expect(said()).toEqual([]);
+  });
+
   it('a missing score is a dash, never a zero', () => {
     render(<WhyOneToWatch signal={{ ...nwr, score: Number.NaN }} mode="supabase" />);
     const row = screen.getByText("Lyra's score").closest('summary')!;
