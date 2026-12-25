@@ -24,6 +24,7 @@ import { LessonSketch } from '@/components/education/LessonSketch';
 import { TRY_SCREENS, getLesson, getTrack, lessonPicture, namedLesson, namedTrack } from '@/lib/lessons';
 import { loadLearnProgress } from '@/lib/learn-progress';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+import { getTheme } from '@/lib/world-radar';
 
 beforeEach(installMemoryStorage);
 afterEach(cleanup);
@@ -237,7 +238,10 @@ describe('a picture-first lesson', () => {
   });
 
   it.each(Object.entries(TRY_SCREENS))('Try it opens a screen that exists: %s', (_, { href }) => {
-    const path = href.replace(/^\/tickers\/[^/]+/, '/tickers/[symbol]');
+    // One file serves every theme, so the theme itself must exist too: an unknown one opens "not found".
+    const theme = href.match(/^\/themes\/([^/]+)$/)?.[1];
+    if (theme) expect(getTheme(theme)?.slug, href).toBe(theme);
+    const path = href.replace(/^\/tickers\/[^/]+/, '/tickers/[symbol]').replace(/^\/themes\/[^/]+/, '/themes/[slug]');
     expect(existsSync(join(process.cwd(), 'src/app', path, 'page.tsx')), href).toBe(true);
   });
 });

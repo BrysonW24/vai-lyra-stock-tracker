@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TryWithPretendMoney, type PlanToTry } from '@/components/practice/TryWithPretendMoney';
+import { dayInWords } from '@/lib/local-day';
 import type { PaperTryOffer, PaperTrySize } from '@/lib/trading/paper-try';
 
 const size = (amount: number | null, shares: number, cost: number, over: Partial<PaperTrySize> = {}): PaperTrySize => ({
@@ -428,7 +429,8 @@ describe('the exchange rate on the sheet (practice-trade-currency-v3.html)', () 
     for (const text of ['US$588.70 at A$1.5385', 'A$905.71', 'A$5.48', 'A$911.19', 'Fee', "Rate used: US$1 = A$1.5385, Yahoo Finance's rate for Wed 23 Dec.", 'If the Australian dollar rises 5%', 'These shares are worth A$863, with no change in the share price.', 'No real money and no real order.']) {
       expect(sheet.getByText(text)).toBeTruthy();
     }
-    expect((await sheet.findByRole('img')).getAttribute('aria-label')).toBe('From 23 Sep to 23 Dec: A$1.52 at the start and A$1.54 at the end, between A$1.48 and A$1.56.');
+    // The first day is said as the app says any day: a runner's own short word for September is 'Sep' or 'Sept'.
+    expect((await sheet.findByRole('img')).getAttribute('aria-label')).toBe(`From ${dayInWords('2026-09-23').replace(/^\S+ /, '')} to 23 Dec: A$1.52 at the start and A$1.54 at the end, between A$1.48 and A$1.56.`);
     expect(sheet.getByText('European Central Bank daily rates to Wed 23 Dec.')).toBeTruthy();
     expect(sheet.getByText('Worked out by Lyra from euro rates.')).toBeTruthy();
     // Nothing in this view buys.

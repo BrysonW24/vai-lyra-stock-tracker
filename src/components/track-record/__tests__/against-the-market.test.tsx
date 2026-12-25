@@ -24,7 +24,7 @@ const setups = (perSpell: number, spells: number, returnPct: number, held: numbe
 const show = (test: ScoreTest, today = '2026-12-24') =>
   render(
     <>
-      <ScoreVerdictCard test={test} />
+      <ScoreVerdictCard test={test} now={new Date(`${today}T01:00:00Z`)} />
       <HowTheTestWorks test={test} today={today} />
     </>,
   );
@@ -140,8 +140,11 @@ describe('The score verdict', () => {
 
   it('gives the date from the comparison still undecided, and says the lead over the fund is the list\'s', () => {
     show(testScore(levelWithList));
-    // The first view holds no date, no gap size and no caveat: only the verdict and the two rows.
-    expect(plain(card())).not.toMatch(/Apr 2027|could only show|comes from the list|by then/);
+    // The first view holds one date, as the design review page the founder approved on 25 December 2026 draws it: beside the
+    // row of dots. It holds that date once, and still no gap size and no caveat.
+    const first = plain(card());
+    expect(first).toContain('6 of 10 four-week stretches measuredVerdict about 19 Apr 2027');
+    expect(first.replace('Verdict about 19 Apr 2027', '')).not.toMatch(/Apr 2027|could only show|comes from the list|by then/);
     // One tap down, in whole sentences. 15 Jun 2026 plus eleven four-week stretches; the fund's own date is
     // decades on and is not shown.
     expect(said()).toContain('It is too early to say whether the score passes its market test.');
@@ -156,6 +159,7 @@ describe('The score verdict', () => {
   it('promises no date that has already gone', () => {
     show(testScore(levelWithList), '2027-06-01');
     expect(said()).not.toMatch(/would show from|would not show until|by then/);
+    expect(plain(card())).not.toMatch(/Verdict about|2027/);
     expect(said()).toContain('could only show a gap of about');
   });
 

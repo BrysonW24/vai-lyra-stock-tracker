@@ -55,7 +55,8 @@ export function StoryPartsView({ story, today }: { story: Story; today: string }
   const start = Date.parse(`${today}T12:00:00Z`);
   const dots: DateDot[] = dated.flatMap(({ fact, day }) => {
     const slot = slots.get(fact.id);
-    return slot ? [{ name: fact.text, at: (Date.parse(`${day}T12:00:00Z`) - start) / (NEXT_DAYS * DAY_MS), slot }] : [];
+    // The first date's colour is slot 0: only a date with no slot at all is left out.
+    return slot !== undefined ? [{ name: fact.text, at: (Date.parse(`${day}T12:00:00Z`) - start) / (NEXT_DAYS * DAY_MS), slot }] : [];
   });
   return (
     <>
