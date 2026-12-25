@@ -4,7 +4,7 @@ import type { CompanyResearch } from '@/lib/ai/company-research';
 import { ResearchNotes } from './ResearchNotes';
 import { dayInWords } from '@/lib/local-day';
 import { deviceTimezone, nextUtcMidnightClock, zonePlace } from '@/lib/timezone';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from 'react';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
@@ -159,6 +159,18 @@ export interface CodeNext {
  * in demo mode (provider_unavailable) and drops every sample row before grounding, figures-only
  * replies included, so there is nothing for the tag to mark.
  */
+
+/**
+ * The Learn links load with the first answer, not with every page: they bring the lessons and topics with
+ * them. A load that fails (offline, or an old tab after a release) draws nothing and leaves the chat as it is.
+ */
+const LearnLinks = lazy(async (): Promise<{ default: ComponentType<{ question: string | null | undefined }> }> => {
+  try {
+    return { default: (await import('@/components/chat/LearnLinks')).LearnLinks };
+  } catch {
+    return { default: () => null };
+  }
+});
 
 export interface ChatMessage {
   commandGuide?: boolean;
@@ -1294,6 +1306,11 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                         </p>
                       )}
                     </AnswerCard>
+                    {!m.feedback && !m.commandGuide && (
+                      <Suspense fallback={null}>
+                        <LearnLinks question={[...shown.slice(0, i)].reverse().find((q) => q.role === 'user')?.content} />
+                      </Suspense>
+                    )}
                     {m.action && m.actionStatus !== 'dismissed' && actionBlock(m, i, m.action)}
                     {m.feedback && (
                       <AskFeedback
