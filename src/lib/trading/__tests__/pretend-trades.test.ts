@@ -83,7 +83,7 @@ describe('one pretend trade', () => {
     const kept = (reasons: unknown, price_day = '2026-11-20') => trade({ paper_trades: { entry_price: 182, price_day, reasons, exit_time: null, exit_price: null } }).lyraReasons;
     const shown = [{ short: 'Volume 2.4x usual', long: 'Volume 2.4 times its 20-day average' }, { short: 'Near its 60-day low', long: '3% above its 60-day low' }];
     expect(kept(shown)).toEqual({ tags: ['Volume 2.4x usual', 'Near its 60-day low'], day: '2026-11-20' });
-    // Kept, and the scan had nothing to show: not the same as none kept.
+    // Kept, and no tags were shown: not the same as none kept.
     expect(kept([])).toEqual({ tags: [], day: '2026-11-20' });
     expect(trade().lyraReasons).toBeNull();
     expect(kept(null)).toBeNull();

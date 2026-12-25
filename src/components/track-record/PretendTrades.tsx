@@ -169,9 +169,10 @@ function IdeaRow({ trade, now }: { trade: PretendTrade; now: Date }) {
           {/* A buy before the open is at the last close, so the price can be from the session before. */}
           {trade.countedFrom !== trade.boughtOn ? <Line name="Price from" words={dayOf(trade.countedFrom, now, true)} /> : null}
           <li className="border-b border-line py-[10px]">
-            <span className="block text-xs text-ink-3">{trade.lyraReasons ? `Lyra's scan showed, ${dayOf(trade.lyraReasons.day, now, true)}` : "Lyra's reasons"}</span>
+            {/* An empty kept list says only that no tags were shown: the sheet shows none for a name that is not a strong setup, or a row read on hourly bars. */}
+            <span className="block text-xs text-ink-3">{trade.lyraReasons?.tags.length ? `Lyra's scan showed, ${dayOf(trade.lyraReasons.day, now, true)}` : "Lyra's reasons"}</span>
             <span className="block break-words text-ink-2">
-              {trade.lyraReasons ? trade.lyraReasons.tags.join(', ') || 'Nothing to flag that day' : 'No reason kept'}
+              {trade.lyraReasons ? trade.lyraReasons.tags.join(', ') || 'No tags were shown' : 'No reason kept'}
             </span>
           </li>
           {trade.reason ? (
