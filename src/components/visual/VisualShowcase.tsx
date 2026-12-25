@@ -9,6 +9,10 @@ import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop
 import { BrandLogo } from '@/components/BrandLogo';
 import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
+import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
+import { shadeOf } from '@/lib/market/heat-words';
+import { treeMap } from '@/lib/tree-map';
+import { formatMove } from '@/lib/updates/flat-band';
 import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
 import { GitHubMark } from '@/components/GitHubMark';
 import { LogoTile } from '@/components/LogoTile';
@@ -33,6 +37,14 @@ const states = ['ready', 'example', 'sample', 'stale', 'loading', 'empty', 'unav
 const LONG_WORDS = Array.from({ length: 24 }, (_, i) => `Example line ${i + 1} of a long post.`).join('\n');
 
 /** A fixture gallery, not a market page. Every value below is visibly marked as an example. */
+const exampleHeat = treeMap(
+  [['EXA', 40, 1.8], ['EXB', 24, -0.4], ['EXC', 16, 0.3], ['EXD', 12, -2.1], ['EXE', 8, null]].map(([name, weight, move]) => ({ key: String(name), name: String(name), weight: Number(weight), move: move as number | null })),
+  { width: 254, height: 220 },
+).map(({ items, name, place, tooSmall }): HeatTile => {
+  const move = items[0]!.move;
+  return { key: name, name, text: move === null ? 'No price' : formatMove(move), shade: shadeOf(move), place, tooSmall, picked: name === 'EXA' ? true : undefined };
+});
+
 export function VisualShowcase() {
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [kind, setKind] = useState<typeof states[number]>('ready');
@@ -133,6 +145,8 @@ export function VisualShowcase() {
           <MarketTiles label="Example markets" tiles={[{ name: 'Example north', sub: 'Example index', move: '+0.4%', tone: 'up', values: [0, 0.2, -0.1, 0.3, 0.4] }, { name: 'Example south', sub: 'Example index', move: '-0.1%', tone: 'down' }]} />
           <ul><TickerRow symbol="EXA" company="Example Software" value="$84.10" sub="+3.2% today" subTone="up" spark={<Spark values={[0, 1, 0.5, 2, 3, 2.6, 4]} />} /></ul>
           <ThemeMap label="Example themes" blocks={[{ name: 'Example one', weight: 8, move: 3.1, text: '+3.1%' }, { name: 'Example two', weight: 5, move: 0.6, text: '+0.6%' }, { name: 'Example three', weight: 3, move: 1.2, text: '+1.2%' }, { name: 'Example four', weight: 4, move: -0.3, text: '-0.3%' }, { name: 'Example five', weight: 4, move: -2.4, text: '-2.4%' }]} />
+          <div className="h-[220px]"><HeatTiles label="Example heat map" tiles={exampleHeat} /></div>
+          <HeatKeys />
           <ChartOutline />
           <TilesOutline count={2} />
         </div>

@@ -1,13 +1,13 @@
 'use client';
 
 import { dayMove } from '@/lib/day-move';
-import { moveDayWords } from '@/lib/home-words';
+import { moveDayWords, moveSession } from '@/lib/home-words';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
-import { localDayIso } from '@/lib/local-day';
+import { dayLabel, localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
 import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
-import { bookOf, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal, addPurchaseDateHref, splitUnclearFix, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
+import { bookOf, convert, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal, addPurchaseDateHref, splitUnclearFix, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -24,6 +24,8 @@ import { barPriceAsOf, closeDayOf, lastCloseWords, sharedCloseDay, type PriceSta
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
 import { BookFigures } from '@/components/portfolio/BookFigures';
+import { HoldingsMapCard, HoldingsMapPending } from '@/components/portfolio/HoldingsMapCard';
+import { holdingsMap } from '@/lib/portfolio-map';
 import { dayFigure } from '@/lib/portfolio-figures';
 import { TradeCheckRow } from '@/components/portfolio/TradeCheckRow';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -494,6 +496,21 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     const rows = worth.length === 1 ? holdings : holdings.filter((holding) => currencyOf(holding) === currency);
     return dayFigure(rows, sessionMove, currency, audPerUsd, (counted) => moveDayWords(counted.map(moveSource)));
   });
+  // The heat map: each name by what it is worth, in the currency the total is printed in.
+  const heldMap = holdingsMap({
+    holdings,
+    currencies: worth.map(({ currency }) => currency),
+    into: (amount, from, to) => convert(amount, from, to, worth.length === 1 ? data.fx ?? null : null),
+    moveOf: sessionMove,
+  });
+  const mapSessions = holdings.filter((holding) => sessionMove(holding) !== null).map((holding) => moveSession(moveSource(holding)));
+  const mapDay = mapSessions[0] && mapSessions.every((session) => session?.day === mapSessions[0]!.day) ? dayLabel(mapSessions[0].day) : null;
+  const mapOpen = mapSessions.some((session) => session?.open);
+  function showList() {
+    const list = document.querySelector<HTMLElement>('[data-holdings-list]');
+    list?.focus({ preventScroll: true });
+    list?.scrollIntoView?.({ block: 'start' });
+  }
   // The gain since you bought, one line for each figure of worth. It sits one tap in, beside what was paid.
   const gainStats = gainLines.map((t): [string, string, string] => {
     const sign = t.pnl > 0 ? '+' : '';
@@ -690,10 +707,23 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       </div>
       )}
 
+      {bookRead && !empty && !adding && !opened && (pricesPending ? <HoldingsMapPending /> : (
+        <HoldingsMapCard
+          holdings={holdings}
+          read={heldMap}
+          day={mapDay && mapOpen ? `${mapDay}, so far` : mapDay}
+          whenOf={(holding) => moveDayWords([moveSource(holding)])}
+          hrefOf={(holding) => (openState(holding) === 'retired' ? undefined : `/tickers/${holding.symbol}`)}
+          onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}
+          onRest={showList}
+          source={`Prices: Yahoo Finance${mapOpen ? ', session open' : mapDay ? `, ${mapDay.split(' ')[0]} close` : ''}`}
+        />
+      ))}
+
       {/* The holdings take the full width; the forms sit in a row underneath, reached by Add holding. */}
       <section className={opened ? 'hidden' : 'grid gap-[12px]'}>
         {bookRead && !empty && !adding && !opened && (
-        <div className="overflow-hidden rounded-panel border border-line bg-panel">
+        <div tabIndex={-1} data-holdings-list className="overflow-hidden rounded-panel border border-line bg-panel focus:outline-none">
           <div className={`flex flex-wrap items-start justify-between gap-3 border-b border-line px-3 py-3 ${simple ? 'hidden' : 'max-md:hidden'}`}>
             <div className="min-w-0 flex-1 basis-64">
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Portfolio holdings</h2>
