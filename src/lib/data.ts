@@ -1018,7 +1018,8 @@ export const getSampleWatchlist = cache(async (): Promise<WatchlistRow[] | null>
   if (!data.lookAround) return null;
   const signalsBySymbol = new Map(data.signals.map((signal) => [signal.symbol, signal]));
   const retired = new Set(data.retiredSymbols ?? []);
-  const items = SAMPLE_WATCH.filter((symbol) => !retired.has(symbol)).map((symbol): WatchlistItemRecord => ({ symbol, target_price: null, is_active: true }));
+  // With no row id, a page has nothing to edit or remove.
+  const items = SAMPLE_WATCH.filter((symbol) => !retired.has(symbol)).map((symbol): WatchlistItemRecord => ({ id: '', symbol, target_price: null, target_signal_score: null, notes: null, is_active: true }));
   const quotes = await quoteUnscanned(items.map((item) => item.symbol), signalsBySymbol, retired);
   return mapWatchlist(items, [], data.tickers, signalsBySymbol, quotes, new Map());
 });
