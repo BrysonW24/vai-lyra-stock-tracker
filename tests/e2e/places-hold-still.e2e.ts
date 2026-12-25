@@ -48,13 +48,18 @@ const grows = async (place: Locator, from: number, by = 150) =>
  * Draws the form half a second after the page has loaded, as when it waits behind the loading screen. By then the
  * browser has stopped looking for it, so Lyra brings the reader there and holds it. When the browser gets there first
  * nothing is held: that is a known gap, and this keeps it from deciding the test.
+ *
+ * The page also gets a screen of room under the form, so the form itself must reach the top. Without it the page ends
+ * first, and Safari's test browser works out that end 8px off, the width of the scroll bars it draws.
  */
 const formDrawnLate = (page: Page) => page.addInitScript(() => {
   const hidden = new CSSStyleSheet();
   hidden.replaceSync('#watch-rule { display: none }');
-  document.adoptedStyleSheets = [hidden];
+  const room = new CSSStyleSheet();
+  room.replaceSync('body { padding-bottom: 100vh }');
+  document.adoptedStyleSheets = [room, hidden];
   window.addEventListener('load', () => setTimeout(() => {
-    document.adoptedStyleSheets = [];
+    document.adoptedStyleSheets = [room];
     // Lyra looks again when something joins the page, as the form itself does when React shows it.
     document.body.append(document.createComment(''));
   }, 500));
@@ -101,12 +106,14 @@ test('Back to a row: it is at the height it was opened from, and stays there whe
   await started(row);
   const top = () => row.evaluate((element) => Math.round(element.getBoundingClientRect().top));
   await row.evaluate((element) => document.documentElement.scrollBy({ top: element.getBoundingClientRect().top - 300, behavior: 'instant' }));
-  await expect.poll(top).toBe(300);
+  // Safari scrolls by whole pixels, so the row can start a pixel from 300: Back is held to where it really was.
+  const opened = await top();
+  expect(Math.abs(opened - 300), 'the row starts well down the screen').toBeLessThanOrEqual(1);
   await row.click();
   await expect(page.locator(`[data-holding-page="${NAMES[4]}"]`)).toBeVisible();
   await page.getByRole('button', { name: 'Back to Portfolio' }).click();
   await expect(row).toBeFocused();
-  const offItsHeight = async () => Math.abs((await top()) - 300);
+  const offItsHeight = async () => Math.abs((await top()) - opened);
   await expect.poll(offItsHeight).toBeLessThanOrEqual(2);
   const before = await downThePage(row);
   land();
