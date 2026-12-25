@@ -19,6 +19,7 @@ import { TILE_STATES } from './tile-states';
 import { reader, signIn, type SampleUser } from './session';
 import { HOW_IT_WORKS_STATES } from './how-it-works-states';
 import { smallTargets } from './tap-sizes';
+import { PRACTICE_STATES } from './practice-states';
 import { BODY_FLOOR_PX, CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX, TEXT_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
 import { VERDICT_STATES } from './verdict-states';
 
@@ -251,6 +252,8 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   ...DID_IT_PAY_STATES,
   // Market mood: the page, each state it has, Home's row and the World board's card.
   ...MOOD_STATES,
+  // A past setup on Practice, before and after a choice.
+  ...PRACTICE_STATES,
 ];
 
 /** A finger needs 44px. */
