@@ -1,0 +1,8 @@
+{
+  "title": "Each Portfolio row says its price's day on a phone",
+  "highlights": [
+    "On a phone, when your holdings' prices are not all from the same close, each row now says which day its price is from. Before, that was one tap down.",
+    "When every price is from one close, the day is still said once under the list."
+  ],
+  "bump": "patch"
+}
