@@ -46,7 +46,7 @@ for (const width of [320, 375, 393, 430]) {
           row.boundingBox(),
           row.getByText(/·/).boundingBox(),
           row.getByText(/^(NWRX|HGDX\.AX|ADBX)$/).boundingBox(),
-          row.getByText(/^A?\$/).boundingBox(),
+          row.getByText(/^(US|A)\$/).boundingBox(),
         ]);
         expect(company!.width, 'the company has the row, less the small line').toBeGreaterThan(all!.width * 0.7);
         expect(company!.height, 'a long company takes three lines at most').toBeLessThan(56);
@@ -89,7 +89,7 @@ test('from 640px the row is as drawn: the company under the ticker, beside the l
   const [company, symbol, price] = await Promise.all([
     row.getByText(/·/).boundingBox(),
     row.getByText('HGDX.AX', { exact: true }).boundingBox(),
-    row.getByText(/^A?\$/).boundingBox(),
+    row.getByText(/^(US|A)\$/).boundingBox(),
   ]);
   expect(Math.abs(company!.x - symbol!.x)).toBeLessThanOrEqual(1);
   expect(company!.y).toBeGreaterThanOrEqual(symbol!.y + symbol!.height - 1);
