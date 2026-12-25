@@ -4,6 +4,7 @@
  * into a compact CONTEXT block for the copilot, and derives a response tone from the user's
  * onboarding profile. The model phrases; it never invents a number or gives advice.
  */
+import { priceDay } from '@/lib/today';
 import { currencyOf, isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes, onePerName, uniqueNames } from '@/lib/portfolio-totals';
 import { ipoGrounding } from '@/lib/ai/ipo-facts';
 import { calendarGrounding } from '@/lib/ai/calendar-facts';
@@ -356,11 +357,12 @@ function soloMarketLines(close: CloseSetups | null): string[] {
 const signalLine = (s: SignalRow, first = '') =>
   `- ${s.symbol}: ${first}${scorePhrase(s.score, s.scoreDelta)}, RSI ${s.rsi.toFixed(1)} (${rsiBandWord(s.rsi).text}), MACD ${s.macdState}, vol ${formatVolumeRatio(s.volumeRatio)}, ${plainStatus(s.status)}`;
 
-/** What a holding is worth, its gain and its weight, in the words both HOLDINGS and the line of a name asked about use. */
+/** What a holding is worth, its gain, its weight and the day of the price behind them, in the words both HOLDINGS and the line of a name asked about use. */
 function holdingFigures(h: PortfolioHolding, cardOwnsBook: boolean): string {
   const weight = !cardOwnsBook && Number.isFinite(h.portfolioWeight) ? `, weight ${Math.round(h.portfolioWeight)}%` : '';
   const gain = hasCost(h) ? `${formatSignedPercent(h.unrealisedPnlPercent)}${splitCaveat(h)}` : NO_COST;
-  return `${cardOwnsBook ? `P/L ${gain}` : `${formatCurrency(h.marketValue, currencyOf(h))} (${gain})`}${weight}`;
+  const day = priceDay(h);
+  return `${cardOwnsBook ? `P/L ${gain}` : `${formatCurrency(h.marketValue, currencyOf(h))} (${gain})`}${weight}, ${day ? `price of ${day}` : 'the day of its price is not known'}`;
 }
 
 /** The day's move with its day, then the reasons its card shows, from the same function, so Ask and the card agree. */
@@ -376,7 +378,7 @@ function moveAndReasons(s: SignalRow, solo: boolean): string {
  * A name the reader holds starts with their own figures: "How is my holding doing?" was answered from this line with
  * the score alone. `held` is their saved book, never the sample one; a book kept on the device has its own block.
  */
-function askedNameLines(signals: SignalRow[], asked: string[], solo: boolean, held: PortfolioHolding[], cardOwnsBook: boolean, deviceNames: string[]): string[] {
+function askedNameLines(signals: SignalRow[], asked: string[], solo: boolean, held: PortfolioHolding[], cardOwnsBook: boolean): string[] {
   const rows = asked.flatMap((symbol) => signals.find((s) => s.symbol === symbol) ?? []);
   if (rows.length === 0) return [];
   const mine = new Map(onePerName(held).map((h) => [h.symbol, h]));
@@ -387,9 +389,7 @@ function askedNameLines(signals: SignalRow[], asked: string[], solo: boolean, he
       const holding = mine.get(s.symbol);
       return `${signalLine(s, holding ? `the reader holds it, ${holdingFigures(holding, cardOwnsBook)}, ` : '')}${isKnown(s.score) && parts.length ? `. Points: ${parts.map((part) => `${part.label} ${part.value} of ${part.max}`).join(', ')}` : ''}. ${moveAndReasons(s, solo)}`;
     }),
-    ...(rows.some((s) => mine.has(s.symbol)) ? ['When asked how a holding is doing, say first how it has done since they bought it, from its line here, and then its score.'] : []),
-    ...(rows.some((s) => deviceNames.includes(s.symbol)) ? ['When asked how a holding is doing, say first what SOLO DEVICE DATA gives on it, if it is listed under HOLDINGS there, and then its score.'] : []),
-    "A name with reasons is one to watch: Home's Ones to watch list and its own page show those reasons, so give them when asked why it is there. Lyra does not know why a price moved: give the move, say so, and never say a dated item caused it.",
+    "A name with reasons is one to watch: Home's Ones to watch list and its own page show those reasons, so give them when asked why it is there. Lyra does not know why a price moved: give the move, say so, and never say a dated item caused it or did not.",
   ];
 }
 
@@ -517,7 +517,7 @@ export function buildGrounding(
   for (const s of topSignals) {
     lines.push(signalLine(s));
   }
-  lines.push(...askedNameLines(data.signals, asked, soloMode, data.mode === 'supabase' && !soloMode ? data.portfolio : [], cardOwnsBook, deviceNames));
+  lines.push(...askedNameLines(data.signals, asked, soloMode, data.mode === 'supabase' && !soloMode ? data.portfolio : [], cardOwnsBook));
 
   // Every name the engine calls a strong setup - the same list and count the Updates page shows. The
   // prime list below is a stricter subset; "which names are strong" is answered from THIS list.

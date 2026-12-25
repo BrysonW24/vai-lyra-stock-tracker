@@ -69,27 +69,24 @@ describe('the score of a name outside the top eight', () => {
 });
 
 describe('a name the reader holds', () => {
-  const holding = { ...demoDashboardData.portfolio[0]!, symbol: 'NVDA', marketValue: 3100, unrealisedPnl: 300, unrealisedPnlPercent: 10.7, portfolioWeight: 40 };
+  const holding = { ...demoDashboardData.portfolio[0]!, symbol: 'NVDA', marketValue: 3100, unrealisedPnl: 300, unrealisedPnlPercent: 10.7, portfolioWeight: 40, priceBarDay: '2026-12-18' };
   const line = (over: object = {}, options: object = {}) =>
     buildGrounding({ ...data, mode: 'supabase', portfolio: [{ ...holding, ...over }] } as typeof data, NOW, undefined, { asked: ['NVDA'], ...options }).split('\n').find((one) => /^- NVDA: .*Points:/.test(one));
 
   it('starts with what it is worth, its gain and its weight, then its score', () => {
-    expect(line()).toMatch(/^- NVDA: the reader holds it, \$3,100\.00 \(\+10\.7%\), weight 40%, score 57/);
+    expect(line()).toMatch(/^- NVDA: the reader holds it, \$3,100\.00 \(\+10\.7%\), weight 40%, price of 2026-12-18, score 57/);
   });
 
   it('keeps the rules HOLDINGS has: no gain with no saved cost, and no value or weight when the card gives them', () => {
-    expect(line({}, { cardOwnsBook: true })).toMatch(/^- NVDA: the reader holds it, P\/L \+10\.7%, score 57/);
-    expect(line({ averagePrice: 0, unrealisedPnlPercent: Number.NaN })).not.toContain('10.7%');
+    expect(line({}, { cardOwnsBook: true })).toMatch(/^- NVDA: the reader holds it, P\/L \+10\.7%, price of 2026-12-18, score 57/);
+    expect(line({ averagePrice: 0, unrealisedPnlPercent: Number.NaN })).toContain('(No cost saved)');
+    expect(line({ priceBarDay: null, priceSessionDate: undefined, priceAsOf: null })).toContain('the day of its price is not known, score 57');
   });
 
   it('is never said of the sample book', () => {
     expect(buildGrounding({ ...data, mode: 'demo', portfolio: [holding] } as typeof data, NOW, undefined, { asked: ['NVDA'] })).not.toContain('the reader holds it');
     expect(line({}, { soloMode: true })).not.toContain('the reader holds it');
     expect(given('NVDA?')).not.toContain('the reader holds it');
-  });
-
-  it('a book kept on the device is pointed to, not repeated', () => {
-    expect(buildGrounding(data, NOW, undefined, { asked: ['NVDA'], deviceNames: ['NVDA'], soloMode: true })).toContain('say first what SOLO DEVICE DATA gives on it');
   });
 });
 
