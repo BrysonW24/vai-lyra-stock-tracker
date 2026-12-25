@@ -198,6 +198,8 @@ describe('when the worth is from', () => {
     expect(worthWhen([{ symbol: 'NVDA', ...read }, { symbol: 'AMD', ...read }], saturday)).toBe('At the Thu 24 Dec close');
     expect(worthWhen([{ symbol: 'NVDA', ...read }, { symbol: 'AMD', ...read, priceDay: '2026-12-23' }], saturday)).toBe('Each at its latest price');
     expect(worthWhen([{ symbol: 'NVDA', ...read }, { symbol: 'BHP.AX', sessionDate: '2026-12-24' }], saturday)).toBe('At the Thu 24 Dec close');
+    // New York and Sydney closed on different days: each says its own.
+    expect(worthWhen([{ symbol: 'BHP.AX', sessionDate: '2026-12-24' }, { symbol: 'NVDA', ...read, priceDay: '2026-12-23' }], saturday)).toBe('At the US Wed 23 Dec and ASX Thu 24 Dec closes');
   });
 
   it('claims no day for prices that carry none', () => {

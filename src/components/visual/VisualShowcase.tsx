@@ -251,7 +251,7 @@ export function VisualShowcase() {
           <div className="h-[220px]"><HeatTiles label="Example heat map" tiles={exampleHeat} /></div>
           <HeatKeys />
           <MarketMapPending />
-          <MarketMapFailed lastRead="at 9:41 pm (example)" />
+          <MarketMapFailed lastScan="at 9:41 pm (example)" />
         </div>
       ))}
       {frame('Every stock as a dot: too few names, being read, and not read', (

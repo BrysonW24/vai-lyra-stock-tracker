@@ -19,7 +19,7 @@ import { holdingsFall, type FallSpan } from '@/lib/below-peak';
 import { fallCard, fallTiles, nameFall, type LimitRead } from '@/lib/fall-card';
 import { FallLimitInput, MAX_FALL_LIMIT_PCT, MIN_FALL_LIMIT_PCT } from '@/lib/fall-limit';
 import { howItWorks } from '@/lib/how-it-works-links';
-import { dayInWords } from '@/lib/local-day';
+import { markSourceWords, sessionsBehind } from '@/lib/mark-price';
 import { whyWords } from '@/lib/portfolio-first-card';
 import { namesBySize, type ClosesBySymbol } from '@/lib/portfolio-lines';
 import { ADD_PURCHASE_DATE_HREF } from '@/lib/portfolio-totals';
@@ -76,14 +76,13 @@ function useCloses(key: string): { closes: ClosesBySymbol | null | undefined; ag
   };
 }
 
-/** The last day any of these closes is from, for the source line. */
+/** The day these closes run to, each exchange's own: a US line can end the day before an Australian one. */
 function sourceOf(closes: ClosesBySymbol | null | undefined): string {
-  let last: { day: string; open: boolean } | null = null;
-  for (const series of Object.values(closes ?? {})) {
-    const day = series?.dates[series.dates.length - 1];
-    if (series && day && (!last || day > last.day)) last = { day, open: series.lastDayFinished === false };
-  }
-  return last ? `Prices: Yahoo Finance, ${dayInWords(last.day)}${last.open ? ' so far' : ' close'}` : 'Prices: Yahoo Finance';
+  const last = Object.entries(closes ?? {}).flatMap(([symbol, series]) => {
+    const priceDay = series?.dates.at(-1);
+    return series && priceDay ? [{ symbol, priceDay, priceFinal: series.lastDayFinished !== false }] : [];
+  });
+  return markSourceWords(sessionsBehind(last)) ?? 'Prices: Yahoo Finance';
 }
 
 const Facts = ({ facts }: { facts: string[] }) =>

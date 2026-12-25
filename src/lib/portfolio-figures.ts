@@ -8,7 +8,7 @@
 import type { StatTile } from '@/components/ScreenKitCards';
 import { formatWholeCurrency } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
-import { barPriceAsOf, quoteWhen, type PriceStamp } from '@/lib/price-as-of';
+import { barPriceAsOf, listingOf, quoteWhen, type PriceStamp } from '@/lib/price-as-of';
 import { signedPct } from '@/lib/portfolio-first-card';
 import { dayPushes, type DayPush } from '@/lib/portfolio-lines';
 import { uniqueNames } from '@/lib/portfolio-totals';
@@ -157,8 +157,25 @@ export function worthWhen(prices: readonly PriceStamp[], now: Date = new Date())
   });
   if (read.every((label) => label === undefined)) return undefined;
   const [label] = read;
-  if (!label || read.some((other) => other !== label)) return 'Each at its latest price';
+  if (!label || read.some((other) => other !== label)) return eachClose(prices, read) ?? 'Each at its latest price';
   return label;
+}
+
+/** "At the US Wed 23 Dec and ASX Thu 24 Dec closes", the earlier day first. Null unless every price is a close and each exchange has one. */
+function eachClose(prices: readonly PriceStamp[], read: ReadonlyArray<string | undefined>): string | null {
+  const closes = new Map<string, string>();
+  for (const [place, price] of prices.entries()) {
+    const close = read[place]?.match(/^At the (.+) close$/)?.[1];
+    const listing = listingOf(price.symbol);
+    const market = listing.sessions ?? listing.place;
+    if (!close || (closes.get(market) ?? close) !== close) return null;
+    closes.set(market, close);
+  }
+  const dayOf = (market: string) => prices.flatMap((price) => {
+    const listing = listingOf(price.symbol);
+    return (listing.sessions ?? listing.place) === market ? [price.sessionDate ?? price.priceDay ?? ''] : [];
+  })[0] ?? '';
+  return `At the ${[...closes].sort(([a], [b]) => dayOf(a).localeCompare(dayOf(b))).map(([market, close]) => `${market} ${close}`).join(' and ')} closes`;
 }
 
 export interface BookFigures {

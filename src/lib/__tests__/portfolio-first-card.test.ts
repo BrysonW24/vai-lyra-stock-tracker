@@ -92,6 +92,15 @@ describe('you against the S&P 500 since you bought', () => {
     expect(card.head.value).toBe('+2.2 points');
   });
 
+  it('gives each side its own day when the shares are priced to a later day than the index', () => {
+    const later = held({ currentPrice: 150, priceBarDay: '2026-12-07', priceFinal: true });
+    const card = youCard([later], market(index), { NVDA: nvda }, null, 'Bought');
+    expect(card.head.notes?.[0]).toBe('Since you bought, with the S&P 500 to Fri 4 Dec.');
+    expect(card.head.notes?.[1]).toMatch(/^Share prices: Yahoo Finance, (Monday|Mon 7 Dec)'s close\.$/);
+    // The same day on both sides is one sentence, as before.
+    expect(youCard([{ ...later, priceBarDay: '2026-12-04' }], market(index), { NVDA: nvda }, null, 'Bought').head.notes?.[0]).toBe('Since you bought, to Fri 4 Dec.');
+  });
+
   it('is red and signed when the index is ahead', () => {
     const card = youCard([held({ marketValue: 1100 })], market(index), { NVDA: nvda }, null, 'Bought');
     expect(card.head).toMatchObject({ value: '-10.0 points', tone: 'down', change: '+10.0% against +20.0%' });

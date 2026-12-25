@@ -115,11 +115,22 @@ describe('the lines under Home', () => {
   });
 });
 
+describe('scores counted to a different close on each exchange', () => {
+  it('names each exchange once, and claims no day when one exchange has several', () => {
+    const us = row({ scoredDay: '2026-12-09', priceDay: '2026-12-10' });
+    const asx = row({ symbol: 'BHP.AX', scoredDay: '2026-12-10' });
+    expect(homeSourceLines(data([us, asx]), { now: NOW })[2]).toBe('Scores: Lyra, US Wednesday, ASX Thursday');
+    expect(homeSourceLines(data([us, row({ scoredDay: '2026-12-10', priceDay: '2026-12-10' }), asx]), { now: NOW })[2]).toBe('Scores: Lyra, not all from one close');
+  });
+});
+
 describe("the S&P 500's move beside the book", () => {
-  it('carries its own day once that session has closed, and none while it moves', () => {
+  it('carries its own day once that session has closed, and the day it was still moving on until then', () => {
     const market = { sp500ChangePct: 0.4, source: 'live' as const, days: { sp500: '2026-12-11' } };
     expect(indexMove(market, false)).toEqual({ pct: 0.4, sample: false, day: '2026-12-11' });
-    expect(indexMove({ ...market, movingAt: { sp500: '2026-12-11T18:00:00Z' } }, false)).toEqual({ pct: 0.4, sample: false });
+    expect(indexMove({ ...market, movingAt: { sp500: '2026-12-11T18:00:00Z' } }, false)).toEqual({ pct: 0.4, sample: false, movingDay: '2026-12-11' });
+    // 1am on Saturday in UTC is still Friday in New York.
+    expect(indexMove({ ...market, movingAt: { sp500: '2026-12-12T01:00:00Z' } }, false)).toMatchObject({ movingDay: '2026-12-11' });
     expect(indexMove({ ...market, days: undefined }, false)).toEqual({ pct: 0.4, sample: false });
   });
 });

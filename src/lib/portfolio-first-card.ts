@@ -1,5 +1,6 @@
 import { compareWithIndex, leftOutWords, notCompared, notComparedWords, sameMoneyLines, type Comparison } from '@/lib/portfolio-frame';
 import { holdingLines, indexLine, timeWeightedLine, type ClosesBySymbol, type LeftOutOfLine, type LineSpan, type NotInLine, type PeriodSpan } from '@/lib/portfolio-lines';
+import { heldPriceWords, heldSessions } from '@/lib/mark-price';
 import { currencyOf, SHARES_UNCLEAR } from '@/lib/portfolio-totals';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import type { FrameMarket } from '@/lib/request-portfolio-frame';
@@ -241,6 +242,21 @@ function coverOf(row: Comparison, holdings: PortfolioHolding[]): string {
   return `${counted} of your ${names} holdings${share === null ? '' : `, ${share < 1 ? 'under 1' : share}% of their value`}`;
 }
 
+/**
+ * The day both sides run to, in one sentence when it is the same day. The index has its own last close, and your side is
+ * worked out at each share's latest price, which can be a day later or from a session still open: then each says its own.
+ */
+function sinceBoughtTo(holdings: PortfolioHolding[], row: Comparison): string[] {
+  const out = new Set(row.leftOut.filter((left) => !left.partly).map((left) => left.symbol));
+  const counted = holdings.filter((holding) => currencyOf(holding) === row.currency && !out.has(holding.symbol));
+  const sessions = heldSessions(counted);
+  const day = dayOfWeekWords(row.indexDate);
+  const apart = sessions.some((session) => session.open || session.early || session.oldest || session.day !== row.indexDate);
+  // A price that came with no day cannot be set against the index's day.
+  if (!apart || sessions.some((session) => session.undated)) return [`Since you bought, to ${day}.`];
+  return [`Since you bought, with the ${INDEX} to ${day}.`, `${heldPriceWords(counted)}.`];
+}
+
 function youSinceBought(holdings: PortfolioHolding[], market: CardMarket, closes: ClosesBySymbol | null, actions: ActionsBySymbol | null, labels: CardLabels, money: CardMoney): YouCard {
   const compared = compareWithIndex(holdings, market.indices, market.funds, actions);
   const row = compared.find((found) => found.currency === money);
@@ -261,7 +277,7 @@ function youSinceBought(holdings: PortfolioHolding[], market: CardMarket, closes
     };
   }
   const part = row.leftOut.length > 0;
-  const sinceTo = `Since you bought, to ${dayOfWeekWords(row.indexDate)}.`;
+  const sinceTo = sinceBoughtTo(holdings, row);
   const dividends = row.withDividends ? 'Dividends counted on both sides.' : 'Price only on both sides: no dividends in either.';
   const read = closes ? sameMoneyLines(holdings, row, closes, market.indices, market.funds, actions) : null;
   // Bought on the last day read, or after it: one point is no line.
@@ -276,7 +292,7 @@ function youSinceBought(holdings: PortfolioHolding[], market: CardMarket, closes
     head: {
       label: part ? labels.part : labels.since,
       ...gap(row.yoursPct, row.indexPct),
-      notes: part ? [`${coverOf(row, holdings)}.`, sinceTo] : [sinceTo, dividends],
+      notes: part ? [`${coverOf(row, holdings)}.`, ...sinceTo] : [...sinceTo, dividends],
     },
     chart: lines
       ? {

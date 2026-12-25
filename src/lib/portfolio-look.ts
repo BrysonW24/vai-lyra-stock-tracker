@@ -116,7 +116,7 @@ export function needsALook({ holdings, closes, indices, calendar, reader, now = 
         key: `month:${symbol}`,
         kind: 'down' as const,
         text: `${symbol} is down ${signedPct(line.changePct).slice(1)} over a month`,
-        detail: besideWords(currencyOf(lots[0]!), read.days, line.to, indices) ?? `To ${dayOfWeekWords(line.to)}`,
+        detail: [besideWords(currencyOf(lots[0]!), read.days, line.to, indices), `to ${dayOfWeekWords(line.to)}`].filter(Boolean).join(', ').replace(/^to /, 'To '),
         date: line.to,
         symbol,
       },
@@ -128,6 +128,7 @@ export function needsALook({ holdings, closes, indices, calendar, reader, now = 
   const rows = [...shared.filter((row) => !coming.includes(row)), ...falls, ...coming];
   const more = rows.length - LOOK_ROWS;
   const notes = [
+    ...(rows.slice(0, LOOK_ROWS).some((row) => row.key.startsWith('month:')) ? ["The month's prices: Yahoo Finance."] : []),
     ...(more > 0 ? [`${more} more like ${more === 1 ? 'this' : 'these'}.`] : []),
     ...(unread ? [closes === null ? "The month's prices could not be read." : "Some of the month's prices could not be read."] : []),
     ...(reader.limitsUnread ? ['Your limits could not be read.'] : []),
