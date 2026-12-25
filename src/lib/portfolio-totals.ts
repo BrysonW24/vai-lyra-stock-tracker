@@ -371,6 +371,19 @@ export function weightText(holding: Pick<PortfolioHolding, 'portfolioWeight' | '
   return own !== undefined && Number.isFinite(own) ? `${formatPercent(own)}${ofCurrency(holding)}` : formatPercent(holding.portfolioWeight);
 }
 
+export interface ListedWeight {
+  pct: number;
+  /** The currency it is a share of, when two are held: "AUD", or 'unknown'. Null when it is of the whole book. */
+  of: string | null;
+}
+
+/** One name's weight, its lots together, from the same figures `weightText` prints on each lot's row. Null when a row has none. */
+export function listedWeight(lots: ReadonlyArray<Parameters<typeof weightText>[0]>): ListedWeight | null {
+  const own = lots.some((lot) => lot.currencyWeight !== undefined && Number.isFinite(lot.currencyWeight));
+  const pct = lots.reduce((sum, lot) => sum + (lot.splitCheck ? Number.NaN : (own ? lot.currencyWeight : lot.portfolioWeight) ?? Number.NaN), 0);
+  return pct > 0 ? { pct, of: own ? currencyOf(lots[0]!) : null } : null;
+}
+
 /**
  * A phone row's share in the render's whole percent: "44% of book", or "62% of AUD" in a book held in
  * two currencies, where each currency's holdings are shares of their own total.

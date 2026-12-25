@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
+import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { standingOn } from '@/lib/goal';
 import { GOAL_COLUMNS, planFromRow } from '@/lib/goal-input';
@@ -43,6 +44,13 @@ describe('the stand-in for Supabase', () => {
       expect(standingOn(planFromRow(row)!, new Date().toISOString().slice(0, 10), money!.cash_available).status).toBe(status);
     }
     expect((await as(ALERTS).from('account_goals').select(GOAL_COLUMNS).eq('user_id', ALERTS).maybeSingle()).data).toBeNull();
+  });
+
+  it('names each table of sample rows once: joining two branches can name one twice, and the first list is then lost', () => {
+    const text = readFileSync('tests/signed-in/rows.json', 'utf8');
+    const named = [...text.slice(text.indexOf('\n "tables": {')).matchAll(/^ {2}"(\w+)": /gm)].map((found) => found[1]);
+    expect(new Set(named)).toEqual(new Set(Object.keys(JSON.parse(text).tables)));
+    expect(named.filter((name, i) => named.indexOf(name) !== i)).toEqual([]);
   });
 
   it('gives each reader their own row: one with stock alerts, one in Briefs only', async () => {
@@ -91,6 +99,19 @@ describe('the stand-in for Supabase', () => {
     const seen = async (reader: string) => ((await as(reader).from('stock_tickers').select('*')).data ?? []).map((row) => row.symbol);
     expect(await seen(TRYING)).toContain('KO');
     expect(await seen(ALERTS)).not.toContain('KO');
+  });
+
+  it('gives the charts reader a whole scan, each name once, with its filings, and nobody else any of it', async () => {
+    const CHARTS = '00000000-0000-4000-8000-00000000c4a7';
+    const scan = (await as(CHARTS).from('stock_tickers').select('*')).data ?? [];
+    const symbols = scan.map((row) => row.symbol);
+    expect(symbols.length).toBeGreaterThan(30);
+    expect(new Set(symbols).size).toBe(symbols.length);
+    expect(scan.find((row) => row.symbol === 'NVDA')).toMatchObject({ newest: [{ close: 188 }], stock_signals: [{ raw_payload: { close: 188, price_change_1d: 1.8 } }] });
+    expect(scan.find((row) => row.symbol === 'ABBV').stock_signals[0].raw_payload).not.toHaveProperty('price_change_1d');
+    const filed = (await as(CHARTS).from('company_values').select('*')).data ?? [];
+    expect(filed.find((row) => row.symbol === 'SNOW')).toMatchObject({ cover_shares: null, no_value_reason: 'foreign_accounts', profit_usd: -1e9 });
+    expect(((await as(ALERTS).from('stock_tickers').select('*')).data ?? []).map((row) => row.symbol)).not.toContain('AVGO');
   });
 
   it('gives the reader who tries an idea one priced company, so Plan opens on it, and the others NVDA', async () => {

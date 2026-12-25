@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { cleanup, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { isValidElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const at = vi.hoisted(() => ({ data: {} as Record<string, unknown>, saved: {} as Record<string, unknown>, money: null as unknown }));
@@ -10,8 +10,22 @@ vi.mock('@/lib/data', () => ({ getDashboardData: async () => at.data }));
 vi.mock('@/lib/market-context-live', () => ({ getFxRatesLive: async () => null }));
 vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => at.money }));
 vi.mock('@/lib/goal-saved', () => ({ readSavedGoal: async () => at.saved }));
-vi.mock('@/lib/goal-road-read', () => ({ readGoalRoad: async () => null }));
+vi.mock('@/lib/goal-road-read', () => ({ readGoalRoad: async () => ({}) }));
+vi.mock('@/components/goal/RoadPage', () => ({ RoadPage: ({ names }: { names: number }) => <p>road over {names} names</p> }));
+import { demoDashboardData } from '@/lib/demo-data';
 const { default: GoalPage } = await import('../page');
+/** The road is an async part of the page: found and awaited, since this renderer can't. */
+async function RoadOf(node: ReactNode): Promise<ReactNode> {
+  const all: unknown[] = [node];
+  for (const next of all) {
+    if (Array.isArray(next)) all.push(...next);
+    else if (isValidElement<Record<string, unknown>>(next)) {
+      if (typeof next.type === 'function' && next.type.name === 'Road') return (next.type as (props: object) => Promise<ReactNode>)(next.props);
+      all.push(next.props.children, next.props.fallback);
+    }
+  }
+  throw new Error('no road on the page');
+}
 const { default: SetGoalPage } = await import('../set/page');
 
 const goal = { kind: 'amount', targetValue: 250_000, targetDate: '2034-06-30', startAmount: 82_000, startDate: '2026-06-24', monthlyAddition: 500, additionDay: 24, currency: 'AUD' };
@@ -32,6 +46,18 @@ describe('/goal', () => {
     at.money = { baseCurrency: 'AUD', cashAvailable: null };
     render(await GoalPage({}));
     expect(text()).toContain('A$82,000 when you set it');
+  });
+  it.each([[null], [{ baseCurrency: null, cashAvailable: 91_400 }]])('with settings that were not read (%j), says so and draws no road', async (money) => {
+    at.money = money;
+    render(await GoalPage({}));
+    expect(text()).toContain('your cash and currency');
+    expect(text()).not.toMatch(/A\$|road over|when you set it/);
+  });
+  it('counts a name bought twice once', async () => {
+    const lot = { ...demoDashboardData.portfolio[0]!, symbol: 'BHP.AX', currency: 'AUD' };
+    at.data = { mode: 'supabase', portfolio: [lot, lot, { ...lot, symbol: 'CBA.AX' }] };
+    render(await RoadOf(await GoalPage({})));
+    expect(text()).toContain('road over 2 names');
   });
   it('draws no road from a book in another currency, and says why', async () => {
     at.money = { baseCurrency: 'USD', cashAvailable: 10 };

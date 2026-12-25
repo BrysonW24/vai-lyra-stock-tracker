@@ -16,9 +16,10 @@ import { formatWholeCurrency } from '@/lib/format';
 import { formatRate } from '@/lib/goal';
 import { monthWords } from '@/lib/goal-chart';
 import type { SavedGoal } from '@/lib/goal-input';
-import { goalNow, roadStart, type RoadStart } from '@/lib/goal-now';
+import { goalNow, moneyUnread, roadStart, type RoadStart } from '@/lib/goal-now';
 import { readGoalRoad } from '@/lib/goal-road-read';
 import { readSavedGoal } from '@/lib/goal-saved';
+import { uniqueNames } from '@/lib/portfolio-totals';
 
 export const metadata = { title: 'Your goal' };
 export const dynamic = 'force-dynamic';
@@ -42,7 +43,8 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
   const [params, data, saved, constraints, fx] = await Promise.all([searchParams, getDashboardData(), readSavedGoal(), getUserConstraints().catch(() => null), getFxRatesLive().catch(() => null)]);
   const now = goalNow(data.portfolio, constraints, fx);
   const goal = saved.state === 'saved' && data.mode === 'supabase' ? saved.goal : null;
-  const start = goal && roadStart(goal, now);
+  const unread = moneyUnread(saved, constraints?.baseCurrency ?? null);
+  const start = goal && !unread ? roadStart(goal, now) : null;
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-[16px] pb-28 text-ink lg:max-w-[1160px] xl:pb-6">
@@ -52,14 +54,14 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
         ) : saved.state === 'none' ? (
           <section className={CARD}><NoGoalYet /></section>
         ) : !goal || !start || data.unavailable ? (
-          <DataUnavailable what={goal ? 'your holdings' : 'your goal'} />
+          <DataUnavailable what={!goal ? 'your goal' : unread ? 'your cash and currency' : 'your holdings'} />
         ) : (
           <>
             {'lines' in start ? (
               <section className={CARD}><NothingToDraw lines={start.lines} button="Change your goal" /></section>
             ) : (
               <Suspense fallback={<div role="status" className={`${CARD} p-[16px]`}><span className="sr-only">Loading the road to your goal</span><ChartOutline tall={176} /></div>}>
-                <Road goal={goal} amount={start.amount} names={data.portfolio.length} firstYears={params?.first === '10'} />
+                <Road goal={goal} amount={start.amount} names={uniqueNames(data.portfolio).length} firstYears={params?.first === '10'} />
               </Suspense>
             )}
             {now.note ? <p className="px-[4px] text-small text-ink-3">{now.note}</p> : null}

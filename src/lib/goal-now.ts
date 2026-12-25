@@ -1,4 +1,6 @@
+import { formatRate, pathLines, standingOn } from '@/lib/goal';
 import type { SavedGoal } from '@/lib/goal-input';
+import type { SavedGoalRead } from '@/lib/goal-saved';
 import { currencyWord } from '@/lib/money-named';
 import { bookTotals } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -31,4 +33,43 @@ export function roadStart(goal: SavedGoal, now: GoalNow): RoadStart {
   if (now.empty) return { amount: goal.startAmount, given: true };
   if (now.currency === goal.currency) return { amount: now.amount, given: false };
   return { lines: [`Your goal is in ${currencyWord(goal.currency)}.`, `Your holdings are added up in ${currencyWord(now.currency)}, so no road is drawn.`] };
+}
+
+/**
+ * A goal can't be saved without a currency (the route refuses it), so one beside no currency means the reader's own
+ * settings, their cash among them, were not read. Their cash is then unknown, never nothing.
+ */
+export const moneyUnread = (saved: SavedGoalRead, baseCurrency: string | null): boolean => saved.state === 'saved' && baseCurrency === null;
+
+/** The signed-in reader's goal as a plan (account_goals), for Home's card. Left out when it could not be read: the card is then as it was. */
+export type GoalCardPlan =
+  | { state: 'none' }
+  | {
+      state: 'saved';
+      /** It has no date yet, so there is no path to be ahead of or behind. */
+      noDate?: boolean;
+      /** The goal in a few words when it is a rate, not a figure: "8% a year". */
+      rate: string | null;
+      /** Ahead or behind the plan's own path, one sentence a line. Empty when what they have now is not known, or is in another currency. */
+      standing: string[];
+      /** What "To 2034" needs: the year of its date, and where its road starts, in the goal's own currency. Null when there is none to offer. */
+      road: { year: string; amountNow: number; currency: string } | null;
+    };
+
+/** `live` is the reader's own data, not the sample or Solo; `equity` is null when there is no book to compare. */
+export function goalCardPlan({ saved, live, baseCurrency, bookCurrency, equity, today }: { saved: SavedGoalRead; live: boolean; baseCurrency: string | null; bookCurrency: string; equity: number | null; today: string }): GoalCardPlan | undefined {
+  if (!live) return undefined;
+  if (saved.state !== 'saved') return saved.state === 'none' ? { state: 'none' } : undefined;
+  const { goal } = saved;
+  const read = !moneyUnread(saved, baseCurrency);
+  const known = read && equity !== null && goal.currency === bookCurrency;
+  // Nothing saved in Lyra: the road starts from the amount they gave with the goal, as `roadStart` has it.
+  const amountNow = known ? equity : read && equity === null ? goal.startAmount : null;
+  return {
+    state: 'saved',
+    noDate: goal.targetDate === null,
+    rate: goal.kind === 'yearly_rate' ? `${formatRate(goal.targetValue)} a year` : null,
+    standing: known ? pathLines(standingOn(goal, today, equity)) : [],
+    road: amountNow !== null && goal.targetDate !== null ? { year: goal.targetDate.slice(0, 4), amountNow, currency: goal.currency } : null,
+  };
 }

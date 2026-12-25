@@ -11,6 +11,7 @@ import { useHomeCards } from '@/components/HomeCard';
 import { Segmented, TextField } from '@/components/ScreenKitForms';
 import { HomeRoad } from '@/components/goal/HomeRoad';
 import { NoGoalYet } from '@/components/goal/NoGoal';
+import type { GoalCardPlan } from '@/lib/goal-now';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { DataMark } from '@/components/phone/DataLabel';
 import { useGoalTarget } from '@/components/GoalTargetEditor';
@@ -163,23 +164,6 @@ function GoalEditor({ currentTarget, startOpen }: { currentTarget: number | null
   );
 }
 
-/** The signed-in reader's goal as a plan (account_goals), for the card. Left out when it could not be read: the card is then as it was. */
-export type GoalCardPlan =
-  | { state: 'none' }
-  | {
-      state: 'saved';
-      /** The year of its date, for "To 2034". Null when it has none, or when the book is in another currency: no road is offered. */
-      year: string | null;
-      /** It has no date yet, which is the one thing its road needs. */
-      noDate?: boolean;
-      /** Where the road starts: what they have now. */
-      amountNow: number;
-      /** The goal in a few words when it is a rate, not a figure: "8% a year". */
-      rate: string | null;
-      /** Ahead or behind the plan's own path, one sentence a line. */
-      standing: string[];
-    };
-
 /** With a plan the goal is changed on its own page, which asks for its date and amounts too. */
 function PlanLinks({ plan, currentTarget }: { plan: GoalCardPlan; currentTarget: number | null }) {
   const taken = useGradientTaken();
@@ -234,7 +218,7 @@ export function SimpleGoal({
   totalsNote?: string | null;
   /** The account's own currency: when the book is in another, every figure names its currency. */
   accountCurrency?: string | null;
-  /** The currency a saved goal is in: the account's. A book shown in another draws no progress toward it. */
+  /** The currency a saved goal is in: the account's, or the one it had when the goal was set. A book shown in another draws no progress toward it. */
   goalCurrency?: string | null;
   currentTarget?: number | null;
   canSetTarget?: boolean;
@@ -251,7 +235,8 @@ export function SimpleGoal({
 }) {
   const [half, setHalf] = useState<'so-far' | 'ahead'>('so-far');
   const kept = plan?.state === 'saved' ? plan : null;
-  const ahead = kept?.year && half === 'ahead';
+  const road = kept?.road ?? null;
+  const ahead = road !== null && half === 'ahead';
   const otherCurrency = accountCurrency !== null && accountCurrency !== currency;
   const money = (value: number) => (otherCurrency ? moneyNamed(value, currency) : formatWholeCurrency(value, currency));
   // No goal of the reader's own in play: the milestone ladder is Lyra's rung, so no progress is drawn.
@@ -271,7 +256,7 @@ export function SimpleGoal({
       : goalReached
         ? `Goal of ${money(currentTarget)} reached`
         : noGoal
-          ? kept?.rate ? `Towards ${kept.rate}` : 'No goal set'
+          ? kept ? (kept.rate ? `Towards ${kept.rate}` : 'Goal saved') : 'No goal set'
           : `Towards ${money(goal.target)}`;
   const bookLine = cash > 0 ? `${money(bookValue)} in your book · ${money(cash)} cash free` : `${money(bookValue)} in your book`;
 
@@ -284,12 +269,12 @@ export function SimpleGoal({
     // id="goal": where the goal-pace action and the /goal reply on Telegram send a reader ("/?goal=1#goal").
     <div id="goal" className="scroll-mt-20">
       <SimpleSection {...header} label={sample ? <DataMark kind="sample" /> : undefined}>
-        {kept?.year ? (
+        {road ? (
           <div className="py-1">
-            <Segmented label="Your goal" value={half} onChange={setHalf} options={[{ value: 'so-far', label: 'So far' }, { value: 'ahead', label: `To ${kept.year}` }]} />
+            <Segmented label="Your goal" value={half} onChange={setHalf} options={[{ value: 'so-far', label: 'So far' }, { value: 'ahead', label: `To ${road.year}` }]} />
           </div>
         ) : null}
-        {ahead ? <div className="-mx-[16px]"><HomeRoad amountNow={kept.amountNow} currency={currency} /></div> : null}
+        {ahead ? <div className="-mx-[16px]"><HomeRoad amountNow={road.amountNow} currency={road.currency} /></div> : null}
         <div className={ahead ? 'hidden' : 'grid gap-2 py-1'}>
           {!noGoal && !isEmptyState ? (
             <>
@@ -314,7 +299,7 @@ export function SimpleGoal({
           {goalNoCurrency ? <p className="text-xs text-ink-2">Progress shows once your currency is set.</p> : null}
           {goalElsewhere ? (
             <div data-goal-elsewhere className="text-xs text-ink-2">
-              <p>Your goal is in {currencyWord(goalCurrency)}, your account&apos;s currency.</p>
+              <p>Your goal is in {currencyWord(goalCurrency)}{accountCurrency === null || goalCurrency === accountCurrency ? <>, your account&apos;s currency</> : null}.</p>
               <p>Your book is shown in {currencyWord(currency)}, so no progress is drawn.</p>
             </div>
           ) : null}

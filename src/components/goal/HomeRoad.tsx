@@ -7,15 +7,19 @@ import { NoGoalYet } from '@/components/goal/NoGoal';
 import { NothingToDraw, RoadFailed, RoadPicture, RoadSource } from '@/components/goal/RoadViews';
 import type { GoalRoad } from '@/lib/goal-road';
 
+/** Only a 502 is the market history. Every other refusal is about the reader or their goal, and says so. */
+const REFUSED: Record<number, string> = { 401: 'You are signed out.', 404: 'You have no goal saved now.', 409: 'Your goal has changed.', 500: 'Your goal did not load.', 502: 'The market history did not load.' };
+/** Trying again can't settle these. */
+const NEXT: Record<number, { button: string; href: string }> = { 401: { button: 'Sign in', href: '/auth/login' }, 404: { button: 'Set a goal', href: '/goal/set' }, 409: { button: 'Open your goal', href: '/goal' } };
+
 /** Home's goal card on its second half: the road to the saved goal, read when the reader switches to it. */
 export function HomeRoad({ amountNow, currency }: { amountNow: number; currency: string }) {
-  const [road, setRoad] = useState<GoalRoad | 'reading' | 'failed'>('reading');
+  const [road, setRoad] = useState<GoalRoad | 'reading' | { refused: number }>('reading');
   const read = useCallback(
     async (still: () => boolean) => {
       const next = await fetch('/api/account/goal/road', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amountNow, currency }) })
-        .then((res) => (res.ok ? (res.json() as Promise<{ road?: GoalRoad }>) : null))
-        .then((sent) => sent?.road ?? ('failed' as const))
-        .catch(() => 'failed' as const);
+        .then(async (res) => (res.ok ? ((await res.json()) as { road?: GoalRoad }).road : null) ?? { refused: res.status })
+        .catch(() => ({ refused: 0 }));
       if (still()) setRoad(next);
     },
     [amountNow, currency],
@@ -38,10 +42,12 @@ export function HomeRoad({ amountNow, currency }: { amountNow: number; currency:
       </div>
     );
   }
-  if (road === 'failed') {
+  if ('refused' in road) {
+    const next = NEXT[road.refused];
     return (
       <RoadFailed
-        retry={
+        headline={REFUSED[road.refused] ?? 'The road did not load.'}
+        retry={next ? <Action quiet wide href={next.href}>{next.button}</Action> : (
           <Action
             quiet
             wide
@@ -52,7 +58,7 @@ export function HomeRoad({ amountNow, currency }: { amountNow: number; currency:
           >
             Try again
           </Action>
-        }
+        )}
       />
     );
   }

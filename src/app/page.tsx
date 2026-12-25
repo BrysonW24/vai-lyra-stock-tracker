@@ -30,7 +30,8 @@ import { SimpleScores } from '@/components/simple/SimpleScores';
 import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayout';
 import { HomeDate } from '@/components/HomeDate';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
-import { computeGoalProgress, formatRate, pathLines, standingOn } from '@/lib/goal';
+import { computeGoalProgress } from '@/lib/goal';
+import { goalCardPlan } from '@/lib/goal-now';
 import { readSavedGoal } from '@/lib/goal-saved';
 import { localDayIso } from '@/lib/local-day';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
@@ -55,6 +56,8 @@ import { TelegramOffer } from '@/components/simple/TelegramOffer';
 import { homeGradientHolder } from '@/lib/home-gradient';
 import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
+import { MarketMapLoader } from '@/components/market/MarketMapLoader';
+import { MarketMapPending } from '@/components/market/MarketMapCard';
 import { HomeWorld } from '@/components/simple/SimpleWorld';
 import { governmentBackedCount } from '@/lib/small-cap-lifecycle';
 import { leadingThemes } from '@/lib/world-radar';
@@ -115,6 +118,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   );
   const book = bookTotals(data.portfolio, baseCurrency, cashAvailable, fx);
   const inBase = book.currency === baseCurrency;
+  const goalCurrency = savedGoal.state === 'saved' ? savedGoal.goal.currency : baseCurrency;
   const equity = book.value + cashAvailable;
   const goal = computeGoalProgress({
     equity,
@@ -125,7 +129,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     currency: book.currency,
     cashAvailable,
     monthlyContribution: inBase ? (constraints?.monthlyContribution ?? null) : null,
-    targetAmount: inBase ? (constraints?.goalTargetAmount ?? null) : null,
+    // A goal set before the account's currency changed is still in the old one: its figure is never read as the new one.
+    targetAmount: inBase && goalCurrency === baseCurrency ? (constraints?.goalTargetAmount ?? null) : null,
     primaryGoal: constraints?.primaryGoal ?? null,
   });
   const direct = directCallsAllowed({ email: user?.email, solo: soloMode });
@@ -151,17 +156,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const orientationNews = intelIsLive || data.mode === 'demo' ? (intel?.feed ?? []) : [];
   const cockpitEmpty = data.portfolio.length === 0 && cashAvailable <= 0;
   // The reader's own plan. A goal that could not be read leaves the card as it was, never "no goal".
-  const ownPlan = savedGoal.state === 'saved' && data.mode === 'supabase' && !data.unavailable ? savedGoal.goal : null;
-  // Nothing saved in Lyra: the road starts from the amount they gave with the goal. A book in another currency has no road.
-  const planAmount = ownPlan && (cockpitEmpty ? ownPlan.startAmount : ownPlan.currency === book.currency ? equity : null);
-  const goalPlan = savedGoal.state === 'none' && data.mode === 'supabase' ? { state: 'none' as const } : ownPlan ? {
-    state: 'saved' as const,
-    year: planAmount !== null && ownPlan.targetDate ? ownPlan.targetDate.slice(0, 4) : null,
-    noDate: ownPlan.targetDate === null,
-    amountNow: planAmount ?? 0,
-    rate: ownPlan.kind === 'yearly_rate' ? `${formatRate(ownPlan.targetValue)} a year` : null,
-    standing: planAmount !== null && !cockpitEmpty ? pathLines(standingOn(ownPlan, localDayIso(new Date()), planAmount)) : [],
-  } : undefined;
+  const goalPlan = goalCardPlan({ saved: savedGoal, live: data.mode === 'supabase' && !data.unavailable, baseCurrency, bookCurrency: book.currency, equity: cockpitEmpty ? null : equity, today: localDayIso(new Date()) });
   // The same rule for the calendar: stored dates, or sample ones on the marked demo only. Null means it was not
   // read or holds no dates, and then no card says who reports today or that nobody does.
   const reportDates = calendar && !calendar.unavailable && calendar.events.length > 0 && (calendar.source === 'live' || data.mode === 'demo') ? calendar.events : null;
@@ -216,6 +211,16 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       ),
     },
     { id: 'markets-tape', node: <MarketContextStrip data={marketContext} /> },
+    // Lyra's own scan only: Solo and the sample have no company values to size it by, and before a first scan there is
+    // nothing to draw. Home never waits on its read.
+    {
+      id: 'market-map',
+      node: data.mode === 'supabase' && (data.unavailable || data.signals.length > 0) ? (
+        <Suspense fallback={<MarketMapPending />}>
+          <MarketMapLoader data={data} />
+        </Suspense>
+      ) : null,
+    },
     calmWidget('watching'),
     // A public scan may be available even when the reader has no account.
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },
@@ -228,7 +233,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={baseCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} /></> },
+    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} /></> },
     { id: 'scores', node: <SimpleScores data={data} /> },
     { id: 'paper-bot', node: <SimplePractice account={paperAccount} /> },
     { id: 'ai-offer', node: <SimpleAsk /> },

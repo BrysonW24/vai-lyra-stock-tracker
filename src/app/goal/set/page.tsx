@@ -7,7 +7,7 @@ import { NoAccountGoal } from '@/components/goal/NoGoal';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getDashboardData } from '@/lib/data';
 import { getFxRatesLive } from '@/lib/market-context-live';
-import { goalNow } from '@/lib/goal-now';
+import { goalNow, moneyUnread } from '@/lib/goal-now';
 import { readSavedGoal } from '@/lib/goal-saved';
 import { draftFrom } from '@/lib/goal-setup';
 import { localDayIso } from '@/lib/local-day';
@@ -20,6 +20,8 @@ export default async function SetGoalPage() {
   const [data, saved, constraints, fx] = await Promise.all([getDashboardData(), readSavedGoal(), getUserConstraints().catch(() => null), getFxRatesLive().catch(() => null)]);
   const now = goalNow(data.portfolio, constraints, fx);
   const currency = constraints?.baseCurrency ?? null;
+  // What they have now, when it is all in the account's currency and all of it was read.
+  const haveNow = data.unavailable || now.currency !== currency ? null : now;
   const goal = saved.state === 'saved' ? saved.goal : null;
   return (
     <AppShell data={data}>
@@ -29,15 +31,18 @@ export default async function SetGoalPage() {
           <NoAccountGoal solo={data.mode === 'solo'} />
         ) : saved.state === 'unread' ? (
           <DataUnavailable what="your goal" />
+        ) : moneyUnread(saved, currency) ? (
+          <DataUnavailable what="your cash and currency" />
         ) : currency === null ? (
           <CurrencyNotSet leftOut="Choose it first, so your goal has one." />
         ) : (
           <GoalSetup
-            initial={draftFrom({ goal, currency, haveNow: data.unavailable || now.currency !== currency ? null : now, monthly: constraints?.monthlyContribution ?? null, figure: constraints?.goalTargetAmount ?? null })}
+            initial={draftFrom({ goal, currency, haveNow, monthly: constraints?.monthlyContribution ?? null, figure: constraints?.goalTargetAmount ?? null })}
             currency={currency}
             today={localDayIso(new Date())}
             additionDay={goal?.additionDay ?? null}
             saved={goal !== null}
+            haveNowNote={haveNow && !haveNow.empty ? haveNow.note : null}
           />
         )}
       </div>
