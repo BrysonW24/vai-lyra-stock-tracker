@@ -41,7 +41,7 @@ function PartBars({ why }: { why: GoalWhy }) {
   );
 }
 
-/** A month with no answer counts as nothing added, so the way to answer it is beside the gap. */
+/** A month with no answer is not in the sum, so the way to answer it is beside the gap. Each row says what is not counted, never that a month was missed. */
 function Unanswered({ added, currency }: { added: Added; currency: string }) {
   const { unanswered, asking, neverAsked } = added;
   const name = unansweredName(unanswered);
@@ -51,13 +51,13 @@ function Unanswered({ added, currency }: { added: Added; currency: string }) {
         <li className="flex min-h-[52px] items-center gap-3 border-b border-line py-1.5 last:border-b-0">
           <span className="min-w-0 flex-1">
             <span className="block text-[16px] font-semibold leading-6 text-ink">{name}</span>
-            <span className="mt-0.5 block text-xs text-ink-3">{unanswered.length === 1 ? `Did you add your ${whole(currency)(unanswered[0]!.amount)}?` : 'Each counts as nothing added'}</span>
+            <span className="mt-0.5 block text-xs text-ink-3">{unanswered.length === 1 ? `Did you add your ${whole(currency)(unanswered[0]!.amount)}?` : 'Not counted until you answer'}</span>
           </span>
           {/* The month asked about on this visit is answered at the top of Your goal, a month before it in the list there. */}
           <TextAction label="Answer" ariaLabel={`Answer: ${name}`} href={asking ? '/goal' : '/goal#months'} />
         </li>
       ) : null}
-      {neverAsked > 0 ? <PlainRow tall name={neverAsked === 1 ? '1 month was not asked about' : `${neverAsked} months were not asked about`} second="Counted as nothing added" /> : null}
+      {neverAsked > 0 ? <PlainRow tall name={`Lyra did not ask about ${neverAsked} ${neverAsked === 1 ? 'month' : 'months'}`} second="Not counted in what you added" /> : null}
     </>
   );
 }
@@ -77,7 +77,7 @@ function GapCard({ why }: { why: GoalWhy }) {
       <PartBars why={why} />
       <ul className="px-4">
         {/* What neither part explains is said as its own line, so the parts always add up to the gap. */}
-        {other !== null ? <PlainRow tall name="Everything else" second="Cash in or out, dividends, fees and the exchange rate" value={signed(path.currency)(other)} /> : null}
+        {other !== null ? <PlainRow tall name="Everything else" second="Money in or out, dividends, fees and the exchange rate" value={signed(path.currency)(other)} /> : null}
         {added ? <Unanswered added={added} currency={path.currency} /> : null}
       </ul>
     </section>

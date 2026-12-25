@@ -59,11 +59,27 @@ describe('why you are behind or ahead', () => {
     expect(text()).not.toContain('not answered');
   });
 
+  it('says which months are not counted, and never that one was missed', () => {
+    const [first, second] = [month('07'), { ...month('08'), answer: null, answeredOn: null }];
+    draw({ months: [first, second] });
+    // August kept with no answer and December asked about now. September to November were never asked about.
+    const several = screen.getByText('2 months are not answered').closest('li')!;
+    expect(several.textContent).toContain('Not counted until you answer');
+    expect(within(several).getByRole('link').getAttribute('href')).toBe('/goal');
+    const never = screen.getByText('Lyra did not ask about 3 months').closest('li')!;
+    expect(never.textContent).toContain('Not counted in what you added');
+    expect(within(never).queryByRole('link')).toBeNull();
+    expect(text()).not.toMatch(/missed|nothing added/i);
+    cleanup();
+    draw({ months: toNovember.slice(1) });
+    expect(text()).toContain('Lyra did not ask about 1 month');
+  });
+
   it('says as its own line what neither part explains', () => {
     draw({ total: 87_250 });
     const line = screen.getByText('Everything else').closest('li')!;
     expect(line.textContent).toContain('+A$150');
-    expect(line.textContent).toContain('Cash in or out, dividends, fees and the exchange rate');
+    expect(line.textContent).toContain('Money in or out, dividends, fees and the exchange rate');
   });
 
   it('puts the market beside the shares without blaming it', () => {

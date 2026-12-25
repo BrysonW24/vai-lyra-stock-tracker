@@ -69,7 +69,7 @@ export interface Added {
   said: number;
   /** What the path has added by today: the monthly amount for each whole month. */
   assumed: number;
-  /** Months asked about and not answered, newest first, with the amount asked about. They count as nothing added. */
+  /** Months asked about and not answered, newest first, with the amount asked about. They are not in `said`. */
   unanswered: { month: string; amount: number }[];
   /** An unanswered month still up as this visit's question on Your goal, not yet in the list there. */
   asking: boolean;
