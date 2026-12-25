@@ -14,6 +14,8 @@ export interface GoalNow {
   currency: string;
   /** What the total leaves out, such as a holding with no price. */
   note: string | null;
+  /** Nothing is left out of the total (`Book.whole`). Left out here: go by whether there is a note. */
+  whole?: boolean;
   /** Nothing is saved in Lyra: no holdings and no cash. */
   empty: boolean;
   /** There are holdings and none is in the total, so the amount is not what they have. */
@@ -35,7 +37,7 @@ export function goalNow(
   const base = money?.baseCurrency ?? null;
   const cash = base !== null && typeof money?.cashAvailable === 'number' ? money.cashAvailable : 0;
   const book = bookTotals(holdings, base, cash, fx);
-  return { amount: Math.max(0, book.value + cash), currency: book.currency, note: book.note, empty: holdings.length === 0 && cash <= 0, uncounted: noneCounted(holdings, book) };
+  return { amount: Math.max(0, book.value + cash), currency: book.currency, note: book.note, whole: book.whole ?? !book.note, empty: holdings.length === 0 && cash <= 0, uncounted: noneCounted(holdings, book) };
 }
 
 export type RoadStart = { amount: number; /** Nothing is saved in Lyra, so it is the amount they gave with the goal. */ given: boolean } | { lines: string[]; /** What would let it be drawn. */ fix: 'holdings' | 'goal' };
@@ -74,7 +76,7 @@ export type GoalCardPlan =
     };
 
 /** `live` is the reader's own data, not the sample or Solo; `equity` is null when there is no book to compare; `uncounted` is `noneCounted`. */
-export function goalCardPlan({ saved, live, baseCurrency, bookCurrency, equity, note, uncounted, today, months, colour }: { /** Whether their shares have been going backwards (goal-colour-read). Null or left out: not read, so no colour. */ colour?: GoalColour | null; /** Their months as kept (account_deposits). Null or left out: not read, so nothing is asked. */ months?: GoalMonths | null; saved: SavedGoalRead; live: boolean; baseCurrency: string | null; bookCurrency: string; equity: number | null; note: string | null; uncounted: boolean; today: string }): GoalCardPlan | undefined {
+export function goalCardPlan({ saved, live, baseCurrency, bookCurrency, equity, note, whole = !note, uncounted, today, months, colour }: { /** Nothing is left out of the total (`Book.whole`): a note that only names a rate does not stop the path starting again. */ whole?: boolean; /** Whether their shares have been going backwards (goal-colour-read). Null or left out: not read, so no colour. */ colour?: GoalColour | null; /** Their months as kept (account_deposits). Null or left out: not read, so nothing is asked. */ months?: GoalMonths | null; saved: SavedGoalRead; live: boolean; baseCurrency: string | null; bookCurrency: string; equity: number | null; note: string | null; uncounted: boolean; today: string }): GoalCardPlan | undefined {
   if (!live) return undefined;
   if (saved.state !== 'saved') return saved.state === 'none' ? { state: 'none' } : undefined;
   const { goal } = saved;
@@ -89,6 +91,6 @@ export function goalCardPlan({ saved, live, baseCurrency, bookCurrency, equity, 
     standing: known ? pathLines(standingOn(goal, today, equity)) : read && uncounted ? [NONE_COUNTED, ...(goal.targetDate ? [NO_ROAD] : [])] : [],
     road: amountNow !== null && goal.targetDate !== null ? { year: goal.targetDate.slice(0, 4), amountNow, currency: goal.currency, note: known ? note : null } : null,
     ...(colour ? { colour: colourNote(colour) } : {}),
-    ...(months ? { monthly: monthlyNow(goal, months.months, today, { differs: months.differs, keeps: months.keeps, amountNow: known && !note ? equity : null }) } : {}),
+    ...(months ? { monthly: monthlyNow(goal, months.months, today, { differs: months.differs, keeps: months.keeps, amountNow: known && whole ? equity : null }) } : {}),
   };
 }

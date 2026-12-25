@@ -40,6 +40,10 @@ describe('what the goal card asks', () => {
     expect(goalCardPlan({ ...at, months: { months: SIX.slice(1), differs: true, keeps: true } })).toMatchObject({ monthly: { today: '2026-12-24', ask: { month: '2026-12-01' }, differs: true, restart: { amountNow: 91_400 } } });
     // A holding with no price is left out of the total, so the path would start too low: it is not moved.
     expect(goalCardPlan({ ...at, note: 'Not in this total: Kestrel Mining.', months: { months: SIX.slice(1), differs: true, keeps: true } })).toMatchObject({ monthly: { ask: { month: '2026-12-01' }, restart: null } });
+    // A total that only names the rate it converted another currency at has everything in it: the path can start again.
+    const rate = 'Includes US$1,388.10 converted at 1.5385 AUD per USD (10 Dec).';
+    expect(goalCardPlan({ ...at, note: rate, whole: true, months: { months: SIX.slice(1), differs: true, keeps: true } })).toMatchObject({ monthly: { restart: { amountNow: 91_400 } } });
+    expect(goalCardPlan({ ...at, note: `${rate} Not in this total: Kestrel Mining.`, whole: false, months: { months: SIX.slice(1), differs: true, keeps: true } })).toMatchObject({ monthly: { restart: null } });
     // Nowhere to keep where the path started before: it is not moved.
     expect(goalCardPlan({ ...at, months: { months: SIX.slice(1), differs: true, keeps: false } })).toMatchObject({ monthly: { restart: null } });
     // What they have is not known in the goal's currency: the question is still asked, and no path is moved.
@@ -99,6 +103,9 @@ describe('your months', () => {
     expect(latestMonth([])).toBeNull();
     expect(clearWords(SIX, 'A$500')).toEqual({ headline: 'Your answers for all 6 months and your reasons go for good.', lines: ['December stays as Not answered, so Lyra does not ask again.', 'Your goal and your A$500 a month stay.'] });
     expect(clearWords(SIX.slice(0, 1), 'A$500').headline).toBe('Your answer and your reason go for good.');
+    // With December being asked about and not kept yet, December is the month that stays, and five answers go.
+    expect(clearWords(SIX.slice(1), 'A$500', askedMonth(ask, '2026-12-24'))).toEqual({ headline: 'Your answers for all 5 months and your reasons go for good.', lines: ['December stays as Not answered, so Lyra does not ask again.', 'Your goal and your A$500 a month stay.'] });
+    expect(clearWords(SIX.slice(1), 'A$500').lines[0]).toBe('November stays as Not answered, so Lyra does not ask again.');
     // One month with no answer has nothing to clear.
     expect(canClear(SIX)).toBe(true);
     expect(canClear([{ ...SIX[0]!, answer: null, reason: null, answeredOn: null }])).toBe(false);
@@ -160,7 +167,7 @@ describe('a different amount', () => {
     const months = [kept('2026-12-01', 'added', { addedAmount: 350 }), kept('2026-11-01', 'added'), kept('2026-10-01', 'skipped')];
     expect(months.map(amountSaid)).toEqual([350, 500, 0]);
     expect(saidTotal(months)).toBe('You added A$850, in 2 of 3 months.');
-    expect(answerChoices(months[0]!, { usual: 500, currency: 'AUD', next: null })[0]!.second).toBe('A$350 for December');
+    expect(answerChoices(months[0]!, { usual: 500, currency: 'AUD', additionDay: 23, today: '2026-12-24' })[0]!.second).toBe('A$350 for December');
   });
 
   it('reads what is typed as an amount above zero in whole cents, or not at all', () => {

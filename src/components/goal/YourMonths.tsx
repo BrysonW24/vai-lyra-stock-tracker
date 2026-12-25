@@ -9,7 +9,8 @@ import { ChoiceList, Sheet, TextField } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { formatWholeCurrency } from '@/lib/format';
 import { MAX_REASON, type DepositAnswer, type DepositDue, type DepositMonth } from '@/lib/goal-deposits';
-import { MONTHS_NOT_LOADED, amountSaid, answerChoices, askedMonth, canClear, clearWords, dueLine, monthName, nothingAsked, pathBeforeLines, saidTotal, saidWords, shortDay, usualLine, type MonthlyNow } from '@/lib/goal-monthly';
+import { monthSettledHere } from '@/components/goal/MonthlyQuestion';
+import { MONTHS_NOT_LOADED, amountSaid, answerChoices, askedMonth, canClear, clearWords, dueLine, latestMonth, monthName, nothingAsked, pathBeforeLines, saidTotal, saidWords, shortDay, usualLine, type MonthlyNow } from '@/lib/goal-monthly';
 
 const ROUTE = '/api/account/goal/deposits';
 const CARD = 'terminal-panel rounded-panel px-4';
@@ -33,10 +34,11 @@ export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; mo
   const [failed, setFailed] = useState<string | null>(null);
   const money = (amount: number, currency = monthly.currency) => formatWholeCurrency(amount, currency);
   const router = useRouter();
-  // The month being asked about above is listed too, as not answered, before its row is kept.
-  const listed = monthly.ask && !months.some((kept) => kept.month === monthly.ask?.month) ? [askedMonth(monthly.ask, monthly.today), ...months] : months;
+  // The month being asked about above is listed too, as not answered, before its row is kept. It is answered above, not here.
+  const asked = monthly.ask && !months.some((kept) => kept.month === monthly.ask?.month) ? askedMonth(monthly.ask, monthly.today) : null;
+  const listed = asked ? [asked, ...months] : months;
   const total = saidTotal(months);
-  const clearSaid = clearWords(months, money(monthly.usual));
+  const clearSaid = clearWords(months, money(monthly.usual), asked);
   // The page is read again when the question above is answered: the list then shows that answer too.
   useEffect(() => {
     setMonths(first);
@@ -79,10 +81,28 @@ export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; mo
       ? change(
           'Lyra could not keep that answer.',
           () => fetch(ROUTE, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ today: monthly.today, month: open.month, answer: picked, ...(picked === 'skipped' && reason.trim() ? { reason: reason.trim() } : {}) }) }),
-          () => setOpen(null),
+          () => {
+            // A question still up for this month on this page goes: the list has its answer now.
+            monthSettledHere(open.month);
+            setOpen(null);
+          },
         )
       : undefined;
-  const clear = () => change('Lyra could not clear your months.', () => fetch(ROUTE, { method: 'DELETE' }), () => setClearing(false));
+  const clear = () =>
+    change(
+      'Lyra could not clear your months.',
+      async () => {
+        // The month being asked about above is kept as asked first, so it is the one that stays, as the sheet says.
+        if (asked) await fetch(ROUTE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ today: monthly.today, month: asked.month }) }).catch(() => null);
+        return fetch(ROUTE, { method: 'DELETE' });
+      },
+      () => {
+        // The month that stays is not asked about again: a question still up for it on this page goes too.
+        const stays = latestMonth(listed);
+        if (stays) monthSettledHere(stays.month);
+        setClearing(false);
+      },
+    );
   const trouble = failed ? <p role="alert" className="text-sub text-ink-2">{failed}</p> : null;
 
   return (
@@ -106,7 +126,7 @@ export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; mo
                       <span className="block text-[16px] font-semibold leading-6 text-ink">{monthName(kept.month)}</span>
                       <span className="mt-0.5 block text-xs text-ink-3">{saidWords(kept)}</span>
                     </span>
-                    <TextAction label="Answer" ariaLabel={`Answer for ${monthName(kept.month)}`} onClick={() => openMonth(kept)} />
+                    {kept === asked ? null : <TextAction label="Answer" ariaLabel={`Answer for ${monthName(kept.month)}`} onClick={() => openMonth(kept)} />}
                   </li>
                 ) : (
                   <PlainRow key={kept.month} tall chevron name={monthName(kept.month)} second={saidWords(kept)} value={money(said, kept.currency)} onClick={() => openMonth(kept)} />
