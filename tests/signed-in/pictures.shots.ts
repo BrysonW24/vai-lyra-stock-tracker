@@ -105,6 +105,8 @@ const toTheGoal = async (page: Page) => {
   await expect(page.getByText(ROAD_OR_FAILED).first()).toBeVisible({ timeout: 30_000 });
 };
 const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promise<void> })[] = [
+  // Ask, opened from Ones to watch.
+  ...ASK_CARD_STATES,
   { name: 'telegram-not-connected', path: '/telegram', user: reader('new-reader@example.test') },
   {
     name: 'telegram-link-waiting', path: '/telegram', user: reader('new-reader@example.test'), before: pairing(600_000),
@@ -203,7 +205,6 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   ...FALL_STATES,
   // The marks on your line and the list under it.
   ...LINE_STATES,
-  ...ASK_CARD_STATES,
   // A small chart for each holding.
   ...TILE_STATES,
   ...SPAN_STATES,
