@@ -54,7 +54,8 @@ describe('what it shows', () => {
 
   it.each(STATES.filter(({ read }) => !read).map(({ name }) => [name]))('has the day of its prices: %s', (name) => {
     show(name);
-    expect(screen.getAllByText(DAY).length).toBeGreaterThan(0);
+    // In two states some shares end on other days, and the line names each.
+    expect(screen.getAllByText(/^Prices: Yahoo Finance, .*Wed 23 Dec/).length).toBeGreaterThan(0);
   });
 
   it('draws nine names, then all of them', () => {
@@ -87,9 +88,9 @@ describe('what a press opens', () => {
     expect(within(sheet()).getByText('The worst of 261 days')).toBeTruthy();
     expect(within(sheet()).getByText('All four fell')).toBeTruthy();
     expect(within(sheet()).getByText('closed 6am')).toBeTruthy();
-    expect(within(sheet()).getByText(/Yahoo Finance, Tue 14 Jul close/)).toBeTruthy();
+    expect(within(sheet()).getByText(/Yahoo Finance, ASX Tue 14 Jul close, US Mon 13 Jul close/)).toBeTruthy();
     fireEvent.click(within(sheet()).getByRole('button', { name: /18 Aug/ }));
-    expect(within(sheet()).getByText(/Yahoo Finance, Tue 18 Aug close/)).toBeTruthy();
+    expect(within(sheet()).getByText(/Yahoo Finance, ASX Tue 18 Aug close, US Mon 17 Aug close/)).toBeTruthy();
   });
 
   it('opens the day under the press', () => {

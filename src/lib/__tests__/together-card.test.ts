@@ -1,7 +1,7 @@
 /** What "How your holdings move together" says: its words, its order, its scales and one day's hours. Made-up holdings; the days are fixed. */
 import { describe, expect, it } from 'vitest';
 import { DAYS, FOUR, made, NEW_SHARE, QUIET, STATES } from '@/app/visual-library/moves-together/sample';
-import { changeWords, coverWords, daySessions, fallDates, fallsScale, fellWords, isReady, mostOfFall, moveWords, outLines, sharedCard, sizeWords, togetherCard, type PastFall } from '@/lib/together-card';
+import { changeWords, coverWords, daySessions, daySource, fallDates, fallsScale, fellWords, isReady, lastCloses, mostOfFall, moveWords, outLines, sharedCard, sizeWords, togetherCard, type PastFall } from '@/lib/together-card';
 
 const card = (names: Parameters<typeof made>[0], index?: Parameters<typeof made>[1]) => {
   const { holdings, read } = made(names, index);
@@ -132,6 +132,26 @@ describe('past falls of the S&P 500', () => {
     expect(falls.falls.filter(isReady).map(mostOfFall)).toEqual([null, null]);
     const rose = { ...falls.first, on: { ...falls.first.on, money: 100 } } as PastFall;
     expect(isReady(rose) && mostOfFall(rose)).toBeNull();
+  });
+});
+
+describe('the day of the prices', () => {
+  const end = (symbol: string, day: string) => ({ symbol, market: symbol.endsWith('.AX') ? 'ASX' as const : 'US' as const, day });
+  it('is one day only when every share ends on it', () => {
+    expect(lastCloses([end('HLA.AX', '2026-12-23'), end('NWRQ', '2026-12-23')])).toBe('Prices: Yahoo Finance, Wed 23 Dec close');
+  });
+
+  it('says so when they differ, by market or by name', () => {
+    expect(lastCloses([end('NWRQ', '2026-12-23'), end('HLA.AX', '2026-12-24'), end('KTE.AX', '2026-12-24')])).toBe('Prices: Yahoo Finance, last closes differ: ASX Thu 24 Dec, US Wed 23 Dec');
+    expect(lastCloses([end('HLA.AX', '2026-12-24'), end('WMW.AX', '2026-12-24'), end('KTE.AX', '2026-12-22'), end('NWRQ', '2026-12-23')]))
+      .toBe('Prices: Yahoo Finance, last closes differ: HLA.AX and WMW.AX Thu 24 Dec, US Wed 23 Dec, KTE.AX Tue 22 Dec');
+    expect(state('left out').source).toBe('Prices: Yahoo Finance, last closes differ: 8 shares Wed 23 Dec, WBQ 27 Aug 2025');
+  });
+
+  it('has New York on the day before in one past day', () => {
+    const open = ['2026-07-10', '2026-07-13', '2026-07-14'];
+    expect(daySource('2026-07-14', ['NWRQ', 'HLA.AX'], open)).toBe('Prices: Yahoo Finance, ASX Tue 14 Jul close, US Mon 13 Jul close');
+    expect(daySource('2026-07-14', ['HLA.AX'], open)).toBe('Prices: Yahoo Finance, Tue 14 Jul close');
   });
 });
 

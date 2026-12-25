@@ -358,7 +358,7 @@ export interface TogetherCard {
   names: string[];
   /** The last day counted, YYYY-MM-DD. */
   last: string;
-  /** "Prices: Yahoo Finance, Wed 23 Dec close": on every screen with a figure, and on every sheet. */
+  /** "Prices: Yahoo Finance, Wed 23 Dec close", or each day when they differ: on every screen with a figure, and on the sheets. */
   source: string;
   first: FirstCard;
   shared: SharedCard | null;
@@ -370,8 +370,38 @@ export interface TogetherCard {
   newYork: string[];
 }
 
-/** "Prices: Yahoo Finance, Wed 23 Dec close", in the words of the card above it. A day counted here has always closed. */
-export const sourceWords = (day: string) => `Prices: Yahoo Finance, ${dayInWords(day)} close`;
+/** In the words of the card above it. A day counted here has always closed. */
+const sourceWords = (day: string) => `Prices: Yahoo Finance, ${dayInWords(day)} close`;
+
+export interface LastClose {
+  symbol: string;
+  market: Exchange;
+  day: string;
+}
+/**
+ * The day each share's own prices end on. One day for all only when it is one day for all: New York and the ASX often
+ * end on different days, and a share can be halted ("last closes differ: ASX Thu 24 Dec, US Wed 23 Dec").
+ */
+export function lastCloses(ends: LastClose[]): string {
+  const groups = together([...ends].sort((a, b) => b.day.localeCompare(a.day)), ({ day }) => day);
+  const newest = groups[0]![0]!.day;
+  if (groups.length === 1) return sourceWords(newest);
+  const who = (rows: LastClose[]) => {
+    const [{ market }] = rows as [LastClose];
+    const oneMarket = rows.every((row) => row.market === market);
+    if (oneMarket && rows.length === ends.filter((end) => end.market === market).length) return market;
+    return rows.length > 2 ? `${rows.length} ${oneMarket ? `${market} ` : ''}shares` : nameList(rows.map(({ symbol }) => symbol));
+  };
+  const said = groups.map((rows) => `${who(rows)} ${rows[0]!.day.slice(0, 4) === newest.slice(0, 4) ? dayInWords(rows[0]!.day) : writtenDay(rows[0]!.day)}`);
+  return `Prices: Yahoo Finance, last closes differ: ${said.join(', ')}`;
+}
+
+/** The same for one past day. Across two markets, New York's close in it is from the day before. */
+export function daySource(day: string, symbols: string[], newYork: string[]): string {
+  const before = newYork.filter((open) => open < day).sort().pop();
+  const markets = new Set(symbols.map(exchangeOf));
+  return markets.size > 1 && before ? `Prices: Yahoo Finance, ASX ${dayInWords(day)} close, US ${dayInWords(before)} close` : sourceWords(day);
+}
 
 /** Null when nothing held has a worth now, or no closes can be counted. */
 export function togetherCard(holdings: PortfolioHolding[], closes: ClosesBySymbol, audPerUsd: number | null, indices: { USD: IndexSeries; AUD: IndexSeries | null }): TogetherCard | null {
@@ -382,7 +412,7 @@ export function togetherCard(holdings: PortfolioHolding[], closes: ClosesBySymbo
   // With too few days to count there is still a last close, on the ASX when a share held is listed there.
   const ends = names.flatMap((symbol) => {
     const day = readCloses(closes, symbol)?.dates.at(-1);
-    return day ? [{ market: exchangeOf(symbol), day }] : [];
+    return day ? [{ symbol, market: exchangeOf(symbol), day }] : [];
   });
   const lead = ends.some(({ market }) => market === 'ASX') ? 'ASX' : 'US';
   const last = (read.status === 'ready' ? read.days.at(-1)?.day : undefined) ?? ends.filter(({ market }) => market === lead).map(({ day }) => day).sort().pop();
@@ -394,7 +424,7 @@ export function togetherCard(holdings: PortfolioHolding[], closes: ClosesBySymbo
     title: names.length === 1 ? 'How your holding moves' : 'How your holdings move together',
     names: sized,
     last,
-    source: sourceWords(last),
+    source: lastCloses(ends),
     first: firstCard(read, names, worth, closes, last),
     shared: sharedCard(held, audPerUsd),
     falls: fallsCard(held, names, closes, audPerUsd, indices.USD),

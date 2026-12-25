@@ -29,7 +29,7 @@ import { holdingsKey } from '@/lib/request-holding-actions';
 import { requestHoldingCloses } from '@/lib/request-holding-closes';
 import { forgetPortfolioFrame, requestPortfolioFrame, type FrameMarket } from '@/lib/request-portfolio-frame';
 import {
-  changeWords, daySessions, fallDates, fallsScale, fellWords, FLOORS, isReady, mostOfFall, moveWords, shortDay, sourceWords, togetherCard,
+  changeWords, daySessions, daySource, fallDates, fallsScale, fellWords, FLOORS, isReady, mostOfFall, moveWords, shortDay, togetherCard,
   type Counts, type FallsCard, type FirstCard, type ReadyFall, type SharedCard, type TogetherCard,
 } from '@/lib/together-card';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -368,7 +368,7 @@ function Opened({ open, card, slots, onOpen, onClose }: { open: Open; card: Toge
           {before ? <Action quiet onClick={() => onOpen({ kind: 'day', day: before.day })}><ChevronLeft aria-hidden size={ICON.small} strokeWidth={ICON.stroke} /><span className="sr-only">Before it, </span>{shortDay(before.day)}</Action> : <span />}
           {after ? <Action quiet onClick={() => onOpen({ kind: 'day', day: after.day })}><span className="sr-only">After it, </span>{shortDay(after.day)}<ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} /></Action> : null}
         </div>
-        <SheetSource>{sourceWords(day.day)}</SheetSource>
+        <SheetSource>{daySource(day.day, day.moves.map(({ symbol }) => symbol), card.newYork)}</SheetSource>
       </div>
     </Sheet>
   );

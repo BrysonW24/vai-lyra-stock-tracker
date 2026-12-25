@@ -300,7 +300,7 @@ export type SplitPart = { name: string; share: number; tone: SeriesSlot | 'posit
 const SPLIT = {
   thin: 'flex h-[8px] gap-[2px] overflow-hidden rounded-full',
   tall: 'flex h-[32px] gap-[2px] overflow-hidden rounded-control',
-  upright: 'flex w-[72px] shrink-0 flex-col gap-[2px] overflow-hidden rounded-control',
+  upright: 'flex h-full w-[72px] shrink-0 flex-col gap-[2px] overflow-hidden rounded-control',
 } as const;
 
 /**
@@ -310,7 +310,7 @@ const SPLIT = {
  * parts. The bar names nothing itself, so the rows under it carry the names and figures; `label` says the
  * same to a screen reader ("NVDA 34%, BHP.AX 27%, ..." or "Passes 4 of 5 checks"). A part with no share is
  * left out. `size` is for a card whose picture is the bar itself (portfolio-move-together-v3.html): `tall` is 32px
- * high, and `upright` stacks the parts top to bottom, 72px wide and as high as what holds it.
+ * high, and `upright` stacks the parts top to bottom, 72px wide. It fills its parent, so the screen gives it a height.
  */
 export function SplitBar({ parts, label, size = 'thin' }: { parts: SplitPart[]; label: string; size?: keyof typeof SPLIT }) {
   const shown = parts.filter((part) => Number.isFinite(part.share) && part.share > 0);
