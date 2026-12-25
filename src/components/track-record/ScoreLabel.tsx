@@ -4,21 +4,45 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { scoreLabel, SCORE_LABEL_OPENS } from '@/lib/score-label';
 import type { PassMark } from '@/lib/score-test';
-import { readRecord } from './TrackRecordLink';
+
+/** The verdict alone: this read never makes the server measure the record. See `?mark=1` in api/track-record. */
+export const MARK_URL = '/api/track-record?mark=1';
+
+/** One read per page load, however many labels a page draws. A failed read is tried again. */
+let markRead: Promise<PassMark | null> | null = null;
+
+function readMark(): Promise<PassMark | null> {
+  markRead ??= fetch(MARK_URL)
+    .then((res) => res.json())
+    .then((body: { ok?: boolean; mark?: PassMark | null }) => {
+      if (!body.ok) throw new Error('unavailable');
+      return body.mark ?? null;
+    })
+    .catch(() => {
+      markRead = null;
+      return null;
+    });
+  return markRead;
+}
+
+/** For tests: forget the page's one read. */
+export function forgetMarkRead(): void {
+  markRead = null;
+}
 
 /**
  * The one line beside a score, the Strong list or a rise rate (src/lib/score-label.ts), linking to Track Record.
  *
  * It is one line of one height in every state, so nothing under it moves: the caution is drawn at once, before
  * the verdict is read, and stays if the read fails. Only a read that says the test has passed changes the words.
- * `mark` is for a caller that already holds the verdict.
+ * It is a link, so it is never drawn inside another link. `mark` is for a caller that already holds the verdict.
  */
 export function ScoreLabel({ mark, className = '' }: { mark?: PassMark | null; className?: string }) {
   const [read, setRead] = useState<PassMark | null>(null);
   useEffect(() => {
     if (mark !== undefined) return;
     let live = true;
-    void readRecord().then((record) => live && setRead(record?.mark ?? null));
+    void readMark().then((found) => live && setRead(found));
     return () => {
       live = false;
     };

@@ -211,12 +211,16 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
                     {a.href && <ArrowUpRight size={11} className="ml-auto shrink-0 text-ink-3" />}
                   </div>
                   <p className="mt-0.5 text-[11px] leading-snug text-ink-2">{a.detail}</p>
-                  {/* "Has a setup open" is the score talking: it says what the score is worth. */}
-                  {a.kind === 'add_opportunity' ? <ScoreLabel /> : null}
                 </div>
               </div>
             );
-            return <li key={a.id}>{a.href ? <Link prefetch={false} href={a.href} className="block transition hover:brightness-125">{body}</Link> : body}</li>;
+            return (
+              <li key={a.id}>
+                {a.href ? <Link prefetch={false} href={a.href} className="block transition hover:brightness-125">{body}</Link> : body}
+                {/* "Has a setup open" is the score talking, so the label says what the score is worth. It is a link, so it sits under the card's own link, never inside it. */}
+                {a.kind === 'add_opportunity' ? <ScoreLabel /> : null}
+              </li>
+            );
           })}
         </ul>
 

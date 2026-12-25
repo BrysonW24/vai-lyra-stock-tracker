@@ -38,8 +38,7 @@ import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { SetupReadPanel } from '@/components/tickers/ScoreDetail';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
 import { WhyOneToWatch } from '@/components/tickers/WhyOneToWatch';
-import { ScoreLabel } from '@/components/track-record/ScoreLabel';
-import { forgetRecordRead } from '@/components/track-record/TrackRecordLink';
+import { forgetMarkRead, MARK_URL, ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { WatchlistCounts } from '@/components/watchlist/WatchlistCounts';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -143,13 +142,15 @@ const drawing = [...screens(join(ROOT, 'src/components')), ...screens(join(ROOT,
 const verdict = (mark: PassMark | null) =>
   vi.stubGlobal('fetch', vi.fn(async (url: unknown) => ({
     ok: true,
-    json: async () => (String(url).includes('/api/track-record') ? { ok: true, window: { from: '2026-06-15', to: '2026-12-11' }, groups: [], scoreTest: mark ? { passMark: mark } : null } : {}),
+    // The verdict comes only from the light read. The whole record, which other parts of a screen may ask for, gives none.
+    json: async () => (String(url) === MARK_URL ? { ok: true, mark } : String(url).includes('/api/track-record') ? { ok: true, window: null, groups: [], scoreTest: null } : {}),
   })));
+const asked = () => vi.mocked(fetch).mock.calls.map(([url]) => String(url));
 const labels = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('[data-score-label]')];
 
 beforeEach(() => {
   installMemoryStorage();
-  forgetRecordRead();
+  forgetMarkRead();
   vi.useFakeTimers({ now: new Date('2026-12-14T02:00:00Z'), toFake: ['Date'] });
 });
 afterEach(() => {
@@ -184,6 +185,13 @@ describe('the one label', () => {
     expect(labels(container)[0]?.textContent).toBe(SCORE_NOT_PROVEN);
   });
 
+  it('asks for the verdict alone, once for a page, and never for the whole record', async () => {
+    verdict('too_early');
+    render(<><ScoreLabel /><ScoreLabel /><ScoreLabel /></>);
+    await waitFor(() => expect(asked()).toContain(MARK_URL));
+    expect(asked()).toEqual([MARK_URL]);
+  });
+
   it('is the same box in every state, so nothing under it moves', async () => {
     verdict('passed');
     const { container } = render(<ScoreLabel />);
@@ -204,8 +212,15 @@ describe('every screen that shows the score carries the label', () => {
         expect(label.textContent).toBe(SCORE_NOT_PROVEN);
         expect(label.querySelector('a')?.getAttribute('href')).toBe('/track-record');
       }
-      await waitFor(() => expect(fetch).toHaveBeenCalled());
+      await waitFor(() => expect(asked()).toContain(MARK_URL));
       expect(labels(container).every((label) => label.textContent === SCORE_NOT_PROVEN)).toBe(true);
+    });
+
+    it(`${file}: the label is never a link inside a link`, () => {
+      verdict('too_early');
+      const { container } = render(draw());
+      expect(container.querySelectorAll('a a').length).toBe(0);
+      for (const label of labels(container)) expect(label.closest('a'), `${file} draws the label inside a link`).toBeNull();
     });
 
     it(`${file}: changes by itself once the test passes`, async () => {
