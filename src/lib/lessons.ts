@@ -4,6 +4,9 @@ import type { BandChart } from '@/components/ScreenKitShaded';
 import type { ChartKey } from '@/components/ScreenKitCharts';
 import type { Sketch } from '@/components/education/LessonSketch';
 import { AVERAGES_CHECK, AVERAGES_MISTAKES, BAND_CHECK, BAND_MISTAKES, BOLLINGER_CHART, MACD_CHECK, MACD_MISTAKES, MACD_PICTURE, MOMENTUM_CHECK, MOMENTUM_MISTAKES, MOMENTUM_PICTURE, MOVING_AVERAGES_PICTURE, NOT_KNOWN_CHECK, NOT_KNOWN_MISTAKES, NOT_KNOWN_PICTURE, OVERSOLD_PICTURE, RSI_CHECK, RSI_MISTAKES, place, placeBeside } from '@/lib/lesson-charts';
+import { DIVIDENDS_AND_TAX } from '@/lib/lessons-more-instruments';
+import type { PayoffPoint } from '@/components/ScreenKitShaded';
+import { ORDERS_AND_INSTRUMENTS } from '@/lib/lessons-orders';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 
 /**
@@ -34,6 +37,8 @@ export type LessonPicture = { label: string; caption: string } & (
   | ({ kind: 'marked'; /** What its marks are, for the key under it. */ markName?: string; signs?: Array<{ name: string; second?: string }> } & Omit<ComponentProps<typeof MarkedChart>, 'label'>)
   /** A price inside a shaded band (`BandChart`), in dollars, with what each colour is under it. */
   | ({ kind: 'band'; days: string[]; keys: ChartKey[] } & Pick<ComponentProps<typeof BandChart>, 'points' | 'band' | 'middle' | 'notes'>)
+  /** What a trade makes or loses at each end price (`PayoffChart`): the line's corners, and the words for its gain, its loss, its break-even and its foot. */
+  | { kind: 'payoff'; points: PayoffPoint[]; gain?: string; lose?: string; even?: string; across: string }
   /** A drawing of its own, for an idea no chart above can show (`LessonSketch`). */
   | ({ kind: 'sketch'; /** Short sentences under the drawing that say how to read it. */ note?: string[] } & Sketch)
 );
@@ -76,20 +81,21 @@ export const TRY_SCREENS = {
   calculators: { name: 'Calculators', href: '/calculators' },
   radar: { name: 'Radar', href: '/radar' },
   apple: { name: 'Any share', href: '/tickers/AAPL' },
-  nvidia: { name: 'Any share', href: '/tickers/NVDA' },
-  'apple-page': { name: "A share's page", href: '/tickers/AAPL' },
-  'apple-events': { name: "A share's page", href: '/tickers/AAPL/events' },
+  /** The Dividend row is read only for a share that trades in US dollars. */
+  'us-share': { name: "A US share's page", href: '/tickers/AAPL' },
+  'apple-more': { name: "A share's page, More", href: '/tickers/AAPL/more' },
   'nvidia-page': { name: "A share's page", href: '/tickers/NVDA' },
   'nvidia-more': { name: "A share's page, More", href: '/tickers/NVDA/more' },
   charts: { name: 'Charts', href: '/charts' },
   calendar: { name: 'Calendar', href: '/calendar' },
-  plan: { name: 'Plan', href: '/plan' },
   'plan-a-trade': { name: 'Plan a trade', href: '/plan' },
   'position-size': { name: 'Calculators, Position size', href: '/calculators' },
   dividends: { name: 'Calculators, Dividends', href: '/calculators' },
   cybersecurity: { name: 'Themes, Cybersecurity', href: '/themes/cybersecurity' },
   economy: { name: 'Australian Economy', href: '/economy' },
   'track-record': { name: 'How past signals did', href: '/track-record' },
+  commodities: { name: 'Commodities', href: '/commodities' },
+  'check-a-trade': { name: 'Portfolio, Check a trade first', href: '/portfolio' },
 } as const;
 export type TryScreen = keyof typeof TRY_SCREENS;
 
@@ -99,7 +105,7 @@ export type LessonCardData =
    * what it shows, only what the picture cannot say, and a screen to try it on. Its question follows. The picture's
    * `caption` is the line under the card. A new lesson of this kind needs its entry here and nothing else.
    */
-  | { kind: 'picture'; picture: LessonPicture; line: string; lines: string[]; tryIt: { screen: TryScreen; /** What to do there. Left out where the screen's name says it. */ does?: string; /** The tile's colour, by what the reader does there. Practice when left out. */ group?: 'practice' | 'research' | 'discover' | 'desk' } }
+  | { kind: 'picture'; picture: LessonPicture; line: string; lines: string[]; tryIt: { screen: TryScreen; /** What to do there. Left out where the screen's name says it. */ does?: string; /** The tile's colour, by what the reader does there. Practice when left out. */ group?: 'practice' | 'research' | 'discover' | 'desk'; /** More lines under the row, a sentence each, for what the screen leaves out. */ note?: string[] } | { /** Lyra has nowhere to try this: one plain line that says so, and the row opens nothing. */ says: string } }
   /** One idea: a small label, the big line, up to three short lines, and the picture it leads with. */
   | { kind: 'idea'; label: string; line: string; lines: string[]; picture?: LessonPicture }
   /** A short list under the big line: each row a name and one line, as the map of markets is drawn. */
@@ -972,7 +978,7 @@ export const TRACKS: Track[] = [
               'Below a falling average, the trend is down.',
               'An average looks backwards, so it turns late.',
             ],
-            tryIt: { screen: 'radar', does: 'find the 200-day average on a row' },
+            tryIt: { screen: 'radar', does: 'filter to Above its 200-day average' },
           },
           {
             kind: 'question',
@@ -1182,7 +1188,7 @@ export const TRACKS: Track[] = [
               'A daily chart is about months.',
               'The shorter the chart, the more of it is noise.',
             ],
-            tryIt: { screen: 'charts', does: 'change the time span', group: 'research' },
+            tryIt: { screen: 'charts', does: 'change the period', group: 'research' },
           },
           {
             kind: 'question',
@@ -1230,7 +1236,7 @@ export const TRACKS: Track[] = [
               'Lyra compares it with a normal day.',
               'Volume backs a move, but it does not choose the direction.',
             ],
-            tryIt: { screen: 'nvidia', does: 'its score shows volume, like 2.0x' },
+            tryIt: { screen: 'nvidia-more', does: 'Volume ratio, in the figures behind the score', group: 'research' },
           },
           {
             kind: 'question',
@@ -1320,7 +1326,7 @@ export const TRACKS: Track[] = [
               'The turn says more than the number.',
               'Read it beside the trend, never on its own.',
             ],
-            tryIt: { screen: 'nvidia-page', does: 'RSI, under its score', group: 'research' },
+            tryIt: { screen: 'nvidia-page', does: 'RSI, in its score', group: 'research' },
           },
           {
             kind: 'question',
@@ -1654,7 +1660,7 @@ export const TRACKS: Track[] = [
               'Get it on or after that date and you wait for the next one.',
               'The cash is on its way out of the company, so the share is worth about that much less.',
             ],
-            tryIt: { screen: 'apple-page', does: 'the Dividend row', group: 'research' },
+            tryIt: { screen: 'us-share', does: 'the Dividend row, if it pays one', group: 'research' },
           },
           {
             kind: 'question',
@@ -1700,7 +1706,7 @@ export const TRACKS: Track[] = [
               'After it, the news replaces the guess.',
               'These results were good, but no better than the guess, so the price slipped even though nothing went wrong.',
             ],
-            tryIt: { screen: 'apple-events', does: 'Events', group: 'research' },
+            tryIt: { screen: 'apple-more', does: 'Next earnings, under Coming up', group: 'research' },
           },
           {
             kind: 'question',
@@ -1755,7 +1761,7 @@ export const TRACKS: Track[] = [
               'A plan is four written lines: why, entry, size and exit.',
               'No score can know what happens next.',
             ],
-            tryIt: { screen: 'plan', does: 'check a trade before it' },
+            tryIt: { screen: 'plan-a-trade', does: 'pick a share, read its plan' },
           },
           {
             kind: 'question',
@@ -1910,7 +1916,7 @@ export const TRACKS: Track[] = [
               'The picture shows $2 of possible gain for each $1 at risk.',
               'The ratio says nothing about how likely either one is.',
             ],
-            tryIt: { screen: 'plan-a-trade', does: 'type a stop, read Reward to risk', group: 'desk' },
+            tryIt: { screen: 'plan-a-trade', does: 'type a stop and a target, read Reward to risk', group: 'desk' },
           },
           {
             kind: 'question',
@@ -1967,7 +1973,7 @@ export const TRACKS: Track[] = [
               'What would I repeat?',
               'Answer the first before looking at the money.',
             ],
-            tryIt: { screen: 'trades', does: 'open a trade, write your reason', group: 'desk' },
+            tryIt: { screen: 'trades', does: 'open a trade, add your reason', group: 'desk' },
           },
           {
             kind: 'question',
@@ -2291,6 +2297,8 @@ export const TRACKS: Track[] = [
       },
     ],
   },
+  ORDERS_AND_INSTRUMENTS,
+  DIVIDENDS_AND_TAX,
 ];
 
 export function getTrack(id: string): Track | undefined {
@@ -2354,7 +2362,7 @@ export function trackHref(trackId: string): string {
 }
 
 /** The picture to show for a lesson: the first its cards draw, else none. */
-export function lessonPicture(lesson: Lesson): LessonPicture | undefined {
+export function lessonPicture(lesson: Pick<Lesson, 'cards'>): LessonPicture | undefined {
   for (const card of lesson.cards) if ((card.kind === 'idea' || card.kind === 'picture') && card.picture) return card.picture;
   return undefined;
 }

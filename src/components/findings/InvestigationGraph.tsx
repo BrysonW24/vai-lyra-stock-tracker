@@ -10,6 +10,7 @@ import { openInAddress, parseStack } from '@/lib/findings/stack';
 import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { Chips, OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { InvestigationDrawerStack } from './InvestigationDrawerStack';
+import { MostLinked, mostLinked } from './MostLinked';
 
 /**
  * The connections map as explore-graph.html draws it: one map of every name across the findings, so a reader
@@ -306,6 +307,9 @@ export function InvestigationGraph({ findings, industries = {} }: {
   return (
     <div className="space-y-[12px]">
       <PageHeader title="Connections map" sub="How the names connect" />
+      {/* The finding leads (v3 review, money screens, 5). The chips stay above the map: a large map is drawn again at a
+          new height when a chip is picked, and chips under it would move from under the finger. */}
+      <MostLinked {...mostLinked(ranked.map((node) => ({ name: node.name, links: linkedTo(node.id, graph.nodes, graph.edges).length })))} example={!isLive} />
       {example}
       <Chips
         label="Show names by kind"

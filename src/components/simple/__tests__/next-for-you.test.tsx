@@ -119,7 +119,9 @@ describe('Next for you on Home', () => {
   });
 
   it('hands the trade check its name, and keeps that name out of the address', () => {
-    render(<NextForYou {...props({ maxPositionPct: 40 })} />);
+    // Bought twelve months ago less thirteen days: the row that opens the trade check on a sale.
+    const given = props();
+    render(<NextForYou {...given} holdings={given.holdings.map((holding) => ({ ...holding, purchaseDate: '2025-12-20' }))} />);
     const link = screen.getAllByRole('link', { name: 'Open the trade check' })[0]!;
     expect(link.getAttribute('href')).not.toMatch(/NVDA|AMD/);
     link.addEventListener('click', (event) => event.preventDefault());
@@ -128,19 +130,29 @@ describe('Next for you on Home', () => {
   });
 
   it('says so when the holdings could not be read, and draws nothing while a device is being read', () => {
-    const { container, rerender } = render(<NextForYou {...props({ unavailable: true })} />);
+    const { container, rerender } = render(<NextForYou {...props({ unavailable: true, maxPositionPct: null })} />);
     expect(screen.getByText('Your book did not load.')).toBeTruthy();
     expect(screen.queryByText('Nothing needs you today')).toBeNull();
+    // A reader with a limit is told it was not checked, once.
+    rerender(<NextForYou {...props({ unavailable: true })} />);
+    expect(screen.getByText('Your limits were not checked.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.queryByText('Your book did not load.')).toBeNull();
     rerender(<NextForYou {...props()} reading />);
     expect(container.textContent).toBe('');
   });
 
   describe('while the split read for a holding is late, failed or unclear', () => {
-    // One holding is 100% of the book, so once its figures settle it is over the limit of 20% they set.
+    // Three of four shares at one price are 75% of the book, so once its figures settle it is over the limit of 30% they set.
     const book = (quote: Record<string, unknown>) => {
-      const signals = [signal('NVDA', 100)];
-      const holdings = buildLocalPortfolioHoldings([{ symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 }] as never, signals, { NVDA: { price: 100, currency: 'USD', ...quote } } as never, { awaitSplits: true });
-      return props({ place: 'solo', mode: 'solo', holdings, signals, watchlist: [], watchedSymbols: ['NVDA'], maxPositionPct: 20 });
+      const signals = [signal('NVDA', 100), signal('AMD', 100)];
+      const holdings = buildLocalPortfolioHoldings(
+        [{ symbol: 'NVDA', quantity: 3, averageBuyPrice: 100 }, { symbol: 'AMD', quantity: 1, averageBuyPrice: 100 }] as never,
+        signals,
+        { NVDA: { price: 100, currency: 'USD', ...quote }, AMD: { price: 100, currency: 'USD', splitsRead: 'ok' } } as never,
+        { awaitSplits: true },
+      );
+      return props({ place: 'solo', mode: 'solo', holdings, signals, watchlist: [], watchedSymbols: ['NVDA'], maxPositionPct: 30 });
     };
 
     it('says it is still checking, and states no limit', () => {
@@ -151,7 +163,7 @@ describe('Next for you on Home', () => {
 
     it('states the limit once the figures have settled', () => {
       render(<NextForYou {...book({ splitsRead: 'ok' })} />);
-      expect(facts()).toEqual(['NVDA is 100% of your portfolio']);
+      expect(screen.getByText('NVDA is 75% of your portfolio')).toBeTruthy();
     });
 
     it.each([

@@ -162,12 +162,18 @@ export function requiresApproval(intent: OrderIntent, settings: TradingSettings 
   return intent.notionalValue > settings.maxOrderNotional * 0.5;
 }
 
+/**
+ * No rate Lyra can use: none from the last week (an older one is refused, src/lib/fx.ts), or the read of it failed just
+ * now. The words are true of both, so one bad moment at the source is never told as a week without a rate.
+ */
+export const NO_RATE = 'Lyra has no exchange rate it can use right now, so try again.';
+
 /** What the reader's practice account has for this share, or why it cannot be told. */
 export async function readRoom(symbol: string): Promise<PracticeRoom | string> {
   const account = await getPaperAccountSummaryAuthAware();
   if (!account) return 'Lyra could not read your practice account, so try again.';
   if (account.needsCurrency) return "Your currency isn't set, so set it in Your money first.";
-  return (await practiceRoom(account, symbol)) ?? `Lyra has no exchange rate for ${symbol} right now, so try again.`;
+  return (await practiceRoom(account, symbol)) ?? NO_RATE;
 }
 
 const recount = (report: PreTradeReport, checks: PreTradeCheck[]): PreTradeReport => {

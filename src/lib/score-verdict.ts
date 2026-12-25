@@ -142,13 +142,39 @@ export function scoreVerdict(test: ScoreTest): ScoreVerdictWords {
 
 const DAY_MS = 86_400_000;
 
+/** More than a year off, a day is said by its month: the day would be false precision. */
+const roughDay = (day: string, today: string): { words: string; far: boolean } => {
+  const far = Date.parse(day) - Date.parse(today) > 366 * DAY_MS;
+  return { words: far ? dayWords(day).replace(/^\d+ /, '') : dayWords(day), far };
+};
+
+/** How far the test has got: the stretches measured of those it needs, and about when. */
+export interface VerdictProgress {
+  done: number;
+  needed: number;
+  /** "19 Apr 2027", or "Apr 2029" when that is more than a year off. */
+  about: string;
+}
+
+/**
+ * What the row of dots under "Too early to say" draws. Both counts are the test's own. Null once there is a verdict,
+ * when the day has gone (it is not a promise), and on a reply from before the test returned the counts.
+ */
+export function verdictProgress(test: ScoreTest, today: string): VerdictProgress | null {
+  const waiting = test.passMark === 'too_early' ? test.waitingOn : null;
+  const done = waiting?.spells ?? 0;
+  const needed = waiting?.spellsNeeded ?? 0;
+  if (!waiting || done < 1 || needed <= done || waiting.enoughFrom <= today) return null;
+  return { done, needed, about: roughDay(waiting.enoughFrom, today).words };
+}
+
 /**
  * When a gap would show, as a sentence. A day more than a year off is said by its month: its day would be
  * false precision. `today` is a day (YYYY-MM-DD).
  */
 export function gapShowsFrom(day: string, today: string): string {
-  const far = Date.parse(day) - Date.parse(today) > 366 * DAY_MS;
+  const { words, far } = roughDay(day, today);
   return far
-    ? `A gap of ${MEANINGFUL_EDGE_PCT} point would not show until about ${dayWords(day).replace(/^\d+ /, '')}.`
-    : `A gap of ${MEANINGFUL_EDGE_PCT} point would show from about ${dayWords(day)}.`;
+    ? `A gap of ${MEANINGFUL_EDGE_PCT} point would not show until about ${words}.`
+    : `A gap of ${MEANINGFUL_EDGE_PCT} point would show from about ${words}.`;
 }

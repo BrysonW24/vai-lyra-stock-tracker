@@ -10,5 +10,6 @@ export default async function AdvancedPage() {
   const scanned = data.tickers.filter((ticker) =>
     data.mode === 'supabase' ? ticker.isActive && ticker.scanEnabled !== false : scored.has(ticker.symbol),
   ).length;
-  return <AccountSettings section="advanced" scanCount={scanned} />;
+  // A read that failed has no names to count: that is said, never shown as a list with none in it.
+  return <AccountSettings section="advanced" scanCount={data.unavailable ? null : scanned} />;
 }

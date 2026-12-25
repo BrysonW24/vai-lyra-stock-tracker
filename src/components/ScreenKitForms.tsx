@@ -8,6 +8,7 @@ import { Action, ICON, IconTile, Notice, SampleTag, ScoreChip, Tag, TextAction, 
 import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
 import { useModalDialog } from '@/components/useModalDialog';
+import type { AiCompany } from '@/lib/ai/companies';
 import type { LogoBroker } from '@/lib/ticker-logos';
 import { Toggle } from '@/components/Toggle';
 
@@ -816,7 +817,7 @@ export function ConfirmSheet({
 }
 
 /** One choice in a ChoiceList: its name, at most one muted line, and for `pick` an optional icon tile. */
-export type Choice<T extends string> = { value: T; label: string; second?: string; icon?: LucideIcon; group?: TileGroup };
+export type Choice<T extends string> = { value: T; label: string; second?: string; icon?: LucideIcon; group?: TileGroup; /** The mark of the company the choice is about, before its name. */ company?: AiCompany };
 
 /** The keyboard mark for a row whose input is hidden: the app's 2px blue ring, drawn inside the row. */
 const FOCUS_ROW =
@@ -888,6 +889,7 @@ export function ChoiceList<T extends string>(props: ChoiceListProps<T>) {
                   className="sr-only"
                 />
                 {mark === 'pick' && choice.icon ? <IconTile icon={choice.icon} group={choice.group} row /> : null}
+                {choice.company ? <LogoTile company={choice.company} size="tile" /> : null}
                 <span className="min-w-0 flex-1">
                   <span id={nameId} className={`block text-body text-ink ${mark === 'check' ? '' : 'font-semibold'}`}>
                     {choice.label}{tile && on && <Check aria-hidden size={15} strokeWidth={3} className="ml-1 inline text-blue-info" />}
@@ -1040,6 +1042,37 @@ export function LessonAnswers<T extends string>({
 }
 
 /**
+ * How far something has run, as learn-model-lab-v3.html draws it: a 4px strip a step, blue when it is done, with
+ * "2 of 6 steps" beside it. `stopped` is a run that failed on the next step: that step is red and the words say
+ * "Stopped at 3 of 6" (learn-model-lab-failed-run-v3.html), so it never rests on the colour. For a run, not for the
+ * reader's own place in setup, which is `StepHeader`.
+ */
+export function StepStrip({ done, of, stopped = false, label }: {
+  /** Steps finished. */
+  done: number;
+  of: number;
+  stopped?: boolean;
+  /** Names the strip for a screen reader ("Steps done"). */
+  label: string;
+}) {
+  const total = Math.max(1, Math.round(of));
+  const finished = Math.min(Math.max(Math.round(done), 0), total);
+  const failed = stopped && finished < total ? finished : null;
+  const words = failed === null ? `${finished} of ${total} steps` : `Stopped at ${failed + 1} of ${total}`;
+  return (
+    <div className="flex items-center gap-[8px]">
+      <span role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={finished} aria-valuetext={words} className="flex min-w-0 flex-1 gap-[8px]">
+        {Array.from({ length: total }, (_, step) => {
+          const state = step < finished ? 'done' : step === failed ? 'stopped' : 'waiting';
+          return <span key={step} data-step={state} className={`h-[4px] flex-1 rounded-full ${{ done: 'bg-blue', stopped: 'bg-negative', waiting: 'bg-track' }[state]}`} />;
+        })}
+      </span>
+      <span aria-hidden className="shrink-0 whitespace-nowrap text-xs text-ink-3">{words}</span>
+    </div>
+  );
+}
+
+/**
  * Where the reader is in setup, as onboarding.html draws it: a back arrow, a 6px bar with "1 of 8"
  * under it, and a quiet Skip. Leave out back where there is nowhere to go back to, and Skip on a step
  * that cannot be skipped. The page gives it its 10px 16px space. `says` replaces "1 of 8" where a count
@@ -1090,7 +1123,7 @@ export function StepHeader({
           aria-valuemax={total}
           aria-valuenow={at}
           aria-valuetext={words}
-          className="h-[6px] overflow-hidden rounded-full bg-well"
+          className="h-[6px] overflow-hidden rounded-full bg-track"
         >
           <span className="block h-full rounded-full bg-blue" style={{ width: `${(at / total) * 100}%` }} />
         </div>

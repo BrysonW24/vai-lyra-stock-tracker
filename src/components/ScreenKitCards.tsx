@@ -802,6 +802,48 @@ export function WeekDots({ days }: { days: WeekDay[] }) {
   );
 }
 
+/** One thing that could go wrong: the fact, then where it comes from or what it is set against. */
+export type Risk = { fact: string; from: string; href?: string };
+
+/**
+ * "What could go wrong", on the first view of a screen that shows a price, a holding or an idea (the design review of
+ * 25 Dec 2026, number 1). Up to three facts, each stored and each with its source or the reader's own limit under it
+ * ("EXA reports in 5 days", "You hold it · Results calendar"). Never a guess at how far a price could move:
+ * nothing stored says so. With no facts it draws nothing, since "no risks" is never true; where the facts could not
+ * be read, pass one that says that. A fact with an `href` opens what it is about.
+ */
+export function RiskCard({ risks }: { risks: Risk[] }) {
+  if (risks.length === 0) return null;
+  return (
+    <section aria-label="What could go wrong" className="terminal-panel rounded-panel p-[16px]">
+      <h2 className={kitLabelClass}>What could go wrong</h2>
+      <ul className="mt-[8px] grid gap-[8px]">
+        {risks.slice(0, 3).map(({ fact, from, href }) => {
+          const words = (
+            <span className="min-w-0 flex-1">
+              <span className="block break-words text-sub font-semibold text-ink">{fact}</span>
+              <span className="mt-[2px] block text-xs text-ink-2">{from}</span>
+            </span>
+          );
+          const look = 'flex min-h-[44px] items-center gap-[8px] rounded-control bg-accent-tint px-[12px] py-[8px]';
+          return (
+            <li key={fact}>
+              {href ? (
+                <Link href={href} prefetch={loadsAhead(href)} className={look}>
+                  {words}
+                  <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-2" />
+                </Link>
+              ) : (
+                <div className={look}>{words}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** The lesson card's head: a small label, then the one big line at 20px. */
 function LessonHead({ label, line, progress }: { label: string; line: string; progress?: number }) {
   return (
@@ -810,7 +852,7 @@ function LessonHead({ label, line, progress }: { label: string; line: string; pr
       <h2 className="mt-[4px] text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{line}</h2>
       {progress !== undefined && Number.isFinite(progress) ? (
         // learn-home.html's track bar, 10px under the line; the label says it in words, so it is not read.
-        <div aria-hidden className="mt-[10px] h-[8px] overflow-hidden rounded-full bg-well">
+        <div aria-hidden className="mt-[10px] h-[8px] overflow-hidden rounded-full bg-track">
           <div className="h-full rounded-full bg-blue" style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }} />
         </div>
       ) : null}
@@ -1043,7 +1085,7 @@ export function WinCard({ title = 'Lesson done', line, track }: { title?: string
           aria-valuemax={of}
           aria-valuenow={done}
           aria-valuetext={`${done} of ${of}`}
-          className="h-[8px] overflow-hidden rounded-full bg-well"
+          className="h-[8px] overflow-hidden rounded-full bg-track"
         >
           <span className="block h-full rounded-full bg-blue" style={{ width: `${(done / of) * 100}%` }} />
         </div>
@@ -1104,7 +1146,7 @@ export function FactorMeters({ factors, label }: { factors: Factor[]; label?: st
               */}
               {shown === null ? null : <span className="sr-only">, {shown} of 100</span>}
             </span>
-            <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-well">
+            <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-track">
               {shown ? <span className="block h-full rounded-full bg-blue" style={{ width: `${shown}%` }} /> : null}
             </span>
           </li>

@@ -372,7 +372,8 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
       {done && <p role="status" className="text-sub text-positive">{done}</p>}
       {!ready ? <p role="status" className="text-sub text-ink-3">Reading your holdings…</p> : rows.length === 0 ? (
         <div className="terminal-panel rounded-card">
-          {fromAccount || soloMode || data.lookAround ? (
+          {/* A read that failed comes back with no rows too: it is said as a failed read, never as an empty book. */}
+          {!data.unavailable && (fromAccount || soloMode || data.lookAround) ? (
             <EmptyState line="No holdings yet." second="Add one to see what it is worth." action={actions} />
           ) : (
             <EmptyState line="Could not read your holdings." second="Try again shortly." action={actions} />

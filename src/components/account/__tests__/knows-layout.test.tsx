@@ -1,34 +1,90 @@
 // @vitest-environment jsdom
 /**
- * What Lyra knows, as account-knows.html lays it out: four cards of rows, each row's few words under
- * its name and its edit links under it, one quiet button to Data and privacy, a foot line whose link
- * says where each item lives, and a failed account read as the kit's trouble notice.
+ * What Lyra knows, as account-knows-v3.html lays it out: how much Lyra holds and where it lives, then
+ * four cards of rows, each row's few words under its name and its edit links under it, one quiet button
+ * to Data and privacy, a foot line whose link says where each item lives, and a failed account read as
+ * the kit's trouble notice.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 import { KnowsView } from '../KnowsView';
 import { KnowsWhere } from '../KnowsWhere';
+import { forgetOwner } from '@/lib/device-owner';
+import { loadLocalRecent, saveLocalRecent } from '@/lib/recent-tickers';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
 beforeEach(() => installMemoryStorage());
 afterEach(() => {
   cleanup();
+  document.cookie = 'sb-db-auth-token=; path=/; max-age=0';
+  forgetOwner();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
+/** The count, and how many blocks of the bar are filled (in the account) and outlined (on this device only). */
+const count = async () => {
+  const card = await screen.findByRole('region', { name: 'How much Lyra holds' });
+  await vi.waitFor(() => expect(card.getAttribute('aria-busy')).toBe('false'));
+  const blocks = Array.from(card.querySelectorAll('[data-held-bar] > span'));
+  return { words: card.textContent, filled: blocks.filter((block) => block.classList.contains('bg-ink-2')).length, blocks: blocks.length };
+};
+
 describe('What Lyra knows layout', () => {
+  it('on Solo counts only what this reader put there, all of it on this device', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam', baseCurrency: 'AUD', baseCurrencyChosen: true }));
+    window.localStorage.setItem('lyra.account.ai', JSON.stringify({ mode: 'byo', provider: 'openai', model: '', apiKey: 'a-secret-key' }));
+    render(<KnowsView />);
+    expect(await count()).toEqual({ words: 'Lyra holds2 thingsIn your account 0 On this device only 2', filled: 0, blocks: 2 });
+    // A name is not a setup answer, and quiet hours nobody chose are Lyra's default, not a fact about them.
+    expect(screen.getByRole('button', { name: 'Setup answers' }).textContent).toContain('Not answered yet');
+    expect(screen.getByRole('button', { name: 'How Lyra messages you' }).textContent).toContain('Not set');
+  });
+
+  it('a new person is told nothing is held, with one next step, and can still wipe the device', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    render(<KnowsView />);
+    expect(await count()).toEqual({ words: 'Lyra holdsNothing yet', filled: 0, blocks: 1 });
+    expect(screen.getByRole('link', { name: 'Answer the setup questions' }).getAttribute('href')).toBe('/onboarding?beat=profile&only=1');
+    // This browser can hold what no row counts, such as a PIN or lesson progress.
+    expect(screen.getByRole('link', { name: 'Wipe this device' }).getAttribute('href')).toBe('/account/data');
+  });
+
+  it('on Solo counts one opened stock as something Lyra noticed, and clears it for good', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    saveLocalRecent('KESTR', 'viewed');
+    render(<KnowsView />);
+    expect(await count()).toEqual({ words: 'Lyra holds1 thingIn your account 0 On this device only 1', filled: 0, blocks: 1 });
+    const row = screen.getByRole('button', { name: 'What Lyra noticed' });
+    expect(row.textContent).toContain('Kept');
+    fireEvent.click(row);
+    const sheet = within(await screen.findByRole('dialog'));
+    expect(sheet.getByText('Names you opened or searched, kept')).toBeTruthy();
+    fireEvent.click(sheet.getByRole('button', { name: 'Clear what was noticed' }));
+    expect(loadLocalRecent()).toHaveLength(1);
+    fireEvent.click(sheet.getByRole('button', { name: 'Yes' }));
+    expect(await screen.findByText('Done.')).toBeTruthy();
+    expect(loadLocalRecent()).toEqual([]);
+    // Clearing leaves nothing behind that would count as a choice the reader made.
+    expect(await count()).toEqual({ words: 'Lyra holdsNothing yet', filled: 0, blocks: 1 });
+  });
+
   it('draws four cards in the drawn order, each row with its few words under its name and its links under it', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
     render(<KnowsView />);
     const rows = await screen.findByRole('region', { name: 'Holdings and watchlist' });
     expect(screen.getAllByRole('region').map((card) => card.getAttribute('aria-label'))).toEqual([
+      'How much Lyra holds',
       'Setup answers and name',
       'Holdings and watchlist',
-      'How Lyra messages you',
+      'Messages and what Lyra noticed',
       'Also kept',
     ]);
     // One row to the card, as drawn: its words under the name, a tap away from the detail.
@@ -46,14 +102,15 @@ describe('What Lyra knows layout', () => {
       ['Trades', '/trades'],
     ]);
     const setup = screen.getByRole('region', { name: 'Setup answers and name' });
-    expect(within(setup).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Setup answersNot answered yetAnswer', 'Name and currencyNot set yetEdit']);
-    const messages = screen.getByRole('region', { name: 'How Lyra messages you' });
+    expect(within(setup).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Setup answersNot answered yetAnswer', 'Name and currencyNot setEdit']);
+    const messages = screen.getByRole('region', { name: 'Messages and what Lyra noticed' });
     expect(within(messages).getAllByRole('link').map((link) => link.textContent)).toEqual(['Message times', 'Alerts']);
   });
 
   it('ends on one quiet button to Data and privacy and a foot line that links to where each item lives', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam' }));
     render(<KnowsView />);
     await screen.findByRole('region', { name: 'Also kept' });
     // On Solo the button says what Data and privacy does for this reader: there is no account's copy.
@@ -66,7 +123,7 @@ describe('What Lyra knows layout', () => {
     expect(where.closest('p')?.textContent).toBe('Kept on this device only. Where each item lives');
   });
 
-  it('draws Your AI key as a plain row with Change at its end, and the saved key in its words', async () => {
+  it('draws Your AI key as a row that opens nothing, with Change under it, and never the key itself', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
     const first = render(<KnowsView />);
@@ -81,7 +138,7 @@ describe('What Lyra knows layout', () => {
     window.localStorage.setItem('lyra.account.ai', JSON.stringify({ mode: 'byo', provider: 'openai', model: '', apiKey: 'a-secret-key' }));
     render(<KnowsView />);
     await screen.findByRole('region', { name: 'Also kept' });
-    expect(key().textContent).toMatch(/^Your AI keySaved for .+, never shown hereChange$/);
+    expect(key().textContent).toBe('Your AI keySaved on this deviceChange');
     expect(document.body.textContent).not.toContain('a-secret-key');
   });
 
@@ -122,7 +179,8 @@ describe('What Lyra knows layout', () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ ok: false }), { status: 500 }));
     vi.stubGlobal('fetch', fetcher);
     render(<KnowsView />);
-    expect((await screen.findByRole('alert')).textContent).toMatch(/^Your account: data\s+unavailable/);
+    expect((await screen.findByRole('alert')).textContent?.replace(/\s+/g, ' ')).toBe('What Lyra holds could not be read. Nothing was changed.');
+    expect(screen.queryByRole('region', { name: 'How much Lyra holds' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(fetcher.mock.calls.length).toBeGreaterThan(1);
     expect(screen.getByRole('link', { name: 'Download or delete' }).getAttribute('href')).toBe('/account/data');
@@ -147,7 +205,7 @@ describe('What Lyra knows, signed in', () => {
   };
 
   it('opens Data and privacy from Download or delete, where both are, and says where things are kept', async () => {
-    vi.stubGlobal('fetch', vi.fn(account({ facts: [] })));
+    vi.stubGlobal('fetch', vi.fn(account({ facts: [{ label: 'Company sizes you ticked', value: 'Large' }] })));
     const { container } = await open();
     const row = await screen.findByRole('link', { name: 'Download or delete' });
     expect(row.getAttribute('href')).toBe('/account/data');
@@ -184,6 +242,43 @@ describe('What Lyra knows, signed in', () => {
     await vi.waitFor(() => expect(rows.textContent).toContain('Sam, GBP'));
     expect(within(rows).queryByRole('button', { name: /Name and currency/ })).toBeNull();
     expect(within(rows).getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/account/profile');
+  });
+
+  it('counts what is in the account and what is on this device, a filled block and an outlined one', async () => {
+    // Signed in, this browser keeps the reader's own AI key under their account.
+    document.cookie = `sb-db-auth-token=base64-${Buffer.from(JSON.stringify({ user: { id: 'u1', email: 'u1@example.test' } })).toString('base64url')}; path=/`;
+    forgetOwner();
+    window.localStorage.setItem('lyra.account.ai:u1', JSON.stringify({ mode: 'byo', provider: 'openai', model: '', apiKey: 'a-secret-key' }));
+    const facts = [{ id: '1', fact: 'You hold for five years', source: 'chat', createdAt: '2026-12-01T00:00:00Z', expiresAt: null }];
+    const sections = [
+      section('setup', 'Setup answers', [{ label: 'Name', value: 'Sam' }, { label: 'Currency', value: 'AUD' }]),
+      section('book', 'Holdings and watchlist', [{ label: 'Holdings', value: '3' }, { label: 'Names you watch', value: '5' }]),
+      section('messages', 'How Lyra messages you', [{ label: 'Channels', value: 'none connected' }, { label: 'Quiet hours', value: '22:00 to 07:00' }, { label: 'Time zone', value: 'Australia/Sydney' }]),
+      section('noticed', 'What Lyra noticed', [{ label: 'Keeping what you open and ask', value: 'on' }]),
+    ];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('/api/account/knows') ? Response.json({ ok: true, sections }) : Response.json({ ok: true, ready: true, facts }))));
+    await open();
+    expect(await count()).toEqual({ words: 'Lyra holds5 thingsIn your account 4 On this device only 1', filled: 4, blocks: 5 });
+    // The facts open in a sheet, each with its own Forget.
+    fireEvent.click(screen.getByRole('button', { name: 'Facts you told Lyra' }));
+    const sheet = await screen.findByRole('dialog');
+    expect(await within(sheet).findByRole('button', { name: 'Forget: You hold for five years' })).toBeTruthy();
+    expect(within(sheet).getByText('Lyra uses these when it answers you.')).toBeTruthy();
+  });
+
+  it('says At least when a row could not be read, and never calls that nothing', async () => {
+    vi.stubGlobal('fetch', sectionsFetch([
+      section('book', 'Holdings and watchlist', [], { state: 'unavailable' }),
+      section('setup', 'Setup answers', [{ label: 'Name', value: 'Sam' }]),
+    ]));
+    const first = await open();
+    expect((await count()).words).toContain('At least 1 thing');
+    first.unmount();
+    vi.stubGlobal('fetch', sectionsFetch([section('book', 'Holdings and watchlist', [], { state: 'unavailable' })]));
+    await open();
+    expect((await count()).words).toBe('Lyra holdsData unavailable');
+    expect(screen.queryByRole('link', { name: 'Answer the setup questions' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Download or delete' })).toBeTruthy();
   });
 
   it('draws the links the list does not, in the row\'s sheet', async () => {

@@ -27,7 +27,10 @@ export interface FileSale {
   pieces: { shares: number; boughtOn: string | null; cost: number }[];
 }
 
-/** One row of `sold_lots`. The table also takes a sale with no `cost`; an import never writes one. */
+/**
+ * One row of `sold_lots`. A sale the files show no purchase for is one row with neither `boughtOn` nor `cost`: it
+ * says what was sold and what it came to, and no gain or tax figure counts it (`soldFromLots` names it as left out).
+ */
 export interface SoldLot {
   symbol: string;
   currency: string;
@@ -46,10 +49,13 @@ export const MAX_SOLD_LOTS = 2000;
 const TINY = 1e-6;
 const round = (value: number) => Math.round(value * 1e6) / 1e6;
 
-/** The rows for every sale of the files read together. */
-export function soldLots(sales: FileSale[]): SoldLot[] {
-  const fingerprints = saleFingerprints(sales);
-  return sales.flatMap(({ symbol, currency, soldOn, shares, price, fee, tradeNumber, pieces }, i) =>
+/**
+ * The rows for every sale of the files read together. `noPurchase` is the sales of the shares the files sell more of
+ * than they show bought (`salesWithNoPurchase`): one row each, whole, with no purchase.
+ */
+export function soldLots(sales: FileSale[], noPurchase: FileSale[] = []): SoldLot[] {
+  const fingerprints = saleFingerprints([...sales, ...noPurchase]);
+  const matched = sales.flatMap(({ symbol, currency, soldOn, shares, price, fee, tradeNumber, pieces }, i) =>
     pieces.map((part, nth) => ({
       symbol,
       currency,
@@ -62,17 +68,34 @@ export function soldLots(sales: FileSale[]): SoldLot[] {
       fingerprint: fingerprints[i],
       piece: nth + 1,
     })));
+  const unmatched = noPurchase.map(({ symbol, currency, soldOn, shares, price, fee, tradeNumber }, i) => ({
+    symbol,
+    currency,
+    quantity: round(shares),
+    boughtOn: null,
+    cost: null,
+    soldOn,
+    proceeds: round(shares * price - fee),
+    tradeNumber,
+    fingerprint: fingerprints[sales.length + i],
+    piece: 1,
+  }));
+  return [...matched, ...unmatched];
 }
 
 const isDay = (value: unknown) => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) && new Date(`${value}T00:00:00Z`).toJSON()?.slice(0, 10) === value;
 const isFigure = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const isWord = (value: unknown, most: number) => typeof value === 'string' && value.length > 0 && value.length <= most;
 
-/** Whether this can be kept from an import: every check of the table's own, and a cost, which only a matched sale has. */
+/**
+ * Whether this can be kept from an import: every check of the table's own, and either a cost, which a matched sale
+ * has, or no purchase at all, as one whole row. A cost with no day is a purchase whose day the file did not give.
+ */
 export function isSoldLot(lot: Partial<SoldLot> | null | undefined): lot is SoldLot {
+  const noPurchase = lot?.boughtOn === null && lot.cost === null && lot.piece === 1;
   return !!lot && typeof lot.symbol === 'string' && /^[A-Z0-9.-]{1,12}$/.test(lot.symbol) && typeof lot.currency === 'string' && /^[A-Z]{3}$/.test(lot.currency)
     && isFigure(lot.quantity) && lot.quantity > 0 && isDay(lot.soldOn) && isFigure(lot.proceeds)
-    && (lot.boughtOn === null || (isDay(lot.boughtOn) && lot.boughtOn! <= lot.soldOn!)) && isFigure(lot.cost) && lot.cost > 0
+    && (noPurchase || ((lot.boughtOn === null || (isDay(lot.boughtOn) && lot.boughtOn! <= lot.soldOn!)) && isFigure(lot.cost) && lot.cost > 0))
     && (lot.tradeNumber === null || isWord(lot.tradeNumber, 120)) && isWord(lot.fingerprint, 200) && Number.isInteger(lot.piece) && lot.piece! > 0;
 }
 
@@ -139,6 +162,8 @@ export interface SalesPlan {
   /** Sales, not rows. */
   added: number;
   already: number;
+  /** The names sent that have a sale kept with no purchase once the plan is carried out. Left out when there is none. */
+  noPurchase?: string[];
 }
 
 /** What to save so that each sale counts once. `kept` is every row of these names that has not been undone. */
@@ -168,6 +193,7 @@ export function planSales(sent: SoldLot[], kept: StoredLot[]): SalesPlan {
   pair(false, (_sale, _stored, _factsAgree, close) => close);
 
   const plan: SalesPlan = { insert: [], undo: [], added: 0, already: 0 };
+  const bare = (lot: SoldLot) => lot.boughtOn === null && lot.cost === null;
   const shares = new Map<string, SoldLot[][]>();
   for (const sale of incoming) shares.set(sale[0].symbol, [...(shares.get(sale[0].symbol) ?? []), sale]);
   for (const [symbol, sales] of shares) {
@@ -176,12 +202,16 @@ export function planSales(sent: SoldLot[], kept: StoredLot[]): SalesPlan {
       const match = matches.get(sale);
       if (match) plan.already += 1;
       else plan.added += 1;
-      if (match && (!replace || samePurchases(sale, match))) continue;
+      // A sale with no purchase knows no more than any row kept for it, a row with a cost and no day included.
+      if (match && (!replace || samePurchases(sale, match) || sale.every(bare))) continue;
       plan.insert.push(...sale.map((lot) => ({ ...lot, tradeNumber: lot.tradeNumber ?? match?.[0].tradeNumber ?? null })));
       plan.undo.push(...(match ?? []).map(({ id }) => id));
     }
   }
-  return plan;
+  const gone = new Set(plan.undo);
+  const names = new Set(sent.map(({ symbol }) => symbol));
+  const noPurchase = [...new Set([...kept.filter(({ id }) => !gone.has(id)), ...plan.insert].filter((lot) => bare(lot) && names.has(lot.symbol)).map(({ symbol }) => symbol))];
+  return noPurchase.length ? { ...plan, noPurchase } : plan;
 }
 
 /** A kept row as it is read back. `savedAt` is the same for every row saved with one press of Save. */
@@ -235,8 +265,9 @@ export function soldFromLots(lots: ReadLot[], splits: Record<string, SplitAction
  * Every sale Lyra knows of, each counted once: those saved from broker files, and those in this device's log that no
  * file has. This is what a return or a tax figure reads, never `soldShares` and `soldFromLots` side by side: a sale
  * typed by hand and then imported is in both.
- * Nothing calls this yet, and SoldSharesView tells the reader so before they remove a sale. Change those words with
- * whatever calls it first.
+ * The goal card's colour calls this for a signed-in reader (goal-colour-read.ts). No return or tax figure calls it
+ * yet, and SoldSharesView tells the reader so before they remove a sale. Change those words with whatever return
+ * calls it first.
  * Where the rows cannot tell, a real sale may be left out. It is named as `twice` when a file with no trade numbers
  * was imported at noon and again after another sale of the same count or price that day, and when a typed sale is of a
  * day a file has another sale of the share. It is left out with no word when it is typed with the very day, count and

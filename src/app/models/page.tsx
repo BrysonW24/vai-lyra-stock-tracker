@@ -16,7 +16,7 @@ export default async function ModelsPage() {
   return (
     <AppShell data={data}>
       {/* No finished run to show: the lab runs on the illustrative set, which it labels as such. */}
-      <ModelLab data={data} ew={queueForLab(ew)} />
+      <ModelLab data={data} ew={queueForLab(ew)} readAt={new Date().toISOString()} />
     </AppShell>
   );
 }
