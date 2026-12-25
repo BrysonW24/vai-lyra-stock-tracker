@@ -2,14 +2,15 @@
  * The app's own price read makes the hourly job's company check. The rule is held to contracts/same-company.json, as
  * the job's is (tests/test_ticker_health.py); then the read itself, with the source's answers stood in for.
  */
+import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import contract from '../../../../contracts/same-company.json';
 import { demoDashboardData } from '@/lib/demo-data';
 import { isTradingDayOn } from '@/lib/market-calendar';
 
-const { admin } = vi.hoisted(() => ({ admin: vi.fn() }));
+const { admin, retired } = vi.hoisted(() => ({ admin: vi.fn(), retired: vi.fn() }));
 vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: admin }));
-vi.mock('@/lib/retired-symbols', () => ({ isRetired: async () => false }));
+vi.mock('@/lib/retired-symbols', () => ({ isRetired: retired }));
 
 // Wed 23 Dec 2026, 21:30 UTC: both exchanges have finished their 23 December.
 const NOW = Date.parse('2026-12-23T21:30:00Z');
@@ -64,6 +65,7 @@ beforeEach(() => {
   vi.resetModules();
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
   admin.mockReset().mockReturnValue(null);
+  retired.mockReset().mockResolvedValue(false);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -154,4 +156,73 @@ describe('the name Lyra checks against', () => {
     await buildLiveSignal('NVDA');
     expect(read).toHaveBeenCalledTimes(1);
   });
+});
+
+const askJournal = async (symbol: string) => {
+  const { POST } = await import('@/app/api/trades/prices/route');
+  const request = new NextRequest('http://localhost/api/trades/prices', { method: 'POST', body: JSON.stringify({ symbol }) });
+  return (await (await POST(request)).json()) as { ok: boolean; series: { closes: number[] } | null };
+};
+
+/** Every other place the app reads a price from the source, as the newest price it gives, or null for none. */
+const ROUTES: Array<[string, (symbol: string) => Promise<number | null>]> = [
+  ['the trade journal', async (symbol) => (await askJournal(symbol)).series?.closes.at(-1) ?? null],
+  ['a quote', async (symbol) => (await (await import('../quote')).lookupMarketQuoteUncached(symbol)).price],
+  ['a line of closes', async (symbol) => (await (await import('../daily-closes')).readDailyCloses(symbol, '1y'))?.closes.at(-1) ?? null],
+  ["a holding's day", async (symbol) => (await (await import('@/lib/world/fetch')).describeHolding(symbol, NOW))?.last ?? null],
+  ['the daily bars', async (symbol) => {
+    const read = await (await import('../day-bars')).readDayBars(symbol, '1mo');
+    return read.status === 'read' ? read.days.at(-1)!.close : null;
+  }],
+];
+
+describe.each(ROUTES)('%s', (_route, newest) => {
+  it("gives no price when it is another company's, and asks the source once", async () => {
+    const { fetched } = sourceAnswers('NVDA', { longName: 'Harbor Mining Limited' });
+    expect(await newest('NVDA')).toBeNull();
+    expect(fetched).toHaveBeenCalledTimes(1);
+  });
+
+  it('still prices a ticker Lyra holds no name for, whatever the source calls it', async () => {
+    saved({ data: [{ symbol: 'NVDA', company_name: 'Nvidia' }], error: null });
+    const { fetched, last } = sourceAnswers('ZZZZ', { longName: 'Harbor Mining Limited' });
+    expect(await newest('ZZZZ')).toBe(last);
+    expect(fetched).toHaveBeenCalledTimes(1);
+  });
+
+  it('prices an ASX share under its longer registered name', async () => {
+    saved({ data: [{ symbol: 'CBA.AX', company_name: 'Commonwealth Bank' }], error: null });
+    const { last } = sourceAnswers('CBA.AX', { longName: 'Commonwealth Bank of Australia' });
+    expect(await newest('CBA.AX')).toBe(last);
+  });
+});
+
+describe('a quote for a ticker that is another company now', () => {
+  it('is told as no price found, never as a ticker that does not exist', async () => {
+    sourceAnswers('NVDA', { longName: 'Harbor Mining Limited' });
+    const quote = await (await import('../quote')).lookupMarketQuote('NVDA');
+    expect(quote).toMatchObject({ valid: false, symbol: 'NVDA', name: null, price: null, error: 'No dated market price found for NVDA.' });
+    expect(quote).not.toHaveProperty('notFound');
+  });
+
+  it('is refused on the longer read too, when the first did not come back', async () => {
+    const { fetched } = sourceAnswers('NVDA', { longName: 'Harbor Mining Limited' });
+    fetched.mockRejectedValueOnce(new Error('timed out'));
+    expect((await (await import('../quote')).lookupMarketQuoteUncached('NVDA')).price).toBeNull();
+    expect(fetched).toHaveBeenCalledTimes(2);
+  });
+});
+
+it('the trade journal never asks about a retired ticker', async () => {
+  retired.mockResolvedValue(true);
+  const { fetched } = sourceAnswers('QRVO', { longName: 'Qorvo, Inc.' });
+  expect(await askJournal('QRVO')).toEqual({ ok: true, series: null });
+  expect(fetched).not.toHaveBeenCalled();
+});
+
+it('an index has no company, so no name is looked up for it', async () => {
+  const read = saved({ data: [], error: null });
+  const { last } = sourceAnswers('^GSPC', { longName: 'S&P 500' });
+  expect((await (await import('../daily-closes')).readDailyCloses('^GSPC', '5y'))?.closes.at(-1)).toBe(last);
+  expect(read).not.toHaveBeenCalled();
 });

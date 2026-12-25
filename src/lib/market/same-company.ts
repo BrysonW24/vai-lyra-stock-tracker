@@ -81,8 +81,21 @@ interface ListingNames {
   shortName?: string | null;
 }
 
-/** Whether an answer from the price source is for another company than the one Lyra lists under this ticker. */
+/** An index (^GSPC), a currency (AUDUSD=X) or a future (GC=F). No company stands behind it, so no name is looked up. */
+const NO_COMPANY = /[\^=]/;
+
+/**
+ * Whether an answer from the price source is for another company than the one Lyra lists under this ticker. A ticker
+ * Lyra holds no name for is never refused: there is nothing to compare, so its price stands as it always did.
+ */
 export async function answersForAnotherCompany(symbol: string, listing: ListingNames | undefined): Promise<boolean> {
   const theirs = listing?.longName || listing?.shortName || '';
-  return theirs !== '' && isAnotherCompany(symbol, await ourNameFor(symbol), theirs);
+  if (!theirs || NO_COMPANY.test(symbol)) return false;
+  return isAnotherCompany(symbol, await ourNameFor(symbol), theirs);
+}
+
+/** The same question of a whole chart answer, for a reader that has not taken it apart yet. */
+export function chartIsForAnotherCompany(symbol: string, body: unknown): Promise<boolean> {
+  const answer = body as { chart?: { result?: Array<{ meta?: ListingNames }> | null } } | null;
+  return answersForAnotherCompany(symbol, answer?.chart?.result?.[0]?.meta);
 }

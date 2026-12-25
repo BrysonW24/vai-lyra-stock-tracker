@@ -1,0 +1,7 @@
+{
+  "title": "Every price checked against the company's name",
+  "bump": "patch",
+  "highlights": [
+    "If a ticker you hold or traded passes to a different company, Lyra shows no price for it instead of the new owner's. That now covers quotes, holdings, price lines and the trade journal."
+  ]
+}

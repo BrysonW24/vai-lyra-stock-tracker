@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { chartAddress } from '@/lib/market/chart-address';
+import { chartIsForAnotherCompany } from '@/lib/market/same-company';
+import { isRetired } from '@/lib/retired-symbols';
 import { readJsonCapped, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
 import { tooLargeAnswer } from '@/lib/api/size-limit';
 import { cacheGet, cacheSet } from '@/lib/cache';
@@ -32,6 +34,9 @@ async function closes(request: NextRequest, asked: string) {
   const symbol = asked.toUpperCase().trim();
   if (!isTickerSymbol(symbol)) return NextResponse.json({ ok: false }, { status: 400 });
 
+  // A retired ticker may now be another company, so its closes are never asked for.
+  if (await isRetired(symbol)) return NextResponse.json({ ok: true, series: null });
+
   const key = `trades:closes:${symbol}`;
   const kept = await cacheGet<PriceSeries>(key);
   if (kept) return NextResponse.json({ ok: true, series: kept });
@@ -41,7 +46,8 @@ async function closes(request: NextRequest, asked: string) {
       cache: 'no-store',
       signal: AbortSignal.timeout(6_000),
     });
-    const bars = res.ok ? parseChart(await res.json()) : null;
+    const body: unknown = res.ok ? await res.json() : null;
+    const bars = (await chartIsForAnotherCompany(symbol, body)) ? null : parseChart(body);
     if (!bars) return NextResponse.json({ ok: true, series: null });
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: bars.timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
     const series: PriceSeries = { dates: bars.times.map((time) => day.format(new Date(time * 1000))), closes: bars.closes };
