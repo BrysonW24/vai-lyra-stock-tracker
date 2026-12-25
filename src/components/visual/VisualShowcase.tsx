@@ -1,7 +1,7 @@
 'use client';
 
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { BookOpen, Briefcase, Compass, Eye, GraduationCap, Link2, PenLine, Smartphone, Sparkles, Star, TrendingUp } from 'lucide-react';
 import { openLauncher } from '@/lib/launcher-events';
 import { Action, AlertBell, AlertsLine, AppHeader, AskRow, CompareTable, EmptyState, EndsLine, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, KeyValueRow, ListCard, Notice, PlainRow, ReasonTags, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
@@ -11,6 +11,8 @@ import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard
 import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
 import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
 import { MarketMapFailed, MarketMapPending } from '@/components/market/MarketMapCard';
+import { ScanCard, ScanCardPending } from '@/components/radar/ScanDots';
+import type { StockDots } from '@/lib/market/dot-plot';
 import { shadeOf } from '@/lib/market/heat-words';
 import { treeMap } from '@/lib/tree-map';
 import { formatMove } from '@/lib/updates/flat-band';
@@ -45,6 +47,20 @@ const exampleHeat = treeMap(
   const move = items[0]!.move;
   return { key: name, name, text: move === null ? 'No price' : formatMove(move), shade: shadeOf(move), place, tooSmall, picked: name === 'EXA' ? true : undefined };
 });
+
+const NO_NAMES: ReadonlySet<string> = new Set();
+const fewDots = Promise.resolve<StockDots>({
+  total: 7, middle: null, corner: [], above: 0, off: [], loss: [],
+  missing: ['EXD', 'EXE', 'EXF', 'EXG'].map((symbol) => ({ symbol, move: null, cost: null, why: 'Example: not read yet' })),
+  cost: { start: 5, end: 70, ticks: [10, 20, 30, 40, 50, 60] },
+  move: { start: -30, end: 50, ticks: [-20, 0, 20, 40] },
+  dots: [
+    { symbol: 'EXA', move: 26, cost: 13, left: 12.3, top: 30 },
+    { symbol: 'EXB', move: 7, cost: 16, left: 16.9, top: 53.8 },
+    { symbol: 'EXC', move: 23, cost: 29, left: 36.9, top: 33.8 },
+  ],
+});
+const noDots = Promise.resolve(null);
 
 export function VisualShowcase() {
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
@@ -156,6 +172,16 @@ export function VisualShowcase() {
           <HeatKeys />
           <MarketMapPending />
           <MarketMapFailed lastRead="at 9:41 pm (example)" />
+        </div>
+      ))}
+      {frame('Every stock as a dot: too few names, being read, and not read', (
+        <div data-dots-states className="grid gap-3">
+          {[fewDots, noDots].map((scan, index) => (
+            <Suspense key={index} fallback={null}>
+              <ScanCard scan={scan} view="dots" onView={() => {}} group={null} onGroup={() => {}} picked={null} onPick={() => {}} held={NO_NAMES} short={false} source="Example prices" signals={[]} mode="demo" />
+            </Suspense>
+          ))}
+          <ScanCardPending view="dots" />
         </div>
       ))}
       {frame('Marks on your line, a tile a holding, dates along a line, a dot a check', (

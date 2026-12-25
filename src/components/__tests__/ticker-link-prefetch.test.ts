@@ -54,6 +54,8 @@ const OWN: Record<string, number> = {
   'components/portfolio/PortfolioView.tsx': 3,
   // Open on a name opened from the radar.
   'components/radar/WhyItScored.tsx': 1,
+  // Every name in the scan, as a row under its dot and in the list.
+  'components/radar/ScanDots.tsx': 1,
   // The row, and its Open.
   'components/research/ResearchQueueView.tsx': 2,
   // Rank and list the reader's own holdings and watchlist names on Home.

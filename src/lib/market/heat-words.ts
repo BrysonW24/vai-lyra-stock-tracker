@@ -61,3 +61,6 @@ export function missingLines(shown: ReadonlyArray<{ move: number | null }>, unsi
 const COUNT_WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 /** "Smaller four", the heading of the sectors that share one box on a laptop. */
 export const smallerSectors = (count: number) => `Smaller ${COUNT_WORDS[count] ?? count}`;
+
+/** "Prices: Yahoo Finance, Wed close", from the prices' own day. */
+export const priceSource = ({ day, open }: { day: string | null; open: boolean }) => `Prices: Yahoo Finance${day ? `, ${open ? 'session open' : `${day.split(' ')[0]} close`}` : ''}`;

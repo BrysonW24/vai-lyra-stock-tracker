@@ -2,6 +2,9 @@ import { AppShell } from '@/components/AppShell';
 import { RadarList } from '@/components/radar/RadarList';
 import { getDashboardData } from '@/lib/data';
 import { groupName } from '@/lib/group-names';
+import { priceSource } from '@/lib/market/heat-words';
+import { readScanList } from '@/lib/market/scan-list';
+import { latestSession, stockDots } from '@/lib/market/stock-dots';
 import { parseScoreBand } from '@/lib/score-bands';
 
 export const metadata = { title: "Today's scan" };
@@ -21,10 +24,22 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
   const readAt = data.signals.filter((signal) => !signal.sample).map((signal) => signal.lastUpdated).sort().at(-1) ?? null;
   const readToday = readAt !== null && !Number.isNaN(new Date(readAt).getTime()) && sydneyDay(new Date(readAt)) === sydneyDay(new Date());
 
+  // The dots need Lyra's own scan. Their read isn't waited for: the list is drawn first, and the card says it is reading.
+  const live = data.signals.filter((signal) => !signal.sample && signal.close > 0);
+  const session = latestSession(live);
+  const dots = data.mode === 'supabase' && !data.unavailable && live.length > 0
+    ? {
+        scan: readScanList(live).then((list) => (list && list.rows.length > 0 ? stockDots(list.rows) : null)),
+        sub: [`${live.length} ${live.some((signal) => signal.symbol.includes('.')) ? '' : 'US '}${live.length === 1 ? 'name' : 'names'}`, session.day].filter(Boolean).join(' · '),
+        source: priceSource(session),
+      }
+    : undefined;
+
   return (
     <AppShell data={data}>
       <RadarList
         signals={data.signals}
+        dots={dots}
         groups={groups}
         portfolioSymbols={data.portfolio.map((holding) => holding.symbol)}
         watchlistSymbols={data.watchlist.map((item) => item.symbol)}

@@ -26,7 +26,36 @@ interface Frame {
   noMap?: boolean;
 }
 const visibleTile = (page: Page, name: RegExp) => page.locator('[data-map]:visible').getByRole('button', { name }).first();
+const main = (page: Page) => page.locator('main');
+const toDots = async (page: Page) => {
+  await page.getByRole('radio', { name: 'Dots' }).click();
+  await expect(page.locator('[data-dot]').first()).toBeAttached();
+};
+/** A press a finger's width off the dot, as a thumb lands. */
+const pressDot = async (page: Page, symbol: string) => {
+  const dot = (await page.locator(`[data-dot="${symbol}"]`).boundingBox())!;
+  await page.mouse.click(dot.x + dot.width / 2 + 3, dot.y + dot.height / 2 + 3);
+  await expect(page.locator(`[data-picked="${symbol}"]`)).toBeVisible();
+};
+const pressChip = async (page: Page, strip: string, symbol: string) => {
+  await page.getByRole('group', { name: strip }).getByRole('button', { name: symbol, exact: true }).click();
+  await expect(page.locator(`[data-picked="${symbol}"]`)).toBeVisible();
+};
 const FRAMES: Frame[] = [
+  { name: 'dots-one', path: '/radar', chart: main, open: toDots, noMap: true },
+  { name: 'dots-another', path: '/radar', chart: main, open: async (page) => { await toDots(page); await pressDot(page, 'NFLX'); }, noMap: true },
+  { name: 'dots-off', path: '/radar', chart: main, open: async (page) => { await toDots(page); await pressChip(page, 'No profit', 'SNOW'); }, noMap: true },
+  { name: 'dots-list', path: '/radar', chart: main, noMap: true },
+  {
+    name: 'dots-list-off', path: '/radar', chart: main, noMap: true,
+    open: async (page) => {
+      await toDots(page);
+      await page.getByRole('button', { name: /not drawn: a figure is missing/ }).click();
+      await expect(page.locator('details[open]').first()).toBeVisible();
+    },
+  },
+  { name: 'dots-states', path: '/visual-library', chart: (page) => page.locator('[data-dots-states]'), noMap: true },
+
   { name: 'heat-home', path: '/', chart: (page) => page.locator('[data-market-map]') },
   { name: 'heat-sectors', path: '/market', chart: (page) => page.locator('main') },
   { name: 'heat-sector', path: '/market/technology', chart: (page) => page.locator('main') },
@@ -56,6 +85,20 @@ function faults(floor: number) {
     if (Math.min(width, height) < floor) found.push(`${name} is ${width.toFixed(1)} x ${height.toFixed(1)}`);
     for (const words of press.querySelectorAll<HTMLElement>('b, span')) if (words.scrollWidth > words.clientWidth + 1) found.push(`${name} has a word cut`);
     if (press.scrollHeight > press.clientHeight + 1) found.push(`${name} has a line cut`);
+  }
+  // The dots' own presses, and their names: whole, on the chart and clear of each other.
+  for (const press of document.querySelectorAll<HTMLElement>('[data-scan-dots] button, [data-scan-dots] a, [data-picked] a, [data-scan-names] summary, [data-scan-names] button')) {
+    if (press.getClientRects().length === 0) continue;
+    const { width, height } = press.getBoundingClientRect();
+    if (Math.min(width, height) < floor) found.push(`${press.textContent} is ${width.toFixed(1)} x ${height.toFixed(1)}`);
+  }
+  for (const plot of document.querySelectorAll<HTMLElement>('[data-dot-plot]')) {
+    const card = plot.closest('[data-scan-dots]')!.getBoundingClientRect();
+    const labels = [...plot.querySelectorAll<HTMLElement>('[data-dot-label]')].filter((label) => label.getClientRects().length > 0).map((label) => ({ name: label.dataset.dotLabel, box: label.getBoundingClientRect() }));
+    labels.forEach(({ name, box }, index) => {
+      if (box.left < card.left || box.right > card.right) found.push(`${name} runs off the card`);
+      for (const other of labels.slice(index + 1)) if (box.left < other.box.right && other.box.left < box.right && box.top + 2 < other.box.bottom && other.box.top + 2 < box.bottom) found.push(`${name} sits on ${other.name}`);
+    });
   }
   return found;
 }

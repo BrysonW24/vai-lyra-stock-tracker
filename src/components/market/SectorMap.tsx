@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
-import { MapWords, priceSource } from '@/components/market/MarketMapCard';
+import { MapWords } from '@/components/market/MarketMapCard';
 import { SectorCredit } from '@/components/market/SectorCredit';
 import { HeadlineFigure, ListCard, PlainRow, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { formatListingPrice } from '@/lib/format';
 import type { HeatMarket, HeatName } from '@/lib/market/heat-map';
-import { missingLines, moveTogether, names as nameCount, shadeOf, sideCount, titled } from '@/lib/market/heat-words';
+import { missingLines, moveTogether, names as nameCount, priceSource, shadeOf, sideCount, titled } from '@/lib/market/heat-words';
 import { treeMap, type MapSize, type MapTile } from '@/lib/tree-map';
 import { formatMove, moveSide } from '@/lib/updates/flat-band';
 

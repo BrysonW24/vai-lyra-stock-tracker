@@ -5,7 +5,7 @@ import { SKELETON } from '@/components/phone/Figure';
 import { HeadlineFigure, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { TryAgain } from '@/components/TryAgain';
 import type { HeatGroup, HeatMarket } from '@/lib/market/heat-map';
-import { missingLines, moveTogether, shadeOf, sideCount, smallerSectors, titled, togetherWords } from '@/lib/market/heat-words';
+import { missingLines, moveTogether, priceSource, shadeOf, sideCount, smallerSectors, titled, togetherWords } from '@/lib/market/heat-words';
 import { fits, treeMap, type MapSize, type MapTile } from '@/lib/tree-map';
 import { formatMove } from '@/lib/updates/flat-band';
 
@@ -84,8 +84,6 @@ export function MapWords({ words, day, open, missing }: { words: string; day: st
     </p>
   );
 }
-
-export const priceSource = ({ day, open }: Pick<HeatMarket, 'day' | 'open'>) => `Prices: Yahoo Finance${day ? `, ${open ? 'session open' : `${day.split(' ')[0]} close`}` : ''}`;
 
 /** "The market today" on Home, and at the top of the page of every sector. */
 export function MarketMapCard({ market }: { market: HeatMarket }) {
