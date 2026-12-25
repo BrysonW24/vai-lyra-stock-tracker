@@ -37,7 +37,7 @@ describe('Today', () => {
     const mixed = input();
     mixed.holdings[0] = { ...mixed.holdings[0], symbol: 'NVDA', currency: undefined };
     mixed.holdings[1] = { ...mixed.holdings[1], symbol: 'VOD.L', currency: undefined };
-    expect(line(mixed, 'needs').note ?? '').toContain('not checked across two currencies');
+    expect(line(mixed, 'needs').note ?? '').toContain('Size not checked: two currencies');
     mixed.holdings[1] = { ...mixed.holdings[1], symbol: 'AMD', currency: undefined };
     expect(line(mixed, 'needs').note ?? '').not.toContain('two currencies');
   });

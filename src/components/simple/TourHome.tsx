@@ -82,6 +82,7 @@ function DeviceNext({ data, ...shared }: { data: DashboardData } & NextShared) {
       watchlist={watchlist}
       watchedSymbols={(kept?.watched ?? []).map((item) => item.symbol)}
       signals={data.signals}
+      fx={data.fx}
       riskComfort={kept?.riskComfort ?? null}
       maxPositionPct={limit.own ? limit.pct : null}
     />

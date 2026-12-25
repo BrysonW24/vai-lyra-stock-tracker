@@ -119,10 +119,14 @@ describe('needs a look', () => {
     expect([...card.rows.map((row) => row.text), ...card.notes].join(' ')).toContain('BHP.AX');
   });
 
-  it('says a size limit was not checked across two currencies, as Home does', () => {
-    const card = look();
-    expect(card.quiet).toBeNull();
-    expect(card.notes.join(' ')).toContain('two currencies');
+  it('checks sizes across two currencies at the day’s rate, and says so where there is none', () => {
+    const reader = { place: 'account' as const, mode: 'supabase' as const, signals: [], maxPositionPct: 25 as number | null, baseCurrency: 'AUD' };
+    // Two Australian dollars to one US dollar. In one money: 2,000 each, and NVDA 4,000 of 12,000.
+    const fx = { asOf: '24 Dec', usdPer: { AUD: 0.5 } };
+    expect(look({ reader })).toMatchObject({ rows: [], quiet: 'No holding is past the loss line, down 5% over a month or reporting this week.', notes: ['Size not checked: two currencies.'] });
+    expect(said(look({ reader: { ...reader, fx } }))).toEqual([expect.stringMatching(/^NVDA is 33% of your portfolio \| Above your limit of 25% in one name.* · rate 24 Dec$/)]);
+    expect(look({ reader: { ...reader, fx, maxPositionPct: 40 } })).toMatchObject({ rows: [], quiet: expect.stringContaining('No holding is past a limit'), notes: ['Size checked at the exchange rate 24 Dec.'] });
+    expect(said(look({ reader: { ...reader, fx, maxPositionPct: null } }))).toEqual(['NVDA is 33% of your portfolio | Your largest holding by A$2,000 · rate 24 Dec']);
   });
 
   it('a holding too new to have a month behind it is not a gap', () => {

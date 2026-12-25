@@ -82,6 +82,15 @@ describe('the trade check on Portfolio', () => {
   });
 });
 
+describe('Needs a look on Portfolio', () => {
+  it('checks two currencies at the rate the page has read', async () => {
+    const two = [holding('NVDA', 1500, Number.NaN), { ...holding('CBA.AX', 1500, Number.NaN), currency: 'AUD' }] as PortfolioHolding[];
+    render(<PortfolioView data={data({ portfolio: two, fx: { asOf: '24 Dec', usdPer: { AUD: 0.5 } } })} limits={{ riskComfort: null, maxPositionPct: 50 }} />);
+    expect(await screen.findByText('NVDA is 67% of your portfolio')).toBeTruthy();
+    expect(screen.queryByText('CBA.AX is 33% of your portfolio')).toBeNull();
+  });
+});
+
 describe('Next for you on Home', () => {
   const home = (mode: 'solo' | 'supabase', maxPositionPct: number | null) =>
     render(<NextForYou place={mode === 'solo' ? 'solo' : 'account'} reader="r" away={[]} events={[]} calendarSource="live" mode={mode} maxPositionPct={maxPositionPct} holdings={book} watchlist={[]} watchedSymbols={[]} signals={[]} nowIso="2026-12-24T03:00:00Z" />).container.textContent;

@@ -10,7 +10,7 @@ import { localDayIso } from '@/lib/local-day';
 import type { NextAction } from '@/lib/next-best-actions';
 import { thresholdsForRisk, type PortfolioAction } from '@/lib/portfolio-actions';
 import { oneNameLimit } from '@/lib/size-limit';
-import { bookTotals, isPriced, onePerName, uniqueNames, unpricedNote, type FxRates } from '@/lib/portfolio-totals';
+import { bookTotals, onePerName, sharesOfAll, uniqueNames, unpricedNote, type FxRates } from '@/lib/portfolio-totals';
 import { sessionDay } from '@/lib/saved-price-since';
 import { tradeCurrency } from '@/lib/symbols';
 import type { LocalQuotes } from '@/lib/local-dashboard';
@@ -52,6 +52,9 @@ export interface TodayInput {
 
 /** Figures older than this are not "today": covers a weekend plus one holiday. */
 const STALE_DAYS = 4;
+
+/** Said where the size of each holding could not be compared: two currencies and no exchange rate. */
+export const TWO_CURRENCIES = 'Size not checked: two currencies';
 
 const sydneyDate = (at: Date) => localDayIso(at);
 const shortDate = (isoDay: string) =>
@@ -194,7 +197,7 @@ export function everyReached(input: TodayInput): ReachedFact[] {
   // A size limit compares each holding with the whole book, so it is only stated once every holding's
   // share count and price have settled: one still being checked or left out for a split moves them all.
   const bookSettled = input.holdings.every(figuresSettled);
-  const holdings = onePerName(input.holdings).flatMap((h): ReachedFact[] => {
+  const holdings = onePerName(sharesOfAll(input.holdings, input.fx ?? null) ?? input.holdings).flatMap((h): ReachedFact[] => {
     const base = { symbol: h.symbol, day: priceDay(h) };
     const facts: ReachedFact[] = [];
     if (h.riskState === 'invalidated') facts.push({ ...base, kind: 'broken', value: Number.NaN, line: null, text: `${h.symbol}: the setup Lyra scored has broken.` });
@@ -225,44 +228,42 @@ export function reachedFacts(input: TodayInput): string[] {
   return reachedItems(input).map((item) => item.text);
 }
 
-/** What the figures leave out, said once: the same sentence on /today and on Home's Needs you card. */
-function needsNote(input: TodayInput, at: Date | null): string | undefined {
+/** What the figures leave out, each said once, in the same words on every page that shows these facts. */
+function needsGaps(input: TodayInput, at: Date | null): string[] {
   const stale = input.mode !== 'demo' && [...input.holdings, ...input.watchlist].some((row) => !current(row.priceAsOf, input.now));
-  // Weights are unknown across two currencies, so the size limit was never checked.
-  const mixed = new Set(input.holdings.filter(isPriced).map((h) => tradeCurrency(h.symbol, h.currency))).size > 1;
   const checking = input.holdings.filter((h) => h.splitCheck === 'pending');
   const unread = input.holdings.filter((h) => h.splitCheck === 'failed');
   const unclear = input.holdings.filter((h) => h.splitUnclear);
-  const gaps = [
+  return [
     checking.length ? `Still checking the split history for ${names(checking)}` : null,
     unread.length ? `The size limit and loss line left out ${names(unread)}: its split history could not be read` : null,
     // The reason (share count unclear after a split) is said once, on Your book; here only what it cost this card.
     unclear.length ? `The size limit and loss line left out ${names(unclear)}` : null,
     unpricedNote(input.holdings.filter((h) => !h.splitUnclear)),
-    mixed ? 'The size limit is not checked across two currencies' : null,
+    sharesOfAll(input.holdings, input.fx ?? null) ? null : TWO_CURRENCIES,
     stale ? (at ? `Some prices are missing or older than ${shortDate(sydneyDate(new Date(input.now.getTime() - STALE_DAYS * 86_400_000)))}` : 'No dated prices for your names') : null,
     input.watchlist.some((row) => row.levelUnchecked) ? 'Some saved levels could not be checked against share splits' : null,
-  ].filter(Boolean);
-  return gaps.length ? gaps.join('. ') : undefined;
+  ].filter((gap): gap is string => Boolean(gap));
 }
 
 /**
  * Home's "Needs you" card: the facts /today lists first, from the same function, plus the closest saved level
  * and what the figures leave out. `empty` is true when the reader has no names at all.
  */
-export function buildNeedsYou(input: TodayInput): { items: ReachedItem[]; closestLevel: string | null; note?: string; empty: boolean; checking: boolean } {
+export function buildNeedsYou(input: TodayInput): { items: ReachedItem[]; closestLevel: string | null; note?: string; gaps: string[]; empty: boolean; checking: boolean } {
   const empty = input.holdings.length === 0 && input.watchedSymbols.length === 0;
-  if (empty || input.unavailable) return { items: [], closestLevel: null, empty, checking: false };
+  if (empty || input.unavailable) return { items: [], closestLevel: null, gaps: [], empty, checking: false };
   const closest = levelsLine(input);
   const comparable = input.watchlist.length > 0 && closest.note !== undefined;
-  return { items: reachedItems(input), closestLevel: comparable ? closest.text : null, note: needsNote(input, figuresAt(input)), empty, checking: input.holdings.some((h) => h.splitCheck === 'pending') };
+  const gaps = needsGaps(input, figuresAt(input));
+  return { items: reachedItems(input), closestLevel: comparable ? closest.text : null, note: gaps.join('. ') || undefined, gaps, empty, checking: input.holdings.some((h) => h.splitCheck === 'pending') };
 }
 
 function needsLine(input: TodayInput, at: Date | null): TodayLine {
   const base = { id: 'needs' as const, label: 'Needs you', href: '/portfolio' };
   if (input.holdings.length === 0 && input.watchedSymbols.length === 0) return { ...base, text: 'Nothing to check yet.', href: '/watchlist' };
 
-  const note = needsNote(input, at);
+  const note = needsGaps(input, at).join('. ') || undefined;
   const facts = reachedFacts(input);
   if (facts.length === 0) {
     // "Nothing" is only claimed when every figure behind it is there and current.
