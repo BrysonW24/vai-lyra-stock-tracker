@@ -4,7 +4,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from workers.stock_scanner.call_outcomes import YahooHistory
 from workers.stock_scanner.market_data import YFinanceProvider, known_timezone
+from workers.stock_scanner.same_company import AnotherCompany
 
 yf_cache = pytest.importorskip("yfinance.cache")
 yf_data = pytest.importorskip("yfinance.data")
@@ -111,6 +113,30 @@ def test_a_us_or_asx_share_costs_one_request_and_its_bars_keep_yahoos_times(yaho
     assert len(asked) == 1 and asked[0][0] == symbol and asked[0][1]["range"] == "180d"
     assert candles[0].candle_time == datetime(2026, 12, 21, 14, 30, tzinfo=timezone.utc)
     assert [candle.close for candle in candles][:2] == [100.0, 101.0]
+
+
+def test_the_company_check_on_daily_prices_costs_no_request(yahoo, monkeypatch):
+    """Daily bars come without each day's trading hours, and yfinance's own way to the name then asks Yahoo once more."""
+    asked, _ = yahoo
+    days = sessions("America/New_York", [(2026, 12, 21), (2026, 12, 22), (2026, 12, 23)], (9, 30), 1)
+    for symbol in ("AAPL", "MSFT"):
+        monkeypatch.setitem(SESSIONS, symbol, days)
+    whole = Answer.json
+
+    def daily(self):
+        body = whole(self)
+        body["chart"]["result"][0]["meta"].pop("tradingPeriods", None)
+        return body
+
+    monkeypatch.setattr(Answer, "json", daily)
+    assert YahooHistory().daily_closes("MSFT", "2026-12-18")
+    unchecked = len(asked)
+    asked.clear()
+    history = YahooHistory({"AAPL": "Kestrel Launch"})  # the made-up Yahoo calls it Made Up Ltd
+    for _ in range(2):
+        with pytest.raises(AnotherCompany):
+            history.daily_closes("AAPL", "2026-12-18")
+    assert len(asked) == unchecked
 
 
 def test_anything_else_is_still_asked_about_as_before(yahoo):

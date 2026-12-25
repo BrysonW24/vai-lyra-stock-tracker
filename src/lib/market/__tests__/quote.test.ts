@@ -9,6 +9,9 @@ import { cacheGet, cacheSet, resetCacheForTests } from '@/lib/cache';
  *  - the uncached lookup (used to log fill prices) always bypasses the cache
  */
 
+/** The companies' real names: a ticker answered under another company's name is not priced (same-company.test.ts). */
+const NAMES: Record<string, string> = { AAPL: 'Apple Inc.', NVDA: 'NVIDIA Corporation', AMD: 'Advanced Micro Devices, Inc.' };
+
 const yahooBody = (symbol: string, price: number) =>
   JSON.stringify({
     chart: {
@@ -22,7 +25,7 @@ const yahooBody = (symbol: string, price: number) =>
             regularMarketPrice: price,
             regularMarketTime: 1765414800,
             chartPreviousClose: price - 1,
-            shortName: `${symbol} Inc.`,
+            shortName: NAMES[symbol] ?? `${symbol} Inc.`,
           },
         },
       ],

@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 from workers.stock_scanner.call_outcomes import exchange_day
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.paper_idea_outcomes import TABLE, open_ideas, price_day
+from workers.stock_scanner.same_company import AnotherCompany, CompanyCheck, saved_names
 from workers.stock_scanner.splits import YahooSplits, quiet_source, set_day
 from workers.stock_scanner.trading_days import trading_days
 
@@ -47,18 +48,23 @@ class Ranges(Protocol):
 
 
 class YahooRanges(YahooSplits):
-    """Each day's low and high, restated for splits. A day with no close is left out; one with only a close uses it for both."""
+    """Each day's low and high, restated for splits. A day with no close is left out; one with only a close uses it for both.
+    `names` is what Lyra calls each ticker: one the source now gives another company raises AnotherCompany."""
 
-    def __init__(self) -> None:
+    def __init__(self, names: dict[str, str] | None = None) -> None:
         super().__init__()
+        self._company = CompanyCheck(names)
         self._ranges: dict[str, tuple[str, list[Range]]] = {}
 
     def daily_ranges(self, symbol: str, after: str) -> list[Range]:
+        self._company.before_read(symbol)
         held = self._ranges.get(symbol)
         if held is None or after < held[0]:
             import yfinance as yf
 
-            frame = yf.Ticker(symbol).history(start=after, auto_adjust=False, actions=False)
+            listing = yf.Ticker(symbol)
+            frame = listing.history(start=after, auto_adjust=False, actions=False)
+            self._company.after_read(symbol, listing)
             days: list[Range] = []
             for stamp, bar in frame.iterrows():
                 close = bar["Close"]
@@ -151,7 +157,7 @@ def label_levels(client: Any, history: Ranges | None = None, now: datetime | Non
     if client is None:
         return 0
     now = now or datetime.now(timezone.utc)
-    history = history or YahooRanges()
+    history = history or YahooRanges(saved_names(client))
     rows = open_ideas(client, COLUMNS, STILL_OPEN)
     if rows is None:
         LOGGER.info("paper_trade_ideas is not there yet - stops and targets skipped")
@@ -159,11 +165,14 @@ def label_levels(client: Any, history: Ranges | None = None, now: datetime | Non
     long_sold = (now - timedelta(days=DAYS_AFTER_SALE)).date().isoformat()
     rows = [row for row in rows if (sale := _sale(row)) is None or sale[0] >= long_sold]
 
-    updated = unread = 0
+    updated = unread = another = 0
     for row in rows:
         try:
             with quiet_source():
                 update = levels_for(row, history, now)
+        except AnotherCompany:
+            another += 1
+            continue
         except Exception:  # noqa: BLE001 - counted; one unreadable name must not stop the rest
             unread += 1
             continue
@@ -171,7 +180,7 @@ def label_levels(client: Any, history: Ranges | None = None, now: datetime | Non
             continue
         client.table(TABLE).update(update).eq("paper_trade_id", row["paper_trade_id"]).execute()
         updated += 1
-    LOGGER.info("Stops and targets on pretend buys: open=%s updated=%s history_unread=%s", len(rows), updated, unread)
-    if rows and unread == len(rows):
+    LOGGER.info("Stops and targets on pretend buys: open=%s updated=%s history_unread=%s another_company=%s", len(rows), updated, unread, another)
+    if unread and unread + another == len(rows):
         raise RuntimeError("no price history could be read for any pretend stop or target")
     return updated

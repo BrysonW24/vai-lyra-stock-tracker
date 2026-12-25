@@ -20,6 +20,7 @@ from typing import Any
 
 from workers.stock_scanner.call_outcomes import HORIZONS, PAGE, History, YahooHistory, exchange_day, outcome_for
 from workers.stock_scanner.logger import get_logger
+from workers.stock_scanner.same_company import AnotherCompany, saved_names
 from workers.stock_scanner.splits import quiet_source
 
 LOGGER = get_logger("stock_scanner.paper_idea_outcomes")
@@ -87,13 +88,13 @@ def label_pretend_buys(client: Any, history: History | None = None, now: datetim
     if client is None:
         return 0
     now = now or datetime.now(timezone.utc)
-    history = history or YahooHistory()
+    history = history or YahooHistory(saved_names(client))
     rows = open_ideas(client, COLUMNS, STILL_OPEN)
     if rows is None:
         LOGGER.info("paper_trade_ideas is not there yet - pretend buys skipped")
         return 0
 
-    updated = share_unread = index_unread = 0
+    updated = share_unread = index_unread = another = 0
     for row in rows:
         share: dict[str, Any] = {}
         index: dict[str, Any] = {}
@@ -104,6 +105,8 @@ def label_pretend_buys(client: Any, history: History | None = None, now: datetim
         try:
             with quiet_source():
                 share = _returns(row["symbol"], price, row, history, now)
+        except AnotherCompany:
+            another += 1
         except Exception:  # noqa: BLE001 - counted; one unreadable name must not stop the rest
             share_unread += 1
         try:
@@ -119,7 +122,7 @@ def label_pretend_buys(client: Any, history: History | None = None, now: datetim
             continue
         client.table(TABLE).update({**update, "results_updated_at": now.isoformat()}).eq("paper_trade_id", row["paper_trade_id"]).execute()
         updated += 1
-    LOGGER.info("Pretend buys: open=%s updated=%s history_unread=%s index_unread=%s", len(rows), updated, share_unread, index_unread)
-    if rows and share_unread == len(rows):
+    LOGGER.info("Pretend buys: open=%s updated=%s history_unread=%s index_unread=%s another_company=%s", len(rows), updated, share_unread, index_unread, another)
+    if share_unread and share_unread + another == len(rows):
         raise RuntimeError("no price history could be read for any pretend buy")
     return updated
