@@ -11,7 +11,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { MARKET_DAY_ZONE } from '@/lib/calendar';
 import { localDayIso } from '@/lib/local-day';
-import { ASX_MARKET_CALENDAR_END, US_MARKET_CALENDAR_END, exchangeOf, isTradingDayOn, type Exchange } from '@/lib/market-calendar';
+import { ASX_MARKET_CALENDAR_END, US_MARKET_CALENDAR_END, exchangeOf, isTradingDayOn, tradingDaysBetween, type Exchange } from '@/lib/market-calendar';
 import { sessionDay } from '@/lib/saved-price-since';
 import { fetchAllRows } from '@/lib/supabase/paging';
 
@@ -107,6 +107,8 @@ export interface PretendTrade {
   boughtOn: string;
   /** The day its results are counted from: the day the price paid is from. */
   countedFrom: string;
+  /** Trading days on its own exchange since that day, to today. Null past the end of the exchange's holiday list, where it would be a guess. */
+  daysIn: number | null;
   boughtPrice: number | null;
   indexSymbol: string | null;
   steps: ResultStep[];
@@ -242,6 +244,7 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
     currency: row.currency,
     boughtOn,
     countedFrom: from,
+    daysIn: today > CALENDAR_END[exchange] ? null : today > from ? tradingDaysBetween(from, today, exchange) : 0,
     boughtPrice,
     indexSymbol: row.index_symbol,
     steps,

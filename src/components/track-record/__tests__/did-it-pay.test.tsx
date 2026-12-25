@@ -102,9 +102,21 @@ describe('the answer', () => {
     expect(plain(screen.getByRole('list', { name: 'Points against the fund' }))).toBe('+0.7Day 5');
   });
 
-  it('gives no answer before the first result: when each check is due, and no percentage', () => {
+  it('leads with "due since" once the first result\'s day has passed with nothing saved, never a day still to come', () => {
+    // Bought Mon 14 Dec: its 5-day result was due Mon 21 Dec, two days before now, and the nightly read has not saved it.
+    show(ready(row('AAPL', '2026-12-14T15:00:00Z', 250)));
+    expect(answer()).toContain('First result due since');
+    expect(answer()).toContain('Mon 21 Dec');
+    expect(answer()).toContain('Day 7 of 60');
+  });
+
+  it('leads with the day of the first result before any is in: when each check is due, and no percentage', () => {
     show(ready(AAPL, { shares: 8 }));
-    expect(answer()).toContain('No result yet');
+    // Bought Mon 21 Dec, two trading days ago; Christmas Day is shut, so the fifth trading day is Tue 29 Dec.
+    expect(answer()).toContain('First result');
+    expect(answer()).toContain('Tue 29 Dec');
+    expect(answer()).toContain('Day 2 of 60');
+    expect(answer()).not.toMatch(/No result yet|due since/);
     expect(answer()).not.toMatch(/Yes\.|No\.|%/);
     expect(plain(screen.getByRole('list', { name: 'When Lyra checks it' }))).toMatch(/^29 DecDay 5\d+ JanDay 20\d+ MarDay 60$/);
     expect(page()).toContain('8 shares at US$250.00');

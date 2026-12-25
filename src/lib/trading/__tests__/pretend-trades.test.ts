@@ -50,6 +50,16 @@ describe('the day a result is due', () => {
     expect(trade({ symbol: 'BHP.AX', bought_at: '2026-11-23T23:00:00Z' }).boughtOn).toBe('2026-11-24');
   });
 
+  it("says how many of the exchange's trading days the trade has run, and nought on the day of the buy", () => {
+    // Now is Wed 23 Dec in New York. Bought Mon 21 Dec: Tuesday and Wednesday have traded.
+    expect(trade({ bought_at: '2026-12-21T15:00:00Z' }).daysIn).toBe(2);
+    // Bought Fri 20 Nov: Thanksgiving, Thu 26 Nov, is shut and not counted.
+    expect(trade({ bought_at: '2026-11-20T15:00:00Z' }).daysIn).toBe(22);
+    expect(trade({ bought_at: '2026-12-23T15:00:00Z' }).daysIn).toBe(0);
+    // Past the end of the holiday list the count would be a guess.
+    expect(pretendTrade(row({ bought_at: '2026-12-21T15:00:00Z' }), new Date('2031-06-02T15:00:00Z')).daysIn).toBeNull();
+  });
+
   it('counts from the day the price is from, and from the day of the buy when that is missing or cannot be right', () => {
     // 9am on Monday 7 December in New York, before the open, at the close of Friday the 4th.
     const due = (price_day?: string | null) => {

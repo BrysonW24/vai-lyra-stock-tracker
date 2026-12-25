@@ -102,8 +102,8 @@ export const DID_IT_PAY_STATES = [
     before: serve({ symbol: 'NVDA', boughtAgo: 40, soldAgo: 22, price: 182, shares: 10, tag: 'Above its 50-day line', stop: 168, target: 196, results: { 5: [1.1, 0.4], 20: [4.2, 3.1] }, sale: [2, 1.5] }),
   },
   {
-    // Bought two days ago: when each check is due, and no answer.
-    name: 'did-it-pay-no-result-yet', path: PATH, user, open: shows('No result yet'),
+    // Bought two days ago: the day of the first result leads, then when each check is due.
+    name: 'did-it-pay-no-result-yet', path: PATH, user, open: shows('First result'),
     before: serve({ symbol: 'AAPL', boughtAgo: 2, price: 250, shares: 8, tag: 'Volume 1.8x usual', results: {} }),
   },
 ];

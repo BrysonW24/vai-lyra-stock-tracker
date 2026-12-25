@@ -164,7 +164,7 @@ function Result({ read, now }: { read: Ready; now: Date }) {
         ) : pay.state === 'sold_no_price' && trade.sold ? (
           <HeadlineFigure value="Not known" sub={`Sold ${dayOf(trade.sold.on, now, true)}`} note="The price of the sale is missing, so Lyra cannot say what it paid" />
         ) : (
-          <HeadlineFigure value="No result yet" sub={`Bought ${dayOf(trade.boughtOn, now, true)}`} note="Lyra checks it after 5, 20 and 60 trading days" />
+          <HeadlineFigure {...firstResult(trade, now)} />
         )}
         {lines && pay.move ? (
           <Picture trade={trade} lines={lines} fund={fund} move={pay.move} now={now} />
@@ -241,6 +241,19 @@ function Result({ read, now }: { read: Ready; now: Date }) {
       />
     </>
   );
+}
+
+/**
+ * Before any result the page leads with the day the first one is read, as drawn: never "no result yet". Once that
+ * day has passed with nothing saved it is "due since" that day, and a read that never came says so.
+ */
+function firstResult(trade: PretendTrade, now: Date): { label: string; value: string; note: string } {
+  const [first] = trade.steps;
+  const last = trade.steps[trade.steps.length - 1].days;
+  const note = trade.daysIn !== null && trade.daysIn > 0 && trade.daysIn <= last ? `Day ${trade.daysIn} of ${last}` : `Bought ${dayOf(trade.boughtOn, now, true)}`;
+  if (first.state === 'not_read') return { label: `${first.days}-day result`, value: 'Not read yet', note };
+  if (!first.dueOn) return { label: 'First result', value: `After ${first.days} trading days`, note };
+  return { label: first.late ? 'First result due since' : 'First result', value: dayOf(first.dueOn, now, true), note };
 }
 
 export function DidItPayView({ read, onRetry, now = new Date() }: { read: DidItPayState; onRetry: () => void; now?: Date }) {
