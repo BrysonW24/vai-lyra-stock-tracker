@@ -208,7 +208,6 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     onClick: () => {
       close();
       window.dispatchEvent(new CustomEvent(WATCHLIST_EDIT_EVENT, { detail: { ...selected, targetBuyPrice: selected.targetBuyZone } }));
-      document.getElementById('watch-rule')?.scrollIntoView?.({ block: 'start' });
     },
   } : { label: 'Watchlist', href: '/watchlist#watch-rule' };
   const saveError = error ? <p role="alert" className="text-sm text-negative-soft">{error}</p> : null;
