@@ -335,6 +335,16 @@ describe('your months, on Your goal', () => {
     expect(within(screen.getByRole('region', { name: 'What you said' })).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['DecemberNot answeredAnswer']);
   });
 
+  it('clears nothing when the month being asked about could not be kept as asked', async () => {
+    answerWith = (call) => (call.method === 'POST' ? { status: 500, body: { ok: false } } : call.method === 'GET' ? history(SIX.slice(1)) : { body: { ok: true } });
+    render(<YourMonths monthly={asking()} months={SIX.slice(1)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear these months' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear these months' }));
+    await waitFor(() => expect(sent('POST')).toHaveLength(1));
+    await waitFor(() => expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('Lyra could not clear your months.'))).toBe(true));
+    expect(sent('DELETE')).toEqual([]);
+  });
+
   it('takes the question above down when its month is answered in the list, so no press can write over that answer', async () => {
     const asked = { ...SIX[0]!, answer: null, reason: null, answeredOn: null };
     answerWith = (call) => (call.method === 'GET' ? history([{ ...asked, answer: 'added', answeredOn: TODAY }, ...SIX.slice(1)]) : { body: { ok: true } });

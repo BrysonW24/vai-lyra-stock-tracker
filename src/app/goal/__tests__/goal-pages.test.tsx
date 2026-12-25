@@ -115,7 +115,9 @@ describe('/goal, the monthly amount', () => {
     for (const words of ['Your A$500 for December', 'The 24th has passed.', 'Did you add it?']) expect(text()).toContain(words);
     // The month being asked about is listed under it as not answered: the page never says nothing was asked.
     expect(text()).not.toContain('Nothing asked yet');
-    expect(screen.getByRole('button', { name: 'Answer for December' })).toBeTruthy();
+    expect(text()).toContain('Not answered');
+    // The question above is the one place to answer it.
+    expect(screen.queryByRole('button', { name: 'Answer for December' })).toBeNull();
     expect(screen.getAllByRole('button').map((button) => button.textContent).slice(0, 3)).toEqual(['I did add it', 'We’ll double it next month', 'Had to skip the month']);
     expect(text().indexOf('Did you add it?')).toBeLessThan(text().indexOf('so no road is drawn'));
   });

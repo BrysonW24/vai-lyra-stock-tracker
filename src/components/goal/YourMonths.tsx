@@ -93,7 +93,12 @@ export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; mo
       'Lyra could not clear your months.',
       async () => {
         // The month being asked about above is kept as asked first, so it is the one that stays, as the sheet says.
-        if (asked) await fetch(ROUTE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ today: monthly.today, month: asked.month }) }).catch(() => null);
+        // If it cannot be kept, nothing is cleared: clearing then would keep an older month than the sheet named.
+        if (asked) {
+          const keptAsked = await fetch(ROUTE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ today: monthly.today, month: asked.month }) });
+          const said = (await keptAsked.json().catch(() => null)) as { ok?: boolean } | null;
+          if (!keptAsked.ok || !said?.ok) throw new Error('not asked');
+        }
         return fetch(ROUTE, { method: 'DELETE' });
       },
       () => {
