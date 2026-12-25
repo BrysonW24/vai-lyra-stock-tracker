@@ -7,6 +7,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement, ReactNode } from 'react';
+import askTest from '@/lib/ai/system-map/ask-test.json';
+import { writtenDay } from '@/lib/local-day';
 import { CAN_DO, PARTS, allItems, countOf } from '@/lib/ai/system-map/parts';
 
 const reads = vi.hoisted(() => ({ scan: vi.fn(), market: vi.fn(), briefing: vi.fn() }));
@@ -275,6 +277,8 @@ describe('the models, the tests and the limits', () => {
     for (const link of coming) expect(link.textContent).toMatch(/Not built yet|Partly in place/);
     cleanup();
     await draw((await import('@/app/transparency/tests/page')).default());
+    for (const mark of askTest.models) expect(document.body.textContent).toContain(`${mark.passed} of ${mark.marked}`);
+    expect(document.body.textContent).toContain(`${writtenDay(askTest.day)}: ${askTest.questions} made-up questions`);
     const open = screen.getByRole('region', { name: 'What nobody can say yet' });
     expect(within(open).getAllByRole('link')).toHaveLength(MEASURES.length);
     expect(open.textContent).toContain('Not built yet: Thumbs under every answer');

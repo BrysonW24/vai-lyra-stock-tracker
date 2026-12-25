@@ -341,6 +341,20 @@ function checkJobs(components, parts) {
   for (const [id, lack] of Object.entries(COMING_EVIDENCE)) if (found(lack).length) errors.push(`the models: "${id}" says it is not built, and the code now has it: ${found(lack).join(', ')}`);
 }
 
+/** Ask's last test: one run, with its day, of models Ask still asks, and marks that can be true. */
+function checkAskTest() {
+  const test = JSON.parse(read('src/lib/ai/system-map/ask-test.json'));
+  const asked = JSON.parse(read('src/lib/ai/model-pool.json')).freePool.map(idOf);
+  if (!/^\d{4}-\d\d-\d\d$/.test(test.day) || Date.parse(test.day) > Date.now() + 864e5) errors.push(`Ask's last test: "${test.day}" is not a day it can have run on`);
+  if (!test.models.length) errors.push("Ask's last test: no model is listed");
+  for (const { id, passed, marked } of test.models) {
+    if (!asked.includes(id)) errors.push(`Ask's last test: the page gives marks for "${id}", and Ask no longer asks it`);
+    if (!(passed >= 0 && passed <= marked && marked > 0 && marked <= test.questions)) errors.push(`Ask's last test: "${id}" cannot have passed ${passed} of ${marked} when ${test.questions} were asked`);
+  }
+  const order = test.models.map(({ id }) => asked.indexOf(id));
+  if (order.some((at, i) => i && at < order[i - 1])) errors.push("Ask's last test: the models are not in the order Ask tries them, so the list reads as a ranking");
+}
+
 function check(name, groups, evidence) {
   const items = groups.flatMap((group) => group.items);
   for (const id of Object.keys(evidence)) if (!items.some((item) => item.id === id)) errors.push(`${name}: "${id}" has proof here and is not in the list`);
@@ -372,6 +386,7 @@ check('what it can do', CAN_DO, CAN_DO_EVIDENCE);
 checkRoutes();
 check('what it may never do', [{ items: LIMITS }], LIMIT_EVIDENCE);
 check('what nobody can say yet', [{ items: MEASURES }], MEASURE_EVIDENCE);
+checkAskTest();
 
 const shown = [...PARTS, ...CAN_DO].flatMap((group) => group.items);
 const components = JSON.parse(read('src/lib/ai/ai-components.json')).components;
