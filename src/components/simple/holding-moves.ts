@@ -55,29 +55,34 @@ export function holdingMoves(data: DashboardData, holdings: PortfolioHolding[], 
   };
 }
 
-/** The bars a card of `room` rows draws: every name when they fit, else the largest moves and one bar for the rest, so the bars still add up. */
-export function barsThatFit(moves: HoldingMoves['moves'], room: number): { own: HoldingMoves['moves']; rest: { count: number; money: number } | null } {
+/**
+ * The bars a card of `room` rows draws: every name when they fit, else the largest moves and one bar for the rest, so
+ * the bars still add up. `rest.symbols` are the names in that one bar, so it can be drawn as carefully as theirs would be.
+ */
+export function barsThatFit(moves: HoldingMoves['moves'], room: number): { own: HoldingMoves['moves']; rest: { count: number; money: number; symbols: string[] } | null } {
   if (moves.length <= room) return { own: moves, rest: null };
   const largest = [...moves].sort((a, b) => Math.abs(b.money) - Math.abs(a.money) || a.symbol.localeCompare(b.symbol)).slice(0, room - 1);
   const others = moves.filter((move) => !largest.includes(move));
-  return { own: moves.filter((move) => largest.includes(move)), rest: { count: others.length, money: others.reduce((sum, move) => sum + move.money, 0) } };
+  return { own: moves.filter((move) => largest.includes(move)), rest: { count: others.length, money: others.reduce((sum, move) => sum + move.money, 0), symbols: others.map((move) => move.symbol) } };
 }
 
 const WHY: Record<NoMove, string> = { move: 'no move read', price: 'no price', rate: 'no exchange rate', currency: 'in another currency', split: 'split unclear' };
 /** The same reasons, short enough to sit two to a line at 320 beside their counts. */
 const WHY_SHORT: Record<NoMove, string> = { move: 'no move', price: 'no price', rate: 'no rate', currency: 'other currency', split: 'split unclear' };
+/** The most letters a counted line may have and still fit one line of the card at 320 (measured: 43 fit, 49 do not). */
+const ONE_LINE = 44;
 
 /**
  * Who has no bar, in words that fit one line at 320: "BHP.AX, TSLA: no move read" for one reason and at most two
- * names; else a count by reason, "No bar for 4: 3 no move, 1 no price"; and past two reasons only the count, with
- * where each one is named. `doubted` are the names drawn in grey: with nobody left out the line says why, and with
+ * names; else a count by reason, "No bar for 4: 3 no move, 1 no price"; and past two reasons, or when that would be
+ * too long for the line, only the count, with where each one is named. `doubted` are the names drawn in grey: with nobody left out the line says why, and with
  * both it sends the reader to Portfolio, which names each. Null when there is nothing to say.
  */
 export function leftOutLine(leftOut: HoldingMoves['leftOut'], doubted: string[] = []): string | null {
-  if (leftOut.length === 0) return doubted.length === 0 ? null : doubted.length <= 2 ? `${doubted.join(', ')}: splits not checked` : `${doubted.length} grey bars: splits not checked`;
+  if (leftOut.length === 0) return doubted.length === 0 ? null : doubted.length <= 2 ? `${doubted.join(', ')}: splits not checked` : `Splits not checked for ${doubted.length} holdings`;
   if (doubted.length > 0) return 'No bar or a grey bar: Portfolio names each';
   const reasons = (Object.keys(WHY) as NoMove[]).filter((reason) => leftOut.some((row) => row.reason === reason));
   if (reasons.length === 1 && leftOut.length <= 2) return `${leftOut.map((row) => row.symbol).join(', ')}: ${WHY[reasons[0]!]}`;
-  if (reasons.length > 2) return `No bar for ${leftOut.length}: Portfolio names each`;
-  return `No bar for ${leftOut.length}: ${reasons.map((reason) => `${leftOut.filter((row) => row.reason === reason).length} ${WHY_SHORT[reason]}`).join(', ')}`;
+  const counted = `No bar for ${leftOut.length}: ${reasons.map((reason) => `${leftOut.filter((row) => row.reason === reason).length} ${WHY_SHORT[reason]}`).join(', ')}`;
+  return reasons.length > 2 || counted.length > ONE_LINE ? `No bar for ${leftOut.length}: Portfolio names each` : counted;
 }

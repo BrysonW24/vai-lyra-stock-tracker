@@ -203,6 +203,27 @@ describe('what the card will not overstate', () => {
     expect(foot().at(-1)).toBe('NVDA: splits not checked');
   });
 
+  // Seven holdings in one currency, so three of them share the last bar.
+  const seven = (unchecked: (symbol: string) => boolean) =>
+    [['AAA', 5], ['BBB', -4], ['CCC', 3], ['DDD', 2], ['EEE', 1], ['FFF', -1], ['ZZZ', -0.8]].map(([symbol, pct]) =>
+      holding(symbol as string, 1000, pct as number, unchecked(symbol as string) ? { splitCheck: 'failed' } : {}));
+  const kinds = () => [...document.querySelectorAll('li')].map((row) => row.querySelector('[data-bar]')?.getAttribute('data-bar'));
+
+  it('draws the bar for the others in grey too when every share count is unchecked', () => {
+    render(<SimpleMoved data={account(seven(() => true), { baseCurrency: 'USD', fx: null })} />);
+    expect(bars().at(-1)).toMatch(/^3 others/);
+    expect(kinds()).toEqual(['plain', 'plain', 'plain', 'plain', 'plain']);
+    expect(screen.getByRole('list').innerHTML).not.toMatch(/negative|positive/);
+    expect(foot().at(-1)).toBe('Splits not checked for 7 holdings');
+  });
+
+  it('draws the bar for the others in grey when one of the names in it is unchecked', () => {
+    render(<SimpleMoved data={account(seven((symbol) => symbol === 'ZZZ'), { baseCurrency: 'USD', fx: null })} />);
+    expect(bars().at(-1)).toMatch(/^3 others/);
+    expect(kinds()).toEqual(['up', 'up', 'up', 'down', 'plain']);
+    expect(foot().at(-1)).toBe('ZZZ: splits not checked');
+  });
+
   it('gives a move that prints as nought no red or green', () => {
     // A fall of 30 cents prints as A$0.
     render(<SimpleMoved data={account([holding('BHP.AX', 999.7, -0.03), holding('CBA.AX', 1010, 1)])} />);
@@ -219,7 +240,11 @@ describe('who has no bar, on one line', () => {
     expect(leftOutLine([{ symbol: 'A', reason: 'move' }, { symbol: 'B', reason: 'move' }, { symbol: 'C', reason: 'move' }, { symbol: 'D', reason: 'split' }])).toBe('No bar for 4: 3 no move, 1 split unclear');
     expect(leftOutLine([{ symbol: 'A', reason: 'move' }, { symbol: 'B', reason: 'price' }, { symbol: 'C', reason: 'rate' }])).toBe('No bar for 3: Portfolio names each');
     expect(leftOutLine([], ['NVDA'])).toBe('NVDA: splits not checked');
-    expect(leftOutLine([], ['A', 'B', 'C'])).toBe('3 grey bars: splits not checked');
+    expect(leftOutLine([], ['A', 'B', 'C'])).toBe('Splits not checked for 3 holdings');
+    // Two reasons whose counts would not fit one line at 320.
+    const many = (reason: 'split' | 'currency' | 'move', count: number) => Array.from({ length: count }, (_, place) => ({ symbol: `${reason}${place}`, reason }));
+    expect(leftOutLine([...many('split', 14), ...many('currency', 14)])).toBe('No bar for 28: Portfolio names each');
+    expect(leftOutLine([...many('move', 14), ...many('split', 14)])).toBe('No bar for 28: 14 no move, 14 split unclear');
     expect(leftOutLine([{ symbol: 'TSLA', reason: 'price' }], ['NVDA'])).toBe('No bar or a grey bar: Portfolio names each');
   });
 });

@@ -98,9 +98,9 @@ export function SimpleMoved({ data, now }: { data: DashboardData; /** The moment
   const slots = seriesSlots(names);
   const { own: bars, rest } = barsThatFit(moves, MOVED_ROWS);
   // Grey, as the first card's figure is: a move that prints as nought, and one whose share count was not checked against splits.
-  const plain = (money: number, symbol?: string) => Math.round(money) === 0 || (symbol !== undefined && doubted.includes(symbol));
-  const rows: MoveBar[] = bars.map(({ symbol, money }) => ({ name: symbol, value: money, text: signedMoney(money, book.currency), slot: slots.get(symbol), plain: plain(money, symbol) }));
-  if (rest) rows.push({ name: `${rest.count} others`, value: rest.money, text: signedMoney(rest.money, book.currency), slot: 'other', plain: plain(rest.money) });
+  const plain = (money: number, symbols: string[]) => Math.round(money) === 0 || symbols.some((symbol) => doubted.includes(symbol));
+  const rows: MoveBar[] = bars.map(({ symbol, money }) => ({ name: symbol, value: money, text: signedMoney(money, book.currency), slot: slots.get(symbol), plain: plain(money, [symbol]) }));
+  if (rest) rows.push({ name: `${rest.count} others`, value: rest.money, text: signedMoney(rest.money, book.currency), slot: 'other', plain: plain(rest.money, rest.symbols) });
 
   const read = holdings.filter((holding) => moves.some((move) => move.symbol === holding.symbol));
   const when = moveDayWords(bookMoveSources(data, read, quotes), now);
