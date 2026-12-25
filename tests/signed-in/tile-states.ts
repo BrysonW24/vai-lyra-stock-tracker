@@ -31,7 +31,7 @@ const ten = { path: '/portfolio', user: reader('charts-reader@example.test') };
 export const TILE_STATES = [
   { ...ten, name: 'holding-charts', before: answers(), open: show('The dashed line is the price you paid.') },
   { ...ten, name: 'holding-charts-month', before: answers(), open: show('The dashed line is the price a month ago.', period('1M')) },
-  { ...ten, name: 'holding-charts-year', before: answers(), open: show('Over 1 year.', period('1Y')) },
+  { ...ten, name: 'holding-charts-year', before: answers(), open: show(/Over 1 year, to /, period('1Y')) },
   { ...ten, name: 'holding-charts-all', before: answers(), open: show('XOM', (page) => card(page).getByRole('button', { name: /^Show all/ }).click()) },
   { ...ten, name: 'holding-charts-one-not-read', before: answers(['NVDA']), open: show('No daily prices read') },
   { path: '/portfolio', user: reader('alerts-reader@example.test'), name: 'holding-charts-two-currencies', before: answers(), open: show('CBA.AX') },

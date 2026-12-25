@@ -923,6 +923,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
             span={period ?? firstSpan(holdings)}
             moveOf={sessionMove}
             whenOf={(holding) => moveDayWords([moveSource(holding)])}
+            pricedOn={(holding) => moveSession(moveSource(holding))}
             companyOf={(symbol) => companies.get(symbol)}
             hrefOf={(holding) => (openState(holding) === 'scanned' ? `/tickers/${holding.symbol}` : undefined)}
             onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}
