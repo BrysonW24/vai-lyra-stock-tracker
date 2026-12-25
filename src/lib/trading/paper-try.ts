@@ -204,7 +204,7 @@ export async function offerPaperTry(input: { symbol: string; shares?: number; ca
     company: signal.companyName,
     price,
     currency,
-    move: known ? { text: `${formatSignedPercent(move)} ${moveDayWords([signal], now)}`, tone: move > 0 ? 'up' : move < 0 ? 'down' : 'flat' } : { text: 'Move not read', tone: 'flat' },
+    move: known ? { text: `${formatSignedPercent(move)} ${moveDayWords([signal], now, 'short')}`, tone: move > 0 ? 'up' : move < 0 ? 'down' : 'flat' } : { text: 'Move not read', tone: 'flat' },
     reasons: onesToWatch([signal], [], false).ones[0]?.reasons ?? [],
     risk,
     account: room.currency,

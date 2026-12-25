@@ -105,7 +105,7 @@ const ask = async (body: unknown) => {
   return { ...answer, status: response.status };
 };
 type Size = { amount: number | null; shares: number; cost: number; costOwn: number; currencyCost: number | null; cashLeft: number; token: string | null; mostShares: boolean; refused?: { headline: string; line: string } };
-type Offer = { ok: boolean; status: number; reason?: string; id: string; symbol: string; account: string; cash: number; oneCosts: number; smallest: number; rate: unknown; risk: unknown; currency: string; price: number; sizes: Size[] };
+type Offer = { ok: boolean; status: number; reason?: string; id: string; symbol: string; account: string; cash: number; oneCosts: number; smallest: number; rate: unknown; risk: unknown; currency: string; price: number; move: { text: string }; sizes: Size[] };
 const offer = async (over: object = {}) => (await ask({ action: 'offer', symbol: NAME, ...over })) as unknown as Offer;
 /** The first tap for a set number of shares, as a plan makes it: the one order it allows. */
 const check = async ({ quantity = 2, ...over }: { quantity?: number; symbol?: string } = {}) => {
@@ -186,6 +186,10 @@ describe('what it can never do', () => {
     expect(answer.ok).toBe(false);
     expect(answer.refused?.headline).toBeTruthy();
     expect(answer.token).toBeUndefined();
+  });
+
+  it('names the day of a finished session in short, so the company keeps its room', async () => {
+    expect((await offer()).move.text).toMatch(/^[+-]?\d+\.\d+% on Thu$/);
   });
 
   it('refuses an order over the practice cash at either tap', async () => {

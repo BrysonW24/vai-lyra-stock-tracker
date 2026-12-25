@@ -156,3 +156,25 @@ test('a buy with no clear answer leads to the practice account, and never to a s
   await expect(sheet.getByText('Lyra did not get an answer.')).toBeInViewport({ ratio: 1 });
   await expect(sheet.getByRole('button', { name: /^Buy/ })).toHaveCount(0);
 });
+
+test("the ticker and every word of the company's name are whole beside a finished session's move on a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await asReturningVisitor(page);
+  await page.route('**/api/trading/paper-try', (route) => route.fulfill({ json: { ...offer, symbol: 'NWRB', move: { text: '+12.4% on Wed', tone: 'up' }, sizes: [size(500, 3), size(1000, 7), size(2000, 15)] } }));
+  await page.goto('/visual-library/pretend-trade');
+  await page.getByRole('region', { name: 'From a stock' }).getByRole('button', { name: 'Try it with pretend money' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Try it with pretend money' });
+  const symbol = sheet.getByText('NWRB', { exact: true });
+  await expect(symbol).toBeVisible();
+  expect(await symbol.evaluate((part) => part.scrollWidth - part.clientWidth)).toBeLessThanOrEqual(0);
+  const broken = await sheet.getByText(offer.company, { exact: true }).evaluate((part) => {
+    const text = part.firstChild!;
+    return [...text.textContent!.matchAll(/\S+/g)].filter((word) => {
+      const range = document.createRange();
+      range.setStart(text, word.index);
+      range.setEnd(text, word.index + word[0].length);
+      return range.getClientRects().length > 1;
+    }).map((word) => word[0]);
+  });
+  expect(broken).toEqual([]);
+});

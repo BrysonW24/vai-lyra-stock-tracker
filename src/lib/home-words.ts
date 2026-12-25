@@ -45,11 +45,11 @@ export function moveSession(source: MoveSource) {
 }
 
 /** A book headline may name a day only when every included price agrees, including the year and week. */
-export function moveDayWords(sources: readonly MoveSource[], now?: Date): string {
+export function moveDayWords(sources: readonly MoveSource[], now?: Date, weekday?: 'long' | 'short'): string {
   const sessions = sources.filter((source) => !source.sample).map(moveSession);
   const first = sessions[0];
   if (!first || !sessions.every((session) => session?.day === first.day && session.open === first.open)) return 'last session';
-  return first.open ? 'today' : `on ${sessionDayWords(first.day, now)}`;
+  return first.open ? 'today' : `on ${sessionDayWords(first.day, now, weekday)}`;
 }
 
 /** The name's group as the worker files it, or undefined when it is not one of the worker's groups. */
