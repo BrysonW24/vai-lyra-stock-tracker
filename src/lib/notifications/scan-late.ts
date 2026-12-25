@@ -104,13 +104,18 @@ export async function checkScanIsCurrent(client: SupabaseLike, nowMs: number): P
     const stamp = new Date(nowMs).toISOString();
 
     if (nowMs - finished <= LATE_AFTER_MS) {
-      const text = `Lyra: scans are back. The newest one finished at ${sydneyTime(finished)}.`;
+      const text = ['Lyra: scans are back.', `The newest one finished at ${sydneyTime(finished)}.`].join('\n');
       const told = await tell(client, () => move(client, 'held', 'released', stamp), 'held', stamp, text);
       return told === 'sent' ? 'told_back' : told === 'not_mine' ? 'current' : 'not_sent';
     }
 
     if (!isTradingDayOn(nyParts(new Date(nowMs)).date, 'US')) return 'closed_day';
-    const text = `Lyra: no scan has finished since ${sydneyTime(finished)}. One is expected every hour, so prices and scores in the app may be old. The scheduled jobs on GitHub are the place to look. One more message comes when scans are back.`;
+    const text = [
+      `Lyra: no scan has finished since ${sydneyTime(finished)}.`,
+      'One is expected every hour, so prices and scores in the app may be old.',
+      'The scheduled jobs on GitHub are the place to look.',
+      'One more message comes when scans are back.',
+    ].join('\n');
     const told = await tell(client, () => markTold(client, stamp), 'released', stamp, text);
     return told === 'sent' ? 'told_late' : told === 'not_mine' ? 'already_told' : 'not_sent';
   } catch {
