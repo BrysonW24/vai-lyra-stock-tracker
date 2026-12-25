@@ -1,7 +1,8 @@
 {
   "title": "Ask Lyra is told how to set several records side by side",
   "highlights": [
-    "Asked what Lyra holds on a company, Ask is now told to give the score and every outside record it was given, each with its source and date, and to say plainly when nothing links them.",
+    "Asked what Lyra holds on a company, Ask is now told to give the score and every outside record it was given, each with its source and date, then what agrees and what does not.",
+    "When a company fails a check on its accounts, an answer can no longer say those accounts back up its score. Lyra's code names the failed check instead.",
     "Asked for a price alert in words Lyra's code does not read, Ask no longer says Lyra cannot set alerts. It gives the sentence that works."
   ],
   "bump": "patch"
