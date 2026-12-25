@@ -56,6 +56,8 @@ export function useOpenedHolding(): { openedKey: string | null; openHolding: (ke
   const listTop = useRef(0);
   /** The way into the opened holding that was used, and whether it was a small chart: the page can draw more ways while the holding is open. */
   const from = useRef<{ way: HTMLElement | null; tile: boolean; top: number | null }>({ way: null, tile: false, top: null });
+  /** The way in that was just pressed, or null when the last press was on anything else. Safari gives a tapped button no focus. */
+  const pressed = useRef<HTMLElement | null>(null);
   useEffect(() => {
     // A reload opens on the list, but the entry it reloaded may still name a holding: clear it (keeping
     // Next's own state), or Back from the next one would land on the old one.
@@ -70,16 +72,25 @@ export function useOpenedHolding(): { openedKey: string | null; openHolding: (ke
       if (event.persisted) setOpenedKey(viewIn(window.history.state));
     };
     // The bar's Portfolio tab leads to this same page, so nothing remounts: it means the list.
+    // It goes to the page's old place and holds no row: Next.js may be taking the reader to the top.
     const onClick = (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest('a[href="/portfolio"]')) setOpenedKey(null);
+      if (!(event.target instanceof Element && event.target.closest('a[href="/portfolio"]'))) return;
+      from.current.top = null;
+      setOpenedKey(null);
+    };
+    // While the press is on its way down, so before the button's own handler opens the holding.
+    const onPress = (event: MouseEvent) => {
+      pressed.current = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-open-holding]') : null;
     };
     window.addEventListener('popstate', onPop);
     window.addEventListener('pageshow', onShow);
     document.addEventListener('click', onClick);
+    document.addEventListener('click', onPress, true);
     return () => {
       window.removeEventListener('popstate', onPop);
       window.removeEventListener('pageshow', onShow);
       document.removeEventListener('click', onClick);
+      document.removeEventListener('click', onPress, true);
     };
   }, []);
   // Back on the list: the same place in it, with the keyboard on the row that was opened.
@@ -101,9 +112,7 @@ export function useOpenedHolding(): { openedKey: string | null; openHolding: (ke
   }, [openedKey]);
   const openHolding = useCallback((key: string) => {
     listTop.current = document.documentElement.scrollTop;
-    // Safari gives a tapped button no focus, so there it is the one on the screen.
-    const ways = waysTo(key);
-    const way = ways.find((one) => one === document.activeElement) ?? ways.find(onScreen) ?? null;
+    const way = pressed.current?.dataset.openHolding === key ? pressed.current : null;
     from.current = { way, tile: way?.closest('[data-holding-tiles]') != null, top: way && onScreen(way) ? way.getBoundingClientRect().top : null };
     const state = window.history.state as Record<string, unknown> | null;
     window.history.pushState({ ...(state ?? {}), [VIEW]: key }, '', window.location.href);
