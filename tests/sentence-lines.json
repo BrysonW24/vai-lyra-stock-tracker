@@ -182,7 +182,7 @@
   "src/lib/pasted-number.ts": 1,
   "src/lib/person-data.ts": 2,
   "src/lib/pine/lyra-strategy.ts": 3,
-  "src/lib/portfolio-actions.ts": 15,
+  "src/lib/portfolio-actions.ts": 16,
   "src/lib/portfolio-import/parse.ts": 7,
   "src/lib/portfolio-totals.ts": 1,
   "src/lib/preferences/profile.ts": 1,

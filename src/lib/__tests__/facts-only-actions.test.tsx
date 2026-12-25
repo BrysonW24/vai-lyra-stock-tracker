@@ -42,14 +42,6 @@ describe.each(Object.keys(CARDS) as PortfolioActionKind[])('%s', (kind) => {
     expect([...adviceFindings(text), ...predictionFindings(text)]).toEqual([]);
   });
 
-  // Said as a fact to everyone: goal-limit-home-card-v3.html, approved 25 Dec 2026.
-  if (kind === 'trim_concentration') {
-    it('has no direct form', () => {
-      expect(card(kind, true)).toEqual(card(kind));
-    });
-    return;
-  }
-
   it('has its own direct form, same card, never "risk-free"', () => {
     const fact = card(kind);
     const call = card(kind, true);
