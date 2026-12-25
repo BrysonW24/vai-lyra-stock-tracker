@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { MarketReadView } from '@/components/updates/MarketReadView';
 import { ScanCoverageLine } from '@/components/ScanCoverageLine';
+import type { SessionView } from '@/lib/updates/session-view';
 import { loadSoloRead, type SoloRead } from '@/lib/updates/solo-read';
 
-type Rows = { now?: Date; children?: ReactNode; afterRows?: ReactNode };
+type Rows = { now?: Date; children?: ReactNode; afterRows?: ReactNode; names?: ReactNode; worth?: (view: SessionView) => ReactNode; story?: ReactNode };
 
 /** Solo's own figures, with no published commentary. Its timestamp is the computation time. */
 export function SoloMarketReadView({ read, ...rows }: Rows & { read: SoloRead | null | undefined }) {

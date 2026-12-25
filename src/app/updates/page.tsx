@@ -8,8 +8,13 @@ import { TelegramOffer } from '@/components/simple/TelegramOffer';
 import { TryAgain } from '@/components/TryAgain';
 import { BriefingPreview } from '@/components/updates/BriefingPreview';
 import { MarketReadView, sessionDay } from '@/components/updates/MarketReadView';
+import { WorthALook } from '@/components/updates/OneRead';
 import { SoloMarketRead, SoloMarketReadView } from '@/components/updates/SoloMarketRead';
+import { StoryParts } from '@/components/updates/StoryParts';
 import { UpdateRow } from '@/components/updates/UpdateRow';
+import { WorthALookLoader, YourNamesLines } from '@/components/updates/WorthALookLoader';
+import { YourNames } from '@/components/updates/YourNames';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { WorldBoardLoader } from '@/components/updates/WorldBoardView';
 import { briefingDayLabel, briefingHasStopped } from '@/lib/briefing';
 import { readLatestBriefing } from '@/lib/briefing-live';
@@ -19,6 +24,8 @@ import { getTelegramConnected } from '@/lib/home-account';
 import { checkInOn } from '@/lib/preferences/check-in';
 import { bookFor } from '@/lib/updates/book';
 import { latestReadForPage } from '@/lib/updates/last-read';
+import type { SessionView } from '@/lib/updates/session-view';
+import { quotesFor, yourNames } from '@/lib/updates/your-names';
 import { updatesAvailable } from '@/lib/updates/store';
 
 export const metadata = { title: 'Updates' };
@@ -34,6 +41,33 @@ export default async function UpdatesPage() {
   const latest = !solo && available ? await latestReadForPage() : null;
   const briefing = latestBriefing.status === 'stored' ? latestBriefing.briefing : undefined;
   const now = new Date();
+
+  // The reader's own names, second on the page. An account's are its record on the server; with no account
+  // they are on the device and read there. A book that could not be read draws no card: that is not "none".
+  const book = bookFor(data);
+  const held = book.mode === 'account' ? data.portfolio.map((holding) => holding.symbol.toUpperCase()) : [];
+  const watched = book.mode === 'account' ? data.watchlist.map((row) => row.symbol.toUpperCase()) : [];
+  const quotes = quotesFor(data);
+  const mine = book.mode === 'account' ? yourNames(held, watched, quotes).rows.map((row) => row.symbol) : [];
+  const mineProps = { book: book.mode, held, watched, quotes: book.mode === 'device' ? quotes : quotesFor(data, [...held, ...watched]) };
+  // The rows are sent at once with each line's space kept; the 30-day lines follow, so the page never waits on them.
+  // A book kept on the device has no lines: its names never leave the device, so the server cannot read their closes.
+  const names = book.mode === 'none' && data.mode !== 'demo' ? null : mine.length === 0 ? <YourNames {...mineProps} /> : (
+    <Suspense fallback={<YourNames {...mineProps} pending />}>
+      <YourNamesLines {...mineProps} symbols={mine} />
+    </Suspense>
+  );
+  // One setup, with its price, its 30 days and one fact that could go wrong. The closes are read behind the card.
+  const worth = (view: SessionView) => {
+    const pick = view.strong.find((name) => name.isNew);
+    const quote = pick ? quotes[pick.symbol.toUpperCase()] : undefined;
+    return (
+      <Suspense fallback={<WorthALook view={view} quote={quote} label={<ScoreLabel />} />}>
+        <WorthALookLoader view={view} quote={quote} label={<ScoreLabel />} />
+      </Suspense>
+    );
+  };
+  const story = <StoryParts />;
   const rows = (
     <>
       <Suspense fallback={null}>
@@ -86,10 +120,10 @@ export default async function UpdatesPage() {
     <AppShell data={data} publicPage>
       {solo ? (
         <Suspense fallback={<SoloMarketReadView now={now} read={undefined}>{rows}</SoloMarketReadView>}>
-          <SoloMarketRead now={now} afterRows={afterRows}>{rows}</SoloMarketRead>
+          <SoloMarketRead now={now} afterRows={afterRows} names={names} worth={worth} story={story}>{rows}</SoloMarketRead>
         </Suspense>
       ) : (
-        <MarketReadView read={latest?.read ?? null} failed={latest?.failed} available={available} view={latest?.figures?.view} computedAt={latest?.figures?.computedAt} now={now} coverage={<ScanCoverageLine data={data} />} afterRows={afterRows}>
+        <MarketReadView read={latest?.read ?? null} failed={latest?.failed} available={available} view={latest?.figures?.view} computedAt={latest?.figures?.computedAt} now={now} coverage={<ScanCoverageLine data={data} />} afterRows={afterRows} names={names} worth={worth} story={story}>
           {rows}
         </MarketReadView>
       )}
