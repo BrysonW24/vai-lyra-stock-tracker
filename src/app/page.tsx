@@ -270,7 +270,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
               riskComfort={next.limits?.riskComfort ?? null}
               maxPositionPct={next.limits?.maxPositionPct ?? null}
               limitsUnread={Boolean(user) && next.limits === null}
-              account={{ telegramConnected: account.telegramConnected, setupDone: next.setupDone, failedMessage: next.failedMessage }}
+              account={{ telegramConnected: account.telegramConnected, setupDone: next.setupDone, failedMessage: next.failedMessage, testResults: next.testResults }}
             />
           )}
         </>

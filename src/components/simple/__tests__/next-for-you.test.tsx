@@ -175,4 +175,15 @@ describe('Next for you on Home', () => {
       expect(container.textContent).not.toMatch(/share count|of your portfolio|Nothing needs you/);
     });
   });
+
+  it("draws a pretend trade's result as a fact Lyra holds, with nothing owned", () => {
+    const testResults = [{ id: 'aaaa-1', symbol: 'NWR', days: 20 as const, day: '2026-12-04', pct: 3.1, fundPct: 1.4, fund: 'Nasdaq-100 fund' }];
+    const account = { telegramConnected: true, setupDone: true, failedMessage: 'none' as const, testResults };
+    const { rerender } = render(<NextForYou {...props({ holdings: [], account, saidElsewhere: new Set(['nothing-held']) })} />);
+    expect(facts()).toEqual(['Your NWR test, day 20: 1.7 points ahead of the Nasdaq-100 fund']);
+    expect(screen.getByText('Facts Lyra holds about you today')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open this test' }).getAttribute('href')).toBe('/track-record/trade/aaaa-1');
+    rerender(<NextForYou {...props({ account: { ...account, testResults: null } })} />);
+    expect(screen.getByText('Lyra could not read your pretend trades just now.')).toBeTruthy();
+  });
 });
