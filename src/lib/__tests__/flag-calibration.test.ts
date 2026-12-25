@@ -281,7 +281,7 @@ describe('against the average name, as the chart draws it', () => {
     expect(lost.strong.paid).toBe(0);
     // Seventy-two at -4 and eight at -14 is -5, and 0.3 in costs.
     expect(lost.against!.topReturn).toBeCloseTo(-5.3);
-    expect(againstWords(lost, false)).toBe('Stronger flags beat the average more often, not proven yet, but still lost 5.3% on average.');
+    expect(againstWords(lost, false)).toBe('Stronger flags beat the average more often, but still lost 5.3% on average. Not proven yet.');
     expect(againstWords({ against: lost.against, proven: true }, true)).toBe('Stronger flags beat the average more often, but still lost 5.3% on average.');
   });
 

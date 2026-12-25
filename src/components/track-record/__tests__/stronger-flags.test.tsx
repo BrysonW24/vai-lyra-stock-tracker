@@ -39,7 +39,7 @@ describe('The chart', () => {
 
   it('says in the same line when the strongest flags still lost money', () => {
     const { rerender } = render(<StrongerFlagsCard calibration={read([...flags(92, 70, 80, { return_20d: -4, scan_return_20d: -10 }), ...flags(77, 0, 80, { return_20d: -14, scan_return_20d: -10 })])} passed={false} />);
-    expect(chart().textContent).toContain('Stronger flags beat the average more often, not proven yet, but still lost 4.3% on average.');
+    expect(chart().textContent).toContain('Stronger flags beat the average more often, but still lost 4.3% on average. Not proven yet.');
     rerender(<StrongerFlagsCard calibration={read(LIVE)} passed={false} />);
     expect(chart().textContent).not.toContain('still lost');
   });

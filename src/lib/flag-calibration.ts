@@ -350,7 +350,9 @@ export function againstWords({ against, proven }: Pick<FlagCalibration, 'against
       const lost = -(against.topReturn ?? 0);
       // Beating a falling average is not making money, so the same line says so (Lyra-comms, 25 Dec 2026).
       const still = lost >= 0.05 ? `, but still lost ${lost.toFixed(1)}% on average` : '';
-      return `Stronger flags beat the average more often${proven && passed ? '' : ', not proven yet'}${still}.`;
+      const lead = `Stronger flags beat the average more often${still}`;
+      if (proven && passed) return `${lead}.`;
+      return still ? `${lead}. Not proven yet.` : `${lead}, not proven yet.`;
     }
     case 'stronger_paid_less':
       return 'Stronger flags beat the average less often.';
