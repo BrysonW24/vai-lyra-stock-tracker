@@ -20,12 +20,15 @@ export interface LoopRecord {
 export interface LoopIdea {
   symbol: string;
   company: string;
+  /** `change` is the move on the day the price is from (`priced.on`), which is not always today. */
   price: { value: number; change: number | null; currency: string } | null;
   record: LoopRecord | null;
   /** Why it is worth a look, each a few words: "3 insiders bought US$2.6M". */
   reasons: string[];
   /** What could go wrong, each a few words: "Up 11% in 30 days". */
   risks: string[];
+  /** Cautions that are not a risk of their own: that its latest sales could not be checked. */
+  cautions: string[];
   /** Where the price is from, and its day. */
   priced: Dated | null;
 }
@@ -63,6 +66,9 @@ function recordOf(record: SetupRecord): LoopRecord {
   return { rose: record.rose, of: record.of, days: record.days, moves, mark: record.mark };
 }
 
+/** Said when how a company's sales are going could not be told, as the evening message says it. */
+export const SALES_NOT_CHECKED = 'Latest sales not checked';
+
 /** What `pickIdea` chose, as the card shows it. */
 export function loopIdea(pick: Pick): LoopIdea {
   const { idea } = pick;
@@ -76,6 +82,7 @@ export function loopIdea(pick: Pick): LoopIdea {
     record: tested ? recordOf(tested) : null,
     reasons: tags(pick.why),
     risks: tags(pick.wrong),
+    cautions: pick.salesUnknown ? [SALES_NOT_CHECKED] : [],
     priced: price ? { source: price.source, on: price.on } : null,
   };
 }
@@ -86,3 +93,13 @@ export const LIMIT_WORDS: Record<PassMark, string> = {
   not_passed: 'The score has not passed its market test',
   too_early: 'Not yet shown to beat holding',
 };
+
+/**
+ * The card's read of what was chosen. A company is shown only with a risk the card can show beside its reason: one
+ * whose only risk is left out here (a results date) is not shown at all, so a reason never stands alone.
+ */
+export function todaysIdea(pick: Pick | null): TodaysIdea {
+  if (!pick) return { state: 'none' };
+  const idea = loopIdea(pick);
+  return idea.risks.length > 0 ? { state: 'idea', idea } : { state: 'none' };
+}

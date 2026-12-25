@@ -48,7 +48,8 @@ export default async function TestAnIdeaPage() {
   const trying = tryingNow(kept, now);
   const result = latestResult(kept);
   const tradesState = trades.state === 'failed' ? 'failed' : trades.state === 'ready' ? 'ready' : 'none';
-  const tryingIdea = idea.state === 'idea' && kept.some((trade) => trade.symbol === idea.idea.symbol && !trade.sold);
+  // Only while it is in Trying now: once its checks are done the idea's evidence is shown again.
+  const tryingIdea = idea.state === 'idea' && trying.some((row) => row.symbol === idea.idea.symbol);
   const priced = idea.state === 'idea' ? idea.idea.priced : null;
 
   return (

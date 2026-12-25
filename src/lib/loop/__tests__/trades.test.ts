@@ -1,6 +1,6 @@
 /** The two pretend-money cards of the Test an idea page, from trades shaped as the database holds them. */
 import { describe, expect, it } from 'vitest';
-import { aheadBehind, latestResult, tryingNow } from '@/lib/loop/trades';
+import { CHECK_MARKS, aheadBehind, latestResult, tryingNow } from '@/lib/loop/trades';
 import { countPretendTrades, pretendTrade, type IdeaRow } from '@/lib/trading/pretend-trades';
 
 // Thursday 24 December 2026, 9am in Sydney: still Wednesday 23 December in New York.
@@ -22,9 +22,10 @@ describe('trying now', () => {
     expect(aapl.symbol).toBe('AAPL');
     expect(aapl.nextDays).toBe(5);
     expect(aapl.nextOn).toMatch(/^2026-12-(29|30)$/);
-    expect(aapl.gone).toBeGreaterThanOrEqual(0);
-    expect(aapl.gone as number).toBeLessThan(aapl.nextAt as number);
-    expect(aapl.nextAt as number).toBeLessThan(0.2);
+    expect(aapl.id).toBe('id-AAPL');
+    // Before its day 5 check, so short of the day 5 mark.
+    expect(aapl.gone).toBeGreaterThan(0);
+    expect(aapl.gone as number).toBeLessThan(CHECK_MARKS[0]);
   });
 
   it('moves on to the next check once one is in, and leaves out a trade that was sold or is finished', () => {
@@ -35,6 +36,17 @@ describe('trying now', () => {
     ]);
     const shown = tryingNow(kept, NOW);
     expect(shown.map((each) => [each.symbol, each.nextDays])).toEqual([['AMD', 20]]);
+    // Past its day 5 check and before day 20, so between the two marks.
+    expect(shown[0].gone as number).toBeGreaterThan(CHECK_MARKS[0]);
+    expect(shown[0].gone as number).toBeLessThan(CHECK_MARKS[1]);
+  });
+
+  it('keeps two trades in one share bought on the same day as two rows', () => {
+    const twice = trades([
+      { ...row('AAPL', '2026-12-21T15:00:00Z', 198.4), paper_trade_id: 'first' },
+      { ...row('AAPL', '2026-12-21T16:00:00Z', 199), paper_trade_id: 'second' },
+    ]);
+    expect(tryingNow(twice, NOW).map((each) => each.id).sort()).toEqual(['first', 'second']);
   });
 
   it('shows nothing when there are no trades', () => {
@@ -64,6 +76,25 @@ describe('did it pay', () => {
     expect(Object.keys(no ?? {}).sort()).toEqual(Object.keys(yes ?? {}).sort());
     expect(no?.own).toHaveLength(yes?.own.length ?? -1);
     expect(no?.index).toHaveLength(yes?.index?.length ?? -1);
+  });
+
+  it('answers a sold trade by its sale, and gives no amount for what the share did afterwards', () => {
+    // Sold on day 4 for a 10% loss. The share then rose 9.6% by day 60, which the nightly job still measures.
+    const sold = row('TXN', '2026-09-22T15:00:00Z', 190, {
+      return_5d: 1.2, return_20d: 4, return_60d: 9.6, index_return_5d: 0.5, index_return_20d: 2.2, index_return_60d: 6.3,
+      index_exit_price: 603, paper_trades: { entry_price: 190, quantity: 10, exit_time: '2026-09-28T18:00:00Z', exit_price: 171 },
+    });
+    const result = latestResult(trades([sold]));
+    expect(result?.money).toBeNull();
+    expect(result?.paid).toBe('no');
+    expect(result?.sold).toEqual({ on: '2026-09-28', pct: -10 });
+    // What the share went on to do is still there, as a percentage only.
+    expect(result?.pct).toBe(9.6);
+    expect(result?.own).toEqual([0, 1.2, 4, 9.6]);
+  });
+
+  it('says a held trade was not sold', () => {
+    expect(latestResult(trades([win]))?.sold).toBeNull();
   });
 
   it('gives no amounts when the share count was not kept, and never guesses one', () => {

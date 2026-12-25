@@ -57,7 +57,9 @@ describe("today's idea", () => {
     expect(words(idea)).toContain('VRT');
     expect(words(idea)).toContain('Vertiv');
     expect(words(idea)).toContain('US$118.40');
-    expect(words(idea)).toContain('+1.8% today');
+    // The move is the last session's, so it carries that session's day and never the word today.
+    expect(words(idea)).toContain('+1.8% on 22 Dec');
+    expect(words(idea)).not.toContain('today');
     expect(words(idea)).toContain('6 of 9 rose');
     expect(words(idea)).toContain('In 20 trading days');
     expect(within(idea).getByRole('img', { name: /The 9 past setups, worst to best: -18\.0%, .*\+20\.0%$/ })).toBeTruthy();
@@ -73,8 +75,14 @@ describe("today's idea", () => {
     expect(words(card('idea'))).not.toMatch(/\b(buy now|you should|we recommend|worth buying|sell)\b/i);
   });
 
+  it('adds a caution when the latest sales could not be checked', () => {
+    const read: TodaysIdea = { state: 'idea', idea: { ...(LOOP_EXAMPLE_IDEA as Extract<TodaysIdea, { state: 'idea' }>).idea, cautions: ['Latest sales not checked'] } };
+    render(<LoopIdeaCard read={read} trying={false} action={tryIt} />);
+    expect(words(card('idea'))).toContain('Latest sales not checked');
+  });
+
   it('says the count with no picture when the nine were not kept', () => {
-    const read: TodaysIdea = { state: 'idea', idea: { ...LOOP_EXAMPLE_IDEA.state === 'idea' ? LOOP_EXAMPLE_IDEA.idea : (null as never), record: { rose: 6, of: 9, days: 20, moves: null, mark: 'not_passed' } } };
+    const read: TodaysIdea = { state: 'idea', idea: { ...(LOOP_EXAMPLE_IDEA as Extract<TodaysIdea, { state: 'idea' }>).idea, record: { rose: 6, of: 9, days: 20, moves: null, mark: 'not_passed' } } };
     render(<LoopIdeaCard read={read} trying={false} action={tryIt} />);
     expect(words(card('idea'))).toContain('6 of 9 rose');
     expect(words(card('idea'))).toContain('The score has not passed its market test');
@@ -107,7 +115,8 @@ describe('trying now', () => {
     const trying = card('trying');
     expect(words(trying)).toContain('Pretend');
     expect(words(trying)).toContain('AAPL');
-    expect(words(trying)).toContain('Next 29 Dec, day 20');
+    expect(words(trying)).toContain('Next 29 Dec');
+    expect(words(trying)).toContain('MSFT');
     expect(trying.querySelectorAll('[data-range-bar]')).toHaveLength(2);
     expect(within(trying).getAllByRole('link')[0].getAttribute('href')).toBe('/paper-bot');
   });
@@ -145,6 +154,17 @@ describe('did it pay', () => {
     expect(words(paid)).toContain('US$1,984');
     expect(words(paid)).toContain('MSFT -0.8%');
     expect(shape(paid)).toBe(yesShape);
+  });
+
+  it('answers a sold trade by its sale, with no amount the money never became', () => {
+    render(<LoopPaidCard state="ready" result={LOOP_EXAMPLE_PAID.soldAtLoss} counts="2 ahead, 1 behind" />);
+    const paid = card('paid');
+    expect(words(paid)).toContain('No. TXN, sold 2 Oct');
+    expect(words(paid)).toContain('-10.0%');
+    expect(words(paid)).toContain('The share since you bought: +9.6% after 60 trading days');
+    expect(words(paid)).not.toContain('became');
+    expect(words(paid)).not.toContain('US$2,082');
+    expect(words(paid)).not.toContain('Yes.');
   });
 
   it('says when the first answer comes before there is one, and is not drawn when the trades could not be read', () => {

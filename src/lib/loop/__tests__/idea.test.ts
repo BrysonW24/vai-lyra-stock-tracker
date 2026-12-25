@@ -1,7 +1,7 @@
 /** Today's idea as the Test an idea page shows it: what the evening message's rule chose, in a card's few words. */
 import { describe, expect, it } from 'vitest';
 import type { Idea, Pick, SetupRecord } from '@/lib/circle/goal-note';
-import { LIMIT_WORDS, loopIdea, tagOf } from '@/lib/loop/idea';
+import { LIMIT_WORDS, SALES_NOT_CHECKED, loopIdea, tagOf, todaysIdea } from '@/lib/loop/idea';
 
 const dated = { source: 'Yahoo Finance', on: '2026-12-22' };
 const record = (over: Partial<SetupRecord> = {}): SetupRecord => ({ source: 'Track Record', on: '2026-12-22', rose: 6, of: 9, days: 20, worst: -18, moves: [-18, -7.5, -2.1, 1.4, 3.2, 5.6, 8.9, 12.4, 20], mark: 'too_early', ...over });
@@ -40,6 +40,19 @@ describe('the idea card', () => {
     const shown = loopIdea(pick());
     expect(shown.reasons).toEqual(['3 insiders bought US$2.6M']);
     expect(shown.risks).toEqual(['Up 11% in 30 days']);
+  });
+
+  it('says so when the latest sales could not be checked, as the message does', () => {
+    expect(loopIdea(pick()).cautions).toEqual([]);
+    expect(loopIdea(pick({ salesUnknown: true })).cautions).toEqual([SALES_NOT_CHECKED]);
+  });
+
+  it('shows no company whose only risk is one the card leaves out, so a reason never stands alone', () => {
+    const resultsOnly = pick({ wrong: pick().wrong.slice(1) });
+    expect(todaysIdea(resultsOnly)).toEqual({ state: 'none' });
+    expect(todaysIdea({ ...resultsOnly, salesUnknown: true })).toEqual({ state: 'none' });
+    expect(todaysIdea(null)).toEqual({ state: 'none' });
+    expect(todaysIdea(pick())).toMatchObject({ state: 'idea', idea: { symbol: 'HLDN', risks: ['Up 11% in 30 days'] } });
   });
 
   it('gives the company, its price in its own currency, and where the price is from', () => {

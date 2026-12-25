@@ -133,7 +133,8 @@ export function LoopIdeaCard({ read, trying, action }: { read: TodaysIdea; tryin
           symbol={idea.symbol}
           company={idea.company}
           value={idea.price ? moneyNamed(idea.price.value, idea.price.currency) : undefined}
-          sub={idea.price?.change != null ? `${signedPct(idea.price.change)} today` : undefined}
+          // The move is the last session's, which on a Monday in Sydney is Friday's: it is said with its day, never as today.
+          sub={idea.price?.change != null && idea.priced ? `${signedPct(idea.price.change)} on ${shortDay(idea.priced.on)}` : undefined}
           tone={idea.price?.change == null || idea.price.change === 0 ? 'flat' : idea.price.change > 0 ? 'up' : 'down'}
         />
       </ul>
@@ -157,10 +158,10 @@ export function LoopIdeaCard({ read, trying, action }: { read: TodaysIdea; tryin
               <p className="text-small text-ink-2">{LIMIT_WORDS[record.mark]}</p>
             </>
           ) : null}
-          {idea.reasons.length + idea.risks.length > 0 ? (
+          {idea.reasons.length + idea.risks.length + idea.cautions.length > 0 ? (
             <p className="flex flex-wrap gap-[8px]">
               {idea.reasons.map((reason) => <Tag key={reason}>{reason}</Tag>)}
-              {idea.risks.map((risk) => <Tag key={risk} kind="caution">{risk}</Tag>)}
+              {[...idea.risks, ...idea.cautions].map((risk) => <Tag key={risk} kind="caution">{risk}</Tag>)}
             </p>
           ) : null}
           {action(idea.symbol)}
@@ -196,8 +197,8 @@ export function LoopTryingCard({ state, rows }: { state: TradesState; rows: Tryi
         {rows.map((row) => {
           const next = row.nextOn ? `Next ${shortDay(row.nextOn)}` : 'Next check not dated';
           return (
-            <div key={row.symbol + (row.nextOn ?? '')} className="grid gap-[6px]">
-              <EndsLine left={row.symbol} right={`${next}, day ${row.nextDays}`} />
+            <div key={row.id} className="grid gap-[6px]">
+              <EndsLine left={row.symbol} right={next} />
               {row.gone !== null ? (
                 <RangeBar fills={[{ name: 'Days gone', share: row.gone, tone: 'accent' }]} label={`${row.symbol}: ${Math.round(row.gone * 100)}% of the way through its 60 trading days: ${next.toLowerCase()}, the day ${row.nextDays} check`} />
               ) : null}
@@ -223,13 +224,17 @@ export function LoopPaidCard({ state, result, counts }: { state: TradesState; re
       </section>
     );
   }
-  const answer = result.paid === 'yes' ? 'Yes.' : result.paid === 'no' ? 'No.' : 'Level.';
+  const answer = result.paid === 'yes' ? 'Yes.' : result.paid === 'no' ? 'No.' : result.paid === 'level' ? 'Level.' : 'Not known.';
   const span = `${result.days} trading days`;
+  const { sold } = result;
   return (
     <section className={CARD} data-loop-card="paid">
       <Head step={3} href="/track-record" tag={PRETEND} />
       <div className={PAD}>
-        {result.money ? (
+        {sold ? (
+          // Sold: the answer is the sale's own move. What the share did afterwards is drawn under it, and is not money made.
+          <HeadlineFigure label={`${answer} ${result.symbol}, sold ${shortDay(sold.on)}`} value={sold.pct === null ? 'No price' : signedPct(sold.pct)} note={`The share since you bought: ${signedPct(result.pct)} after ${span}`} />
+        ) : result.money ? (
           <HeadlineFigure label={`${answer} ${result.symbol}, ${wholeMoneyNamed(result.money.from, result.currency)} became`} value={wholeMoneyNamed(result.money.to, result.currency)} note={`After ${span}`} />
         ) : (
           <HeadlineFigure label={`${answer} ${result.symbol} after ${span}`} value={signedPct(result.pct)} />

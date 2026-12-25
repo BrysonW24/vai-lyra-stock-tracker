@@ -20,13 +20,14 @@ export const LOOP_EXAMPLE_IDEA: TodaysIdea = {
     record: { rose: 6, of: 9, days: 20, moves: [-18, -7.5, -2.1, 1.4, 3.2, 5.6, 8.9, 12.4, 20], mark: 'too_early' },
     reasons: ['3 insiders bought US$2.6M'],
     risks: ['Up 11% in 30 days'],
+    cautions: [],
     priced: { source: 'Yahoo Finance', on: '2026-12-22' },
   },
 };
 
 export const LOOP_EXAMPLE_TRYING: TryingRow[] = [
-  { symbol: 'AAPL', nextOn: '2026-12-29', nextDays: 20, gone: 0.28, nextAt: 0.33 },
-  { symbol: 'ASML', nextOn: '2027-01-05', nextDays: 5, gone: 0.04, nextAt: 0.08 },
+  { id: 'sample-aapl', symbol: 'AAPL', nextOn: '2026-12-29', nextDays: 5, gone: 0.033 },
+  { id: 'sample-msft', symbol: 'MSFT', nextOn: '2027-01-29', nextDays: 60, gone: 0.6 },
 ];
 
 const paid = (symbol: string, pct: number, indexPct: number, from: number): PaidResult => ({
@@ -36,6 +37,7 @@ const paid = (symbol: string, pct: number, indexPct: number, from: number): Paid
   days: 60,
   currency: 'USD',
   money: { from, to: from * (1 + pct / 100) },
+  sold: null,
   indexPct,
   fund: 'Nasdaq-100 fund',
   own: [0, pct * 0.2, pct * 0.55, pct],
@@ -44,4 +46,9 @@ const paid = (symbol: string, pct: number, indexPct: number, from: number): Paid
   to: '2026-12-22',
 });
 
-export const LOOP_EXAMPLE_PAID = { yes: paid('TXN', 9.6, 6.3, 1900), no: paid('MSFT', -0.8, 6.3, 2000) };
+export const LOOP_EXAMPLE_PAID = {
+  yes: paid('TXN', 9.6, 6.3, 1900),
+  no: paid('MSFT', -0.8, 6.3, 2000),
+  /** Sold on day 4 at a loss; the share then rose. The answer is the sale's. */
+  soldAtLoss: { ...paid('TXN', 9.6, 6.3, 1900), paid: 'no' as const, money: null, sold: { on: '2026-10-02', pct: -10 } },
+};
