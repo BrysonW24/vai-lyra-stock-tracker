@@ -22,13 +22,14 @@ import { withProvenTelegram } from '@/lib/notifications/chat-proof';
 import { isWithinQuietHours } from '@/lib/notifications/router';
 import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import { goalStopRow } from '@/lib/notifications/telegram-actions';
+import type { PhotoOutcome, SendPhotoOptions } from '@/lib/notifications/telegram-photo';
 import { visibleText } from '@/lib/notifications/telegram-templates';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import { GOAL_RULE_STANDS, goalMessageOf, goalSwitchOn } from '@/lib/preferences/goal-message';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import { themeOf } from './briefing-edition';
 import { goalIdeas, ownCompanies, type GoalIdeaRows } from './goal-ideas';
-import { composeGoalNote, GOAL_PATH, isWeekend, REPEAT_DAYS, type GoalNoteInput, type GoalSet, type Idea, type PracticeLink } from './goal-note';
+import { composeGoalNote, GOAL_PATH, isWeekend, REPEAT_DAYS, type GoalNoteInput, type GoalPicture, type GoalSet, type Idea, type PracticeLink } from './goal-note';
 import type { ReadClaims } from './read-claims';
 import { rows } from './read-sources';
 import { recentReads } from './send-edition';
@@ -44,6 +45,8 @@ const ONCE_TTL = 3 * 86_400;
 const DEPOSIT_TTL = 70 * 86_400;
 /** The route has 60 seconds. */
 const SENDS_WITHIN_MS = 45_000;
+/** The most Telegram takes under a picture, counted once the markup is read. */
+const CAPTION_LIMIT = 1_024;
 
 const FIRST = '<i>New: one message a day about the goal you set.\nThe button below stops it.</i>';
 const REHEARSAL = '🧪 <b>Rehearsal</b> - only owners see this.';
@@ -53,6 +56,12 @@ export interface GoalSendIo {
   claims: ReadClaims;
   ownerIds: () => Promise<string[]>;
   send: (chatId: string, text: string, key: string, options?: SendTelegramOptions) => Promise<DeliveryRecord>;
+  /**
+   * The two below put a picture above the message on a day with a company. Without both, or when the picture
+   * cannot be drawn or Telegram refuses it, the message goes as words alone, as it always has.
+   */
+  picture?: (picture: GoalPicture) => Promise<Uint8Array | null>;
+  sendPhoto?: (chatId: string, png: Uint8Array, caption: string, options?: SendPhotoOptions) => Promise<PhotoOutcome>;
   /** What the companies are chosen from, read once for everyone. */
   ideaRows: (ms: number, date: string) => Promise<GoalIdeaRows>;
   standing: (userId: string, plan: SavedGoal, date: string, priceSource: string | null) => Promise<GoalSet['standing']>;
@@ -74,6 +83,8 @@ export interface GoalSendResult {
   skipped: number;
   /** How many of the delivered ones showed a company. */
   ideas: number;
+  /** How many of the delivered ones went with a picture. */
+  pictures: number;
   /** What the companies are chosen from could not be read, so nobody was shown one. */
   ideasUnread: boolean;
   /** Not reached before the route ran out of time: a later firing sends them. */
@@ -200,7 +211,7 @@ async function keep(io: GoalSendIo, reader: GoalReader, date: string, html: stri
 
 export async function sendGoalMessages(nowMs: number, io: GoalSendIo, options: { rehearsal?: boolean } = {}): Promise<GoalSendResult> {
   const rehearsal = options.rehearsal === true;
-  const result: GoalSendResult = { status: 'off', rehearsal, recipients: 0, delivered: 0, failed: 0, blocked: 0, skipped: 0, ideas: 0, ideasUnread: false, waiting: 0 };
+  const result: GoalSendResult = { status: 'off', rehearsal, recipients: 0, delivered: 0, failed: 0, blocked: 0, skipped: 0, ideas: 0, pictures: 0, ideasUnread: false, waiting: 0 };
   if (!rehearsal && !goalSwitchOn()) return result;
   // Nobody gets one while the rule stands, not even an owner in a rehearsal.
   if (io.ruleStands ?? GOAL_RULE_STANDS) return { ...result, status: 'rule_stands' };
@@ -265,18 +276,26 @@ export async function sendGoalMessages(nowMs: number, io: GoalSendIo, options: {
     const note = (deposit && composeGoalNote({ ...input, deposit }, io.appUrl, io.practice)) || plainNote;
     result.recipients += 1;
 
-    const html = [rehearsal ? REHEARSAL : past?.any === false ? FIRST : '', note.text].filter(Boolean).join('\n\n');
+    const lead = rehearsal ? REHEARSAL : past?.any === false ? FIRST : '';
+    const html = [lead, note.text].filter(Boolean).join('\n\n');
     const open = note.button?.url.startsWith('https://') ? [[note.button]] : [];
+    const replyMarkup = { inline_keyboard: [...open, goalStopRow()] };
+    // The words under a picture, when they fit under one with the line that leads them.
+    const under = note.caption ? [lead, note.caption].filter(Boolean).join('\n\n') : null;
+    const png = under && note.picture && io.picture && io.sendPhoto && visibleText(under).length <= CAPTION_LIMIT ? await io.picture(note.picture).catch(() => null) : null;
     // From here the message may have arrived, whatever goes wrong next.
     const claimed = unsent.splice(0);
-    const sent = await io.send(chatId, html, `goal-message:${date}:${userId}${rehearsal ? `:${nowMs}` : ''}`, {
-      userId,
-      parseMode: 'HTML',
-      replyMarkup: { inline_keyboard: [...open, goalStopRow()] },
-    });
+    const photo = png ? await io.sendPhoto!(chatId, png, under!, { parseMode: 'HTML', replyMarkup }).catch((): PhotoOutcome => ({ status: 'unknown', errorMessage: 'telegram sendPhoto failed' })) : null;
+    // A picture Telegram refused did not arrive, so the whole message goes as words. One with no clear answer may
+    // have arrived, so nothing is sent after it.
+    const sent: Pick<DeliveryRecord, 'status' | 'errorMessage' | 'failureKind'> =
+      photo?.status === 'sent' ? { status: 'sent' }
+      : photo?.status === 'unknown' ? { status: 'failed', failureKind: 'unknown', errorMessage: photo.errorMessage }
+      : await io.send(chatId, html, `goal-message:${date}:${userId}${rehearsal ? `:${nowMs}` : ''}`, { userId, parseMode: 'HTML', replyMarkup });
     if (sent.status === 'sent' || sent.status === 'demo_logged') {
       result.delivered += 1;
       if (note.idea) result.ideas += 1;
+      if (photo?.status === 'sent') result.pictures += 1;
       if (!rehearsal) {
         await io.count?.('accepted');
         await keep(io, reader, date, html, note, nowMs);

@@ -8,6 +8,7 @@ import { sendAccountReads } from '@/lib/circle/account-reads';
 import { holdWithMemory } from '@/lib/circle/account-hold';
 import { durableReadClaims } from '@/lib/circle/read-claims';
 import { sendCircleRead } from '@/lib/circle/broadcast';
+import { drawGoalPicture } from '@/lib/circle/goal-picture';
 import { readGoalIdeaRows, readStanding } from '@/lib/circle/goal-read';
 import { sendGoalMessages } from '@/lib/circle/goal-send';
 import { shortReadsIo } from '@/lib/circle/short-reads';
@@ -17,6 +18,7 @@ import { CircleStore, CircleStoreUnavailable, circleStoreConfigured } from '@/li
 import { record } from '@/lib/messaging/ledger';
 import { sendWeeklyLoopReport } from '@/lib/messaging/loop-report';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
+import { sendTelegramPhoto } from '@/lib/notifications/telegram-photo';
 import { readSecFilings } from '@/lib/sec/filings-live';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { paperBotHref, readPaperBotStart } from '@/lib/trading/paper-bot-link';
@@ -103,6 +105,8 @@ export async function POST(request: NextRequest) {
           claims: durableReadClaims(goalStore, client),
           ownerIds: () => goalStore.ownerIds(),
           send: sendTelegramMessage,
+          picture: drawGoalPicture,
+          sendPhoto: sendTelegramPhoto,
           count: (metric) => record({ type: 'goal_message', channel: 'telegram', metric }),
           ideaRows: (ms, date) => readGoalIdeaRows(client, ms, date),
           standing: (userId, plan, date, priceSource) => readStanding({ client, card: (id) => buildContextCard(client, id) }, userId, plan, date, priceSource),
