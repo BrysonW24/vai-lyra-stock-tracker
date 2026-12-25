@@ -4,7 +4,7 @@
  * A date the source already carries is used in place of the estimate for the same payment. Pure; `DatesLine` draws it.
  */
 import type { ChartKey, DateDot, SeriesSlot } from '@/components/ScreenKitCharts';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
 import type { Dividend } from '@/lib/market/corporate-actions';
 import { dayOfWeekWords } from '@/lib/portfolio-first-card';
@@ -100,7 +100,7 @@ function dueOn(actions: ActionsBySymbol, symbol: string, today: string, now: Dat
 }
 
 /** Whole money, with less than one of it never rounded to nothing. */
-const wholeMoney = (money: number, currency: string) => (money < 1 ? `under ${formatWholeCurrency(1, currency)}` : formatWholeCurrency(money, currency));
+const wholeMoney = (money: number, currency: string) => (money < 1 ? `under ${formatWholeMoney(1, currency)}` : formatWholeMoney(money, currency));
 /** Each date up to three; past that, how many there are and the first. */
 const datesOf = (due: Due[]) => (due.length > NAMED ? `${due.length} dates from ${shortDay(due[0]!.day)}` : listed(due.map(({ day }) => shortDay(day))));
 

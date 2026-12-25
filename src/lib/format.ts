@@ -93,13 +93,27 @@ export function formatCompactCurrency(value: number, currency = 'USD'): string {
   return formatCurrency(value, currency);
 }
 
+/** Puts "US" before a US dollar sign, wherever the minus is: "-$58" is "-US$58". Any other currency has its own sign already. */
+const withUs = (plain: string, currency: string): string => (currency === 'USD' ? plain.replace('$', 'US$') : plain);
+
 /**
- * What one share costs: "US$182.40", "A$45.10". A US price says "US", since it is read beside totals in Australian
- * dollars, where a bare "$" can be taken for either. A currency Lyra could not tell stays a plain number.
+ * What a share costs, or what is held in it: "US$182.40", "A$45.10". A US figure says "US", since it is read beside
+ * totals in Australian dollars, where a bare "$" can be taken for either. A currency Lyra could not tell stays a
+ * plain number. On one row the price, the cost and the value all come from here or from the two under it, so they
+ * never disagree.
  */
 export function formatSharePrice(value: number, currency: string): string {
-  const plain = formatCurrency(value, currency);
-  return currency === 'USD' ? plain.replace('$', 'US$') : plain;
+  return withUs(formatCurrency(value, currency), currency);
+}
+
+/** The same in whole money, for what a holding is worth: "US$10,078", "-US$58". */
+export function formatWholeMoney(value: number, currency: string): string {
+  return withUs(formatWholeCurrency(value, currency), currency);
+}
+
+/** The same for a tight chip: "US$13.1K". */
+export function formatCompactMoney(value: number, currency: string): string {
+  return withUs(formatCompactCurrency(value, currency), currency);
 }
 
 /** A price or level in its listing's currency: BHP.AX in A$, a US name in US$, any other a plain number. */

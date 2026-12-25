@@ -16,7 +16,7 @@ import { HoldingSetupSlide } from '@/components/HoldingSetupSlide';
 import { HoldingIntelSlide, type HoldingIntel } from '@/components/HoldingIntelSlide';
 import { readLine } from '@/components/HoldingsMomentumBoard';
 import { sinceRead } from '@/components/tickers/ScanDeltaPanel';
-import { formatCurrency, formatSignedPercent } from '@/lib/format';
+import { formatSharePrice, formatSignedPercent } from '@/lib/format';
 import { NO_COST, currencyOf, hasCost, onePerName, rowWeightText, splitCaveat } from '@/lib/portfolio-totals';
 import { changeText, isKnown, NO_SCORE_YET, scoreText } from '@/lib/score-words';
 import { ScoreLabel } from '@/components/track-record/ScoreLabel';
@@ -114,10 +114,10 @@ function Opened({
   const currency = currencyOf(holding);
   return (
     <>
-      <KeyValueLine label="Value" value={formatCurrency(holding.marketValue, currency)} />
+      <KeyValueLine label="Value" value={formatSharePrice(holding.marketValue, currency)} />
       {hasCost(holding) ? (
         <>
-          <KeyValueLine label="Spent" value={formatCurrency(holding.quantity * holding.averagePrice, currency)} />
+          <KeyValueLine label="Spent" value={formatSharePrice(holding.quantity * holding.averagePrice, currency)} />
           <KeyValueLine label="Gain or loss" value={`${formatSignedPercent(holding.unrealisedPnlPercent)}${splitCaveat(holding)}`} />
         </>
       ) : (

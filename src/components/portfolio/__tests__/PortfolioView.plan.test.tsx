@@ -46,7 +46,7 @@ describe('holding card order', () => {
     fireEvent.click(opener);
     expect(opened.hidden).toBe(false);
     const face = row.textContent!.replace(opened.textContent!, '');
-    const [weight, gain, tag] = ['of book', 'since bought', 'Plan: level $90'].map((words) => face.indexOf(words));
+    const [weight, gain, tag] = ['of book', 'since bought', 'Plan: level US$90'].map((words) => face.indexOf(words));
     expect(weight).toBeGreaterThan(-1);
     expect(gain).toBeGreaterThan(weight);
     expect(tag).toBeGreaterThan(gain);
@@ -56,7 +56,7 @@ describe('holding card order', () => {
     expect(since.className).not.toContain('text-positive');
     // The full sentence waits in the opened row, beside the button that edits the plan.
     expect(face).not.toContain('Above your level');
-    expect(opened.textContent).toContain('Above your level of $90.00');
+    expect(opened.textContent).toContain('Above your level of US$90.00');
     expect(within(opened).getByRole('button', { name: 'Edit plan for NVDA' })).toBeTruthy();
     // The ticker link is the name alone: the plan is not read with it, and tapping it does not leave the page.
     const link = row.querySelector('a')!.textContent!;

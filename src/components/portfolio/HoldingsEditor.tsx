@@ -13,7 +13,7 @@ import { deviceTimezone } from '@/lib/timezone';
 import { accountSave } from '@/lib/account-save';
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
 import { TickerLogo } from '@/components/TickerLogo';
-import { formatCurrency, formatShares } from '@/lib/format';
+import { formatSharePrice, formatShares } from '@/lib/format';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { tradeCurrency, normaliseSymbol } from '@/lib/symbols';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -52,7 +52,7 @@ function toNumber(text: string) {
   return Number.isFinite(n) ? n : NaN;
 }
 const shares = formatShares;
-const money = (value: number, symbol: string) => formatCurrency(value, tradeCurrency(symbol));
+const money = (value: number, symbol: string) => formatSharePrice(value, tradeCurrency(symbol));
 
 export function HoldingsEditor({ data }: { data: DashboardData }) {
   const router = useRouter();

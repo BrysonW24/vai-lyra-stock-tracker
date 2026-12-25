@@ -39,7 +39,7 @@ describe('Dividends coming on Portfolio', () => {
     expect(card().textContent).toContain("from last year's dates and amounts");
     expect(card().textContent).toContain('the ex-dividend date, and the money comes later');
     expect(card().textContent).toContain('Amounts are before tax.');
-    expect(within(card()).getByRole('img').getAttribute('aria-label')).toMatch(/^Dividends in the next three months: EXA .*about \$10; EXB /);
+    expect(within(card()).getByRole('img').getAttribute('aria-label')).toMatch(/^Dividends in the next three months: EXA .*about US\$10; EXB /);
   });
 
   it('waits in the shape it will have: its sentences and a row a holding, up to the six it lists', () => {

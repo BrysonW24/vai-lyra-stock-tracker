@@ -1,4 +1,4 @@
-import { formatCurrency, formatPercent, toneClass } from '@/lib/format';
+import { formatSharePrice, formatPercent, toneClass } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
 import type { PortfolioHolding } from '@/types/scanner';
 import { currencyWord } from '@/lib/money-named';
@@ -232,7 +232,7 @@ export function bookTotals(holdings: PortfolioHolding[], preferred: string | nul
   };
   const others = totals
     .filter((total) => total.currency !== currency && !converted.includes(total))
-    .map((total) => `${formatCurrency(total.value, total.currency)} in ${currencyWord(total.currency)} (no exchange rate applied)`);
+    .map((total) => `${formatSharePrice(total.value, total.currency)} in ${currencyWord(total.currency)} (no exchange rate applied)`);
   const usedRates = converted.map((total) => rateWords(total.currency, currency, fx as FxRates));
   const left = [...others, notPricedNote(holdings)].filter(Boolean);
   const unclear = splitUnclearNote(holdings);
@@ -242,7 +242,7 @@ export function bookTotals(holdings: PortfolioHolding[], preferred: string | nul
   // is only meaningful in one currency. The notes and the doubt flag cover everything in the total.
   const own_ = covered.filter((holding) => currencyOf(holding) === currency);
   const uncosted = covered.filter((holding) => !hasGain(holding));
-  const inNote = usedRates.length > 0 ? `Includes ${converted.map((total) => formatCurrency(total.value, total.currency)).join(' and ')} converted at ${usedRates.join(', ')} (${[(fx as FxRates).asOf, (fx as FxRates).source].filter(Boolean).join(', ')}).` : null;
+  const inNote = usedRates.length > 0 ? `Includes ${converted.map((total) => formatSharePrice(total.value, total.currency)).join(' and ')} converted at ${usedRates.join(', ')} (${[(fx as FxRates).asOf, (fx as FxRates).source].filter(Boolean).join(', ')}).` : null;
   return {
     ...own,
     pnlPct: own.cost > 0 ? (own.pnl / own.cost) * 100 : Number.NaN,
