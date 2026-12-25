@@ -123,6 +123,8 @@ export interface Account {
   startingEquity: number;
   equity: number;
   equityCurve: number[];
+  /** When the last point of that line was saved. A point is saved only on a trade, so it can be weeks old. Absent when not known. */
+  equityTo?: string;
   realisedPnl: number;
   closedTrades: number;
   /** How many of them made money, and how many lost it: one that came out even is neither. Absent in an older reply. */

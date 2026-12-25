@@ -172,6 +172,8 @@ export interface PaperAccountSummary {
   startingEquity: number;
   equity: number;
   equityCurve: number[];
+  /** When the last point of that line was saved. A point is saved only on a trade, so it can be weeks old. Absent when not known. */
+  equityTo?: string;
   // Realised performance from closed round-trip trades.
   realisedPnl: number;
   closedTrades: number;
