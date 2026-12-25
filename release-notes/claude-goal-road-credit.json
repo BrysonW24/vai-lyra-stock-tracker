@@ -1,0 +1,8 @@
+{
+  "title": "The road to your goal says whose figures it is drawn from",
+  "bump": "patch",
+  "highlights": [
+    "Home's goal card now names who the market history is from, as Your goal does.",
+    "Where a road is in today's money, the price index is named with the day it was read."
+  ]
+}

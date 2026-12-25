@@ -107,7 +107,9 @@ function persist(holdings: LocalHolding[]): boolean {
     const before = loadLocalHoldings().length;
     window.localStorage.setItem(KEY, JSON.stringify(holdings));
     // A holding just kept here is what the visitor came to see: an earlier tap on Sample no longer hides it.
-    if (holdings.length > before) window.localStorage.removeItem(TOUR_BOOK_KEY);
+    // Kept as a choice of Mine, so it stays Mine when the last holding is removed (look-around-v3.html:
+    // "it stays where the visitor left it"), and frame 3 shows, not the sample.
+    if (holdings.length > before) window.localStorage.setItem(TOUR_BOOK_KEY, 'mine');
     window.dispatchEvent(new Event(PORTFOLIO_CHANGED_EVENT));
     return true;
   } catch {

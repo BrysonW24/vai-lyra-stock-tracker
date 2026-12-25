@@ -113,6 +113,12 @@ describe('one pretend trade', () => {
     expect(sideOfIndex(alone)).toBe('no_index');
   });
 
+  it('compares nothing while the newest result waits for its index, though an earlier one has it', () => {
+    const waiting = trade({ return_5d: 1.1, index_return_5d: 0.4, return_20d: 4.2, index_return_20d: null });
+    expect(waiting.latest).toEqual({ days: 20, pct: 4.2, indexPct: null });
+    expect(countPretendTrades([waiting])).toEqual({ kept: 1, ahead: 0, behind: 0, level: 0, noResult: 0, noIndex: 1 });
+  });
+
   it('gives a stop and a target with the day reached and the last day checked, and nothing for one never set', () => {
     const levels = trade({ stop_price: 168, target_price: 196, target_reached_on: '2026-12-18', levels_checked_to: '2026-12-23' });
     expect(levels.stop).toEqual({ price: 168, reachedOn: null, checkedTo: '2026-12-23' });

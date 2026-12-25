@@ -142,6 +142,9 @@ export interface InvestorMove {
   weightPct?: number;
   /** How far the share count moved since the filing before, in percent. Absent when there is nothing to compare, or when it could be a share split. */
   changePct?: number;
+  /** Shares the filing reports, and the filing before it. Absent when the filing gives no count. */
+  shares?: number;
+  sharesBefore?: number;
   note?: string;
   /** Set when the ticker is the issuer's but the line is not its common share: what OpenFIGI calls it ("a bond or note", "Preferred"). */
   shareClass?: string;

@@ -11,7 +11,7 @@ import type { DashboardData, SignalRow } from '@/types/scanner';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import { moveSession } from '@/lib/home-words';
 import { dayLabel, localDayIso } from '@/lib/local-day';
-import { listingOf } from '@/lib/price-as-of';
+import { listingOf, sharedCloseDay } from '@/lib/price-as-of';
 import { formatListingPrice, formatNumber, formatSignedNumber, formatSignedPercent } from '@/lib/format';
 
 /**
@@ -156,6 +156,9 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
   const matches = query
     ? scanned.filter((s) => !selected.includes(s.symbol) && (s.symbol.toLowerCase().includes(query) || s.companyName.toLowerCase().includes(query))).slice(0, 8)
     : [];
+  // Every figure is the scan's, so one line covers them: whose prices, and the close when all of them share it.
+  const closeDay = sharedCloseDay(chosen.map((s) => ({ symbol: s.symbol, stamp: s.lastUpdated, priceDay: s.priceDay, priceFinal: s.priceFinal })));
+  const from = chosen.some((s) => s.sample) ? '' : `, on Yahoo Finance prices${closeDay ? ` to ${closeDay}` : ''}`;
   const about = (s: SignalRow) => [s.companyName, industry.get(s.symbol)].filter(Boolean).join(' · ');
 
   return (
@@ -210,7 +213,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
       <Action quiet={chosen.length > 0} wide onClick={usePortfolio}>
         Use my portfolio
       </Action>
-      <SourceLine words={chosen.length ? 'From the latest scan only. No history is kept per name yet' : 'From the latest scan only'} />
+      <SourceLine words={chosen.length ? `From the latest scan only${from}. No history is kept per name yet` : 'From the latest scan only'} />
     </div>
   );
 }

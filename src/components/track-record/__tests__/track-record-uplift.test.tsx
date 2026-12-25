@@ -95,7 +95,7 @@ describe('Track record uplift', () => {
     expect(rowsOf(strongBand)[2].textContent).toContain('30 setups · average +1.0% · middle +3.0%');
     expect(within(bands).getByRole('list', { name: 'Watchlist setup by how long you wait' })).toBeTruthy();
     // One source line, linking to how a win is counted.
-    const source = screen.getByText(/Past results do not predict the next one\./);
+    const source = screen.getByText(/^Measured on Yahoo Finance prices, and past results do not predict the next one\./);
     expect(source.closest('p')?.querySelector('a')?.getAttribute('href')).toBe('/account/how-it-works#track-record');
     expect(document.body.textContent).not.toMatch(/How a result is counted|Based on|How Lyra measures results|Nothing here is financial advice|What this means/);
   });

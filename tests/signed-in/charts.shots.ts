@@ -41,6 +41,7 @@ const pressChip = async (page: Page, strip: string, symbol: string) => {
   await page.getByRole('group', { name: strip }).getByRole('button', { name: symbol, exact: true }).click();
   await expect(page.locator(`[data-picked="${symbol}"]`)).toBeVisible();
 };
+const themesCard = (page: Page) => page.locator('section').filter({ has: page.getByRole('list', { name: 'Themes this week' }) });
 const FRAMES: Frame[] = [
   { name: 'dots-one', path: '/radar', chart: main, open: toDots, noMap: true },
   { name: 'dots-another', path: '/radar', chart: main, open: async (page) => { await toDots(page); await pressDot(page, 'NFLX'); }, noMap: true },
@@ -56,7 +57,28 @@ const FRAMES: Frame[] = [
   },
   { name: 'dots-states', path: '/visual-library', chart: (page) => page.locator('[data-dots-states]'), noMap: true },
 
+  // A company with something stored for every card its page has.
+  { name: 'stock-page', path: '/tickers/PLTR', chart: main, noMap: true },
+
   { name: 'heat-home', path: '/', chart: (page) => page.locator('[data-market-map]') },
+  {
+    name: 'themes-home', path: '/', chart: (page) => themesCard(page), noMap: true,
+    // The header is as tall with its days in as while it reads, so nothing under the card moves when they arrive.
+    open: async (page) => {
+      const line = themesCard(page).getByText(/ or /).first();
+      await expect(line).toBeVisible();
+      const [read, reading] = await line.evaluate((el) => {
+        const tall = () => el.closest('section')!.firstElementChild!.getBoundingClientRect().height;
+        const words = el.textContent;
+        const drawn = tall();
+        el.textContent = 'Five sessions';
+        const before = tall();
+        el.textContent = words;
+        return [drawn, before];
+      });
+      expect(read).toBe(reading);
+    },
+  },
   { name: 'heat-sectors', path: '/market', chart: (page) => page.locator('main') },
   { name: 'heat-sector', path: '/market/technology', chart: (page) => page.locator('main') },
   { name: 'heat-sector-pressed', path: '/market/technology', chart: (page) => page.locator('main'), open: (page) => visibleTile(page, /^AVGO /).click() },
@@ -69,6 +91,7 @@ const FRAMES: Frame[] = [
   },
   { name: 'heat-portfolio', path: '/portfolio', chart: (page) => page.getByRole('region', { name: 'What you hold, by size' }) },
   { name: 'heat-one-holding', path: '/portfolio', user: reader('one-name-reader@example.test'), chart: (page) => page.getByText('there is nothing to compare yet'), noMap: true },
+  { name: 'stock-events', path: '/tickers/PLTR/events', chart: main, noMap: true },
   { name: 'heat-states', path: '/visual-library', chart: (page) => page.locator('[data-heat-states]') },
 ];
 
@@ -77,7 +100,7 @@ function faults(floor: number) {
   const found: string[] = [];
   const over = document.documentElement.scrollWidth - document.documentElement.clientWidth;
   if (over > 0) found.push(`the page scrolls sideways by ${over}px`);
-  for (const tile of document.querySelectorAll<HTMLElement>('[data-heat-tile]')) {
+  for (const tile of document.querySelectorAll<HTMLElement>('[data-heat-tile], [data-theme-block]')) {
     const press = tile.querySelector<HTMLElement>('a, button');
     if (!press || press.getClientRects().length === 0) continue;
     const { width, height } = press.getBoundingClientRect();
@@ -130,6 +153,9 @@ for (const { name, path, chart, user = charts, open, noMap } of FRAMES) {
         expect(new URL(page.url()).pathname).toBe(path);
         // An iPhone lays its scroll bars over the page. Safari's engine on Linux draws bars that cover the edge.
         if (engine === 'webkit') await page.addStyleTag({ content: '::-webkit-scrollbar { display: none; }' });
+        // On a laptop Home draws one column, then moves every card into two once the app starts, which makes each card
+        // anew. The two columns are what a laptop reader sees, so they are what is measured and pictured.
+        if (path === '/' && width >= 1100) await expect(page.locator('[data-home-wide]')).toBeVisible({ timeout: 30_000 });
         await expect(chart(page).first()).toBeVisible({ timeout: 30_000 });
         if (!noMap) await expect(page.locator(`${MAP}:visible`).first()).toBeVisible();
         await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => undefined);

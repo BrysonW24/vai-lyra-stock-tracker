@@ -664,6 +664,9 @@ export type ThemeBlock = { name: string; weight: number; move: number; text: str
 
 type Box = { left: number; top: number; width: number; height: number };
 
+/** 80 of the 254px a map has on a 320 phone: the longest theme name in the widest font a phone falls back to, and its edges. */
+const LEAST_WIDTH = (80 / 254) * 100;
+
 /** The map is drawn about 2.6 times as wide as it is high, and a block reads best about twice as wide as high. */
 const MAP_SHAPE = 2.6;
 const BLOCK_SHAPE = 2;
@@ -671,9 +674,34 @@ const offShape = (box: Box) => (box.width > 0 && box.height > 0 ? Math.abs(Math.
 
 /**
  * Splits a box among blocks so each one's area is its share of the weight: the heavier part first, side by side
- * or one over the other, whichever leaves the two parts nearer the shape a name and a figure fit in.
+ * or one over the other, whichever leaves the two parts nearer the shape a name and a figure fit in. With `least`,
+ * no block is narrower than that many percent of the map where the map has room: `besideWidth` moves the cut.
  */
-function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; box: Box }>) {
+function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; box: Box }>, least = 0) {
+  layOutIn(blocks, box, out, least);
+}
+
+/** The narrowest block these get in this box. */
+function narrowest(blocks: ThemeBlock[], box: Box, least: number): number {
+  const out: Array<{ block: ThemeBlock; box: Box }> = [];
+  layOutIn(blocks, box, out, least);
+  return Math.min(...out.map((placed) => placed.box.width));
+}
+
+/**
+ * How wide the first of two parts is, side by side, so that no block in either is narrower than `least`. A part's
+ * blocks widen with it, so a part whose narrowest block falls short needs that much more, and takes it from the part
+ * beside it as far as that one can spare. With no room for both, each gets its share of what they need.
+ */
+function besideWidth(first: ThemeBlock[], rest: ThemeBlock[], box: Box, share: number, least: number): number {
+  const natural = box.width * share;
+  const needs = (blocks: ThemeBlock[], width: number) => (width * least) / narrowest(blocks, { ...box, width }, least);
+  const [firstNeeds, restNeeds] = [needs(first, natural), needs(rest, box.width - natural)];
+  if (firstNeeds + restNeeds > box.width) return (box.width * firstNeeds) / (firstNeeds + restNeeds);
+  return Math.min(Math.max(natural, firstNeeds), box.width - restNeeds);
+}
+
+function layOutIn(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; box: Box }>, least: number) {
   if (blocks.length === 0) return;
   if (blocks.length === 1) {
     out.push({ block: blocks[0]!, box });
@@ -687,11 +715,12 @@ function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; 
     cut += 1;
   }
   const share = head / total;
-  const beside: [Box, Box] = [{ ...box, width: box.width * share }, { ...box, left: box.left + box.width * share, width: box.width * (1 - share) }];
+  const across = least > 0 ? besideWidth(blocks.slice(0, cut), blocks.slice(cut), box, share, least) : box.width * share;
+  const beside: [Box, Box] = [{ ...box, width: across }, { ...box, left: box.left + across, width: box.width - across }];
   const stacked: [Box, Box] = [{ ...box, height: box.height * share }, { ...box, top: box.top + box.height * share, height: box.height * (1 - share) }];
   const [firstBox, restBox] = offShape(beside[0]) + offShape(beside[1]) <= offShape(stacked[0]) + offShape(stacked[1]) ? beside : stacked;
-  layOut(blocks.slice(0, cut), firstBox, out);
-  layOut(blocks.slice(cut), restBox, out);
+  layOutIn(blocks.slice(0, cut), firstBox, out, least);
+  layOutIn(blocks.slice(cut), restBox, out, least);
 }
 
 /**
@@ -699,19 +728,21 @@ function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; 
  * names Lyra scans in it), green for a rise and red for a fall, pale under 1% and solid from 1%, grey for no
  * move. Each block prints its name and its move (on one line where the block is wide, the move under the name
  * where it is narrow), so the colour never says it alone; a block too small for its words still says them to a
- * screen reader. A block with `href` opens the theme. 120px high. The caller picks
+ * screen reader. A block with `href` opens the theme. 120px high, or 288 with `tall`: the height at which the
+ * smallest of Home's five themes can still be pressed on a 320 phone. There a narrow block is also kept wide enough
+ * for its name, so an area can be a little off its share (on Home the two smallest are 8% over, AI 3% under). The caller picks
  * the themes; the heaviest sits first. `label` names the list ("Themes this week").
  *
  * It is the money map too (portfolio-v3.html): one block a holding, `weight` the money held in it, `move`
  * and `text` its move today. Nothing else changes.
  */
-export function ThemeMap({ blocks, label }: { blocks: ThemeBlock[]; label: string }) {
+export function ThemeMap({ blocks, label, tall = false }: { blocks: ThemeBlock[]; label: string; tall?: boolean }) {
   const shown = blocks.filter((block) => Number.isFinite(block.weight) && block.weight > 0 && Number.isFinite(block.move)).sort((a, b) => b.weight - a.weight);
   if (shown.length === 0) return null;
   const placed: Array<{ block: ThemeBlock; box: Box }> = [];
-  layOut(shown, { left: 0, top: 0, width: 100, height: 100 }, placed);
+  layOut(shown, { left: 0, top: 0, width: 100, height: 100 }, placed, tall ? LEAST_WIDTH : 0);
   return (
-    <ul aria-label={label} className="relative h-[120px]">
+    <ul aria-label={label} className={`relative ${tall ? 'h-[288px]' : 'h-[120px]'}`}>
       {placed.map(({ block, box }) => {
         const strong = Math.abs(block.move) >= 1;
         const fill = block.move > 0 ? (strong ? 'bg-positive text-panel' : 'bg-positive-tint text-ink') : block.move < 0 ? (strong ? 'bg-negative text-panel' : 'bg-negative-tint text-ink') : 'bg-well text-ink';
@@ -769,7 +800,7 @@ const PIN_WORD: Record<PinKind, string> = { buy: 'Bought', sell: 'Sold', dividen
  * dividend, a diamond for results day and a ring for insider buying. The panel-coloured edge keeps it clear of
  * the line it sits on.
  */
-function PinShape({ kind }: { kind: PinKind }) {
+export function PinShape({ kind }: { kind: PinKind }) {
   const edge = 'stroke-panel';
   return (
     <svg aria-hidden data-shape={kind} viewBox="0 0 16 16" className="h-[14px] w-[14px] shrink-0 overflow-visible">
@@ -815,6 +846,10 @@ export type HoldingTile = {
   day?: string;
   dayTone?: keyof typeof MOVE_TEXT;
   values?: Array<number | null>;
+  /** The level the dashed line sits at when that is not the first figure: 0 for a gain since bought, the price paid. */
+  start?: number;
+  /** A few quiet words under the line, such as "Bought 12 Jun". They wrap and are never cut. */
+  note?: string;
   slot: SeriesSlot;
   href?: string;
   /**
@@ -822,6 +857,8 @@ export type HoldingTile = {
    * symbol, and nothing is fetched ahead of the tap. Wins over `href`.
    */
   onOpen?: () => void;
+  /** What the page calls this holding, so the keyboard comes back to its tile. Its symbol without one. */
+  openKey?: string;
 };
 
 /**
@@ -836,7 +873,7 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
   const tileLook = 'grid w-full min-w-0 content-start gap-[6px] rounded-control border border-line p-[8px] text-left';
   return (
     <ul aria-label={label} className="grid grid-cols-2 gap-[8px]">
-      {tiles.map(({ symbol, company, since, sinceTone, price, day, dayTone = 'flat', values, slot, href, onOpen }, place) => {
+      {tiles.map(({ symbol, company, since, sinceTone, price, day, dayTone = 'flat', values, start, note, slot, href, onOpen, openKey }, place) => {
         const inside = (
           <>
             <span className="flex min-w-0 items-center gap-[8px]">
@@ -846,7 +883,8 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
                 <span className={`block text-small tabular-nums ${MOVE_TEXT[sinceTone]}`}>{since}</span>
               </span>
             </span>
-            {values ? <Spark values={values} wide slot={slot} /> : null}
+            {values ? <Spark values={values} wide slot={slot} start={start} /> : null}
+            {note ? <span className="block break-words text-small text-ink-3">{note}</span> : null}
             <span className="block text-small">
               <span className="block truncate tabular-nums text-ink-2">{price}</span>
               {day ? <span className={`block truncate tabular-nums ${MOVE_TEXT[dayTone]}`}>{day}</span> : null}
@@ -856,7 +894,7 @@ export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: st
         return (
           <li key={`${symbol}-${place}`} className="flex min-w-0">
             {onOpen ? (
-              <button type="button" data-open-holding={symbol} onClick={onOpen} className={`${tileLook} transition hover:bg-well`}>
+              <button type="button" data-open-holding={openKey ?? symbol} onClick={onOpen} className={`${tileLook} transition hover:bg-well`}>
                 {inside}
               </button>
             ) : href ? (

@@ -1,12 +1,11 @@
 /**
  * The stock page's company facts, from what workers/company_facts stored: what it does, who runs it, where it sits
- * and twelve months of insider buying and selling. At most four small table reads, no outside request, nothing written.
+ * and twelve months of insider buying and selling. One small table read, no outside request, nothing written.
  *
  * What is left out, on purpose, so the page draws nothing in its place:
  * - a fact that was looked for and was not certain, or that no source has;
  * - a fact read too long ago to stand behind (the *_DAYS limits below);
- * - a link that is not on its source's own site;
- * - the rank, when fewer than five other companies share the industry.
+ * - a link that is not on its source's own site.
  * An insider is a role (officer, director, large owner), never a person. The chief executive is named only when an SEC
  * filing and Wikidata agree. "No trades in twelve months" is an answer (empty lists); "not known" is an absent field;
  * "could not be read just now" is `unread`, so a page can say which it was.
@@ -18,8 +17,6 @@ export const FACT_DAYS = 35;
 export const INSIDER_DAYS = 14;
 /** An annual report stands until the next one is due, with four months to file it. */
 export const REPORT_DAYS = 500;
-/** The weekly size list, allowing two missed weeks. */
-export const SIZE_DAYS = 21;
 /** The same floor as the fair-value ranges: five other companies, or no comparison. */
 export const MIN_PEERS = 5;
 
@@ -54,19 +51,6 @@ export interface CompanyFacts {
     readAt: string;
   };
   sits?: { town: string; state?: string; country: string; sourceUrl: string; readAt: string };
-  rank?: {
-    /** 1 is the largest. */
-    place: number;
-    /** Companies Lyra scans in this industry whose size is known, this one included. */
-    of: number;
-    /** More in the industry whose size in US dollars is not known. Above 0, say "of the N whose size Lyra knows". */
-    withoutSize: number;
-    /** SEC's own words for the industry. */
-    industry: string;
-    sizeUsd: number;
-    /** The oldest of the sizes compared. */
-    sizesReadAt: string;
-  };
   insiders?: {
     /** First and last month covered, "2026-01" and "2026-12". */
     from: string;
@@ -84,8 +68,8 @@ export interface CompanyFacts {
 
 export interface CompanyFactsRead {
   facts: CompanyFacts;
-  /** What could not be read just now. 'all': none of it, and `facts` is empty. 'rank': the place by size only. Absent when everything was read: a missing fact is then not known. */
-  unread?: 'all' | 'rank';
+  /** Set when none of it could be read just now, and `facts` is empty. Absent when it was read: a missing fact is then not known. */
+  unread?: 'all';
 }
 
 type Row = Record<string, unknown>;
@@ -206,42 +190,6 @@ function insiderStrip(row: Row | undefined, cik: unknown, now: Date): CompanyFac
   return { from, to, months, latest, sourceUrl, readAt: String(row.read_at) };
 }
 
-/** Its place by size among the companies Lyra scans in the same SEC industry. Two share classes are one company. 'unread' when a read failed. */
-async function rankBySize(db: FactsDb, symbol: string, own: Row | undefined, now: Date): Promise<CompanyFacts['rank'] | 'unread'> {
-  const mine = object(own?.value);
-  const industry = text(mine?.industry);
-  if (!own || !mine || !industry || !text(mine.sic) || !Number.isInteger(mine.cik) || !within(own.read_at, FACT_DAYS, now)) return undefined;
-  const group = await rows((db.from('company_facts') as Query).select('symbol,value,read_at').eq('fact', 'sits').eq('value->>sic', mine.sic).limit(1000));
-  if (!group) return 'unread';
-  const ciks = new Map(group.filter((row) => within(row.read_at, FACT_DAYS, now)).map((row) => [String(row.symbol), object(row.value)?.cik]));
-  if (ciks.size <= MIN_PEERS) return undefined;
-  const symbols = [...ciks.keys()];
-  const [scanned, sizes] = await Promise.all([
-    rows((db.from('stock_tickers') as Query).select('symbol').in('symbol', symbols).eq('is_active', true).eq('scan_enabled', true).limit(1000)),
-    rows((db.from('reference_stocks') as Query).select('symbol,market_cap_m,currency,profiled_at').in('symbol', symbols).limit(1000)),
-  ]);
-  if (!scanned || !sizes) return 'unread';
-  const active = new Set(scanned.map((row) => String(row.symbol)));
-  if (!active.has(symbol)) return undefined;
-  const known = new Map(sizes.map((row) => [String(row.symbol), row]));
-  const companies = new Map<unknown, { usd: number; readAt: string } | null>();
-  for (const [name, cik] of ciks) {
-    if (!active.has(name) || !Number.isInteger(cik)) continue;
-    const size = known.get(name);
-    const millions = Number(size?.market_cap_m);
-    const usable = size && size.currency === 'USD' && millions > 0 && within(size.profiled_at, SIZE_DAYS, now);
-    const before = companies.get(cik) ?? null;
-    companies.set(cik, usable && millions * 1e6 > (before?.usd ?? 0) ? { usd: millions * 1e6, readAt: String(size.profiled_at) } : before);
-  }
-  const ours = companies.get(mine.cik);
-  const sized = [...companies.values()].filter((size) => size !== null);
-  if (!ours || sized.length <= MIN_PEERS) return undefined;
-  return {
-    place: 1 + sized.filter((size) => size.usd > ours.usd).length, of: sized.length, withoutSize: companies.size - sized.length,
-    industry, sizeUsd: ours.usd, sizesReadAt: sized.map((size) => size.readAt).sort((a, b) => Date.parse(a) - Date.parse(b))[0],
-  };
-}
-
 /** Everything known about one company, and what could not be read just now. Never a guess and never an error. */
 export async function readCompanyFacts(db: FactsDb, rawSymbol: string, { now = new Date() }: { now?: Date } = {}): Promise<CompanyFactsRead> {
   const symbol = rawSymbol.trim().toUpperCase();
@@ -251,16 +199,13 @@ export async function readCompanyFacts(db: FactsDb, rawSymbol: string, { now = n
   );
   if (!found) return { facts: {}, unread: 'all' };
   const of = (fact: string) => found.find((row) => row.fact === fact);
-  const rank = await rankBySize(db, symbol, of('sits'), now);
   const facts: CompanyFacts = {
     does: whatItDoes(of('does'), now),
     runs: whoRunsIt(of('runs'), now),
     sits: whereItSits(of('sits'), now),
-    rank: rank === 'unread' ? undefined : rank,
     insiders: insiderStrip(of('insiders'), object(of('sits')?.value)?.cik, now),
   };
   return {
     facts: Object.fromEntries(Object.entries(facts).filter(([, fact]) => fact !== undefined)) as CompanyFacts,
-    ...(rank === 'unread' ? { unread: 'rank' as const } : {}),
   };
 }

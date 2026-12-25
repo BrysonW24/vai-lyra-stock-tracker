@@ -1,0 +1,9 @@
+{
+  "title": "Markets, holdings and chart counts say what they mean",
+  "highlights": [
+    "A market is called \"Trading now\" only when its own exchange is open that day. On a holiday it shows the day its figure is from.",
+    "A holding left off a Portfolio chart because of a share split now says so there too, instead of \"no price\".",
+    "The world today says how many charts its arrows count and why the rest are out, and What changed counts from the same number."
+  ],
+  "bump": "minor"
+}

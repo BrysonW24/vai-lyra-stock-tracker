@@ -182,6 +182,7 @@ export function PlainRow({
   href,
   onClick,
   icon,
+  lead,
   group = 'desk',
   chevron = false,
   number,
@@ -220,6 +221,11 @@ export function PlainRow({
    * render's: 52px high, a 36px tile and a 16px name.
    */
   icon?: LucideIcon;
+  /**
+   * A chart's own mark before the name in place of a tile, as portfolio-v3.html's "On your line" starts each row with
+   * the shape drawn on the chart. Say in the name what the shape says: it is silent.
+   */
+  lead?: ReactNode;
   group?: keyof typeof GROUP;
   /** The arrow at the end of a row that opens a page. */
   chevron?: boolean;
@@ -291,10 +297,10 @@ export function PlainRow({
       ) : null}
     </>
   );
-  const rowish = tiled || chevron || Boolean(tag);
+  const rowish = tiled || Boolean(lead) || chevron || Boolean(tag);
   const inside = rowish ? (
     <>
-      {icon ? <IconTile icon={icon} group={group} row /> : number !== undefined ? <NumberTile n={number} /> : null}
+      {icon ? <IconTile icon={icon} group={group} row /> : number !== undefined ? <NumberTile n={number} /> : lead ? <span className="grid w-[20px] shrink-0 place-items-center">{lead}</span> : null}
       <span className="flex min-w-0 flex-1 flex-col justify-center">{text}</span>
       {tag ? (
         <span className="shrink-0 whitespace-nowrap">
@@ -330,7 +336,7 @@ export function PlainRow({
  * this" with the question written out under it ("Why did NVDA move today?"), so a reader sees what will be
  * asked before the tap. The whole row is one button, 52px or taller; a long question wraps and is never cut.
  * `onAsk` is handed the question exactly as it is shown, to open Ask with it:
- * `onAsk={(question) => openLauncher('chat', question)}`. One a card, last in it. It is its own list with a
+ * `onAsk={(question) => openLauncher('chat', { question, card })}`. One a card, last in it. It is its own list with a
  * line above it, so it sits under rows, a chart or a legend alike. With no question there is no row: a card
  * never offers to ask something it cannot name.
  */

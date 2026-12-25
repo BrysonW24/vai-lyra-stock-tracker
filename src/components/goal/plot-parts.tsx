@@ -1,6 +1,6 @@
 import { monthWords } from '@/lib/goal-chart';
 
-/** The parts of a goal picture: the line's shape, the dots, and the words under and beside the plot. */
+/** What the two goal pictures share: the line's shape, the dots, and the words under and beside the plot. */
 
 export const LINE = { fill: 'none', strokeLinejoin: 'round', strokeLinecap: 'round', vectorEffect: 'non-scaling-stroke' } as const;
 export const DOT = 'absolute h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-panel';

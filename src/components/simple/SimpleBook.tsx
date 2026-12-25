@@ -49,9 +49,9 @@ function PriorPrices({ rows, refreshing }: { rows: PriorQuote[]; refreshing: boo
 }
 
 /** The widget's card: the header row, and a body only when there is something to say. */
-function BookCard({ sub, children }: { sub?: string; children?: ReactNode }) {
+function BookCard({ sub, sample = false, children }: { sub?: string; sample?: boolean; children?: ReactNode }) {
   return (
-    <SimpleSection title="Your book" icon={Briefcase} href="/portfolio" linkLabel="Open portfolio" sub={sub}>
+    <SimpleSection title={sample ? 'Sample portfolio' : 'Your book'} icon={Briefcase} href="/portfolio" linkLabel="Open portfolio" sub={sub}>
       {children}
     </SimpleSection>
   );
@@ -157,7 +157,7 @@ export function indexMove(market: Pick<MarketContextSnapshot, 'sp500ChangePct' |
     : null;
 }
 
-export function SimpleBook({ data, market }: { data: DashboardData; /** The page's market read, for the S&P 500's move beside the book's. */ market?: MarketContextSnapshot }) {
+export function SimpleBook({ data, market, sample = false }: { /** Look around's sample portfolio, not the reader's: the card says so. */ sample?: boolean; data: DashboardData; /** The page's market read, for the S&P 500's move beside the book's. */ market?: MarketContextSnapshot }) {
   const soloMode =
     data.mode === 'solo' ? true : data.mode === 'supabase' ? false : !isSupabaseConfigured();
   // A signed-in read is the truth as rendered; anything else waits for this device's copy.
@@ -272,7 +272,7 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
     const failed = unpriced.filter((h) => !h.retired && !h.splitUnclear && !reading.includes(h));
     const unclear = splitUnclearNote(holdings);
     return (
-      <BookCard>
+      <BookCard sample={sample}>
         <div className="space-y-1 text-sm text-accent">
           <p>No total until every holding can be valued.</p>
           {reading.length > 0 && <p role="status">Reading {priceOf(reading)}.</p>}
@@ -311,10 +311,12 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
   const index = indexMove(market, data.mode === 'demo');
   const indexSide = index ? moveSide(index.pct) : null;
 
+  const names = uniqueNames(holdings).length;
+
   return (
-    <BookCard>
+    <BookCard sample={sample} sub={sample ? `In ${names} sample holding${names === 1 ? '' : 's'}` : undefined}>
       {/* The card's header names the total, so the figure shows no label; a screen reader still hears its name (Lyra-comms, 15 Dec). */}
-      <div role="group" aria-label="Your book" className="space-y-2 py-2">
+      <div role="group" aria-label={sample ? 'Sample portfolio' : 'Your book'} className="space-y-2 py-2">
         <HeadlineFigure
           value={formatWholeCurrency(book.value, book.currency)}
           change={

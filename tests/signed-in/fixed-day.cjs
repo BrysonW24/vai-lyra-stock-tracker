@@ -4,6 +4,9 @@
  * The clock starts at STARTS_AT and runs on from there, and every price is made up here. So the test reads the
  * same day and the same figures whenever it runs, and never waits on Yahoo. Any other outside address answers
  * 503, as a source that is down does. The stand-in for Supabase, on this machine, is reached as it is.
+ *
+ * LYRA_FIXED_DAY=1 starts at STARTS_AT. An instant there starts the clock then instead, with the same prices: the
+ * evening a result is read (nightly-result.loop.ts).
  */
 /** Thu 24 Dec 2026, 10:00am in Sydney: the US market closed on Wed 23 Dec two hours ago. */
 const STARTS_AT = '2026-12-23T23:00:00Z';
@@ -46,6 +49,8 @@ const PRICES = {
   [IDEA]: { currency: 'USD', bars: ideaBars },
   // The one chosen from Plan's list (plan.loop.ts).
   KO: { currency: 'USD', bars: steady(62, 70) },
+  // The five followed to their results. What they do after LAST_DAY is in nightly-prices.json.
+  ...Object.fromEntries(['TGTQ', 'STPQ', 'NTHQ', 'GAPQ', 'DUEQ'].map((symbol) => [symbol, { currency: 'USD', bars: steady(44, 50) }])),
   QQQ: { currency: 'USD', bars: steady(520, 620) },
   'USDAUD=X': { currency: 'AUD', bars: steady(1.5, 1.5385) },
   'AUDUSD=X': { currency: 'USD', bars: steady(0.6667, 0.65) },
@@ -90,9 +95,9 @@ function outsideAnswer(url, now) {
 }
 
 /** Put the day in place, in this process. */
-function start() {
+function start(at) {
   const RealDate = Date;
-  const ahead = RealDate.parse(STARTS_AT) - RealDate.now();
+  const ahead = RealDate.parse(at) - RealDate.now();
   const now = () => RealDate.now() + ahead;
   // A stand-in for the real Date and not a class built on it: Next wraps Date in turn and copies only what is Date's own,
   // so a class that inherits `parse` loses it there and the server answers nothing.
@@ -109,4 +114,4 @@ function start() {
 }
 
 module.exports = { STARTS_AT, IDEA, IDEA_PRICE, chartFor, outsideAnswer };
-if (process.env.LYRA_FIXED_DAY === '1') start();
+if (process.env.LYRA_FIXED_DAY) start(process.env.LYRA_FIXED_DAY === '1' ? STARTS_AT : process.env.LYRA_FIXED_DAY);

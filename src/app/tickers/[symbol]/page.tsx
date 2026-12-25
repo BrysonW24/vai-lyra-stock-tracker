@@ -4,11 +4,13 @@ import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { TickerDetail } from '@/components/TickerDetail';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
+import { AskStock, AskStockLoading } from '@/components/tickers/AskStock';
 import { AheadOrBehind, AheadOrBehindLoading } from '@/components/tickers/AheadOrBehind';
 import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsDoing';
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { WhatIsNew } from '@/components/tickers/WhatIsNew';
 import { WhatItDoes, WhatItDoesLoading } from '@/components/tickers/WhatItDoes';
+import { WhereItSits, WhereItSitsLoading } from '@/components/tickers/WhereItSits';
 import { WhoRunsIt, WhoRunsItLoading } from '@/components/tickers/WhoRunsIt';
 import { MoneyLoading, MoneyOnPage } from '@/components/tickers/MoneyOnPage';
 import { priceTime } from '@/lib/ticker-screen';
@@ -132,10 +134,17 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
               </Suspense>
             ) : undefined
           }
+          whereItSits={
+            data.mode === 'supabase' && signal.sample !== true && tradingCurrency(signal.symbol) === 'USD' ? (
+              <Suspense fallback={<WhereItSitsLoading />}>
+                <WhereItSits symbol={signal.symbol} exchange={signal.exchange} tickers={data.tickers} signals={data.signals} />
+              </Suspense>
+            ) : undefined
+          }
           money={
             data.mode === 'supabase' && signal.sample !== true && tradingCurrency(signal.symbol) === 'USD' ? (
               <Suspense fallback={<MoneyLoading />}>
-                <MoneyOnPage symbol={signal.symbol} />
+                <MoneyOnPage symbol={signal.symbol} price={{ price: signal.close, stamp: signal.lastUpdated, symbol: signal.symbol, priceDay: signal.priceDay, priceFinal: signal.priceFinal }} />
               </Suspense>
             ) : undefined
           }
@@ -166,6 +175,14 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             data.mode === 'supabase' && scan.length > 0 ? (
               <Suspense fallback={<WatchTags scan={scan} />}>
                 <SourcedWatchTags symbol={signal.symbol} scan={scan} />
+              </Suspense>
+            ) : undefined
+          }
+          // The same read again: which question the card can ask depends on whether results are held for this name.
+          ask={
+            data.mode === 'supabase' && signal.sample !== true ? (
+              <Suspense fallback={scan.length > 0 ? <AskStockLoading /> : null}>
+                <AskStock symbol={signal.symbol} mode={data.mode} reasons={scan.length > 0} />
               </Suspense>
             ) : undefined
           }

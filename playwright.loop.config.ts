@@ -8,8 +8,11 @@ import { STAND_IN } from './playwright.signed-in.config';
  * signed-in pictures use, on one fixed day with made-up prices (fixed-day.cjs), against the stand-in for Supabase
  * with its own rows (loop-rows.json). The app and the stand-in both run on that day. No real account, secret, database or price source is involved.
  * The build points at one stand-in address, so the pictures' stand-in must be stopped first.
+ * nightly-result.loop.ts also runs the nightly job itself, so python3 needs the worker's packages (requirements.txt).
  */
 const PORT = 3045;
+/** The same build again, on the evening the nightly job has worked out a result: Wed 6 Jan 2027, 6pm in New York. */
+export const LATER = { at: '2027-01-06T23:00:00Z', url: 'http://localhost:3047' };
 /** Puts the fixed day in place in a server before it starts. */
 const FIXED_DAY = { LYRA_FIXED_DAY: '1', NODE_OPTIONS: `--require ${join(__dirname, 'tests/signed-in/fixed-day.cjs')}` };
 
@@ -55,6 +58,19 @@ export default defineConfig({
         NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sample-anon-key',
         SUPABASE_SERVICE_ROLE_KEY: 'sample-service-key',
         ...FIXED_DAY,
+      },
+    },
+    {
+      command: 'npx next start -p 3047',
+      url: `${LATER.url}/api/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        NEXT_PUBLIC_SUPABASE_URL: STAND_IN,
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sample-anon-key',
+        SUPABASE_SERVICE_ROLE_KEY: 'sample-service-key',
+        ...FIXED_DAY,
+        LYRA_FIXED_DAY: LATER.at,
       },
     },
   ],

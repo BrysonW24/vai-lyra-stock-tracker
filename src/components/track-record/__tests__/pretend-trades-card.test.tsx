@@ -60,13 +60,27 @@ describe('the ideas kept', () => {
     expect(lines('AMD')[0]).toContain('Bought Mon 7 Dec');
   });
 
+  it('names the fund a trade is measured against, and both when the trades are in two markets', () => {
+    const nasdaq = row('AMD', '2026-12-16T15:00:00Z', 120, { index_symbol: 'QQQ' });
+    const asx = row('BHP.AX', '2026-11-23T01:00:00Z', 41.2, { index_symbol: 'STW.AX' });
+    const label = (rows: IdeaRow[]) => {
+      show(ready(rows));
+      const words = plain(screen.getByRole('region', { name: 'Your pretend trades' }));
+      cleanup();
+      return words;
+    };
+    expect(label([nasdaq])).toContain('Against the Nasdaq-100 fund, same days');
+    expect(label([nasdaq, asx])).toContain('Against the Nasdaq-100 or ASX 200 fund, same days');
+    expect(label([row('AMD', '2026-12-16T15:00:00Z', 120, { index_symbol: null })])).toContain('Against the index, same days');
+  });
+
   it('counts them against the index, with no rate and no average', () => {
     show(ready(SIX));
     const card = plain(screen.getByRole('region', { name: 'Your pretend trades' }));
     expect(card).toContain('6 ideas kept');
     expect(card).toContain('2 ahead, 2 behind');
     expect(card).toContain('Of 6 ideas you have kept. One has no result yet, one has no index price.');
-    expect(card).toContain('Price moves only, before dividends and fees.');
+    expect(card).toContain('Price moves only, from Yahoo Finance, before dividends and fees.');
     expect(card).not.toMatch(/average|win rate|record|of the time/i);
   });
 

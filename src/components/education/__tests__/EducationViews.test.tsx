@@ -164,6 +164,19 @@ describe('One topic', () => {
     expect(screen.queryByText('Sample')).toBeNull();
   });
 
+  it("says which close a live example's score is from, and names no source for a sample or a score with no day", () => {
+    const low = { ...signal('LOW', 30), scoredDay: '2026-12-11' };
+    const shown = (example: typeof low, sample = false) => {
+      const { unmount } = render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [example])} sample={sample} />);
+      const words = screen.getByRole('region', { name: 'Live example' }).textContent!.replace(/\u00a0/g, ' ');
+      unmount();
+      return words;
+    };
+    expect(shown(low)).toContain('At the Fri 11 Dec close, on Yahoo Finance prices.');
+    expect(shown(low, true)).not.toContain('Yahoo');
+    expect(shown({ ...low, scoredDay: undefined } as unknown as typeof low)).not.toContain('Yahoo');
+  });
+
   it('marks an example from the built-in sample scan as a sample', () => {
     render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [signal('LOW', 30)])} sample />);
     expect(within(screen.getByRole('region', { name: 'Live example' })).getByText('Sample')).toBeTruthy();

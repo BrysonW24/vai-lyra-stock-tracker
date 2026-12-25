@@ -27,7 +27,7 @@ import {
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { howItWorks } from '@/lib/how-it-works-links';
-import { lastCloseWords, sharedCloseDay } from '@/lib/price-as-of';
+import { lastCloseWords, priceSources, sharedCloseDay } from '@/lib/price-as-of';
 import { bookOf, uniqueNames } from '@/lib/portfolio-totals';
 import { readBasis, sinceRead } from '@/components/tickers/ScanDeltaPanel';
 import type { EconomyIndicator } from '@/lib/economy/types';
@@ -175,6 +175,7 @@ export function ChartsView({ data, economy, stored }: { data: DashboardData; eco
     </div>
   );
   // One close behind every price is named, as Portfolio's source line names it.
+  const from = priceSources(activeData.portfolio.filter((h) => Number.isFinite(h.currentPrice)));
   const closeDay = sharedCloseDay(activeData.portfolio.filter((h) => Number.isFinite(h.currentPrice)).map((h) => ({ stamp: h.priceAsOf, symbol: h.symbol, sessionDate: h.priceSessionDate, priceDay: h.priceBarDay, priceFinal: h.priceFinal })));
 
   const portfolio = (
@@ -228,8 +229,8 @@ export function ChartsView({ data, economy, stored }: { data: DashboardData; eco
 
       {/* The demo tour's book is marked as an example at its top. */}
       {data.mode !== 'demo' && (noBook
-        ? watchSignals.length > 0 ? <SourceLine /> : <SourceLine words="Nothing is drawn here until it is real data" />
-        : <SourceLine words={closeDay ? `${lastCloseWords(closeDay)}. Gain is before tax.` : 'Gain is before tax.'} href={howItWorks('watchlistPortfolio')} />)}
+        ? watchSignals.length > 0 ? <SourceLine source={watchSignals.some((s) => s.sample) ? undefined : 'Scores: Lyra, on Yahoo Finance prices'} /> : <SourceLine words="Nothing is drawn here until it is real data" />
+        : <SourceLine words={closeDay ? `${lastCloseWords(closeDay, from)}. Gain is before tax.` : from ? `Gain is before tax, on prices from ${from}.` : 'Gain is before tax.'} href={howItWorks('watchlistPortfolio')} />)}
     </div>
   );
 

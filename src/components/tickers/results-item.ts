@@ -1,4 +1,5 @@
 import { dayWords, usdShort, type NewItem } from '@/components/tickers/what-is-new';
+import { writtenDay } from '@/lib/local-day';
 import { isAccession } from '@/lib/sec/filing-accession';
 import { filingUrl, type IndexedFiling } from '@/lib/sec/filing-index';
 import { againstYearEarlier, type Quarter, type QuarterFigure } from '@/lib/sec/quarters';
@@ -35,21 +36,41 @@ function salesWords(now: number, before: number): string {
   return `Sales ${percent > 0 ? 'up' : 'down'} ${Math.abs(percent).toLocaleString('en-US')}% on a year earlier`;
 }
 
+/** The newest results while they are still news: the row on the stock page. */
 export function resultsItem(kept: KeptQuarters | null, filings: readonly IndexedFiling[], now: Date): NewItem | null {
+  const newest = newestResults(kept, filings);
+  return newest && now.getTime() - Date.parse(`${newest.day}T00:00:00Z`) <= LATEST_FOR_DAYS * DAY_MS ? newest : null;
+}
+
+/**
+ * Each earlier quarter beside the same quarter a year before it, newest first, for the full list of events. A quarter first
+ * seen beside a later one, in that one's report, has no report of its own here, so its day is not known and it has no row.
+ */
+export function olderResults(kept: KeptQuarters | null, filings: readonly IndexedFiling[]): NewItem[] {
+  return (kept?.quarters ?? [])
+    .filter((quarter) => quarter.periodEnd !== kept!.newestEnd && quarter.fiscalYear !== null)
+    .map((quarter) => newestResults({ ...kept!, quarters: kept!.quarters.filter((other) => other.periodEnd <= quarter.periodEnd), newestEnd: quarter.periodEnd }, filings))
+    .filter((item): item is NewItem => item !== null)
+    .reverse();
+}
+
+/** The newest quarter kept, however long ago it was filed. */
+export function newestResults(kept: KeptQuarters | null, filings: readonly IndexedFiling[]): NewItem | null {
   const pair = kept && againstYearEarlier(kept.quarters, kept.newestEnd);
   const sales = pair?.latest.sales;
   const earlier = pair?.yearEarlier.sales;
   if (!kept || !sales || !earlier || sales.revisions?.length || !isAccession(sales.accession)) return null;
   const before = onTheSameFooting(earlier, sales.filed);
   const value = usdShort(sales.value);
-  const age = now.getTime() - Date.parse(`${sales.filed}T00:00:00Z`);
-  if (before === null || before <= 0 || !value || !(age <= LATEST_FOR_DAYS * DAY_MS)) return null;
+  if (before === null || before <= 0 || !value) return null;
   const filing = filings.find((entry) => entry.accession === sales.accession);
+  const { periodEnd } = pair.latest;
   return {
     id: `results:${sales.filed}:${sales.accession}`,
     kind: 'results',
     title: salesWords(sales.value, before),
-    meta: `Results to ${dayWords(pair.latest.periodEnd)} · filed ${dayWords(sales.filed)}`,
+    // A quarter that ended the year before it was filed says so: "Results to 31 Dec 2025 · filed 12 Feb".
+    meta: `Results to ${periodEnd.slice(0, 4) === sales.filed.slice(0, 4) ? dayWords(periodEnd) : writtenDay(periodEnd)} · filed ${dayWords(sales.filed)}`,
     value,
     // The report itself, or its page on SEC's site when the filing list has not been read.
     href: filing ? filingUrl(kept.cik, filing) : `https://www.sec.gov/Archives/edgar/data/${kept.cik}/${sales.accession.replace(/-/g, '')}/${sales.accession}-index.htm`,

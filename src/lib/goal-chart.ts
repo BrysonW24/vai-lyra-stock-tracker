@@ -1,7 +1,7 @@
 import { addMonths } from '@/lib/goal';
 import { formatCurrency } from '@/lib/format';
 
-/** The scale and short words of the goal's picture (goal-setup-v3.html). Pure. */
+/** The scales and short words of the two goal pictures (chart-goal-fan-v3.html, goal-setup-v3.html). Pure. */
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -28,6 +28,14 @@ export const roundly = (value: number): number => (value < 1000 ? Math.round(val
 
 export const currencyMark = (currency: string): string => formatCurrency(0, currency).replace(/[\d.,\s]/g, '');
 
+/** From nothing to just past the highest figure, in four or five even steps. The goal line is never at the very top, so its name has room. */
+export function roadScale(highest: number, goal: number): { top: number; marks: number[] } {
+  const most = Math.max(highest, goal * 1.12, 1);
+  const step = stepFor(most / 5);
+  const steps = Math.ceil(most / step - 1e-9);
+  return { top: step * steps, marks: Array.from({ length: steps + 1 }, (_, i) => i * step) };
+}
+
 /** Two or three marks down from the figure the path ends at, with room above it for the dot. */
 export function pathScale(highest: number): { top: number; marks: number[] } {
   const step = stepFor(Math.max(highest, 1) / 3);
@@ -35,6 +43,18 @@ export function pathScale(highest: number): { top: number; marks: number[] } {
   const marks: number[] = [];
   for (let mark = first; mark >= 0; mark -= step) marks.push(mark);
   return { top: first / 0.893, marks };
+}
+
+/**
+ * Where the word between the two ends sits, 0 to 1: the start of the year nearest the middle, or the middle
+ * month of a road too short to hold one there.
+ */
+export function yearTick(startDay: string, months: number): { at: number; text: string } {
+  const month = Number(startDay.slice(5, 7)) - 1;
+  const toJanuary = Math.max(0, Math.round((months * 0.45 + month) / 12)) * 12 - month;
+  const at = toJanuary / months;
+  if (at >= 0.28 && at <= 0.62) return { at, text: String(Number(startDay.slice(0, 4)) + (toJanuary + month) / 12) };
+  return halfTick(startDay, months);
 }
 
 /** The month halfway along. */
