@@ -127,7 +127,7 @@ const LESSONS: Lesson[] = [
           kind: 'payoff',
           points: [{ price: 0, result: 50 }, { price: 50, result: 0 }, { price: 140, result: -90 }],
           gain: 'Most you can gain: $50',
-          lose: 'No floor to the loss',
+          lose: 'No limit to the loss',
           even: 'Sold short at $50',
           across: 'Share price later',
           label: 'The payoff of a share sold short at $50: the most it can gain is $50, if the price falls to nought, and its loss keeps growing as the price rises',
@@ -135,7 +135,7 @@ const LESSONS: Lesson[] = [
         },
         line: 'A short gains when the price falls.',
         lines: [
-          'Its loss has no ceiling.',
+          'Its loss has no limit.',
           'You borrow shares, sell them, and must buy them back later.',
           'A price can only fall to nought, so the gain is capped.',
           'A price can rise without limit, so the loss is not.',
@@ -149,12 +149,12 @@ const LESSONS: Lesson[] = [
         answers: [
           { value: 'fifty', label: '$50 a share', why: 'That is the most it can gain, if the price falls to nought.' },
           { value: 'nothing', label: 'Nothing, if you wait', why: 'Waiting costs a fee, and the lender can ask for the shares back.' },
-          { value: 'no-ceiling', label: 'There is no ceiling', why: 'The price can keep rising, and the short must buy back at it.' },
+          { value: 'no-limit', label: 'There is no limit', why: 'The price can keep rising, and the short must buy back at it.' },
         ],
-        right: 'no-ceiling',
+        right: 'no-limit',
       },
     ],
-    learned: "You can say why a short's loss has no ceiling.",
+    learned: "You can say why a short's loss has no limit.",
   },
   {
     id: 'options-a-call',

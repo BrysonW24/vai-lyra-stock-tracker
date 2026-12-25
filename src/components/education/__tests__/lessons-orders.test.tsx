@@ -53,7 +53,7 @@ describe('Orders and instruments', () => {
   });
 
   it.each([
-    [3, 50, 'Sold short at $50', ['Most you can gain: $50', 'No floor to the loss', 'Share price later']],
+    [3, 50, 'Sold short at $50', ['Most you can gain: $50', 'No limit to the loss', 'Share price later']],
     [4, 53, 'Break even, $53', ['Gains above $53', 'Most you can lose: the $3 paid', 'Strike $50', 'Share price at the end']],
     [5, 47, 'Break even, $47', ['Gains below $47', 'Most you can lose: the $3 paid', 'Strike $50', 'Share price at the end']],
   ])('lesson %i draws its payoff with the kit chart, breaking even at $%i as its words say', (n, even, evenWords, words) => {
@@ -118,7 +118,7 @@ describe('Orders and instruments', () => {
     expect(right('options-a-put')).toBe('Nothing');
     expect(right('margin-loans')).toBe('$4,000');
     expect(right('leveraged-and-inverse-funds')).toBe('Lower than it began');
-    expect(right('short-selling')).toBe('There is no ceiling');
+    expect(right('short-selling')).toBe('There is no limit');
     expect(right('stops-and-stop-limits')).toBe('Near $40');
     expect(right('order-types')).toBe('Nothing is bought');
   });
