@@ -127,6 +127,27 @@ describe('a picture-first lesson', () => {
     for (const ink of inks) expect(drawn).toContain(`stroke-${colour[ink]}`);
   });
 
+  it.each([
+    ['reading-a-chart', 2, 'pictures', 3],
+    ['reading-a-chart', 4, 'pictures', 3],
+    ['reading-a-chart', 5, 'points', 3],
+    ['indicators-and-their-limits', 2, 'points', 3],
+    ['indicators-and-their-limits', 4, 'points', 3],
+    ['indicators-and-their-limits', 7, 'points', 2],
+  ] as const)('checks %s %i on a picture: each tap says why', (trackId, n, way, options) => {
+    const { container } = play(trackId, n);
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    const question = getLesson(trackId, n)!.cards.at(-1)!;
+    if (question.kind !== 'question') throw new Error('the last card is the question');
+    expect(container.querySelector('[data-picture-answers]')!.getAttribute('data-picture-answers')).toBe(way);
+    const taps = () => within(screen.getByRole('group', { name: question.line })).getAllByRole('button');
+    expect(taps()).toHaveLength(options);
+    for (const [place, answer] of question.answers.entries()) {
+      fireEvent.click(taps()[place]!);
+      expect(within(screen.getByRole('status')).getByText(answer.why)).toBeTruthy();
+    }
+  });
+
   it('shades each four weeks of the rise from where they began, the last far smaller', () => {
     const { container } = play('reading-a-chart', 4);
     const rises = [...container.querySelectorAll('[data-sketch] polygon')].map((part) => {

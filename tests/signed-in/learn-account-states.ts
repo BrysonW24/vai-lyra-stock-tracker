@@ -41,6 +41,15 @@ const LESSONS: Array<{ name: string; path: string; open: (page: Page) => Promise
     path: `/education/lesson/${lesson}`,
     open: async (page: Page) => page.getByRole('link', { name: /Try it/ }).waitFor(),
   })),
+  // The six chart lessons' checks (learn-lessons-new-charts-b-v3.html), before a tap.
+  ...['reading-a-chart/moving-averages', 'reading-a-chart/momentum', 'reading-a-chart/bollinger-bands', 'indicators-and-their-limits/overbought-and-oversold', 'indicators-and-their-limits/macd-in-one-picture', 'indicators-and-their-limits/what-an-indicator-cannot-tell-you'].map((lesson) => ({
+    name: `lesson-${lesson.split('/')[1]}-check`,
+    path: `/education/lesson/${lesson}`,
+    open: async (page: Page) => {
+      await next(1)(page);
+      await page.locator('[data-picture-answers]').waitFor();
+    },
+  })),
   {
     name: 'lesson-answered',
     path: '/education/lesson/lyra-itself/1',

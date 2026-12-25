@@ -186,3 +186,92 @@ export const BOLLINGER_CHART = {
   band: BAND_MIDDLE.map((price, day) => ({ low: price - BAND_HALF[day]!, high: price + BAND_HALF[day]! })),
   middle: BAND_MIDDLE,
 };
+
+/* The checks' own pictures (learn-lessons-new-charts-b-v3.html): other made-up shares than the lessons' above. */
+
+/** A small chart to tap, and one chart with places to tap. */
+const SMALL: Panel = [2, 4, 96, 52];
+const TAPPED: Panel = [0, 4, 250, 104];
+const small = (parts: SketchPart[]): Sketch => ({ size: [100, 60], parts });
+const tapped = (parts: SketchPart[], days: [string, string, string], at?: number): Sketch => ({ size: [256, 130], parts: [...parts, ...feet(days, 126, at)] });
+/** Where a place sits on the whole sheet, in hundredths, from hundredths of the panel. */
+export const place = (x: number, y: number): [x: number, y: number] => [round((across(TAPPED, x) / 256) * 100), round((down(TAPPED, y) / 130) * 100)];
+
+const SPEEDING_UP = [86.7, 83.3, 80, 73.3, 63.3, 50, 33.3, 13.3];
+const SLOWING = [86.7, 66.7, 50, 36.7, 26.7, 20, 16.7, 15];
+const FALLING = [20, 30, 43.3, 53.3, 66.7, 76.7, 83.3, 86.7];
+const oneLine = (heights: number[]) => small([{ line: along(heights, SMALL), ink: 'ink', thick: 2 }]);
+export const MOMENTUM_CHECK = { faster: oneLine(SPEEDING_UP), slower: oneLine(SLOWING), falling: oneLine(FALLING) };
+
+const twoAverages = (long: number[], short: number[]): Sketch => ({
+  ...small([
+    { line: along(long, SMALL), ink: 'three', thick: 2 },
+    { line: along(short, SMALL), ink: 'two', thick: 2 },
+  ]),
+  keys: [
+    { name: '50-day', slot: 1 },
+    { name: '200-day', slot: 2 },
+  ],
+});
+export const AVERAGES_CHECK = {
+  under: twoAverages([50, 52.1, 54.2, 54.2, 54.2, 52.1, 50, 47.9], [83.3, 87.5, 83.3, 79.2, 75, 70.8, 68.8, 66.7]),
+  below: twoAverages([50, 47.9, 45.8, 45.8, 47.9, 50, 54.2, 58.3], [16.7, 25, 37.5, 50, 62.5, 70.8, 75, 79.2]),
+  above: twoAverages([50, 54.2, 58.3, 58.3, 56.2, 52.1, 45.8, 39.6], [75, 79.2, 75, 66.7, 54.2, 41.7, 29.2, 16.7]),
+};
+
+/** Every second day: the band's upper and lower edges, and the price inside it. */
+const EDGE_OVER = [53.6, 51.6, 49.8, 48.9, 47.5, 46.8, 46.5, 46.5, 47.1, 47.3, 46.7, 45.8, 45, 44.5, 44, 43.6, 43.5, 43.6, 43.9, 44.2, 42.3, 39.4, 36, 34, 33, 31.7, 30.9, 29.8, 26.1, 26.3, 24.5, 23.8, 23.7, 24.2, 21.1, 19.3, 21.1, 24.3, 31.1, 32.4, 35.4, 37.5, 39.4, 45.8, 46.2, 45.8, 47.2, 46.9, 40.2, 33.3, 30.9, 30.6, 30.7, 30.6, 31.4, 35.4, 36.4, 36.4, 36.9, 41.2, 40.6];
+const EDGE_UNDER = [59.6, 60.5, 60.8, 60.1, 59.7, 58.9, 58.1, 56.9, 54.9, 53.7, 52.8, 52.8, 52.7, 52.3, 52.2, 51.8, 51.1, 49.9, 48.8, 47.5, 48.4, 49.6, 50.9, 50.8, 50.2, 49.5, 47.9, 46.5, 46.1, 45, 47.8, 50.2, 52.7, 53.2, 60.5, 68.5, 71.5, 74, 76.6, 83.5, 84.2, 83.8, 83.2, 81.5, 85.9, 88.9, 89.1, 89.3, 90.3, 88.6, 87.6, 87.6, 87.6, 86.9, 78.8, 69.6, 64.8, 62.8, 65.1, 65, 67.4];
+const IN_BAND = [53.5, 51.2, 48.9, 50.9, 47.2, 51.1, 50.7, 50.5, 49.7, 48.5, 46.5, 46, 46.5, 45.6, 45.9, 45.6, 47.7, 45.2, 44.9, 44.3, 40.2, 37.4, 35.8, 35.3, 37.6, 34.5, 36, 32.2, 23.4, 45, 40.5, 47.4, 45.2, 40, 68.6, 65.8, 58.8, 59.9, 75.7, 79.8, 62.9, 54.2, 55.1, 72, 86.5, 77.8, 61.7, 56.9, 44.5, 38.2, 48.1, 52.6, 53.3, 54.1, 47.6, 53.3, 46.1, 56.3, 55, 63, 68.2];
+export const BAND_CHECK = tapped(
+  [
+    { shape: `${along(EDGE_OVER, TAPPED)} ${backwards(along(EDGE_UNDER, TAPPED))}`, fill: 'one', faint: 0.18 },
+    { line: along(IN_BAND, TAPPED), ink: 'ink', thick: 2 },
+  ],
+  ['Jul', 'Sep', 'Dec'],
+);
+
+const CHECK_RSI = [28.4, 26.8, 25.2, 22.5, 18.1, 17.3, 18.9, 15, 17.4, 14.9, 14.3, 13.7, 12.7, 11, 10.5, 9.3, 8.5, 7.8, 7.2, 6.9, 6, 6.9, 6, 5.7, 5.3, 10.2, 9.6, 11.9, 20.1, 19.4, 19.1, 28.3, 29.5, 26.6, 30.5, 27.6, 30.7, 32.2, 37, 47.5, 45.7, 54.6, 56.7, 57.4, 60.8, 64.5, 62.6, 61.2, 68.9, 69.8, 65.6, 69.7, 71.6, 73.4, 72.7, 75.8, 77.4, 78.9, 78.1, 81.8, 81, 81.6, 84.3, 84.5, 85.3, 85.5, 86.8, 87.6, 88.8, 89.3, 87.8, 90, 90.7, 91.1, 91.8, 92.2, 92.5, 92.5];
+export const RSI_CHECK = ((): Sketch => {
+  const panel = beside(TAPPED);
+  return tapped(
+    [
+      { box: [24, down(panel, 70), 226, round(down(panel, 100) - down(panel, 70))], fill: 'negative', faint: 0.14 },
+      level(30, panel, '4 3'),
+      level(70, panel, '4 3'),
+      { line: along(CHECK_RSI, panel), ink: 'one', thick: 2 },
+      { says: '70', at: [0, down(panel, 30) + 4], look: 'quiet' },
+      { says: '30', at: [0, down(panel, 70) + 4], look: 'quiet' },
+    ],
+    ['Sep', 'Oct', 'Dec'],
+  );
+})();
+/** The same, for a panel that starts after the figures down its side. */
+export const placeBeside = (x: number, y: number): [x: number, y: number] => place((across(beside(TAPPED), x) / 250) * 100, y);
+
+/** Every second day. */
+const CHECK_MACD = [50.1, 51, 52.2, 53.2, 54.4, 56, 57.6, 58.7, 60, 61, 62, 62.8, 63.4, 63.1, 60.9, 56.9, 52.5, 47.5, 43, 38.4, 34.4, 30.6, 27.5, 24.3, 21.7, 19.6, 17.6, 15.6, 13.7, 12.5, 11.5, 11.8, 13.4, 15.5, 17.5, 19.7, 22.6, 25.4, 27.5, 29.4, 31.2, 32.9, 34.3, 35.1, 36.1, 37, 38.3, 38.8, 39.2, 40, 40.2, 40.8, 41.6, 41.7];
+export const MACD_CHECK = ((): Sketch => {
+  const [gap, nought] = [along(CHECK_MACD, TAPPED), down(TAPPED, 50)];
+  return tapped(
+    [
+      { shape: `0,${nought} ${gap} 250,${nought}`, fill: 'one', faint: 0.18 },
+      level(50, TAPPED),
+      { line: gap, ink: 'ink', thick: 2 },
+      { says: 'Zero', at: [250, nought + 15], lean: 'end', look: 'quiet' },
+    ],
+    ['Sep', 'Oct', 'Dec'],
+  );
+})();
+
+/** The lesson's own picture without its words, which would answer the question. */
+export const NOT_KNOWN_CHECK = tapped(
+  [
+    ...[13.6, 47.7, 81.8].map((height) => level(height, TAPPED)),
+    { box: [155, 4, 95, 104], fill: 'well' },
+    { line: '155,4 155,108', ink: 'quiet', dash: '4 3' },
+    { line: along(SO_FAR, TAPPED, 62), ink: 'ink', thick: 2 },
+  ],
+  ['Sep', 'Today', 'Next'],
+  155,
+);
