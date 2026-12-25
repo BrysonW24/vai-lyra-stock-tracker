@@ -21,6 +21,8 @@ const db = vi.hoisted(() => ({
   /** When the scan read its prices, and the index fund's closes. NOW is Thursday 24 December, 18:00 in New York. */
   scanned: '',
   indexCloses: {} as Record<string, number>,
+  /** What a later reading of the scan holds for the name, when it has changed since the order was checked. */
+  later: null as { close: number; lastUpdated: string } | null,
   /** The account's currency for one unit of the share's own, or none. */
   rate: 1.5 as number | null,
   /** The day of the name's results. */
@@ -76,7 +78,7 @@ vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => client(db.own, () => null),
   createSupabaseServiceClient: () => client(db.service, () => db.serviceError),
 }));
-vi.mock('@/lib/data', () => ({ getDashboardData: async (history?: { symbol: string; receive: (series: unknown) => void }) => (history?.receive(db.year), { ...demoDashboardData, signals: [...demoDashboardData.signals, { ...cheapest, symbol: ASX_NAME }].map((row) => ({ ...row, lastUpdated: db.scanned })) }) }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async (history?: { symbol: string; receive: (series: unknown) => void }) => (history?.receive(db.year), { ...demoDashboardData, signals: [...demoDashboardData.signals, { ...cheapest, symbol: ASX_NAME }].map((row) => ({ ...row, lastUpdated: db.scanned, ...(!history && row.symbol === cheapest.symbol ? db.later : null) })) }) }));
 // The risk line's two SEC reads. What they answer is tested beside the line itself (paper-risk.test.ts).
 vi.mock('@/lib/sec/read', () => ({ readSecCompany: async () => null }));
 vi.mock('@/lib/emerging-winner/insider-filings', () => ({ getInsiderFilings: async () => ({ status: 'unavailable' }) }));
@@ -124,7 +126,7 @@ const outside = vi.fn(() => Promise.reject(new Error('the network was used')));
 
 beforeEach(() => {
   visit += 1;
-  Object.assign(db, { user: `reader-${visit}`, signInError: null, cash: 5000, signInsLeft: Infinity, saves: [], own: [], service: [], serviceError: null, currency: 'USD', scanned: '2026-12-24T18:00:00Z', rate: 1.5, results: null, indexCloses: { '2026-12-23': 600, '2026-12-24': 612.5 }, answer: { data: [{ saved_trade_id: 'trade-1', already_saved: false }], error: null } });
+  Object.assign(db, { user: `reader-${visit}`, signInError: null, cash: 5000, signInsLeft: Infinity, saves: [], own: [], service: [], serviceError: null, currency: 'USD', scanned: '2026-12-24T18:00:00Z', rate: 1.5, results: null, later: null, indexCloses: { '2026-12-23': 600, '2026-12-24': 612.5 }, answer: { data: [{ saved_trade_id: 'trade-1', already_saved: false }], error: null } });
   model.mockClear();
   outside.mockClear();
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
@@ -176,6 +178,31 @@ describe('two taps', () => {
       values: { currency: 'USD', score_at_entry: cheapest.score, status_at_entry: cheapest.status, index_symbol: 'QQQ' },
     });
     expect((wrote[0].values as { index_entry_price: number }).index_entry_price).toBeGreaterThan(0);
+  });
+
+  it('is bought at the price that was checked, on the day kept with it, when a later reading of the scan differs', async () => {
+    const first = await check();
+    db.later = { close: first.price * 1.2, lastUpdated: '2026-12-23T18:00:00Z' };
+    const second = await ask({ action: 'buy', ...first.order, token: first.token, idea, upTo: first.sizes[0].costOwn });
+    expect(second.ok).toBe(true);
+    // The price paid is the checked one with its slippage, far below the later reading's.
+    expect(second.order.price).toBeGreaterThanOrEqual(first.price);
+    expect(second.order.price).toBeLessThan(first.price * 1.1);
+    expect(db.saves[0]).toMatchObject({ p_fill_price: second.order.price, p_signal: { close: first.price, priceDay: '2026-12-24' } });
+  });
+
+  it('keeps the same price, day, score and index wherever the trade was started, and only the place differs', async () => {
+    const places = ['stock_page', 'goal_card', 'plan', 'ask', 'message'];
+    const kept = [];
+    for (const cameFrom of places) {
+      Object.assign(db, { user: `reader-${visit}-${cameFrom}`, saves: [], service: [] });
+      expect(await buy({ idea: { cameFrom } })).toMatchObject({ ok: true });
+      const { p_fill_price, p_quantity, p_fee, p_signal, p_idea } = db.saves[0] as Record<string, unknown> & { p_idea: { came_from: string } };
+      expect(p_idea.came_from).toBe(cameFrom);
+      kept.push({ p_fill_price, p_quantity, p_fee, p_signal, lyras: db.service.find((call) => call.action === 'update')?.values });
+    }
+    expect(kept[0]).toMatchObject({ p_signal: { priceDay: '2026-12-24' }, lyras: { entry_price: kept[0]!.p_fill_price, index_symbol: 'QQQ' } });
+    for (const each of kept) expect(each).toEqual(kept[0]);
   });
 
   it('is still bought when the score and index could not be written', async () => {
