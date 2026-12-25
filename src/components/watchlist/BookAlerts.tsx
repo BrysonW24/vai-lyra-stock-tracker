@@ -248,19 +248,20 @@ export function useBookAlerts({ kind, names, solo }: Book) {
             {muted.has(selected.symbol) && (
               <p className="text-sm text-ink-2">Alerts are off for {selected.symbol}. <TextAction label="Turn on" disabled={busy} onClick={() => setEnabled([selected.symbol], true)} /></p>
             )}
-            <AlertChart key={selected.symbol} symbol={selected.symbol} startName={portfolio ? 'Bought' : 'Added'} startPrice={selected.startPrice} steps={moves.open} level={sentLevel} />
-            {/* The moves switch is one setting for every name, so it lives in Notifications; here it is a label. */}
-            <GroupLabel>{portfolio ? 'Moves since you bought' : 'Moves since you added it'}</GroupLabel>
-            {chips.length > 0 ? (
-              <StaticChips items={chips} label={`Move sizes for ${selected.symbol}, up or down unless a plus or minus sign specifies the direction`} />
-            ) : !muted.has(selected.symbol) && (
-              <p className="text-sm text-ink-2">Off. <TextAction label="Settings" href={settings} /></p>
-            )}
-            {!portfolio && !WATCHLIST_ALERTS_SENT && chips.length > 0 && <p className="text-sm text-ink-2">These are not sent yet.</p>}
-            {importantOnly && chips.length > 0 && (portfolio || WATCHLIST_ALERTS_SENT) && <p className="text-sm text-ink-2">You chose only the important ones, so these are not sent.</p>}
-            {movesSent && !used && <p className="text-sm text-ink-2">Which of these have already come up could not be read, so none is drawn.</p>}
-            {moves.used.length > 0 && <p className="text-sm text-ink-2"><Sentences plain headline="Each size comes up once." lines={[`Already used: ${sizeWords(moves.used)}.`]} /></p>}
-            {moves.heldBack.length > 0 && <p className="text-sm text-ink-2"><Sentences plain headline={`Held back for now: ${sizeWords(moves.heldBack)}.`} lines={['A bigger move the same way came up in the last 30 days.']} /></p>}
+            <AlertChart key={selected.symbol} symbol={selected.symbol} startName={portfolio ? 'Bought' : 'Added'} startPrice={selected.startPrice} steps={moves.open} level={sentLevel}>
+              {/* The moves switch is one setting for every name, so it lives in Notifications; here it is a label. */}
+              <GroupLabel>{portfolio ? 'Moves since you bought' : 'Moves since you added it'}</GroupLabel>
+              {chips.length > 0 ? (
+                <StaticChips items={chips} label={`Move sizes for ${selected.symbol}, up or down unless a plus or minus sign specifies the direction`} />
+              ) : !muted.has(selected.symbol) && (
+                <p className="text-sm text-ink-2">Off. <TextAction label="Settings" href={settings} /></p>
+              )}
+              {!portfolio && !WATCHLIST_ALERTS_SENT && chips.length > 0 && <p className="text-sm text-ink-2">These are not sent yet.</p>}
+              {importantOnly && chips.length > 0 && (portfolio || WATCHLIST_ALERTS_SENT) && <p className="text-sm text-ink-2">You chose only the important ones, so these are not sent.</p>}
+              {movesSent && !used && <p className="text-sm text-ink-2">Which of these have already come up could not be read, so none is drawn.</p>}
+              {moves.used.length > 0 && <p className="text-sm text-ink-2"><Sentences plain headline="Each size comes up once." lines={[`Already used: ${sizeWords(moves.used)}.`]} /></p>}
+              {moves.heldBack.length > 0 && <p className="text-sm text-ink-2"><Sentences plain headline={`Held back for now: ${sizeWords(moves.heldBack)}.`} lines={['A bigger move the same way came up in the last 30 days.']} /></p>}
+            </AlertChart>
             <ul>
               {/* A switch, as drawn. Nothing is kept for one name alone (a level has no armed or fired record), so
                   the switch is the account's level alerts, said as "all names"; it is off and still while this name

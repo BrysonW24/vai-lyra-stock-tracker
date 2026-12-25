@@ -1,0 +1,7 @@
+{
+  "title": "The alerts sheet's move sizes sit in the chart's card",
+  "highlights": [
+    "On the alerts sheet, the move sizes now sit in one card with the chart that shows where your next alert fires."
+  ],
+  "bump": "patch"
+}
