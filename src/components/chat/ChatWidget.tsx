@@ -45,7 +45,7 @@ import { FREE_MODEL_HOSTS } from '@/lib/ai/companies';
 import { whoAnswersReader } from '@/lib/ai/who-answers';
 import { soloHoldingsForModel, soloWatchForModel } from '@/lib/ai/solo-book';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
-import { isTypedPair } from '@/lib/trading/trade-intent';
+import { FEE_OVER_SALE, feeOverSale, isTypedPair } from '@/lib/trading/trade-intent';
 import { explicitlyAsked, offerText } from '@/lib/ai/action-offer';
 import { RichText } from '@/components/chat/RichText';
 import { cardChatReader, forgetCardChat, keepCardChat, keptCardChat, sameAsk } from '@/components/chat/card-answers';
@@ -120,6 +120,7 @@ export function willRecord(action: ProposedAction, held?: { purchaseDate?: strin
   const price = action.typedPrice ?? entered?.price;
   if (action.side === 'sell') {
     if (!(shares && price && isTypedPair(shares, price))) return 'Enter the shares you sold and the price of each before confirming.';
+    if (feeOverSale(shares, price, action.typedFee)) return FEE_OVER_SALE;
     const fee = action.typedFee ? `, less a $${figure(action.typedFee, 2)} fee` : '';
     const day = action.typedDate ? `dated ${dayInWords(action.typedDate)}` : "with today's date";
     return `Records a sale of ${figure(shares, 4)} shares at $${figure(price)}${fee}, ${day}: a sale you made, and no order is placed.`;
@@ -1092,7 +1093,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     const priceDraft = positiveDraft(m.price);
     const trade = type === 'log_trade';
     const sale = trade && action.side === 'sell';
-    const pairOk = sharesDraft && priceDraft ? isTypedPair(sharesDraft, priceDraft) : false;
+    const pairOk = sharesDraft && priceDraft ? isTypedPair(sharesDraft, priceDraft) && !(sale && feeOverSale(sharesDraft, priceDraft, action.typedFee)) : false;
     const asksFigures = type === 'add_portfolio' || trade;
     const ready = !asksFigures || (trade ? pairOk : Boolean(sharesDraft && priceDraft));
     const touched = m.qty !== undefined || m.price !== undefined;

@@ -1,0 +1,9 @@
+{
+  "title": "Your goal counts the shares you sell through Ask",
+  "highlights": [
+    "Sell shares through Ask and your goal card and goal page keep working. They count the shares up to the day you sold them.",
+    "Sell part of a holding and its buying fee is split between the shares you sold and the shares you kept.",
+    "If the price, fee or date you bought at is missing, the sale is left out and named."
+  ],
+  "bump": "patch"
+}

@@ -1,0 +1,7 @@
+{
+  "title": "A fee can't be more than the sale",
+  "highlights": [
+    "Tell Ask about a sale with a fee bigger than the sale itself and Lyra now says so and logs nothing. Before, without an account, it could be logged and take money off your saved cash."
+  ],
+  "bump": "patch"
+}

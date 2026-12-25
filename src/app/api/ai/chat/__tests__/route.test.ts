@@ -726,6 +726,14 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(mocks.answerWith).not.toHaveBeenCalled();
   });
 
+  it('offers no card for a sale whose fee is more than it brings in, and says why', async () => {
+    const reply = await ask('I sold 1 share of NVDA at $5 with a $9.50 fee');
+    expect(reply.text).toBe('Nothing was logged, because a fee cannot be more than the sale itself.');
+    expect(reply.action).toBeUndefined();
+    expect(mocks.answerWith).not.toHaveBeenCalled();
+    expect((await ask('I sold 2 shares of NVDA at $5 with a $9.50 fee')).action).toMatchObject({ side: 'sell', typedFee: 9.5 });
+  });
+
   it('offers no card for a sale with no share count: a sale is never worked out from an amount', async () => {
     const reply = await ask('I sold $500 of NVDA');
     expect(reply.action).toBeUndefined();
