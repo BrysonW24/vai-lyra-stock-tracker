@@ -148,6 +148,21 @@ describe('opening it', () => {
   });
 });
 
+describe('what goes with a question', () => {
+  it.each([
+    ['says the reader\'s own figures go, when they do', true, 1],
+    ['does not say so to someone signed out', false, 0],
+  ])('%s', async (_what, authenticated, lines) => {
+    localStorage.setItem('lyra.account.ai', JSON.stringify({ mode: 'byo', provider: 'openai', apiKey: 'test-key', model: 'test-model' }));
+    status = signedIn(authenticated);
+    render(<AskPage />);
+    // How Lyra works is in the fold for an own key only, so its key has been read.
+    expect(await screen.findByText('How Lyra works')).toBeTruthy();
+    await act(async () => {});
+    expect(screen.queryAllByText(/^Your holdings, your watchlist .* go with your question\.$/)).toHaveLength(lines);
+  });
+});
+
 describe('leaving it and coming back', () => {
   it('keeps the chat, and says since when', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T21:14:00Z') });

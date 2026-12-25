@@ -1748,9 +1748,13 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                       to use a model of your choice.
                     </p>
                   ) : (
-                    <Link href="/account/how-it-works" className="inline-flex min-h-11 items-center text-sm font-medium text-blue-info hover:underline">
-                      How Lyra works
-                    </Link>
+                    <>
+                      {/* The page's source line does not name the reader's own figures, as the panel's does. */}
+                      {onPage && bookGoes ? <p>Your holdings, your watchlist and your cash, goal and risk settings go with your question.</p> : null}
+                      <Link href="/account/how-it-works" className="inline-flex min-h-11 items-center text-sm font-medium text-blue-info hover:underline">
+                        How Lyra works
+                      </Link>
+                    </>
                   )}
                   {empty ? moreQuestions : <p>Tap a question you asked to save it or to start a new chat.</p>}
                 </div>
