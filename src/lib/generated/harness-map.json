@@ -969,6 +969,7 @@
         "src/lib/watch-reasons.ts",
         "src/lib/education.ts",
         "src/lib/lessons.ts",
+        "src/lib/lesson-tiles.ts",
         "src/lib/glossary.ts",
         "src/lib/learn-progress.ts",
         "src/lib/practice.ts",
