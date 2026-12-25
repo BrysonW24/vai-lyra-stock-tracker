@@ -1,0 +1,8 @@
+{
+  "title": "Your return stays on Portfolio after you sell",
+  "highlights": [
+    "Sold everything? Portfolio still shows the return on the shares you sold, under Look closer.",
+    "Sales you record in Ask now count in that return, at the average price you paid."
+  ],
+  "bump": "patch"
+}
