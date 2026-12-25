@@ -22,10 +22,12 @@ export type ResultDays = (typeof RESULT_DAYS)[number];
 const COLUMNS =
   'paper_trade_id, symbol, bought_at, reason, currency, entry_price, stop_price, target_price, index_symbol, index_entry_price, index_exit_price, ' +
   'stop_reached_on, target_reached_on, levels_checked_to, return_5d, return_20d, return_60d, index_return_5d, index_return_20d, index_return_60d, ' +
-  'paper_trades(entry_price, price_day:signal_snapshot->>priceDay, exit_time, exit_price)';
+  'paper_trades(entry_price, quantity, price_day:signal_snapshot->>priceDay, exit_time, exit_price)';
 
 interface TradeRow {
   entry_price: number | null;
+  /** How many shares the pretend money bought. Missing from a reply made before it was read. */
+  quantity?: number | null;
   /** The day the price paid is from. Missing on a trade saved before it was kept. */
   price_day?: string | null;
   exit_time: string | null;
@@ -94,6 +96,8 @@ export interface PretendTrade {
   /** The day its results are counted from: the day the price paid is from. */
   countedFrom: string;
   boughtPrice: number | null;
+  /** How many shares it bought, for what the pretend money became. Left out when it is not known. */
+  shares?: number | null;
   indexSymbol: string | null;
   steps: ResultStep[];
   /** The longest result there is. Null before the first one: show the price paid, never a made-up result. */
@@ -217,6 +221,7 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
     boughtOn,
     countedFrom: from,
     boughtPrice,
+    ...(price(row.paper_trades?.quantity) !== null ? { shares: price(row.paper_trades?.quantity) } : {}),
     indexSymbol: row.index_symbol,
     steps,
     latest: last?.move ? { ...last.move, days: last.days } : null,

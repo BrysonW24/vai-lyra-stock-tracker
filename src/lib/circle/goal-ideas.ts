@@ -94,6 +94,7 @@ export function strongRecord(outcomes: ScoreTestRow[], on: string): SetupRecord 
     of: moves.length,
     days: 20,
     worst: moves.reduce((low, move) => Math.min(low, move)),
+    moves: [...moves].sort((a, b) => a - b),
     mark: testScore(outcomes).passMark,
     source: 'Track Record',
     on,

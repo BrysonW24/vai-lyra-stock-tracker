@@ -68,6 +68,8 @@ export type SetupRecord = Dated & {
   days: number;
   /** The worst one's move in percent, when it was a fall. */
   worst: number | null;
+  /** Every one's move in percent, worst first: what the count is a count of. Left out by a record made before it was kept. */
+  moves?: number[];
   /** What the market test says of the score so far. A fail is told as plainly as a pass. */
   mark: PassMark;
 };
@@ -258,7 +260,7 @@ function recordText({ rose, of, days, mark }: SetupRecord, word: string): string
   return `${were}, ${LIMIT[mark]}`;
 }
 
-interface Line {
+export interface Line {
   text: string;
   from: Dated;
   /** The figure comes from closing prices, so its day may be said once for the whole message. */
@@ -266,7 +268,7 @@ interface Line {
   key?: string;
 }
 
-interface Pick {
+export interface Pick {
   symbol: string;
   /** Where its button goes. */
   practice: string;
@@ -284,14 +286,14 @@ const RISK_RANK = { revenue: 0, results: 1, worst: 2, run: 3 };
 const strongest = (lines: Array<Line & { rank: number }>, most: number): Line[] => [...lines].sort((a, b) => a.rank - b.rank || b.from.on.localeCompare(a.from.on)).slice(0, most);
 
 /** What must all have been read before a company can be shown. */
-type Known = { [K in 'own' | 'ideas' | 'past' | 'shown']: NonNullable<GoalNoteInput[K]> };
+export type Known = { [K in 'own' | 'ideas' | 'past' | 'shown']: NonNullable<GoalNoteInput[K]> };
 const allRead = (input: GoalNoteInput): input is GoalNoteInput & Known => Boolean(input.own && input.ideas && input.past && input.shown);
 
 /** "BRK" for "BRK-B" and "BRK.B": the one part of a ticker that says it is a share class. */
 const stem = (symbol: string) => symbol.trim().toUpperCase().replace(/[.-][A-Z]$/, '');
 
 /** The first idea that is new to this reader and has both a reason and a risk, one tied to a name of theirs before any other. */
-function pickIdea(date: string, { own, ideas, past, shown }: Known, practice: PracticeLink): Pick | null {
+export function pickIdea(date: string, { own, ideas, past, shown }: Known, practice: PracticeLink): Pick | null {
   const plain = (text: string | null | undefined) => (text ?? '').trim().toLowerCase();
   const symbols = new Set(own.map((n) => stem(n.symbol)));
   // Two share classes are one company.
