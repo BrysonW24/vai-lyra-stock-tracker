@@ -2,8 +2,8 @@ import { after, type NextRequest, NextResponse } from 'next/server';
 import { createSupabasePublicClient, createSupabaseServerClient } from '@/lib/supabase/server';
 import { aggregateTrackRecord, type OutcomeRow, type TrackRecord, type TrackRecordGroup } from '@/lib/track-record';
 import { STRONG_BAND_LABELS, flagCalibration, flagsBehindBands, type FlagCalibration, type FlagRow, type MeasuredFlag } from '@/lib/flag-calibration';
-import { countedOnce, testScore, YARDSTICK_COLUMNS, type ScoreTest } from '@/lib/score-test';
-import { isSmallName } from '@/lib/small-names';
+import { testScore, YARDSTICK_COLUMNS, type ScoreTest } from '@/lib/score-test';
+import { isSmallName, mainSetups } from '@/lib/small-names';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { clientIp } from '@/lib/api/ai-guard';
 import { SIGNAL_OUTCOMES_MAX_PAGES, fetchAllRows } from '@/lib/supabase/paging';
@@ -74,10 +74,7 @@ type Reply = TrackRecord & { window: { from: string; to: string } | null; scoreT
  * CHANGED on 25 December 2026, after results had been seen. Until then every hourly signal counted here.
  */
 function groupsCountedOnce(rows: WindowRow[]): TrackRecordGroup[] {
-  // The stretches start where the market test's do, so the small companies are taken out after the count, not before.
-  const counted = countedOnce(rows);
-  const live = counted.live.filter((row) => !isSmallName(row.symbol));
-  const setups = counted.setups.filter((row) => !isSmallName(row.symbol));
+  const { live, setups } = mainSetups(rows);
   const dates = new Map(aggregateTrackRecord(live).groups.map(({ signalStatus, newest, oldest }) => [signalStatus, { newest, oldest }]));
   return aggregateTrackRecord(setups).groups.map((group) => ({ ...group, ...dates.get(group.signalStatus) }));
 }

@@ -1,0 +1,7 @@
+{
+  "title": "Past setups are counted the same way everywhere",
+  "highlights": [
+    "If Lyra starts scanning the companies on the Small Caps page, their setups will stay out of the past results shown when you check a trade or ask Lyra, as they already do on Track Record."
+  ],
+  "bump": "patch"
+}

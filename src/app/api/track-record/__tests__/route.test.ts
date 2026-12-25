@@ -27,6 +27,8 @@ vi.mock('@/lib/ratelimit', () => ({
 }));
 
 import { resetCacheForTests } from '@/lib/cache';
+import { readSignalHistory } from '@/lib/signal-history';
+import { roseCount, type TrackRecord } from '@/lib/track-record';
 import { GET } from '../route';
 
 function request(): NextRequest {
@@ -71,6 +73,29 @@ describe('GET /api/track-record', () => {
     for (const part of ['totalOutcomes', 'groups', 'window', 'calibration']) expect(mixed[part]).toEqual(without[part]);
     expect([without.smallLeftOut, mixed.smallLeftOut]).toEqual([0, 1]);
     expect(mixed.scoreTest).not.toEqual(without.scoreTest);
+  });
+
+  it('counts the same setups as the past results quoted in the drawer, Plan a trade and Ask', async () => {
+    const row = (symbol: string, day: string, return_20d: number | null, signal_status = 'strong_setup') => ({
+      symbol, signal_type: 'momentum_recovery_v1', signal_status, signal_score: 80, return_1d: null, return_5d: null, return_20d, return_60d: null, signal_candle_time: `${day}T14:30:00+00:00`,
+    });
+    const rows = [
+      // The small company comes first, so the four-week stretches start at it even though it is not counted.
+      row('LUNR', '2026-09-20', 90), row('LUNR', '2026-11-20', 80, 'watchlist_setup'),
+      row('NVDA', '2026-10-10', -2), row('NVDA', '2026-10-15', 6), row('NVDA', '2026-10-20', 5),
+      row('MSFT', '2026-10-11', 4), row('AMD', '2026-10-12', null), row('AMD', '2026-11-12', 3, 'watchlist_setup'),
+    ];
+    const paged = clientWithRows(rows).from();
+    const counting = { ...paged, select: () => counting, order: () => counting, range: async (from: number, to: number) => ({ ...(await paged.range(from, to)), count: rows.length }) };
+    hoisted.client = { from: () => counting };
+    const { groups } = (await (await GET(request())).json()) as TrackRecord;
+    const quoted = await readSignalHistory(['strong_setup', 'watchlist_setup']);
+    for (const status of ['strong_setup', 'watchlist_setup']) {
+      const shown = groups.find((group) => group.signalStatus === status)!.horizons.find((stat) => stat.horizon === '20d')!;
+      expect(quoted[status]).toMatchObject({ state: 'counted', measured: shown.n, rose: roseCount(shown), median: shown.medianReturnPct });
+    }
+    // NVDA's first flag of each stretch and MSFT: never LUNR, and AMD's has no result yet.
+    expect(quoted).toMatchObject({ strong_setup: { measured: 3, rose: 2 }, watchlist_setup: { measured: 1, rose: 1 } });
   });
 
   describe('the last good answer', () => {
