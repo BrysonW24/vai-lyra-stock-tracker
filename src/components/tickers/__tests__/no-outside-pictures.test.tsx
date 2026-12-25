@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 /** The company cards ask no site but Lyra for anything as the page opens, even when a picture is on file. */
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { readCompanyFacts, type FactsDb } from '@/lib/ingestion/company-facts';
 import { MoneyOnPage } from '../MoneyOnPage';
@@ -45,7 +45,7 @@ it('has no address outside Lyra on any card, nor in what the cards are given', a
   });
   const cards = await Promise.all([WhatItDoes({ symbol: 'NWR' }), WhoRunsIt({ symbol: 'NWR', companyName: 'Northwind Robotics' }), MoneyOnPage({ symbol: 'NWR' })]);
   const { container } = render(<>{cards.map((card, index) => <div key={index}>{card}</div>)}</>);
-  expect(container.querySelectorAll('section')).toHaveLength(3);
+  for (const name of ['What it does', 'Who runs it', 'How it makes money']) expect(screen.getByRole('region', { name })).toBeTruthy();
   expect(container.textContent).toContain('MH');
   expect(loads(container)).toEqual([]);
   // The check itself sees an outside picture when there is one.
