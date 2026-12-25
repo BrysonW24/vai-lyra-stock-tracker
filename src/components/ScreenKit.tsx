@@ -1371,13 +1371,21 @@ export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon
   );
 }
 
+/** The cells of a `tinted` table: a move that rose or fell. Anything else has no fill. */
+const CELL_TINT: Partial<Record<keyof typeof TONE, string>> = { up: 'bg-positive-tint', down: 'bg-negative-tint' };
+
 /**
  * Up to six names side by side: one column a name, one row a measure. The measure column stays put
  * while the names scroll sideways on a phone. The caller formats every figure.
  *
  * `tight` is for short columns that must all show at once, as the four spans of kit-charts-lyra-draw-1-v3.html ("1D",
- * "1W", "1M", "3M"): the columns shrink to their figures, and the words go to 12px under 375 wide. Four figures of up to
- * six characters ("+12.4%") beside a name as long as "Semiconductors" fit a 320 phone; anything longer still scrolls.
+ * "1W", "1M", "3M"): the columns shrink to their figures and the words are 12px. Four figures of up to six characters
+ * ("+12.4%") fit a 320 phone. The names take the room that is left: one as long as "Semiconductors" is whole from 360
+ * wide and goes on to a second line at 320. Longer figures still scroll.
+ *
+ * `tinted` fills the cell in place of colouring the figure, as New or lasting is drawn on the same sheet: green where the
+ * price rose, red where it fell, the figure in ink. The tint says which way and never how far, so every figure keeps its
+ * sign. It marks what a price did and nothing else: never a score, and never a signal to buy or sell.
  */
 export function CompareTable({
   caption,
@@ -1386,6 +1394,7 @@ export function CompareTable({
   sorted,
   onSort,
   tight = false,
+  tinted = false,
 }: {
   /** Says what is compared; read out, not drawn. */
   caption: string;
@@ -1397,18 +1406,20 @@ export function CompareTable({
   onSort?: (measure: string) => void;
   /** Columns no wider than their figures, so four spans show at once on a phone. */
   tight?: boolean;
+  /** Moves only: a green or red cell with the figure in ink, in place of a green or red figure. */
+  tinted?: boolean;
 }) {
   const side = tight ? 'px-[2px]' : 'px-2';
   const shown = names.slice(0, 6);
   return (
     <div className="overflow-x-auto">
-      <table data-tight={tight || undefined} className={`w-full border-collapse text-sm ${tight ? 'max-[374px]:text-small' : ''}`}>
+      <table data-tight={tight || undefined} className={`w-full border-collapse ${tight ? 'text-small' : 'text-sm'}`}>
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
             <td className="sticky left-0 bg-panel" />
             {shown.map((name) => (
-              <th key={name} scope="col" className={`${tight ? 'max-[374px]:text-small' : 'min-w-[72px]'} ${side} py-2 text-right text-base font-semibold text-ink`}>
+              <th key={name} scope="col" className={`${tight ? '' : 'min-w-[72px]'} ${side} py-2 text-right text-base font-semibold text-ink`}>
                 {name}
               </th>
             ))}
@@ -1420,7 +1431,7 @@ export function CompareTable({
               <th
                 scope="row"
                 aria-sort={sorted?.measure === row.measure ? sorted.direction : undefined}
-                className={`sticky left-0 bg-panel text-left font-normal text-ink-2 ${onSort ? 'p-0' : tight ? 'py-3 pr-[2px]' : 'py-3 pr-3'}`}
+                className={`sticky left-0 bg-panel text-left font-normal text-ink-2 ${onSort ? 'p-0' : tight ? 'hyphens-auto py-3 pr-[2px] [overflow-wrap:anywhere]' : 'py-3 pr-3'}`}
               >
                 {onSort ? (
                   <button
@@ -1437,7 +1448,7 @@ export function CompareTable({
                 )}
               </th>
               {shown.map((name, index) => (
-                <td key={name} className={`${side} py-3 text-right font-mono tabular-nums ${TONE[row.values[index]?.tone ?? 'flat']}`}>
+                <td key={name} className={`${side} py-3 text-right font-mono tabular-nums ${tinted ? `text-ink min-[375px]:font-semibold shadow-[inset_0_0_0_1px_var(--lyra-panel)] ${CELL_TINT[row.values[index]?.tone ?? 'flat'] ?? ''}` : TONE[row.values[index]?.tone ?? 'flat']}`}>
                   {row.values[index]?.text ?? '-'}
                 </td>
               ))}

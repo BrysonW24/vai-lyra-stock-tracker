@@ -46,6 +46,17 @@ describe('CompareTable tight', () => {
     rerender(<CompareTable tight caption="Example spans" names={['1D', '1W']} rows={rows} />);
     expect(screen.getByRole('columnheader', { name: '1D' }).className).not.toContain('min-w-[72px]');
   });
+
+  it('fills a cell that rose or fell and prints its figure in ink, and leaves the rest without a fill', () => {
+    const moves = [{ measure: 'Example one', values: [{ text: '+3.0%', tone: 'up' as const }, { text: '-2.1%', tone: 'down' as const }, { text: '0.0%' }] }];
+    const { rerender } = render(<CompareTable tinted caption="Example spans" names={['1D', '1W', '1M']} rows={moves} />);
+    const look = (figure: string) => screen.getByRole('cell', { name: figure }).className.split(' ');
+    expect(look('+3.0%')).toEqual(expect.arrayContaining(['bg-positive-tint', 'text-ink']));
+    expect(look('-2.1%')).toEqual(expect.arrayContaining(['bg-negative-tint', 'text-ink']));
+    expect(look('0.0%').filter((name) => name.startsWith('bg-'))).toEqual([]);
+    rerender(<CompareTable caption="Example spans" names={['1D', '1W', '1M']} rows={moves} />);
+    expect(look('+3.0%').filter((name) => name.startsWith('bg-') || name.startsWith('shadow'))).toEqual([]);
+  });
 });
 
 describe('Trail', () => {

@@ -344,7 +344,7 @@ export function VisualShowcase() {
           <PlainRow name="Example theme" second="Example reason" value="+3.0%" tone="up" onClick={() => undefined} />
         </ListCard>
         <div className="terminal-panel rounded-panel p-4">
-          <CompareTable tight caption="Example: four spans side by side" names={['1D', '1W', '1M', '3M']} rows={[
+          <CompareTable tight tinted caption="Example: four spans side by side" names={['1D', '1W', '1M', '3M']} rows={[
             { measure: 'Example one', values: [{ text: '+3.0%', tone: 'up' }, { text: '+6.1%', tone: 'up' }, { text: '+24%', tone: 'up' }, { text: '+41%', tone: 'up' }] },
             { measure: 'Semiconductors', values: [{ text: '+12.4%', tone: 'up' }, { text: '-10.1%', tone: 'down' }, { text: '+24.0%', tone: 'up' }, { text: '+41.2%', tone: 'up' }] },
             { measure: 'Example two', values: [{ text: '-0.8%', tone: 'down' }, { text: '-2.1%', tone: 'down' }, { text: '-3.0%', tone: 'down' }, { text: '+19%', tone: 'up' }] },
