@@ -19,8 +19,9 @@ const pick = (extra: Partial<Parameters<typeof goalIdea>[0]> = {}) =>
 
 describe('the count beside the idea', () => {
   it('is put into words only when past setups were really counted', () => {
-    expect(ideaCount(counted)).toBe('41 of 58 rose in 20 days');
-    expect(ideaCount({ ...counted, measured: 1200, rose: 1001 })).toBe('1,001 of 1,200 rose in 20 days');
+    expect(ideaCount(counted)).toBe('41 of 58 strong setups rose above costs in 20 trading days');
+    expect(ideaCount({ ...counted, measured: 1200, rose: 1001 })).toBe('1,001 of 1,200 strong setups rose above costs in 20 trading days');
+    expect(ideaCount({ ...counted, measured: 1, rose: 1 })).toBe('1 of 1 strong setup rose above costs in 20 trading days');
     for (const state of ['none', 'unread', 'not_kept', 'not_counted'] as const) expect(ideaCount({ state })).toBeNull();
     expect(ideaCount(undefined)).toBeNull();
   });
@@ -41,7 +42,7 @@ describe('the idea', () => {
     const idea = pick({ sourced: { TOP: [{ short: 'Army contract, US$48m', long: 'Army contract worth US$48m' }] }, events: [results('TOP', '2027-01-27')] })!;
     expect(idea.signal.symbol).toBe('TOP');
     expect(idea.reasons.map((reason) => reason.short)).toEqual(['Army contract, US$48m', 'Volume 2x usual']);
-    expect(idea.count).toBe('41 of 58 rose in 20 days');
+    expect(idea.count).toBe('41 of 58 strong setups rose above costs in 20 trading days');
     expect(idea.results).toBe('Results 27 Jan 2027');
   });
 

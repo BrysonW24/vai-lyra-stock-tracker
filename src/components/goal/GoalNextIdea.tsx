@@ -4,6 +4,7 @@ import { TryWithPretendMoney } from '@/components/practice/TryWithPretendMoney';
 import { Action, TickerRow, kitLabelClass } from '@/components/ScreenKit';
 import { Sentences } from '@/components/Sentences';
 import { dayMove } from '@/components/simple/SimpleSetups';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { displaySymbol } from '@/lib/format';
 import type { GoalIdea } from '@/lib/goal-next-idea';
 import type { PaperIdea } from '@/lib/trading/paper-idea';
@@ -37,7 +38,13 @@ export function GoalNextIdea({ idea, company, price, twoTaps }: { idea: GoalIdea
           reasons={reasons}
         />
       </ul>
-      {facts.length > 0 ? <p data-goal-next-facts className="text-sub text-ink-2">{facts.join(' · ')}</p> : null}
+      {facts.length > 0 ? (
+        <p data-goal-next-facts className="text-sub text-ink-2">
+          {facts.map((fact) => <span key={fact} className="block">{fact}</span>)}
+        </p>
+      ) : null}
+      {/* The name is from the Strong list and the count is a rise rate: both carry the one line on what the score is worth. Outside the row, since it is a link. */}
+      <ScoreLabel />
       {twoTaps ? (
         <TryWithPretendMoney symbol={signal.symbol} cameFrom={CAME_FROM} />
       ) : (
