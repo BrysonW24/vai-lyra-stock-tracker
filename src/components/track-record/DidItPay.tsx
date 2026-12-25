@@ -42,6 +42,7 @@ const CAME_FROM: Record<string, string> = {
   message: 'a message',
   plan: 'your plan',
   own_idea: 'your own idea',
+  goal_card: 'your goal card',
 };
 
 /** Reads one trade once, and again on Try again. A reply that is not a whole one is a failed read. */
