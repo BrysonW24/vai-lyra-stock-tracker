@@ -16,6 +16,9 @@ for (const width of [320, 375, 430, 1280]) {
     await page.addInitScript(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
     await signIn(page, reader(`goal-new-reader-${browserName}@example.test`));
 
+    // A second try may find the goal the first one left, so every run starts with none.
+    await page.goto('/');
+    expect(await page.evaluate(() => fetch('/api/account/goal', { method: 'DELETE' }).then((res) => res.status))).toBe(200);
     await page.goto('/?goal=1');
     await card.getByRole('link', { name: 'Set a goal' }).click();
     await expect(page.getByText('Type a target and a date to see what it needs')).toBeVisible();

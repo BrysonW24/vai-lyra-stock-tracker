@@ -1,0 +1,90 @@
+/** @vitest-environment jsdom */
+/** Signed-in Home's goal card with a saved goal: the real page and card, with only the reads stubbed. */
+import { cleanup, render } from '@testing-library/react';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { demoDashboardData } from '@/lib/demo-data';
+
+const goal = { kind: 'amount', targetValue: 250_000, targetDate: '2034-06-30', startAmount: 82_000, startDate: '2026-06-24', monthlyAddition: 500, additionDay: 24, currency: 'AUD' };
+const holding = { ...demoDashboardData.portfolio[0]!, symbol: 'BHP.AX', currency: 'AUD', quantity: 100, averagePrice: 40, currentPrice: 50, marketValue: 5_000 };
+const at = vi.hoisted(() => ({ money: null as unknown, saved: null as unknown, mode: 'supabase', currency: 'AUD' }));
+
+vi.mock('next/server', () => ({ after: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/' }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ ...demoDashboardData, mode: at.mode, portfolio: [{ ...holding, currency: at.currency }] }) }));
+vi.mock('@/lib/goal-saved', () => ({ readSavedGoal: async () => at.saved }));
+vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => at.money }));
+vi.mock('@/lib/market-context-live', () => ({
+  getMarketContextLive: async () => ({ source: 'unavailable', regime: 'neutral' }),
+  getMacroContextLive: async () => null,
+  getFxRatesLive: async () => null,
+}));
+vi.mock('@/lib/setup-status', () => ({ getSetupStatus: async () => ({ signedIn: true, alerts: null }) }));
+vi.mock('@/lib/trading/paper-account-repo', () => ({ getPaperAccountSummaryAuthAware: async () => null }));
+vi.mock('@/lib/twin/repo', () => ({ loadTwinAffinity: async () => null }));
+vi.mock('@/lib/calendar-live', () => ({ getCalendarEventsLive: async () => null }));
+vi.mock('@/lib/intelligence-live', () => ({ getIntelligenceLive: async () => null }));
+vi.mock('@/lib/supabase/server', () => ({ getSessionUser: async () => ({ id: 'reader' }), createSupabaseServiceClient: () => ({}) }));
+vi.mock('@/lib/home-account', () => ({ getHomeAccount: async () => ({ telegramConnected: false, telegramSummary: null, alerts: null }) }));
+vi.mock('@/lib/investor-filings', () => ({ getStoredFundMoves: async () => [] }));
+
+import { SimpleGoal } from '@/components/simple/SimpleGoal';
+
+function goalCard(node: unknown, seen = new Set<unknown>()): ReactElement | null {
+  if (!node || typeof node !== 'object' || seen.has(node)) return null;
+  seen.add(node);
+  if (isValidElement(node) && node.type === SimpleGoal) return node;
+  for (const value of Object.values(isValidElement(node) ? (node.props as object) : node)) {
+    const found = goalCard(value, seen);
+    if (found) return found;
+  }
+  return null;
+}
+
+async function cardText(): Promise<string> {
+  const page = (await import('@/app/page')) as unknown as { default: (props: object) => Promise<ReactNode> };
+  return render(goalCard(await page.default({ searchParams: Promise.resolve({}) }))!).container.textContent ?? '';
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T03:00:00Z') });
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'test-anon-key');
+  Object.assign(at, { mode: 'supabase', currency: 'AUD', saved: { state: 'saved', goal }, money: { baseCurrency: 'AUD', cashAvailable: 86_400, goalTargetAmount: 250_000 } });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
+describe("Home's goal card with a saved goal", () => {
+  it('says how far ahead of the path they are', async () => {
+    const said = await cardText();
+    expect(said).toContain('Towards A$250,000');
+    expect(said).toMatch(/A\$[\d,]+ ahead/);
+  });
+  it.each([[null], [{ baseCurrency: null, cashAvailable: 86_400, goalTargetAmount: 250_000 }]])('with settings that were not read (%j), draws no standing and never says there is no goal', async (money) => {
+    at.money = money;
+    const said = await cardText();
+    expect(said).toContain('Goal saved');
+    expect(said).not.toMatch(/ahead|behind|No goal set/);
+  });
+  it('with no date, asks for one and never counts from the starting amount', async () => {
+    at.saved = { state: 'saved', goal: { ...goal, targetDate: null } };
+    const said = await cardText();
+    expect(said).toContain('Add a date to see the growth it needs');
+    expect(said).not.toContain('168,000');
+  });
+  it('never reads a goal in the old currency as the new one', async () => {
+    Object.assign(at, { currency: 'USD', money: { baseCurrency: 'USD', cashAvailable: 86_400, goalTargetAmount: 250_000 } });
+    const said = await cardText();
+    expect(said).toContain('Your goal is in Australian dollars.');
+    expect(said).toContain('no progress is drawn');
+    expect(said).not.toMatch(/Towards|%|ahead|behind/);
+  });
+  it('shows no saved goal beside sample data', async () => {
+    at.mode = 'demo';
+    expect(await cardText()).not.toMatch(/ahead|behind the path/);
+  });
+});

@@ -118,6 +118,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   );
   const book = bookTotals(data.portfolio, baseCurrency, cashAvailable, fx);
   const inBase = book.currency === baseCurrency;
+  const goalCurrency = savedGoal.state === 'saved' ? savedGoal.goal.currency : baseCurrency;
   const equity = book.value + cashAvailable;
   const goal = computeGoalProgress({
     equity,
@@ -128,7 +129,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     currency: book.currency,
     cashAvailable,
     monthlyContribution: inBase ? (constraints?.monthlyContribution ?? null) : null,
-    targetAmount: inBase ? (constraints?.goalTargetAmount ?? null) : null,
+    // A goal set before the account's currency changed is still in the old one: its figure is never read as the new one.
+    targetAmount: inBase && goalCurrency === baseCurrency ? (constraints?.goalTargetAmount ?? null) : null,
     primaryGoal: constraints?.primaryGoal ?? null,
   });
   const direct = directCallsAllowed({ email: user?.email, solo: soloMode });
@@ -231,7 +233,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={baseCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} /></> },
+    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} /></> },
     { id: 'scores', node: <SimpleScores data={data} /> },
     { id: 'paper-bot', node: <SimplePractice account={paperAccount} /> },
     { id: 'ai-offer', node: <SimpleAsk /> },

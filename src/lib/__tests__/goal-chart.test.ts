@@ -22,6 +22,11 @@ describe('pathLines', () => {
     expect(pathLines(standingOn(plan, '2026-12-25', 80_000))).toEqual([expect.stringMatching(/^The path says .* behind\.$/)]);
     expect(pathLines(standingOn(plan, '2026-12-25', 300_000))).toEqual([expect.stringMatching(/^You have A\$300,000, at or past/)]);
   });
+  it('says nothing about a goal with no date: those lines count from the day it was set, not from what they have now', () => {
+    const standing = standingOn({ ...plan, targetDate: null }, '2026-12-25', 91_400);
+    expect(standing.lines.join(' ')).toContain('A$168,000');
+    expect(pathLines(standing)).toEqual([]);
+  });
 });
 
 describe("Home's goal card", () => {

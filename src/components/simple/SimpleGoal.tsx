@@ -217,7 +217,7 @@ export function SimpleGoal({
   totalsNote?: string | null;
   /** The account's own currency: when the book is in another, every figure names its currency. */
   accountCurrency?: string | null;
-  /** The currency a saved goal is in: the account's. A book shown in another draws no progress toward it. */
+  /** The currency a saved goal is in: the account's, or the one it had when the goal was set. A book shown in another draws no progress toward it. */
   goalCurrency?: string | null;
   currentTarget?: number | null;
   canSetTarget?: boolean;
@@ -289,7 +289,7 @@ export function SimpleGoal({
           {goalNoCurrency ? <p className="text-xs text-ink-2">Progress shows once your currency is set.</p> : null}
           {goalElsewhere ? (
             <div data-goal-elsewhere className="text-xs text-ink-2">
-              <p>Your goal is in {currencyWord(goalCurrency)}, your account&apos;s currency.</p>
+              <p>Your goal is in {currencyWord(goalCurrency)}{accountCurrency === null || goalCurrency === accountCurrency ? <>, your account&apos;s currency</> : null}.</p>
               <p>Your book is shown in {currencyWord(currency)}, so no progress is drawn.</p>
             </div>
           ) : null}

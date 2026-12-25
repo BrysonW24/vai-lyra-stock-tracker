@@ -138,6 +138,8 @@ function keepGoal(tables, userId, asked) {
   }
   const profile = tables.operator_profiles.find((row) => row.user_id === userId);
   if (profile) profile.goal_target_amount = asked?.p_kind === 'amount' ? asked.p_target_value : null;
+  // Saving writes the monthly amount too; clearing leaves it.
+  if (profile && asked) profile.monthly_contribution = asked.p_monthly_addition;
 }
 
 /**
