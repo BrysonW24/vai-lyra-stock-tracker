@@ -123,8 +123,9 @@ it('still shows on a first view whose database answers after SEC has been read',
 
 it('names the filings under the page on that first view, though the company has no yearly accounts to name them', async () => {
   // SEC's answer here has quarters only, so nothing but the results row is from a filing.
-  expect(renderToStaticMarkup(await SourcedSourceLine({ symbol: SYMBOL, readAt: null }))).toContain('Filings: SEC');
-  expect(renderToStaticMarkup(await SourcedSourceLine({ symbol: 'NOT-SCANNED', readAt: null }))).not.toContain('SEC');
+  const line = async (symbol: string) => renderToStaticMarkup(await SourcedSourceLine({ symbol, readAt: null })).replace(/\s/g, ' ');
+  expect(await line(SYMBOL)).toContain('Filings: SEC');
+  expect(await line('NOT-SCANNED')).not.toContain('SEC');
 });
 
 it('a name outside the scan waits for nothing', async () => {
