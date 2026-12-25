@@ -43,6 +43,8 @@ export interface SoldParcel extends SaleIdentity {
   soldOn: string;
   /** Brought in by them, less their part of the sale fee. */
   worth: number;
+  /** Costed at the holding's average and dated from its first purchase, not taken off the oldest purchase: a sale recorded in Ask to an account. */
+  atAverage?: boolean;
   tax: SoldTax;
 }
 
