@@ -143,6 +143,28 @@ def test_a_measure_is_still_not_a_company():
     assert tagged("5-Micron Filters Sell Out") == []
 
 
+@pytest.mark.parametrize(("headline", "symbols"), [
+    ("PLTR stock falls after results", ["PLTR"]),
+    ("Snapchat adds a new tab", ["SNAP"]),
+    ("Pure Storage changes its name", ["P"]),
+    ("Dell Curry on his son's record", []),
+    ("Cisco, Texas votes on a new water plant", []),
+    ("Cisco and Dell plan servers", ["CSCO", "DELL"]),
+])
+def test_other_ways_a_headline_prints_a_name_or_only_seems_to(headline, symbols):
+    assert tagged(headline) == symbols
+
+
+def test_a_bare_ticker_counts_only_when_it_is_no_word_and_stands_alone():
+    from workers.intelligence_worker.company_names import BARE_TICKERS
+
+    assert BARE_TICKERS <= {symbol for symbol, *_ in CASES}
+    for symbol in ("AI", "ON", "NET", "TEAM", "PATH", "S", "P", "SNAP", "COIN", "HOOD", "PTC", "MAR"):
+        assert symbol not in BARE_TICKERS
+        assert tagged(f"Shares {symbol} the move") == []
+    assert tagged("The XPLTR index and pltr") == []
+
+
 def test_the_company_finnhub_was_asked_about_is_not_enough():
     assert tagged("Three software names to watch", "Growth stocks fell on Tuesday.") == []
 

@@ -5,7 +5,8 @@ file only says how a headline prints a name, and which names are too ordinary to
 answer about one company is no proof that a story is about it: the story has to name it.
 
 A name counts in one of three ways:
-- its ticker written as one: "$MU" or "(NASDAQ: MU)". Never bare: AI, ON, NET, TEAM, PATH and S are also words;
+- its ticker written as one: "$MU" or "(NASDAQ: MU)". Bare only when it is in BARE_TICKERS: AI, ON, NET, TEAM, PATH
+  and S are also words;
 - its full name, or a short name checked here to mean the company and nothing else;
 - any other single word (Block, Snap, Workday) only beside its ticker or a legal ending: "Snap Inc", "Block (XYZ)".
 
@@ -57,15 +58,24 @@ ALSO_PRINTED: dict[str, tuple[str, ...]] = {
     "CDNS": ("Cadence Design",),
     "CTSH": ("Cognizant Technology",),
     "ON": ("onsemi",),
+    "P": ("Pure Storage",),
     "SMCI": ("Super Micro", "Supermicro"),
+    "SNAP": ("Snapchat",),
     "TSM": ("TSMC",),
     "ZM": ("Zoom Video Communications",),
 }
 
+# Tickers that are no word and no other body's initials, so a headline's "PLTR stock falls" names the company.
+BARE_TICKERS = frozenset("""
+    ABNB ADSK AFRM AKAM AMAT ANET ASML CDNS COHR CRWV CSCO CTSH DOCN ENTG ESTC FTNT GTLB INTC INTU KLAC LRCX MCHP MRVL
+    NBIS NFLX NTAP NXPI ORCL PLTR PYPL QCOM QLYS RBLX RDDT SMCI SNPS SWKS TENB TSLA TWLO VRNS WDAY
+""".split())
+
 # Phrases that hold a name and are about something else. Taken out before any name is looked for.
 PHRASES = tuple(re.compile(phrase, re.IGNORECASE) for phrase in (
     r"\barista records\b",
-    r"\bmichael dell\b|\bdell (?:children|medical|seton)\b",
+    r"\bmichael dell\b|\bdell (?:children|medical|seton|curry|comics|publishing|rapids)\b",
+    r"\bcisco,? (?:texas|tx)\b|\bcisco kid\b",
     r"\bintel(?:ligence)? (?:chiefs?|agenc(?:y|ies)|committee|officials?|sharing|leaks?|briefings?|community|sources?|officers?)\b",
     r"\b(?:threat|house|senate|military|us|u\.s\.) intel\b",
     # A measure, by the words round it: a number alone may be a year or a count ("2026 Tesla sales").
@@ -158,7 +168,8 @@ def _beside(name: str, symbol: str) -> re.Pattern[str]:
 
 @lru_cache(maxsize=None)
 def _ticker(symbol: str) -> re.Pattern[str]:
-    return re.compile(rf"(?:(?<![A-Za-z0-9])\$|\b{_EXCHANGE}){re.escape(symbol)}(?![A-Za-z0-9]|\.[A-Z])")
+    bare = r"|(?<![A-Za-z0-9$.-])" if symbol in BARE_TICKERS else ""
+    return re.compile(rf"(?:(?<![A-Za-z0-9])\$|\b{_EXCHANGE}{bare}){re.escape(symbol)}(?![A-Za-z0-9]|\.[A-Z])")
 
 
 def prepared(headline: str, summary: str) -> str:

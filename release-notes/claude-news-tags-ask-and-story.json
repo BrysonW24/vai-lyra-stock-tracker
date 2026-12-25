@@ -1,0 +1,8 @@
+{
+  "title": "Ask finds news about quieter companies",
+  "highlights": [
+    "Ask now looks up a company's own stories, so news about a quieter company is found behind busier ones.",
+    "On a busy news day, the market story keeps the stories it would have shown before."
+  ],
+  "bump": "patch"
+}
