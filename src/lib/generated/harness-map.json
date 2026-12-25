@@ -893,6 +893,7 @@
       "section": "Feature pages",
       "paths": [
         "src/app/account/",
+        "src/app/ask/",
         "src/app/awards/",
         "src/app/story/",
         "src/app/briefing/",
