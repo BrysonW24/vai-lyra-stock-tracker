@@ -3,7 +3,7 @@
   "highlights": [
     "Lyra once saved some account trades in US dollars without checking. On an ASX share, that trade now says its currency is unknown.",
     "This shows on Trades, on a holding's own trades and on Changes Lyra made. Ask already says the same.",
-    "Your saved trades are not changed, and no total used the wrong currency."
+    "Your saved trades are not changed."
   ],
   "bump": "patch"
 }
