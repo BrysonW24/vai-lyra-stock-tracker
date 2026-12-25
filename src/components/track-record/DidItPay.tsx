@@ -122,6 +122,42 @@ function levelWords(level: Level, soldOn: string | null, now: Date): string {
   return level.checkedTo ? `Not reached by ${dayOf(level.checkedTo, now)}` : 'Not checked yet';
 }
 
+/** What each line is, with the answer's own figure, and the mark for a sale. The fund's is left out when `fundPct` is null. */
+function PictureKeys({ symbol, move, fund, fundPct, sold }: { symbol: string; move: Move; fund: string | null; fundPct: number | null; sold: boolean }) {
+  const keys: ChartKey[] = [
+    { name: symbol, value: moveWords(move.pct).text, slot: 'own' },
+    ...(fund && fundPct !== null ? [{ name: fund, value: moveWords(fundPct).text, slot: 'index' as const }] : []),
+  ];
+  return (
+    <div className="mt-[8px] space-y-[4px]">
+      <ChartKeys keys={keys} label="Lines in the chart" />
+      <PinKeys kinds={sold ? ['sell'] : []} label="Marks on the line" />
+    </div>
+  );
+}
+
+/**
+ * Keeps the picture's place while its prices are read, so nothing under it moves when it is drawn. The answer is
+ * known by then, so the room is measured by the same keys, unseen, however they wrap: the chart is 112px and the
+ * days under it 24px.
+ */
+function PictureWaits({ trade, fund, move }: { trade: PretendTrade; fund: string | null; move: Move }) {
+  return (
+    <div aria-busy="true">
+      <p role="status" className="sr-only">
+        Reading the daily prices
+      </p>
+      <div aria-hidden className="relative">
+        <div className="invisible">
+          <div className="h-[136px]" />
+          <PictureKeys symbol={trade.symbol} move={move} fund={fund} fundPct={move.indexPct} sold={trade.sold !== null && trade.sold.on > trade.countedFrom} />
+        </div>
+        <span className={`absolute inset-0 block ${SKELETON}`} />
+      </div>
+    </div>
+  );
+}
+
 /**
  * The share against the fund, with the sale marked on the share's line. Nothing draws without the daily closes.
  * The key gives the answer's own figures (`move`: the kept result, or the sale's), never the end of the line:
@@ -130,11 +166,8 @@ function levelWords(level: Level, soldOn: string | null, now: Date): string {
 function Picture({ trade, lines, fund, move, now }: { trade: PretendTrade; lines: DrawnLines; fund: string | null; move: Move; now: Date }) {
   const soldAt = trade.sold ? lines.days.indexOf(trade.sold.on) : -1;
   const pins: ChartPin[] = soldAt > 0 && trade.sold ? [{ at: soldAt, kind: 'sell', title: `Sold ${dayOf(trade.sold.on, now, true)}` }] : [];
+  // No line for the fund when its result is not known: the page says so, and a line would answer it.
   const fundPct = lines.fund && fund ? move.indexPct : null;
-  const keys: ChartKey[] = [
-    { name: trade.symbol, value: moveWords(move.pct).text, slot: 'own' },
-    ...(fund && fundPct !== null ? [{ name: fund, value: moveWords(fundPct).text, slot: 'index' as const }] : []),
-  ];
   const first = dayOf(lines.days[0], now);
   const end = dayOf(lines.lastDay, now);
   const label = [
@@ -146,11 +179,8 @@ function Picture({ trade, lines, fund, move, now }: { trade: PretendTrade; lines
     .join(', ');
   return (
     <div>
-      <AgainstIndexChart own={lines.share} index={lines.fund} days={[first, end]} label={label} pins={pins} />
-      <div className="mt-[8px] space-y-[4px]">
-        <ChartKeys keys={keys} label="Lines in the chart" />
-        <PinKeys kinds={pins.length ? ['sell'] : []} label="Marks on the line" />
-      </div>
+      <AgainstIndexChart own={lines.share} index={fundPct !== null ? lines.fund : null} days={[first, end]} label={label} pins={pins} />
+      <PictureKeys symbol={trade.symbol} move={move} fund={fund} fundPct={fundPct} sold={pins.length > 0} />
     </div>
   );
 }
@@ -193,15 +223,16 @@ function Result({ read, prices, now }: { read: Ready; prices: PricesState; now: 
         {lines && pay.move ? (
           <>
             <Picture trade={trade} lines={lines} fund={fund} move={pay.move} now={now} />
-            {!lines.fund && pay.move.indexPct !== null ? <p className="text-sub text-ink-3">The fund&apos;s daily prices could not be read, so only the share is drawn.</p> : null}
+            {!lines.fund && pay.move.indexPct !== null ? (
+              <p className="text-sub text-ink-3">
+                {prices.state === 'ready' && prices.index.state === 'no_price' && prices.index.why === 'no_match'
+                  ? "The fund's daily prices no longer match its price when you bought, so only the share is drawn."
+                  : "The fund's daily prices could not be read, so only the share is drawn."}
+              </p>
+            ) : null}
           </>
-        ) : pay.state === 'result' && prices.state === 'loading' ? (
-          <div aria-busy="true">
-            <p role="status" className="sr-only">
-              Reading the daily prices
-            </p>
-            <span aria-hidden className={`block h-[112px] w-full ${SKELETON}`} />
-          </div>
+        ) : pay.state === 'result' && pay.move && prices.state === 'loading' ? (
+          <PictureWaits trade={trade} fund={fund} move={pay.move} />
         ) : pay.state === 'result' ? (
           <p className="text-sub text-ink-3">
             {prices.state === 'ready' && prices.share.state === 'no_price' && prices.share.why === 'no_match'
@@ -289,7 +320,7 @@ export function DidItPayView({ read, prices, onRetry, now = new Date() }: { read
           </p>
           <span aria-hidden className={`block h-[40px] w-[96px] ${SKELETON}`} />
           <span aria-hidden className={`block h-[20px] w-[220px] max-w-full ${SKELETON}`} />
-          <span aria-hidden className={`block h-[112px] w-full ${SKELETON}`} />
+          <span aria-hidden className={`block h-[168px] w-full ${SKELETON}`} />
         </section>
       ) : read.state === 'ready' ? (
         <Result read={read} prices={prices} now={now} />

@@ -171,6 +171,21 @@ describe('the picture and its source', () => {
     expect(answer()).toContain("The fund's daily prices could not be read, so only the share is drawn.");
   });
 
+  it('says the fund was read and no longer matches, when that is why it is not drawn', () => {
+    show(ready(NVDA), { state: 'ready', share: line('NVDA', DAYS, [0, 1.1, 2, 4.2]), index: { state: 'no_price', symbol: 'QQQ', why: 'no_match' } });
+    expect(answer()).toContain("The fund's daily prices no longer match its price when you bought, so only the share is drawn.");
+    expect(answer()).not.toContain('could not be read');
+  });
+
+  it("draws no line for the fund when the fund's result is not known, though its prices were read", () => {
+    const { container } = show(ready(row('NVDA', '2026-11-23T15:00:00Z', 182, { return_5d: 1.1, return_20d: 4.2 })), PRICES);
+    expect(answer()).toContain('No index price, so ahead or behind is not known');
+    expect(container.querySelector('[data-line="own"]')).toBeTruthy();
+    expect(container.querySelector('[data-line="index"]')).toBeNull();
+    expect(screen.getByRole('img', { name: 'NVDA from 23 Nov to 22 Dec: +4.2%' })).toBeTruthy();
+    expect(answer()).not.toContain('only the share is drawn');
+  });
+
   it('does not call a price from a session still open a close', () => {
     show(ready(NVDA), { state: 'ready', share: line('NVDA', DAYS, [0, 1.1, 2, 4.2], false), index: line('QQQ', DAYS, [0, 0.4, 1.5, 3.1], false) });
     expect(page()).toContain('Prices: Yahoo Finance, before the close on Tue 22 Dec · Before dividends and fees');
