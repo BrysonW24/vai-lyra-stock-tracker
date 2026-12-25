@@ -78,7 +78,7 @@ const feet = ([first, middle, last]: [string, string, string], y: number, at = 1
 ];
 
 /** One rise, fast at first and slow at the end: the first and last four weeks shaded from where each began. */
-export const MOMENTUM_PICTURE: Sketch = (() => {
+export const MOMENTUM_PICTURE: Sketch = ((): Sketch => {
   const line = along(MOMENTUM, WHOLE);
   const weeks = line.split(' ');
   const part = (from: number, to: number): SketchPart => ({ shape: [...weeks.slice(from, to + 1), `${weeks[to]!.split(',')[0]},${weeks[from]!.split(',')[1]}`].join(' '), fill: 'one', faint: 0.16 });
@@ -119,7 +119,7 @@ export const MOVING_AVERAGES_PICTURE: Sketch = {
 };
 
 /** The price above and its RSI below: under 30 for weeks while the price keeps falling. */
-export const OVERSOLD_PICTURE: Sketch = (() => {
+export const OVERSOLD_PICTURE: Sketch = ((): Sketch => {
   const [price, rsi] = [beside(UPPER), beside(LOWER)];
   return {
     size: [256, 208],
@@ -141,7 +141,7 @@ export const OVERSOLD_PICTURE: Sketch = (() => {
 })();
 
 /** Two averages with the gap between them shaded, then that gap drawn alone against nought. */
-export const MACD_PICTURE: Sketch = (() => {
+export const MACD_PICTURE: Sketch = ((): Sketch => {
   const [fast, slow, gap] = [along(FAST, UPPER), along(SLOW, UPPER), along(MACD, LOWER)];
   const nought = down(LOWER, 50);
   return {
