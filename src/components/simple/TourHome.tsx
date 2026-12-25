@@ -99,12 +99,16 @@ export function TourHomeWatching({ data, sample, start }: { data: DashboardData;
 /** What an account would do for this visitor, on Home's one account line. */
 export function TourAccountWords({ start }: { start: TourShown }) {
   const book = useTourBook(start);
-  const [held, setHeld] = useState(0);
+  // Not read yet is null. A visitor shown Mine kept a holding here last time, so until this browser is read the line
+  // already says holdings come along, without their number: the words then stay the same length, and on a small phone
+  // the same number of lines, so Sign in and Create account do not move.
+  const [held, setHeld] = useState<number | null>(null);
   useEffect(() => {
     const read = () => setHeld(loadLocalHoldings().length);
     read();
     window.addEventListener(PORTFOLIO_CHANGED_EVENT, read);
     return () => window.removeEventListener(PORTFOLIO_CHANGED_EVENT, read);
   }, []);
-  return <>{book === 'mine' && held > 0 ? comeAlong(held) : 'See your own holdings on every device'}</>;
+  if (book !== 'mine' || held === 0) return <>See your own holdings on every device</>;
+  return <>{held === null ? 'Your holdings come along' : comeAlong(held)}</>;
 }

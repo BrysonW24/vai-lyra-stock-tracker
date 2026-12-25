@@ -156,4 +156,19 @@ describe('Home on Look around', () => {
     expect(sent).not.toContain('Sample watchlist');
     expect(sent).toContain('Loading your portfolio');
   });
+
+  it('the account line already says holdings come along on the page that is sent, so it keeps its length once this browser is read', async () => {
+    saveLocalHoldings([BHP]);
+    const sent = renderToString(<GettingStartedBanner tour="mine" />);
+    expect(sent).toContain('Your holdings come along');
+    expect(sent).not.toContain('See your own holdings on every device');
+
+    render(<GettingStartedBanner tour="mine" />);
+    expect(await screen.findByText('Your holding comes along')).toBeTruthy();
+  });
+
+  it('with nothing kept after all, the account line goes back to what an account is for', async () => {
+    render(<GettingStartedBanner tour="mine" />);
+    expect(await screen.findByText('See your own holdings on every device')).toBeTruthy();
+  });
 });
