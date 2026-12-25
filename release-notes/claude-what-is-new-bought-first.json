@@ -1,8 +1,0 @@
-{
-  "title": "What is new says what a contract bought, and shows results by itself",
-  "highlights": [
-    "On a stock's page, a US government contract now leads with what was bought, and no words are cut to fit. The buyer and the day are on the small line under it.",
-    "A company's latest results now show under What is new without anyone opening Company figures first. The first visit has Lyra read the accounts, and the next one shows them."
-  ],
-  "bump": "patch"
-}

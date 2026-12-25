@@ -1,7 +1,0 @@
-{
-  "title": "See and remove the sales your broker files saved",
-  "highlights": [
-    "Portfolio has a new row, Shares you sold, once a broker import has saved a sale. It lists each sale with its price, day and brokerage.",
-    "Remove one sale, or everything one import added. Lyra asks first, says what changes, and gives you Undo."
-  ]
-}

@@ -1,9 +1,0 @@
-{
-  "title": "Lyra starts keeping count of how often each theme is in the news",
-  "highlights": [
-    "Each weeknight Lyra now counts how many stories four free sources (NASA, CISA, the US energy agency EIA and Robohub) published, in all and for each theme. It keeps only the numbers for good, not the stories.",
-    "A day when a feed could not be read is marked as missing, so it is never mistaken for a quiet day.",
-    "No screen shows these counts yet, so nothing on your screens changes."
-  ],
-  "bump": "patch"
-}
