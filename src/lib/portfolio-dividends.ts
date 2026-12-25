@@ -124,6 +124,9 @@ export interface DividendsComing {
   notes: string[];
 }
 
+/** What "Dividends coming" always says once it has a date to draw. The card keeps room for these lines while it reads. */
+export const COMING_FACTS = ['Each date is the ex-dividend date, and the money comes later.', 'Amounts are before tax.'];
+
 export function dividendsComing({ holdings, actions, currencies, into, slotOf, now = new Date() }: DividendsComingInput): DividendsComing {
   const start = localDayIso(now, EX_DATE_ZONE);
   const place = (day: string) => (at(day) - at(start)) / (AHEAD_DAYS * DAY_MS);
@@ -197,8 +200,7 @@ export function dividendsComing({ holdings, actions, currencies, into, slotOf, n
   return {
     words: [
       `${total} in the next three months${estimates ? ", from last year's dates and amounts" : ''}.`,
-      'Each date is the ex-dividend date, and the money comes later.',
-      'Amounts are before tax.',
+      ...COMING_FACTS,
     ],
     dots,
     ticks: firsts.map((day) => ({ text: shortDay(day).split(' ')[1]!, at: place(day) })).filter((tick) => tick.at <= 1),
