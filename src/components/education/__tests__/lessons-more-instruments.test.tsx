@@ -63,9 +63,13 @@ describe('the five newer lessons', () => {
     expect(sale.container.querySelector('[data-try-note]')!.textContent).toBe('For an Australian resident. Covers growth up to 30 June 2027. Lyra is not a tax adviser.');
     expect(screen.getByText('For growth from 1 July 2027 the half goes, and a different rule starts.')).toBeTruthy();
     expect(screen.getByText('A registered tax agent can say what applies to you.')).toBeTruthy();
+    // A threshold on a screen carries its source and the day it was read.
+    expect(sale.container.textContent).toContain('the rule is from the Australian Taxation Office, "Capital gains tax reform", updated 18 Dec 2026, read 25 Dec 2026');
     sale.unmount();
     const franking = play('dividends-and-tax', 'dividends-and-franking');
     expect(franking.container.querySelector('[data-try-note]')!.textContent).toBe('For an Australian resident. Medicare levy left out. Lyra is not a tax adviser.');
+    // No number of days without a source that was opened and read.
+    expect(franking.container.textContent).not.toMatch(/\d+ days/);
   });
 
   it('answers each question from the lesson\'s own figures', () => {

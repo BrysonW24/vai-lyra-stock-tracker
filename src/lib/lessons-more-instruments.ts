@@ -12,7 +12,11 @@ import type { Lesson, Track } from '@/lib/lessons';
  * Two dates end what these lessons say. ASIC's limit on a retail client's CFD loss runs to 23 May 2027 unless
  * renewed. The half of a gain left out after 12 months covers growth up to 30 June 2027: the tax office's page
  * "Capital gains tax reform" (QC 108170) says a different rule starts for gain made from 1 July 2027. The tax lesson
- * says the rule ends and does not teach the new one, so it has to be written again for July 2027.
+ * says the rule ends and does not teach the new one, so it has to be written again for July 2027. The picture's
+ * caption names that page and the day it was read, in the words of `CGT_SOURCE_LINES` (src/lib/cgt.ts).
+ *
+ * The franking lesson gives no number of days for how long shares must be held: the tax office's rule was read only
+ * through search results, so the figure stays out until someone opens the page and can name it and its date.
  *
  * The sums: a sold $50 call pays $3 and no more; with the share bought at $50 it loses below $47, and without the
  * share it loses above $53 with no limit. 100 units at $50, 51, 49, 46 and 44 move a $500 deposit by +100, -200, -300
@@ -237,7 +241,7 @@ const FRANKING: Lesson = {
       lines: [
         'You add the dividend and the credit to your income, then take the credit off your tax.',
         'Any left over can be refunded.',
-        'You usually need to have held the shares at least 45 days.',
+        'You usually need to have held the shares for a minimum time.',
         'Companies in the United States do not attach these credits.',
         'Lyra is not a tax adviser.',
       ],
@@ -278,7 +282,7 @@ const TAX_ON_A_SALE: Lesson = {
           { says: 'A$500 left out', at: [244, 124], lean: 'end', look: 'quiet' },
         ],
         label: 'The same A$1,000 gain sold before and after 12 months: held 10 months, all A$1,000 is taxed, and held 14 months, A$500 is taxed and A$500 is left out',
-        caption: 'A made-up gain on shares sold before 1 July 2027, for an Australian resident',
+        caption: 'A made-up gain on shares sold before 1 July 2027; the rule is from the Australian Taxation Office, "Capital gains tax reform", updated 18 Dec 2026, read 25 Dec 2026',
       },
       line: 'Held over 12 months, half the gain is left out.',
       lines: [
