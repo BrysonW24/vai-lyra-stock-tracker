@@ -106,7 +106,9 @@ describe('a renewal that lands after Sign out', () => {
   it.each(BEHIND)('a request made %s for %s does not see it and changes nothing saved', async (_by, path, headers) => {
     await pressedWhileRenewing();
     const behind = await ask(path, headers);
-    expect(seen(behind)).toContain(SIGNED_OUT);
+    // A page is turned away to the welcome page; anything else goes on without the sign-in.
+    if (path === '/portfolio') expect(behind.headers.get('location')).toContain('/welcome');
+    else expect(seen(behind)).toContain(SIGNED_OUT);
     expect(seen(behind)).not.toContain(NAME);
     signIn('second');
     const second = jar.get(NAME);
