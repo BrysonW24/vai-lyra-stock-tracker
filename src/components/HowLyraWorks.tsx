@@ -3,7 +3,7 @@ import scoutSources from '@/lib/generated/scout-sources.json';
 import { MIN_SAMPLE_FOR_CONFIDENCE, WIN_THRESHOLD_PCT } from '@/lib/track-record';
 import { MIN_SPELLS } from '@/lib/score-test';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
-import { MESSAGE_SCORE_LINE, SCREEN_SCORE_LINE, TESTED_SCORE_LINE } from '@/lib/bar-basis';
+import { MESSAGE_SCORE_LINE, MOST_SCREENS_LINE, TESTED_SCORE_LINE } from '@/lib/bar-basis';
 import { HOW_IT_WORKS_ANCHOR } from '@/lib/how-it-works-links';
 import { SCORE_BANDS_SENTENCE, STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
@@ -206,7 +206,7 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
               <strong className="text-ink">{STRONG_SCORE}</strong> is a strong setup.
             </p>
             <p>A high score is a fallen share turning up, not a breakout.</p>
-            <p>{SCREEN_SCORE_LINE}</p>
+            <p>{MOST_SCREENS_LINE}</p>
             <p>{MESSAGE_SCORE_LINE}</p>
             <p>{TESTED_SCORE_LINE}</p>
           </Section>

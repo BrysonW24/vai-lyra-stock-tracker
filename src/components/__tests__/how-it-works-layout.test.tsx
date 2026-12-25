@@ -214,7 +214,7 @@ describe("How Lyra works", () => {
     const { container } = render(<HowLyraWorks />);
     const score = sections(container).find((row) => row.querySelector(`#${HOW_IT_WORKS_ANCHOR.score}`) || row.id === HOW_IT_WORKS_ANCHOR.score)!;
     for (const line of [
-      "The score on screen is worked out from daily prices.",
+      "Most screens work the score out from daily prices.",
       "Alerts and daily messages use hourly prices, so the two can differ.",
       "Track Record tests the hourly one.",
     ])
