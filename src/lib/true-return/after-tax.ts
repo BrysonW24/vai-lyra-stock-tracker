@@ -133,7 +133,8 @@ export function afterTax({ book, taxPct, earlierLosses = 0, rates, today }: Afte
 }
 
 export interface TaxRule {
-  rule: string;
+  /** One sentence to an entry, so a screen gives each its own line. */
+  rule: readonly string[];
   page: string;
   url: string;
   /** The date the page or document carries, or null when it was not seen. */
@@ -154,44 +155,62 @@ const GUIDE = {
 
 export const AFTER_TAX_RULES: readonly TaxRule[] = [
   {
-    rule: 'The 50% discount stays for gain made before 1 July 2027. From that day the cost is adjusted for inflation instead.',
+    rule: [
+      'The 50% discount stays for gain made before 1 July 2027.',
+      'From that day the cost is adjusted for inflation instead.',
+    ],
     page: 'Australian Taxation Office, "Capital gains tax reform"',
     url: 'https://www.ato.gov.au/individuals-and-families/investments-and-assets/capital-gains-tax/capital-gains-tax-reform',
     dated: '18 Dec 2026',
     opened: '25 Dec 2026',
   },
   {
-    rule: 'The 12 months leave out the day of purchase and the day of sale. The day of sale is the day of the contract, not the day it settles.',
+    rule: [
+      'The 12 months leave out the day of purchase and the day of sale.',
+      'The day of sale is the day of the contract, not the day it settles.',
+    ],
     page: 'Australian Taxation Office, "CGT discount"',
     url: 'https://www.ato.gov.au/individuals-and-families/investments-and-assets/capital-gains-tax/calculating-your-cgt/cgt-discount',
     dated: null,
     opened: null,
   },
-  { rule: "Losses come off gains before the discount: the year's own first, then earlier years'. What is left over carries forward with no time limit, and never comes off other income.", ...GUIDE },
   {
-    rule: 'The person chooses which gains the losses come off first.',
+    rule: [
+      "Losses come off gains before the discount: the year's own first, then earlier years'.",
+      'What is left over carries forward with no time limit, and never comes off other income.',
+    ],
+    ...GUIDE,
+  },
+  {
+    rule: ['The person chooses which gains the losses come off first.'],
     page: 'Income Tax Assessment Act 1997, section 102-5',
     url: 'https://www.legislation.gov.au/C2004A05138/2024-12-11/2024-12-11/text/original/epub/OEBPS/document_3/document_3.html',
     dated: '11 Dec 2024',
     opened: null,
   },
   {
-    rule: 'The cost counts brokerage on the purchase and on the sale. An amount paid in another currency is changed to Australian dollars at the rate of that day.',
+    rule: [
+      'The cost counts brokerage on the purchase and on the sale.',
+      'An amount paid in another currency is changed to Australian dollars at the rate of that day.',
+    ],
     page: 'Australian Taxation Office, "Cost base of assets"',
     url: 'https://www.ato.gov.au/individuals-and-families/investments-and-assets/capital-gains-tax/calculating-your-cgt/cost-base-of-asset',
     dated: null,
     opened: null,
   },
-  { rule: 'What a sale in another currency brings in is changed to Australian dollars at the rate of the day of sale.', ...GUIDE },
+  { rule: ['What a sale in another currency brings in is changed to Australian dollars at the rate of the day of sale.'], ...GUIDE },
   {
-    rule: 'A share split is not a sale. The new shares keep the first purchase day and share its cost.',
+    rule: [
+      'A share split is not a sale.',
+      'The new shares keep the first purchase day and share its cost.',
+    ],
     page: 'Australian Taxation Office, Taxation Determination TD 2000/10',
     url: 'https://www.ato.gov.au/law/view/document?docid=txd%2Ftd200010%2Fnat%2Fato%2F00001&pit=99991231235958',
     dated: '2000',
     opened: null,
   },
   {
-    rule: 'Where the shares sold cannot be told apart, the first bought can be counted as the first sold.',
+    rule: ['Where the shares sold cannot be told apart, the first bought can be counted as the first sold.'],
     page: 'Australian Taxation Office, Taxation Determination TD 33',
     url: 'https://www.ato.gov.au/law/view/document?DocID=CGD/TD33/NAT/ATO/00001&PiT=99991231235958',
     dated: null,
@@ -203,11 +222,15 @@ export const AFTER_TAX_RULES: readonly TaxRule[] = [
 export const AFTER_TAX_LEAVES_OUT: readonly string[] = [
   'This is an estimate, not tax advice.',
   'It is for a person who is an Australian resident for tax, not a company, a trust or a super fund.',
-  'It uses one tax rate, yours. A large gain can move part of your income to a higher rate.',
-  'It counts only the shares in Lyra. Other gains and losses, such as property or crypto, change the answer.',
-  'It takes the first shares bought as the first sold. You may be able to choose others.',
+  'It uses one tax rate, yours.',
+  'A large gain can move part of your income to a higher rate.',
+  'It counts only the shares in Lyra.',
+  'Other gains and losses, such as property or crypto, change the answer.',
+  'It takes the first shares bought as the first sold.',
+  'You may be able to choose others.',
   'Shares saved as one holding are counted from their first purchase day, even if some were bought later.',
   'It leaves out brokerage on shares you have not sold yet.',
   'It leaves out tax on dividends, franking credits and tax paid to another country.',
-  'US dollars are changed at European Central Bank rates. The tax office uses Reserve Bank of Australia rates, which differ a little.',
+  'US dollars are changed at European Central Bank rates.',
+  'The tax office uses Reserve Bank of Australia rates, which differ a little.',
 ];
