@@ -30,6 +30,7 @@ export const DYNAMIC: Record<string, string> = {
   '/themes/[slug]/[part]/all': '/themes/cybersecurity/funds/all',
   '/themes/[slug]/idea': '/themes/cybersecurity/idea',
   '/tickers/[symbol]': '/tickers/NVDA',
+  '/tickers/[symbol]/events': '/tickers/NVDA/events',
   '/tickers/[symbol]/more': '/tickers/NVDA/more',
 };
 

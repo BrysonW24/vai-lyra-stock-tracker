@@ -10,11 +10,12 @@ import { HowItIsDoing } from '@/components/tickers/HowItIsDoing';
 import { WhatIsNew, WhatIsNewCard } from '@/components/tickers/WhatIsNew';
 import { whatIsNew, type NewReason } from '@/components/tickers/what-is-new';
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn(), quarters: vi.fn(), index: vi.fn(), later: vi.fn(), closes: vi.fn() }));
+const mocks = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn(), quarters: vi.fn(), index: vi.fn(), later: vi.fn(), closes: vi.fn(), events: vi.fn() }));
 vi.mock('@/lib/market/daily-closes', () => ({ readDailyCloses: mocks.closes }));
 // The candles have their own tests, in candles-card.test.tsx: here their read did not come back, so nothing leaves the machine.
 vi.mock('@/lib/market/day-bars', () => ({ readDayBars: async () => ({ status: 'unread' }) }));
 vi.mock('@/lib/ingestion/sourced-reasons', () => ({ readSourcedReasons: mocks.read }));
+vi.mock('@/components/tickers/read-events', () => ({ readEvents: mocks.events }));
 vi.mock('next/server', () => ({ after: mocks.later }));
 vi.mock('@/lib/sec/read', () => ({ keptQuarters: mocks.quarters, quartersAreDue: () => false, refreshQuarters: vi.fn() }));
 vi.mock('@/lib/sec/filings-live', () => ({ keptFilingIndex: mocks.index }));
@@ -30,6 +31,7 @@ beforeEach(() => {
   mocks.quarters.mockResolvedValue(null);
   mocks.index.mockResolvedValue(null);
   mocks.closes.mockResolvedValue(null);
+  mocks.events.mockResolvedValue({ items: [], failed: [], cut: false });
 });
 afterEach(cleanup);
 
@@ -200,5 +202,45 @@ describe('the source line under the page', () => {
   it('with no price read it still names the rows\u2019 own source, and no source of prices', async () => {
     mocks.read.mockResolvedValue({ NWR: [AWARD] });
     expect(await words(null)).toBe('Contracts: USAspending · Research, not advice · How it works');
+  });
+});
+
+describe('Everything older', () => {
+  const OLD: NewReason = { ...AWARD, date: '2024-03-04', sourceUrl: 'https://www.usaspending.gov/award/CONT_AWD_9' };
+  const all = (...reasons: NewReason[]) => mocks.events.mockResolvedValue({ items: whatIsNew(reasons), failed: [], cut: false });
+  const last = () => within(screen.getByTestId('ticker-what-is-new')).getAllByRole('listitem').at(-1)!;
+
+  it('ends the card and opens the full list when there is something the card does not show', async () => {
+    mocks.read.mockResolvedValue({ NWR: [BUY] });
+    all(BUY, OLD);
+    render(await WhatIsNew({ symbol: 'NWR' }));
+    expect(last().textContent).toBe('Everything older');
+    const link = within(last()).getByRole('link', { name: 'Everything older' });
+    expect(link.getAttribute('href')).toBe('/tickers/NWR/events');
+    expect(link.getAttribute('target')).toBeNull();
+  });
+
+  it('is not there when the card already shows everything, or the full list did not come back', async () => {
+    mocks.read.mockResolvedValue({ NWR: [BUY] });
+    all(BUY);
+    render(await WhatIsNew({ symbol: 'NWR' }));
+    expect(last().textContent).toContain('An officer bought shares');
+    cleanup();
+    mocks.events.mockRejectedValue(new Error('down'));
+    render(await WhatIsNew({ symbol: 'NWR' }));
+    expect(last().textContent).toContain('An officer bought shares');
+  });
+
+  it('is the card\u2019s one row for a company with older events and nothing new', async () => {
+    mocks.read.mockResolvedValue({});
+    all(OLD);
+    render(await WhatIsNew({ symbol: 'NWR' }));
+    expect(within(screen.getByTestId('ticker-what-is-new')).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Everything older']);
+  });
+
+  it('keeps the space of the dots beside the rows that have one', () => {
+    const items = whatIsNew([BUY]);
+    render(<WhatIsNewCard items={items} numbers={{ [items[0]!.id]: 1 }} olderHref="/tickers/NWR/events" />);
+    expect(last().querySelector('[data-no-dot]')).toBeTruthy();
   });
 });

@@ -138,7 +138,7 @@ function awardPurpose(row: Row, agency: string): string | undefined {
 }
 
 /** One contract can be stored by both award readers, under two ids and one record link. */
-function withoutCopies(reasons: SourcedReason[]): SourcedReason[] {
+export function withoutCopies(reasons: SourcedReason[]): SourcedReason[] {
   const isRecord = (r: SourcedReason) => r.kind === 'gov_award' && new URL(r.sourceUrl).pathname.startsWith('/award/');
   const signed = new Set(reasons.filter((r) => isRecord(r) && r.kind === 'gov_award' && !r.dateIs).map((r) => `${r.symbol} ${r.sourceUrl}`));
   return reasons.filter((r) => !(isRecord(r) && r.kind === 'gov_award' && r.dateIs && signed.has(`${r.symbol} ${r.sourceUrl}`)));
