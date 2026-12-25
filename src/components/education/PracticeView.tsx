@@ -9,6 +9,7 @@ import { Chips, LessonAnswers, PageHeader, fieldLabelClass } from '@/components/
 import { LocalTime } from '@/components/LocalTime';
 import { SKELETON } from '@/components/phone/Figure';
 import { tradeDay, tradePrice, useTradeLogs, type HoldingTrade } from '@/components/trades/useTradeLogs';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { dateWords } from '@/lib/date-words';
 import { formatCurrency, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
 import type { PastSetup, Pattern, PatternChart, PracticeRead } from '@/lib/practice';
@@ -166,6 +167,7 @@ function WhatWouldYouDo({ setup, onNext }: { setup: PastSetup; onNext: (() => vo
           <p className="text-body font-semibold text-ink">
             {setup.symbol} scored {setup.score} on {day(setup.signalTime, setup.symbol)}.
           </p>
+          <ScoreLabel />
           <Chips label="What would you do?" value={choice} onChange={setChoice} options={CHOICES} />
         </div>
       </section>

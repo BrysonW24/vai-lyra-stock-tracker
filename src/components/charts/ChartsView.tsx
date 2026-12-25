@@ -30,6 +30,7 @@ import { howItWorks } from '@/lib/how-it-works-links';
 import { lastCloseWords, priceSources, sharedCloseDay } from '@/lib/price-as-of';
 import { bookOf, uniqueNames } from '@/lib/portfolio-totals';
 import { readBasis, sinceRead } from '@/components/tickers/ScanDeltaPanel';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import type { EconomyIndicator } from '@/lib/economy/types';
 import type { ChartedRead } from '@/lib/world/charted';
 import { changeText, FIRST_SCAN, isKnown, NO_SCORE_YET, scoreText } from '@/lib/score-words';
@@ -227,6 +228,9 @@ export function ChartsView({ data, economy, stored }: { data: DashboardData; eco
           </div>
         </section>
       ))}
+
+      {/* Each card is a name's score. Said once for the tab, under the last of them. */}
+      {[...holdingSignals, ...watchSignals].some((s) => isKnown(s.score)) && <ScoreLabel />}
 
       {/* The demo tour's book is marked as an example at its top. */}
       {data.mode !== 'demo' && (noBook
