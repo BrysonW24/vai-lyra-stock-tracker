@@ -111,10 +111,10 @@ export const MOVING_AVERAGES_PICTURE: Sketch = {
     ...feet(['Feb', 'Jul', 'Dec'], 162),
   ],
   keys: [
-    { name: '20-day', ink: 'one' },
-    { name: '50-day', ink: 'two' },
-    { name: '200-day', ink: 'three' },
-    { name: 'Price', ink: 'quiet' },
+    { name: '20-day', slot: 0 },
+    { name: '50-day', slot: 1 },
+    { name: '200-day', slot: 2 },
+    { name: 'Price', slot: 'other' },
   ],
 };
 
@@ -158,9 +158,9 @@ export const MACD_PICTURE: Sketch = ((): Sketch => {
       ...feet(['Sep', 'Oct', 'Dec'], 206),
     ],
     keys: [
-      { name: 'Fast, 12 days', ink: 'one' },
-      { name: 'Slow, 26 days', ink: 'two' },
-      { name: 'MACD', ink: 'ink' },
+      { name: 'Fast, 12 days', slot: 0 },
+      { name: 'Slow, 26 days', slot: 1 },
+      { name: 'MACD', slot: 'own' },
     ],
   };
 })();

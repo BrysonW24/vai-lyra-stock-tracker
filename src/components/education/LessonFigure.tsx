@@ -2,7 +2,7 @@ import { RangeBar } from '@/components/ScreenKitPlan';
 import { ChartKeys, LinesChart, MoveBars, PinShape, type ChartKey } from '@/components/ScreenKitCharts';
 import { MarkedChart } from '@/components/ScreenKitMarked';
 import { BandChart } from '@/components/ScreenKitShaded';
-import { KEY_SLOT, LessonSketch } from '@/components/education/LessonSketch';
+import { LessonSketch } from '@/components/education/LessonSketch';
 import { PriceChart } from '@/components/ScreenKitPrice';
 import type { LessonPicture } from '@/lib/lessons';
 
@@ -40,7 +40,7 @@ function Drawn({ picture, short }: { picture: LessonPicture; short: boolean }) {
     return (
       <>
         <LessonSketch size={picture.size} parts={picture.parts} label={picture.label} />
-        {picture.keys ? <div className="mt-[8px]"><ChartKeys label="Lines in the picture" keys={picture.keys.map(({ name, ink }) => ({ name, slot: KEY_SLOT[ink] }))} /></div> : null}
+        {picture.keys ? <div className="mt-[8px]"><ChartKeys label="Lines in the picture" keys={picture.keys} /></div> : null}
         {picture.note ? <p className="mt-[8px] text-small text-ink-2">{picture.note.join(' ')}</p> : null}
       </>
     );
