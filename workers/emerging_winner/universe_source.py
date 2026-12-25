@@ -13,8 +13,8 @@ Source of truth per market, all free and keyless:
 Because scoring every listing on every run is not practical (yfinance is best-effort and rate-limited),
 a run scans a BOUNDED slice, EMERGENCE-FIRST, through a ROTATING WINDOW: the curated small-cap emergence
 names come first every run, then each enabled market contributes a deterministic slice of its full pool
-that advances by one budget-width per UTC day. Over a full cycle (~pool/budget days) every listed name in
-every enabled market gets scanned - small caps through mega caps - instead of the front of the list being
+that advances by one budget-width per weekday (turn_day). Over a full cycle (~pool/budget weekday runs) every
+listed name in every enabled market gets scanned - small caps through mega caps - instead of the front of the list being
 rescanned forever. `EW_UNIVERSE_LIMIT` bounds the slice, `EW_MARKETS` picks the markets (default
 "us,au"), and the worker logs "scanned N of M, window day D" so coverage is always honest.
 
@@ -303,6 +303,14 @@ def rotating_window(pool: list[str], budget: int, *, day: date) -> list[str]:
     return pool[start:] + pool[: end - n]
 
 
+def turn_day(day: date) -> date:
+    """`day` for a rotation that runs on weekdays only: the count of weekdays up to it, as a date. The nightly run
+    does not run at weekends, so a window counted in calendar days gave Saturday's and Sunday's names no turn, and
+    some waited 137 days. Friday's next turn is Monday's; a run started by hand at a weekend takes Monday's names."""
+    weeks, weekday = divmod(day.toordinal() - 1, 7)
+    return date.fromordinal(weeks * 5 + min(weekday, 5) + 1)
+
+
 def _split_budget(budget: int, sizes: dict[str, int]) -> dict[str, int]:
     """Split a scan budget across markets proportionally to pool size (largest-remainder rounding), with
     every non-empty market getting at least 1 slot when the budget allows. Deterministic."""
@@ -340,7 +348,7 @@ def load_candidate_symbols(*, limit: int | None = None, include_sec: bool = True
                            markets: str | None = None, today: date | None = None,
                            pools: dict[str, list[str]] | None = None) -> list[str]:
     """The scan universe for one run: curated emergence names first (every run), then each enabled
-    market's rotating window over its FULL listed pool, budget split proportionally to pool size,
+    market's rotating window (one turn a weekday, turn_day) over its FULL listed pool, budget split proportionally to pool size,
     de-duplicated and bounded by `limit`. Over a full rotation cycle every name in every enabled market -
     small caps through mega caps - gets scanned. `include_sec=False` (or offline/failed fetches) falls
     back to just the curated names, so the worker still scans REAL market data without the round-trips."""
@@ -368,7 +376,7 @@ def load_candidate_symbols(*, limit: int | None = None, include_sec: bool = True
         elif budget > 0:
             shares = _split_budget(budget, {k: len(p) for k, p in pools.items()})
             for key, pool in pools.items():
-                for s in rotating_window(pool, shares.get(key, 0), day=day):
+                for s in rotating_window(pool, shares.get(key, 0), day=turn_day(day)):
                     add(s)
 
     return ordered[:limit] if limit else ordered
@@ -382,9 +390,9 @@ def coverage_note(pools: dict[str, list[str]], *, limit: int | None, today: date
     parts = [f"{k}={len(p)}" for k, p in pools.items()]
     cycle = "-"
     if limit and total > limit:
-        cycle = f"~{(total + limit - 1) // limit}d"
+        cycle = f"~{(total + limit - 1) // limit}d of weekday runs"
     return (
-        f"pool {total} ({', '.join(parts)}); window day {day.toordinal() % 10_000}, "
+        f"pool {total} ({', '.join(parts)}); window day {turn_day(day).toordinal() % 10_000}, "
         f"budget {limit or 'all'}, full-coverage cycle {cycle}"
     )
 

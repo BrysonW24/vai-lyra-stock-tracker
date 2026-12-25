@@ -130,6 +130,26 @@ def test_rotating_window_edges():
     assert len(w) == 2 and set(w) <= set(pool)
 
 
+def test_weekday_runs_reach_every_name_and_lose_no_turn_to_a_weekend():
+    pools = {"us": [f"U{i}" for i in range(700)], "au": [f"A{i}.AX" for i in range(160)]}
+    # Six weeks of nightly runs, Monday to Friday, as nightly-maintenance.yml schedules them.
+    runs = [DAY_1 + datetime.timedelta(days=n) for n in range(42) if (DAY_1 + datetime.timedelta(days=n)).weekday() < 5]
+    limit = 60
+    turns_needed = -(-860 // (limit - len(us._emergence_first()))) + 1
+    assert turns_needed < len(runs)
+    seen: set[str] = set()
+    for day in runs[:turns_needed]:
+        seen.update(us.load_candidate_symbols(limit=limit, pools=pools, today=day))
+    assert set(pools["us"]) | set(pools["au"]) <= seen
+
+
+def test_a_weekend_is_not_a_turn():
+    friday = DAY_1 + datetime.timedelta(days=4)
+    saturday, sunday, monday = (friday + datetime.timedelta(days=n) for n in (1, 2, 3))
+    assert us.turn_day(monday) == us.turn_day(friday) + datetime.timedelta(days=1)
+    assert us.turn_day(saturday) == us.turn_day(sunday) == us.turn_day(monday)
+
+
 # --------------------------------------------------------------------------------------------------
 # Budget split across markets
 # --------------------------------------------------------------------------------------------------
