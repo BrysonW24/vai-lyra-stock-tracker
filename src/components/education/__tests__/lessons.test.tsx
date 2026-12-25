@@ -204,14 +204,16 @@ describe('the lessons as written', () => {
     for (const line of words(lesson)) expect(line.split(/[.!?](?=\s+[A-Z])/).length, line).toBe(1);
   });
 
-  it.each(lessons)('$where never tells a reader to buy or sell, and names no real share', ({ lesson }) => {
+  it.each(lessons)('$where never tells a reader to buy or sell, and names a real share only over made-up figures', ({ lesson }) => {
     const question = lesson.cards.find((card) => card.kind === 'question')!;
     // A wrong answer may name the mistake ("Lyra says buy it") only when its why corrects it.
     const wrong = question.kind === 'question' ? question.answers.filter((a) => a.value !== question.right) : [];
     for (const answer of wrong) if (/\b(buy|sell)\b/i.test(answer.label)) expect(answer.why, answer.label).toMatch(/\bnever\b/i);
     const taught = words(lesson).filter((line) => !wrong.some((answer) => answer.label === line));
-    // Tickers are capitals; the only capital words allowed are the indicators the lessons teach.
-    for (const line of words(lesson)) {
+    // Tickers are capitals. A well-known one may lead the line under a picture that says its figures are made up (the
+    // founder's rule for samples); nothing the lesson teaches, asks or says aloud names a real share.
+    const samples = lesson.cards.flatMap((card) => ('picture' in card && card.picture && /^(MSFT|AAPL|ADBE|NVDA) · .*made-up/.test(card.picture.caption) ? [card.picture.caption] : []));
+    for (const line of words(lesson).filter((words) => !samples.includes(words))) {
       for (const caps of line.match(/\b[A-Z]{2,5}\b/g) ?? []) expect(['RSI', 'MACD'], line).toContain(caps);
     }
     for (const line of taught) {
