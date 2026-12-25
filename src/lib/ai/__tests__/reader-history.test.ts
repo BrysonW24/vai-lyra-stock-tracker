@@ -102,6 +102,17 @@ describe('the logged trades Ask is given', () => {
     ]);
   });
 
+  it.each([
+    ['summer, 11 hours ahead of UTC', '2026-12-20T12:59:59Z', '2026-12-20', '2026-12-20T13:00:00Z', '2026-12-21'],
+    ['winter, 10 hours ahead of UTC', '2026-07-20T13:59:59Z', '2026-07-20', '2026-07-20T14:00:00Z', '2026-07-21'],
+  ])('turns the logged day over at midnight in Sydney: %s', async (_season, before, dayBefore, after, dayAfter) => {
+    // Given oldest first, so the order is the day's and not the order they were stored in.
+    expect(await told(trade({ traded_on: null, created_at: before }), trade({ symbol: 'AMD', traded_on: null, created_at: after }))).toEqual([
+      `- logged on ${dayAfter}: buy AMD US$1,800 at US$180`,
+      `- logged on ${dayBefore}: buy NVDA US$1,800 at US$180`,
+    ]);
+  });
+
   it('says logged on where the saved day may only have been filled in, as the Trades page does', async () => {
     // Both logged just after 9am on 20 December in Sydney. The database fills in UTC's day, and the form the reader's.
     expect(await told(trade({ traded_on: '2026-12-19', created_at: '2026-12-19T22:02:00Z' }), trade({ symbol: 'AMD', side: 'sell', traded_on: '2026-12-20', created_at: '2026-12-19T22:01:00Z' }))).toEqual([
