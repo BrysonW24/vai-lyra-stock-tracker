@@ -6,17 +6,17 @@ import { reader } from './session';
  * How far down from the top, in each state chart-drawdown-v3.html draws. The reader holds three names; their closes, the
  * exchange rate and the limit are answered here with made-up figures, because a picture run reads no market data.
  */
-const DAY = 86_400_000;
-const iso = (at: number) => new Date(at).toISOString().slice(0, 10);
+export const DAY = 86_400_000;
+export const iso = (at: number) => new Date(at).toISOString().slice(0, 10);
 
 /** Days back from the last close, and where the price stood against its high. */
 type Shape = Array<[number, number]>;
 const YEARS: Shape = [[1825, 0.42], [900, 0.7], [560, 0.66], [345, 0.93], [250, 0.84], [170, 0.99], [140, 0.88], [70, 0.97]];
-const GENTLE: Shape = [...YEARS, [12, 1], [0, 0.92]];
+export const GENTLE: Shape = [...YEARS, [12, 1], [0, 0.92]];
 const DEEP: Shape = [...YEARS, [48, 1], [18, 0.8], [9, 0.72], [0, 0.77]];
 
 /** Weekday closes along a shape, with a small regular wobble that never makes a new high. `hard` widens or narrows a name's falls. */
-function closes(shape: Shape, high: number, hard: number, days: number) {
+export function closes(shape: Shape, high: number, hard: number, days: number) {
   const end = Date.now() - DAY;
   const dates: string[] = [];
   const prices: number[] = [];
@@ -56,7 +56,7 @@ const answers = ({ shape = GENTLE, days = 1825, limit = TWENTY, unread = false }
 };
 
 /** On a phone every control in the piece is 44px or more, and the page never moves sideways. Said, without stopping the picture. */
-async function phoneFit(page: Page, piece: Locator) {
+export async function phoneFit(page: Page, piece: Locator) {
   const width = page.viewportSize()!.width;
   if (width >= 700) return;
   const small = await piece.locator('button:visible, a:visible, input:visible').evaluateAll((all) =>
