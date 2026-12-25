@@ -2,6 +2,8 @@ import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { FactorCard } from '@/components/ScreenKitCards';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { SourceLink } from '@/components/SourceLink';
+import { WhatIsNewCard } from '@/components/tickers/WhatIsNew';
+import { sourcesOf, type NewItem } from '@/components/tickers/what-is-new';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { noTickerPageWords, type TickerPageState } from '@/lib/scan-coverage';
 import type { SmallCapDetail } from '@/lib/small-caps-view';
@@ -10,8 +12,10 @@ import type { SmallCapDetail } from '@/lib/small-caps-view';
  * One small company opened from Small Caps (mockups/explore-small-caps.html, "A name opened"): its
  * research score over the six parts behind it, each in words with a bar, why it matters, the evidence,
  * then its value chain and its ticker page. The pages the backing was read from are linked under the evidence.
+ * `news` is the stock page's own "What is new" rows, for the names with no stock page too. It is drawn straight above the
+ * evidence, whose last line is the risk, and is left out when there is nothing to show.
  */
-export function SmallCapName({ detail, tickerPage }: { detail: SmallCapDetail; tickerPage: TickerPageState }) {
+export function SmallCapName({ detail, tickerPage, news = [] }: { detail: SmallCapDetail; tickerPage: TickerPageState; news?: readonly NewItem[] }) {
   // Its price part names its own scan below, so the month is given to the written research alone.
   const scanned = detail.parts.some((part) => part.name === 'Price momentum' && part.share !== null);
   return (
@@ -22,6 +26,7 @@ export function SmallCapName({ detail, tickerPage }: { detail: SmallCapDetail; t
         <h2 id="why-it-matters" className="text-body font-[650] text-ink">Why it matters</h2>
         <p className="mt-[8px] text-sub text-ink-2">{detail.why}</p>
       </section>
+      <WhatIsNewCard items={news} />
       {detail.evidence.length ? (
         <ListCard title="Evidence">
           {detail.evidence.map((line) => (
@@ -47,7 +52,7 @@ export function SmallCapName({ detail, tickerPage }: { detail: SmallCapDetail; t
       ) : (
         <p className="text-sub text-ink-2">{noTickerPageWords(detail.symbol, tickerPage)}</p>
       )}
-      <SourceLine words={`Lyra research, written ${RESEARCH_AS_OF}`} />
+      <SourceLine words={[`Lyra research, written ${RESEARCH_AS_OF}`, ...sourcesOf(news)].join(' · ')} />
     </div>
   );
 }
