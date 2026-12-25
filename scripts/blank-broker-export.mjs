@@ -376,6 +376,8 @@ class Blanker {
     /** Text that was taken out. None of it may be in what is written. */
     this.secrets = new Set();
     this.codes = new Set();
+    /** The codes that are in the new file, for the person to look through: a surname can look like one. */
+    this.keptCodes = new Set();
     /** Column names that were blanked, for the person's own screen. */
     this.newNames = new Set();
     this.columns = [];
@@ -567,7 +569,13 @@ class Blanker {
         return id;
       }
       // A line with no figures keeps its code when another line of the file shows that it is one.
-      if (role === 'code') return (this.codes.has(bare.split(' - ')[0]) ? keptCode(bare) : null) ?? this.hide(text);
+      if (role === 'code') {
+        const [code] = bare.split(' - ');
+        const kept = this.codes.has(code) ? keptCode(bare) : null;
+        if (kept === null) return this.hide(text);
+        this.keptCodes.add(code);
+        return kept;
+      }
       if (role === 'date') return keptDate(bare) ?? this.hide(text);
       if (role === 'word') return allIn(bare, WORDS) ? text : this.hide(text);
       if (role === 'filledAt') {
@@ -731,7 +739,10 @@ class Blanker {
         const share = m || LEDGER_UNDONE.test(bare) || /dividend|distribution|drp/i.test(bare);
         const say = (part) => part.replace(/[\p{L}\p{M}\p{N}]+/gu, (word) => {
           if (LEDGER_WORDS.has(word.toLowerCase()) && (m || word.length > 1)) return word;
-          if (share && this.codes.has(word)) return word;
+          if (share && this.codes.has(word)) {
+            this.keptCodes.add(word);
+            return word;
+          }
           if (/^[A-Z]?\d{5,}$/.test(word) && numbers.has(word.replace(/\D/g, ''))) return invented.id(word);
           return '\u0000';
         }).replace(/\u0000(?:[^A-Za-z0-9]*\u0000)*/g, BLANK);
@@ -740,6 +751,7 @@ class Blanker {
           if (said.includes(BLANK)) this.hide(text);
           return said;
         }
+        this.keptCodes.add(row.code);
         const q = trade?.newQ ?? invented.between(2, 40, 0, row.q.size);
         const p = invented.price(row.code, trade?.day ?? row.day, row.p.size, row.p.decimals);
         worth = { real: row.q.size * row.p.size, made: q * p };
@@ -900,7 +912,7 @@ export function blankSources(sources, pick = randomInt) {
       if (cell.includes(secret)) throw new BlankError(`Something blanked in one place is still on line ${n + 1}${sources[i].name ? ` of sheet ${i + 1}` : ''}, so nothing was written. Take that line out of a copy of your file and try the copy.`);
     })));
   }
-  return { lines: out, columns: blanker.columns, unexplained: blanker.unexplained, newNames: [...blanker.newNames] };
+  return { lines: out, columns: blanker.columns, unexplained: blanker.unexplained, newNames: [...blanker.newNames], keptCodes: [...blanker.keptCodes].sort() };
 }
 
 // ---------------------------------------------------------------- CSV
@@ -1142,13 +1154,15 @@ It runs on this computer only. It sends nothing anywhere and never changes your 
 The share codes and dates are your real ones. If you would not want someone to know which
 shares you traded and when, do not give the file to them.
 
+It lists every share code it kept. Look for a name among them.
+
 OPEN THE NEW FILE AND CHECK IT YOURSELF BEFORE YOU GIVE IT TO ANYONE.
 Look at every column, and at the lines above and below the table.
 `;
 
 const LOOK = 'Open the new file and check every column before you give it to anyone.';
 
-function report({ columns, unexplained, newNames }) {
+function report({ columns, unexplained, newNames, keptCodes }) {
   const lines = [];
   for (const { place, columns: all } of columns) {
     lines.push('', place ? `${place}:` : 'Columns:');
@@ -1162,6 +1176,8 @@ function report({ columns, unexplained, newNames }) {
     lines.push('If a name is not private, tell us what it is. It helps Lyra read files like yours.');
   }
   if (unexplained) lines.push('', `${unexplained} figure${unexplained === 1 ? ' was' : 's were'} blanked because no sum of the others gave ${unexplained === 1 ? 'it' : 'them'}.`);
+  lines.push('', `Share codes kept (${keptCodes.length}):`, ...keptCodes.map((code) => `  ${code}`), 'Look for a name among them. A surname in capitals can look like a share code.');
+  lines.push('If one is not a share, take its line out of a copy of your own file and run this on the copy.');
   return lines.join('\n');
 }
 

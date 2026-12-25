@@ -58,6 +58,16 @@ describe.each(Object.entries(FILES))('%s', (_, file) => {
     expect(shape(now)).toEqual(shape(was));
   });
 
+  it('lists the codes that are in the blanked copy, and no others', async () => {
+    const { was, text } = await both(file);
+    const { keptCodes } = file.lines ? blankCsv(file.lines.join('\n')) : blankWorkbook(new Uint8Array(xlsxFile(file.sheets)));
+    expect(keptCodes.length).toBeGreaterThan(0);
+    for (const code of keptCodes) {
+      expect(JSON.stringify(was)).toContain(code);
+      expect(text).toContain(code);
+    }
+  });
+
   it('holds none of the private details', async () => {
     const { text } = await both(file);
     for (const detail of PRIVATE) expect(text.toLowerCase()).not.toContain(detail.toLowerCase());
@@ -239,6 +249,21 @@ describe('run on a file', () => {
     expect(readFileSync(real, 'utf8')).toBe(text);
     expect(said.join('\n')).toMatch(/Blanked\s+Confirmation No\./);
     expect(said.at(-1)).toMatch(/check every column before you give it to anyone/i);
+  });
+
+  it('lists every share code it kept, one to a line, and asks the person to look for a name', () => {
+    folder = mkdtempSync(join(tmpdir(), 'blank-broker-'));
+    const real = join(folder, 'export.csv');
+    // The surname is on a line like a transfer's, so it is kept, and the list is how the person finds it.
+    writeFileSync(real, 'Trade Date,Symbol,Side,Units,Price\n2025-02-03,CBA,Buy,10,100\n2025-02-04,CBA,Buy,5,101\n2025-02-05,NGUYEN,Transfer,,500.55\nAccount,SMITH,,,');
+    const said = [];
+    blankFile(real, { say: (line) => said.push(line) });
+    const lines = said.join('\n').split('\n');
+    const from = lines.indexOf('Share codes kept (2):');
+    expect(lines.slice(from + 1, from + 3)).toEqual(['  CBA', '  NGUYEN']);
+    expect(lines[from + 3]).toMatch(/Look for a name among them/);
+    expect(readdirSync(folder).sort()).toEqual(['blanked-export.csv', 'export.csv']);
+    expect(readFileSync(join(folder, 'blanked-export.csv'), 'utf8')).not.toMatch(/Share codes kept/);
   });
 
   it('refuses a PDF, and says why', () => {
