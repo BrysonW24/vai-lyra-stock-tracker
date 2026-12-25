@@ -70,7 +70,7 @@ describe('POST /api/trades with a sale', () => {
 
   it('refuses a sale whose day is not known, saving nothing: it is never saved as today', async () => {
     const res = await sell({ dayUnknown: true });
-    expect(res).toMatchObject({ ok: false, status: 400, error: 'A sale needs its day, so nothing was logged. Leave the day out if you sold today.' });
+    expect(res).toMatchObject({ ok: false, status: 400, error: 'A sale needs its day, so nothing was logged: leave the day out if you sold today.' });
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -101,7 +101,7 @@ describe('POST /api/trades with a sale', () => {
     rpc.mockResolvedValueOnce({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.log_sell_trade' } });
     const res = await sell();
     expect(res).toMatchObject({ ok: false, status: 400, code: 'sale_not_ready' });
-    expect(res.error).toBe("Lyra can't log a sale yet, so nothing was saved. You can change or remove the holding in Portfolio.");
+    expect(res.error).toBe("Lyra can't log a sale yet, so nothing was saved: you can change or remove the holding in Portfolio.");
   });
 
   it('says to check the trade log when the answer was lost on the way back', async () => {
@@ -133,7 +133,7 @@ describe('a sale and a share split', () => {
     const res = await refused({ shares: 50 });
     expect(res.code).toBe('sale_across_split');
     expect(res.error).toContain("NVDA had a 10-for-1 share split on");
-    expect(res.error).toContain("so nothing was logged. Change the holding in Portfolio.");
+    expect(res.error).toContain("so nothing was logged: change the holding in Portfolio.");
   });
 
   it('refuses when Lyra cannot tell which side of the split the holding is on', async () => {
