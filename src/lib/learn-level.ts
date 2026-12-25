@@ -8,7 +8,6 @@ import { loadOnboardingSummary } from '@/lib/onboarding-summary';
  * (account.ts LOCAL_COPY_KEYS).
  */
 export const LEARN_LEVEL_KEY = 'lyra.learn.level';
-export const LEARN_LEVEL_CHANGED = 'lyra:learn-level-changed';
 
 export type LearnLevel = 'beginner' | 'intermediate' | 'advanced';
 
@@ -49,7 +48,6 @@ export function saveLearnLevel(level: LearnLevel, store: Storage | null = storag
   try {
     if (!store) return false;
     store.setItem(LEARN_LEVEL_KEY, level);
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event(LEARN_LEVEL_CHANGED));
     return true;
   } catch {
     return false;
