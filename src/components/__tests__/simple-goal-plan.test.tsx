@@ -9,7 +9,7 @@ type Plan = NonNullable<Parameters<typeof SimpleGoal>[0]['plan']>;
 
 const card = (plan: Plan | undefined, targetAmount: number | null = 250_000) =>
   render(<SimpleGoal goal={computeGoalProgress({ equity: 91_400, investedBasis: 80_000, currency: 'AUD', targetAmount })} actions={[]} currency="AUD" bookValue={91_400} cash={0} accountCurrency="AUD" goalCurrency="AUD" currentTarget={targetAmount} canSetTarget plan={plan} />);
-const saved: Plan = { state: 'saved', rate: null, standing: ['You have A$91,400.', 'The path says A$88,000 by now: A$3,400 ahead.'] };
+const saved: Plan = { state: 'saved', rate: null, road: null, standing: ['You have A$91,400.', 'The path says A$88,000 by now: A$3,400 ahead.'] };
 const text = () => document.body.textContent ?? '';
 afterEach(cleanup);
 

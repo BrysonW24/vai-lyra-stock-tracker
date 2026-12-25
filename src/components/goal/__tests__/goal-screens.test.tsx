@@ -71,7 +71,7 @@ describe("Home's second half", () => {
     expect(JSON.parse(answer.mock.calls[0]![1].body)).toEqual({ amountNow: 91_400, currency: 'AUD' });
   });
   it('shows nothing in its place when it fails, and tries again', async () => {
-    answer.mockResolvedValueOnce({ ok: false }).mockResolvedValue({ ok: true, json: async () => ({ ok: true, road: road() }) });
+    answer.mockResolvedValueOnce({ ok: false, status: 502 }).mockResolvedValue({ ok: true, json: async () => ({ ok: true, road: road() }) });
     render(<HomeRoad amountNow={91_400} currency="AUD" />);
     await waitFor(() => expect(text()).toContain('The market history did not load.'));
     expect(screen.queryByRole('img')).toBeNull();
@@ -120,7 +120,7 @@ describe('Set a goal', () => {
     show({ ...blank, target: '250,000', by: 'Jun 2034' });
     answer.mockRejectedValue(new Error('offline'));
     fireEvent.click(screen.getByRole('button', { name: 'Save goal' }));
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('That did not save'));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('No answer came back'));
     expect((screen.getByLabelText('Target') as HTMLInputElement).value).toBe('250,000');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
