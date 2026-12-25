@@ -36,14 +36,27 @@ const TO = '/updates';
 
 /**
  * The tiles nobody sees, which hold the card's height: the index each region usually shows, the widest move a day
- * brings, and a line. Every state is drawn over them in the same space, so the card is as tall while it loads, when
- * it fails and with its figures, and nothing under it on Home moves. One case is not held: an index with a much
- * longer name than these (Shanghai Composite, which stands in only when Tokyo, Seoul and Hong Kong are all shut)
- * takes a second line on a phone, and the card is taller that day.
+ * brings, and a line; and a second set with the widest names a tile may carry (`shortIndex` keeps every name to
+ * these). Every state is drawn over them in the same space, so the card is as tall while it loads, when it fails and
+ * with its figures, and nothing under it on Home moves.
  */
 export const HEIGHT_TILES: MarketTile[] = (
   [['Australia', 'ASX 200'], ['Asia', 'Nikkei 225'], ['Europe', 'STOXX 600'], ['United States', 'S&P 500']] as const
 ).map(([name, sub]) => ({ name, sub, move: '-10.0%', tone: 'flat', values: [1, 2] }));
+const HEIGHT_TILES_WIDE = HEIGHT_TILES.map((tile, at) => ({ ...tile, sub: ['Nasdaq 100', 'IPC Mexico', 'Nikkei 225', 'STOXX 600'][at] }));
+
+/** The few index names too long for a tile on a phone, as the tile writes them. A screen reader hears the whole name. */
+const SHORT_INDEX: Record<string, string> = {
+  'Shanghai Composite': 'Shanghai',
+  'Straits Times': 'Straits',
+  'STOXX Europe 600': 'STOXX 600',
+  'Euro Stoxx 50': 'Stoxx 50',
+  'Russell 2000': 'Russell',
+  'US semiconductors (SOX)': 'SOX',
+  'ASX 200 tech': 'ASX tech',
+};
+/** An index's name as a tile writes it: never longer than "Nikkei 225", so it never takes a second line the hidden tiles lack. */
+export const shortIndex = (name: string): string => SHORT_INDEX[name] ?? name;
 
 function isCard(value: unknown): value is WorldCard {
   if (!value || typeof value !== 'object') return false;
@@ -180,13 +193,15 @@ export function marketTiles(rows: readonly WorldCardRow[], lines: RegionLines, f
   const days: string[] = open.length ? [`${nowMs < Date.parse(freshUntil) ? 'Trading now' : 'Read while trading'}: ${open.join(', ')}`] : [];
   const tiles = REGIONS.map((region): MarketTile => {
     const row = known.find((entry) => entry.region === region);
-    if (!row) return { name: REGION_LABEL[region], sub: 'No close read', move: '', tone: 'flat', href: TO };
+    if (!row) return { name: REGION_LABEL[region], sub: 'No close read', move: '', tone: 'flat', said: `${REGION_LABEL[region]}, no close read, open Updates`, href: TO };
     const own = row.trading ? undefined : ownDay(row, nowMs, shared);
     if (own) days.push(`${row.label}: ${own}`);
     return {
       name: row.label,
-      sub: row.index!,
+      sub: shortIndex(row.index!),
       move: row.change!,
+      // Where the tile goes is said, and it is Updates: the region's own part comes later.
+      said: `${row.label}, ${row.index} ${row.change}, open Updates`,
       tone: row.tone,
       values: row.symbol ? drawn.get(row.symbol) : undefined,
       href: TO,
@@ -198,7 +213,7 @@ export function marketTiles(rows: readonly WorldCardRow[], lines: RegionLines, f
 /**
  * "Markets" on Home, as home-v3.html draws it (the founder approved it on 24 Dec 2026): one tile a region, each with
  * the one index that stands for it, its latest move, and its last 30 closes as a small line. A tile opens Updates,
- * which has the rest of every region.
+ * which has the rest of every region, and says so to a screen reader.
  *
  * The second line says the day the moves are from, once. The last line names any region whose figure is from another
  * day or from a market still trading, then says what the small lines cover and where the closes come from. Room for
@@ -225,6 +240,7 @@ export function SimpleMarkets({ read, lines = {}, onRetry, nowMs }: { read: Mark
     <SimpleSection title="Markets" icon={Globe} group="discover" sub={sub} href={TO} linkLabel="Open Updates">
       <div data-markets-body className="grid py-[4px] [&>*]:col-start-1 [&>*]:row-start-1">
         <div aria-hidden className="invisible"><MarketTiles tiles={HEIGHT_TILES} label="" /></div>
+        <div aria-hidden className="invisible"><MarketTiles tiles={HEIGHT_TILES_WIDE} label="" /></div>
         {read.status === 'loading' ? (
           <div aria-busy="true" className="grid grid-cols-2 grid-rows-2 gap-[8px]">
             {REGIONS.map((region) => <span key={region} aria-hidden data-skeleton className={`block ${SKELETON}`} />)}

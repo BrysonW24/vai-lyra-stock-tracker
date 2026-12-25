@@ -40,10 +40,11 @@ const STATES: Array<[string, MarketsRead, RegionLines]> = [
     { ...ROWS[0]!, session: '2026-12-15', day: 'Tue 15 Dec close' }, { ...ROWS[1]!, trading: true }, { ...ROWS[2]!, trading: true }, ROWS[3]!,
   ] } }, LINES],
   ['stand-ins', card([
-    row('asia', 'Asia', 'Hang Seng', '^HSI', '-1.2%'),
-    row('europe', 'Europe', 'DAX', '^GDAXI', '+0.3%'),
-    row('us', 'United States', 'S&P/TSX', '^GSPTSE', '+0.2%'),
-    row('australia', 'Australia', 'NZX 50', '^NZ50', '-0.5%'),
+    // The longest names a region can stand in with, and the widest that are written whole.
+    row('asia', 'Asia', 'Shanghai Composite', '000001.SS', '-10.4%'),
+    row('europe', 'Europe', 'Euro Stoxx 50', '^STOXX50E', '-10.4%'),
+    row('us', 'United States', 'IPC Mexico', '^MXX', '-10.4%'),
+    row('australia', 'Australia', 'ASX 200 tech', '^AXIJ', '-10.4%'),
   ]), {}],
   ['not-read', card([ROWS[0]!, { region: 'europe', label: 'Europe', index: null, symbol: null, change: null, tone: 'flat', trading: false, day: 'No index close read', session: null, since: null }, ROWS[3]!]), LINES],
   ['failed', { status: 'failed' }, {}],

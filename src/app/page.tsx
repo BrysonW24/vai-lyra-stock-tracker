@@ -256,6 +256,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     // A public scan may be available even when the reader has no account.
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },
     calmWidget('setups'),
+    // Third on Home, as home-v3.html draws it. The closes are recorded in the database, so Solo and the sample have none.
+    { id: 'world', node: data.mode === 'supabase' ? <HomeMarkets /> : null },
     calmWidget('movers'),
     // Counted from Lyra's own stored reads, so only an account that has them gets the card.
     { id: 'new-this-week', node: data.mode === 'supabase' ? <Suspense fallback={<SimpleNewThisWeek />}><SimpleNewThisWeekLoader data={data} /></Suspense> : null },
@@ -276,7 +278,6 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'date-weather', node: <SimpleDateWeather /> },
     { id: 'daily-brief', node: <DailyBriefCard data={data} market={marketContext} events={reportDates} /> },
     { id: 'market-story', node: <MarketStoryCard /> },
-    { id: 'world', node: <HomeMarkets /> },
     calmWidget('economy'),
     { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} tickers={data.tickers} events={reportDates} /> },
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} run={data.latestRun} demo={data.mode === 'demo'} /> },

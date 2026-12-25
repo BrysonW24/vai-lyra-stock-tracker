@@ -7,8 +7,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandLayout } from '@/components/CommandLayout';
-import { HEIGHT_TILES, HomeMarkets, LINES_WAIT_MS, marketTiles, ownDay, sameSpan, SimpleMarkets, type RegionLines } from '@/components/simple/SimpleMarkets';
-import { HOME_WIDGETS } from '@/lib/command-layout';
+import { HEIGHT_TILES, HomeMarkets, LINES_WAIT_MS, marketTiles, ownDay, sameSpan, shortIndex, SimpleMarkets, type RegionLines } from '@/components/simple/SimpleMarkets';
+import { HOME_WIDGETS, saveCommandLayout } from '@/lib/command-layout';
+import { BOARD_INSTRUMENTS } from '@/lib/world/instruments';
 import { recordedWorldCard, WORLD_CARD_INDEX_SYMBOLS, type WorldCard, type WorldCardRow } from '@/lib/world/text';
 import type { StoredSeries } from '@/lib/world/stored';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -57,19 +58,10 @@ const tiles = () => within(screen.getByRole('list', { name: 'Markets by region' 
 const foot = () => document.querySelector('[data-markets-foot]')?.textContent;
 
 describe('Markets on Home', () => {
-  it('is off until the reader adds it, and an off card sends no request', async () => {
-    expect(HOME_WIDGETS.world.on).toBeUndefined();
-    render(<CommandLayout sections={[{ id: 'markets-tape', node: <p>tape</p> }, { id: 'world', node: <HomeMarkets /> }]} />);
-    await settle();
-    expect(document.querySelector('[data-widget="world"]')).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('asks once for the board and once for its lines when the reader turns it on, and draws the four tiles', async () => {
+  it('is on before the reader has chosen: it asks once for the board and once for its lines, and draws the four tiles', async () => {
+    expect(HOME_WIDGETS.world.on).toBe(true);
     serve(() => answer({ ok: true, status: 'stored', card: CARD }));
     render(<CommandLayout sections={[{ id: 'markets-tape', node: <p>tape</p> }, { id: 'world', node: <HomeMarkets /> }]} />);
-    fireEvent.click(screen.getByText('Customise'));
-    fireEvent.click(document.querySelector('[role="dialog"] button[aria-label="Add Markets"]') as HTMLButtonElement);
     await settle();
     await settle();
     expect(calls('/api/updates/world')).toHaveLength(1);
@@ -80,6 +72,19 @@ describe('Markets on Home', () => {
     expect(within(card).getByRole('heading', { name: 'Markets' })).toBeTruthy();
     expect(tiles().map((tile) => tile.textContent?.slice(0, 4))).toEqual(['Aust', 'Asia', 'Euro', 'Unit']);
     expect(card.textContent).toContain("Thursday's close");
+  });
+
+  it('stays off for a reader whose saved Home has it off, and the request it began is dropped', async () => {
+    // Saved while the card was off by default: the layout had seen it and kept it hidden.
+    saveCommandLayout({ order: ['markets-tape', 'world'], hidden: ['world'] });
+    render(<CommandLayout sections={[{ id: 'markets-tape', node: <p>tape</p> }, { id: 'world', node: <HomeMarkets /> }]} />);
+    await settle();
+    expect(document.querySelector('[data-widget="world"]')).toBeNull();
+    expect(document.querySelector('[data-widget="markets-tape"]')).toBeTruthy();
+    // Home draws Lyra's own list first and the saved one a moment later, as it does for every card that is on by
+    // default. The card is there for that moment only, and what it asked for is abandoned with it.
+    expect(calls('/api/updates/world/lines')).toHaveLength(0);
+    for (const [, options] of calls('/api/updates/world')) expect((options as RequestInit).signal?.aborted).toBe(true);
   });
 
   it('waits for the lines before it draws the figures, and draws them without lines when the lines do not come', async () => {
@@ -143,9 +148,14 @@ describe('the Markets card', () => {
     expect(screen.getByText('-3.8%').className).toContain('text-negative');
   });
 
-  it('opens Updates from every tile and from the card', () => {
-    draw();
-    expect(within(screen.getByRole('list', { name: 'Markets by region' })).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/updates', '/updates', '/updates', '/updates']);
+  it('opens Updates from every tile and from the card, and each tile says so', () => {
+    draw([ROWS[0]!, ROWS[2]!, ROWS[3]!]);
+    const links = within(screen.getByRole('list', { name: 'Markets by region' })).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/updates', '/updates', '/updates', '/updates']);
+    // Heard whole, with where it goes: Updates, never the region's own page.
+    expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
+      'Australia, ASX 200 -2.4%, open Updates', 'Asia, Nikkei 225 -3.8%, open Updates', 'Europe, no close read, open Updates', 'United States, S&P 500 +0.3%, open Updates',
+    ]);
     expect(screen.getByRole('link', { name: 'Open Updates' }).getAttribute('href')).toBe('/updates');
   });
 
@@ -232,7 +242,7 @@ describe('the Markets card', () => {
     const { rerender } = render(<SimpleMarkets read={states[0]} />);
     for (const read of states) {
       rerender(<SimpleMarkets read={read} lines={LINES} nowMs={NOW} />);
-      expect(hidden()).toHaveLength(1);
+      expect(hidden()).toHaveLength(2);
       for (const set of hidden()) {
         expect(set.className).toContain('invisible');
         expect(set.querySelectorAll('li')).toHaveLength(4);
@@ -240,11 +250,20 @@ describe('the Markets card', () => {
         expect(set.querySelector('a, button')).toBeNull();
       }
       // The state itself is the one thing drawn over them.
-      expect(document.querySelector('[data-markets-body]')?.children).toHaveLength(2);
+      expect(document.querySelector('[data-markets-body]')?.children).toHaveLength(3);
     }
     rerender(<SimpleMarkets read={{ status: 'loading' }} />);
     expect(document.querySelectorAll('[aria-busy="true"] [data-skeleton]')).toHaveLength(4);
     expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  it('writes no index name longer than the hidden tiles hold, and says the whole name aloud', () => {
+    const names = BOARD_INSTRUMENTS.filter((instrument) => instrument.kind === 'index').map((instrument) => instrument.label);
+    expect(names.length).toBeGreaterThan(20);
+    for (const name of names) expect(shortIndex(name).length, name).toBeLessThanOrEqual('Nikkei 225'.length);
+    draw([{ ...ROWS[0]!, index: 'Shanghai Composite', symbol: '000001.SS' }, ...ROWS.slice(1)], {});
+    expect(tiles()[1]?.textContent).toBe('AsiaShanghai-3.8%');
+    expect(screen.getByRole('link', { name: 'Asia, Shanghai Composite -3.8%, open Updates' })).toBeTruthy();
   });
 
   it('the hidden tiles carry the index each region shows when every close is recorded', () => {

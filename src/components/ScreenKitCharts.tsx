@@ -370,7 +370,8 @@ const MOVE_TEXT = { up: 'text-positive', down: 'text-negative-soft', flat: 'text
  * makes the tile a button, and `open` says whether what it opens is showing. `day` is the day the figure is
  * from ("Fri"), at the tile's top right: pass it only where a tile's day is not the one the card's second
  * line says, as regions close on different days. The move's colour says that day; the line's colour says
- * whether the whole span rose or fell, so the two can differ.
+ * whether the whole span rose or fell, so the two can differ. `said` is what a screen reader hears for a tile that
+ * opens something, in place of its words run together: pass it where the place it opens needs saying.
  */
 export type MarketTile = {
   name: string;
@@ -379,6 +380,7 @@ export type MarketTile = {
   move: string;
   tone: keyof typeof MOVE_TEXT;
   values?: Array<number | null>;
+  said?: string;
   href?: string;
   onOpen?: () => void;
   open?: boolean;
@@ -396,7 +398,7 @@ export function MarketTiles({ tiles, label }: { tiles: MarketTile[]; label: stri
   const tileLook = 'grid w-full min-w-0 content-start gap-[6px] rounded-control border border-line p-[8px] text-left';
   return (
     <ul aria-label={label} className="grid grid-cols-2 gap-[8px]">
-      {tiles.map(({ name, sub, day, move, tone, values, href, onOpen, open }) => {
+      {tiles.map(({ name, sub, day, move, tone, values, said, href, onOpen, open }) => {
         const region = <span className="block truncate text-sub font-semibold text-ink">{name}</span>;
         const inside = (
           <>
@@ -418,11 +420,11 @@ export function MarketTiles({ tiles, label }: { tiles: MarketTile[]; label: stri
         return (
           <li key={name} className="flex min-w-0">
             {href ? (
-              <Link href={href} prefetch={loadsAhead(href)} className={`${tileLook} transition hover:bg-well`}>
+              <Link href={href} prefetch={loadsAhead(href)} aria-label={said} className={`${tileLook} transition hover:bg-well`}>
                 {inside}
               </Link>
             ) : onOpen ? (
-              <button type="button" onClick={onOpen} aria-expanded={open} className={`${tileLook} transition hover:bg-well`}>
+              <button type="button" onClick={onOpen} aria-expanded={open} aria-label={said} className={`${tileLook} transition hover:bg-well`}>
                 {inside}
               </button>
             ) : (
