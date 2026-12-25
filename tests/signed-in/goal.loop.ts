@@ -92,8 +92,8 @@ test('signed in: a goal, an idea, two taps and a result', async ({ page }, info)
 });
 
 /** Every pretend trade the stand-in holds, with where each was started. */
-async function tradesWithPlace(): Promise<Array<{ id: string; symbol: string; came_from: string | null }>> {
-  return (await (await fetch(`${STAND_IN}/rest/v1/paper_trade_ideas?select=*`)).json()) as Array<{ id: string; symbol: string; came_from: string | null }>;
+async function tradesWithPlace(): Promise<Array<{ paper_trade_id: string; symbol: string; came_from: string | null }>> {
+  return (await (await fetch(`${STAND_IN}/rest/v1/paper_trade_ideas?select=*`)).json()) as Array<{ paper_trade_id: string; symbol: string; came_from: string | null }>;
 }
 
 /**
@@ -142,7 +142,7 @@ test('signed in: the goal card\'s own idea, bought in two taps, and Did it pay n
 
   await test.step('Did it pay names the goal card', async () => {
     const bought = (await tradesWithPlace()).find((row) => row.symbol === IDEA)!;
-    await page.goto(`/track-record/trade/${bought.id}`);
+    await page.goto(`/track-record/trade/${bought.paper_trade_id}`);
     await expect(page.getByRole('heading', { name: 'Did it pay?' })).toBeVisible();
     await expect(page.getByText(/Tried from your goal card$/)).toBeVisible();
     await expectNoCrash(page);
