@@ -28,6 +28,7 @@ import EducationPage from '@/app/education/page';
 import { getModule } from '@/lib/education';
 import { LESSON_COUNT, TRACKS, getLesson, lessonLink, lessonNumber } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+import { DESCRIBED, TOLD, tellsToTrade } from './tells-to-trade';
 
 beforeEach(installMemoryStorage);
 afterEach(cleanup);
@@ -123,7 +124,7 @@ describe('the lessons as written', () => {
     lesson.title,
     lesson.learned,
     ...lesson.cards.flatMap((card) =>
-      card.kind === 'idea' ? [card.line, ...card.lines] : card.kind === 'picture' ? [card.line, ...card.lines, 'says' in card.tryIt ? card.tryIt.says : card.tryIt.does, ...('note' in card.tryIt && card.tryIt.note ? [card.tryIt.note] : []), card.picture.caption, ...(card.picture.kind === 'marked' ? (card.picture.labels ?? []).map((label) => label.says) : card.picture.kind === 'sketch' ? [...(card.picture.note ?? []), ...card.picture.parts.flatMap((part) => ('says' in part ? [part.says] : []))] : [])] : card.kind === 'list' ? [card.line, ...card.rows.flatMap((r) => [r.name, r.line])] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why])],
+      card.kind === 'idea' ? [card.line, ...card.lines] : card.kind === 'picture' ? [card.line, ...card.lines, 'says' in card.tryIt ? card.tryIt.says : card.tryIt.does, ...('note' in card.tryIt && card.tryIt.note ? [card.tryIt.note] : []), card.picture.caption, card.picture.label, ...(card.picture.kind === 'marked' ? [...(card.picture.labels ?? []).map((label) => label.says), ...(card.picture.signs ?? []).flatMap((sign) => [sign.name, ...(sign.second ? [sign.second] : [])])] : card.picture.kind === 'sketch' ? [...(card.picture.note ?? []), ...card.picture.parts.flatMap((part) => ('says' in part ? [part.says] : []))] : [])] : card.kind === 'list' ? [card.line, ...card.rows.flatMap((r) => [r.name, r.line])] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why])],
     ),
   ];
 
@@ -210,7 +211,7 @@ describe('the lessons as written', () => {
     const question = lesson.cards.find((card) => card.kind === 'question')!;
     // A wrong answer may name the mistake ("Lyra says buy it") only when its why corrects it.
     const wrong = question.kind === 'question' ? question.answers.filter((a) => a.value !== question.right) : [];
-    for (const answer of wrong) if (/\b(buy|sell)\b/i.test(answer.label)) expect(answer.why, answer.label).toMatch(/\bnever\b/i);
+    for (const answer of wrong) if (tellsToTrade(answer.label)) expect(answer.why, answer.label).toMatch(/\bnever\b/i);
     const taught = words(lesson).filter((line) => !wrong.some((answer) => answer.label === line));
     // Tickers are capitals. A well-known one may lead the line under a picture that says its figures are made up (the
     // founder's rule for samples); nothing the lesson teaches, asks or says aloud names a real share.
@@ -218,10 +219,16 @@ describe('the lessons as written', () => {
     for (const line of words(lesson).filter((words) => !samples.includes(words))) {
       for (const caps of line.match(/\b[A-Z]{2,5}\b/g) ?? []) expect(['RSI', 'MACD'], line).toContain(caps);
     }
-    for (const line of taught) {
-      // "Lyra never says buy or sell" is the one way the words appear: as what Lyra does not do.
-      if (/\b(buy|sell)\b/i.test(line)) expect(line, line).toMatch(/\b(never|not|is a reason to look)\b/i);
-    }
+    // A line may describe how a trade works; it may not tell or urge the reader to make one (tells-to-trade.ts).
+    expect(taught.filter(tellsToTrade)).toEqual([]);
+  });
+
+  it.each(TOLD)('refuses a line that tells or urges a trade: %s', (line) => {
+    expect(tellsToTrade(line)).toBe(true);
+  });
+
+  it.each(DESCRIBED)('allows a line that only describes one: %s', (line) => {
+    expect(tellsToTrade(line)).toBe(false);
   });
 });
 
