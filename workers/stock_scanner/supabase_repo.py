@@ -39,6 +39,8 @@ _NO_ECHO = ReturnMethod.minimal
 # when it cuts a result off. The outcome job once labelled only the oldest 1,000 setups a night.
 _PAGE_ROWS = 1000
 _WRITE_BATCH = 500
+# A stored close stands for today's price this long: past the longest holiday weekend, and no further.
+CLOSE_MAX_AGE = timedelta(days=7)
 
 
 # The most rows this process has seen the server return in one response. The server's max rows is one
@@ -868,6 +870,27 @@ class SupabaseRepository:
         value = rows[0].get("close") if rows else None
         return float(value) if value is not None else None
 
+    def last_close_between(self, symbol: str, timeframe: str, start: datetime, end: datetime) -> tuple[datetime, float] | None:
+        """(time, close) of the newest stored candle from `start` up to, and not including, `end`: where a review of a
+        name that ended stops. None when no candle covers it."""
+        if not self.client:
+            return None
+        rows = (
+            self.client.table("stock_candles")
+            .select("candle_time, close")
+            .eq("symbol", symbol)
+            .eq("timeframe", timeframe)
+            .gt("close", 0)
+            .gte("candle_time", start.isoformat())
+            .lt("candle_time", end.isoformat())
+            .order("candle_time", desc=True)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        return (datetime.fromisoformat(str(rows[0]["candle_time"]).replace("Z", "+00:00")), float(rows[0]["close"])) if rows else None
+
     def latest_stored_candle(self, symbol: str, timeframe: str) -> tuple[datetime, float] | None:
         """(time, close) of the newest stored candle with a usable close, or None when none is stored. One
         row: the scan compares the provider's price with it before storing anything (ticker_health)."""
@@ -889,7 +912,8 @@ class SupabaseRepository:
         return datetime.fromisoformat(str(rows[0]["candle_time"]).replace("Z", "+00:00")), float(rows[0]["close"])
 
     def latest_close(self, symbol: str, timeframe: str) -> float | None:
-        """Close of the most recent stored candle for the symbol. None when never scanned."""
+        """Close of the newest stored candle, when it is recent enough to be what the name is worth now. None when
+        never scanned, or when the name stopped: a review to 31 December must not end on October's last price."""
         if not self.client:
             return None
         result = (
@@ -897,6 +921,7 @@ class SupabaseRepository:
             .select("close")
             .eq("symbol", symbol)
             .eq("timeframe", timeframe)
+            .gte("candle_time", (datetime.now(timezone.utc) - CLOSE_MAX_AGE).isoformat())
             .order("candle_time", desc=True)
             .limit(1)
             .execute()

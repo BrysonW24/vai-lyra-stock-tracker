@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readSave, BOOK_SAVE_BYTES } from '@/lib/api/body';
 import { saveRefused } from '@/lib/api/save-refused';
 import { lotKey, MAX_IMPORT_ROWS, rowProblem, type IfHeld, type ImportRow } from '@/lib/portfolio-import/parse';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -60,7 +61,9 @@ export async function POST(request: NextRequest) {
     const user = userData.user;
     if (!user) return NextResponse.json({ ok: false, error: 'Sign in to save your portfolio.' }, { status: 401 });
 
-    const body = (await request.json()) as { holdings?: ImportRow[]; ifHeld?: IfHeld; replace?: string[] };
+    const sent = await readSave<{ holdings?: ImportRow[]; ifHeld?: IfHeld; replace?: string[] }>(request, BOOK_SAVE_BYTES);
+    if (sent.refusal) return sent.refusal;
+    const body = sent.body;
     if (!Array.isArray(body.holdings) || body.holdings.length === 0 || body.holdings.length > MAX_IMPORT_ROWS) {
       return NextResponse.json({ ok: false, error: `Send between 1 and ${MAX_IMPORT_ROWS} holdings.` }, { status: 400 });
     }

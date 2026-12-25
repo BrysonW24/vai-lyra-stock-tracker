@@ -3,6 +3,7 @@ import { ChevronRight, Search } from 'lucide-react';
 import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, Tag } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader, Sheet, SwitchRow, TextField } from '@/components/ScreenKitForms';
 import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
+import { TryWithPretendMoney } from '@/components/practice/TryWithPretendMoney';
 import { Sentences } from '@/components/Sentences';
 import { TickerLogo } from '@/components/TickerLogo';
 import { LocalTime } from '@/components/LocalTime';
@@ -390,6 +391,8 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
 
   const cur = (n: number | null) => (n === null ? '-' : activeCurrency ? formatCurrency(n, activeCurrency) : formatNumber(n));
   const whole = (n: number) => (activeCurrency ? formatWholeCurrency(n, activeCurrency) : formatNumber(n, 0));
+  // With no currency saved and none known for the share, no sign is guessed: the words say whose currency the figure is in.
+  const inWhich = activeCurrency ? '' : " in this share's currency";
   // What is wrong with each box, said under it. No figure is worked out from a box that is wrong.
   const problems = planProblems({ entry: planNumber(entryPrice), stop: stopPrice === '' ? '' : planNumber(stopPrice), target: targetPrice === '' ? '' : planNumber(targetPrice), account: planNumber(accountSize), riskPct: planNumber(riskPct), maxPositionPct: planNumber(maxPositionPct) });
   // The account counts what is held, so it is never less than that.
@@ -550,6 +553,9 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const lossText = stopLoss === null ? undefined : `-${cur(stopLoss)}`;
   const gainText = gain === null ? undefined : `${gain < 0 ? '-' : '+'}${cur(Math.abs(gain))}`;
   const costsAt = plan.costsCoveredPrice;
+  // The plan's levels in the share's own currency, which a pretend trade keeps them in. Left out when there is no rate back.
+  const ownLevel = (price: number | null) =>
+    price === null ? undefined : sameCurrency ? price : converts && audRate ? Number((price / audRate.rate).toFixed(price / audRate.rate < 1 ? 4 : 2)) : undefined;
   const lineWords = [
     stopSet ? `Stop ${cur(plan.stopPrice)}` : null,
     `buy ${cur(plan.entryPrice)}`,
@@ -563,7 +569,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const sizeWords = !sizeCheck ? 'Not known' : sizeCheck.beforePct > 0 ? `${sizeCheck.beforePct.toFixed(1)}% to ${sizeCheck.afterPct.toFixed(1)}%` : `${sizeCheck.afterPct.toFixed(1)}%`;
   const sizeLabel = `${symbol} in ${exampleInUse ? 'the example' : 'your'} account`;
   const taxDay = today ? dayWords(anniversaryOf(today)) : null;
-  const accountWords = `${whole(planNumber(accountSize))}${exampleInUse ? ' example' : ''} account`;
+  const accountWords = `${whole(planNumber(accountSize))}${exampleInUse ? ' example' : ''} account${inWhich}`;
   const limitWords = `${accountWords} · ${riskPct}% at risk · ${maxPositionPct}% in one name`;
   const buttonLabel = `Your limits, ${limitsInvalid ? 'needs attention' : limitWords.replaceAll(' · ', ', ')}`;
   const measured = plan.expectancy && plan.provenance === 'measured' ? `${plan.expectancy.expectedValuePct}% gross · ${plan.expectancyNetPct}% net` : null;
@@ -615,7 +621,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
           {exampleInUse && (
             // As CurrencyNotSet: the notice, then where to change it.
             <div className="space-y-2">
-              <Notice headline={cashNoCurrency ? 'Set your currency to size against your cash.' : 'Add your cash to size against it.'} lines={[`Lyra is using an example ${whole(defaultAccountSize)}.`]} />
+              <Notice headline={cashNoCurrency ? 'Set your currency to size against your cash.' : 'Add your cash to size against it.'} lines={[`Lyra is using an example ${whole(defaultAccountSize)}${inWhich}.`]} />
               <Link href={CURRENCY_SETUP_HREF} className="inline-block py-[calc((44px-1lh)/2)] text-sub text-blue-info underline underline-offset-2 hover:text-ink">
                 Your money, in setup
               </Link>
@@ -744,6 +750,9 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
             <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
           </button>
           {(fits || problemCount > 0) && <Action wide disabled={!fits} onClick={copyTicket}>{copied ? 'Copied' : 'Copy these numbers'}</Action>}
+          {/* A pretend trade is whole shares at Lyra's own price, so it needs a scan of the name. */}
+          {fits && ctx && <TryWithPretendMoney key={symbol} symbol={symbol} cameFrom="plan" plan={{ shares: Math.floor(plan.shares) || undefined, stop: ownLevel(plan.stopPrice), target: ownLevel(gain === null ? null : plan.targetPrice) }} />}
+          {fits && !ctx && symbol && <p className="text-center text-xs text-ink-3">You can&apos;t try this one with pretend money yet, because Lyra has no scan of it.</p>}
           <SourceLine source={source} href={howItWorks('plan')} />
         </div>
       </div>

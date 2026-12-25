@@ -58,6 +58,28 @@ describe('/why /level /goal /week /when', () => {
     expect(reply).not.toContain('tells you when');
   });
 
+  // Only an account that would be sent the alert is told one is coming.
+  it.each([
+    ['briefs only, whatever mode was chosen before', { frequency: 'briefings_only', alert_mode: 'live' }, 'Your account gets the daily reads only, so no alert will be sent.'],
+    ['alerts switched off', { alert_mode: 'live', alerts_enabled: false }, 'Your alerts are paused, so no alert will be sent.'],
+    ['snoozed', { alert_mode: 'live', muted_until: '2026-12-07T02:00:00Z' }, 'Your alerts are paused, so no alert will be sent.'],
+    ['level alerts off', { level_alerts: false }, 'Your price level alerts are off, so no alert will be sent.'],
+  ])('promises no alert at a level, in any reply: %s', async (_name, prefs, words) => {
+    const account = (call: Call) => (call.table === 'stock_tickers' ? { data: [{ symbol: 'NVDA' }] } : call.table === 'user_alert_preferences' ? { data: prefs } : { data: [{ symbol: 'NVDA', target_price: 120 }] });
+    expect(await ask('level', 'NVDA 120', account).reply).toBe(`Saved: your NVDA level is $120.00. ${words}`);
+    for (const [question, args] of [['level', ''], ['why', ''], ['when', '']] as const) expect(await ask(question, args, account).reply).toContain(words);
+    expect(await ask('why', '', account).reply).not.toMatch(/you chose|reach you only/i);
+  });
+
+  it('still promises one to an account that is sent it, and none when the settings cannot be read or the name is muted', async () => {
+    const reply = (prefs: Answer) => ask('level', 'NVDA 120', (call) => (call.table === 'stock_tickers' ? { data: [{ symbol: 'NVDA' }] } : call.table === 'user_alert_preferences' ? prefs : { data: [{ symbol: 'NVDA', target_price: 120 }] })).reply;
+    for (const row of [null, { alert_mode: 'live' }, { alert_mode: 'quiet' }, { alert_mode: 'live', muted_until: '2026-12-07T00:59:00Z' }]) expect(await reply({ data: row })).toContain('tells you when an hourly close crosses it');
+    expect(await reply({ data: null, error: { message: 'timeout' } })).toContain('cannot say if an alert will be sent');
+    const muted = await reply({ data: { alert_mode: 'live', muted_symbols: ['NVDA'] } });
+    expect(muted).toContain('/unmute NVDA turns them on.');
+    expect(muted).not.toContain('tells you when');
+  });
+
   it('lists muted names with a way to unmute each, and unmutes only that one', async () => {
     const two = () => ({ data: { muted_symbols: ['NVDA', 'CBA.AX'] } });
     expect(await ask('muted', '', two).reply).toBe('Alerts are muted for:\nNVDA - /unmute NVDA\nCBA.AX - /unmute CBA.AX');

@@ -8,6 +8,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 import { MIN_SAMPLE_FOR_CONFIDENCE } from '@/lib/track-record';
+import { beforeCurrencyCostWords, closedBeforeCurrencyCostWords } from '@/lib/trading/currency-cost-words';
 import { PaperAccountCharts } from './PaperAccountCharts';
 import type { Account } from './paper-bot-types';
 
@@ -83,8 +84,10 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
           </summary>
           <div className="space-y-2 pb-3 text-sub">
             {!p.priceMissing && <p>Last price {sharePrice(p.currentPrice, p.currency)}{` · ${p.notCounted ? signedMoney(p.unrealisedPnl, 2, p.currency ?? 'unknown') : signed(p.unrealisedPnl, 2)} unrealised`}</p>}
+            {p.beforeCurrencyCost && <p className="text-ink-3">{beforeCurrencyCostWords(p.beforeCurrencyCost)}</p>}
             {confirm === p.symbol ? <>
               <p>Close the entire {p.symbol} paper position?</p>
+              {p.saleCurrencyCost ? <p>Currency cost about {sharePrice(p.saleCurrencyCost, p.currency)}.</p> : p.beforeCurrencyCost && <p>This sale adds no currency cost.</p>}
               <Action block quiet disabled={!!closing} onClick={() => { onClosePosition(p.symbol); setConfirm(null); }}>Confirm paper close</Action>
               <Action block quiet onClick={() => setConfirm(null)}>Cancel</Action>
             </> : <Action block quiet disabled={!!closing} onClick={() => setConfirm(p.symbol)}>Close {p.symbol} on paper</Action>}
@@ -107,6 +110,7 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
         <OpeningRow name="Closed trades" icon={History} second={!account.closedTrades ? 'None yet'
           : account.closedTrades >= MIN_SAMPLE_FOR_CONFIDENCE ? `${account.closedTrades} closed · ${account.winRate}% won` : `${account.closedTrades} closed · too few to read yet`}>
           <KeyValueLine label="Realised" value={left ? 'No total' : signed(account.realisedPnl, 2)} />
+          {!!account.closedBeforeCurrencyCost && <p className="text-sub text-ink-3">{closedBeforeCurrencyCostWords(account.closedBeforeCurrencyCost, account.closedTrades)}</p>}
           {account.closedTrades > 0 && account.closedTrades < MIN_SAMPLE_FOR_CONFIDENCE &&
             <p className="text-sub text-ink-3">Lyra shows a win rate, averages and expectancy after {MIN_SAMPLE_FOR_CONFIDENCE} closed trades.</p>}
           {!left && account.closedTrades >= MIN_SAMPLE_FOR_CONFIDENCE && <>
