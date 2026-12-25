@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { CHARTS } from '../../playwright.signed-in.config';
 import { expect, expectNoCrash, test } from '../e2e/support';
+import { ALERT_LEVEL_FRAMES } from './alert-chart-states';
 import { reader, signIn } from './session';
 
 /**
@@ -114,6 +115,8 @@ const FRAMES: Frame[] = [
   { name: 'heat-one-holding', path: '/portfolio', user: reader('one-name-reader@example.test'), chart: (page) => page.getByText('there is nothing to compare yet'), noMap: true },
   { name: 'stock-events', path: '/tickers/PLTR/events', chart: main, noMap: true },
   { name: 'heat-states', path: '/visual-library', chart: (page) => page.locator('[data-heat-states]') },
+  // The alerts sheet with a price level on its chart, in whole dollars and with cents.
+  ...ALERT_LEVEL_FRAMES,
 ];
 
 /** Every tile that takes a press is at least 44 each way with its words whole, and the page does not scroll sideways. */
