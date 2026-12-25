@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TradePlanCard, type PlanSymbolContext } from '@/components/plan/TradePlanCard';
+import { bareDollars } from '../../../../tests/setup/bare-dollars';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
@@ -37,7 +38,7 @@ describe('the loss on Plan a trade stays inside the limit it is sized to', () =>
   it('gives 4 shares and the whole cost on both sides of the picture', () => {
     plan(5000);
     expect(screen.getByText('4 shares')).toBeTruthy();
-    expect(screen.getByRole('img', { name: 'Stop $130.00, buy $140.00, target $160.00. If the stop is hit -$47.12, at the target +$72.88.' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Stop US$130.00, buy US$140.00, target US$160.00. If the stop is hit -US$47.12, at the target +US$72.88.' })).toBeTruthy();
     expect(screen.getByText('If the stop is hit').parentElement?.parentElement?.textContent).toContain('0.9% of the account');
   });
 
@@ -45,18 +46,32 @@ describe('the loss on Plan a trade stays inside the limit it is sized to', () =>
     plan(5000);
     allowPartShares();
     expect(screen.getByText('4.28 shares')).toBeTruthy();
-    expect(screen.getByRole('img', { name: /If the stop is hit -\$50\.00,/ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /If the stop is hit -US\$50\.00,/ })).toBeTruthy();
   });
 
   it('says why when the limit has no room for one share', () => {
     plan(1500);
-    expect(notice('No whole share fits.')).toEqual(['No whole share fits.', 'One share would lose $16.28 at the stop, costs included.', 'Your limit is $15.00.']);
+    expect(notice('No whole share fits.')).toEqual(['No whole share fits.', 'One share would lose US$16.28 at the stop, costs included.', 'Your limit is US$15.00.']);
     expect(screen.queryByText('If the stop is hit')).toBeNull();
   });
 
   it('says why when the cost alone is over the limit, part shares or not', () => {
     plan(500);
     allowPartShares();
-    expect(notice('No share fits.')).toEqual(['No share fits.', 'Buying and selling costs at least $6.00.', 'Your limit is $5.00.']);
+    expect(notice('No share fits.')).toEqual(['No share fits.', 'Buying and selling costs at least US$6.00.', 'Your limit is US$5.00.']);
+  });
+});
+
+describe('a US price on Plan a trade', () => {
+  it('is never a bare "$", in the plan or in what is heard', () => {
+    plan(5000);
+    expect(screen.getByRole('button', { name: /Change ticker/ }).textContent).toContain('US$140.00');
+    expect(bareDollars(document.body)).toEqual([]);
+  });
+
+  it('is never a bare "$" when no share fits', () => {
+    plan(1500);
+    expect(screen.getByText('No whole share fits.')).toBeTruthy();
+    expect(bareDollars(document.body)).toEqual([]);
   });
 });

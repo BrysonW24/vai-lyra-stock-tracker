@@ -82,7 +82,7 @@ for (const width of [375, 320]) {
       // for its figure, so that is under the picture too.
       expect(costsPast.words).toBe(3);
       expect(costsPast.tick).toBeNull();
-      expect(costsPast.keys).toEqual(['-$1,800.00 at the target', 'Costs covered: $104.00']);
+      expect(costsPast.keys).toEqual(['-US$1,800.00 at the target', 'Costs covered: US$104.00']);
       // It loses at the target, so nothing in it is the gain's green, and its buy dot is not the red beside it.
       expect(costsPast.greens).toBe(0);
       expect(costsPast.buyFill).not.toBe(costsPast.stopFill);

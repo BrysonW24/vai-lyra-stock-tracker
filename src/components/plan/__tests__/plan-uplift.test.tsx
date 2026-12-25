@@ -34,7 +34,7 @@ describe('the plan, as drawn', () => {
     const note = screen.getByText('No whole share fits.').closest('[role="status"]');
     expect(Array.from(note?.querySelectorAll('.block') ?? [], (line) => line.textContent?.replace(/\s+/g, ' '))).toEqual([
       'No whole share fits.',
-      'At $420.00 a share, one share is past your limits.',
+      'At US$420.00 a share, one share is past your limits.',
       'Raise a limit, or allow part shares.',
     ]);
   });
