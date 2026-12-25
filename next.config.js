@@ -19,6 +19,9 @@ const cspReportOnly = [
   "font-src 'self' data:",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.tradingview.com https://*.vercel-insights.com",
   "frame-src https://*.tradingview.com https://www.tradingview-widget.com",
+  // Where the reports go (src/app/api/csp-report). Without it a report-only policy does nothing, and Safari
+  // prints an error in the console on a page to say so.
+  "report-uri /api/csp-report",
 ].join('; ');
 
 // Baseline security headers (Phase 9 hardening). Applied to every route.

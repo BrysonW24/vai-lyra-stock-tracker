@@ -1,0 +1,7 @@
+{
+  "title": "Safari no longer reports a fault on every page",
+  "highlights": [
+    "Safari no longer logs an error about the page's security policy on a page."
+  ],
+  "bump": "patch"
+}
