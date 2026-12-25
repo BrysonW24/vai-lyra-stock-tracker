@@ -49,6 +49,8 @@ echo "migrate-from-zero: asserting a chat buy keeps its fee and day, and undo re
 $PSQL -f scripts/trade-fee-day.sql
 echo "migrate-from-zero: asserting a buy whose day is not known saves none, and undo restores it (scripts/trade-day-unknown.sql)"
 $PSQL -f scripts/trade-day-unknown.sql
+echo "migrate-from-zero: asserting a buy into shares with no cost saved makes none up, and undo restores it (scripts/buy-keeps-unknown-cost.sql)"
+$PSQL -f scripts/buy-keeps-unknown-cost.sql
 echo "migrate-from-zero: asserting undo keeps a lot the reader changed since the buy (scripts/undo-keeps-account-changes.sql)"
 $PSQL -f scripts/undo-keeps-account-changes.sql
 echo "migrate-from-zero: asserting a buy undone and logged again is saved, and two open holdings alike are not (scripts/log-again-after-undo.sql)"
