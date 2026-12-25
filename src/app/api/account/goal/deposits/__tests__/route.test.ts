@@ -11,6 +11,8 @@ const db = vi.hoisted(() => ({
   fail: {} as Record<string, string>,
   /** Columns the database does not have yet: a select or a write that names one fails as Postgres does. */
   missing: [] as string[],
+  /** Every goal save asked of the database, in order. */
+  rpcs: [] as Array<{ name: string; args: Record<string, unknown> }>,
 }));
 
 function table(name: string) {
@@ -37,6 +39,7 @@ function table(name: string) {
     update: (given: Row) => ((action = 'update'), (payload = given), query),
     delete: () => ((action = 'delete'), query),
     eq: (column: string, value: unknown) => (tests.push((row) => row[column] === value), query),
+    neq: (column: string, value: unknown) => (tests.push((row) => row[column] !== value), query),
     order: () => query,
     maybeSingle: () => ((one = true), query),
     then: (done: (value: unknown) => unknown, failed: (reason: unknown) => unknown) => run().then(done, failed),
@@ -44,9 +47,20 @@ function table(name: string) {
   return query;
 }
 
+/** The database's own goal save (save_account_goal, migration 132): it writes the signed-in reader's one goal. */
+async function rpc(name: string, args: Row) {
+  db.rpcs.push({ name, args });
+  if (db.fail[`rpc.${name}`]) return { data: null, error: { code: db.fail[`rpc.${name}`] } };
+  const row = (db.tables.account_goals ?? []).find((goal) => goal.user_id === db.user);
+  if (row) {
+    Object.assign(row, { target_kind: args.p_kind, target_value: args.p_target_value, target_date: args.p_target_date, starting_amount: args.p_starting_amount, started_on: args.p_started_on, monthly_addition: args.p_monthly_addition, addition_day: args.p_addition_day, currency: args.p_currency });
+  }
+  return { data: null, error: null };
+}
+
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () =>
-    db.configured ? { auth: { getUser: async () => ({ data: { user: db.user ? { id: db.user } : null }, error: db.signInError }) }, from: table } : null,
+    db.configured ? { auth: { getUser: async () => ({ data: { user: db.user ? { id: db.user } : null }, error: db.signInError }) }, from: table, rpc } : null,
 }));
 
 import { DELETE, GET, POST, PUT } from '../route';
@@ -62,7 +76,7 @@ const asked = { today: '2027-01-02', month: '2027-01-01' };
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T20:00:00Z') }); // 7am on 2 January in Sydney
-  Object.assign(db, { configured: true, user: 'owner', signInError: null, fail: {}, missing: [], tables: { account_goals: [{ ...goalRow }], account_deposits: [{ ...others }] } });
+  Object.assign(db, { configured: true, user: 'owner', signInError: null, fail: {}, missing: [], rpcs: [], tables: { account_goals: [{ ...goalRow }], account_deposits: [{ ...others }] } });
 });
 afterEach(() => void vi.useRealTimers());
 
@@ -109,31 +123,25 @@ describe('the monthly amount', () => {
     expect(mine()).toEqual([]);
   });
 
-  it('deletes their whole history and nobody else’s', async () => {
-    await post(asked);
-    expect((await DELETE()).status).toBe(200);
-    expect(db.tables.account_deposits).toEqual([others]);
-  });
-
-  it('clears every answer and reason, and does not ask again about a month it has already asked about', async () => {
+  it('clears every answer and reason, keeps the latest month as not answered so it is not asked again, and touches nobody else’s', async () => {
     await put({ ...asked, answer: 'skipped', reason: 'Car repairs' });
-    expect((await DELETE(new NextRequest(`${url}?today=2027-01-02`, { method: 'DELETE' }))).status).toBe(200);
-    expect(mine()).toMatchObject([{ month: '2027-01-01', answer: null, reason: null, answered_on: null }]);
+    db.tables.account_deposits.push({ user_id: 'owner', month: '2026-12-01', agreed_amount: 500, currency: 'AUD', due_on: '2026-12-01', asked_on: '2026-12-02', answer: 'added', reason: null, answered_on: '2026-12-02' });
+    expect((await DELETE()).status).toBe(200);
+    expect(mine()).toEqual([expect.objectContaining({ month: '2027-01-01', agreed_amount: 500, answer: null, reason: null, answered_on: null })]);
+    // The amount they gave and where the path started before go with the answer.
+    expect(mine()).toMatchObject([{ added_amount: null, path_start_amount: null, path_start_on: null }]);
+    expect(db.tables.account_deposits).toContainEqual(others);
+    // Still listed, as not answered, and not asked about again.
     expect(await (await get()).json()).toMatchObject({ ask: null, history: [{ month: '2027-01-01', answer: null, reason: null }] });
   });
 
-  it('clears to nothing when the latest month was never asked about, so that one is still asked', async () => {
-    db.tables.account_deposits.push({ user_id: 'owner', month: '2026-12-01', agreed_amount: 500, currency: 'AUD', due_on: '2026-12-01', asked_on: '2026-12-02', answer: 'added', reason: null, answered_on: '2026-12-02' });
-    expect((await DELETE(new NextRequest(`${url}?today=2027-01-02`, { method: 'DELETE' }))).status).toBe(200);
-    expect(mine()).toEqual([]);
-    expect((await (await get()).json()).ask).toMatchObject({ month: '2027-01-01' });
-  });
-
-  it('clears nothing when their months cannot be read first', async () => {
-    await post(asked);
-    db.fail['account_deposits.select'] = '57014';
-    expect((await DELETE(new NextRequest(`${url}?today=2027-01-02`, { method: 'DELETE' }))).status).toBe(500);
-    expect(mine()).toHaveLength(1);
+  it('clears nothing when nothing is kept, and leaves the months as they were when the clearing fails', async () => {
+    expect((await DELETE()).status).toBe(200);
+    expect(db.tables.account_deposits).toEqual([others]);
+    await put({ ...asked, answer: 'skipped', reason: 'Car repairs' });
+    db.fail['account_deposits.update'] = '57014';
+    expect((await DELETE()).status).toBe(500);
+    expect(mine()).toMatchObject([{ answer: 'skipped', reason: 'Car repairs' }]);
   });
 
   it('keeps the history of someone who has since removed their goal, and asks nothing', async () => {
@@ -174,6 +182,97 @@ describe('a different amount', () => {
     expect(mine()[0]).not.toHaveProperty('added_amount');
     expect(await (await put({ ...asked, answer: 'added', amount: 350 })).json()).toEqual({ ok: false, unavailable: true });
     expect(mine()[0]).not.toHaveProperty('added_amount');
+  });
+});
+
+describe('the path starting again', () => {
+  // A goal with a date has a path. It started from A$82,000 on 24 December.
+  const dated = { ...goalRow, target_date: '2034-06-30' };
+  const theGoal = () => db.tables.account_goals[0]!;
+  const now = { ...asked, amountNow: 91_400 };
+  beforeEach(() => {
+    db.tables.account_goals = [{ ...dated }];
+  });
+
+  it.each(['skipped', 'double_next'])('after "%s" from the question, starts from what they have today and keeps where it started before', async (answer) => {
+    const kept = await put({ ...now, answer });
+    expect(await kept.json()).toEqual({ ok: true, restarted: ['The path starts again today.', expect.stringMatching(/^It needs [\d.]+% a year\.$/)] });
+    expect(theGoal()).toMatchObject({ starting_amount: 91_400, started_on: '2027-01-02', target_value: 250000, target_date: '2034-06-30', monthly_addition: 500, addition_day: 1, currency: 'AUD' });
+    // The earlier start is history, on the month whose answer moved it.
+    expect(mine()).toMatchObject([{ answer, path_start_amount: 82000, path_start_on: '2026-12-24' }]);
+    expect((await (await get()).json()).history).toMatchObject([{ month: '2027-01-01', pathStartAmount: 82000, pathStartOn: '2026-12-24' }]);
+  });
+
+  it('keeps the target, date and monthly amount as they are saved now, whatever the page was drawn with', async () => {
+    // Changed on Your goal after Home was drawn: the route reads the goal itself, and is sent none of it.
+    Object.assign(theGoal(), { target_value: 300000, target_date: '2036-06-30', monthly_addition: 750 });
+    await put({ ...now, answer: 'skipped' });
+    expect(db.rpcs).toEqual([{ name: 'save_account_goal', args: { p_kind: 'amount', p_target_value: 300000, p_target_date: '2036-06-30', p_starting_amount: 91_400, p_started_on: '2027-01-02', p_monthly_addition: 750, p_addition_day: 1, p_currency: 'AUD' } }]);
+    expect(mine()).toMatchObject([{ agreed_amount: 750 }]);
+  });
+
+  it('starts it once for a month: a later change of answer does not move it again, or back', async () => {
+    await put({ ...now, answer: 'skipped' });
+    expect(await (await put({ ...asked, answer: 'double_next', amountNow: 95_000 })).json()).toEqual({ ok: true });
+    expect(await (await put({ ...asked, answer: 'added' })).json()).toEqual({ ok: true });
+    expect(db.rpcs).toHaveLength(1);
+    expect(theGoal()).toMatchObject({ starting_amount: 91_400, started_on: '2027-01-02' });
+    expect(mine()).toMatchObject([{ answer: 'added', path_start_amount: 82000, path_start_on: '2026-12-24' }]);
+  });
+
+  it('answered on their own day of the month, starts from the day before, so that day’s amount and a promised double are still asked about', async () => {
+    // The 2nd of each month, a goal set on 24 November: on 2 January the question is still December's.
+    db.tables.account_goals = [{ ...dated, addition_day: 2, started_on: '2026-11-24' }];
+    const december = { today: '2027-01-02', month: '2026-12-01' };
+    expect(await (await get()).json()).toMatchObject({ ask: { month: '2026-12-01' } });
+    expect((await put({ ...december, answer: 'double_next', amountNow: 91_400 })).status).toBe(200);
+    expect(theGoal()).toMatchObject({ starting_amount: 91_400, started_on: '2027-01-01' });
+    expect(await (await get()).json()).toMatchObject({ ask: null, next: { month: '2027-01-01', dueOn: '2027-01-02', amount: 1000, doubled: true } });
+    vi.setSystemTime(new Date('2027-01-02T20:00:00Z')); // 7am on 3 January in Sydney
+    expect(await (await get('2027-01-03')).json()).toMatchObject({ ask: { month: '2027-01-01', amount: 1000, doubled: true } });
+  });
+
+  it('leaves the path alone after "I did add it", and refuses today’s amount sent with it', async () => {
+    expect((await put({ ...asked, answer: 'added' })).status).toBe(200);
+    expect((await put({ ...now, answer: 'added' })).status).toBe(400);
+    expect(db.rpcs).toEqual([]);
+    expect(theGoal()).toMatchObject({ starting_amount: 82000, started_on: '2026-12-24' });
+  });
+
+  it('leaves the path alone when no amount for today is sent, as from Your months', async () => {
+    expect(await (await put({ ...asked, answer: 'skipped' })).json()).toEqual({ ok: true });
+    expect(db.rpcs).toEqual([]);
+    expect(mine()[0]).not.toHaveProperty('path_start_on');
+  });
+
+  it('moves nothing for a goal with no path', async () => {
+    db.tables.account_goals = [{ ...goalRow }]; // an amount with no date
+    expect(await (await put({ ...now, answer: 'skipped' })).json()).toEqual({ ok: true });
+    expect(db.rpcs).toEqual([]);
+    expect(mine()).toMatchObject([{ answer: 'skipped' }]);
+  });
+
+  it('moves nothing until there is somewhere to keep where the path started before', async () => {
+    db.missing = ['path_start_amount', 'path_start_on'];
+    expect(await (await put({ ...now, answer: 'skipped' })).json()).toEqual({ ok: true });
+    expect(db.rpcs).toEqual([]);
+    expect(theGoal()).toMatchObject({ starting_amount: 82000, started_on: '2026-12-24' });
+    expect(mine()).toMatchObject([{ answer: 'skipped' }]);
+    // A different amount is a separate column, and is still kept.
+    expect((await (await get()).json()).differs).toBe(true);
+  });
+
+  it('keeps the answer and does not say the path moved when the goal could not be saved', async () => {
+    db.fail['rpc.save_account_goal'] = '57014';
+    expect(await (await put({ ...now, answer: 'skipped' })).json()).toEqual({ ok: true });
+    expect(theGoal()).toMatchObject({ starting_amount: 82000, started_on: '2026-12-24' });
+    expect(mine()).toMatchObject([{ answer: 'skipped', path_start_amount: null, path_start_on: null }]);
+    expect((await (await get()).json()).history[0]).not.toHaveProperty('pathStartOn');
+  });
+
+  it('refuses an amount for today that is not one', async () => {
+    for (const amountNow of [-1, '91400', Number.NaN]) expect((await put({ ...asked, answer: 'skipped', amountNow })).status).toBe(400);
+    expect(mine()).toEqual([]);
   });
 });
 

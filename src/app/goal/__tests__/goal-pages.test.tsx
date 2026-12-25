@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { isValidElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const at = vi.hoisted(() => ({ data: {} as Record<string, unknown>, saved: {} as Record<string, unknown>, money: null as unknown }));
+const at = vi.hoisted(() => ({ data: {} as Record<string, unknown>, saved: {} as Record<string, unknown>, money: null as unknown, months: null as unknown }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), back: vi.fn() }), usePathname: () => '/goal' }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => at.data }));
@@ -11,6 +11,8 @@ vi.mock('@/lib/market-context-live', () => ({ getFxRatesLive: async () => null }
 vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => at.money }));
 vi.mock('@/lib/goal-saved', () => ({ readSavedGoal: async () => at.saved }));
 vi.mock('@/lib/goal-road-read', () => ({ readGoalRoad: async () => ({}) }));
+// Their months as kept; null is a read that failed, as it is without a session.
+vi.mock('@/lib/goal-months-read', () => ({ readGoalMonths: async () => at.months }));
 vi.mock('@/components/goal/RoadPage', () => ({ RoadPage: ({ names }: { names: number }) => <p>road over {names} names</p> }));
 import { demoDashboardData } from '@/lib/demo-data';
 const { default: GoalPage } = await import('../page');
@@ -34,6 +36,7 @@ beforeEach(() => {
   at.data = { mode: 'supabase', portfolio: [] };
   at.saved = { state: 'saved', goal };
   at.money = { baseCurrency: 'AUD', cashAvailable: 91_400 };
+  at.months = null;
 });
 afterEach(cleanup);
 
@@ -89,6 +92,47 @@ describe('/goal', () => {
     render(await GoalPage({}));
     expect(text()).not.toContain('Set a goal');
     expect(text()).toContain('your goal');
+  });
+});
+
+describe('/goal, the monthly amount', () => {
+  const december = { month: '2026-12-01', agreedAmount: 500, currency: 'AUD', dueOn: '2026-12-24', askedOn: '2026-12-25', answer: null, reason: null, answeredOn: null };
+  beforeEach(() => {
+    // 25 Dec 2026 in Sydney and in UTC: the day after this goal's day of the month.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T03:00:00Z') });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true }))));
+    // A book in another currency draws no road, so the page is whole without waiting for one.
+    at.money = { baseCurrency: 'USD', cashAvailable: 10 };
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('asks the monthly question at the top, the same piece as in the goal card on Home', async () => {
+    at.months = { months: [], differs: true, keeps: true };
+    render(await GoalPage({}));
+    for (const words of ['Your A$500 for December', 'The 24th has passed.', 'Did you add it?']) expect(text()).toContain(words);
+    // The month being asked about is listed under it as not answered: the page never says nothing was asked.
+    expect(text()).not.toContain('Nothing asked yet');
+    expect(screen.getByRole('button', { name: 'Answer for December' })).toBeTruthy();
+    expect(screen.getAllByRole('button').map((button) => button.textContent).slice(0, 3)).toEqual(['I did add it', 'We’ll double it next month', 'Had to skip the month']);
+    expect(text().indexOf('Did you add it?')).toBeLessThan(text().indexOf('so no road is drawn'));
+  });
+
+  it('does not ask again about a month already asked about on Home, and lists it to answer late', async () => {
+    at.months = { months: [december], differs: true, keeps: true };
+    render(await GoalPage({}));
+    expect(text()).not.toContain('Did you add it?');
+    expect(text()).toContain('Not answered');
+    expect(screen.getByRole('button', { name: 'Answer for December' })).toBeTruthy();
+  });
+
+  it('says the months did not load, and asks nothing', async () => {
+    render(await GoalPage({}));
+    expect(text()).toContain('Your months did not load.');
+    expect(text()).toContain('Nothing is shown in their place.');
+    expect(text()).not.toMatch(/Did you add it\?|Nothing asked yet|Not answered/);
   });
 });
 

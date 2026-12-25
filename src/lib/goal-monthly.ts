@@ -1,6 +1,6 @@
 import { formatWholeCurrency } from '@/lib/format';
-import { formatRate, readGoal } from '@/lib/goal';
-import { DEPOSIT_ANSWERS, NOT_ANSWERED, depositQuestion, depositToAsk, nextDeposit, ordinal, type DepositAnswer, type DepositDue, type DepositMonth } from '@/lib/goal-deposits';
+import { addDays, formatRate, readGoal } from '@/lib/goal';
+import { DEPOSIT_ANSWERS, NOT_ANSWERED, depositQuestion, depositToAsk, doubledMonth, dueDay, nextDeposit, ordinal, type DepositAnswer, type DepositDue, type DepositMonth } from '@/lib/goal-deposits';
 import { GoalPlanInput, type SavedGoal } from '@/lib/goal-input';
 
 /**
@@ -31,9 +31,18 @@ export interface MonthlyNow {
   next: DepositDue | null;
   /** An amount other than the agreed one can be kept (migration 146). */
   differs: boolean;
-  /** The path as it would start again today, after a skipped or doubled month. Null when there is no path, or what they have now is not known. */
-  restart: PathRestart | null;
+  /**
+   * What they have today, when a skipped or doubled month would start the path again from it. Null when there is no
+   * path, what they have is not known or leaves a holding out, or the earlier start could not be kept.
+   */
+  restart: { amountNow: number } | null;
 }
+
+/** Said under the question before an answer is given, wherever one of the answers would move the path. */
+export const RESTART_AHEAD = 'After a skipped or doubled month, your path starts again from today’s amount.';
+
+/** "23 Jun 2026". */
+export const longDay = (day: string): string => `${shortDay(day)} ${day.slice(0, 4)}`;
 
 /** The goal as it is saved to start its path again: the same goal, from what the reader has today. */
 export interface PathRestart {
@@ -45,20 +54,38 @@ export interface PathRestart {
 /**
  * A skipped or doubled month moves the path: it starts again today from what the reader has, towards the same goal.
  * So a month with nothing added does not read as behind for ever after. It also ends a lead. What the path needs is
- * what the plan would take, never what will happen.
+ * what the plan would take, never what will happen. Always worked out from the goal as it is saved now, so a target
+ * or a date the reader has since changed is never put back.
  */
-export function pathRestart(goal: SavedGoal, amountNow: number | null, today: string): PathRestart | null {
+export function pathRestart(goal: SavedGoal, amountNow: number | null, today: string, months: readonly Pick<DepositMonth, 'month'>[] = []): PathRestart | null {
   if (amountNow === null || !Number.isFinite(amountNow) || amountNow < 0) return null;
   const { currency, ...kept } = goal;
-  const plan = { ...kept, startAmount: Math.round(amountNow * 100) / 100, startDate: today };
+  const plan = { ...kept, startAmount: Math.round(amountNow * 100) / 100, startDate: restartDay(goal, months, today) };
   // A goal the save would refuse, or one with no path, has no path to start again.
   const read = readGoal({ ...plan, currency });
   if (read.yearlyPct === null || !GoalPlanInput.safeParse(plan).success) return null;
   return { plan, lines: ['The path starts again today.', ...(read.status === 'needs' ? [`It needs ${formatRate(read.yearlyPct)} a year.`] : [])] };
 }
 
+/**
+ * The day the path starts again from: today. On the reader's own day of the month, when that day's amount is still
+ * to come, it is the day before, because an amount due on the day a path starts is never asked about, and one they
+ * promised to double would be lost.
+ */
+export function restartDay(goal: Pick<SavedGoal, 'additionDay'>, months: readonly Pick<DepositMonth, 'month'>[], today: string): string {
+  const thisMonth = `${today.slice(0, 7)}-01`;
+  const dueToday = dueDay(thisMonth, goal.additionDay) === today && !months.some((kept) => kept.month === thisMonth);
+  return dueToday ? (addDays(today, -1) ?? today) : today;
+}
+
+/** What the sheet of a month says when its answer started the path again: the earlier start, kept, and that it does not move back. */
+export function pathBeforeLines(kept: DepositMonth): string[] {
+  if (kept.pathStartOn === undefined || kept.pathStartAmount === undefined) return [];
+  return ['Your path started again after this answer.', `Before that it started from ${money(kept.pathStartAmount, kept.currency)} on ${longDay(kept.pathStartOn)}.`, 'Changing this answer does not move it back.'];
+}
+
 /** Null when they add nothing each month: there is then nothing to ask and nothing next. */
-export function monthlyNow(goal: SavedGoal, months: readonly DepositMonth[], today: string, { differs = false, amountNow = null }: { differs?: boolean; /** What they have today, in the goal's currency, when it is known. */ amountNow?: number | null } = {}): MonthlyNow | null {
+export function monthlyNow(goal: SavedGoal, months: readonly DepositMonth[], today: string, { differs = false, keeps = false, amountNow = null }: { differs?: boolean; /** Where a path started before can be kept (migration 148). */ keeps?: boolean; /** What they have today, in the goal's currency, when it is known and leaves nothing out. */ amountNow?: number | null } = {}): MonthlyNow | null {
   if (goal.monthlyAddition <= 0) return null;
   const ask = depositToAsk(goal, months, today);
   return {
@@ -66,7 +93,7 @@ export function monthlyNow(goal: SavedGoal, months: readonly DepositMonth[], tod
     ask: ask && { ...ask, question: depositQuestion(ask.dueOn) },
     next: nextDeposit(goal, months, today),
     differs,
-    restart: pathRestart(goal, amountNow, today),
+    restart: keeps && amountNow !== null && pathRestart(goal, amountNow, today, months) ? { amountNow: Math.round(amountNow * 100) / 100 } : null,
   };
 }
 
@@ -109,11 +136,48 @@ export function saidTotal(months: readonly DepositMonth[]): string | null {
 /** The first line of a month opened from the list: "A$500, due 23 Sep." */
 export const dueLine = (kept: DepositMonth): string => `${money(kept.agreedAmount, kept.currency)}, due ${shortDay(kept.dueOn)}.`;
 
+/** The words when an answer could not be kept, as drawn. */
+export const ANSWER_NOT_SAVED = { headline: 'Your answer was not saved.', lines: ['Pick it again, or answer later on Your goal.'] } as const;
+/** The words when the months could not be read, as drawn. */
+export const MONTHS_NOT_LOADED = { headline: 'Your months did not load.', lines: ['Nothing is shown in their place.'] } as const;
+/** A month Lyra is asking about now, as it is listed before its row is kept: not answered. */
+export const askedMonth = (ask: DepositDue, today: string): DepositMonth => ({ month: ask.month, agreedAmount: ask.amount, currency: ask.currency, dueOn: ask.dueOn, askedOn: today, answer: null, reason: null, answeredOn: null });
+
+/** The latest month Lyra asked about. Clearing keeps it, as not answered, so the question does not come back. */
+export const latestMonth = <Kept extends Pick<DepositMonth, 'month'>>(months: readonly Kept[]): Kept | null => months.reduce<Kept | null>((latest, kept) => (latest === null || kept.month > latest.month ? kept : latest), null);
+
+/** There is something to clear: an answer, or a month other than the latest. */
+export const canClear = (months: readonly DepositMonth[]): boolean => months.length > 1 || months.some((kept) => kept.answer !== null);
+
+/** What "Clear these months?" says before the press: what goes for good, the one month that stays listed, and what stays. */
+export function clearWords(months: readonly DepositMonth[], usual: string): { headline: string; lines: string[] } {
+  const latest = latestMonth(months);
+  return {
+    headline: months.length === 1 ? 'Your answer and your reason go for good.' : `Your answers for all ${months.length} months and your reasons go for good.`,
+    lines: [...(latest ? [`${monthName(latest.month)} stays as Not answered, so Lyra does not ask again.`] : []), `Your goal and your ${usual} a month stay.`],
+  };
+}
+
+/** Before Lyra has asked about any month: "Nothing asked yet", and when it first will. */
+export const nothingAsked = (next: Pick<DepositDue, 'dueOn'> | null): { line: string; second?: string } => ({ line: 'Nothing asked yet', ...(next ? { second: `Lyra asks the day after ${shortDay(next.dueOn)}.` } : {}) });
+
+/**
+ * The amount "We'll double it next month" doubles, for a month opened from the list. A month already answered that
+ * way keeps the one it doubled when it was said, which may have gone by; picked now, it is the next one to come.
+ */
+function doubledLine(kept: DepositMonth, now: Pick<MonthlyNow, 'usual' | 'currency' | 'additionDay' | 'today'>): string {
+  const said = kept.answer === 'double_next' && kept.answeredOn ? kept : { month: kept.month, answer: 'double_next' as const, answeredOn: now.today };
+  const doubled = doubledMonth(said, now.additionDay);
+  if (!doubled) return 'Twice your usual amount next month';
+  const on = dueDay(doubled, now.additionDay);
+  return `${on >= now.today ? 'Next: ' : ''}${money(now.usual * 2, now.currency)} on ${shortDay(on)}`;
+}
+
 /** The three answers for a month opened from the list, each with what it would mean. Doubling is twice the usual amount and never more. */
-export function answerChoices(kept: DepositMonth, now: Pick<MonthlyNow, 'usual' | 'currency' | 'next'>): Array<{ value: DepositAnswer; label: string; second: string }> {
+export function answerChoices(kept: DepositMonth, now: Pick<MonthlyNow, 'usual' | 'currency' | 'additionDay' | 'today'>): Array<{ value: DepositAnswer; label: string; second: string }> {
   return [
     { value: 'added', label: DEPOSIT_ANSWERS.added, second: `${money(kept.addedAmount ?? kept.agreedAmount, kept.currency)} for ${monthName(kept.month)}` },
-    { value: 'double_next', label: DEPOSIT_ANSWERS.double_next, second: now.next ? `Next: ${money(now.usual * 2, now.currency)} on ${shortDay(now.next.dueOn)}` : 'Twice your usual amount next month' },
+    { value: 'double_next', label: DEPOSIT_ANSWERS.double_next, second: doubledLine(kept, now) },
     { value: 'skipped', label: DEPOSIT_ANSWERS.skipped, second: 'You can say why, or not' },
   ];
 }

@@ -89,6 +89,6 @@ export function goalCardPlan({ saved, live, baseCurrency, bookCurrency, equity, 
     standing: known ? pathLines(standingOn(goal, today, equity)) : read && uncounted ? [NONE_COUNTED, ...(goal.targetDate ? [NO_ROAD] : [])] : [],
     road: amountNow !== null && goal.targetDate !== null ? { year: goal.targetDate.slice(0, 4), amountNow, currency: goal.currency, note: known ? note : null } : null,
     ...(colour ? { colour: colourNote(colour) } : {}),
-    ...(months ? { monthly: monthlyNow(goal, months.months, today, { differs: months.differs, amountNow: known ? equity : null }) } : {}),
+    ...(months ? { monthly: monthlyNow(goal, months.months, today, { differs: months.differs, keeps: months.keeps, amountNow: known && !note ? equity : null }) } : {}),
   };
 }

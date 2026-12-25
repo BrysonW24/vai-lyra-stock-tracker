@@ -228,8 +228,8 @@ export function resolveOrder(saved: string[] | null | undefined, known: string[]
  * The layout before the reader has chosen. With no second argument it is the same on the server
  * and on first paint; the Australia tape joins after mount for a reader in Australia.
  */
-export function defaultLayout(known: string[], australia = false): CommandLayoutState {
-  return { order: [...known], hidden: known.filter((id) => offByDefault(id, australia)) };
+export function defaultLayout(known: string[], australia = false, /** Cards that are on for this reader, such as the goal card once they have a goal. */ alsoOn: readonly string[] = []): CommandLayoutState {
+  return { order: [...known], hidden: known.filter((id) => offByDefault(id, australia) && !alsoOn.includes(id)) };
 }
 
 export interface SavedLayout {
@@ -319,8 +319,9 @@ function readSaved(): SavedLayout | null {
   return { order, hidden: expandLegacy(old.hidden), seen: order };
 }
 
-export function loadCommandLayout(known: string[], australia = false): CommandLayoutState {
-  const base = defaultLayout(known, australia);
+/** `alsoOn` changes the default only: a layout the reader saved is their choice and is read as it was saved. */
+export function loadCommandLayout(known: string[], australia = false, alsoOn: readonly string[] = []): CommandLayoutState {
+  const base = defaultLayout(known, australia, alsoOn);
   try {
     const read = readSaved();
     if (!read) return base;
