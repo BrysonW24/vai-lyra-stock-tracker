@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { env } from '@/lib/env';
 import { cacheGet, cacheSet } from '@/lib/cache';
+import { POSTGREST_PAGE_SIZE } from '@/lib/supabase/paging';
 import { assessScan, emptyScan, runFinishedAt, type ScanHealth } from '@/lib/scan-health';
 
 export { assessScan, expectedScanBar, type ScanHealth } from '@/lib/scan-health';
@@ -46,7 +47,7 @@ async function readFresh(url: string, key: string): Promise<ScanHealth> {
         .order('symbol', { ascending: true })
         .order('candle_time', { referencedTable: 'stock_signals', ascending: false })
         .limit(2, { referencedTable: 'stock_signals' })
-        .limit(500),
+        .limit(POSTGREST_PAGE_SIZE),
     ]);
     const now = Date.now();
     if (run.status !== 'fulfilled' || run.value.error) return emptyScan('failed', now);

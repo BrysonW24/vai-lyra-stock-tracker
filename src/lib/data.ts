@@ -9,6 +9,7 @@ import { applyLiveSignals, type DashboardPriceHistory } from '@/lib/live-signals
 import { isTrendState } from '@/lib/engine-read';
 import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE, watchMoveSteps } from '@/lib/watchlist-rule';
 import { buildSoloMarketDashboard } from '@/lib/local-dashboard';
+import { fetchAllRows, POSTGREST_PAGE_SIZE } from '@/lib/supabase/paging';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { directCallsAllowed } from '@/lib/ai/recommend/levels';
 import { RISK_READ } from '@/lib/portfolio-actions';
@@ -632,6 +633,13 @@ function deriveSignalChanges(signals: SignalRow[]): SignalChange[] {
 
 type DashboardClient = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
 
+type Page<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
+
+/** One page of a read. A list of names under one page long is a single request. */
+function onePage<T>(query: { limit(count: number): unknown; range(from: number, to: number): unknown }, from: number, to: number): Page<T> {
+  return (from === 0 ? query.limit(POSTGREST_PAGE_SIZE) : query.range(from, to)) as Page<T>;
+}
+
 /**
  * A ticker's newest signal stops counting as "its signal" once it trails the freshest signal in
  * the universe by this much. Long enough to ride out a long weekend or a few failed fetches for
@@ -652,27 +660,28 @@ const STALE_SIGNAL_DAYS = 5;
  *    (69 MB, 1.5 s in the database) on every page that draws the shell.
  *
  * Asking per ticker instead rides the (symbol, timeframe, candle_time desc) index: one probe per
- * ticker, about 3 ms for the whole universe, and nothing can fall off the end of a limit.
+ * ticker, about 3 ms for the whole universe, and nothing can fall off the end of a limit: a list longer
+ * than one page is read page by page (it stopped at 500 names, in order of symbol, with no error).
  */
 export async function loadTickersWithLatestSignal(
   supabase: DashboardClient,
 ): Promise<Universe> {
-  const embedded = (timeframe: string, symbols?: string[]) => {
+  const embedded = (timeframe: string, symbols?: string[]) => fetchAllRows<TickerRecord>((from, to) => {
     const base = supabase
       .from('stock_tickers')
       .select(`${TICKER_COLUMNS}, stock_signals(${SIGNAL_COLUMNS})`)
       .eq('stock_signals.timeframe', timeframe);
-    return (symbols ? base.in('symbol', symbols) : base)
+    const query = (symbols ? base.in('symbol', symbols) : base)
       .order('symbol', { ascending: true })
       .order('candle_time', { referencedTable: 'stock_signals', ascending: false })
-      .limit(1, { referencedTable: 'stock_signals' })
-      .limit(500);
-  };
+      .limit(1, { referencedTable: 'stock_signals' });
+    return onePage<TickerRecord>(query, from, to);
+  });
 
   const primary = await embedded(DEFAULT_SCAN_TIMEFRAME);
-  if (primary.error) return loadTickersAndSignalsWithoutEmbed(supabase);
+  if (!primary.complete) return loadTickersAndSignalsWithoutEmbed(supabase);
 
-  const tickers = (primary.data ?? []) as unknown as TickerRecord[];
+  const tickers = primary.rows;
   const signals = tickers.flatMap((ticker) => ticker.stock_signals ?? []);
 
   // Tickers scanned on another timeframe (none today) get the same one-probe read for theirs.
@@ -685,8 +694,8 @@ export async function loadTickersWithLatestSignal(
   }
   for (const [timeframe, symbols] of byOtherTimeframe) {
     const extra = await embedded(timeframe, symbols);
-    if (extra.error) continue;
-    for (const ticker of (extra.data ?? []) as unknown as TickerRecord[]) signals.push(...(ticker.stock_signals ?? []));
+    if (!extra.complete) continue;
+    for (const ticker of extra.rows) signals.push(...(ticker.stock_signals ?? []));
   }
 
   return withoutRetired(tickers, signals);
@@ -722,9 +731,10 @@ function withoutRetired(tickers: TickerRecord[], signals: SignalRecord[]): Unive
 async function loadTickersAndSignalsWithoutEmbed(
   supabase: DashboardClient,
 ): Promise<Universe> {
-  const tickersResult = await supabase.from('stock_tickers').select(TICKER_COLUMNS).order('symbol', { ascending: true }).limit(500);
-  if (tickersResult.error) return { tickers: [], signals: [], failed: true };
-  const tickers = (tickersResult.data ?? []) as unknown as TickerRecord[];
+  const read = await fetchAllRows<TickerRecord>((from, to) =>
+    onePage<TickerRecord>(supabase.from('stock_tickers').select(TICKER_COLUMNS).order('symbol', { ascending: true }), from, to));
+  if (!read.complete) return { tickers: [], signals: [], failed: true };
+  const tickers = read.rows;
   const signalsResult = await supabase
     .from('stock_signals')
     .select(SIGNAL_COLUMNS)
