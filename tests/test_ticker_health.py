@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 
 import pytest
 
 from workers.stock_scanner.models import Candle, Ticker
-from workers.stock_scanner.ticker_health import unhealthy_reason
+from workers.stock_scanner.ticker_health import CONTRACT, renamed_to, unhealthy_reason
 
 NOW = datetime(2026, 12, 7, 15, tzinfo=timezone.utc)  # a Monday
 
@@ -46,6 +47,13 @@ def test_a_symbol_reused_by_another_company_is_caught() -> None:
 )
 def test_ordinary_name_differences_are_not_flagged(symbol, company, name) -> None:
     assert _reason(symbol, company, name) is None
+
+
+@pytest.mark.parametrize("case", json.loads(CONTRACT.read_text(encoding="utf-8"))["cases"], ids=lambda case: f"{case['symbol']}: {case['why']}")
+def test_the_rule_gives_the_answers_the_app_is_held_to(case) -> None:
+    """The app's own price read runs the same cases: src/lib/market/__tests__/same-company.test.ts."""
+    assert renamed_to(case["symbol"], case["ours"], case["theirs"]) is case["another"]
+    assert (_reason(case["symbol"], case["ours"], case["theirs"]) is not None) is case["another"]
 
 
 def test_bars_that_stopped_arriving_are_stale_but_a_holiday_week_is_not() -> None:

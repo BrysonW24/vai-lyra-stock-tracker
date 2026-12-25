@@ -1,0 +1,7 @@
+{
+  "title": "Prices checked against the company's name",
+  "bump": "patch",
+  "highlights": [
+    "When a ticker passes to a different company or fund, Lyra's daily scores and the prices beside them no longer use the new owner's price under the old name."
+  ]
+}
