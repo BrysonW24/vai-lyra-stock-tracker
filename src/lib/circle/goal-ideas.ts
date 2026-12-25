@@ -15,7 +15,7 @@
  * more often a share split than a move.
  */
 import { finite, nameDays, type Company, type Earning, type Scan } from '@/lib/circle/briefing-edition';
-import { isDay, type Idea, type OwnName, type Reason, type Risk, type SetupRecord } from '@/lib/circle/goal-note';
+import { isDay, type DayClose, type Idea, type OwnName, type Reason, type Risk, type SetupRecord } from '@/lib/circle/goal-note';
 import { INSIDER_WINDOW_DAYS, insiderReason } from '@/lib/ingestion/sourced-reasons';
 import { closeOn } from '@/lib/market-calendar';
 import { oncePerStretch, SCORE_CHANGED_ON, testScore, type ScoreTestRow } from '@/lib/score-test';
@@ -49,6 +49,11 @@ export interface GoalIdeaRows {
   scans: Scan[] | null;
   prior: Scan[] | null;
   month: Scan[] | null;
+  /**
+   * Each of those companies' closing prices from that bar about 30 days earlier to the last one, a row a company
+   * a day. Null or left out when they could not be read: the run is then still told, with no line to draw.
+   */
+  closes?: Array<DayClose & { symbol: string }> | null;
   /** Where the scan's prices come from, as stored with them. */
   priceSource: string | null;
   companies: Company[] | null;
@@ -75,6 +80,21 @@ export function sourceName(source: string | null | undefined): string | null {
   const text = source?.trim();
   if (!text || /finnhub/i.test(text)) return null;
   return /yahoo|yfinance/i.test(text) ? 'Yahoo Finance' : text;
+}
+
+/** A line needs a middle: two ends alone are the figure already told. */
+const FEWEST_CLOSES = 3;
+
+/**
+ * One company's closes for the line of its run, the oldest first, or null when they are not the same run the figure
+ * tells: the line must start at the price and day the run is measured from and end at the price and day it is for,
+ * with one close a day between. A line that ends anywhere else would not agree with the figure beside it.
+ */
+export function runCloses(all: GoalIdeaRows['closes'], symbol: string, from: DayClose, to: DayClose): DayClose[] | null {
+  const mine = (all ?? []).filter((row) => name(row.symbol) === symbol && isDay(row.on) && Number.isFinite(row.close) && row.close > 0).sort((a, b) => a.on.localeCompare(b.on));
+  if (mine.length < FEWEST_CLOSES || new Set(mine.map((row) => row.on)).size !== mine.length) return null;
+  const same = (a: DayClose, b: DayClose) => a.on === b.on && Math.abs(a.close - b.close) <= Math.abs(b.close) * 1e-6;
+  return same(mine[0]!, from) && same(mine[mine.length - 1]!, to) ? mine.map(({ on, close }) => ({ on, close })) : null;
 }
 
 /** Each strong setup's move over the next 20 trading days, in percent, counted as `strongRecord` counts them. */
@@ -202,7 +222,10 @@ export function goalIdeas(rows: GoalIdeaRows): Idea[] | null {
     const close = closed && priceSource && day?.close ? day.close : null;
     const was = then.days.get(symbol)?.close ?? null;
     const run = close && was && then.session ? believed(100 * (close / was - 1)) : null;
-    if (run !== null) risks.push({ kind: 'run', pct: run, days: daysFrom(then.session!, session!), source: priceSource!, on: session! });
+    if (run !== null) {
+      const closes = runCloses(rows.closes, symbol, { on: then.session!, close: was! }, { on: session!, close: close! });
+      risks.push({ kind: 'run', pct: run, days: daysFrom(then.session!, session!), source: priceSource!, on: session!, ...(closes ? { closes } : {}) });
+    }
 
     const idea: Idea = {
       symbol,

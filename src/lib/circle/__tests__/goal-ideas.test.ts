@@ -235,3 +235,43 @@ describe('the reader\'s own names', () => {
     ]);
   });
 });
+
+describe('the closes a run is drawn from', () => {
+  const closes = [
+    { symbol: 'HLSX', on: '2026-12-23', close: 118.4 },
+    { symbol: 'HLSX', on: '2026-11-23', close: 106.67 },
+    { symbol: 'hlsx', on: '2026-12-08', close: 110 },
+    { symbol: 'BNTX', on: '2026-12-08', close: 22 },
+  ];
+  const drawn = (over: Partial<GoalIdeaRows>) => (risk('run', over) as { closes?: unknown } | undefined)?.closes;
+
+  it('are one a day, the oldest first, from the day the run is measured from to the day it is for', () => {
+    expect(drawn({ closes })).toEqual([
+      { on: '2026-11-23', close: 106.67 },
+      { on: '2026-12-08', close: 110 },
+      { on: '2026-12-23', close: 118.4 },
+    ]);
+    expect(risk('run', { closes })).toMatchObject({ days: 30, source: 'Yahoo Finance', on: '2026-12-23' });
+  });
+
+  it('are left out when they are not the run the figure tells, and the figure is still told', () => {
+    const [last, first, middle] = closes;
+    const not = [
+      undefined,
+      null,
+      [],
+      // Two ends alone are no line.
+      [last!, first!],
+      // It ends at another price, or starts on another day.
+      [{ ...last!, close: 120 }, first!, middle!],
+      [last!, { ...first!, on: '2026-11-24' }, middle!],
+      // Two closes for one day.
+      [...closes, { symbol: 'HLSX', on: '2026-12-08', close: 111 }],
+      [last!, first!, { ...middle!, close: Number.NaN }],
+    ];
+    for (const rows of not) {
+      expect(drawn({ closes: rows })).toBeUndefined();
+      expect(risk('run', { closes: rows })).toMatchObject({ days: 30 });
+    }
+  });
+});
