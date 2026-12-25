@@ -167,7 +167,8 @@ describe('the Account list', () => {
     unmount();
     window.localStorage.setItem('lyra.account.ai', JSON.stringify({ provider: 'anthropic', apiKey: 'sk-ant-test', model: '', mode: 'byo' }));
     const again = render(<AccountHub />);
-    expect(row(again.container)).toBe('AIYour keyAnthropic');
+    expect(row(again.container)).toBe('AIYour keyClaude');
+    expect(again.container.querySelector('a[href="/account/ai"] img')?.getAttribute('src')).toBe('/landing/ai/claude.png');
     again.unmount();
     // A key kept while the hosted model answers is not "your key" on the list.
     window.localStorage.setItem('lyra.account.ai', JSON.stringify({ provider: 'openai', apiKey: 'sk-test', model: '', mode: 'hosted' }));

@@ -1,21 +1,23 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { Bot, Calculator, KeyRound, LogIn, Sparkles, UserRound } from 'lucide-react';
+import { AiCompanies } from '@/components/AiCompanies';
 import { Action, EmptyState, HeadlineFigure, kitLabelClass, ListCard, Notice, NumberTile, PlainRow, SourceLine, TextAction } from '@/components/ScreenKit';
 import { FlowSteps } from '@/components/ScreenKitCards';
-import { OpeningRow, PageHeader, SelectField, Sheet, SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { ChoiceList, fieldLabelClass, OpeningRow, PageHeader, Sheet, SwitchRow, TextField } from '@/components/ScreenKitForms';
 import { SKELETON } from '@/components/phone/Figure';
 import { DEFAULT_AI, loadAgent, loadAi, saveAgent, saveAi, withoutAiKey, type AiSettings as Choice } from '@/lib/account';
+import { AI_COMPANIES, FREE_MODEL_HOSTS, type AiCompany } from '@/lib/ai/companies';
 import { aiHostingCopy } from '@/lib/ai/hosted-copy';
 import { OWN_KEY_ID, usesOwnKey, whoAnswersReader, type AiStatusFacts, type Answerer } from '@/lib/ai/who-answers';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
 /** What each company's models are called here, which kind it is, and where a reader gets a key for it. */
-const PROVIDERS: Record<Choice['provider'], { label?: string; example: string; group: 'hosted' | 'free' | 'byo'; keyUrl: string; keyHost: string }> = {
-  openai: { example: 'gpt-5.5', group: 'hosted', keyUrl: 'https://platform.openai.com/api-keys', keyHost: 'platform.openai.com' },
+const PROVIDERS: Record<Choice['provider'], { label: string; example: string; group: 'hosted' | 'free' | 'byo'; keyUrl: string; keyHost: string }> = {
+  openai: { label: 'OpenAI', example: 'gpt-5.5', group: 'hosted', keyUrl: 'https://platform.openai.com/api-keys', keyHost: 'platform.openai.com' },
   google: { label: 'Google Gemini (free)', example: 'gemini-3.1-flash-lite', group: 'free', keyUrl: 'https://aistudio.google.com/apikey', keyHost: 'Google AI Studio' },
-  openrouter: { label: 'Llama 3.1 (open-source)', example: 'meta-llama/llama-3.1-70b-instruct', group: 'free', keyUrl: 'https://openrouter.ai/keys', keyHost: 'openrouter.ai' },
+  openrouter: { label: 'Llama 3.1 (OpenRouter)', example: 'meta-llama/llama-3.1-70b-instruct', group: 'free', keyUrl: 'https://openrouter.ai/keys', keyHost: 'openrouter.ai' },
   anthropic: { label: 'Claude', example: 'claude-haiku-4-5', group: 'byo', keyUrl: 'https://console.anthropic.com/settings/keys', keyHost: 'console.anthropic.com' },
   xai: { label: 'Grok (xAI)', example: 'grok-2-latest', group: 'byo', keyUrl: 'https://console.x.ai', keyHost: 'console.x.ai' },
 };
@@ -23,6 +25,13 @@ const ORDER: Choice['provider'][] = ['openai', 'google', 'openrouter', 'anthropi
 
 /** A saved key is there to be used, so it is `byo` for every company: in `free` mode Ask would leave it out. */
 const withMode = (choice: Choice): Choice => ({ ...choice, mode: choice.apiKey.trim() ? 'byo' : PROVIDERS[choice.provider].group });
+
+/** The companies whose models answer: named with their marks wherever the page says who answers. */
+const answering = (answerer: Answerer | 'own', provider: Choice['provider']): { label: string; ids: AiCompany[] } | null => {
+  if (answerer === 'free') return { label: 'Free, run by', ids: FREE_MODEL_HOSTS };
+  if (answerer === 'none') return null;
+  return { label: answerer === 'own' ? 'Your key is with' : 'Answers come from', ids: [provider] };
+};
 
 const CARD = 'terminal-panel rounded-panel';
 const CLIPBOARD_EMPTY = 'There is no text on your clipboard, so copy the key first or type it in the box.';
@@ -44,6 +53,7 @@ function AnswerOutline() {
       {bar('h-[16px] w-1/5')}
       {bar('h-[36px] w-[30%]')}
       {bar('h-[34px] w-[70%]')}
+      {bar('h-[20px] w-[80%]')}
       {bar('h-[66px] w-full')}
     </div>
   );
@@ -138,6 +148,8 @@ function Controls({ accounts }: { accounts: boolean }) {
   // A key of the reader's own answers whatever the site can say about its own.
   const unknown = status === 'failed' && !ownKey;
   const on = answerer !== 'none';
+  const from = answering(answerer, saved.provider);
+  const heldKey = ownKey || idleKey;
   const how = ownKey
     ? 'Your own key answers.'
     : idleKey
@@ -190,6 +202,7 @@ function Controls({ accounts }: { accounts: boolean }) {
                   ))}
                 />
               )}
+              {!unknown && from ? <AiCompanies {...from} /> : null}
               <FlowSteps short label="What AI does in Lyra" steps={STEPS} />
             </section>
           )}
@@ -213,7 +226,7 @@ function Controls({ accounts }: { accounts: boolean }) {
             <PlainRow name="How suggested actions work" onClick={() => setSheet('actions')} chevron />
           </ListCard>
           <ListCard label="More AI settings">
-            <PlainRow name="Choose a different AI" second="Or use your own key" value={ownKey ? 'Your key' : idleKey ? 'Not in use' : 'Off'} icon={KeyRound} onClick={openKey} chevron />
+            <PlainRow name="Choose a different AI" second={heldKey ? `Your key is with ${AI_COMPANIES[saved.provider].name}` : 'Or use your own key'} value={ownKey ? 'Your key' : idleKey ? 'Not in use' : 'Off'} icon={KeyRound} company={heldKey ? saved.provider : undefined} onClick={openKey} chevron />
             {/* The practice account already exists, so this row goes to it (Lyra-comms, 17 Dec). */}
             <PlainRow name="Practice account" href="/paper-bot" icon={Bot} group="practice" chevron />
           </ListCard>
@@ -223,7 +236,7 @@ function Controls({ accounts }: { accounts: boolean }) {
       </div>
 
       <Sheet open={sheet === 'key'} title="Use your own key" onClose={close}>
-        {sheet === 'key' ? <OwnKey saved={saved} accounts={accounts} who={facts ? whoWithoutKey(facts, saved) : null} onKept={kept} /> : null}
+        {sheet === 'key' ? <OwnKey saved={saved} accounts={accounts} facts={facts} onKept={kept} /> : null}
       </Sheet>
       <Sheet open={sheet === 'actions'} title="How suggested actions work" onClose={close}>
         <ol className="grid gap-[12px]">
@@ -261,11 +274,16 @@ const whoWithoutKey = (facts: AiStatusFacts, saved: Choice): Answerer => {
  * The reader's own model and key. Nothing here is kept until Save: closing the sheet leaves the saved choice as
  * it was. The key is saved in this browser only, never shown back in words, and never sent anywhere from here.
  */
-function OwnKey({ saved, accounts, who, onKept }: { saved: Choice; accounts: boolean; who: Answerer | null; onKept: (next: Choice, words: string) => void }) {
+function OwnKey({ saved, accounts, facts, onKept }: { saved: Choice; accounts: boolean; facts: AiStatusFacts | null; onKept: (next: Choice, words: string) => void }) {
   const [draft, setDraft] = useState(saved);
   const [failed, setFailed] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const provider = PROVIDERS[draft.provider];
+  const modelId = useId();
+  const who = facts ? whoWithoutKey(facts, saved) : null;
+  const from = who ? answering(who, saved.provider) : null;
+  // Asked of the company picked just now, not of the saved one.
+  const freeWithoutKey = facts !== null && whoWithoutKey(facts, draft) === 'free';
   const copy = aiHostingCopy(who === 'hosted', who === 'free');
 
   const keep = (choice: Choice, words: string) => {
@@ -287,13 +305,19 @@ function OwnKey({ saved, accounts, who, onKept }: { saved: Choice; accounts: boo
   return (
     <div className="grid gap-[12px]">
       {failed ? <Notice kind="trouble" headline="Not saved" lines={['Check browser storage permissions and try again.']} /> : null}
-      <SelectField
-        label="Model"
-        value={draft.provider}
-        options={ORDER.map((value) => ({ value, label: PROVIDERS[value].label ?? (who ? copy.openaiOptionLabel : 'OpenAI') }))}
-        // Another company's model takes neither the last one's key nor its version.
-        onChange={(next) => setDraft((now) => (next === now.provider ? now : { ...now, provider: next, apiKey: '', model: '' }))}
-      />
+      <div>
+        <p id={modelId} className={fieldLabelClass}>Model</p>
+        <ChoiceList
+          label="Model"
+          labelledBy={modelId}
+          mark="tile"
+          value={draft.provider}
+          choices={ORDER.map((value) => ({ value, label: PROVIDERS[value].label, company: value }))}
+          // Another company's model takes neither the last one's key nor its version.
+          onChange={(next) => setDraft((now) => (next === now.provider ? now : { ...now, provider: next, apiKey: '', model: '' }))}
+        />
+        {freeWithoutKey ? <p className="mt-[4px] text-xs text-ink-3">With no key, a free open model answers.</p> : null}
+      </div>
       <TextField
         label="Version (optional)"
         value={draft.model}
@@ -343,6 +367,7 @@ function OwnKey({ saved, accounts, who, onKept }: { saved: Choice; accounts: boo
         <ul>
           <OpeningRow name="Who answers without a key">
             <p className="pb-3 text-sub text-ink-2">{copy.panelSubtitle}</p>
+            {from ? <AiCompanies {...from} /> : null}
           </OpeningRow>
         </ul>
       ) : null}

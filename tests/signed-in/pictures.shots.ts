@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { ASK_CARD_STATES } from './ask-card-states';
 import { expect, expectNoCrash, test } from '../e2e/support';
+import { AI_LOGO_STATES } from './ai-logo-states';
 import { FALL_STATES } from './fall-states';
 import { LEARN_ACCOUNT_STATES } from './learn-account-states';
 import { LESSON_ORDERS_STATES } from './lesson-orders-states';
@@ -226,6 +227,8 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
   // How Lyra works, closed and opened.
   ...HOW_IT_WORKS_STATES,
+  // Who answers and whose key it is, each company with its mark.
+  ...AI_LOGO_STATES,
   // How far down from the top, on Portfolio and the stock page.
   ...FALL_STATES,
   { name: 'all-six-measures', path: '/transparency/measures', user: reader('alerts-reader@example.test'), darkToo: true },
