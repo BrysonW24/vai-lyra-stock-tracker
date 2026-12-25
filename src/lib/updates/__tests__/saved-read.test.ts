@@ -4,7 +4,7 @@
  * only then; a refused write never throws, and a damaged row is no read at all.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadSavedRead, saveReadCopy } from '@/lib/updates/saved-read';
+import { COPY_LIMIT_MS, loadSavedRead, saveReadCopy } from '@/lib/updates/saved-read';
 import type { PublishedRead } from '@/lib/updates/store';
 
 const friday: PublishedRead = {
@@ -64,6 +64,28 @@ describe('the copy written at publish', () => {
       { at: 'published_reads', event: 'copy_not_saved', code: '42P01' },
       { at: 'published_reads', event: 'copy_not_saved', code: 'error' },
     ]);
+  });
+});
+
+describe('a database that never answers', () => {
+  /** Every call hangs for good, as a lost connection does. */
+  const silent = { from: () => ({ upsert: () => new Promise(() => undefined), select: () => ({ order: () => ({ limit: () => new Promise(() => undefined) }) }) }) };
+
+  it('is given a short limit, then counts as not saved and nothing to show', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const started = Date.now();
+    expect(await saveReadCopy(friday, silent, 20)).toBe(false);
+    expect(await loadSavedRead(silent, 20)).toBeNull();
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(warned.mock.calls.map(([line]) => JSON.parse(line as string))).toEqual([
+      { at: 'published_reads', event: 'copy_not_saved', code: 'timed_out' },
+      { at: 'published_reads', event: 'copy_not_read', code: 'timed_out' },
+    ]);
+  });
+
+  it('has a limit of its own, no longer than the store is given', () => {
+    expect(COPY_LIMIT_MS).toBeGreaterThan(0);
+    expect(COPY_LIMIT_MS).toBeLessThanOrEqual(1_500);
   });
 });
 

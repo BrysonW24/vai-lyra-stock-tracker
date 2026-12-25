@@ -1,8 +1,7 @@
 {
-  "title": "Updates keeps the last read when the store is away",
+  "title": "Updates keeps showing the last read",
   "highlights": [
-    "Each published market read is now also saved in the database.",
-    "When the shared store does not answer, Updates shows the last saved read with its date and says so, in place of an empty page.",
-    "The saved copy is used only then, and it needs migration 147 applied before it holds anything."
+    "When today's read cannot be loaded, Updates now shows the last read Lyra saved, with its date, in place of an empty page.",
+    "A line above it says it is the last saved read."
   ]
 }

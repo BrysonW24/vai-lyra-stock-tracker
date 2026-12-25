@@ -9,7 +9,7 @@ import vector from '../../../../../../contracts/updates/signature-vector.json';
 import { SIGNATURE_HEADER, signatureHeader } from '@/lib/updates/publish-auth';
 import type { PublishedRead } from '@/lib/updates/store';
 
-const fakes = vi.hoisted(() => ({ reads: new Map<string, unknown>(), rehearsals: new Map<string, unknown>(), saveReadCopy: vi.fn() }));
+const fakes = vi.hoisted(() => ({ reads: new Map<string, unknown>(), rehearsals: new Map<string, unknown>(), saveReadCopy: vi.fn(), final: false, order: [] as string[] }));
 const SESSION = '2026-11-05';
 const HASH = 'a'.repeat(64);
 
@@ -19,10 +19,15 @@ vi.mock('@/lib/updates/store', async () => {
     ...actual,
     updatesAvailable: () => true,
     loadFacts: async (session: string) => (session === '2026-11-05' ? { session, hash: 'a'.repeat(64) } : null),
-    loadFinalFacts: async () => null,
+    loadFinalFacts: async (session: string) => (fakes.final ? { session, hash: 'a'.repeat(64) } : null),
+    saveFacts: async () => void fakes.order.push('facts'),
+    markRefreshed: async () => void fakes.order.push('marked'),
     loadRefreshed: async () => false,
     loadRead: async (session: string) => fakes.reads.get(session) ?? null,
-    saveRead: async (read: PublishedRead) => void fakes.reads.set(read.session, read),
+    saveRead: async (read: PublishedRead) => {
+      fakes.order.push('read');
+      fakes.reads.set(read.session, read);
+    },
     saveRehearsal: async (read: PublishedRead) => void fakes.rehearsals.set(read.session, read),
   };
 });
@@ -43,7 +48,12 @@ beforeEach(() => {
   vi.stubEnv('UPDATES_PUBLISH_SECRET', vector.secret);
   fakes.reads.clear();
   fakes.rehearsals.clear();
-  fakes.saveReadCopy.mockReset().mockResolvedValue(true);
+  fakes.final = false;
+  fakes.order.length = 0;
+  fakes.saveReadCopy.mockReset().mockImplementation(async () => {
+    fakes.order.push('copy');
+    return true;
+  });
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -60,6 +70,12 @@ describe('the saved copy of a published read', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ ok: true, session: SESSION, rehearsal: false });
     expect(fakes.reads.has(SESSION)).toBe(true);
+  });
+
+  it('is written last, after a rewrite from the final volume is marked as done', async () => {
+    fakes.final = true;
+    expect((await post()).status).toBe(200);
+    expect(fakes.order).toEqual(['facts', 'read', 'marked', 'copy']);
   });
 
   it('is not written for a rehearsal, or for a session that is already published', async () => {

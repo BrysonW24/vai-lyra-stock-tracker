@@ -170,9 +170,9 @@ async function publishRead(parsed: z.infer<typeof MarketRead>) {
   else {
     if (rewrite) await saveFacts(rewrite);
     await saveRead(read);
-    // The database's copy, for a day the store does not answer. It never fails the publish.
-    await saveReadCopy(read);
     if (rewrite) await markRefreshed(parsed.session);
+    // Last, once the publish is whole: the database's copy, for a day the store does not answer. It never fails the publish.
+    await saveReadCopy(read);
   }
   return NextResponse.json({ ok: true, session: read.session, prose: prose !== null, rehearsal });
 }
