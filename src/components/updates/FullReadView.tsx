@@ -6,7 +6,7 @@ import type { FullRow, FullSection } from '@/lib/circle/full-read';
 const FIRST = new Set(['new', 'small-caps', 'large-caps', 'government', 'themes']);
 
 function Row({ row }: { row: FullRow }) {
-  if (row.kind === 'story') return <HeadlineRow title={row.title} meta={row.meta} href={row.url} external />;
+  if (row.kind === 'story') return <HeadlineRow title={row.title} meta={row.meta} metaWraps href={row.url} external />;
   if (row.kind === 'line') return <PlainRow tall name={row.name} value={row.value} tone={row.tone} second={row.second} />;
   return (
     <TickerRow
