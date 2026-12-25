@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import { parseActions } from '../corporate-actions';
 import { holdingKind, sourceKind } from '../holding-kind';
+import { BROAD_INDEXES, INDEX_FUNDS } from '../index-funds';
 
 const said = (kind?: 'company' | 'fund') => ({ currency: 'USD', dividends: [], splits: [], closes: {}, readAt: 'now', ...(kind ? { kind } : {}) });
 
@@ -45,6 +46,38 @@ describe('what a holding is', () => {
   });
 });
 
+describe('the list of index funds', () => {
+  const ISSUERS = ['www.ssga.com', 'advisors.vanguard.com', 'www.vanguard.com.au', 'www.ishares.com', 'www.blackrock.com', 'www.schwabassetmanagement.com', 'www.invesco.com', 'www.betashares.com.au'];
+
+  it.each(Object.entries(INDEX_FUNDS))('%s names a broad share index and its issuer\'s own page', (symbol, { index, page }) => {
+    expect(symbol).toMatch(/^[A-Z0-9]+(\.AX)?$/);
+    expect(BROAD_INDEXES).toContain(index);
+    expect(ISSUERS).toContain(new URL(page).hostname);
+  });
+
+  it('gives each fund a page of its own', () => {
+    const pages = Object.values(INDEX_FUNDS).map(({ page }) => page);
+    expect(new Set(pages).size).toBe(pages.length);
+  });
+
+  it('holds only share indexes: none is of gold, bitcoin, bonds, property, one industry or borrowed money', () => {
+    for (const index of BROAD_INDEXES) expect(index).not.toMatch(/\b(gold|silver|bullion|bitcoin|ether|crypto|bonds?|treasury|credit|property|reit|active|geared|leveraged|bull|bear|2x|3x|sector|energy|cyber|health)\b/i);
+  });
+
+  it.each([
+    ['hand-picked', ['ARKK', 'JEPI', 'HYGG.AX', 'MGOC.AX']],
+    ['gold and silver', ['GLD', 'IAU', 'GOLD.AX', 'PMGOLD.AX', 'QAU.AX', 'ETPMAG.AX']],
+    ['bitcoin', ['IBIT', 'GBTC', 'FBTC', 'VBTC.AX']],
+    ['borrowed money', ['TQQQ', 'SQQQ', 'UPRO', 'GEAR.AX']],
+    ['bonds, property, one industry or a chosen style', ['BND', 'VAF.AX', 'VAP.AX', 'HACK.AX', 'FUEL.AX', 'QUAL.AX', 'SPHQ']],
+    ['a mix of funds', ['VDHG.AX', 'VDGR.AX', 'DHHF.AX']],
+  ])('has no fund that is %s, so each is only "a fund"', (_name, symbols) => {
+    for (const symbol of symbols) expect([symbol, holdingKind(symbol, { [symbol]: said('fund') })]).toEqual([symbol, 'other-fund']);
+  });
+
+  it('is not fooled by a code that is a word every object has', () => expect(holdingKind('constructor', null)).toBe('unknown'));
+});
+
 describe('the read a holding\'s dividends come from', () => {
   afterEach(() => vi.unstubAllEnvs());
   const chart = { chart: { result: [{ meta: { currency: 'USD', exchangeTimezoneName: 'America/New_York', instrumentType: 'ETF', longName: 'SPDR Gold Shares' }, events: {} }] } };
@@ -59,5 +92,19 @@ describe('the read a holding\'s dividends come from', () => {
     const stored = [{ ex_date: '2026-03-12', amount: 0.24, currency: 'USD', read_at: '2026-12-10T14:00:00Z' }];
     const answer = vi.fn(async (input: string | URL | Request) => new Response(JSON.stringify(String(input).includes('/rest/v1/dividends') ? stored : chart)));
     expect(await readActions('KINDSTORED', Date.parse('2026-12-11T00:00:00Z'), answer)).toMatchObject({ source: 'stored', kind: 'fund', splits: [] });
+  });
+
+  it('is the same read for an ASX company when the ASX price feed is on and its history switch is not set', async () => {
+    vi.resetModules();
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    vi.stubEnv('ENABLE_EODHD_ASX', 'true');
+    vi.stubEnv('EODHD_API_KEY', 'test-key');
+    vi.stubEnv('EODHD_ASX_FULL_HISTORY', undefined);
+    const { readActions } = await import('../corporate-actions');
+    const company = { chart: { result: [{ meta: { currency: 'AUD', exchangeTimezoneName: 'Australia/Sydney', instrumentType: 'EQUITY', longName: 'Made Up Mining Limited' }, events: {} }] } };
+    const answer = vi.fn(async (_input: string | URL | Request) => new Response(JSON.stringify(company)));
+    expect(await readActions('MADEUP.AX', Date.parse('2026-12-11T00:00:00Z'), answer)).toMatchObject({ source: 'live', kind: 'company' });
+    for (const [url] of answer.mock.calls) expect(String(url)).not.toContain('eodhd');
   });
 });
