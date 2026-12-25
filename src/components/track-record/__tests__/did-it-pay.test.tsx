@@ -73,8 +73,10 @@ describe('the answer', () => {
     expect(answer()).toContain("After you sold, the share went on to +4.2% by Lyra's latest check.");
     const points = plain(screen.getByRole('list', { name: 'Points against the fund' }));
     expect(points).toBe('+0.7Day 5+0.5Sold+1.1If held');
-    expect(page()).toContain('Target US$196.00Reached 18 Dec, after you sold');
-    expect(page()).toContain('Stop US$168.00Not reached by 23 Dec');
+    // The stop and target are the drawn bar, marked where they sold: 182 and +2.0% is US$185.64.
+    expect(screen.getByRole('img', { name: 'Bought at US$182.00, stop US$168.00, target US$196.00, sold at US$185.64' })).toBeTruthy();
+    expect(plain(document.querySelector('[data-trade-bar]'))).toBe('Stop US$168.00Target US$196.00SoldTarget reached 18 Dec, after you soldStop not reached by 23 Dec');
+    expect(document.querySelector<HTMLElement>('[data-trade-mark]')?.style.left).toBe('60.4%');
     // The picture's words and its key give the sale's figures, never the +4.2% the line runs on to.
     expect(screen.getByRole('img', { name: 'NVDA from 23 Nov to 22 Dec: +2.0% when you sold, Nasdaq-100 fund +1.5%, Sold Fri 11 Dec' })).toBeTruthy();
     expect(plain(screen.getByRole('list', { name: 'Lines in the chart' }))).toBe('NVDA+2.0%Nasdaq-100 fund+1.5%');
@@ -117,6 +119,10 @@ describe('the answer', () => {
     expect(answer()).toContain('Tue 29 Dec');
     expect(answer()).toContain('Day 2 of 60');
     expect(answer()).not.toMatch(/No result yet|due since/);
+    // The drawn meter: filled to day 2 of 60, with a tick at day 5 and at day 20.
+    const meter = screen.getByRole('img', { name: 'Day 2 of 60' });
+    expect(meter.querySelector<HTMLElement>('[data-progress-fill]')?.style.width).toBe('3.3%');
+    expect([...meter.querySelectorAll<HTMLElement>('[data-progress-tick]')].map((tick) => tick.style.left)).toEqual(['8.3%', '33.3%']);
     expect(answer()).not.toMatch(/Yes\.|No\.|%/);
     expect(plain(screen.getByRole('list', { name: 'When Lyra checks it' }))).toMatch(/^29 DecDay 5\d+ JanDay 20\d+ MarDay 60$/);
     expect(page()).toContain('8 shares at US$250.00');
@@ -169,6 +175,38 @@ describe('the picture and its source', () => {
     cleanup();
     const drawn = show(ready(row('NVDA', '2026-11-23T15:00:00Z', 182, { return_20d: 4.2, index_return_20d: 3.1 }), { lines: LINES, noLines: null }));
     expect(drawn.container.querySelector('[data-line="index"]')).not.toBeNull();
+  });
+
+  describe('the stop and target bar', () => {
+    const bar = () => plain(document.querySelector('[data-trade-bar]'));
+    const levels = { stop_price: 150, target_price: 200, levels_checked_to: '2026-12-22' };
+
+    it("marks the close of Lyra's latest kept check, named with its day, and says neither was reached", () => {
+      // Bought Mon 28 Sep at 170; the 60-day check, +9.6%, was read at the close of Tue 22 Dec: US$186.32.
+      show(ready(row('TXN', '2026-09-28T15:00:00Z', 170, { return_60d: 9.6, index_return_60d: 6.3, ...levels })));
+      expect(screen.getByRole('img', { name: 'Bought at US$170.00, stop US$150.00, target US$200.00, US$186.32 on 22 Dec' })).toBeTruthy();
+      expect(bar()).toBe('Stop US$150.00Target US$200.00Price on 22 DecNeither reached by 22 Dec');
+    });
+
+    it('has no mark before any result, and stands with a target alone', () => {
+      show(ready(row('AAPL', '2026-12-21T15:00:00Z', 250, { target_price: 270 })));
+      expect(document.querySelector('[data-trade-mark]')).toBeNull();
+      expect(document.querySelector('[data-trade-fill="stop"]')).toBeNull();
+      expect(bar()).toBe('Target US$270.00Target not checked yet');
+    });
+
+    it('has no mark for a sale with no price', () => {
+      show(ready(row('NVDA', '2026-11-23T15:00:00Z', 182, { ...levels, return_5d: 1.1, paper_trades: { entry_price: 182, exit_time: '2026-12-11T18:00:00Z', exit_price: null } })));
+      expect(document.querySelector('[data-trade-mark]')).toBeNull();
+      expect(bar()).toBe('Stop US$150.00Target US$200.00Neither reached by 22 Dec');
+    });
+
+    it('keeps them as words when no price paid was kept, since there is nowhere to place them', () => {
+      show(ready({ ...row('NVDA', '2026-11-23T15:00:00Z', 182, levels), entry_price: null, paper_trades: null } as IdeaRow));
+      expect(document.querySelector('[data-trade-bar]')).toBeNull();
+      expect(page()).toContain('Target US$200.00Not reached by 22 Dec');
+      expect(page()).toContain('Stop US$150.00Not reached by 22 Dec');
+    });
   });
 
   it('says a share split is why no line is drawn, and still gives the kept result', () => {
