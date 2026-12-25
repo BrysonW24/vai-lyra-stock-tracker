@@ -33,6 +33,7 @@ export const HOME_WIDGET_TILES: Record<string, [LucideIcon, TileGroup]> = {
   'news-tape': [Newspaper, 'discover'],
   'au-tape': [Landmark, 'discover'],
   movers: [ArrowUpDown, 'discover'],
+  'themes-week': [Layers, 'discover'],
   'market-story': [Newspaper, 'discover'],
   economy: [Globe, 'discover'],
   world: [Globe, 'discover'],

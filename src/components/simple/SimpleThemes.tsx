@@ -1,0 +1,88 @@
+import type { ReactNode } from 'react';
+import { Layers } from 'lucide-react';
+import { Notice } from '@/components/ScreenKit';
+import { ThemeMap, type ThemeBlock } from '@/components/ScreenKitCharts';
+import { SKELETON } from '@/components/phone/Figure';
+import { SimpleSection } from '@/components/simple/SimpleSection';
+import { TryAgain } from '@/components/TryAgain';
+import { sessionDayWords } from '@/lib/local-day';
+import { formatMove } from '@/lib/updates/flat-band';
+import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
+import { readThemeRanks, type ThemeRanks } from '@/lib/world/theme-ranks';
+
+/**
+ * The themes on the map: each one Lyra keeps closes for, under a name that fits its block on a 320 phone, and the
+ * page it opens. The AI chain's own steps are parts of AI, not themes of their own, so they are not here.
+ */
+const THEMES = [
+  { id: 'ai', name: 'AI', slug: 'agi-infrastructure' },
+  { id: 'chips', name: 'Chips', slug: 'semiconductors' },
+  { id: 'robotics', name: 'Robotics', slug: 'robotics-automation' },
+  { id: 'cybersecurity', name: 'Cyber', slug: 'cybersecurity' },
+  { id: 'quantum', name: 'Quantum', slug: 'quantum-computing' },
+] as const;
+
+/** How many companies the theme holds. The list's own count, so a missing close never moves a block. */
+const holds = (theme: string) => WORLD_INSTRUMENTS.filter((instrument) => instrument.kind === 'stock' && instrument.themes?.includes(theme)).length;
+
+/** Every theme, in the same place every time. One with too few closes for a figure is grey and says so. */
+export function themeBlocks(ranks: Extract<ThemeRanks, { status: 'ok' }>): ThemeBlock[] {
+  return THEMES.map(({ id, name, slug }) => {
+    const move = ranks.themes.find((theme) => theme.theme === id)?.avg5d;
+    return { name, weight: holds(id), move: move ?? 0, text: move === undefined ? 'Not read' : formatMove(move), href: `/themes/${slug}` };
+  });
+}
+
+/** The day the five sessions end on: "Friday", or "Thursday or Friday" while New York's newest close is a day behind Asia's. */
+export function weekEnds({ asOf, usAsOf }: Extract<ThemeRanks, { status: 'ok' }>, now?: Date): string {
+  const last = sessionDayWords(asOf, now);
+  return usAsOf && usAsOf < asOf ? `${sessionDayWords(usAsOf, now)} or ${last}` : last;
+}
+
+/** The card is one height in every state, so nothing under it on Home moves when the figures arrive. */
+function Frame({ sub, children, foot = true }: { sub: string; children: ReactNode; foot?: boolean }) {
+  return (
+    <SimpleSection title="Themes this week" icon={Layers} group="discover" sub={sub} href="/themes" linkLabel="All themes" bare>
+      <div className="border-t border-line px-[16px] py-[12px]">
+        <div className="h-[288px]">{children}</div>
+        <p aria-hidden={foot ? undefined : true} className={`mt-[8px] text-small text-ink-2 ${foot ? '' : 'invisible'}`}>
+          The average move of the companies Lyra follows in each theme. A bigger block holds more of them.
+        </p>
+      </div>
+    </SimpleSection>
+  );
+}
+
+/** Home's "Themes this week" (home-v3.html): one block a theme, from the recorded closes the Telegram read uses. */
+export function SimpleThemes({ ranks, now }: { ranks: ThemeRanks; now?: Date }) {
+  const blocks = ranks.status === 'ok' ? themeBlocks(ranks) : [];
+  if (ranks.status !== 'ok' || blocks.every((block) => block.text === 'Not read')) {
+    return (
+      <Frame sub="Five sessions" foot={false}>
+        <div className="grid h-full content-center gap-[12px]">
+          <Notice kind="trouble" headline="This week's closes did not load." lines={['Nothing is shown in their place.']} />
+          <TryAgain />
+        </div>
+      </Frame>
+    );
+  }
+  return (
+    <Frame sub={`Five sessions to ${weekEnds(ranks, now)}`}>
+      <ThemeMap label="Themes this week" blocks={blocks} tall />
+    </Frame>
+  );
+}
+
+/** A server piece inside Suspense, so Home never waits on its read. */
+export async function SimpleThemesLoader() {
+  return <SimpleThemes ranks={await readThemeRanks()} />;
+}
+
+export function SimpleThemesPending() {
+  return (
+    <Frame sub="Five sessions" foot={false}>
+      <span className="sr-only">Reading the themes</span>
+      <span aria-hidden data-skeleton className={`block h-full ${SKELETON}`} />
+    </Frame>
+  );
+}

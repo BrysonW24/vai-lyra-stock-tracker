@@ -57,6 +57,7 @@ const FRAMES: Frame[] = [
   { name: 'dots-states', path: '/visual-library', chart: (page) => page.locator('[data-dots-states]'), noMap: true },
 
   { name: 'heat-home', path: '/', chart: (page) => page.locator('[data-market-map]') },
+  { name: 'themes-home', path: '/', chart: (page) => page.getByRole('list', { name: 'Themes this week' }), noMap: true },
   { name: 'heat-sectors', path: '/market', chart: (page) => page.locator('main') },
   { name: 'heat-sector', path: '/market/technology', chart: (page) => page.locator('main') },
   { name: 'heat-sector-pressed', path: '/market/technology', chart: (page) => page.locator('main'), open: (page) => visibleTile(page, /^AVGO /).click() },
@@ -77,7 +78,7 @@ function faults(floor: number) {
   const found: string[] = [];
   const over = document.documentElement.scrollWidth - document.documentElement.clientWidth;
   if (over > 0) found.push(`the page scrolls sideways by ${over}px`);
-  for (const tile of document.querySelectorAll<HTMLElement>('[data-heat-tile]')) {
+  for (const tile of document.querySelectorAll<HTMLElement>('[data-heat-tile], [data-theme-block]')) {
     const press = tile.querySelector<HTMLElement>('a, button');
     if (!press || press.getClientRects().length === 0) continue;
     const { width, height } = press.getBoundingClientRect();

@@ -699,19 +699,20 @@ function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; 
  * names Lyra scans in it), green for a rise and red for a fall, pale under 1% and solid from 1%, grey for no
  * move. Each block prints its name and its move (on one line where the block is wide, the move under the name
  * where it is narrow), so the colour never says it alone; a block too small for its words still says them to a
- * screen reader. A block with `href` opens the theme. 120px high. The caller picks
+ * screen reader. A block with `href` opens the theme. 120px high, or 288 with `tall`: the height at which the
+ * smallest of Home's five themes can still be pressed on a 320 phone. The caller picks
  * the themes; the heaviest sits first. `label` names the list ("Themes this week").
  *
  * It is the money map too (portfolio-v3.html): one block a holding, `weight` the money held in it, `move`
  * and `text` its move today. Nothing else changes.
  */
-export function ThemeMap({ blocks, label }: { blocks: ThemeBlock[]; label: string }) {
+export function ThemeMap({ blocks, label, tall = false }: { blocks: ThemeBlock[]; label: string; tall?: boolean }) {
   const shown = blocks.filter((block) => Number.isFinite(block.weight) && block.weight > 0 && Number.isFinite(block.move)).sort((a, b) => b.weight - a.weight);
   if (shown.length === 0) return null;
   const placed: Array<{ block: ThemeBlock; box: Box }> = [];
   layOut(shown, { left: 0, top: 0, width: 100, height: 100 }, placed);
   return (
-    <ul aria-label={label} className="relative h-[120px]">
+    <ul aria-label={label} className={`relative ${tall ? 'h-[288px]' : 'h-[120px]'}`}>
       {placed.map(({ block, box }) => {
         const strong = Math.abs(block.move) >= 1;
         const fill = block.move > 0 ? (strong ? 'bg-positive text-panel' : 'bg-positive-tint text-ink') : block.move < 0 ? (strong ? 'bg-negative text-panel' : 'bg-negative-tint text-ink') : 'bg-well text-ink';
