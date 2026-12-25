@@ -30,20 +30,9 @@ export async function signIn(page: Page, user: SampleUser = READER) {
   await page.context().addCookies([{ name: 'sb-127-auth-token', value: `base64-${part(session)}`, domain: 'localhost', path: '/' }]);
 }
 
-/** From this width Home is two columns. Crossing it builds Home's cards again, which closes a sheet opened from one. */
-const TWO_COLUMNS = 1100;
-
-/**
- * What a phone shows at each width, as the page stands. The phone project is Safari's engine and the laptop one Chromium.
- * `keepsLayout` is for a part of Home that would not survive the change between one column and two: on a laptop it is
- * then one picture, at the laptop's own width.
- */
-export async function pictures(page: Page, info: TestInfo, name: string, { keepsLayout = false } = {}) {
+/** What a phone shows at each width, as the page stands. The phone project is Safari's engine and the laptop one Chromium. */
+export async function pictures(page: Page, info: TestInfo, name: string) {
   const before = page.viewportSize()!;
-  if (keepsLayout && before.width >= TWO_COLUMNS) {
-    await page.screenshot({ path: `signed-in-pictures/loop-pages/${info.project.name}/${name}-${before.width}.png`, animations: 'disabled' });
-    return;
-  }
   for (const width of [320, 375, 430]) {
     await page.setViewportSize({ width, height: 812 });
     await page.screenshot({ path: `signed-in-pictures/loop-pages/${info.project.name}/${name}-${width}.png`, animations: 'disabled' });
