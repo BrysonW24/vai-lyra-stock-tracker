@@ -132,7 +132,7 @@ function savePretendBuy(tables, userId, asked) {
 export function openScan(tables, scan, now) {
   const ago = (days) => new Date(now - days * 86_400_000).toISOString();
   // Their scan stands in place of the few names every other reader shares.
-  for (const row of tables.stock_tickers) row.not_for = scan.only_for;
+  for (const row of tables.stock_tickers) row.not_for = [row.not_for ?? [], scan.only_for].flat();
   for (const only_for of scan.only_for) {
     for (const [symbol, company, price, move, threeMonths] of scan.names) {
       tables.stock_tickers.push({
@@ -225,7 +225,7 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
         note(`write ${request.method} ${table} (not kept)`);
         return send(request.method === 'POST' ? 201 : 200, []);
       }
-      const rows = read((data.tables[table] ?? []).filter((row) => (!row.only_for || row.only_for === reader) && !row.not_for?.includes(reader)), url.searchParams);
+      const rows = read((data.tables[table] ?? []).filter((row) => (!row.only_for || row.only_for === reader) && ![row.not_for ?? []].flat().includes(reader)), url.searchParams);
       note(`read ${table} ${url.search} -> ${rows.length} of ${(data.tables[table] ?? []).length}${known ? '' : ' NO SAMPLE ROWS'}`);
       const range = { 'content-range': `${rows.length ? `0-${rows.length - 1}` : '*'}/${rows.length}` };
       if ((request.headers.accept ?? '').includes('vnd.pgrst.object')) {
