@@ -126,7 +126,9 @@ export function PortfolioAgainstIndex({ name = 'Your portfolio', sample = false,
     <section className="terminal-panel overflow-hidden rounded-panel" aria-busy={!head || (holdings !== null && charted && !read) || undefined} data-home-portfolio>
       <h2 className="sr-only">{name}</h2>
       {waiting ? <p role="status" className="sr-only">{waiting}</p> : null}
-      <div role="group" aria-label={name} className="px-[16px] pb-[8px] pt-[16px]">
+      {/* On the smallest phone the label's letters sit closer: "Your portfolio, latest session", said when New York and Sydney
+          closed on different days, went to a second line there and moved everything under it. */}
+      <div role="group" aria-label={name} className="px-[16px] pb-[8px] pt-[16px] max-[359px]:[&>span>span:first-child]:tracking-normal">
         {head ? (
           <HeadlineFigure label={head.label} value={head.value} valueTone={head.tone} lines={[head.line]} />
         ) : (
