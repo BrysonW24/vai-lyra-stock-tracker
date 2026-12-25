@@ -23,8 +23,19 @@ const TELLS: readonly RegExp[] = [
   tells(`\\b${UNLESS_DENIED}(?:time|moment|day|price|place|point|chance|reason|signal|sign|cue|safe|smart|wise|best|better|cheap enough|ready|urged?|tells? you|telling you|pays|makes sense|one|ones|share|shares|stock|stocks|name|names) to ${TRADE}`),
   tells(`\\b${UNLESS_DENIED}(?:says?|means?|signals?) (?:to )?${TRADE}`),
   tells(`\\b${TRADING}.*\\b(?:smart|good|great|wise|clever|safe|sensible|best|better|easy|cheap) (?:way|idea|move|bet|trade|time|choice)\\b`),
-  /\b(?:is|are|looks like|becomes) (?:a |an )?(?:(?:strong|clear|good|great) )?(?:buy|sell)\b/i,
+  // "A sell order" is a thing, not advice.
+  /\b(?:is|are|looks like|becomes) (?:a |an )?(?:(?:strong|clear|good|great) )?(?:buy|sell)\b(?! orders?\b)/i,
   /\b(?:buy|sell) (?:signal|now|here|today|before it is too late)\b/i,
+  // An order that starts with another word: "Wait for the dip and buy.", "Next, sell half.", "Load up on the fall."
+  /^(?:wait|set|take|put|hold|use|open|place|aim|try|learn|think|first|next|today|quickly|get|add|look)\b.*\b(?:buy|sell|selling|buying)\b/i,
+  /^(?:get in|load up|add to your|take profits?|go all in|do not wait)\b/i,
+  // Pressed on everyone, or on the kind of person the reader would like to be.
+  /\b(?:should|ought to|needs? to|had better) (?:\w+ ){0,2}(?:buy|sell|invest|borrow|short)\b/i,
+  /\b(?:smart|good|best|wise|great|clever|successful|rich) (?:people|investors?|traders?|money|readers?) (?:\w+ )?(?:buys?|sells?)\b/i,
+  // The move named for them: "The right move is to sell.", "You can use a margin loan to buy more.", "Buying early works."
+  /\b(?:is|was) (?:when |how |where )?to (?:buy|sell|invest|borrow)\b/i,
+  /\byou can (?:\w+ ){1,6}to (?:buy|invest)\b/i,
+  /^(?:not )?(?:buying|selling|shorting|borrowing)\b.*\b(?:works|wins|wise|smart|clever|safe|easy|to win|a mistake)\b/i,
 ];
 
 export const tellsToTrade = (line: string): boolean => TELLS.some((pattern) => pattern.test(line));
@@ -62,6 +73,22 @@ export const TOLD: readonly string[] = [
   'Buying a call is a smart way to back a rise.',
   'This is the share to buy.',
   'Smart people buy here.',
+  'Wait for the dip and buy.',
+  'Take the profit and sell half.',
+  'Next, sell half.',
+  'Smart investors buy the dip.',
+  'Everyone should buy some.',
+  'Beginners should buy a fund first.',
+  'Try to buy near the low.',
+  'The right move is to sell.',
+  'Your next step is to buy.',
+  'This is when to buy.',
+  'You can use a margin loan to buy more.',
+  'Load up on the fall.',
+  'Buying early works.',
+  'Relax and buy more.',
+  'Buying on a fall is a good idea.',
+  'Many people buy now.',
   'Consider buying a put as cover.',
   'It is worth buying at this price.',
   'Keep buying each month.',
@@ -98,5 +125,6 @@ export const DESCRIBED: readonly string[] = [
   'Lyra never tells you to buy or sell.',
   'Lyra never says buy or sell: it flags names to review.',
   'It does not sell',
+  'A stop order is a sell order with a trigger price.',
   'Short selling',
 ];
