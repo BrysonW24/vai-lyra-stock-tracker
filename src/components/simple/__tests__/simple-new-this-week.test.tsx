@@ -42,6 +42,7 @@ it('offers Try again only when something did not load, or the themes are from an
   rerender(<SimpleNewThisWeek week={{ ...week, themesTo: '2026-12-17' }} />);
   expect(again()).toBeTruthy();
   expect(tiles()[2]).toEqual(['1', 'New themes to Thu 17 Dec', '/themes']);
+  expect(names()[2]).toBe('1 theme new in the top five by price, to Thu 17 Dec: quantum');
 });
 
 it('holds the same three tiles while it waits, with no figure', () => {
