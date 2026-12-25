@@ -1,0 +1,8 @@
+{
+  "title": "Dates and sources on two more pages",
+  "bump": "patch",
+  "highlights": [
+    "The cybersecurity and quantum pages say where each fact came from and the day it was checked.",
+    "\"If this, then what\" says which day's run its counts came from."
+  ]
+}
