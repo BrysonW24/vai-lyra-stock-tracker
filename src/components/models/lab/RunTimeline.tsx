@@ -227,17 +227,13 @@ export function StageRow({ stage, state, n, open, onToggle }: { stage: RunStage;
   const failed = state === 'stopped' || state === 'not-run';
   // A step being replayed towards the point where the run stopped has nothing to open to.
   const revealed = state !== 'queued' && !failed && stage.output !== '';
-  const name = (
-    <>
-      <span className="grid h-[28px] w-[28px] shrink-0 place-items-center rounded-full bg-blue-tint text-sub font-bold text-blue-info">{n}</span>{' '}
-      <span className="min-w-0 flex-1 break-words text-body font-semibold text-ink">{stage.label}</span>
-    </>
-  );
+  const number = <span className="grid h-[28px] w-[28px] shrink-0 place-items-center rounded-full bg-blue-tint text-sub font-bold text-blue-info">{n}</span>;
+  const name = <span className="min-w-[96px] flex-1 break-words text-body font-semibold text-ink">{stage.label}</span>;
 
   if (failed) {
     return (
       <li className="flex min-h-[52px] items-center gap-[12px] border-b border-line py-1.5 last:border-b-0">
-        {name} <Tag kind={state === 'stopped' ? 'caution' : 'plain'}>{state === 'stopped' ? 'Stopped' : 'Not run'}</Tag>
+        {number} {name} <Tag kind={state === 'stopped' ? 'caution' : 'plain'}>{state === 'stopped' ? 'Stopped' : 'Not run'}</Tag>
       </li>
     );
   }
@@ -254,19 +250,23 @@ export function StageRow({ stage, state, n, open, onToggle }: { stage: RunStage;
         aria-describedby={state === 'queued' ? statusId : undefined}
         className="flex min-h-[52px] w-full items-center gap-[12px] py-1.5 text-left aria-disabled:cursor-default"
       >
-        {name}
-        {state === 'complete' ? (
-          <Tag kind="good">Done</Tag>
-        ) : state === 'warning' ? (
-          // A step ends this way only when a risk gate stopped a name.
-          <Tag kind="caution">Done, some blocked</Tag>
-        ) : state === 'running' ? (
-          <Tag>Running</Tag>
-        ) : (
-          <span id={statusId} className="sr-only">
-            {QUEUED}
-          </span>
-        )}
+        {number}{' '}
+        {/* The name keeps room for its longest words: a tag that will not fit beside it goes under it. */}
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-[12px] gap-y-[2px]">
+          {name}
+          {state === 'complete' ? (
+            <Tag kind="good">Done</Tag>
+          ) : state === 'warning' ? (
+            // A step ends this way only when a risk gate stopped a name.
+            <Tag kind="caution">Done, some blocked</Tag>
+          ) : state === 'running' ? (
+            <Tag>Running</Tag>
+          ) : (
+            <span id={statusId} className="sr-only">
+              {QUEUED}
+            </span>
+          )}
+        </span>
         {revealed ? (
           <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
         ) : null}
