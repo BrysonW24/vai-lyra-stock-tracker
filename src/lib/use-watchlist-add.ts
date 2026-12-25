@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useDemoTour } from '@/components/DemoConversionCta';
 import { accountSave } from '@/lib/account-save';
 import { addLocalWatchItem, loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import type { DashboardData } from '@/types/scanner';
@@ -10,8 +11,9 @@ const onLocalList = (symbol: string) => loadLocalWatchlist().some((item) => item
 /**
  * One tap that puts a name on the reader's watchlist, for any page that offers it. An account saves
  * to the account; a build with no database (Solo) keeps the list on this device, as the Watchlist's
- * own add line does. `onAccountList` is what the server read; a device list is read here, because the
- * server cannot see it.
+ * own add line does. So does a visitor on Look around, who has no account to save to: the name goes on
+ * the same device list their Watchlist shows. `onAccountList` is what the server read; a device list is
+ * read here, because the server cannot see it.
  *
  * Once the name is added the page swaps its button for a link to the list, which takes the button out
  * from under a keyboard or a screen reader (Lyra-walk, 21 Dec). So the page wraps the button and the
@@ -20,6 +22,8 @@ const onLocalList = (symbol: string) => loadLocalWatchlist().some((item) => item
  */
 export function useWatchlistAdd(symbol: string, onAccountList: boolean, mode: DashboardData['mode']) {
   const upper = symbol.toUpperCase();
+  const onTour = useDemoTour();
+  const onAccount = mode === 'supabase' && !onTour;
   const [watching, setWatching] = useState(onAccountList);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -35,12 +39,12 @@ export function useWatchlistAdd(symbol: string, onAccountList: boolean, mode: Da
   }, [added]);
 
   useEffect(() => {
-    if (mode === 'supabase') return;
+    if (onAccount) return;
     const read = () => setWatching(onLocalList(upper));
     read();
     window.addEventListener(WATCHLIST_CHANGED_EVENT, read);
     return () => window.removeEventListener(WATCHLIST_CHANGED_EVENT, read);
-  }, [mode, upper]);
+  }, [onAccount, upper]);
 
   async function add() {
     // Read before the button is switched off for the save, which can drop focus from it.
@@ -48,11 +52,12 @@ export function useWatchlistAdd(symbol: string, onAccountList: boolean, mode: Da
     setBusy(true);
     setProblem(null);
     try {
-      const response = await accountSave('/api/watchlist', {
+      const save = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ symbol: upper }),
-      });
+      };
+      const response = await (onTour ? accountSave('/api/watchlist', save, 'device') : accountSave('/api/watchlist', save));
       const result = (await response.json()) as { ok: boolean; demo?: boolean; error?: string };
       if (result.ok) {
         setWatching(true);
@@ -63,7 +68,7 @@ export function useWatchlistAdd(symbol: string, onAccountList: boolean, mode: Da
         setProblem(result.error || `${upper} was not added just now.`);
         return;
       }
-      // No database: the device list. A name already on it keeps its level; it is not saved over.
+      // No database, or no account: the device list. A name already on it keeps its level; it is not saved over.
       if (onLocalList(upper) || addLocalWatchItem({ symbol: upper })) {
         setWatching(true);
         setAdded(true);

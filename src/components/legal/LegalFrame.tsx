@@ -111,7 +111,7 @@ export function LegalFrame({
           <h2 id="legal-full-text" className="pb-[4px] pt-[12px] text-body font-[650] text-ink">The full text</h2>
           {parts.filter(isSection)}
         </section>
-        {closing.length ? <div data-legal-closing className="mt-[16px]">{closing}</div> : null}
+        {closing.length ? <div data-legal-closing className="mt-[12px]">{closing}</div> : null}
         <OpenLinkedSection />
 
         <OtherPages current={current} className="mt-[12px]" />
