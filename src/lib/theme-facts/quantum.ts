@@ -352,10 +352,10 @@ export const quantum = themeFacts({
           ],
         },
         { kind: 'notice', tone: 'info', title: 'Six of the ten mainly in quantum listed in 2026', second: 'They have little history as public companies.', from: ['infleqtion-accounts', 'horizon-newest', 'xanadu-accounts', 'quantinuum-listed', 'iqm-listed', 'pasqal-listed'] },
-        { kind: 'notice', tone: 'info', title: 'On the ASX: Archer Materials', second: "No sales yet, and not on Lyra's list.", from: ['archer'] },
+        { kind: 'notice', tone: 'info', title: 'On the ASX: Archer Materials', second: "No sales yet, and not on Lyra's quantum list.", from: ['archer'] },
       ],
       all: {
-        label: 'Every company', credit: 'Company accounts and pages', note: ["Only the first group is on Lyra's list today.", "The others are named here for the facts, and Lyra has no score for them."],
+        label: 'Every company', credit: 'Company accounts and pages', note: ["Only the first group is on Lyra's quantum list today.", 'The others are named here for the facts.'],
         blocks: [
           {
             kind: 'app-list', title: "On Lyra's list", reasons: {
@@ -412,7 +412,7 @@ export const quantum = themeFacts({
     funds: {
       tile: 'Biggest is 12% quantum',
       credit: 'Fund pages',
-      notes: ['Cost: a year, for each $1,000.', 'Mainly quantum: our own sum of the ten listed companies.', 'This may not be every quantum fund.', 'Funds that borrow to multiply the daily move are left out.'],
+      notes: ['Cost: a year, for each $1,000.', 'Mainly quantum: our own sum of the ten listed companies.', 'What each fund holds is at 24 Dec 2026.', "QNTM's size is from November 2026.", 'This may not be every quantum fund.', 'Funds that borrow to multiply the daily move are left out.'],
       blocks: [
         { kind: 'notice', tone: 'caution', title: 'QTUM, the biggest, is 12% quantum', from: ['qtum-holdings'] },
         { kind: 'funds', funds: FUNDS },
@@ -453,6 +453,8 @@ export const quantum = themeFacts({
             {
               // Before costs and after costs are different sums, so these are rows and never one chart.
               kind: 'rows', title: 'Joined a stock market in 2026', rows: [
+                { title: 'Infleqtion', second: 'Amount not confirmed', when: { top: 'Feb', bottom: '2026', sure: true }, from: ['infleqtion-accounts'] },
+                { title: 'Horizon Quantum', second: 'Amount not confirmed', when: { top: 'Mar', bottom: '2026', sure: true }, from: ['horizon-newest'] },
                 { title: 'Xanadu', second: 'Before costs', when: { top: 'Mar', bottom: '2026', sure: true }, value: 'US$302M', from: ['xanadu-accounts'] },
                 { title: 'Quantinuum', second: 'Before costs', when: { top: 'Jun', bottom: '2026', sure: true }, value: 'US$1.68B', from: ['quantinuum-listed'] },
                 { title: 'IQM', second: 'After costs', when: { top: 'Jul', bottom: '2026', sure: true }, value: 'US$233.5M', from: ['iqm-listed'] },

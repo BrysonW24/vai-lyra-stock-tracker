@@ -15,11 +15,13 @@ export function Areas({ chart, small }: { chart: Of<'areas'>; small: boolean }) 
   const wide = small ? 92 : 210;
   const high = small ? 50 : 118;
   const side = Math.sqrt((little.value / big.value) * wide * high);
+  // On a narrow phone the big box is narrower than it would like. Both sizes come from this one width, so they always share a scale.
+  const base = `min(${wide}px, 52vw)`;
   if (small) return <span aria-hidden className="flex items-end gap-[14px]"><span className="block rounded-[2px] bg-line-strong" style={{ width: wide, height: high }} /><span className="mb-[4px] grid h-[14px] w-[14px] place-items-center rounded-full border border-series-7"><span className="block bg-series-7" style={{ width: side, height: side }} /></span></span>;
   return (
     <div className="flex items-end gap-[8px]">
-      <span className="grid min-w-0 shrink place-items-center rounded-[4px] bg-line-strong text-small font-semibold text-ink" style={{ width: wide, height: high }}><span className="rounded-full bg-panel px-[8px] py-[2px]">{big.name}</span></span>
-      <span className="grid shrink-0 justify-items-center gap-[4px] text-small font-semibold text-ink">{little.name}<span aria-hidden className="block bg-series-7" style={{ width: side, height: side }} /></span>
+      <span className="grid shrink-0 place-items-center rounded-[4px] bg-line-strong text-small font-semibold text-ink" style={{ width: base, aspectRatio: `${wide} / ${high}` }}><span className="rounded-full bg-panel px-[8px] py-[2px]">{big.name}</span></span>
+      <span className="grid shrink-0 justify-items-center gap-[4px] text-small font-semibold text-ink">{little.name}<span aria-hidden className="block aspect-square bg-series-7" style={{ width: `calc(${base} * ${(side / wide).toFixed(5)})` }} /></span>
     </div>
   );
 }

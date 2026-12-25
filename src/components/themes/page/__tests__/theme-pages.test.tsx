@@ -173,6 +173,44 @@ describe('quantum, on the same page', () => {
   });
 });
 
+describe('what quantum says it does not know', () => {
+  const slug = 'quantum-computing';
+  it('denies no company a score, as Lyra scores some that are not on its quantum list', async () => {
+    scan = { signals: [{ symbol: 'NVDA', score: 60 }, { symbol: 'MSFT', score: 55 }] };
+    for (const open of [openPart, openAll]) {
+      const { container } = await open('companies', slug);
+      expect(container.textContent).not.toMatch(/score/i);
+      cleanup();
+    }
+    const { container } = await openAll('companies', slug);
+    expect(container.textContent).toContain("Only the first group is on Lyra's quantum list today.");
+    // The rows the old words were wrong about: they open a stock page.
+    expect([...container.querySelectorAll('a[href^="/tickers/"]')].map((link) => link.getAttribute('href'))).toEqual(expect.arrayContaining(['/tickers/NVDA', '/tickers/MSFT']));
+  });
+
+  it('names all six that joined a stock market in 2026, and gives no amount that is not confirmed', async () => {
+    await openPart('companies', slug);
+    expect(screen.getByText('Six of the ten mainly in quantum listed in 2026')).toBeTruthy();
+    cleanup();
+    const { container } = await openAll('money-going-in', slug);
+    const section = [...container.querySelectorAll('section')].find((item) => item.querySelector('h2')?.textContent === 'Joined a stock market in 2026')!;
+    const rows = [...section.querySelectorAll('li')].map((item) => item.textContent!);
+    expect(rows).toHaveLength(6);
+    for (const name of ['Infleqtion', 'Horizon Quantum']) {
+      const row = rows.find((words) => words.includes(name))!;
+      expect(row).toContain('Amount not confirmed');
+      expect(row).not.toMatch(/\$/);
+    }
+  });
+
+  it('says the day the funds hold what they hold, and that one size is older', async () => {
+    const { container } = await openPart('funds', slug);
+    const [day] = new Set(getThemeFacts(slug)!.parts.funds.blocks.flatMap((block) => (block.kind === 'funds' ? block.funds.map(({ holdingsOn }) => holdingsOn) : [])));
+    expect(container.textContent).toContain(`What each fund holds is at ${day} 2026.`);
+    expect(container.textContent).toContain("QNTM's size is from November 2026.");
+  });
+});
+
 describe('what a phone can read without a hover', () => {
   it("writes every fund's whole name on the longer list, and never only on hover", async () => {
     const { container } = await openAll('funds');
