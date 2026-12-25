@@ -1,5 +1,6 @@
 'use client';
 
+import { dayInWords } from '@/lib/local-day';
 import type { MacroSnapshot } from '@/lib/macro-context';
 import { TapeNote } from '@/components/TapeNote';
 import { HomeTape, type TapeEntry } from '@/components/HomeTape';
@@ -42,10 +43,11 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
       sample: !live(indicator.label),
     },
   }));
-  // Two sources with two clocks: the cash rate is a month's figure, the dollar was read at a time.
-  const read = shown.flatMap(({ label, source, period, readAt }) => {
+  // Two sources with two clocks: the cash rate is a month's figure, the dollar has its own day and was read at a time.
+  // On a Sunday that day is Friday, so the time it was read never stands in for it.
+  const read = shown.flatMap(({ label, source, period, day, readAt }) => {
     if (!source || !live(label)) return [];
-    const words = period ? `${source}, ${period}` : readLine(source, readAt, zone);
+    const words = period ? `${source}, ${period}` : readLine(day ? `${source}, ${dayInWords(day)}` : source, readAt, zone);
     return words ? [`${label}: ${words}`] : [];
   });
   // Two figures do not fit beside the name on a 320 phone: there the tape stands still, each name over its figure.
