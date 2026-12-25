@@ -15,6 +15,7 @@ export function BookFigures({
   fx,
   account,
   dividends,
+  sample = false,
 }: {
   holdings: PortfolioHolding[];
   worth: Array<{ currency: string; value: number }>;
@@ -24,6 +25,8 @@ export function BookFigures({
   account: boolean;
   /** False where dividends are not read: then the page says nothing of them. */
   dividends: boolean;
+  /** Nobody holds the sample, so it is never told "you hold". */
+  sample?: boolean;
 }) {
   const actions = useHoldingActions(dividends ? holdings : [], account);
   const inOne = worth.length === 1;
@@ -45,7 +48,7 @@ export function BookFigures({
     ...total,
     when: worthWhen(holdings.filter((holding) => isPriced(holding) && (inOne || currencyOf(holding) === total.currency)).map(priceStampOf)),
   }));
-  const { tiles, notes } = figureTiles({ worth: dated, countUnclear, days, dividends: paid });
+  const { tiles, notes } = figureTiles({ worth: dated, countUnclear, days, dividends: paid, sample });
   return (
     <>
       {tiles.length > 0 && <StatTiles tiles={tiles} />}

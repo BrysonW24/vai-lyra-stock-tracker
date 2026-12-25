@@ -68,9 +68,11 @@ export function Under({ facts, open = [] }: { facts: string[]; open?: string[] }
  * line. With no daily rates the one line says so and draws nothing. A book with no US dollar holding has a line for each
  * holding only.
  */
-export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABELS, period, onPeriod, onOpen, hrefOf }: {
+export function AgainstIndexCard({ holdings, account = false, salesKept = account, labels = YOUR_LABELS, period, onPeriod, onOpen, hrefOf }: {
   holdings: PortfolioHolding[];
   account?: boolean;
+  /** The sales are in an account. A visitor on Look around has none there, so none are asked for. */
+  salesKept?: boolean;
   /** What the card calls these holdings. Yours unless said otherwise, such as a sample's. */
   labels?: CardLabels;
   /** The page's own period, where other charts follow this card's switch. Without them the card keeps its own. */
@@ -91,13 +93,13 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
   useEffect(() => {
     let live = true;
     // All before anything is drawn, so the comparison never changes its basis and no mark arrives after the line.
-    Promise.all([requestPortfolioFrame(), held ? requestHoldingActions(held, account) : null, held && account && you ? readSales() : null]).then(([market, actions, sales]) => {
+    Promise.all([requestPortfolioFrame(), held ? requestHoldingActions(held, account) : null, held && salesKept && you ? readSales() : null]).then(([market, actions, sales]) => {
       if (live) setBase({ market, actions, sales });
     });
     return () => {
       live = false;
     };
-  }, [held, account, you]);
+  }, [held, account, salesKept, you]);
 
   useEffect(() => {
     if (!held) return undefined;

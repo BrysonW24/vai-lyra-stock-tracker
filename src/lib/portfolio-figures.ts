@@ -170,6 +170,8 @@ export interface BookFigures {
   days: DayFigure[];
   /** 'reading' until the read ends, null when it failed, undefined when it is not asked for. */
   dividends: PartFigure[] | 'reading' | null | undefined;
+  /** Look around's sample, which nobody holds. */
+  sample?: boolean;
 }
 
 const named = (names: string[]) => (names.length > MAX_NAMED ? `${names.length} holdings` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? ''));
@@ -178,7 +180,7 @@ const toneOf = (money: number): StatTile['tone'] => (Math.round(money) > 0 ? 'up
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** The tiles in the drawing's order, and the sentences that go under them, each on a line of its own. */
-export function figureTiles({ worth, countUnclear, days, dividends }: BookFigures): { tiles: StatTile[]; notes: string[] } {
+export function figureTiles({ worth, countUnclear, days, dividends, sample = false }: BookFigures): { tiles: StatTile[]; notes: string[] } {
   // Two currencies with no rate between them are never added: each figure names its own.
   const label = (words: string, currency: string) => (worth.length > 1 ? `${words}, ${currency}` : words);
   const tiles: StatTile[] = worth.map(({ currency, value, when }) => ({
@@ -208,11 +210,11 @@ export function figureTiles({ worth, countUnclear, days, dividends }: BookFigure
       tiles.push({
         label: label('Dividends, 12 months', paid.currency),
         figure: paid.money > 0 ? formatWholeCurrency(paid.money, paid.currency) : 'None',
-        second: paid.leftOut.length ? `${paid.read} of ${paid.of} holdings` : paid.money > 0 ? 'on shares you hold now' : undefined,
+        second: paid.leftOut.length ? `${paid.read} of ${paid.of} holdings` : paid.money > 0 && !sample ? 'on shares you hold now' : undefined,
       });
     }
     const missing = [...new Set(dividends.flatMap((paid) => paid.leftOut))];
-    if (missing.length) notes.push(`Dividends are on the shares you hold now, without ${named(missing)}.`);
+    if (missing.length) notes.push(`Dividends are on the shares ${sample ? 'in the sample' : 'you hold now'}, without ${named(missing)}.`);
   } else if (dividends !== undefined) notes.push('Dividends could not be read just now.');
   return { tiles, notes };
 }
