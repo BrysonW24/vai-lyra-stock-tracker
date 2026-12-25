@@ -175,8 +175,16 @@ describe('the ideas kept', () => {
   });
 
   it('names no stock in any address', () => {
-    const { container } = show(ready(SIX));
-    expect(container.querySelectorAll('a')).toHaveLength(0);
+    // Each kept idea links to its own page by the trade's id, which the database makes up: as production holds them.
+    const uuid = (place: number) => `3f6f2a51-6a0e-4a4f-9f6d-0d1c6c1f0a0${place}`;
+    const kept = SIX.map((idea, place) => ({ ...idea, paper_trade_id: uuid(place) }));
+    const { container } = show(ready(kept));
+    const addresses = [...container.querySelectorAll('a')].map((link) => link.getAttribute('href') ?? '');
+    // The only links are those six, one for each idea, and nothing follows the id: no query, no name.
+    expect([...addresses].sort()).toEqual(kept.map((idea) => `/track-record/trade/${idea.paper_trade_id}`).sort());
+    for (const address of addresses) {
+      for (const idea of kept) expect(address.toUpperCase()).not.toContain(idea.symbol.toUpperCase());
+    }
   });
 });
 

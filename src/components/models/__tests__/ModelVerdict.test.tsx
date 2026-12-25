@@ -35,6 +35,32 @@ describe('ModelVerdict (post-run evidence surface)', () => {
     expect(screen.getAllByText('reference scorecard').length).toBeGreaterThanOrEqual(1);
   });
 
+  it('says of the ranges only what the figures bear out', () => {
+    const row = (model: string, split: string, lift: number, ci90: [number, number]) => ({ model, split, label: model, status: 'promoted', lift, ci90 });
+    const words = (...verdict: ReturnType<typeof row>[]) => {
+      cleanup();
+      render(<ModelVerdict evidence={normaliseModelEvidence({ verdict })} />);
+      return [...screen.getByText(first).parentElement!.children].map((line) => line.textContent);
+    };
+    const references = [row('reference_scorecard', 'holdout', 0.9, [0.61, 1.2]), row('reference_scorecard', 'dev', 0.76, [0.6, 0.92])];
+    const first = 'Right of the chance line beats random selection.';
+    const champion = "The champion's whole range is above 1.0.";
+    const reference = "The reference scorecard's two results are below it, though one range crosses the line.";
+    expect(words(row('champion', 'holdout', 1.69, [1.39, 2.1]), ...references)).toEqual([first, champion, reference]);
+    expect(words(row('champion', 'holdout', 1.2, [0.95, 1.6]), ...references)).toEqual([first, reference]);
+    expect(words(row('champion', 'holdout', 1.69, [1.39, 2.1]), references[1]!)).toEqual([first, champion]);
+  });
+
+  it('says a chart slides until the card is as wide as that chart, not as wide as another', () => {
+    const { container } = render(<ModelVerdict />);
+    const notes = [...container.querySelectorAll('[data-slides-under]')];
+    expect(notes).toHaveLength(container.querySelectorAll('svg[role="img"]').length);
+    for (const note of notes) {
+      const drawing = note.parentElement!.querySelector('svg')!;
+      expect(note.getAttribute('data-slides-under')).toBe(drawing.getAttribute('viewBox')!.split(' ')[2]);
+    }
+  });
+
   it('renders the full survivor-bias caveat from the artifact', () => {
     const ev = loadModelEvidence();
     render(<ModelVerdict />);

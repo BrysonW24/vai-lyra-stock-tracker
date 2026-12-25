@@ -99,6 +99,10 @@ describe('the row', () => {
     const cells = (name: string) => within(screen.getByRole('rowheader', { name }).closest('tr')!).getAllByRole('cell').map((cell) => cell.textContent);
     expect(cells('ONEA')).toEqual(['+1.0%', '0.0%', '+25%', '-20%']);
     expect(cells('ONEB')).toEqual(Array(4).fill('-not known'));
+    // Green for a rise, red for a fall, and no fill at 0.0% or with no price.
+    const fills = (name: string) => within(screen.getByRole('rowheader', { name }).closest('tr')!).getAllByRole('cell').map((cell) => [...cell.classList].find((one) => one.startsWith('bg-')) ?? null);
+    expect(fills('ONEA')).toEqual(['bg-positive-tint', null, 'bg-positive-tint', 'bg-negative-tint']);
+    expect(fills('ONEB')).toEqual([null, null, null, null]);
     expect(screen.getAllByRole('rowheader').map((one) => one.textContent)).toEqual(['ONEB', 'ONEA']);
     expect(screen.getByText('1 day, 1 week, 1 month and 3 months · to Wed 23 Dec')).toBeTruthy();
     expect(document.querySelector('a')).toBeNull();
@@ -113,6 +117,7 @@ describe('the row', () => {
     expect(screen.getAllByRole('rowheader')).toHaveLength(2);
     expect(screen.getByRole('table').getAttribute('aria-busy')).toBe('true');
     expect(screen.queryByText('-')).toBeNull();
+    expect(document.querySelector('td[class*="-tint"]')).toBeNull();
     await act(async () => send(Response.json({ closes: { TWOA: at(90, 90, 90, 90), TWOB: at(90, 90, 90, 90) } })));
     expect(await screen.findByText('2 of 2 moved the same way over all four.')).toBeTruthy();
     expect(screen.getAllByRole('rowheader')).toHaveLength(2);

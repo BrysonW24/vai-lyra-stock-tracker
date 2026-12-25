@@ -64,7 +64,7 @@ describe('readWatchLines', () => {
 describe('readScanLines', () => {
   beforeEach(() => read.mockReset().mockResolvedValue(CLOSES));
 
-  it('reads every name with a score, twelve at a time, and gives the closes alone', async () => {
+  it('reads every name with a score, twelve at a time, and gives the closes with the day of the last one', async () => {
     let now = 0;
     let most = 0;
     read.mockImplementation(async () => {
@@ -75,8 +75,13 @@ describe('readScanLines', () => {
     });
     const lines = await readScanLines(account(Array.from({ length: 30 }, (_, index) => one(`S${index}`, 50))), NOW);
     expect(Object.keys(lines)).toHaveLength(30);
-    expect(lines.S29).toEqual([10, 11]);
+    expect(lines.S29).toEqual({ closes: [10, 11], to: CLOSES.at(-1)!.day });
     expect(most).toBe(12);
+  });
+
+  it('ends a line on its last day with a close, not on a day the source has not sent yet', async () => {
+    read.mockResolvedValue([{ day: '2026-12-21', close: 10 }, { day: '2026-12-22', close: 11 }, { day: '2026-12-23', close: null }]);
+    expect((await readScanLines(account([one('AAA', 90)]), NOW)).AAA).toEqual({ closes: [10, 11, null], to: '2026-12-22' });
   });
 
   it('leaves out a sample row and a name that could not be read', async () => {

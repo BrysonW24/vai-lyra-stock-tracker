@@ -6,6 +6,7 @@
  * date and a time with " at ", as Safari on a Mac does. A page that prints a whole date and time in one go then
  * differs from the server's HTML whichever data this build has.
  */
+import { profileNameWhole } from './profile-name';
 import { rowsAndSheetsFit } from './rows-and-sheets-fit';
 import { asReturningVisitor, expect, expectNoCrash, test } from './support';
 
@@ -50,3 +51,4 @@ test('the looking-around note is in the first HTML for a visitor, and gone from 
 });
 
 rowsAndSheetsFit();
+profileNameWhole();

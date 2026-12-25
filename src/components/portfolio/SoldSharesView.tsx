@@ -187,7 +187,7 @@ export function SoldSharesView() {
                 </li>
               ))}
             </ListCard>
-            <p className="px-1 text-small text-ink-3">Your return does not count these sales yet.</p>
+            <p className="px-1 text-small text-ink-3">While you hold shares, your return on Portfolio counts these sales and names any it leaves out.</p>
           </div>
         </div>
       )}
@@ -204,7 +204,8 @@ export function SoldSharesView() {
               {asking.sales.slice(0, NAMED).map((sale) => <li key={sale.id} className={ROW}><SaleWords sale={sale} /></li>)}
             </ul>
             {asking.sales.length > NAMED && <p className="text-sub text-ink-2">And {asking.sales.length - NAMED} more from this import.</p>}
-            <p className="text-sub text-ink-2">Your return and your holdings do not change.</p>
+            <p className="text-sub text-ink-2">Your return on Portfolio stops counting {them}.</p>
+            <p className="text-sub text-ink-2">Your holdings do not change.</p>
             <p className="text-sub text-ink-2">To get {them} back later, import the file again.</p>
             <p className="text-small text-ink-3">Lyra keeps a record marked as removed until you delete your account.</p>
             {refused && <Notice kind="trouble" headline={refused[0]} lines={refused.slice(1)} />}

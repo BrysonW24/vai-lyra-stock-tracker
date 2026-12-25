@@ -83,6 +83,10 @@ export function goalPictureElement(picture: GoalPicture): ReactElement {
 /** The picture as a PNG file, or null when it could not be drawn in time: the words then go alone. Never throws. */
 export async function drawGoalPicture(picture: GoalPicture, withinMs = DRAW_WITHIN_MS): Promise<Uint8Array | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // No time at all is no picture. Once the drawing engine is loaded a drawing can finish before any timer fires,
+  // so the time allowed is also checked against the clock.
+  if (!(withinMs > 0)) return null;
+  const startedAt = Date.now();
   try {
     const drawn = (async () => {
       const { ImageResponse } = await import('next/og');
@@ -95,7 +99,7 @@ export async function drawGoalPicture(picture: GoalPicture, withinMs = DRAW_WITH
       timer = setTimeout(() => resolve(null), withinMs);
     });
     const bytes = await Promise.race([drawn, late]);
-    return bytes && isPng(bytes) ? bytes : null;
+    return bytes && isPng(bytes) && Date.now() - startedAt <= withinMs ? bytes : null;
   } catch {
     // Counts and outcomes only: this log is public.
     console.warn(JSON.stringify({ at: 'goal_message', event: 'picture_not_drawn' }));

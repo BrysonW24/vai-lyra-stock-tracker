@@ -163,8 +163,12 @@ describe('the picture itself', () => {
 
   it('is drawn on this server as a PNG file, and asks nothing of the web', async () => {
     const asked: string[] = [];
-    vi.stubGlobal('fetch', async (url: unknown) => {
-      asked.push(String(url));
+    const read = globalThis.fetch;
+    vi.stubGlobal('fetch', async (url: unknown, ...rest: unknown[]) => {
+      // The drawing engine reads its own code from a data: address inside the library's file. That is no request
+      // to anywhere, so it is let through and not counted; anything else is the web, and is refused.
+      if (String(url).startsWith('data:')) return (read as (...args: unknown[]) => Promise<Response>)(url, ...rest);
+      asked.push(String(url).slice(0, 120));
       throw new Error('the picture must not use the web');
     });
     const picture = compose().picture!;

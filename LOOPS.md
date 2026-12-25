@@ -1051,6 +1051,11 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                             against government bonds; each scored against its own last 756 sessions, equal
                             weights. One part missing: "from 4 of 5". Under four: no reading. A mood gauge,
                             not a signal to buy or sell
+                         -> two pictures for the app (turning.py), in the same summary: how many scanned
+                            names closed above their 50-day average, over a year; and each theme
+                            against the S&P 500 over a month and a week, from its US-listed companies'
+                            plain average (the ones not on the scan list are fetched beside it, three months
+                            only). Too few companies: no figure
                        store: new bars only -> indicator_days; the summary -> indicator_summaries
                        prune: indicator_days older than 35 days, indicator_summaries older than 400
                        one publisher nothing could be read from (sources_down): its charts are set aside,

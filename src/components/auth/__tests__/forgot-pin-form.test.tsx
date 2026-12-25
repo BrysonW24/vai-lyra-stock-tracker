@@ -155,6 +155,18 @@ describe('Forgot your PIN, step 2', () => {
     expect(words()).toContain('Check your email');
   });
 
+  it("reads the same when the service asks for its own short wait: Check your email, and no trouble line", async () => {
+    await sent();
+    aMinuteLater();
+    resetPasswordForEmail.mockResolvedValue({ error: { message: 'For security purposes, you can only request this after 30 seconds.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send it again' }));
+    await waitFor(() => expect(resetPasswordForEmail).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send it again' })).toBeTruthy());
+    expect(words()).toContain('Check your email');
+    expect(words()).not.toContain('Too many tries');
+    expect(words()).not.toContain('The email was not sent');
+  });
+
   it('goes back to the box for a different email', async () => {
     await sent();
     fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));

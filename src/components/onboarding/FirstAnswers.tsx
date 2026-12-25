@@ -50,11 +50,8 @@ type Answer = { value: string; label: string; second?: string; chosenSecond?: st
 /** The chosen risk answer's levels, as the render's Balanced row says them. */
 function riskLevels(risk: string): string {
   const { cutLossPct, takeProfitPct } = thresholdsForRisk(risk);
-  const balanced = thresholdsForRisk('balanced');
   const fall = Math.abs(cutLossPct);
-  // "Experimental" has no levels of its own; it says so rather than repeat Balanced's quietly.
-  const same = risk !== 'balanced' && cutLossPct === balanced.cutLossPct && takeProfitPct === balanced.takeProfitPct ? ', the same as Balanced' : '';
-  return `Lyra flags a holding at ${articleFor(fall)} ${fall}% fall or ${articleFor(takeProfitPct)} ${takeProfitPct}% gain${same}.`;
+  return `Lyra flags a holding at ${articleFor(fall)} ${fall}% fall or ${articleFor(takeProfitPct)} ${takeProfitPct}% gain.`;
 }
 
 /** Arrows move focus within the list. Only a deliberate activation advances the question. */
@@ -328,9 +325,10 @@ export function FirstAnswers({ state, update, held, busy, device, visitor = fals
     <>{words} · <Link href="/account/how-it-works" className="inline-flex min-h-11 items-center text-blue-info">How it works</Link></>
   ));
   return <main className="min-h-[100dvh] bg-[var(--lyra-ground)] text-ink">
-    {notice}
     <fieldset disabled={busy} className="min-w-0">
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[375px] flex-col px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
+      <div data-setup-column className="mx-auto flex min-h-[100dvh] w-full max-w-[375px] flex-col px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
+        {/* Inside the column, which is one screen tall: above it, the strip pushed the last button to the screen's edge. */}
+        {notice ? <div className="mb-[8px]">{notice}</div> : null}
         <StepHeader label="Question" step={count} of={total} says={says} onBack={previous}
           onSkip={closing ? undefined : () => goal ? move(state, 8) : question ? choose() : multi(true)} skipLabel="Skip" />
         <section key={first} className="mt-[16px] space-y-[12px]">

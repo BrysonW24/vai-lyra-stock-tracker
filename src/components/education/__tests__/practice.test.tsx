@@ -152,6 +152,18 @@ describe('reading past setups', () => {
     expect(calls).toEqual(expect.arrayContaining(['signal_outcomes.signal_status=strong_setup', 'signal_outcomes.return_20d not null', 'stock_candles.timeframe=1h']));
   });
 
+  it('names the feed each stored close came from, and none where a row does not say', async () => {
+    const read = async (source: (at: number) => string | null) => {
+      const candles = hours(40).map((candle, at) => ({ ...candle, source: source(at) }));
+      const result = await loadPastSetups(fakeDb({ signal_outcomes: { data: [row('AAA', SIGNAL)] }, stock_candles: { data: candles } }));
+      return result.state === 'ready' ? result.setups[0]!.feed : result.state;
+    };
+    expect(await read(() => 'yfinance')).toBe('Yahoo Finance');
+    expect(await read((at) => (at < 20 ? 'yfinance' : 'stooq'))).toBe('Yahoo Finance and Stooq');
+    expect(await read((at) => (at < 39 ? 'yfinance' : null))).toBeUndefined();
+    expect(await read(() => 'something-new')).toBeUndefined();
+  });
+
   it('says why there is nothing: no history here, none drawable, or a failed read', async () => {
     expect(await loadPastSetups(null)).toEqual({ state: 'no-history' });
     expect(await loadPastSetups(fakeDb({ signal_outcomes: { data: [] } }))).toEqual({ state: 'none' });
@@ -293,6 +305,24 @@ describe('the Practice page', () => {
     const second = screen.getByRole('region', { name: 'What happened' });
     expect(within(second).queryByRole('img')).toBeNull();
     expect([...second.querySelectorAll('dl > div')].map((tile) => tile.textContent)).toEqual(['20 days later-3.1%', '5 days later+2.5%']);
+  });
+
+  it('names the feed under each past chart and under what happened, with a day even when no line can be drawn', () => {
+    const feed = 'Yahoo Finance';
+    render(<PracticeView read={{ ...ready, charts: charts.map((chart) => ({ ...chart, feed })), setups: [setup('AAA', { after: null, feed })] }} solo />);
+    expect(within(screen.getByRole('region', { name: 'Spot the pattern' })).getByText('Hourly closes: Yahoo Finance')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /What would you do\?/ }));
+    expect(within(screen.getByRole('region', { name: 'The setup' })).getByText('Hourly closes: Yahoo Finance')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip it' }));
+    const happened = screen.getByRole('region', { name: 'What happened' });
+    expect(within(happened).queryByRole('img')).toBeNull();
+    expect(within(happened).getByText('Counted in trading days from 14 July 2026, on Yahoo Finance prices')).toBeTruthy();
+  });
+
+  it('names no feed when the stored closes do not say', () => {
+    render(<PracticeView read={ready} solo />);
+    expect(screen.getByText('Hourly closes: the feed was not kept')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Yahoo');
   });
 
   it('with nothing logged, Reflect says so and leads to logging a trade', async () => {

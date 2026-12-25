@@ -60,7 +60,7 @@ export function PreviousRuns({
       <ListCard label="Previous runs">
         {runs.map((r) => (
           <li key={r.id} className="border-b border-line last:border-b-0">
-            <button type="button" onClick={() => onReplay(r.config)} className="flex min-h-[64px] w-full items-center gap-[12px] py-[10px] text-left">
+            <button type="button" onClick={() => onReplay(r.config)} className="flex min-h-11 w-full items-center gap-[12px] py-[10px] text-left">
               <span className="min-w-0 flex-1">
                 <span className="block break-words text-body font-semibold text-ink">
                   {r.modelName}

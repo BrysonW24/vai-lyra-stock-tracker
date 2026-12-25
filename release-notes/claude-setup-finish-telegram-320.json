@@ -1,0 +1,8 @@
+{
+  "title": "Two fixes on the smallest phones",
+  "highlights": [
+    "On setup's last step, Finish no longer sits against the bottom edge of the screen when you are not signed in.",
+    "Home's Telegram card no longer cuts off \"Alerts on your names\"."
+  ],
+  "bump": "patch"
+}

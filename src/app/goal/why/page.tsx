@@ -12,9 +12,10 @@ import { pathLines, standingOn } from '@/lib/goal';
 import { goalNow, leftOutNote, moneyUnread, roadStart } from '@/lib/goal-now';
 import { readGoalMonths } from '@/lib/goal-months-read';
 import { readSavedGoal } from '@/lib/goal-saved';
-import { firstLookOf, pathNow, pathRestarted, sinceWords, whyTitle } from '@/lib/goal-why';
+import { firstLookOf, pathNow, pathRestarted, sinceWords, whyTitle, type GoalWhy } from '@/lib/goal-why';
 import { readGoalWhy } from '@/lib/goal-why-read';
 import { localDayIso } from '@/lib/local-day';
+import { markSourceWords } from '@/lib/mark-price';
 
 export const metadata = { title: 'Why you are ahead or behind' };
 export const dynamic = 'force-dynamic';
@@ -22,8 +23,25 @@ export const dynamic = 'force-dynamic';
 const CARD = 'terminal-panel rounded-panel';
 const NOTHING_SAVED = ['Nothing is saved in Lyra yet.', 'Add your holdings or your cash to see where you stand.'];
 
-async function Reason({ rows, note, ...asked }: Parameters<typeof readGoalWhy>[0] & { rows: Record<string, TodayRow>; note: string | null }) {
-  return <GoalWhyView why={await readGoalWhy(asked)} rows={rows} note={note} />;
+async function Reason({ rows, note, prices, ...asked }: Parameters<typeof readGoalWhy>[0] & { rows: Record<string, TodayRow>; note: string | null; prices: string | null }) {
+  const why = await readGoalWhy(asked);
+  return (
+    <>
+      <GoalWhyView why={why} rows={rows} note={note} />
+      <SourceLine lines={[prices, ...behindTheReason(why)].flatMap((text) => (text ? [{ text }] : []))} />
+    </>
+  );
+}
+
+/** Where the past closes and the index moves are from. Neither is drawn when a share could not be read. */
+function behindTheReason({ shares, indexes }: GoalWhy): Array<string | null> {
+  if ('unread' in shares) return [];
+  const read = indexes.flatMap(({ name, day, open = false }) => (day ? [{ market: name, day, open }] : []));
+  return [
+    shares.shares.length > 0 ? 'Past closes: Yahoo Finance' : null,
+    markSourceWords(read, undefined, 'Indexes: Yahoo Finance'),
+    read.length > 0 ? 'Index moves leave out dividends' : null,
+  ];
 }
 
 /** Why the reader is ahead of or behind their own path (goal-why-b-v3.html). Personal only: signed out and in Solo there is no goal. */
@@ -53,13 +71,10 @@ export default async function GoalWhyPage() {
         ) : path?.firstDay ? (
           <GoalWhyFirstDay path={path} assumes={firstLookOf(goal, path)} today={today} />
         ) : path ? (
-          <>
-            {/* Where they stand is known already. The closes behind the reason are read under it. */}
-            <Suspense fallback={<GoalWhyOutline />}>
-              <Reason goal={goal} path={path} months={months} holdings={data.portfolio} fx={fx} today={today} rows={todayRows(data.portfolio, data.signals)} note={leftOutNote(now.note, now.uncounted)} />
-            </Suspense>
-            <SourceLine lines={[{ text: 'Prices: Yahoo Finance' }, { text: 'Index moves leave out dividends' }]} />
-          </>
+          // Where they stand is known already. The closes behind the reason are read under it.
+          <Suspense fallback={<GoalWhyOutline />}>
+            <Reason goal={goal} path={path} months={months} holdings={data.portfolio} fx={fx} today={today} rows={todayRows(data.portfolio, data.signals)} note={leftOutNote(now.note, now.uncounted)} prices={now.prices ?? null} />
+          </Suspense>
         ) : (
           <section className={CARD}>
             {'lines' in start ? (
@@ -71,6 +86,8 @@ export default async function GoalWhyPage() {
             )}
           </section>
         )}
+        {/* Reached, or past its date: said from the total, so the total's prices are dated here too. */}
+        {noPath.length > 0 && now.prices ? <SourceLine source={now.prices} /> : null}
       </div>
     </AppShell>
   );

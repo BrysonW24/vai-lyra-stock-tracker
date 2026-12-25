@@ -180,6 +180,9 @@ describe('StatusCard, what is on (13)', () => {
     const rows = screen.getAllByRole('listitem');
     expect(rows[0].className).toBe('flex min-h-[52px] items-center gap-[12px] border-t border-line px-[16px] first:border-t-0');
     expect(screen.getByText('Your levels and holdings').className).toBe('block truncate text-xs text-ink-3');
+    // A row's name is never cut: at 320 "Alerts on your names" takes a second line beside a long value.
+    expect(screen.getByText('Alerts on your names').className).not.toContain('truncate');
+    expect(screen.getByText('Alerts on your names').className).toContain('break-words');
     expect(screen.getAllByText('On')[0].className).toBe('shrink-0 text-right text-body font-semibold text-ink');
     const manage = screen.getByRole('link', { name: 'Manage' });
     expect(manage.className).toBe('inline-flex min-h-11 items-center text-body font-semibold text-blue-info hover:underline');

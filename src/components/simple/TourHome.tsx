@@ -5,6 +5,7 @@ import { HomeDate } from '@/components/HomeDate';
 import { comeAlong, TourBookSwitch, useTourBook } from '@/components/portfolio/TourBookSwitch';
 import { NextForYou } from '@/components/simple/NextForYou';
 import { PRICE_WAIT_MS, SimpleBook } from '@/components/simple/SimpleBook';
+import { SimpleMoved } from '@/components/simple/SimpleMoved';
 import { SimpleWatching } from '@/components/simple/SimpleWatching';
 import { useTourNames } from '@/components/watchlist/useTourNames';
 import { buildLocalPortfolioHoldings, buildLocalWatchlistRows } from '@/lib/local-dashboard';
@@ -41,6 +42,11 @@ export function TourHomeBook({ data, sample, market, start }: { data: DashboardD
   return useTourBook(start) === 'sample'
     ? <SimpleBook key="sample" data={{ ...data, portfolio: sample, baseCurrency: SAMPLE_CURRENCY }} market={market} sample />
     : <SimpleBook key="mine" data={{ ...data, mode: 'solo' }} market={market} />;
+}
+
+/** What moved your portfolio: the visitor's own holdings on Mine, read on the device as Solo's are. The sample has no such card. */
+export function TourHomeMoved({ data, start }: { data: DashboardData; start: TourShown }) {
+  return useTourBook(start) === 'sample' ? null : <SimpleMoved key="mine" data={{ ...data, mode: 'solo' }} />;
 }
 
 type NextShared = Pick<ComponentProps<typeof NextForYou>, 'reader' | 'away' | 'nowIso' | 'events' | 'calendarSource' | 'calendarUnavailable'>;

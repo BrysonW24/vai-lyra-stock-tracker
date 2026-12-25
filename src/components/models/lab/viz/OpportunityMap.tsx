@@ -1,5 +1,6 @@
 'use client';
 
+import type { MouseEvent } from 'react';
 import type { LabResult } from '@/lib/models/lab';
 import { riskColor, capRadius, fmtCap } from './scale';
 
@@ -24,6 +25,22 @@ const plotH = H - padT - padB;
 
 const xPix = (v: number) => padL + (Math.max(0, Math.min(100, v)) / 100) * plotW;
 const yPix = (v: number) => padT + (1 - Math.max(0, Math.min(100, v)) / 100) * plotH;
+
+/**
+ * Half the side of a bubble's press area, in drawing units. The narrowest card (a 320px phone) draws the map about
+ * 262px wide, so 62 units there is 45px. The area is kept whole inside the drawing for a bubble at its edge.
+ */
+const PRESS = 31;
+const within = (v: number, size: number) => Math.max(PRESS, Math.min(size - PRESS, v));
+
+/** Press areas of close bubbles overlap, so a press goes to the bubble whose middle is nearest to it. */
+function nearest(event: MouseEvent<SVGGElement>, bubbles: Bubble[], own: Bubble): Bubble {
+  const box = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
+  if (!box?.width) return own;
+  const scale = W / box.width;
+  const away = (b: Bubble) => Math.hypot(xPix(b.x) - (event.clientX - box.left) * scale, yPix(b.y) - (event.clientY - box.top) * scale);
+  return bubbles.reduce((best, b) => (away(b) < away(best) ? b : best), own);
+}
 
 interface Bubble {
   r: LabResult;
@@ -95,11 +112,12 @@ export function OpportunityMap({
           return (
             <g
               key={b.r.symbol}
-              onClick={() => onSelect?.(b.r)}
+              onClick={(event) => onSelect?.(nearest(event, bubbles, b).r)}
               className="cursor-pointer"
               role="button"
               aria-label={`${b.r.symbol} - resemblance ${Math.round(b.x)}, risk headroom ${Math.round(b.y)}`}
             >
+              <rect data-press x={within(xPix(b.x), W) - PRESS} y={within(yPix(b.y), H) - PRESS} width={PRESS * 2} height={PRESS * 2} fill="transparent" />
               <circle
                 cx={xPix(b.x)}
                 cy={yPix(b.y)}

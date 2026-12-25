@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { closeNewPin, hasMark, keepForgotEmail, linkIsSpent, NEW_PIN_OPEN, newPinOpenCookie, noteLinkAsked, notePinLinkAsked, PIN_LINK_ASKED, pinLinkAskedCleared, plainPinError, SEND_GAP_MS, sendWaitMs, takeForgotEmail } from '@/lib/auth/pin-link';
+import { askedAgainTooSoon, closeNewPin, hasMark, keepForgotEmail, linkIsSpent, NEW_PIN_OPEN, newPinOpenCookie, noteLinkAsked, notePinLinkAsked, PIN_LINK_ASKED, pinLinkAskedCleared, plainPinError, SEND_GAP_MS, sendWaitMs, takeForgotEmail } from '@/lib/auth/pin-link';
 
 afterEach(() => {
   sessionStorage.clear();
@@ -58,6 +58,15 @@ describe('the wait between asks', () => {
     expect(sendWaitMs(NOW)).toBe(0);
     noteLinkAsked(NOW + 5_000);
     expect(sendWaitMs(NOW)).toBe(0);
+  });
+});
+
+describe("the account service's own short wait", () => {
+  it('is told apart from its other answers', () => {
+    expect(askedAgainTooSoon('For security purposes, you can only request this after 30 seconds.')).toBe(true);
+    expect(askedAgainTooSoon('email rate limit exceeded')).toBe(false);
+    expect(askedAgainTooSoon('Too many requests')).toBe(false);
+    expect(askedAgainTooSoon('')).toBe(false);
   });
 });
 

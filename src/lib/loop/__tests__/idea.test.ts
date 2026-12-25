@@ -37,7 +37,7 @@ describe('the idea card', () => {
     // Nine moves, but seven above the cost where the count says six rose.
     expect(none(record({ moves: [-18, -7.5, 0.9, 1.4, 3.2, 5.6, 8.9, 12.4, 20] }))).toMatchObject({ rose: 6, of: 9, moves: null });
     // A rise smaller than the cost of a round trip is not one that rose.
-    expect(none(record({ moves: [-18, -7.5, 0.2, 1.4, 3.2, 5.6, 8.9, 12.4, 20] })).moves).toHaveLength(9);
+    expect(none(record({ moves: [-18, -7.5, 0.2, 1.4, 3.2, 5.6, 8.9, 12.4, 20] }))?.moves).toHaveLength(9);
     expect(none(record({ cost: undefined }))).toMatchObject({ rose: 6, of: 9, moves: null });
   });
 
@@ -84,5 +84,40 @@ describe('the idea card', () => {
 
   it('never words the limit of the evidence as an instruction', () => {
     for (const words of Object.values(LIMIT_WORDS)) expect(words).not.toMatch(/\b(buy|sell|should|must)\b/i);
+  });
+});
+
+describe('where each figure on the idea card comes from', () => {
+  it('names the source and day of the price, the past setups and every tag, in the order they are shown', () => {
+    expect(loopIdea(pick()).sources).toEqual([
+      { about: 'Price', source: 'Yahoo Finance', on: '2026-12-22', close: true },
+      { about: 'Setups like this', source: "Lyra's Track Record", on: '2026-12-22' },
+      { about: 'Insiders', source: 'SEC', on: '2026-12-18' },
+      { about: 'Price move', source: 'Yahoo Finance', on: '2026-12-22', close: true },
+    ]);
+  });
+
+  it('gives the sales figure its own source and filing day, never the price\'s', () => {
+    const sales = { source: 'SEC filings', on: '2026-11-04', kind: 'revenue', pct: 22, quarterTo: '2026-09-30' } as Pick['why'][number]['from'];
+    const shown = loopIdea(pick({ why: [{ text: 'Sales grew.', from: sales }] }));
+    expect(shown.reasons).toEqual(['Sales up 22% on a year before']);
+    expect(shown.sources).toContainEqual({ about: 'Sales', source: 'SEC filings', on: '2026-11-04' });
+  });
+
+  it('shows no figure whose source or day is missing', () => {
+    const unsourced = { source: '', on: '2026-12-18', kind: 'insiders', people: 3, usd: 2_600_000 } as Pick['why'][number]['from'];
+    const undated = { source: 'Yahoo Finance', on: '', kind: 'run', pct: 11, days: 30 } as Pick['wrong'][number]['from'];
+    const shown = loopIdea(pick({ why: [{ text: 'Three insiders bought.', from: unsourced }, { text: 'Setups like this.', from: record({ on: '' }) }], wrong: [{ text: 'It has run.', from: undated }] }));
+    expect(shown.reasons).toEqual([]);
+    expect(shown.risks).toEqual([]);
+    expect(shown.record).toBeNull();
+    expect(shown.sources).toEqual([{ about: 'Price', source: 'Yahoo Finance', on: '2026-12-22', close: true }]);
+    // With no risk it can show, the company is not shown at all.
+    expect(todaysIdea(pick({ wrong: [{ text: 'It has run.', from: undated }] }))).toEqual({ state: 'none' });
+  });
+
+  it('carries the cost a past setup had to beat, so "after costs" can say how much', () => {
+    expect(loopIdea(pick()).cost).toBe(0.3);
+    expect(loopIdea(pick({ why: pick().why.slice(0, 1) })).cost).toBeNull();
   });
 });

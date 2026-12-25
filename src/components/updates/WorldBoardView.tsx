@@ -72,13 +72,26 @@ function MoodRow({ mood }: { mood: CryptoMood }) {
   );
 }
 
-/** "23 of 30 tech names down": each technology name's day move at its region's last close, as the region cards count. */
+/**
+ * "23 of 30 tech names down · Thu 24 Dec close": each technology name's day move on its own region's day, as the region
+ * cards count. Regions can stand on different days and some may still be trading, and the count says so.
+ */
 export function techBreadth(moves: InstrumentMove[]): string | undefined {
   const onTheDay = moves.filter((move) => move.tech && !move.themeOnly && move.change1d !== null && !behindItsRegion(move));
   const up = onTheDay.filter((move) => move.change1d! > 0).length;
   const down = onTheDay.filter((move) => move.change1d! < 0).length;
   if (!onTheDay.length || up === down) return undefined;
-  return `${Math.max(up, down)} of ${onTheDay.length} tech names ${up > down ? 'up' : 'down'}`;
+  return `${Math.max(up, down)} of ${onTheDay.length} tech names ${up > down ? 'up' : 'down'} · ${countedOn(onTheDay)}`;
+}
+
+/** The day, or days, a count's moves are from, in the region cards' words. */
+function countedOn(moves: InstrumentMove[]): string {
+  const days = [...new Set(moves.map((move) => move.session))].sort();
+  const first = sessionLabel(days[0]!);
+  const trading = moves.filter((move) => move.trading).length;
+  const still = trading === moves.length ? ', still trading' : ', some still trading';
+  if (days.length === 1) return trading ? `${first}${still}` : `${first} close`;
+  return `each market's ${trading ? 'latest day' : 'last close'} (${first} to ${sessionLabel(days[days.length - 1]!)})${trading ? still : ''}`;
 }
 
 function tone(move: InstrumentMove, value: number | null): string {
@@ -191,6 +204,8 @@ function pulseChip(move: InstrumentMove): string {
 export function WorldBoardView({ snapshot, mood = null, shares = null, open }: { snapshot: WorldSnapshot | null; mood?: CryptoMood | null; /** Lyra's Market mood for US shares. */ shares?: MoodRead | null; /** Starts open, one line a region, as the Full read page draws it. */ open?: boolean }) {
   if (!snapshot || snapshot.moves.length === 0) return null;
   const pulse = snapshot.techPulse;
+  // The names techPulse counts, a market shut since an earlier day among them: its five sessions end on that day.
+  const pulsed = snapshot.moves.filter((move) => move.tech && !move.themeOnly && move.change5d !== null);
   const notable = snapshot.notable.filter((move) => move.flags.some((flag) => flag !== 'three_month_high')).slice(0, 5);
   // The closed row counts the last close, as the region cards do. The five-session pulse is under Themes and sources.
   const summary = techBreadth(snapshot.moves);
@@ -220,7 +235,7 @@ export function WorldBoardView({ snapshot, mood = null, shares = null, open }: {
             <div className="space-y-1 rounded-control bg-well p-3">
               <p className="text-xs text-ink">
                 <span className="font-semibold">Tech pulse: {PULSE_WORDS[pulse.level]}.</span> {pulse.down5d} of {pulse.count} technology names and gauges are down over
-                five sessions (average {formatChange(pulse.avg5d)}).
+                the five sessions to {pulsed.length ? countedOn(pulsed) : 'the latest close'}. Average {formatChange(pulse.avg5d)}.
               </p>
               {pulse.worst.length ? <p className="text-xs text-ink-muted">Biggest falls: {pulse.worst.map(pulseChip).join(' · ')}</p> : null}
             </div>

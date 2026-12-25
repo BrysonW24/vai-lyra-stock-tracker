@@ -25,7 +25,7 @@ import { LessonThumb } from '@/components/education/LessonThumb';
 import { LessonsList } from '@/components/education/LessonsList';
 import { LEARN_PROGRESS_KEY } from '@/lib/learn-progress';
 import { LESSON_TILES } from '@/lib/lesson-tiles';
-import { LESSON_COUNT, TRACKS, lessonHref, lessonPicture, shownNumber, type LessonPicture } from '@/lib/lessons';
+import { LESSON_COUNT, TRACKS, lessonHref, lessonPicture, type LessonPicture } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 const seed = (...done: string[]) =>
@@ -65,7 +65,7 @@ describe('the lessons as tiles', () => {
     await open();
     for (const track of TRACKS) {
       const numbers = tilesOf(track.title).map((tile) => tile.querySelector('.sr-only')!.parentElement!.textContent);
-      expect(numbers).toEqual(track.lessons.map((_, i) => `Lesson ${shownNumber(track, i + 1)}`));
+      expect(numbers).toEqual(track.lessons.map((_, i) => `Lesson ${i + 1}`));
     }
   });
 

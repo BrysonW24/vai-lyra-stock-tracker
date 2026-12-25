@@ -107,7 +107,7 @@ const ask = async (body: unknown) => {
   return { ...answer, status: response.status };
 };
 type Size = { amount: number | null; shares: number; cost: number; costOwn: number; currencyCost: number | null; cashLeft: number; token: string | null; accountShare: number | null; mostShares: boolean; refused?: { headline: string; line: string } };
-type Offer = { ok: boolean; status: number; reason?: string; id: string; symbol: string; account: string; cash: number; oneCosts: number; smallest: number; rate: unknown; risk: unknown; currency: string; price: number; sizes: Size[] };
+type Offer = { ok: boolean; status: number; reason?: string; id: string; symbol: string; priceFrom: string; account: string; cash: number; oneCosts: number; smallest: number; rate: unknown; risk: unknown; currency: string; price: number; sizes: Size[] };
 const offer = async (over: object = {}) => (await ask({ action: 'offer', symbol: NAME, ...over })) as unknown as Offer;
 /** The first tap for a set number of shares, as a plan makes it: the one order it allows. */
 const check = async ({ quantity = 2, ...over }: { quantity?: number; symbol?: string } = {}) => {
@@ -401,7 +401,7 @@ describe('what each amount buys', () => {
   it("is worked out in the account's own currency, at a rate with its day", async () => {
     db.currency = 'AUD';
     const answer = await offer();
-    expect(answer).toMatchObject({ account: 'AUD', currency: 'USD', rate: { rate: 1.5, day: '2026-12-23' } });
+    expect(answer).toMatchObject({ account: 'AUD', currency: 'USD', priceFrom: 'Yahoo Finance', rate: { rate: 1.5, day: '2026-12-23' } });
     for (const size of answer.sizes) {
       expect(size.cost).toBeLessThanOrEqual(size.amount!);
       expect(size.cost).toBeCloseTo(size.costOwn * 1.5, 1);

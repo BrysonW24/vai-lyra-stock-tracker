@@ -54,7 +54,7 @@ function ProfileOutline() {
   return (
     <section aria-label="Profile" aria-busy="true" className="terminal-panel grid gap-[12px] rounded-panel p-4">
       <p role="status" className="sr-only">Loading your profile</p>
-      <div aria-hidden className="flex items-center gap-[12px]">
+      <div aria-hidden className="flex items-center gap-[12px] max-[429px]:pb-[44px]">
         <span className={`h-[56px] w-[56px] shrink-0 ${SKELETON} !rounded-full`} />
         <span data-skeleton className={`h-[40px] w-1/2 ${SKELETON}`} />
       </div>
@@ -331,8 +331,9 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
         <section aria-label="Profile" className="terminal-panel rounded-panel p-4">
           <div className="space-y-2.5">
             <div>
-              {/* The 56px icon, the name large with the currency and region under it, then Change icon. */}
-              <div className="flex items-center gap-[12px]">
+              {/* The 56px icon, the name large with the currency and region under it, then Change icon. On a phone Change
+                  icon sits under the name, not beside it, so the name has the row to itself. */}
+              <div className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-[12px] min-[430px]:grid-cols-[56px_minmax(0,1fr)_auto]">
                 {/* The circle IS the picker: a <label> wraps a real (transparent) input so a tap
                     natively focuses it and opens the device keyboard - no text box to type into.
                     A <label> is the most reliable keyboard trigger on iOS. */}
@@ -347,12 +348,12 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     className="absolute inset-0 h-full w-full cursor-pointer rounded-full bg-transparent text-transparent caret-transparent opacity-0"
                   />
                 </label>
-                {/* A long name is cut here and never wraps, so typing one cannot move the fields; the box below holds all of it. */}
-                <div data-testid="profile-shown" className="min-w-0 flex-1 max-[374px]:min-h-[68px]">
+                {/* A name too long for the row is cut and never wraps, so typing one cannot move the fields; the box below holds all of it. */}
+                <div data-testid="profile-shown" className="min-w-0">
                   <p className="truncate text-title font-bold tracking-[-0.01em] text-ink">{profile.displayName.trim() || 'Your name'}</p>
                   <p className="text-sub text-ink-3">{[shownCurrency ? currencySign(shownCurrency) : '', profile.region].filter(Boolean).join(' · ')}</p>
                 </div>
-                <label htmlFor="acct-emoji" className="inline-flex min-h-11 shrink-0 cursor-pointer items-center whitespace-nowrap text-sub font-medium text-blue-info">Change icon</label>
+                <label htmlFor="acct-emoji" className="inline-flex min-h-11 cursor-pointer justify-self-start max-[429px]:col-start-2 items-center whitespace-nowrap text-sub font-medium text-blue-info">Change icon</label>
               </div>
             </div>
             <div>

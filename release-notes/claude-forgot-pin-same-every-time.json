@@ -1,0 +1,7 @@
+{
+  "title": "Forgot your PIN reads the same every time",
+  "highlights": [
+    "Forgot your PIN now shows Check your email each time you ask, including when you ask again straight away."
+  ],
+  "bump": "patch"
+}

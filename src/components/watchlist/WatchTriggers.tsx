@@ -2,12 +2,14 @@
 
 import { moveDayWords } from '@/lib/home-words';
 import { NewOrLasting } from '@/components/NewOrLasting';
+import { HourlyBarsMark, hourlyMark } from '@/components/HourlyBarsMark';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import { TapTip } from '@/components/TapTip';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
-import { EmptyState, KeyValueLine, NewsTag, RowActions as OpenActions, TextAction, Tag, TickerRow, type Fact } from '@/components/ScreenKit';
+import { Action, EmptyState, KeyValueLine, NewsTag, RowActions as OpenActions, TextAction, Tag, TickerRow, type Fact } from '@/components/ScreenKit';
+import { OpeningRow } from '@/components/ScreenKitForms';
 import { useBookBell } from '@/components/watchlist/BookAlerts';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -134,21 +136,29 @@ function useTriggerRows({ rows, signals, soloMode }: Props): { rows: Row[]; item
   };
 }
 
-/** What Edit level hands the form: a device name, or an account row with its id. */
+/** What Edit level hands the form: a device name, or an account row with its id. The form brings itself into view. */
 function editItem(item: LocalWatchItem & { id?: string }) {
   window.dispatchEvent(new CustomEvent(WATCHLIST_EDIT_EVENT, { detail: item }));
-  // The form is under the list: its top goes under the page's top bar, so the bottom bar never covers its boxes.
-  document.getElementById('watch-rule')?.scrollIntoView?.({ block: 'start' });
 }
 
-/** Change or remove a watched name. */
+/**
+ * An opened name's actions (review fix list, row 21): one main button, to the name's own page, and the rest one tap
+ * down in a "More" row. Remove takes the name off at once, so it no longer sits beside the first thing pressed.
+ */
 function RowActions({ item, onRemove, busy, error }: { item: LocalWatchItem & { id?: string }; onRemove: () => void; busy?: boolean; error?: string }) {
   return (
     <>
-      <OpenActions>
-        <TextAction label="Edit level" onClick={() => editItem(item)} ariaLabel={`Edit watch rule for ${item.symbol}`} />
-        <TextAction label="Remove" danger onClick={onRemove} disabled={busy} ariaLabel={`Stop watching ${item.symbol}`} />
-      </OpenActions>
+      <div className="mt-[8px]">
+        <Action wide href={`/tickers/${item.symbol}`} prefetch={false}>Open {item.symbol}</Action>
+      </div>
+      <ul data-row-more>
+        <OpeningRow name="More" second="Edit level, Remove">
+          <OpenActions>
+            <TextAction label="Edit level" onClick={() => editItem(item)} ariaLabel={`Edit watch rule for ${item.symbol}`} />
+            <TextAction label="Remove" danger onClick={onRemove} disabled={busy} ariaLabel={`Stop watching ${item.symbol}`} />
+          </OpenActions>
+        </OpeningRow>
+      </ul>
       {error && <p role="alert" className="text-xs text-negative">{error}</p>}
     </>
   );
@@ -274,13 +284,15 @@ export function WatchTriggers(props: Props) {
     sessionDate: item.priceSessionDate, asOf: item.priceAsOf,
   }]);
   const signalOf = new Map(props.signals.map((signal) => [signal.symbol, signal]));
+  // A name added by hand has the scan's score alone, and a row whose prices could not be read keeps it: both are hourly.
+  const hourly = (item: Row) => (item.scanned === false || !isKnown(item.signalScore) ? undefined : item.scanScoreOnly ? <HourlyBarsMark /> : hourlyMark(signalOf.get(item.symbol)));
   /** Under the opened row's readings, on the phone and in the table alike. */
   const readingsLine = (item: Row, className: string) => {
     const read = item.scanned !== false && [item.rsi, item.macdHistogram, item.volumeRatio].some(Number.isFinite);
     const words = read ? readingsFrom(signalOf.get(item.symbol)) : null;
     return words ? <p className={`text-xs text-ink-3 ${className}`.trim()} data-readings-from>{words}</p> : null;
   };
-  /** The row's Edit level and Remove: a device name in Solo, an account row with an id. */
+  /** The row's Open button, and Edit level and Remove behind More: a device name in Solo, an account row with an id. */
   function actionsFor(item: Row) {
     const local = items.find((saved) => saved.symbol === item.symbol);
     if (local) return <RowActions item={local} onRemove={() => removeLocalWatchItem(local.symbol)} />;
@@ -384,7 +396,7 @@ export function WatchTriggers(props: Props) {
                     <td className={cell}>{item.dayChangePct == null ? <span className="font-sans text-ink-3">{NO_DAY_CHANGE}</span> : <span className={toneClass(item.dayChangePct)}>{formatSignedPercent(item.dayChangePct)}</span>}</td>
                     <td className={`${cell} whitespace-normal`} data-level-gap>{levelGapText(item)}</td>
                     <td className={cell}>
-                      {item.scanned === false ? '-' : <>{isKnown(item.signalScore) ? <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{changeText(item.scoreDelta, item.signalScore)}</span></> : NO_SCORE_YET}<AsOfMark open={item.scoreOpen} scoredThrough={item.scoredThrough} className="block font-sans" />{(item.alertScanScore != null || item.scanScoreOnly) && <span className="block text-xs text-ink-3">{item.scanScoreOnly ? 'Personal alert scan' : `Alert scan ${item.alertScanScore}`}</span>}</>}
+                      {item.scanned === false ? '-' : <>{isKnown(item.signalScore) ? <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{changeText(item.scoreDelta, item.signalScore)}</span></> : NO_SCORE_YET} {hourly(item)}<AsOfMark open={item.scoreOpen} scoredThrough={item.scoredThrough} className="block font-sans" />{(item.alertScanScore != null || item.scanScoreOnly) && <span className="block text-xs text-ink-3">{item.scanScoreOnly ? 'Personal alert scan' : `Alert scan ${item.alertScanScore}`}</span>}</>}
                     </td>
                     <td className={cell}>
                       {item.scanned === false ? <span className="text-ink-3">Not scored yet</span> : <StatusBadge status={item.signalStatus} />}
@@ -453,6 +465,7 @@ export function WatchTriggers(props: Props) {
               bell={bell(item.symbol)}
               below={
                 <>
+                  {hourly(item)}
                   {newsMark(item.symbol)}
                   {!closeDay && asOf(item, 'mt-1 block')}
                   {!item.watchOnly && barReady && (

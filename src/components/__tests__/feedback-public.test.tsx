@@ -237,8 +237,13 @@ describe('after posting', () => {
     await write();
     press('Post it on GitHub');
     expect(await screen.findByText('#12')).toBeTruthy();
-    expect(screen.getByRole('dialog', { name: 'Posted on GitHub' })).toBeTruthy();
-    expect(screen.getByText('Bug: The radar chart is blank')).toBeTruthy();
+    const sheet = screen.getByRole('dialog', { name: 'Posted' });
+    expect(within(sheet).getByText('Bug')).toBeTruthy();
+    expect(within(sheet).getByText('The radar chart is blank')).toBeTruthy();
+    // Where it stands, in the three things GitHub can say.
+    expect(within(sheet).getAllByRole('listitem').map((step) => step.textContent)).toEqual(['Posted', 'Open now', 'Closed']);
+    expect(within(sheet).getByText('Open now').getAttribute('aria-current')).toBe('step');
+    expect(within(sheet).getByRole('button', { name: 'Done' })).toBeTruthy();
     const link = screen.getByRole('link', { name: 'Open on GitHub' });
     expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual([issue.url, '_blank']);
     expect(screen.getByRole('link', { name: 'Your feedback' }).getAttribute('href')).toBe('/feedback');

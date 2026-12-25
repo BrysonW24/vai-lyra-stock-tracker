@@ -353,8 +353,9 @@ export function StatusCard({
         <ul className={large ? undefined : 'border-t border-line'}>
           {rows.map((row) => (
             <li key={row.name} className={STATUS_ROW}>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-body font-semibold text-ink">{row.name}</span>
+              {/* A name is never cut: on a narrow phone it takes a second line, and the row grows with it. */}
+              <span className="min-w-0 flex-1 py-[6px]">
+                <span className="block break-words text-body font-semibold text-ink">{row.name}</span>
                 {row.second ? <span className="block truncate text-xs text-ink-3">{row.second}</span> : null}
               </span>
               <span className="shrink-0 text-right text-body font-semibold text-ink">{row.value}</span>

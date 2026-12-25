@@ -2,16 +2,21 @@
 
 import { Plus } from 'lucide-react';
 import { HandsOver } from '@/components/HandsOver';
-import { Action, ICON } from '@/components/ScreenKit';
+import { Action, ICON, TextAction } from '@/components/ScreenKit';
 import type { TickerPageMode } from '@/lib/ticker-screen';
+import { tradeCheckHref } from '@/lib/trade-check';
 import { useWatchlistAdd } from '@/lib/use-watchlist-add';
 
 /**
  * The ticker page's two buttons (mockups/ticker.html): "Add to watchlist", the page's one gradient,
  * and the quiet "Log a trade". Once the name is on the watchlist the first becomes the quiet "On your
  * watchlist", and nothing on the page is gradient.
+ *
+ * With `check`, a text link under them opens the trade check on Portfolio with this stock in it. The page asks for it
+ * only when the reader has a holding, because Portfolio shows the check beside the holdings: with none the link would
+ * open a page that has no check on it. The stock is handed over, never put in the address.
  */
-export function TickerActions({ symbol, watching: onAccountList, mode }: { symbol: string; watching: boolean; mode: TickerPageMode }) {
+export function TickerActions({ symbol, watching: onAccountList, mode, check = false }: { symbol: string; watching: boolean; mode: TickerPageMode; check?: boolean }) {
   const { watching, busy, problem, add, place, said } = useWatchlistAdd(symbol, onAccountList, mode);
 
   return (
@@ -32,6 +37,11 @@ export function TickerActions({ symbol, watching: onAccountList, mode }: { symbo
           Log a trade
         </Action>
       </HandsOver>
+      {check ? (
+        <HandsOver to="trade-check" symbol={symbol} className="flex w-full">
+          <TextAction href={tradeCheckHref()} label="Check a trade first" ariaLabel={`Check a trade in ${symbol} first`} />
+        </HandsOver>
+      ) : null}
       {problem ? (
         <p role="alert" className="w-full text-sm text-negative">
           {problem}

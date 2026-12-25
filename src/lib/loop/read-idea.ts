@@ -14,9 +14,9 @@ import { SYDNEY } from '@/lib/notifications/briefing-mode';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import { paperBotHref, readPaperBotStart } from '@/lib/trading/paper-bot-link';
 import { themeOf } from '@/lib/circle/briefing-edition';
-import { goalIdeas, ownCompanies } from '@/lib/circle/goal-ideas';
+import { goalIdeas, ownCompanies, type GoalIdeaRows } from '@/lib/circle/goal-ideas';
 import { isWeekend, pickIdea, type Idea } from '@/lib/circle/goal-note';
-import { readGoalIdeaRows, type GoalIdeaRows } from '@/lib/circle/goal-read';
+import { readGoalIdeaRows } from '@/lib/circle/goal-read';
 import { rows } from '@/lib/circle/read-sources';
 import { todaysIdea, type TodaysIdea } from './idea';
 

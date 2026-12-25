@@ -61,7 +61,7 @@ provisioning steps) and `docs/vision.md` / `docs/horizons.md` (the product north
 - 🔧 Legal: "research only, not financial advice" surfaced app-wide, privacy policy,
   terms (required before public signups).
 - 🔧 Rate-limit auth + API routes; re-verify RLS with a second real account.
-- 🔧 Error monitoring + Supabase backup/retention; cost controls via `api_usage_logs`.
+- 🔧 Error monitoring + one test restore of a Supabase host backup (Pro plan) + retention; cost controls via `api_usage_logs`.
 
 ---
 

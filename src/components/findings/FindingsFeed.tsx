@@ -13,6 +13,7 @@ import { FEED_SECTION_LABELS, type DrawerStackItem, type FeedSection, type Findi
 import { openInAddress, parseStack } from '@/lib/findings/stack';
 import { FindingCard } from './FindingCard';
 import { InvestigationDrawerStack } from './InvestigationDrawerStack';
+import { NewestFinding } from './NewestFinding';
 
 /**
  * The /findings feed - what Lyra found. Ranked findings in one list, in the order of their groups, each
@@ -118,6 +119,8 @@ export function FindingsFeed({ findings, book, statusesUnavailable = false }: { 
           lines={['Findings you dismissed or set a status on may show here as new.', 'Reload in a minute.']}
         />
       )}
+      {/* The reader's own findings lead with their count; it does not follow the chips. */}
+      {isLive ? <NewestFinding findings={all} symbols={symbols} /> : null}
       <Chips label="Findings" value={filter} options={options} onChange={setSelection} />
       {!visible.length && <p role="status" className="text-sub text-ink-2">No findings for your names in this read.</p>}
       {/* One list, as the render draws it, in the groups' order: a chip above picks one group. */}

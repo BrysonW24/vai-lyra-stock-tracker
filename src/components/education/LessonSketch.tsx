@@ -4,8 +4,8 @@
  * new lesson needs no new component. For made-up pictures that teach: real figures belong in a kit chart with a scale.
  */
 
-/** The colours a sketch may use: ink, two quiet greys, the kit's first two line colours, and a gain and a loss. */
-type Ink = 'ink' | 'quiet' | 'rule' | 'one' | 'two' | 'positive' | 'negative';
+/** The colours a sketch may use: ink, three quiet greys (`grid` the faintest), the kit's first three line colours, and a gain and a loss. */
+type Ink = 'ink' | 'quiet' | 'rule' | 'grid' | 'one' | 'two' | 'three' | 'positive' | 'negative';
 type Fill = Ink | 'accent' | 'well' | 'panel' | 'positive-tint' | 'negative-tint' | 'blue-tint' | 'accent-tint';
 
 /** One mark on the sheet, drawn in order. Places are in the sheet's own units, 1 for 1px on a 320 phone. */
@@ -27,10 +27,10 @@ export type SketchPart =
   | { dot: [x: number, y: number]; ink: Ink; size?: number }
   | { says: string; at: [x: number, y: number]; lean?: 'middle' | 'end'; /** Bold ink when left out. Small quiet, large, a figure at reading size, or the first line's colour. */ look?: 'quiet' | 'large' | 'figure' | 'one'; tone?: 'positive' | 'negative' | 'panel' };
 
-export type Sketch = { size: [wide: number, high: number]; parts: SketchPart[]; /** What a colour stands for, when no word on the sheet says it. The kit counts colours from 0: slot 0 is ink `one`, slot 1 is ink `two`. */ keys?: Array<{ name: string; slot: 0 | 1 }> };
+export type Sketch = { size: [wide: number, high: number]; parts: SketchPart[]; /** What a colour stands for, when no word on the sheet says it. The kit counts colours from 0: slot 0 is ink `one`, slot 1 is ink `two`, slot 2 is ink `three`, 'own' is `ink` and 'other' is `quiet`. */ keys?: Array<{ name: string; slot: 0 | 1 | 2 | 'own' | 'other' }> };
 
-const STROKE: Record<Ink, string> = { ink: 'stroke-ink', quiet: 'stroke-ink-3', rule: 'stroke-line-strong', one: 'stroke-series-1', two: 'stroke-series-2', positive: 'stroke-positive', negative: 'stroke-negative' };
-const FILL: Record<Fill, string> = { ink: 'fill-ink', quiet: 'fill-ink-3', rule: 'fill-line-strong', one: 'fill-series-1', two: 'fill-series-2', positive: 'fill-positive', negative: 'fill-negative', accent: 'fill-accent', well: 'fill-well', panel: 'fill-panel', 'positive-tint': 'fill-positive-tint', 'negative-tint': 'fill-negative-tint', 'blue-tint': 'fill-blue-tint', 'accent-tint': 'fill-accent-tint' };
+const STROKE: Record<Ink, string> = { ink: 'stroke-ink', quiet: 'stroke-ink-3', rule: 'stroke-line-strong', grid: 'stroke-line', one: 'stroke-series-1', two: 'stroke-series-2', three: 'stroke-series-3', positive: 'stroke-positive', negative: 'stroke-negative' };
+const FILL: Record<Fill, string> = { ink: 'fill-ink', quiet: 'fill-ink-3', rule: 'fill-line-strong', grid: 'fill-line', one: 'fill-series-1', two: 'fill-series-2', three: 'fill-series-3', positive: 'fill-positive', negative: 'fill-negative', accent: 'fill-accent', well: 'fill-well', panel: 'fill-panel', 'positive-tint': 'fill-positive-tint', 'negative-tint': 'fill-negative-tint', 'blue-tint': 'fill-blue-tint', 'accent-tint': 'fill-accent-tint' };
 const WORDS = { strong: 'font-semibold', quiet: '', large: 'font-semibold', figure: 'font-bold', one: 'font-semibold' } as const;
 const SAID = { strong: 'fill-ink', quiet: 'fill-ink-2', large: 'fill-ink', figure: 'fill-ink', one: 'fill-blue-info' } as const;
 const HIGH = { strong: 12, quiet: 12, large: 20, figure: 16, one: 12 } as const;

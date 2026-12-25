@@ -57,16 +57,21 @@ export function phoneFaults() {
         await shot(page, browserName, 'slide-sheet');
       });
 
-      test('Start the beginner walkthrough is 44px high', async ({ page, browserName }) => {
+      // It was a button, "Start the beginner walkthrough"; learn-path-v3.html draws it as a row that opens in place.
+      test('Beginner walkthrough is a row at least 44px high, and opens it', async ({ page, browserName }) => {
         await asReturningVisitor(page);
         await page.goto('/education/path');
-        const start = page.getByRole('button', { name: 'Start the beginner walkthrough' });
+        const start = page.locator('summary').filter({ hasText: 'Beginner walkthrough' });
         await start.scrollIntoViewIfNeeded();
         expect((await box(start)).height).toBeGreaterThanOrEqual(44);
         await fits(page, width);
         // Clear of the bottom menu, so the picture shows it.
-        await start.evaluate((button) => button.scrollIntoView({ block: 'center' }));
+        await start.evaluate((row) => row.scrollIntoView({ block: 'center' }));
         await shot(page, browserName, 'learning');
+        const basics = page.getByRole('heading', { name: 'Learn the basics' });
+        await expect(basics).toBeHidden();
+        await start.click();
+        await expect(basics).toBeVisible();
       });
 
       test('the muted line on Appearance is whole', async ({ page, browserName }) => {

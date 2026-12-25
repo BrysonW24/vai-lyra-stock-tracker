@@ -181,6 +181,9 @@ describe('the goal question in setup', () => {
     // The credit for the market figures opens in a new tab and stays. Nothing leads to another page of the app.
     expect(document.querySelector('a[href^="/"]')).toBeNull();
     expect(screen.queryByText('Add a monthly amount')).toBeNull();
+    // Where the range's figures are from is still said, as plain words.
+    expect(document.body.textContent).toContain('US shares with dividends');
+    expect(document.body.textContent?.replace(/\u00a0/g, ' ')).toContain('Research, not advice');
   });
 
   it('says the road did not load, whatever the reason, and offers Try again only', async () => {

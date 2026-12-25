@@ -947,6 +947,9 @@ export function TickerRow({
   picked = false,
 }: TickerRowProps) {
   const why = shownReasons(reasons);
+  // A row with only a figure beside its symbol: the symbol keeps its whole width, and where both do not fit the day of
+  // the move goes to a second line.
+  const symbolWhole = Boolean(subTone) && score === undefined && !company && !spark;
   const figure =
     score !== undefined ? (
       sub ? (
@@ -958,7 +961,7 @@ export function TickerRow({
         <ScoreChip score={score} strongAt={strongAt} watchAt={watchAt} word={word} />
       )
     ) : subTone ? (
-      <span className="shrink-0 text-right font-mono tabular-nums">
+      <span className={`${symbolWhole ? 'shrink' : 'shrink-0'} text-right font-mono tabular-nums`}>
         <span className="block text-body font-semibold text-ink">{value}</span>
         {sub ? <span className={`block text-sub font-semibold ${TONE[subTone]}`}>{sub}</span> : null}
       </span>
@@ -1046,7 +1049,7 @@ export function TickerRow({
   const inside = (
     <>
       <LogoTile symbol={symbol} name={company} />
-      <span className="min-w-0 flex-1">
+      <span className={`flex-1 ${symbolWhole ? 'min-w-min' : 'min-w-0'}`}>
         <span className="block truncate text-body font-semibold text-ink">{symbol}</span>
         {company ? <span className="block break-words text-xs text-ink-3">{company}</span> : null}
         {note}
@@ -1345,9 +1348,10 @@ export function GroupLabel({ children, id }: { children: string; id?: string }) 
  * `number` starts the row with the numbered dot that marks it on the chart above, as ticker-v3.html draws
  * What is new; null leaves the dot's width empty, so a row with no dot lines up with the rows that have one.
  * `whole` shows every word of both lines, on as many lines as they need. `valueUnder` puts the figure on the small
- * line, so a long title has the row's full width.
+ * line, so a long title has the row's full width. `onOpen` makes the row a button that opens a sheet over the page,
+ * with the same arrow, as feedback-v3.html opens a post in Lyra; a row has `href` or `onOpen`, never both.
  */
-export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon, group = 'desk', external = false, tag, under, value, valueNote, number, whole = false, valueUnder = false }: { /** The figure sits at the end of the small line, not beside the title. */ valueUnder?: boolean; title: string; /** Show every word: nothing is cut to two lines. */ whole?: boolean; /** The number of its dot on the chart (`NumberDot`), or null for a row with no dot in a list that has some. */ number?: number | null; /** A figure before the arrow, with `valueNote` small under it, as ticker-v3.html ends a deal with its size ("US$1.0m" over "5,400 shares"). */ value?: string; valueNote?: string; meta?: ReactNode; /** The small line wraps and is never cut, for a line that ends in a date or a figure. */ metaWraps?: boolean; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind }; /** `ariaLabel` starts with the label and names this row ("Remove from this list: Add a dark mode"), since every row says the same words. */ under?: { label: string; ariaLabel: string; onClick: () => void } }) {
+export function HeadlineRow({ onOpen, title, meta, metaWraps = false, href, symbol, icon, group = 'desk', external = false, tag, under, value, valueNote, number, whole = false, valueUnder = false }: { /** Opens a sheet in place of a page. The row is then one button, named by its words. */ onOpen?: () => void; /** The figure sits at the end of the small line, not beside the title. */ valueUnder?: boolean; title: string; /** Show every word: nothing is cut to two lines. */ whole?: boolean; /** The number of its dot on the chart (`NumberDot`), or null for a row with no dot in a list that has some. */ number?: number | null; /** A figure before the arrow, with `valueNote` small under it, as ticker-v3.html ends a deal with its size ("US$1.0m" over "5,400 shares"). */ value?: string; valueNote?: string; meta?: ReactNode; /** The small line wraps and is never cut, for a line that ends in a date or a figure. */ metaWraps?: boolean; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind }; /** `ariaLabel` starts with the label and names this row ("Remove from this list: Add a dark mode"), since every row says the same words. */ under?: { label: string; ariaLabel: string; onClick: () => void } }) {
   const inside = (
     <>
       {number === undefined ? null : number === null ? (
@@ -1383,7 +1387,7 @@ export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon
           {valueNote ? <span className="block text-xs font-normal text-ink-3">{valueNote}</span> : null}
         </span>
       ) : null}
-      {href ? (external ? <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />) : null}
+      {href ? (external ? <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />) : onOpen ? <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : null}
     </>
   );
   // The render's two-line row: 8px above and below; a one-line row keeps the 52px floor.
@@ -1398,6 +1402,10 @@ export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon
         <Link href={href} prefetch={loadsAhead(href)} className={`${look} transition hover:bg-panel`}>
           {inside}
         </Link>
+      ) : onOpen ? (
+        <button type="button" aria-haspopup="dialog" onClick={onOpen} className={`${look} w-full text-left transition hover:bg-panel`}>
+          {inside}
+        </button>
       ) : (
         <div className={look}>{inside}</div>
       )}
@@ -1412,6 +1420,8 @@ export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon
 
 /** The cells of a `tinted` table: a move that rose or fell. Anything else has no fill. */
 const CELL_TINT: Partial<Record<keyof typeof TONE, string>> = { up: 'bg-positive-tint', down: 'bg-negative-tint' };
+/** One such cell, for a table that draws its own rows as New or lasting does: the fill, and the figure in ink. */
+export const tintedCellClass = (tone: keyof typeof TONE = 'flat') => `text-ink min-[375px]:font-semibold shadow-[inset_0_0_0_1px_var(--lyra-panel)] ${CELL_TINT[tone] ?? ''}`;
 
 /**
  * Up to six names side by side: one column a name, one row a measure. The measure column stays put
@@ -1487,7 +1497,7 @@ export function CompareTable({
                 )}
               </th>
               {shown.map((name, index) => (
-                <td key={name} className={`${side} py-3 text-right font-mono tabular-nums ${tinted ? `text-ink min-[375px]:font-semibold shadow-[inset_0_0_0_1px_var(--lyra-panel)] ${CELL_TINT[row.values[index]?.tone ?? 'flat'] ?? ''}` : TONE[row.values[index]?.tone ?? 'flat']}`}>
+                <td key={name} className={`${side} py-3 text-right font-mono tabular-nums ${tinted ? tintedCellClass(row.values[index]?.tone) : TONE[row.values[index]?.tone ?? 'flat']}`}>
                   {row.values[index]?.text ?? '-'}
                 </td>
               ))}

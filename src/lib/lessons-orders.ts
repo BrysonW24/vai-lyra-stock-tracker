@@ -137,7 +137,7 @@ const LESSONS: Lesson[] = [
         line: 'A short gains when the price falls.',
         lines: [
           'Its loss has no limit.',
-          'You borrow shares, sell them, and must buy them back later.',
+          'The shares are borrowed and sold, and must be bought back later.',
           'A price can only fall to nought, so the gain is capped.',
           'A price can rise without limit, so the loss is not.',
           'The borrowed shares cost a fee while you wait, and the lender can ask for them back.',
@@ -254,7 +254,7 @@ const LESSONS: Lesson[] = [
             { box: [56.8, 82, 70.2, 22], fill: 'negative' },
             { box: [127, 82, 117, 22], fill: 'quiet' },
             { says: 'Yours: down 60%', at: [10, 122], tone: 'negative' },
-            { says: 'Loan, owed in full', at: [244, 122], lean: 'end' },
+            { says: 'Loan, owed in full', at: [244, 122], lean: 'end', look: 'quiet' },
           ],
           note: ['Blue is your own money.', 'Red is lost.', 'Grey is the loan.'],
           label: 'The same 30% fall with and without a loan: $10,000 of your own is down 30%, and with another $10,000 borrowed your own money is down 60% while the loan is owed in full',
@@ -264,7 +264,7 @@ const LESSONS: Lesson[] = [
         lines: [
           'The loan does not shrink when prices fall, so the whole loss lands on your own money.',
           'Interest is charged all the while.',
-          "If your share drops under the lender's limit, they ask for more money at once or sell your shares at the low.",
+          "If your share drops under the lender's limit, they ask for more money at once or your shares are sold at the low.",
           'That is a margin call.',
         ],
         tryIt: NOT_HELD,

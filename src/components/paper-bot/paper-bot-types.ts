@@ -3,6 +3,7 @@
  * render. Extracted from PaperBotView.tsx when the 970-line component was split into panels;
  * these mirror (a subset of) the server types in src/lib/trading/types.ts + paper-bot.ts.
  */
+import type { OrderPriceFrom } from '@/lib/mark-price';
 import type { BeforeCurrencyCost } from '@/lib/trading/paper-money';
 import { aiFailureMessage, normaliseAiFailureReason } from '@/lib/ai/failures';
 
@@ -82,6 +83,8 @@ export interface BotRun {
   fill?: Fill;
   /** What a proposed order would cost on top of the shares, in the share's own currency. */
   costs?: Pick<Fill, 'simulatedFee' | 'currencyCost' | 'currency'>;
+  /** Where the price the order or the fill was worked out from came from. */
+  price?: OrderPriceFrom;
   requiresApproval?: boolean;
   /** Server-signed capability carried across propose -> approve -> execute (the approval gate). */
   token?: string;

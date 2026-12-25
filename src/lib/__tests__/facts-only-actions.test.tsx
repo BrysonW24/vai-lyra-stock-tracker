@@ -9,8 +9,10 @@ import { computeNextBestActions } from '@/lib/next-best-actions';
 import { RISK_READ, computePortfolioActions, type PortfolioActionKind, type PortfolioActionsInput } from '@/lib/portfolio-actions';
 import type { PortfolioHolding } from '@/types/scanner';
 
+/** The gain and value behind a percentage on 1,000 paid: the loss mark works its own from these. */
+const gainOf = (percent = 0) => ({ marketValue: 1000 + percent * 10, unrealisedPnl: percent * 10 });
 const mk = (over: Partial<PortfolioHolding>): PortfolioHolding =>
-  ({ symbol: 'TST', unrealisedPnlPercent: 0, portfolioWeight: 10, signalScore: 60, scoreDelta: -4, riskState: 'neutral', ...over }) as PortfolioHolding;
+  ({ symbol: 'TST', unrealisedPnlPercent: 0, portfolioWeight: 10, signalScore: 60, scoreDelta: -4, riskState: 'neutral', ...gainOf(over.unrealisedPnlPercent), ...over }) as PortfolioHolding;
 
 const CARDS: Record<PortfolioActionKind, PortfolioActionsInput> = {
   exit_invalidated: { holdings: [mk({ riskState: 'invalidated', unrealisedPnlPercent: -4 })] },
