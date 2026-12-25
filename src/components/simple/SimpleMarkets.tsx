@@ -259,7 +259,7 @@ export function SimpleMarkets({ read, lines = {}, onRetry, nowMs }: { read: Mark
           <MarketTiles tiles={tiles} label="Markets by region" />
         )}
       </div>
-      <p data-markets-foot className="min-h-[3lh] pb-[4px] pt-[4px] text-small text-ink-3 min-[400px]:min-h-[2lh]">{[...days, stored ? words : null, SOURCE].filter(Boolean).join(' · ')}</p>
+      <p data-markets-foot className="min-h-[3lh] pb-[4px] pt-[4px] text-small text-ink-3 min-[440px]:min-h-[2lh]">{[...days, stored ? words : null, SOURCE].filter(Boolean).join(' · ')}</p>
     </SimpleSection>
   );
 }
