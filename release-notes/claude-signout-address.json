@@ -1,5 +1,0 @@
-{
-  "title": "The sign-out address opens a page",
-  "highlights": ["Opening the sign-out address by hand used to show a blank page. It now takes you to Account, where the Sign out button is, and signs nobody out by itself."],
-  "bump": "patch"
-}
