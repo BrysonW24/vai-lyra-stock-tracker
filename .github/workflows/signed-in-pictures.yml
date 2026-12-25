@@ -33,6 +33,7 @@ jobs:
         include:
           - { name: Chromium, browsers: chromium, projects: --project=chromium, loop: laptop, folder: signed-in-pictures }
           - { name: Safari, browsers: webkit, projects: --project=webkit --project=iphone, loop: phone, folder: signed-in-pictures-safari }
+          - { name: Charts, browsers: chromium webkit, projects: --project=charts --project=charts-iphone --project=charts-safari, folder: signed-in-pictures-charts }
     if: >-
       github.event_name == 'push' ||
       (github.event.action == 'labeled' && github.event.label.name == 'pictures') ||
@@ -63,10 +64,10 @@ jobs:
       - name: Take the pictures
         run: npx playwright test -c playwright.signed-in.config.ts ${{ matrix.projects }}
       # The goal's whole loop, on the same build: a goal, an idea, two taps, a result (tests/signed-in/goal.loop.ts).
-      # Each job walks it in its own engine: the phone in Safari's, the laptop in Chromium.
+      # The two jobs with a `loop` walk it, each in its own engine: the phone in Safari's, the laptop in Chromium.
       # It starts a stand-in of its own at the same address, and must not read prices the pictures' run saved.
       - name: Walk the goal's whole loop
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.loop }}
         run: |
           kill "$(cat stand-in.pid)" || true
           rm -rf .next/cache/fetch-cache

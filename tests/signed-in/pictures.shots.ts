@@ -114,6 +114,11 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
       await expect(dialog(page, 'Try it with pretend money').getByText('Practice cash left')).toBeVisible({ timeout: 45_000 });
     },
   },
+  // The goal's three readers: set today, behind its path, ahead of it. A reader with no goal is in every Home above.
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-set-reader@example.test') },
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-behind-reader@example.test') },
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-ahead-reader@example.test') },
+  { name: 'goal-set', path: '/goal/set', user: reader('goal-behind-reader@example.test') },
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
 ];
@@ -186,7 +191,7 @@ function picture(folder: string, user: SampleUser, screen: Screen, before?: (pag
 
         const response = await page.goto(screen.path);
         expect(response?.status(), `${screen.path} answered with an error`).toBeLessThan(400);
-        expect(new URL(page.url()).pathname, `${screen.path} sent the signed-in reader somewhere else`).toBe(screen.path);
+        expect(new URL(page.url()).pathname, `${screen.path} sent the signed-in reader somewhere else`).toBe(screen.path.split('?')[0]);
         // Let the screen's own reads settle. A screen that keeps polling is pictured as it stands.
         await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => undefined);
         await expectNoCrash(page);

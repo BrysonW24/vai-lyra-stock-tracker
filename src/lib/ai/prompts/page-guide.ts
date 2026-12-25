@@ -43,6 +43,8 @@ export function pageGuide(path: string, reader: PageReader): [label: string, fac
       return ['RBA Chart Pack', "Lyra's own drawings of the RBA Chart Pack charts that official ABS and RBA figures support, section by section, each with its source. The RBA publishes charts only. A chart Lyra does not draw is listed with the reason. Never substitute a figure that did not load."];
     case '/awards':
       return ['Gov Awards', 'US government contracts from USAspending that match tracked companies. Use Largest or Newest and open an award for its details. A complete search with no matches differs from a failed or partial search. AusTender and GrantConnect are not connected. An award amount does not establish profit.'];
+    case '/goal/set':
+      return ['Set a goal', 'Four boxes: a dollar target or a growth rate, a date, what they have now and what they add each month. The answer is arithmetic on those four, never a forecast. Never say a goal is good or bad, or what to buy to reach it.'];
     case '/saved':
       return ['Saved', [
         'Bookmarks are saved on this device. Find a name opens Radar when the list is empty. Tap a saved row to compare its original figures with the latest available scan, edit a note, add the name to Watchlist or remove the bookmark.',

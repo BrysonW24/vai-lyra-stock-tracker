@@ -24,6 +24,7 @@ async function openTheIdea(page: Page) {
   await expect(page.getByRole('list', { name: 'Reasons' }).first().getByRole('listitem').first()).toBeVisible();
 }
 
+const goalBox = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 const tryIt = (page: Page) => page.getByRole('button', { name: 'Try it with pretend money' }).first();
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Try it with pretend money' });
 
@@ -35,10 +36,16 @@ test('signed in: a goal, an idea, two taps and a result', async ({ page }, info)
   await test.step('set a goal, and it is still there on the next visit', async () => {
     await page.goto('/?goal=1');
     const goal = page.locator('#goal');
-    const amount = goal.getByLabel('Your goal amount');
-    await started(amount);
-    await amount.fill('50000');
-    await goal.getByRole('button', { name: 'Save', exact: true }).click();
+    await goal.getByRole('link', { name: 'Set a goal' }).click();
+    await expect(page).toHaveURL(/\/goal\/set$/);
+    // What they have now is filled in from their own cash.
+    await expect(goalBox(page, 'Have now')).toHaveValue('A$10,000');
+    await goalBox(page, 'Target').fill('50000');
+    await goalBox(page, 'By').fill('Jun 2032');
+    await goalBox(page, 'Add each month').fill('500');
+    // The growth it needs, before it is saved: A$43,000 put in by then leaves A$7,000 to grow.
+    await expect(page.getByRole('region', { name: 'What it needs' }).getByText('4.5% a year', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Save goal' }).click();
     await expect(goal.getByText(/^Towards .*50,000$/)).toBeVisible();
     // Home keeps this card under Customise until the reader adds it, and one press here does. It is pressed after the
     // card has the goal, so the button has to outlast the page's own refresh.
@@ -94,13 +101,15 @@ async function typeEarly(page: Page, amount: string) {
     await arrived;
     await route.fallback();
   });
-  await page.goto('/?goal=1', { waitUntil: 'commit' });
-  const box = page.locator('#goal').getByLabel('Your goal amount');
-  await box.fill(amount);
+  await page.goto('/goal/set', { waitUntil: 'commit' });
+  await goalBox(page, 'Target').fill(amount);
+  await goalBox(page, 'By').fill('Jun 2032');
   arrive();
-  await started(box);
-  await expect(box).toHaveValue(amount);
-  await page.locator('#goal').getByRole('button', { name: 'Save', exact: true }).click();
+  await started(goalBox(page, 'Target'));
+  // Both boxes keep what was typed: one must not put the other back.
+  await expect(goalBox(page, 'Target')).toHaveValue(amount);
+  await expect(goalBox(page, 'By')).toHaveValue('Jun 2032');
+  await page.getByRole('button', { name: 'Save goal' }).click();
 }
 
 test('signed in: an amount typed before the app has started is kept, and saves', async ({ page }) => {

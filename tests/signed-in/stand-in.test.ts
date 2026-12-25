@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { join } from 'node:path';
+import { standingOn } from '@/lib/goal';
+import { GOAL_COLUMNS, planFromRow } from '@/lib/goal-input';
 import { readWorldToday, resetWorldTodayForTests } from '@/lib/world-today/read';
 import { daysOf, worldOf } from '@/lib/world-today/world';
 // @ts-expect-error a plain Node module, run as it is by the picture job
@@ -31,6 +33,18 @@ describe('the stand-in for Supabase', () => {
     expect(known.data.user).toMatchObject({ id: ALERTS, user_metadata: { onboarded: true } });
     const unknown = await as(ALERTS).auth.getUser('not-a-session');
     expect(unknown.data.user).toBeNull();
+  });
+
+  it('gives each goal reader a goal the app can read, set today, behind its path or ahead of it', async () => {
+    const readers = { on_path: '00000000-0000-4000-8000-0000000905e7', behind: '00000000-0000-4000-8000-00000009beb1', ahead: '00000000-0000-4000-8000-00000009a4ed' };
+    for (const [status, id] of Object.entries(readers)) {
+      const { data: row } = await as(id).from('account_goals').select(GOAL_COLUMNS).eq('user_id', id).maybeSingle();
+      const { data: money } = await as(id).from('operator_profiles').select('cash_available').eq('user_id', id).maybeSingle();
+      const { data: profile } = await as(id).from('profiles').select('base_currency').eq('id', id).maybeSingle();
+      expect(profile?.base_currency).toBe('AUD');
+      expect(standingOn(planFromRow(row)!, new Date().toISOString().slice(0, 10), money!.cash_available).status).toBe(status);
+    }
+    expect((await as(ALERTS).from('account_goals').select(GOAL_COLUMNS).eq('user_id', ALERTS).maybeSingle()).data).toBeNull();
   });
 
   it('names each table of sample rows once: joining two branches can name one twice, and the first list is then lost', () => {
@@ -88,6 +102,19 @@ describe('the stand-in for Supabase', () => {
     expect(await seen(ALERTS)).not.toContain('KO');
   });
 
+  it('gives the charts reader a whole scan, each name once, with its filings, and nobody else any of it', async () => {
+    const CHARTS = '00000000-0000-4000-8000-00000000c4a7';
+    const scan = (await as(CHARTS).from('stock_tickers').select('*')).data ?? [];
+    const symbols = scan.map((row) => row.symbol);
+    expect(symbols.length).toBeGreaterThan(30);
+    expect(new Set(symbols).size).toBe(symbols.length);
+    expect(scan.find((row) => row.symbol === 'NVDA')).toMatchObject({ newest: [{ close: 188 }], stock_signals: [{ raw_payload: { close: 188, price_change_1d: 1.8 } }] });
+    expect(scan.find((row) => row.symbol === 'ABBV').stock_signals[0].raw_payload).not.toHaveProperty('price_change_1d');
+    const filed = (await as(CHARTS).from('company_values').select('*')).data ?? [];
+    expect(filed.find((row) => row.symbol === 'SNOW')).toMatchObject({ cover_shares: null, no_value_reason: 'foreign_accounts', profit_usd: -1e9 });
+    expect(((await as(ALERTS).from('stock_tickers').select('*')).data ?? []).map((row) => row.symbol)).not.toContain('AVGO');
+  });
+
   it('gives the reader who tries an idea one priced company, so Plan opens on it, and the others NVDA', async () => {
     type Company = { symbol: string; stock_signals?: { raw_payload: { close: number } }[] };
     const priced = async (reader: string) => (((await as(reader).from('stock_tickers').select('*')).data ?? []) as Company[])
@@ -126,7 +153,7 @@ describe('the stand-in, with the loop test\'s rows', () => {
 
   it('keeps a goal and a pretend buy beside the finished trade, then starts again from its rows', async () => {
     expect(await goal()).toBeNull();
-    await reader().rpc('set_goal_figure', { p_amount: 50000 });
+    await reader().rpc('save_account_goal', { p_kind: 'amount', p_target_value: 50000, p_target_date: '2032-06-30', p_starting_amount: 10000, p_started_on: '2026-12-24', p_monthly_addition: 500, p_addition_day: 24, p_currency: 'AUD' });
     expect(await goal()).toBe(50000);
     await reader().rpc('save_paper_fill', { p_account_id: '00000000-0000-4000-8000-00000000acc7', p_order_id: 'order-1', p_symbol: 'NWRB', p_quantity: 7, p_fill_price: 84.14, p_fee: 1, p_idea: { came_from: 'stock_page', reason: null, stop_price: null, target_price: null } });
     expect(await ideas()).toEqual([['NWRB', null], ['NVDA', 4.2]]);

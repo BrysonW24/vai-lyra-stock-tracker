@@ -36,6 +36,9 @@ const OWN: Record<string, number> = {
   'components/GoalCockpit.tsx': 2,
   'components/HoldingsMomentumBoard.tsx': 1,
   'components/NextBestActions.tsx': 1,
+  // A sector's names, and the ones with no company value: the scan list again, so they can be the reader's own.
+  'components/market/SectorMap.tsx': 1,
+  'components/market/UnsizedNames.tsx': 1,
   // The scan list is the reader's to choose (Settings), so the names it ranks can be their own.
   'components/PrimeSetupsBoard.tsx': 1,
   'components/SignalDrawer.tsx': 2,
