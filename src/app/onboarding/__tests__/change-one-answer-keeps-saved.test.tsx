@@ -113,7 +113,7 @@ describe('Money to invest, opened from "Change my setup"', () => {
     configured = true;
     account = { ok: true, profile: null, capital: { baseCurrency: 'USD', cashAvailable: 80000, maxPositionSizePct: 10, simulationEnabled: false }, alerts: null };
     open('capital');
-    expect((await cashBox()).value).toBe('$80,000');
+    expect((await cashBox()).value).toBe('US$80,000');
     expect(currency()).toBe('USD');
 
     await finishMoney();
@@ -176,7 +176,7 @@ describe('Money to invest, opened from "Change my setup"', () => {
     account = { ok: true, profile: null, capital: { baseCurrency: 'USD', cashAvailable: 80000, simulationEnabled: false }, alerts: null, baseCurrency: 'USD' };
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect((await cashBox()).value).toBe('$80,000');
+    expect((await cashBox()).value).toBe('US$80,000');
     expect(currency()).toBe('USD');
 
     await finishMoney();

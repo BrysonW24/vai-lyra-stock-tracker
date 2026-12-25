@@ -52,7 +52,16 @@ describe('1 of 2: How much to invest?', () => {
 
   it('follows the account currency', () => {
     render(<Money start={{ baseCurrency: 'USD', monthlyContribution: 500 }} />);
-    expect(box('Added each month').value).toBe('$500');
+    expect(box('Added each month').value).toBe('US$500');
+  });
+
+  it('changes the sign, never the amount, when another currency is chosen', () => {
+    render(<Money start={{ baseCurrency: 'AUD', cashAvailable: 80_000, monthlyContribution: 500 }} />);
+    expect(box('Added each month').value).toBe('A$500');
+    fireEvent.click(screen.getByRole('button', { name: 'USD' }));
+    expect(box('Added each month').value).toBe('US$500');
+    fireEvent.click(screen.getByRole('button', { name: 'AUD' }));
+    expect(box('Added each month').value).toBe('A$500');
   });
 
   it('turns Continue quiet while a box is wrong', () => {

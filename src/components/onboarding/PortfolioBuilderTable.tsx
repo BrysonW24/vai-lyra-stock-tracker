@@ -25,7 +25,7 @@ interface PortfolioBuilderTableProps {
 
 function formatPrice(price?: number, currency?: string): string {
   if (price == null) return '';
-  const sym = currency === 'AUD' ? 'A$' : currency === 'USD' ? '$' : '';
+  const sym = currency === 'AUD' ? 'A$' : currency === 'USD' ? 'US$' : '';
   return `${sym}${price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
