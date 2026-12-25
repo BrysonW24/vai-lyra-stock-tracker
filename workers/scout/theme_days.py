@@ -237,10 +237,10 @@ def add_missed_days(
         lambda: client.table(TABLE).select("day,source_id").is_("stories", "null").lt("day", oldest).order("day").order("source_id")
     )
     logger.info(
-        "missed days by theme, last %d days: days added %d (%s); empty counts filled %d (%s); days left missing %d, no "
+        "missed days by theme, last %d days: days added %d (%s); empty counts filled %d; days finished with their total %d (%s); days left missing %d, no "
         "feed is known to have been read with a story to count; empty counts left %d: the day's total is already saved, or "
         "its stories are not all stored any more",
-        held_days, len(to_add), ", ".join(sorted(to_add)) or "none", filled, ", ".join(sorted(to_fill)) or "none",
+        held_days, len(to_add), ", ".join(sorted(to_add)) or "none", filled, len(to_fill), ", ".join(sorted(to_fill)) or "none",
         len(missing - to_add), len(empty) - filled + len(too_old),
     )
     return written

@@ -301,7 +301,7 @@ def test_a_long_stop_is_made_good_and_a_saved_number_is_never_changed(caplog):
     }
     assert client.day("2026-12-10", NASA)["themes"] == {"space-economy": 1}
     assert client.day("2026-12-09", CISA)["lists"] == LISTS  # the table refuses a count without its lists
-    assert "days added 1 (2026-12-10); empty counts filled 2 (2026-12-09); days left missing 79" in caplog.text
+    assert "days added 1 (2026-12-10); empty counts filled 2; days finished with their total 1 (2026-12-09); days left missing 79" in caplog.text
     assert "empty counts left 1" in caplog.text
     # The next night finds nothing more to do, and changes nothing.
     before = copy.deepcopy(client.tables[td.TABLE])
@@ -336,10 +336,11 @@ def test_a_saved_nought_is_kept_and_a_day_whose_stories_are_gone_stays_empty(cap
     assert client.day("2026-12-08", CISA)["stories"] == 0
     assert all(client.day(*key)["stories"] is None for key in (("2026-12-09", NASA), ("2026-12-09", CISA), ("2026-09-01", NASA)))
     assert client.day("2026-12-09", td.ALL_FEEDS) is None
-    assert "empty counts filled 1 (2026-12-08)" in caplog.text and "empty counts left 3" in caplog.text
+    assert "empty counts filled 1; days finished with their total 1 (2026-12-08)" in caplog.text and "empty counts left 3" in caplog.text
 
 
-def test_a_fill_cut_short_before_the_total_is_finished_the_next_night(monkeypatch):
+def test_a_fill_cut_short_before_the_total_is_finished_the_next_night(monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
     empty = {"stories": None, "themes": {}, "lists": None, "recounted": False}
     client = _Client(
         stories=[stored(NASA, day, day) for day in ("2026-12-09", "2026-12-10")],
@@ -352,6 +353,8 @@ def test_a_fill_cut_short_before_the_total_is_finished_the_next_night(monkeypatc
     assert client.day("2026-12-09", NASA)["stories"] == 1 and client.day("2026-12-09", td.ALL_FEEDS) is None
     assert td.add_missed_days(client, date(2026, 12, 24), held_days=90) == 2
     assert [client.day(day, td.ALL_FEEDS)["stories"] for day in ("2026-12-09", "2026-12-10")] == [1, 1]
+    assert [client.day(day, NASA)["stories"] for day in ("2026-12-09", "2026-12-10")] == [1, 1]
+    assert "empty counts filled 0; days finished with their total 2 (2026-12-09, 2026-12-10)" in caplog.text
 
 
 def test_a_count_saved_while_the_empty_ones_are_filled_is_left_as_it_is(monkeypatch):
