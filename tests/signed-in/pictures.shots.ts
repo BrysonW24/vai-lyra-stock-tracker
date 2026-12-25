@@ -1,3 +1,4 @@
+import { DRAWN, FEW, LOST, serveFlags } from './flags-sample';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
@@ -114,7 +115,59 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
       await expect(dialog(page, 'Try it with pretend money').getByText('Practice cash left')).toBeVisible({ timeout: 45_000 });
     },
   },
+  // The goal's three readers: set today, behind its path, ahead of it. A reader with no goal is in every Home above.
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-set-reader@example.test') },
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-behind-reader@example.test') },
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-ahead-reader@example.test') },
+  { name: 'goal-set', path: '/goal/set', user: reader('goal-behind-reader@example.test') },
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },
+  // Did stronger flags pay, from made-up flags: the chart, a bar pressed, how sure it is, and a band too small to draw.
+  { name: 'stronger-flags', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN) },
+  {
+    name: 'stronger-flags-band', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN),
+    open: async (page) => {
+      await page.getByRole('button', { name: /^90 and over/ }).click();
+      await expect(dialog(page, 'Scored 90 and over, after 20 days').getByText('92 more')).toBeVisible();
+    },
+  },
+  {
+    name: 'stronger-flags-how-sure', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN),
+    open: async (page) => {
+      await page.getByText('How sure is this?', { exact: true }).click();
+      await expect(page.getByText('The likely range for each count', { exact: true })).toBeVisible();
+    },
+  },
+  { name: 'stronger-flags-few', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, FEW) },
+  {
+    name: 'stronger-flags-lost', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, LOST, { falling: true }),
+    open: async (page) => expect(page.getByText(/but still lost \d+\.\d% on average/)).toBeVisible(),
+  },
+  {
+    name: 'stronger-flags-band-waiting', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { band: 'waits' }),
+    open: async (page) => {
+      await page.getByRole('button', { name: /^90 and over/ }).click();
+      await expect(dialog(page, 'Scored 90 and over, after 20 days').getByText('Loading the flags...')).toBeVisible();
+    },
+  },
+  {
+    name: 'stronger-flags-band-failed', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { band: 'fails' }),
+    open: async (page) => {
+      await page.getByRole('button', { name: /^90 and over/ }).click();
+      await expect(dialog(page, 'Scored 90 and over, after 20 days').getByText('These flags did not load.')).toBeVisible();
+    },
+  },
+  {
+    name: 'track-record-failed', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { page: 'fails-then-waits' }),
+    open: async (page) => expect(page.getByText('Could not load the track record.')).toBeVisible(),
+  },
+  {
+    // Its first read fails and the second never ends, so the wait is pictured without holding up the page's first load.
+    name: 'track-record-waiting', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { page: 'fails-then-waits' }),
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await expect(page.getByText('Measuring the record...')).toBeVisible();
+    },
+  },
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
 ];
 
@@ -186,7 +239,7 @@ function picture(folder: string, user: SampleUser, screen: Screen, before?: (pag
 
         const response = await page.goto(screen.path);
         expect(response?.status(), `${screen.path} answered with an error`).toBeLessThan(400);
-        expect(new URL(page.url()).pathname, `${screen.path} sent the signed-in reader somewhere else`).toBe(screen.path);
+        expect(new URL(page.url()).pathname, `${screen.path} sent the signed-in reader somewhere else`).toBe(screen.path.split('?')[0]);
         // Let the screen's own reads settle. A screen that keeps polling is pictured as it stands.
         await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => undefined);
         await expectNoCrash(page);

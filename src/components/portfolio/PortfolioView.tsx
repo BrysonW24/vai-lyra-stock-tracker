@@ -3,13 +3,13 @@
 import { HandsOver } from '@/components/HandsOver';
 import { endedListing, holdingAdvice } from '@/lib/ended-listings';
 import { dayMove } from '@/lib/day-move';
-import { moveDayWords } from '@/lib/home-words';
+import { moveDayWords, moveSession } from '@/lib/home-words';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
-import { localDayIso } from '@/lib/local-day';
+import { dayLabel, localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
 import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
-import { bookOf, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal, ADD_PURCHASE_DATE_HREF, splitUnclearFix, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
+import { bookOf, convert, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal, ADD_PURCHASE_DATE_HREF, splitUnclearFix, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -26,6 +26,8 @@ import { barPriceAsOf, closeDayOf, lastCloseWords, priceSources, priceStampOf, s
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
 import { BookFigures } from '@/components/portfolio/BookFigures';
+import { HoldingsMapCard, HoldingsMapPending } from '@/components/portfolio/HoldingsMapCard';
+import { holdingsMap } from '@/lib/portfolio-map';
 import { SoldSharesRow } from '@/components/portfolio/SoldSharesRow';
 import { DayStepsCard } from '@/components/portfolio/DayStepsCard';
 import { dayParts } from '@/lib/portfolio-figures';
@@ -502,6 +504,23 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     const rows = worth.length === 1 ? holdings : holdings.filter((holding) => currencyOf(holding) === currency);
     return dayParts(rows, sessionMove, currency, audPerUsd, (counted) => moveDayWords(counted.map(moveSource)));
   });
+  // The heat map: each name by what it is worth, in the currency the total is printed in.
+  const heldMap = holdingsMap({
+    holdings,
+    currencies: worth.map(({ currency }) => currency),
+    into: (amount, from, to) => convert(amount, from, to, worth.length === 1 ? data.fx ?? null : null),
+    moveOf: sessionMove,
+  });
+  // Its moves are dated by the rule Step by step reads: one day only when every move is from it, else "last session".
+  const mapMoves = heldMap.maps.flatMap((map) => map.names).filter((name) => name.move !== null).map((name) => moveSource(name.holding));
+  const mapWhen = moveDayWords(mapMoves);
+  const mapSession = mapWhen === 'last session' ? null : moveSession(mapMoves[0]!);
+  const mapDay = mapSession ? `${dayLabel(mapSession.day)}${mapSession.open ? ', so far' : ''}` : mapMoves.length ? mapWhen : null;
+  function showList() {
+    const list = document.querySelector<HTMLElement>('[data-holdings-list]');
+    list?.focus({ preventScroll: true });
+    list?.scrollIntoView?.({ block: 'start' });
+  }
   // The gain since you bought, one line for each figure of worth. It sits one tap in, beside what was paid.
   const gainStats = gainLines.map((t): [string, string, string] => {
     const sign = t.pnl > 0 ? '+' : '';
@@ -707,10 +726,24 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       {/* What moved the day, over the holdings it moved (chart-waterfall-v3.html). Real figures only, so never a sample book. */}
       {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && <DayStepsCard days={days} />}
 
+      {/* Then the same holdings by size (chart-heat-map-v3.html), real figures only as well. */}
+      {bookRead && !empty && !adding && !opened && !sampleBook && (pricesPending ? <HoldingsMapPending names={uniqueNames(holdings).length} /> : (
+        <HoldingsMapCard
+          holdings={holdings}
+          read={heldMap}
+          day={mapDay}
+          whenOf={(holding) => moveDayWords([moveSource(holding)])}
+          hrefOf={(holding) => (openState(holding) === 'retired' ? undefined : `/tickers/${holding.symbol}`)}
+          onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}
+          onRest={showList}
+          source={`Prices: Yahoo Finance${mapSession ? (mapSession.open ? ', session open' : `, ${dayLabel(mapSession.day).split(' ')[0]} close`) : ''}`}
+        />
+      ))}
+
       {/* The holdings take the full width; the forms sit in a row underneath, reached by Add holding. */}
       <section className={opened ? 'hidden' : 'grid gap-[12px]'}>
         {bookRead && !empty && !adding && !opened && (
-        <div className="overflow-hidden rounded-panel border border-line bg-panel">
+        <div tabIndex={-1} data-holdings-list className="overflow-hidden rounded-panel border border-line bg-panel focus:outline-none">
           <div className={`flex flex-wrap items-start justify-between gap-3 border-b border-line px-3 py-3 ${simple ? 'hidden' : 'max-md:hidden'}`}>
             <div className="min-w-0 flex-1 basis-64">
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Portfolio holdings</h2>

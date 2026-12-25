@@ -16,14 +16,21 @@ export const DYNAMIC: Record<string, string> = {
   // The first story of the sample news read, which CI serves with no database.
   '/intelligence/[story]': '/intelligence/intel-001',
   '/ipos/[symbol]': '/ipos/MRDC9',
+  // A sector's page says there is no map here without a database.
+  '/market/[sector]': '/market/technology',
   '/small-caps/[symbol]': '/small-caps/POWL',
   // A link of the written supply-chain research, which CI serves with no database.
   '/supply-chain/[link]': '/supply-chain/agi-transformers-switchgear',
-  '/themes/[slug]': '/themes/fusion-energy',
-  '/tickers/[symbol]': '/tickers/NVDA',
-  '/tickers/[symbol]/more': '/tickers/NVDA/more',
   // A chart of the registry: CI has no database, so the page says it has no figure.
   '/world/[chart]': '/world/EQ01',
+  '/world/then/[route]': '/world/then/oil_up',
+  '/themes/[slug]': '/themes/fusion-energy',
+  // The one theme with approved facts: only it has parts, a longer list and a longer idea.
+  '/themes/[slug]/[part]': '/themes/cybersecurity/what-they-sell',
+  '/themes/[slug]/[part]/all': '/themes/cybersecurity/funds/all',
+  '/themes/[slug]/idea': '/themes/cybersecurity/idea',
+  '/tickers/[symbol]': '/tickers/NVDA',
+  '/tickers/[symbol]/more': '/tickers/NVDA/more',
 };
 
 /** Read the page list from the app itself, so a new page is covered the day it lands. */

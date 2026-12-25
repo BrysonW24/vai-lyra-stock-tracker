@@ -1,6 +1,6 @@
 'use client';
 
-import { ChartPie, Clock, List, Percent, Ruler } from 'lucide-react';
+import { ChartPie, Clock, Gauge, List, Percent, Ruler } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Action, EmptyState, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { ChartOutline, MoveBars } from '@/components/ScreenKitCharts';
@@ -9,9 +9,11 @@ import { DataMark } from '@/components/phone/DataLabel';
 import { ShareButton } from '@/components/native/ShareButton';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { MEANINGFUL_EDGE_PCT, NEW_SETUP_AFTER_DAYS, ROUND_TRIP_COST_PCT, type ScoreTest, type ScoreTestHorizon, type YardstickComparison } from '@/lib/score-test';
+import type { FlagCalibration } from '@/lib/flag-calibration';
 import { gapShowsFrom, scoreVerdict, strongMonth } from '@/lib/score-verdict';
 import { PretendTradesCard, usePretendTrades } from './PretendTrades';
 import { SignalList } from './SignalList';
+import { ByHowMuchCard, HowSureIsThis, NotYetStrongCard, StrongerFlagsCard, flagsWhen } from './StrongerFlags';
 import {
   type TrackRecord,
   type HorizonStat,
@@ -30,6 +32,8 @@ interface TrackRecordResponse extends TrackRecord {
   measuredAt?: string;
   /** Left out of replies cached before the test existed. */
   scoreTest?: ScoreTest | null;
+  /** The flags counted by score. Left out of replies cached before it existed. */
+  calibration?: FlagCalibration | null;
 }
 
 /** The page's name: the one the menu opens it by (the 21 Dec titles ruling), not the drawing's "Track Record". */
@@ -327,12 +331,16 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
   // The test is never drawn from a demo reply, and a reply cached before the test existed carries none.
   const test = measured && !data.demo ? (data.scoreTest ?? null) : null;
 
+  // As the test: never from a demo reply. Without `against` it was kept from before the chart, and is not drawn.
+  const calibration = test && data?.calibration?.against ? data.calibration : null;
+  const against = calibration?.against;
+
   // Under whatever the record comes to: a person's own trades do not wait on the public record being readable.
   const pretendTrades = <PretendTradesCard read={pretend.read} onRetry={pretend.retry} />;
 
   return (
     <div className={`mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6 ${test ? 'xl:max-w-none' : ''}`}>
-      <PageHeader title={TITLE} />
+      <PageHeader title={TITLE} sub={calibration ? flagsWhen(calibration) : undefined} />
 
       {state === 'loading' && (
         // The shape the verdict card will take, so the page does not jump when it arrives.
@@ -373,8 +381,25 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
 
           <div className={test ? 'grid gap-[12px] xl:grid-cols-[3fr_2fr] xl:items-start xl:gap-[16px]' : 'grid gap-[12px]'}>
             {test ? <ScoreVerdictCard test={test} measuredAt={data.measuredAt} /> : null}
+            {/* On a laptop the chart and its two cards are a row of their own under the verdict, side by side as drawn. */}
+            {test && calibration ? (
+              <div className="min-w-0 xl:col-start-1 xl:row-start-2">
+                <StrongerFlagsCard calibration={calibration} passed={test.passMark === 'passed'} />
+              </div>
+            ) : null}
+            {calibration ? (
+              <div className="grid gap-[12px] empty:hidden xl:col-start-2 xl:row-start-2">
+                {/* On a phone it is one tap down, behind each bar. */}
+                {against && calibration.strong.againstAverage ? (
+                  <div className="hidden xl:block">
+                    <ByHowMuchCard against={against} title="By how much" />
+                  </div>
+                ) : null}
+                {calibration.forming?.againstAverage ? <NotYetStrongCard band={calibration.forming} /> : null}
+              </div>
+            ) : null}
 
-            <div className="grid gap-[12px]">
+            <div className={`grid gap-[12px] ${test ? 'xl:col-start-2 xl:row-start-1' : ''}`}>
               <ListCard>
                 {/* The win rate, one tap down: on its own at the top it read as "it works" on a day the test
                     says that is not shown. */}
@@ -450,6 +475,11 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
                     <SignalList recorded={data.totalOutcomes} bandName={statusLabel} />
                   </OpeningRow>
                 )}
+                {calibration?.strong.againstAverage ? (
+                  <OpeningRow name="How sure is this?" second="The likely range for each count" icon={Gauge} group="practice" chevron="right">
+                    <HowSureIsThis bands={calibration.bands} />
+                  </OpeningRow>
+                ) : null}
                 {test ? (
                   <OpeningRow name="How the test works" icon={Ruler} group="practice" chevron="right">
                     <HowTheTestWorks test={test} />
@@ -470,7 +500,7 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
                 url="/track-record"
               />
               {/* One sentence: how it is counted is behind the link and in "How the test works". */}
-              <SourceLine words="Measured on Yahoo Finance prices, and past results do not predict the next one." href={howItWorks('trackRecord')} />
+              <SourceLine words={`Measured on Yahoo Finance prices${calibration ? ` after ${ROUND_TRIP_COST_PCT}% costs` : ''}, and past results do not predict the next one.`} href={howItWorks('trackRecord')} />
             </div>
           </div>
         </>
