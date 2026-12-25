@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { takeHandOver } from '@/lib/hand-over';
 import { PortfolioBuilderTable } from '@/components/onboarding/PortfolioBuilderTable';
 import { SimpleBook } from '@/components/simple/SimpleBook';
 import { TodayView } from '@/components/today/TodayView';
@@ -49,7 +50,11 @@ describe('a holding whose share count cannot be told across a split (row 647)', 
     expect(container.textContent).toContain('-$46 (-0.79%)');
     // And it says what settles it, with the way there.
     expect(container.textContent).toContain('Add the date you bought AAPL so Lyra can check the split.');
-    expect(screen.getByRole('link', { name: 'Add purchase date for AAPL' }).getAttribute('href')).toBe('/holdings?date=AAPL');
+    const way = screen.getByRole('link', { name: 'Add purchase date for AAPL' });
+    expect(way.getAttribute('href')).toBe('/holdings');
+    document.addEventListener('click', (event) => event.preventDefault(), { capture: true, once: true });
+    fireEvent.click(way);
+    expect(takeHandOver('purchase-date')).toBe('AAPL');
     expect(container.textContent).not.toMatch(/Could not read AAPL|No cost saved|not priced/i);
   });
 

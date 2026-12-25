@@ -1,4 +1,5 @@
 'use client';
+import { HandsOver } from '@/components/HandsOver';
 import { ChevronRight, Search } from 'lucide-react';
 import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, Tag } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader, Sheet, SwitchRow, TextField } from '@/components/ScreenKitForms';
@@ -695,12 +696,14 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                       <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
                     </Link>
                     {holdsName && (
-                      <Link prefetch={false} href={tradeCheckHref(symbol, 'sell')} className="flex min-h-[48px] items-center gap-3 py-2 text-sub">
-                        <span className="min-w-0 flex-1">
-                          <Sentences headline="Selling instead?" headlineClassName="text-ink" facts={[`Check a sale of ${symbol} on Portfolio`]} />
-                        </span>
-                        <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
-                      </Link>
+                      <HandsOver to="trade-check" symbol={symbol} className="block">
+                        <Link prefetch={false} href={tradeCheckHref('sell')} className="flex min-h-[48px] items-center gap-3 py-2 text-sub">
+                          <span className="min-w-0 flex-1">
+                            <Sentences headline="Selling instead?" headlineClassName="text-ink" facts={[`Check a sale of ${symbol} on Portfolio`]} />
+                          </span>
+                          <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
+                        </Link>
+                      </HandsOver>
                     )}
                   </div>
                 </OpeningRow>

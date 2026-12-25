@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TradeCheckRow } from '@/components/portfolio/TradeCheckRow';
 import { oneNameLimit } from '@/lib/size-limit';
+import { handOver } from '@/lib/hand-over';
 import { plannedReason, savePlannedReason, tradeCheckHref } from '@/lib/trade-check';
 import type { PortfolioHolding } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -106,13 +107,16 @@ describe('the size limit in its words', () => {
 
 describe('opened from a link for one name', () => {
   const box = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
-  const arrive = (href: string) => window.history.replaceState(null, '', href);
+  const arrive = (href: string, name?: string) => {
+    if (name) handOver('trade-check', name);
+    window.history.replaceState(null, '', href);
+  };
   const row = (holdings: PortfolioHolding[] = [{ ...nvda, currentPrice: 100.123456 }]) =>
     render(<ul><TradeCheckRow holdings={holdings} base="AUD" limit={oneNameLimit()} /></ul>).container.querySelector('details')!;
 
   it('opens on that name with its last price and any reason kept, and waits for the shares', () => {
     savePlannedReason('NVDA', 'Too big a part of it');
-    arrive(tradeCheckHref('NVDA', 'sell'));
+    arrive(tradeCheckHref('sell'), 'NVDA');
     expect(row().open).toBe(true);
     expect([box('Ticker').value, box('Price per share').value, box('Shares').value]).toEqual(['NVDA', '100.1235', '']);
     expect(screen.getByRole('button', { name: 'Selling' }).getAttribute('aria-pressed')).toBe('true');
@@ -122,7 +126,7 @@ describe('opened from a link for one name', () => {
   });
 
   it('is used once: the address goes back to the page, so a refresh opens it as usual', () => {
-    arrive('/portfolio?view=all#check-buy-NVDA');
+    arrive('/portfolio?view=all#check-buy', 'NVDA');
     row();
     expect(window.location.pathname + window.location.search + window.location.hash).toBe('/portfolio?view=all');
   });
@@ -130,7 +134,7 @@ describe('opened from a link for one name', () => {
   it('opens when the address changes while the page is showing', () => {
     const details = row();
     expect(details.open).toBe(false);
-    arrive('/portfolio#check-buy-CBA.AX');
+    arrive('/portfolio#check-buy', 'CBA.AX');
     fireEvent(window, new window.Event('hashchange'));
     expect(details.open).toBe(true);
     expect(box('Ticker').value).toBe('CBA.AX');
@@ -138,11 +142,18 @@ describe('opened from a link for one name', () => {
 
   it('leaves the price blank when Lyra has none it can stand behind', () => {
     for (const patch of [{ marketValue: Number.NaN }, { splitCheck: 'pending' as const }]) {
-      arrive(tradeCheckHref('NVDA'));
+      arrive(tradeCheckHref(), 'NVDA');
       row([{ ...nvda, currentPrice: 100, ...patch }]);
       expect(box('Price per share').value).toBe('');
       cleanup();
     }
+  });
+
+  it('opens empty, on the ticker box, when no name came with the link, as in a new tab', () => {
+    arrive('/portfolio#check-sell');
+    expect(row().open).toBe(true);
+    expect([box('Ticker').value, box('Price per share').value]).toEqual(['', '']);
+    expect(document.activeElement).toBe(box('Ticker'));
   });
 
   it('stays closed, and leaves the address alone, for any other link', () => {
