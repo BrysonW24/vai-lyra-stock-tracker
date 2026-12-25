@@ -45,7 +45,7 @@ import { recordAiRun, hashInput } from '@/lib/ai/audit';
 import { recordQuestionSignal } from '@/lib/ai/question-signals';
 import { resolveAiCredentials } from '@/lib/ai/credentials';
 import { guardAiRoute } from '@/lib/api/ai-guard';
-import { parseTradeLogIntent, parseSellLogIntent, detectSellLogIntent, detectPriceWithoutAmount } from '@/lib/trading/trade-intent';
+import { parseTradeLogIntent, parseSellLogIntent, detectSellLogIntent, detectPriceWithoutAmount, feeOverSale } from '@/lib/trading/trade-intent';
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { loadRecentChatTurns, appendChatTurns } from '@/lib/twin/chat-memory';
 import { soloCloseSetups } from '@/lib/updates/solo-read';
@@ -409,6 +409,10 @@ export async function POST(request: NextRequest) {
     if (last && explicitSale?.shares && explicitSale.price) {
       if (authenticated) recordQuestionSignal(last.content);
       const saleCurrency = tradeCurrencyFor(explicitSale.symbol);
+      // The save would refuse it, so no card offers it.
+      if (feeOverSale(explicitSale.shares, explicitSale.price, explicitSale.fee)) {
+        return NextResponse.json({ ok: true, text: 'Nothing was logged, because a fee cannot be more than the sale itself.', suggestions: [`What does ${explicitSale.symbol} do?`] });
+      }
       return NextResponse.json({
         ok: true,
         text: `I can log a sale of ${explicitSale.shares} shares of ${explicitSale.symbol} at ${money(explicitSale.price, saleCurrency, 4)}, your price, for ${money(explicitSale.notional, saleCurrency)} in all${explicitSale.fee ? `, less a ${money(explicitSale.fee, saleCurrency)} fee` : ''}: confirming takes the shares off your holding and adds the money to your cash, and it places no order.`,

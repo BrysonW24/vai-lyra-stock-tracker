@@ -67,7 +67,7 @@ export interface LocalTradeLog {
 import { holdingSplit, inNewShares, knownSplits, splitDays, type HoldingSplit, type SplitActions } from '@/lib/holding-splits';
 import { requestHoldingActions } from '@/lib/request-holding-actions';
 import { NOT_COVERED, requestTickerLookup } from '@/lib/request-quote';
-import { isTypedPair } from '@/lib/trading/trade-intent';
+import { FEE_OVER_SALE, feeOverSale, isTypedPair } from '@/lib/trading/trade-intent';
 import {
   addLocalHolding,
   loadLocalHoldings,
@@ -369,7 +369,9 @@ export type CashPreview =
   /** The cash is left alone, and why, as a phrase. */
   | { kind: 'left'; why: string }
   /** A buy bigger than the saved cash: the store will not log it. */
-  | { kind: 'too-big'; amount: number; cashIn: string };
+  | { kind: 'too-big'; amount: number; cashIn: string }
+  /** A sale whose fee is more than it brings in: the store will not log it, in these words. */
+  | { kind: 'refused'; words: string };
 
 /**
  * The same plan addLocalTradeLog makes, for a trade the reader has typed but not logged, so the form
@@ -377,6 +379,7 @@ export type CashPreview =
  * trade's currency is its listing's (a quote naming another currency can still change it when logged).
  */
 export async function previewTradeCash(input: { side: 'buy' | 'sell'; symbol: string; shares: number; price: number; fee?: number; tradedOn?: string }): Promise<CashPreview> {
+  if (input.side === 'sell' && feeOverSale(input.shares, input.price, input.fee)) return { kind: 'refused', words: FEE_OVER_SALE };
   const symbol = input.symbol.trim().toUpperCase();
   const tradeIn = tradeCurrency(symbol);
   const fee = typeof input.fee === 'number' && input.fee > 0 ? Math.round(input.fee * 100) / 100 : 0;
@@ -425,6 +428,10 @@ export async function addLocalTradeLog(input: {
   if (!symbol || !Number.isFinite(notional) || notional <= 0) return null;
 
   const side = input.side === 'sell' ? 'sell' : 'buy';
+  if (side === 'sell' && typed && feeOverSale(typed.shares, typed.price, input.fee)) {
+    input.onRefused?.(FEE_OVER_SALE);
+    return null;
+  }
   const tradedOn = typed && input.tradedOn && /^\d{4}-\d{2}-\d{2}$/.test(input.tradedOn) ? input.tradedOn : undefined;
   // A sale cannot be bigger than the position: the store refuses it, not only a form in front of it.
   const splits = snapshotHolding(symbol) ? await readSplits(symbol) : null;
