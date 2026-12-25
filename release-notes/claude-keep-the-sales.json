@@ -1,0 +1,6 @@
+{
+  "title": "Broker import saves what you have sold",
+  "highlights": [
+    "When you import a broker file into an account, Lyra now also saves the sales of the names you tick. Importing the file again counts each sale once, and the screen says plainly if any could not be saved."
+  ]
+}

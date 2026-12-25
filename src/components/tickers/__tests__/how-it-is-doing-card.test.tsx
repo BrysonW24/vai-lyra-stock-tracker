@@ -7,6 +7,8 @@ import { doingViews, type Closes } from '../how-it-is-doing';
 
 const mocks = vi.hoisted(() => ({ closes: vi.fn() }));
 vi.mock('@/lib/market/daily-closes', () => ({ readDailyCloses: mocks.closes }));
+// The candles have their own tests, in candles-card.test.tsx: here their read did not come back, so nothing leaves the machine.
+vi.mock('@/lib/market/day-bars', () => ({ readDayBars: async () => ({ status: 'unread' }) }));
 // Nothing new is stored for these names: the dots are tested with the rows, in what-is-new-card.test.tsx.
 vi.mock('@/components/tickers/read-new', () => ({ readNewRows: async () => [] }));
 

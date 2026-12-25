@@ -2,6 +2,7 @@
 /** Portfolio's first card (portfolio-v3.html): the holdings against the S&P 500, as one line or a line for each holding. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { takeHandOver } from '@/lib/hand-over';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
 import { requestHoldingActions } from '@/lib/request-holding-actions';
 import { requestHoldingCloses } from '@/lib/request-holding-closes';
@@ -146,7 +147,13 @@ describe('a book in US dollars', () => {
     expect(within(card).getByText('1 of your 2 holdings, 75% of their value.')).toBeTruthy();
     expect(within(card).getByText('Since you bought, to Fri 4 Dec.')).toBeTruthy();
     expect(within(card).getByText('Left out: AMD (no purchase date).')).toBeTruthy();
-    expect(within(card).getByRole('link', { name: 'Open AMD to add its purchase date' }).getAttribute('href')).toBe('/holdings?date=AMD');
+    const way = within(card).getByRole('link', { name: 'Open AMD to add its purchase date' });
+    expect(way.getAttribute('href')).toBe('/holdings');
+    // Its own box, so the line of actions keeps its height.
+    expect(way.parentElement!.classList.contains('contents')).toBe(false);
+    document.addEventListener('click', (event) => event.preventDefault(), { capture: true, once: true });
+    fireEvent.click(way);
+    expect(takeHandOver('purchase-date')).toBe('AMD');
   });
 });
 

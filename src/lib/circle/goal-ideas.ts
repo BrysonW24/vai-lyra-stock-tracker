@@ -16,7 +16,6 @@
  */
 import { finite, nameDays, type Company, type Earning, type Scan } from '@/lib/circle/briefing-edition';
 import { isDay, type Idea, type OwnName, type Reason, type Risk, type SetupRecord } from '@/lib/circle/goal-note';
-import type { FundamentalsRow } from '@/lib/fundamentals-live';
 import { INSIDER_WINDOW_DAYS, insiderReason } from '@/lib/ingestion/sourced-reasons';
 import { closeOn } from '@/lib/market-calendar';
 import { oncePerStretch, SCORE_CHANGED_ON, testScore, type ScoreTestRow } from '@/lib/score-test';
@@ -27,6 +26,17 @@ const SETUP_DAYS = 5;
 const SPLIT_PCT = 50;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+
+/** A company's newest quarter of sales against the same quarter a year before, from its own SEC filing. */
+export interface QuarterSales {
+  symbol: string;
+  /** Percent. */
+  growth: number | null;
+  quarterTo: string;
+  /** The filing it was first reported in, and the day that was filed. */
+  source: string | null;
+  filed: string;
+}
 
 /** A row of insider_buys. */
 export type InsiderRow = Record<string, unknown>;
@@ -44,7 +54,7 @@ export interface GoalIdeaRows {
   companies: Company[] | null;
   /** Every stored filing, planned ones too: a correction can be the one that says a purchase was planned. */
   insiders: InsiderRow[] | null;
-  fundamentals: FundamentalsRow[] | null;
+  sales: QuarterSales[] | null;
   /** Results dates still to come, with when each was read. */
   earnings: Array<Earning & { readAt: string | null }> | null;
   /** Every labelled setup, with its yardsticks: the same rows the Track Record tests. */
@@ -57,11 +67,14 @@ const name = (symbol: string | null | undefined) => (symbol ?? '').trim().toUppe
 const daysFrom = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY);
 const sydneyDay = (at: string | null) => (at && !Number.isNaN(Date.parse(at)) ? new Date(at).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }) : null);
 
-/** A stored source's name as a reader knows it. */
-function sourceName(source: string | null | undefined): string | null {
+/**
+ * A stored source's name as a reader knows it, or null when there is none. Finnhub's terms are not settled, so nothing
+ * from it is told in this message: a figure without a source is left out.
+ */
+export function sourceName(source: string | null | undefined): string | null {
   const text = source?.trim();
-  if (!text) return null;
-  return /finnhub/i.test(text) ? 'Finnhub' : /yahoo|yfinance/i.test(text) ? 'Yahoo Finance' : text;
+  if (!text || /finnhub/i.test(text)) return null;
+  return /yahoo|yfinance/i.test(text) ? 'Yahoo Finance' : text;
 }
 
 /**
@@ -133,7 +146,7 @@ function insiderBuys(rows: InsiderRow[], symbols: ReadonlySet<string>, date: str
 
 type Read = { [K in keyof GoalIdeaRows]: K extends 'priceSource' ? GoalIdeaRows[K] : NonNullable<GoalIdeaRows[K]> };
 const allRead = (rows: GoalIdeaRows): rows is Read =>
-  [rows.scans, rows.prior, rows.month, rows.companies, rows.insiders, rows.fundamentals, rows.earnings, rows.outcomes, rows.labelledOn].every((part) => part !== null) &&
+  [rows.scans, rows.prior, rows.month, rows.companies, rows.insiders, rows.sales, rows.earnings, rows.outcomes, rows.labelledOn].every((part) => part !== null) &&
   // Without the yardstick columns the market test can only answer "too early", which would hide a fail.
   (!rows.outcomes!.length || rows.outcomes!.some((row) => row.scan_return_20d !== undefined && row.index_return_20d !== undefined));
 
@@ -153,8 +166,8 @@ export function goalIdeas(rows: GoalIdeaRows): Idea[] | null {
   // With no industry on file it may be a fund, which is not a company to look at.
   const companies = new Map(rows.companies.flatMap((c) => (c.company_name?.trim() && c.industry?.trim() ? [[name(c.symbol), c] as const] : [])));
   const bought = insiderBuys(rows.insiders, new Set(companies.keys()), date);
-  const yearly = new Map<string, FundamentalsRow>();
-  for (const row of rows.fundamentals) if (isDay(row.snapshot_date) && row.snapshot_date > (yearly.get(name(row.symbol))?.snapshot_date ?? '')) yearly.set(name(row.symbol), row);
+  const sold = new Map<string, QuarterSales>();
+  for (const row of rows.sales) if (isDay(row.quarterTo) && row.quarterTo > (sold.get(name(row.symbol))?.quarterTo ?? '')) sold.set(name(row.symbol), row);
   const due = new Map<string, Read['earnings'][number]>();
   for (const row of rows.earnings) if (isDay(row.date) && row.date >= date && row.date < (due.get(name(row.symbol))?.date ?? '9999')) due.set(name(row.symbol), row);
 
@@ -170,10 +183,10 @@ export function goalIdeas(rows: GoalIdeaRows): Idea[] | null {
     const risks: Risk[] = [];
     if (strong !== null && session) reasons.push({ kind: 'setup', score: strong, word: 'strong setup', source: 'Lyra', on: session, ...(record ? { record } : {}) });
 
-    const year = yearly.get(symbol);
-    const growth = finite(year?.revenue_growth_yoy);
-    const growthSource = sourceName(year?.source_name);
-    if (growth && growthSource) (growth > 0 ? reasons : risks).push({ kind: 'revenue', pct: growth, source: growthSource, on: year!.snapshot_date! });
+    const quarter = sold.get(symbol);
+    const growth = finite(quarter?.growth);
+    const growthSource = sourceName(quarter?.source);
+    if (growth && growthSource) (growth > 0 ? reasons : risks).push({ kind: 'revenue', pct: growth, quarterTo: quarter!.quarterTo, source: growthSource, on: quarter!.filed });
 
     const results = due.get(symbol);
     const [resultsSource, resultsRead] = [sourceName(results?.source), sydneyDay(results?.readAt ?? null)];

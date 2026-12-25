@@ -31,14 +31,14 @@ const rows = {
     { symbol: 'DULL', company_name: 'Dullstone', industry: 'Software' },
   ],
   insiders: [buy(), buy({ owner_cik: 1002, filed_on: '2026-12-16', traded_on: '2026-12-14', source_url: 'https://www.sec.gov/Archives/hlsx-2' })],
-  fundamentals: [
-    { symbol: 'HLSX', snapshot_date: '2026-12-23', revenue_growth_yoy: '14.2', source_name: 'Finnhub company profile and metrics' },
-    { symbol: 'HLSX', snapshot_date: '2026-12-20', revenue_growth_yoy: '99', source_name: 'Finnhub company profile and metrics' },
-    { symbol: 'DULL', snapshot_date: '2026-12-23', revenue_growth_yoy: '55', source_name: 'Finnhub company profile and metrics' },
+  sales: [
+    { symbol: 'HLSX', growth: 14.2, quarterTo: '2026-10-31', source: 'SEC 10-Q', filed: '2026-12-04' },
+    { symbol: 'HLSX', growth: 99, quarterTo: '2026-07-31', source: 'SEC 10-Q', filed: '2026-09-03' },
+    { symbol: 'DULL', growth: 55, quarterTo: '2026-10-31', source: 'SEC 10-Q', filed: '2026-12-04' },
   ],
   earnings: [
-    { symbol: 'HLSX', date: '2027-04-28', source: 'Finnhub earnings and economic calendar', readAt: '2026-12-23T01:00:00Z' },
-    { symbol: 'HLSX', date: '2027-01-06', source: 'Finnhub earnings and economic calendar', readAt: '2026-12-23T01:00:00Z' },
+    { symbol: 'HLSX', date: '2027-04-28', source: 'Company notice', readAt: '2026-12-23T01:00:00Z' },
+    { symbol: 'HLSX', date: '2027-01-06', source: 'Company notice', readAt: '2026-12-23T01:00:00Z' },
   ],
   outcomes: [outcome('AAAX', '2026-10-01T15:30:00Z', 4), outcome('BBBX', '2026-10-01T15:30:00Z', -9), outcome('CCCX', '2026-10-02T15:30:00Z', 0.2)],
   labelledOn: '2026-12-23',
@@ -61,11 +61,11 @@ Your goal could not be read today.
 🔺 Harbourline Security (HLSX) US$118.40 (+1.8%)
 Same industry as Quillgate, which you hold
 • 2 insiders bought US$2.6M of shares, filed since 16 Dec (SEC Form 4, 21 Dec)
-• 12-month revenue up 14% on the year before (Finnhub, 23 Dec)
+• Sales for the quarter to 31 Oct up 14% on a year before (SEC 10-Q, 4 Dec)
 • 1 of 3 strong setups like this were up after costs 20 trading days later, not yet shown to beat simply holding (Track Record, 23 Dec)
 
 ⚖️ What could go wrong
-• Results due 6 Jan can move it sharply either way (Finnhub, 23 Dec)
+• Results due 6 Jan can move it sharply either way (Company notice, 23 Dec)
 • The worst of those 3 fell 9% (Track Record, 23 Dec)
 
 Prices: Yahoo Finance, Wed 23 Dec close
@@ -131,7 +131,7 @@ Research, not financial advice · You decide`);
 });
 
 describe('a part that could not be read', () => {
-  it.each(['scans', 'prior', 'month', 'companies', 'insiders', 'fundamentals', 'earnings', 'outcomes'] as const)('chooses nothing without %s, and does not call it an empty list', (part) => {
+  it.each(['scans', 'prior', 'month', 'companies', 'insiders', 'sales', 'earnings', 'outcomes'] as const)('chooses nothing without %s, and does not call it an empty list', (part) => {
     expect(goalIdeas({ ...rows, [part]: null })).toBeNull();
     expect(goalIdeas({ ...rows, [part]: [] })).not.toBeNull();
   });
@@ -144,21 +144,27 @@ describe('a part that could not be read', () => {
 });
 
 describe('its figures', () => {
-  it('takes the newest revenue figure, as a reason when it grew and a risk when it fell', () => {
-    expect(reason('revenue')).toMatchObject({ pct: 14.2, source: 'Finnhub', on: '2026-12-23' });
-    const fell = { fundamentals: [{ ...rows.fundamentals[0], revenue_growth_yoy: '-4' }] };
+  it('takes the sales of the newest quarter, as a reason when it grew and a risk when it fell', () => {
+    expect(reason('revenue')).toMatchObject({ pct: 14.2, quarterTo: '2026-10-31', source: 'SEC 10-Q', on: '2026-12-04' });
+    const fell = { sales: [{ ...rows.sales[0]!, growth: -4 }] };
     expect(reason('revenue', fell)).toBeUndefined();
     expect(risk('revenue', fell)).toMatchObject({ pct: -4 });
-    const flat = { fundamentals: [{ ...rows.fundamentals[0], revenue_growth_yoy: null }] };
+    const flat = { sales: [{ ...rows.sales[0]!, growth: null }] };
     expect(reason('revenue', flat) ?? risk('revenue', flat)).toBeUndefined();
   });
 
   it('takes the next results date, and none that has passed or has no source', () => {
-    expect(risk('results')).toMatchObject({ due: '2027-01-06', source: 'Finnhub', on: '2026-12-23' });
+    expect(risk('results')).toMatchObject({ due: '2027-01-06', source: 'Company notice', on: '2026-12-23' });
     const [later] = rows.earnings;
     expect(risk('results', { earnings: [{ ...later!, date: '2026-12-23' }] })).toBeUndefined();
     expect(risk('results', { earnings: [{ ...later!, source: null }] })).toBeUndefined();
     expect(risk('results', { earnings: [{ ...later!, readAt: null }] })).toBeUndefined();
+  });
+
+  it('tells nothing that came from Finnhub, whose terms are not settled', () => {
+    const finnhub = 'Finnhub earnings and economic calendar';
+    const over = { earnings: rows.earnings.map((row) => ({ ...row, source: finnhub })), sales: rows.sales.map((row) => ({ ...row, source: finnhub })), priceSource: finnhub };
+    expect(risk('results', over) ?? reason('revenue', over) ?? risk('run', over) ?? one(over)!.price).toBeNull();
   });
 
   it('gives the closing price, its day move and its 30-day run', () => {

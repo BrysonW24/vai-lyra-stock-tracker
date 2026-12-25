@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CHUNK_GUARD_SCRIPT, LEAVING_MS, STILL_HERE_MS } from '../chunk-reload';
+import { CHUNK_GUARD_SCRIPT, LEAVING_MS } from '../chunk-reload';
 
 const reload = vi.fn();
 /** What the server says of a file: gone unless a test says otherwise. */
@@ -107,7 +107,7 @@ describe('inline chunk guard', () => {
     it('never reloads over the page a person has gone to', async () => {
       await fail();
       window.dispatchEvent(new Event('pagehide'));
-      await vi.advanceTimersByTimeAsync(STILL_HERE_MS * 2);
+      await vi.advanceTimersByTimeAsync(LEAVING_MS * 2);
       expect(server).toHaveBeenCalledWith(FILE, { method: 'HEAD', cache: 'no-store' });
       expect(reload).not.toHaveBeenCalled();
       expect(sessionStorage.getItem('lyra:chunk-reload')).toBeNull();
@@ -138,10 +138,10 @@ describe('inline chunk guard', () => {
       expect(sessionStorage.getItem('lyra:chunk-reload')).toBeNull();
     });
 
-    it('says nothing while a slow next page is on its way, whose visit its Reload would cancel', async () => {
-      window.dispatchEvent(new Event('beforeunload'));
+    it.each([['said', true], ['never said, as on an iPhone', false]])('says nothing while a slow next page is on its way, with the leaving %s', async (_words, said) => {
+      if (said) window.dispatchEvent(new Event('beforeunload'));
       await fail();
-      await vi.advanceTimersByTimeAsync(5_000);
+      await vi.advanceTimersByTimeAsync(LEAVING_MS - 1_000);
       expect(document.getElementById('lyra-updated')).toBeNull();
       window.dispatchEvent(new Event('pagehide'));
       await vi.advanceTimersByTimeAsync(LEAVING_MS * 2);
@@ -149,10 +149,13 @@ describe('inline chunk guard', () => {
       expect(reload).not.toHaveBeenCalled();
     });
 
-    it('says so in the end when the visit never happens', async () => {
-      window.dispatchEvent(new Event('beforeunload'));
+    it('says so in the end when the visit never happens, counted from when the leaving began', async () => {
       await fail();
-      await vi.advanceTimersByTimeAsync(LEAVING_MS);
+      await vi.advanceTimersByTimeAsync(LEAVING_MS - 1_000);
+      window.dispatchEvent(new Event('beforeunload'));
+      await vi.advanceTimersByTimeAsync(LEAVING_MS - 1_000);
+      expect(document.getElementById('lyra-updated')).toBeNull();
+      await vi.advanceTimersByTimeAsync(1_000);
       expect(document.getElementById('lyra-updated')?.textContent).toContain('Lyra could not load part of this page');
       expect(reload).not.toHaveBeenCalled();
     });
@@ -160,7 +163,7 @@ describe('inline chunk guard', () => {
     it('says so, with a Reload button, once the page has plainly stayed', async () => {
       await fail();
       expect(document.getElementById('lyra-updated')).toBeNull();
-      await vi.advanceTimersByTimeAsync(STILL_HERE_MS);
+      await vi.advanceTimersByTimeAsync(LEAVING_MS);
       expect(reload).not.toHaveBeenCalled();
       document.getElementById('lyra-updated')?.querySelector('button')?.click();
       expect(reload).toHaveBeenCalledTimes(1);

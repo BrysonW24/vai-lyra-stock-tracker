@@ -8,6 +8,7 @@
  */
 import { normaliseCheckIn, type CheckIn } from './check-in';
 import { normaliseAnswers, type Answers } from './floor';
+import { goalMessageOf, type GoalMessageChoice } from './goal-message';
 import { marketReadsOf, type MarketReads } from './market-reads';
 import choices from '../../../contracts/preferences/choices.json';
 import { DEFAULT_SCHEDULE, normaliseSchedule, type Schedule } from './schedule';
@@ -61,6 +62,8 @@ export interface PreferenceProfile {
   checkIn: CheckIn | null;
   /** The morning and evening read on Telegram. Absent = on, not yet told (see market-reads.ts). */
   marketReads?: MarketReads;
+  /** The one goal message a day, kept only once they have chosen. */
+  goalMessage?: GoalMessageChoice;
 }
 
 export const EMPTY_PROFILE: PreferenceProfile = {
@@ -118,6 +121,7 @@ export function normaliseProfile(raw: unknown, nowMs: number = Date.now()): Pref
     answers: normaliseAnswers(input.answers),
     checkIn: normaliseCheckIn(input.checkIn),
     ...(input.marketReads ? { marketReads: marketReadsOf(input) } : {}),
+    ...(input.goalMessage ? { goalMessage: goalMessageOf(input) } : {}),
   };
 }
 

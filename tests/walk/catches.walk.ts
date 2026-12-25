@@ -28,6 +28,8 @@ const PAGES: Record<string, string> = {
      <button onclick="document.title='gone'">Delete everything</button>
      <button onclick="document.querySelector('#good').hidden=false">Open a good sheet</button>
      <button onclick="document.querySelector('#bad').hidden=false">Open a stuck sheet</button>
+     <button onclick="document.querySelector('#full').hidden=false">Open a sheet over the whole screen</button>
+     <button onclick="fetch('${HOME}/slow', { headers: { RSC: '1' } }).then(() => { document.querySelector('#out').textContent='Arrived' })">Waits for its page</button>
      <a href="${HOME}/sound">A sound page</a>
      <a href="${HOME}/missing">A page that is not there</a>
      <a href="${HOME}/alone">A page with no way on</a>
@@ -36,7 +38,11 @@ const PAGES: Record<string, string> = {
      <a href="${HOME}/sound#nowhere">A place that is not on the page</a>
      <a href="https://example.com/">Somewhere else</a>
      <div role="dialog" aria-label="Good sheet" id="good" hidden><p>Hello</p><button onclick="this.parentElement.hidden=true">Close</button><button>Done</button></div>
-     <div role="dialog" aria-label="Stuck sheet" id="bad" hidden><p>Hello</p><button>Close</button></div>`,
+     <div role="dialog" aria-label="Stuck sheet" id="bad" hidden><p>Hello</p><button>Close</button></div>
+     <div role="dialog" aria-label="Whole screen" id="full" hidden style="position:fixed;inset:0">
+       <button aria-label="Close from outside" style="position:absolute;inset:0;width:100%;height:100%" onclick="this.parentElement.hidden=true"></button>
+       <div style="position:absolute;inset:0;background:#fff"><p>Hello</p><button onclick="document.querySelector('#full').hidden=true">Close</button>
+         <div style="position:relative;width:200px;height:40px"><button>Dismiss</button><div style="position:absolute;inset:0"></div></div></div></div>`,
   ),
   '/visual-library': page(`<h1>Sample parts</h1>${back}`),
   [`${HOME}/app`]: page(`<h1>App</h1>${back}`),
@@ -48,7 +54,11 @@ const PAGES: Record<string, string> = {
 
 test('the walk names every kind of fault on a made-up page, and nothing that is sound', async ({ page: tab, problems, browser, baseURL }, info) => {
   const serve = (target: typeof tab) =>
-    target.context().route((url) => url.pathname.startsWith(HOME) || ['/visual-library', '/api/walk-down'].includes(url.pathname), (route) => {
+    target.context().route((url) => url.pathname.startsWith(HOME) || ['/visual-library', '/api/walk-down'].includes(url.pathname), async (route) => {
+      if (route.request().url().endsWith('/slow')) {
+        await new Promise((later) => setTimeout(later, 3_000)); // Longer than a press is watched for.
+        return route.fulfill({ contentType: 'text/html', body: page('<h1>Arrived</h1>') });
+      }
       if (route.request().url().endsWith('/api/walk-down')) return route.fulfill({ status: 503, json: {} });
       const body = PAGES[new URL(route.request().url()).pathname];
       return route.fulfill({ status: body ? 200 : 404, contentType: 'text/html', body: body ?? page('<h1>That page does not exist</h1>') });
@@ -77,6 +87,7 @@ test('the walk names every kind of fault on a made-up page, and nothing that is 
     'does nothing: Dead list',
     'does nothing: Dead tick',
     'does nothing: Open a good sheet > Done',
+    'cannot be pressed: Open a sheet over the whole screen > Dismiss',
     'error: Reads from what is down',
     'no way back: A page that forgets the way back',
     'error: Breaks',

@@ -17,14 +17,11 @@ export const MAX_RELOADS = 3;
 /** How long a page must stay up before the next missing file may reload it again. */
 export const SETTLED_MS = 30_000;
 
-/** How long a page waits before it says a file did not load, when the file is still on the server. A page being left is gone by then. */
-export const STILL_HERE_MS = 3_000;
-
 /**
- * How long a page that has started to leave counts as leaving. It says nothing in that time, because the bar's Reload would
- * cancel the visit. A visit that never happens gets the bar after it. This hangs on `beforeunload`, which an iPhone may
- * not send: there the bar can show while the next page is slow to answer. A file that is still on the server never reloads
- * the page, with that signal or without it.
+ * How long a page gives a visit to happen. Until then it doesn't say a file did not load, because the reader may only be
+ * leaving, and the bar's Reload would cancel the visit. It waits this long after every stopped file, whether or not the
+ * browser said the page was being left: an iPhone may never say it. So the bar can show only on a page that is still up
+ * this long after the file stopped.
  */
 export const LEAVING_MS = 20_000;
 
@@ -119,7 +116,7 @@ function act(){W.__lyraChunkFailed=true;if(claim())W.location.reload();else bar(
 function told(u){try{return W.performance.getEntriesByName(u).some(function(e){return e.responseStatus>=400})}catch(e){return false}}
 function leaving(){return GOING+${LEAVING_MS}-Date.now()}
 function hit(u){if(W.navigator&&W.navigator.onLine===false)return bar();if(!u||!W.fetch)return act();
-var here=LEFT,wait=setTimeout(say,${STILL_HERE_MS});
+var here=LEFT,wait=setTimeout(say,${LEAVING_MS});
 function say(){if(LEFT!==here)return;var more=leaving();if(more>0)wait=setTimeout(say,more);else bar()}
 function answer(gone){if((gone||told(u))&&LEFT===here&&leaving()<=0){clearTimeout(wait);act()}}
 W.fetch(u,{method:'HEAD',cache:'no-store'}).then(function(r){answer(!r.ok)},function(){answer(false)})}

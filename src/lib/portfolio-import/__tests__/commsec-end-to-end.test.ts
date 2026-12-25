@@ -155,7 +155,7 @@ describe('CommSec files, from the file to the return', () => {
     expect(result.broker).toBe('commsec');
     expect(result.issues).toEqual([]);
     expect(result.rows).toEqual(BOOK);
-    expect(result.notes).toContain('The trades run from 2026-02-03 to 2026-11-09.');
+    expect(result.notes).toContain('The trades run from 3 Feb 2026 to 9 Nov 2026.');
     expect(saved(result).against[0]).toMatchObject({ counted: 2, skipped: 0 });
   });
 

@@ -9,6 +9,12 @@ import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop
 import { BrandLogo } from '@/components/BrandLogo';
 import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
+import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
+import { MarketMapFailed, MarketMapPending } from '@/components/market/MarketMapCard';
+import { shadeOf } from '@/lib/market/heat-words';
+import { treeMap } from '@/lib/tree-map';
+import { formatMove } from '@/lib/updates/flat-band';
+import { StepBars } from '@/components/charts/StepBars';
 import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
 import { GitHubMark } from '@/components/GitHubMark';
 import { LogoTile } from '@/components/LogoTile';
@@ -33,6 +39,14 @@ const states = ['ready', 'example', 'sample', 'stale', 'loading', 'empty', 'unav
 const LONG_WORDS = Array.from({ length: 24 }, (_, i) => `Example line ${i + 1} of a long post.`).join('\n');
 
 /** A fixture gallery, not a market page. Every value below is visibly marked as an example. */
+const exampleHeat = treeMap(
+  [['EXA', 40, 1.8], ['EXB', 24, -0.4], ['EXC', 16, 0.3], ['EXD', 12, -2.1], ['EXE', 8, null]].map(([name, weight, move]) => ({ key: String(name), name: String(name), weight: Number(weight), move: move as number | null })),
+  { width: 254, height: 220 },
+).map(({ items, name, place, tooSmall }): HeatTile => {
+  const move = items[0]!.move;
+  return { key: name, name, text: move === null ? 'No price' : formatMove(move), shade: shadeOf(move), place, tooSmall, picked: name === 'EXA' ? true : undefined };
+});
+
 export function VisualShowcase() {
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [kind, setKind] = useState<typeof states[number]>('ready');
@@ -137,6 +151,14 @@ export function VisualShowcase() {
           <TilesOutline count={2} />
         </div>
       ))}
+      {frame('Heat map, being read, and not read', (
+        <div data-heat-states className="grid gap-3">
+          <div className="h-[220px]"><HeatTiles label="Example heat map" tiles={exampleHeat} /></div>
+          <HeatKeys />
+          <MarketMapPending />
+          <MarketMapFailed lastRead="at 9:41 pm (example)" />
+        </div>
+      ))}
       {frame('Marks on your line, a tile a holding, dates along a line, a dot a check', (
         <div className="grid gap-3">
           <AgainstIndexChart
@@ -187,6 +209,7 @@ export function VisualShowcase() {
             <SplitBar label="Example: EXA 50%, EXB 30%, EXC 20%" parts={[{ name: 'EXA', share: 50, tone: slot.get('EXA')! }, { name: 'EXB', share: 30, tone: slot.get('EXB')! }, { name: 'EXC', share: 20, tone: slot.get('EXC')! }]} />
             <SplitBar label="Example: passes 4 of 5 checks" parts={[...[1, 2, 3, 4].map((check) => ({ name: `Check ${check}`, share: 1, tone: 'positive' as const })), { name: 'Check 5', share: 1, tone: 'off' as const }]} />
             <MoveBars label="Example: what moved today" rows={[{ name: 'EXA', value: 410, text: '+$410', slot: slot.get('EXA')! }, { name: 'EXB', value: 265, text: '+$265', slot: slot.get('EXB')! }, { name: 'EXC', value: -115, text: '-$115', slot: slot.get('EXC')! }]} />
+            <StepBars label="Example: what moved your day" rows={[{ name: 'EXA', value: 410, text: '+$410' }, { name: 'EXB', value: 265, text: '+$265' }, { name: 'EXC', value: -915, text: '-$915' }, { name: 'Your day', value: -240, text: '-$240', total: true }]} />
           </div>
         );
       })())}

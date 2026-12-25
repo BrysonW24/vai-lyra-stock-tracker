@@ -261,6 +261,8 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
               </p>
               <p>It uses prices only, with no dividends.</p>
               <p>Setups come in bunches, so each four weeks counts as one stretch, and Lyra gives no verdict on fewer than {MIN_SPELLS}.</p>
+              <p>The bars by score count how many Strong setups beat that average stock after 20 trading days and 0.3% in costs.</p>
+              <p>Setups on one day move together, so the true range around each count is wider than the one drawn.</p>
             </>
           }
         >
@@ -384,8 +386,8 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
           <p>Your file is read on this device and is never uploaded.</p>
           <p>Its share codes are looked up for share splits, with no quantity, price or date.</p>
           <p>You see every holding the file makes before anything is saved, and you tick the ones to keep.</p>
-          <p>Only the rows you tick are sent when you press Save in an account.</p>
-          <p>On Solo they are saved in this browser.</p>
+          <p>When you press Save in an account, the names you tick are sent, with their sales in this file.</p>
+          <p>On Solo, holdings are saved in this browser and sales are not saved.</p>
           <p>Check each row against your broker before you rely on it.</p>
           <p>For tax, use your broker&apos;s own statements.</p>
         </Section>

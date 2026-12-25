@@ -129,8 +129,8 @@ export function splitUnclearFix(holdings: PortfolioHolding[], book: PortfolioHol
   return { lines, needDate };
 }
 
-/** Where a holding's purchase date is added: its own form, opened on that box. */
-export const addPurchaseDateHref = (symbol: string): string => `/holdings?date=${encodeURIComponent(symbol)}`;
+/** Where a holding's purchase date is added. HandsOver tells the page which holding's form to open; the address never does. */
+export const ADD_PURCHASE_DATE_HREF = '/holdings';
 
 /** The one sentence every screen says about a holding whose share count cannot be told across a split, or null. */
 export function splitUnclearNote(holdings: PortfolioHolding[]): string | null {
@@ -150,7 +150,7 @@ export function unpricedNote(holdings: PortfolioHolding[]): string | null {
 
 /** Exchange rates for one day: how many US dollars one unit of each currency buys. USD is always 1. */
 export interface FxRates {
-  /** The day the rates are from, as shown to the reader, e.g. "10 Dec". */
+  /** The day the rates are from, as shown to the reader, e.g. "10 Dec", or "read 10 Dec" when only the read is known. */
   asOf: string;
   usdPer: Record<string, number>;
 }
@@ -369,6 +369,19 @@ export function weightText(holding: Pick<PortfolioHolding, 'portfolioWeight' | '
   if (holding.splitCheck) return holding.splitCheck === 'pending' ? 'Checking splits' : 'split unchecked';
   const own = holding.currencyWeight;
   return own !== undefined && Number.isFinite(own) ? `${formatPercent(own)}${ofCurrency(holding)}` : formatPercent(holding.portfolioWeight);
+}
+
+export interface ListedWeight {
+  pct: number;
+  /** The currency it is a share of, when two are held: "AUD", or 'unknown'. Null when it is of the whole book. */
+  of: string | null;
+}
+
+/** One name's weight, its lots together, from the same figures `weightText` prints on each lot's row. Null when a row has none. */
+export function listedWeight(lots: ReadonlyArray<Parameters<typeof weightText>[0]>): ListedWeight | null {
+  const own = lots.some((lot) => lot.currencyWeight !== undefined && Number.isFinite(lot.currencyWeight));
+  const pct = lots.reduce((sum, lot) => sum + (lot.splitCheck ? Number.NaN : (own ? lot.currencyWeight : lot.portfolioWeight) ?? Number.NaN), 0);
+  return pct > 0 ? { pct, of: own ? currencyOf(lots[0]!) : null } : null;
 }
 
 /**
