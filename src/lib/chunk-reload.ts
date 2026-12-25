@@ -23,8 +23,8 @@ export const STILL_HERE_MS = 3_000;
 /**
  * How long a page that has started to leave counts as leaving. It says nothing in that time, because the bar's Reload would
  * cancel the visit. A visit that never happens gets the bar after it. This hangs on `beforeunload`, which an iPhone may
- * not send: there the bar can show
- * while the next page is slow to answer. A file that is still on the server never reloads the page, with it or without it.
+ * not send: there the bar can show while the next page is slow to answer. A file that is still on the server never reloads
+ * the page, with that signal or without it.
  */
 export const LEAVING_MS = 20_000;
 
