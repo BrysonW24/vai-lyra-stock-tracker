@@ -126,4 +126,13 @@ describe('the list', () => {
     rerender(<EventList symbol="NVDA" items={[]} cut={false} failed={['contracts', 'results']} waiting />);
     expect(screen.getByRole('alert').textContent).toContain('Contracts did not load.');
   });
+
+  it('says what became of the results under the list, so no row moves when they do not come', async () => {
+    const { items } = await eventsFor(database({ gov_awards: [award('2026-01-15', 2)] }), 'NWR', NOW);
+    const after = (line: HTMLElement) => Boolean(screen.getByRole('region', { name: '2026' }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const { rerender } = render(<EventList symbol="NVDA" items={items} cut={false} failed={['results']} waiting />);
+    expect(after(screen.getByRole('status'))).toBe(true);
+    rerender(<EventList symbol="NVDA" items={items} cut={false} failed={['results']} />);
+    expect(after(screen.getByRole('alert'))).toBe(true);
+  });
 });

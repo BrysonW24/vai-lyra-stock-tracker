@@ -20,7 +20,7 @@ export interface EventsRead {
   cut: boolean;
   /** When the results here were read (ISO). Missing when none are kept. */
   resultsReadAt?: string;
-  /** The results were asked for again and did not come back, so these are the last ones kept. */
+  /** The results were asked for again and did not come back, so the rows here are the last ones kept. */
   resultsOld?: boolean;
 }
 
@@ -103,14 +103,17 @@ export const resultsAreDue = (events: EventsRead): boolean =>
  */
 export async function withNewestResults(events: EventsRead, symbol: string): Promise<EventsRead> {
   const { quarters, answered } = await readQuarters(symbol).catch(() => ({ quarters: null, answered: false }));
-  if (!quarters && !answered) return events.resultsReadAt ? { ...events, resultsOld: true } : events;
-  const index = await keptFilingIndex(symbol).catch(() => null);
+  const index = quarters && (await keptFilingIndex(symbol).catch(() => null));
+  const before = events.items.filter((item) => item.kind === 'results');
+  const rows = quarters ? resultRows(quarters, index) : answered ? [] : before;
+  const readAt = quarters?.readAt ?? (answered ? undefined : events.resultsReadAt);
   return {
-    items: newestFirst([...events.items.filter((item) => item.kind !== 'results'), ...resultRows(quarters, index)]),
-    failed: events.failed.filter((kind) => kind !== 'results'),
+    items: newestFirst([...events.items.filter((item) => item.kind !== 'results'), ...rows]),
+    // Not answered, and no row to show from before: the results are missing. A row from before is old and not missing.
+    failed: [...events.failed.filter((kind) => kind !== 'results'), ...(!answered && rows.length === 0 ? ['results'] : [])],
     cut: events.cut,
-    ...(quarters ? { resultsReadAt: quarters.readAt } : {}),
-    ...(answered ? {} : { resultsOld: true }),
+    ...(readAt ? { resultsReadAt: readAt } : {}),
+    ...(!answered && rows.length > 0 ? { resultsOld: true } : {}),
   };
 }
 

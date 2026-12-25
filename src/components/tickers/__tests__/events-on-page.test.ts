@@ -10,11 +10,16 @@ import { EventsOnPage } from '@/components/tickers/EventsOnPage';
 import { eventsFor, type EventsRead } from '@/components/tickers/read-events';
 import { SCANNED_NAMES } from '@/lib/sec/names';
 
-// Nothing is ever kept between servers here: only what this one has read itself.
-vi.mock('@/lib/cache', () => ({ cacheGet: async () => null, cacheGetOrThrow: async () => null, cacheSet: async () => false }));
+// The shared store: `saves` is off unless a test turns it on, so a server has only what it read itself.
+const store = vi.hoisted(() => ({ kept: new Map<string, unknown>(), saves: false }));
+vi.mock('@/lib/cache', () => {
+  const get = async (key: string) => store.kept.get(key) ?? null;
+  return { cacheGet: get, cacheGetOrThrow: get, cacheSet: async (key: string, value: unknown) => { if (store.saves) store.kept.set(key, value); return store.saves; } };
+});
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => null }));
 
-const NAMES = SCANNED_NAMES.slice(0, 5).map(([symbol]) => symbol) as [string, string, string, string, string];
+const NAMES = SCANNED_NAMES.map(([symbol]) => symbol);
+const name = (n: number): string => NAMES[n]!;
 const NOW = Date.parse('2026-12-07T00:00:00Z');
 const DAY = 86_400_000;
 const RESULTS = 'Sales up 22% on a year earlier';
@@ -30,6 +35,8 @@ const down = async () => new Response('', { status: 500 });
 
 beforeEach(() => {
   file.mockReset();
+  store.kept.clear();
+  store.saves = false;
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
   vi.stubGlobal('fetch', async (url: string | URL | Request) =>
     String(url).endsWith('company_tickers.json') ? Response.json(Object.fromEntries(NAMES.map((ticker) => [ticker, { cik_str: 11, ticker }]))) : file());
@@ -50,24 +57,24 @@ async function open(symbol: string, when: 'first' | 'whole' = 'whole'): Promise<
     let html = '';
     const into = new Writable({ write(chunk, _encoding, next) { html += String(chunk); next(); }, final(next) { next(); done(html); } });
     const send = () => { stream.pipe(into); if (when === 'first') done(html); };
-    const stream = renderToPipeableStream(createElement(EventsOnPage, { symbol, events }), { ...(when === 'first' ? { onShellReady: send } : { onAllReady: send }), onError: fail });
+    const stream = renderToPipeableStream(createElement('div', null, createElement(EventsOnPage, { symbol, events })), { ...(when === 'first' ? { onShellReady: send } : { onAllReady: send }), onError: fail });
   });
 }
 
 it('reads the results itself when none are kept, and asks nothing more within the day', async () => {
   file.mockImplementation(answers);
-  const html = await open(NAMES[0]);
+  const html = await open(name(0));
   expect(html).toContain(RESULTS);
   expect(html).toContain('Warehouse robots');
   expect(html).not.toContain('did not load');
-  expect(await open(NAMES[0])).toContain(RESULTS);
+  expect(await open(name(0))).toContain(RESULTS);
   expect(file).toHaveBeenCalledTimes(1);
 });
 
 it('shows the other rows while the results are still being read', async () => {
   let answer = () => {};
   file.mockImplementation(() => new Promise((done) => { answer = () => done(Response.json(ACCOUNTS)); }));
-  const html = await open(NAMES[1], 'first');
+  const html = await open(name(1), 'first');
   expect(html).toContain('Warehouse robots');
   expect(html).toContain('Reading the latest results.');
   expect(html).not.toContain('did not load');
@@ -76,33 +83,84 @@ it('shows the other rows while the results are still being read', async () => {
 
 it('says results are missing when there is no answer and none are kept, and the next try asks again', async () => {
   file.mockImplementation(down);
-  const html = await open(NAMES[2]);
+  const html = await open(name(2));
   expect(html).toContain('Results did not load.');
   expect(html).toContain('Try again');
   expect(html).toContain('Warehouse robots');
   file.mockImplementation(answers);
-  const next = await open(NAMES[2]);
+  const next = await open(name(2));
   expect(next).toContain(RESULTS);
   expect(next).not.toContain('did not load');
 });
 
 it('shows the last results with the day they were read when there is no newer answer', async () => {
   file.mockImplementation(answers);
-  await open(NAMES[3]);
+  await open(name(3));
   vi.setSystemTime(NOW + 2 * DAY);
   file.mockImplementation(down);
-  const html = (await open(NAMES[3])).replace(/\u00a0/g, ' ');
+  const html = (await open(name(3))).replace(/\u00a0/g, ' ');
   expect(html).toContain(RESULTS);
   expect(html).toContain('The newest results did not load.');
   expect(html).toContain('The results here were read on 7 Dec.');
   expect(html).toContain('Try again');
   file.mockImplementation(answers);
-  expect(await open(NAMES[3])).not.toContain('did not load');
+  expect(await open(name(3))).not.toContain('did not load');
 });
 
 it('does not call results missing for a company SEC holds no accounts for', async () => {
   file.mockImplementation(async () => new Response('', { status: 404 }));
-  const html = await open(NAMES[4]);
+  const html = await open(name(4));
   expect(html).toContain('Warehouse robots');
   expect(html).not.toContain('did not load');
+  // That answer is over a day old and SEC does not answer now: not known any more.
+  vi.setSystemTime(NOW + 2 * DAY);
+  file.mockImplementation(down);
+  expect(await open(name(4))).toContain('Results did not load.');
+});
+
+it('says nothing about the day of results it does not show', async () => {
+  // Yearly accounts only, so there is no quarter to list.
+  file.mockImplementation(async () => Response.json({ cik: 11, facts: { 'us-gaap': { Revenues: { units: { USD: [] } } } } }));
+  expect(await open(name(5))).not.toContain('did not load');
+  vi.setSystemTime(NOW + 2 * DAY);
+  file.mockImplementation(down);
+  const html = await open(name(5));
+  expect(html).toContain('Results did not load.');
+  expect(html).not.toContain('were read on');
+});
+
+it('asks again when the quarters are old, though the yearly figures were read today', async () => {
+  file.mockImplementation(answers);
+  await open(name(6));
+  vi.setSystemTime(NOW + 2 * DAY);
+  store.kept.set('sec:fundamentals:v1', { [name(6)]: { readAt: new Date().toISOString(), cik: 11, figures: { periodEnd: '2025-12-31' } } });
+  const html = await open(name(6));
+  expect(file).toHaveBeenCalledTimes(2);
+  expect(html).toContain(RESULTS);
+  expect(html).not.toContain('did not load');
+});
+
+it('keeps its own newer results when the store only has old ones and saves nothing new', async () => {
+  file.mockImplementation(answers);
+  store.saves = true;
+  await open(name(7));
+  store.saves = false;
+  vi.setSystemTime(NOW + 2 * DAY);
+  for (let view = 0; view < 3; view += 1) {
+    const html = await open(name(7));
+    expect(html).toContain(RESULTS);
+    expect(html).not.toContain('did not load');
+  }
+  expect(file).toHaveBeenCalledTimes(2);
+});
+
+// Last in the file: this server remembers the refusal for ten minutes.
+it('leaves SEC alone for ten minutes after a refusal, then asks again', async () => {
+  file.mockImplementation(async () => new Response('', { status: 403 }));
+  expect(await open(name(8))).toContain('Results did not load.');
+  file.mockImplementation(answers);
+  expect(await open(name(8))).toContain('Results did not load.');
+  expect(file).toHaveBeenCalledTimes(1);
+  vi.setSystemTime(NOW + 11 * 60_000);
+  expect(await open(name(8))).toContain(RESULTS);
 });
