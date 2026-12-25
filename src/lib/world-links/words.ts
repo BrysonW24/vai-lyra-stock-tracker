@@ -22,3 +22,6 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export const monthLabel = (day: string) => (/^\d{4}-\d{2}/.test(day) ? `${MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}` : day);
 
 export const NOT_CAUSE = 'Moving together is not causing';
+
+/** A chart did not arrive in the last run, so there is no count: never shown as a count of nothing. */
+export const NOT_READ = 'Not read this time';

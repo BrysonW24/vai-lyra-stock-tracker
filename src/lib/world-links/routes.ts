@@ -3,7 +3,7 @@ import connections from '../../../lyra-harness/connections.json';
 import { CHARTS, publishers, type ChartEntry } from '@/lib/world-today/registry';
 import { shortName } from './links';
 import type { RouteFacts, StepCount, Stored, View } from './read';
-import { ENOUGH, VIEWS, monthLabel } from './words';
+import { ENOUGH, NOT_READ, VIEWS, monthLabel } from './words';
 
 export const ROUTES = connections.routes.map(({ id, name }) => ({ id, name }));
 export const ROUTE_IDS = ROUTES.map(({ id }) => id);
@@ -50,9 +50,10 @@ export interface Route {
   trigger: string;
   times: string;
   steps: Step[];
-  /** Past cases behind each tab: the most any step has, so a tab is never called enough on the strength of the trigger alone. */
-  cases: Record<View, number>;
-  long: { name: string; cases: { from: string; end: number; high: number; low: number }[] };
+  /** Past cases behind each tab: the most any step has, so a tab is never called enough on the strength of the trigger alone. Null: no step was read. */
+  cases: Record<View, number | null>;
+  /** `unread`: the chart that did not arrive, so its cases are not known. */
+  long: { name: string; unread: string | null; cases: { from: string; end: number; high: number; low: number }[] };
 }
 
 const span = (sessions: number) => (sessions === 1 ? '1 day' : sessions < 100 ? `${sessions} days` : `${Math.round(sessions / 21)} months`);
@@ -84,6 +85,10 @@ export function routesOf(rows: Stored<RouteFacts>[], charts: ChartEntry[] = CHAR
     };
     const each = (pick: (view: View) => StepCount) => Object.fromEntries(VIEWS.map((view) => [view, counted(pick(view))])) as Record<View, Counted>;
     const quick = facts.steps.flatMap((one) => step(one, each((view) => one.ahead[view])));
+    const most = (view: View) => {
+      const read = quick.flatMap(({ ahead }) => (ahead[view].verdict === 'unread' ? [] : [ahead[view].n]));
+      return read.length ? Math.max(...read) : null;
+    };
     const size = cause.unit === 'percent' ? `${Math.abs(facts.move)}%` : `${Math.abs(facts.move)} points`;
     return [{
       id,
@@ -93,11 +98,11 @@ export function routesOf(rows: Stored<RouteFacts>[], charts: ChartEntry[] = CHAR
       chartName: shortName(cause),
       kind: kindOf(cause),
       trigger: `${shortName(cause)} ${facts.move > 0 ? 'up' : 'down'} ${size} in ${facts.sessions} days`,
-      times: `${facts.cases} ${facts.cases === 1 ? 'time' : 'times'}${facts.since ? ` since ${monthLabel(facts.since)}` : ''}`,
+      times: facts.since === null ? NOT_READ : `${facts.cases} ${facts.cases === 1 ? 'time' : 'times'} since ${monthLabel(facts.since)}`,
       // A slow step looks one fixed way ahead, so it reads the same under every tab.
       steps: [...quick, ...facts.slow.flatMap((one) => step(one, each(() => one.ahead)))],
-      cases: Object.fromEntries(VIEWS.map((view) => [view, Math.max(0, ...quick.map(({ ahead }) => ahead[view].n))])) as Record<View, number>,
-      long: { name: shortName(last), cases: facts.after_18_months.cases },
+      cases: Object.fromEntries(VIEWS.map((view) => [view, most(view)])) as Route['cases'],
+      long: { name: shortName(last), unread: facts.since === null ? shortName(cause) : facts.after_18_months.missing ? shortName(last) : null, cases: facts.after_18_months.cases },
     }];
   });
   return { routes, publishers: publishers([...used]) };

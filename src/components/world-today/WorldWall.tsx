@@ -114,6 +114,9 @@ export function WorldWall({ world }: { world: World }) {
         <ListCard label="Your stocks">
           <HeadlineRow href="/updates" title="Today's full read" meta="Your stocks, one by one" />
         </ListCard>
+        <ListCard label="More">
+          <HeadlineRow href="/world/links" title="How they connect" meta="Which markets move together" />
+        </ListCard>
       </div>
       <div className="hidden xl:block">
         <WhatChanged world={world} />

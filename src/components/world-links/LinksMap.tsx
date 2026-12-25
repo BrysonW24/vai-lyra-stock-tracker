@@ -15,6 +15,8 @@ export function pairWord(link: MapLink, view: View): string {
   return shown.state === 'none' ? 'No link' : shown.state === 'early' ? 'Too early' : 'Not read';
 }
 
+const opposite = (link: MapLink, view: View) => { const shown = link.views[view]; return shown.state === 'linked' && shown.value < 0 && !link.apart; };
+
 /** The whole sentence for a screen reader: the lines are drawings, so each says itself in words. */
 export function pairSentence(link: MapLink, view: View, names: Links['charts']): string {
   const pair = `${names[link.a]!.name} and ${names[link.b]!.name}`;
@@ -62,7 +64,11 @@ export function Star({ of, links, names, view, onPick }: { of: string; links: Ma
           <li key={link.id}>
             <button type="button" onClick={() => onPick(other(link, of))} aria-label={`${pairSentence(link, view, names)}. Show ${names[other(link, of)]!.name}`} className="flex h-[48px] w-full items-center gap-[8px] text-left">
               <span className={`${NODE} h-full w-[92px] border border-line-strong bg-panel text-ink min-[360px]:w-[104px]`}>{names[other(link, of)]!.short}</span>
-              <span className="w-[54px] text-small text-ink-3">{pairWord(link, view)}</span>
+              <span className="w-[54px] text-small leading-[1.3] text-ink-3">
+                {pairWord(link, view)}
+                {/* The lines meet at one point, where a thin one can lie on another: the way it leans is said here too. */}
+                {opposite(link, view) ? <span className="block">opposite</span> : null}
+              </span>
             </button>
           </li>
         ))}

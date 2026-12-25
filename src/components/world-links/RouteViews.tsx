@@ -6,7 +6,7 @@ import { BarChart3, ChevronRight, CircleDollarSign, Droplet, Landmark, Percent, 
 import { HeadlineRow, ICON, IconTile, ListCard, Notice, type TileGroup } from '@/components/ScreenKit';
 import { PageHeader, Segmented } from '@/components/ScreenKitForms';
 import type { Counted, Kind, Route, Step } from '@/lib/world-links/routes';
-import { ENOUGH, TABS, monthLabel, type Tab } from '@/lib/world-links/words';
+import { ENOUGH, NOT_READ, TABS, monthLabel, type Tab } from '@/lib/world-links/words';
 
 const KIND: Record<Kind, { icon: LucideIcon; group: TileGroup; label: string }> = {
   commodity: { icon: Droplet, group: 'practice', label: 'Commodity' },
@@ -24,7 +24,7 @@ const Tabs = ({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) => 
   </div>
 );
 
-const timesWords = (n: number) => (n >= ENOUGH ? `${n} times` : `${n}: too few`);
+const timesWords = (n: number | null) => (n === null ? 'Not read' : n >= ENOUGH ? `${n} times` : `${n}: too few`);
 
 /** The routes, as daily-charts/index.html draws them (9a, 9d): each named, with its steps as tiles and how many past cases stand behind it. */
 export function RoutesList({ routes }: { routes: Route[] }) {
@@ -48,7 +48,7 @@ export function RoutesList({ routes }: { routes: Route[] }) {
             <Link href={`/world/then/${route.id}?ahead=${tab}`} prefetch={false} className="flex min-h-[72px] items-center gap-[12px] py-[10px] xl:min-h-[60px]">
               <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px] gap-y-[6px] xl:grid-cols-[200px_minmax(0,1fr)_auto]">
                 <b className="text-body font-semibold text-ink">{route.name}</b>
-                <span className="text-small text-ink-3 xl:order-last">{timesWords(tab === 'long' ? route.long.cases.length : route.cases[tab])}</span>
+                <span className="text-small text-ink-3 xl:order-last">{timesWords(tab === 'long' ? (route.long.unread ? null : route.long.cases.length) : route.cases[tab])}</span>
                 <span className="col-span-2 flex flex-wrap items-center gap-[2px] min-[360px]:gap-[4px] xl:col-span-1">
                   <KindTile kind={route.kind} small />
                   <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="text-ink-3" />
@@ -69,7 +69,7 @@ const WENT = { up: 'Rose', down: 'Fell' } as const;
 
 /** One step's count. The bar and the usual mark are drawn only with enough cases behind them. */
 function Count({ step, count }: { step: Step; count: Counted }) {
-  if (count.verdict === 'unread') return <span className="block text-small text-ink-3">Not read this time</span>;
+  if (count.verdict === 'unread') return <span className="block text-small text-ink-3">{NOT_READ}</span>;
   const line = `${WENT[step.way]} ${count.right} of ${count.n} · ${count.span}`;
   if (count.verdict === 'too_few') {
     return (
@@ -98,7 +98,7 @@ const signed = (value: number) => `${Math.round(value) > 0 ? '+' : ''}${Math.rou
 const dot = (value: number) => (value > 0 ? 'bg-positive' : value < 0 ? 'bg-negative' : 'bg-ink-3');
 
 /** Each past case on its own bar: how far it went each way, and where it ended. No average, whatever the count. */
-function Cases({ name, cases }: Route['long']) {
+function Cases({ name, cases }: Pick<Route['long'], 'name' | 'cases'>) {
   const low = Math.min(0, ...cases.map((one) => one.low));
   const high = Math.max(0, ...cases.map((one) => one.high));
   const at = (value: number) => (100 * (value - low)) / (high - low || 1);
@@ -134,10 +134,10 @@ export function RoutePage({ route, start }: { route: Route; start: Tab }) {
       <Tabs tab={tab} onChange={setTab} />
       {tab === 'long' ? (
         <>
-          {long.cases.length ? <Cases {...long} /> : null}
+          {long.cases.length ? <Cases name={long.name} cases={long.cases} /> : null}
           <Notice
-            headline={long.cases.length ? `${long.cases.length} ${long.cases.length === 1 ? 'case' : 'cases'}: too few to say` : 'No finished case yet'}
-            lines={long.cases.length ? ['So each one is drawn, with no average.'] : ['Each one needs 18 months to play out.']}
+            headline={long.unread ? NOT_READ : long.cases.length ? `${long.cases.length} ${long.cases.length === 1 ? 'case' : 'cases'}: too few to say` : 'No finished case yet'}
+            lines={long.unread ? [`${long.unread} did not arrive in the last run.`] : long.cases.length ? ['So each one is drawn, with no average.'] : ['Each one needs 18 months to play out.']}
           />
         </>
       ) : (

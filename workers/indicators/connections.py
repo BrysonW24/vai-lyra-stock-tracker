@@ -377,7 +377,7 @@ def compile_connections(connections: dict[str, Any], registry: dict[str, Any], b
             "after_18_months": {"chart": route["after_18_months"], "cases": after_18_months(
                 long, charts[route["after_18_months"]]["unit"],
                 starts(cause, clocks[route["chart"]], fired, long, clocks[route["after_18_months"]], EIGHTEEN_MONTHS),
-            ) if cause and long else []},
+            ) if cause and long else [], **({} if cause and long else {"missing": True})},
         }})
     judge(counts)
     return rows

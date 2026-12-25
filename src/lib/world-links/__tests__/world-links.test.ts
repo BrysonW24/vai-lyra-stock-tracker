@@ -74,11 +74,29 @@ describe('the map', () => {
   });
 });
 
+it('has its own name for every chart it shows, so a tile name in the registry never ends up in a sentence', () => {
+  const used = new Set([...connections.links.flat(), ...connections.routes.flatMap((one) => [one.chart, one.after_18_months, ...[...one.steps, ...one.slow].map(({ chart }) => chart)])]);
+  expect([...used].filter((id) => shortName({ id, name: 'tile', short: 'tile', alone: 'tile' }) === 'tile')).toEqual([]);
+});
+
 describe('the routes', () => {
   it('claims nothing under 30 cases, even if a stored row does', () => {
     const [one] = routesOf([route('oil_up', [['FX02', 'down', count(28, 29, 50, 'more')], ['AU06', 'up', count(29, 41, 54, 'more')], ['CM04', 'up', { ...count(0, 0, null, 'too_few'), missing: true }]])]).routes;
     expect(one!.steps.map(({ ahead }) => ahead.week.verdict)).toEqual(['too_few', 'more', 'unread', 'too_few']);
     expect(one!.steps[3]!.ahead.day.span).toBe('6 months');
+  });
+
+  it('never shows a chart that was not read as a count of nothing', () => {
+    const missing = { ...count(0, 0, null, 'too_few'), missing: true as const };
+    const read = (steps: Parameters<typeof route>[1], more: Parameters<typeof route>[2] = {}) => routesOf([route('oil_up', steps, more)]).routes[0]!;
+    const cause = read([['FX02', 'down', missing]], { cases: 0, since: null, after_18_months: { chart: 'AU01', cases: [], missing: true } });
+    expect(cause).toMatchObject({ times: 'Not read this time', cases: { day: null, week: null, month: null }, long: { unread: 'Oil' } });
+    // Every chart that follows was missing, but the trigger itself was read.
+    expect(read([['FX02', 'down', missing]])).toMatchObject({ times: '41 times since Dec 2016', cases: { week: null }, long: { unread: null } });
+    expect(read([['FX02', 'down', missing], ['AU06', 'up', count(3, 12, 54, 'too_few')]]).cases.week).toBe(12);
+    // A route that never fired is a count of nothing, and says so.
+    expect(read([['FX02', 'down', count(0, 0, 50, 'too_few')]], { cases: 0 })).toMatchObject({ times: '0 times since Dec 2016', cases: { week: 0 } });
+    expect(read([], { after_18_months: { chart: 'AU01', cases: [], missing: true } }).long.unread).toBe('ASX 200');
   });
 
   it('says the trigger in plain words, in percent or in points', () => {

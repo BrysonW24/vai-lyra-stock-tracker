@@ -43,6 +43,7 @@ describe('the wall', () => {
     expect(bonds.getAttribute('aria-expanded')).toBe('false');
     const tile = screen.getByRole('link', { name: 'Ten year yield, late' });
     expect(tile.getAttribute('href')).toBe('/world/D');
+    expect(screen.getByRole('link', { name: /^How they connect/ }).getAttribute('href')).toBe('/world/links');
     expect(screen.getByRole('link', { name: 'Alpha index, week trend flat' })).toBeTruthy();
   });
 });

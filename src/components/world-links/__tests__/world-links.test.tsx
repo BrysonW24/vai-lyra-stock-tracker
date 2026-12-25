@@ -46,6 +46,11 @@ describe('how they connect', () => {
     expect(screen.getAllByRole('status')[0]!.textContent).toBe('US homes and US 10 year moved apart They usually lean opposite ways. 20 days: US homes +6.1%, US 10 year Up 0.30 points.');
   });
 
+  it('says beside the chart which link is the opposite one', () => {
+    render(<LinksPage map={linksOf([link('FX02', 'CM01', 'linked', -0.35), link('CM04', 'CM01', 'linked', 0.4)])} />);
+    expect(within(star()).getAllByRole('button').map((one) => one.textContent)).toEqual(['PetrolLight', 'US dollarLightopposite']);
+  });
+
   it('says 18 months is too few, and how many there are', () => {
     render(<LinksPage map={map} />);
     fireEvent.click(screen.getByRole('radio', { name: /^18\smths$/ }));
@@ -116,6 +121,35 @@ describe('if this, then what', () => {
     ]);
     expect(steps.queryByRole('img')).toBeNull();
     expect(document.body.textContent).not.toMatch(/tended to (rise|fall)|usual/);
+  });
+
+  const missing = { ...count(0, 0, null, 'too_few'), missing: true as const };
+  const noTrigger = route('oil_up', [['FX02', 'down', missing]], { cases: 0, since: null, after_18_months: { chart: 'AU01', cases: [], missing: true } });
+  const noLong = route('oil_up', [['FX02', 'down', count(10, 20, 49, 'too_few')]], { after_18_months: { chart: 'AU01', cases: [], missing: true } });
+
+  it('says a route whose own chart was not read was not read, on the list and on its page', () => {
+    render(<RoutesList routes={routesOf([noTrigger]).routes} />);
+    const row = () => screen.getByRole('link', { name: /Oil jumps/ }).textContent;
+    expect(row()).toMatch(/Not read(?! this)/);
+    fireEvent.click(screen.getByRole('radio', { name: /^18\smths$/ }));
+    expect(row()).toContain('Not read');
+    expect(row()).not.toMatch(/\d/);
+    cleanup();
+    render(<RoutePage route={one(noTrigger)} start="week" />);
+    expect(screen.getAllByRole('listitem')[0]!.textContent).toBe('Oil up 15% in 20 daysNot read this time');
+    fireEvent.click(screen.getByRole('radio', { name: /^18\smths$/ }));
+    expect(screen.getByRole('status').textContent).toBe('Not read this time Oil did not arrive in the last run.');
+  });
+
+  it('says so when only the 18 month chart was not read', () => {
+    render(<RoutesList routes={routesOf([noLong]).routes} />);
+    const row = () => screen.getByRole('link', { name: /Oil jumps/ }).textContent;
+    expect(row()).toContain('20: too few');
+    fireEvent.click(screen.getByRole('radio', { name: /^18\smths$/ }));
+    expect(row()).toContain('Not read');
+    cleanup();
+    render(<RoutePage route={one(noLong)} start="long" />);
+    expect(screen.getByRole('status').textContent).toBe('Not read this time ASX 200 did not arrive in the last run.');
   });
 
   it('says a step tended to follow only where the job found more than usual', () => {

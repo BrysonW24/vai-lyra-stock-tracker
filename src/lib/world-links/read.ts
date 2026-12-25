@@ -44,10 +44,11 @@ export interface RouteFacts {
   move: number;
   sessions: number;
   cases: number;
+  /** Null only when the route's own chart was not read, and then `cases` is 0 and means nothing. */
   since: string | null;
   steps: { chart: string; way: 'up' | 'down'; ahead: Record<View, StepCount> }[];
   slow: { chart: string; way: 'up' | 'down'; ahead: StepCount }[];
-  after_18_months: { chart: string; cases: { from: string; end: number; high: number; low: number }[] };
+  after_18_months: { chart: string; cases: { from: string; end: number; high: number; low: number }[]; /** One of its two charts was not read. */ missing?: true };
 }
 
 export interface Stored<T> {
