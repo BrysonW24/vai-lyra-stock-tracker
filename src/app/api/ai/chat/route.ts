@@ -3,9 +3,10 @@ import { tradeCurrency as tradeCurrencyFor } from '@/lib/symbols';
 import { env } from '@/lib/env';
 import { asksForGuide } from '@/lib/notifications/telegram-menu';
 import { type AiProvider } from '@/lib/ai/gateway';
-import { cleanScreen, removeRealTimeClaims, scanBasisSentence } from '@/lib/ai/scan-basis';
+import { ageWords, cleanScreen, removeRealTimeClaims, scanBasisSentence } from '@/lib/ai/scan-basis';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { askModel } from '@/lib/ai/model';
+import { answerMade, bookGiven, historyGiven } from '@/lib/ai/answer-made';
 import { economyPage, holdsEconomyFigures } from '@/lib/ai/prompts/economy-facts';
 import { finishChatReply } from '@/lib/ai/chat-reply';
 import { readCalendarForAi, readEconomyForAi, readIposForAi } from '@/lib/ai/ipo-read';
@@ -30,7 +31,7 @@ import { getDashboardData } from '@/lib/data';
 import { buildScoreHistory, type ScoreDay } from '@/lib/live-signals';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import { researchFor, researchText } from '@/lib/ai/company-research';
-import { addStoredResearch } from '@/lib/ai/company-research-live';
+import { addStoredResearch, NO_ACCOUNTS } from '@/lib/ai/company-research-live';
 import { askedNames } from '@/lib/ai/asked-names';
 import {
   buildGrounding,
@@ -700,6 +701,29 @@ export async function POST(request: NextRequest) {
       ...codeSteps(named.rows, watching, Boolean(agentActions) && !action),
       action: action ? { ...action, ...(await cardName(action.symbol, data)) } : action,
       answeredBy: completion.via,
+      // How it was made, for the fold under the answer: code's own account of what this request read.
+      made: answerMade({
+        scanned: data.signals.length,
+        scanAge: ageWords(data.latestRun?.finishedAt, new Date()),
+        book: bookGiven({
+          device: soloContext ? { withheld: Boolean(soloContext.withheld) } : null,
+          signedIn: authenticated,
+          card: card ? { holdings: card.holdings, watch: card.follows.watch, goal: Boolean(card.goal) } : null,
+          accountRead: data.mode === 'supabase' && !data.unavailable,
+        }),
+        research: research.map((entry) => entry.symbol),
+        researchFailed: research.filter((entry) => entry.lines.some((line) => line.detail === NO_ACCOUNTS.failed || line.detail === NO_ACCOUNTS.pending)).map((entry) => entry.symbol),
+        ...historyGiven(history),
+        recalled: recalled.length > 0,
+        limits: Boolean(constraintsBlock),
+        market: market.source === 'live',
+        guides: Boolean(knowledgeBlock),
+        funds: fundStatus,
+        listings: ipoRead.source === 'unavailable' ? 'failed' : ipoRead.source === 'sample' ? 'none' : 'read',
+        calendar: calendarRead.unavailable ? 'failed' : calendarRead.source === 'sample' ? 'none' : 'read',
+        ...(economyPage(screen) ? { pageFigures: holdsEconomyFigures(screen, economyRead) } : {}),
+        rows: rows?.length ?? 0,
+      }),
       // Whether this answer had the economy page's figures, for Ask's source line.
       ...(economyPage(screen) ? { pageFigures: holdsEconomyFigures(screen, economyRead) } : {}),
     });
