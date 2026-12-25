@@ -24,6 +24,7 @@ import { getTelegramConnected } from '@/lib/home-account';
 import { checkInOn } from '@/lib/preferences/check-in';
 import { bookFor } from '@/lib/updates/book';
 import { latestReadForPage } from '@/lib/updates/last-read';
+import { withSavedFigures } from '@/lib/updates/saved-facts';
 import type { SessionView } from '@/lib/updates/session-view';
 import { quotesFor, yourNames } from '@/lib/updates/your-names';
 import { updatesAvailable } from '@/lib/updates/store';
@@ -38,7 +39,7 @@ export default async function UpdatesPage() {
   const available = updatesAvailable();
   const [data, latestBriefing] = await Promise.all([getDashboardData(), readLatestBriefing()]);
   const solo = data.mode === 'solo';
-  const latest = !solo && available ? await latestReadForPage() : null;
+  const latest = !solo && available ? await withSavedFigures(await latestReadForPage()) : null;
   const briefing = latestBriefing.status === 'stored' ? latestBriefing.briefing : undefined;
   const now = new Date();
 
