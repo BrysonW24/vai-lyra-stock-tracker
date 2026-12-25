@@ -1,0 +1,7 @@
+{
+  "title": "No dividend date from another company",
+  "highlights": [
+    "When a stock's ticker now belongs to another company, Lyra no longer says the old company's saved dividend is due."
+  ],
+  "bump": "patch"
+}
