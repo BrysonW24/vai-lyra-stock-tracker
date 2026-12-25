@@ -24,16 +24,22 @@ jobs:
   # It builds the app against a stand-in for Supabase kept in tests/signed-in (made-up rows, no real account,
   # no secret, no real database), opens each screen as a sample reader in two account states, and keeps the
   # pictures. It asserts nothing about looks and is red only when a screen will not load.
-  # Two jobs side by side, one an engine, so neither waits for the other: Chromium's, and Safari's at phone widths.
+  # Jobs side by side, so none waits for another: Chromium's, Safari's at phone widths, and the charts in both. The first
+  # two are in three parts each: on 26 Dec 2026 both were cut at 25 minutes. Playwright splits the tests itself. The parts of
+  # one engine must be 1 to `parts`, each once, or some pictures are not taken.
   pictures:
     name: signed-in pictures, ${{ matrix.name }} (not a gate)
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: Chromium, browsers: chromium, projects: --project=chromium, loop: laptop, folder: signed-in-pictures }
-          - { name: Safari, browsers: webkit, projects: --project=webkit --project=iphone, loop: phone, folder: signed-in-pictures-safari }
-          - { name: Charts, browsers: chromium webkit, projects: --project=charts --project=charts-iphone --project=charts-safari, folder: signed-in-pictures-charts }
+          - { name: Chromium 1 of 3, part: 1, parts: 3, browsers: chromium, projects: --project=chromium, loop: laptop, folder: signed-in-pictures-1 }
+          - { name: Chromium 2 of 3, part: 2, parts: 3, browsers: chromium, projects: --project=chromium, folder: signed-in-pictures-2 }
+          - { name: Chromium 3 of 3, part: 3, parts: 3, browsers: chromium, projects: --project=chromium, folder: signed-in-pictures-3 }
+          - { name: Safari 1 of 3, part: 1, parts: 3, browsers: webkit, projects: --project=webkit --project=iphone, loop: phone, folder: signed-in-pictures-safari-1 }
+          - { name: Safari 2 of 3, part: 2, parts: 3, browsers: webkit, projects: --project=webkit --project=iphone, folder: signed-in-pictures-safari-2 }
+          - { name: Safari 3 of 3, part: 3, parts: 3, browsers: webkit, projects: --project=webkit --project=iphone, folder: signed-in-pictures-safari-3 }
+          - { name: Charts, part: 1, parts: 1, browsers: chromium webkit, projects: --project=charts --project=charts-iphone --project=charts-safari, folder: signed-in-pictures-charts }
     if: >-
       github.event_name == 'push' ||
       (github.event.action == 'labeled' && github.event.label.name == 'pictures') ||
@@ -46,6 +52,8 @@ jobs:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: sample-anon-key
       SUPABASE_SERVICE_ROLE_KEY: sample-service-key
       REQUEST_LOG: signed-in-pictures/requests.txt
+      # Each failure's text is printed when it happens, not only at the end, so a job that is cut still says why.
+      PLAYWRIGHT_LIST_PRINT_FAILURES_INLINE: '1'
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-app
@@ -64,7 +72,7 @@ jobs:
       - name: Build (against the stand-in)
         run: npm run build
       - name: Take the pictures
-        run: npx playwright test -c playwright.signed-in.config.ts ${{ matrix.projects }}
+        run: npx playwright test -c playwright.signed-in.config.ts ${{ matrix.projects }} --shard=${{ matrix.part }}/${{ matrix.parts }}
       # For the walk below: one of its tests runs the nightly job itself (tests/signed-in/nightly-job.py).
       - uses: ./.github/actions/setup-worker
         if: ${{ !cancelled() && matrix.loop }}
@@ -100,3 +108,11 @@ jobs:
           path: signed-in-pictures
           if-no-files-found: warn
           retention-days: 14
+      # Why a screen would not load. A job cut by its time limit is cancelled, not failed, so both are named.
+      - uses: actions/upload-artifact@v4
+        if: failure() || cancelled()
+        with:
+          name: ${{ matrix.folder }}-failures
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
