@@ -489,6 +489,12 @@ counts them, with its own shrinking list (`tests/builder-talk.json`).
   (warning icon + severity in `accent`); action rows per Actions above.
 - **Empty/insufficient states**: say "not enough evidence" / "no data yet" in `text-ink-3` -
   never a fake number, never a bare blank. Loading = skeleton blocks, not spinners.
+- **A card that waits on a read holds still.** It is one height from the first drawing, in every state,
+  and says in words what it is reading. Put its body in `KeptRoom` (`ScreenKitCards.tsx`): `shape` is the
+  card at its fullest, laid out but never seen, and `reading` is the line shown while it waits. Never type
+  a height in by hand: words wrap differently at 320 and in a larger text size. Decide whether the card is
+  there at all before the first drawing, and with nothing to say, say so rather than take the card away.
+  `tests/e2e/holds-still.ts` fails a card on Home that moves what is under it.
 
 ## Moving tapes (`src/components/Tape.tsx`)
 

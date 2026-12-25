@@ -11,7 +11,7 @@ import { SimpleBiggestMoves } from '@/components/simple/SimpleBiggestMoves';
 import { demoDashboardData } from '@/lib/demo-data';
 import { AskAboutAtFoot } from '@/components/chat/AskAbout';
 import { StepsCard } from '@/components/charts/StepBars';
-import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
+import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, KeptRoom, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
 import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
 import { MarketMapFailed, MarketMapPending } from '@/components/market/MarketMapCard';
@@ -81,6 +81,12 @@ function ExampleScan({ scan }: { scan: Promise<StockDots | null> }) {
   );
 }
 
+/** The fullest answer of the waiting card: three rows. */
+const EXAMPLE_ROWS = (
+  <ul>
+    {['EXA', 'EXB', 'EXC'].map((symbol) => <TickerRow key={symbol} symbol={symbol} company="Example Software" value="$84.10" sub="+3.2% today" subTone="up" />)}
+  </ul>
+);
 const EXAMPLE_MOVES = ([['KSL', 6.2], ['NWR', 3.1], ['HGD', -4.8]] as const).map(([symbol, priceChange1d]) => ({
   ...demoDashboardData.signals[0]!, symbol, priceChange1d, sample: false, priceFinal: true, priceDay: '2026-12-09', scoredDay: '2026-12-09',
 }));
@@ -188,6 +194,18 @@ export function VisualShowcase() {
           <ThemeMap label="Example themes" blocks={[{ name: 'Example one', weight: 8, move: 3.1, text: '+3.1%' }, { name: 'Example two', weight: 5, move: 0.6, text: '+0.6%' }, { name: 'Example three', weight: 3, move: 1.2, text: '+1.2%' }, { name: 'Example four', weight: 4, move: -0.3, text: '-0.3%' }, { name: 'Example five', weight: 4, move: -2.4, text: '-2.4%' }]} />
           <ChartOutline />
           <TilesOutline count={2} />
+        </div>
+      ))}
+      {frame('A card that waits on a read, at one height', (
+        <div className="grid gap-3">
+          {[
+            { reading: 'Example: reading the prices' },
+            { answer: EXAMPLE_ROWS },
+            { answer: <p className="text-small text-ink-2">Example: nothing needs a look today.</p> },
+            { answer: <Notice kind="trouble" headline="Example: prices did not load." lines={['Nothing is shown in their place.']} /> },
+          ].map(({ reading, answer }, order) => (
+            <KeptRoom key={order} shape={EXAMPLE_ROWS} reading={reading}>{answer}</KeptRoom>
+          ))}
         </div>
       ))}
       {frame('Theme maps on a phone, with uneven counts', (

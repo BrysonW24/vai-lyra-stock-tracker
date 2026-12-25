@@ -8,6 +8,7 @@ import { ChevronRight, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { GitHubMark } from '@/components/GitHubMark';
 import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
+import { SKELETON } from '@/components/phone/Figure';
 import { Action, ICON, IconTile, kitLabelClass, NOTICE_LINK, ScoreChip, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
 
 /** One name in the mover pair. The caller formats the move, sign included ("+8.7%", "-8.8%"). */
@@ -1140,5 +1141,37 @@ export function FactorCard({
       ) : null}
       <FactorMeters factors={factors} />
     </section>
+  );
+}
+
+/**
+ * The room of a card that waits on a read, kept from the first drawing, so nothing under it moves when the answer
+ * arrives. `shape` is the card at its fullest, the most rows and lines it can show: it is laid out but never seen,
+ * heard or pressed, and every state is drawn over it. So the room is right at every width and text size, with no
+ * height typed in by hand.
+ *
+ * While `reading` has words, they are shown on one line ("Reading the month's prices") over a grey block that fills
+ * the rest of the room: a grey block alone reads as a fault. Then `children` is the answer, whichever it is: the
+ * figures, "nothing to say", or that the read failed. An answer fuller than `shape` is never cut: the room grows,
+ * which is the jump this piece is for, so `shape` has to be the fullest one.
+ *
+ * Decide before the first drawing whether the card is there at all. A card that waits and then goes away moves the
+ * page as much as one that arrives late, so with nothing to say it says that.
+ */
+export function KeptRoom({ shape, reading, children }: { shape: ReactNode; reading?: string | null; children?: ReactNode }) {
+  return (
+    <div data-kept-room={reading ? 'reading' : 'read'} aria-busy={reading ? true : undefined} className="grid grid-cols-[minmax(0,1fr)]">
+      <div aria-hidden data-room-shape className="invisible col-start-1 row-start-1">{shape}</div>
+      <div className="col-start-1 row-start-1 flex min-w-0 flex-col">
+        {reading ? (
+          <>
+            <p className="text-small text-ink-2">{reading}</p>
+            <span aria-hidden data-skeleton className={`mt-[8px] block min-h-0 flex-1 ${SKELETON}`} />
+          </>
+        ) : (
+          children
+        )}
+      </div>
+    </div>
   );
 }
