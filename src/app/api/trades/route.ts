@@ -10,7 +10,8 @@ import { lookupMarketQuote, lookupMarketQuoteUncached } from '@/lib/market/quote
 import { countTradeAfterMessage } from '@/lib/messaging/next-step';
 
 interface LogTradeRequest {
-  side: 'buy';
+  /** 'sell' records a sale the reader says they made (migration 149). Nothing here places an order. */
+  side: 'buy' | 'sell';
   symbol: string;
   notional: number | string;
   /** The share count and price the reader typed. Sent together; the amount is their product. */
@@ -114,12 +115,15 @@ export async function POST(request: NextRequest) {
     }
 
     const body = (await request.json()) as LogTradeRequest;
-    if (body.side !== 'buy') return NextResponse.json({ ok: false, error: 'Only buy trade logging is enabled in this beta.' }, { status: 400 });
+    if (body.side !== 'buy' && body.side !== 'sell') return NextResponse.json({ ok: false, error: 'A trade is a buy or a sale.' }, { status: 400 });
+    const selling = body.side === 'sell';
 
     const typed = body.shares !== undefined || body.price !== undefined ? { shares: Number(body.shares), price: Number(body.price) } : null;
     if (typed && !isTypedPair(typed.shares, typed.price)) {
       return NextResponse.json({ ok: false, error: 'Provide a positive share count and price.' }, { status: 400 });
     }
+    // A sale is never worked out from an amount and a quote: the shares that left the holding have to be the reader's own count.
+    if (selling && !typed) return NextResponse.json({ ok: false, error: 'A sale needs the shares you sold and the price of each, so nothing was logged.' }, { status: 400 });
     // A fee and a day only mean something with a typed count and price; sent alone they are ignored, as on Solo.
     let fee = 0;
     let tradedOn: string | null = null;
@@ -158,6 +162,8 @@ export async function POST(request: NextRequest) {
     }
     if (quote.sessionDate && !typed) return NextResponse.json({ ok: false, error: 'Only an ASX closing price is available. Enter the actual share count and fill price to log this trade.' }, { status: 400 });
     const symbol = quote.symbol.toUpperCase();
+
+    if (selling && typed) return await logSale(supabase, user.id, { symbol, shares: round6(typed.shares), price: round4(typed.price), fee: round4(fee), tradedOn, currency, source: body.source, rawText: body.rawText });
 
     const ticker = await ensureTicker(symbol, quote, currency, supabase);
     if (!ticker.ok) return NextResponse.json({ ok: false, error: ticker.error }, { status: 400 });
@@ -202,6 +208,34 @@ export async function POST(request: NextRequest) {
   }
 }
 
+/** A sale the reader says they made (migration 149): shares off the holding, the money into cash, one log row. */
+async function logSale(
+  supabase: SupabaseServerClient,
+  userId: string,
+  sale: { symbol: string; shares: number; price: number; fee: number; tradedOn: string | null; currency: string; source?: string; rawText?: string },
+) {
+  const { data, error } = await supabase.rpc('log_sell_trade', {
+    p_symbol: sale.symbol,
+    p_quantity: sale.shares,
+    p_fill_price: sale.price,
+    p_source: sale.source || 'chat',
+    p_raw_text: sale.rawText || null,
+    p_currency: sale.currency,
+    ...(sale.fee > 0 ? { p_fee: sale.fee } : {}),
+    ...(sale.tradedOn ? { p_traded_on: sale.tradedOn } : {}),
+  });
+  // A refusal by the database has a code. With none, its answer was lost on the way back, so the sale may be saved.
+  if (error && !error.code) return NextResponse.json({ ok: false, error: 'Lyra could not confirm this was logged, so check your trade log before you try again.' }, { status: 503 });
+  // The database has no such function yet: nothing ran, so nothing was saved.
+  if (error && (error.code === 'PGRST202' || error.code === '42883')) {
+    return NextResponse.json({ ok: false, code: 'sale_not_ready', error: "Lyra can't log a sale yet, so nothing was saved. You can change or remove the holding in Portfolio." }, { status: 400 });
+  }
+  if (error) return NextResponse.json({ ok: false, error: saveRefused(error, 'trades.sell', 'Lyra could not log this sale, so nothing was saved and your holding and cash are as they were.') }, { status: 400 });
+
+  await countTradeAfterMessage(supabase, userId);
+  return NextResponse.json({ ok: true, data });
+}
+
 export async function DELETE(request: NextRequest) {
   try {
     const supabase = await createSupabaseServerClient();
@@ -214,7 +248,9 @@ export async function DELETE(request: NextRequest) {
     const body = (await request.json()) as UndoTradeRequest;
     if (!body.id) return NextResponse.json({ ok: false, error: 'Missing trade log id.' }, { status: 400 });
 
-    const { data, error } = await supabase.rpc('undo_trade_log', { p_log_id: body.id });
+    // A sale has its own undo (migration 149): the buy undo takes shares off, and refuses a sale's row.
+    const { data: row } = await supabase.from('user_trade_logs').select('side').eq('id', body.id).maybeSingle();
+    const { data, error } = await supabase.rpc((row as { side?: string } | null)?.side === 'sell' ? 'undo_sell_trade' : 'undo_trade_log', { p_log_id: body.id });
     if (error) {
       // No code: the answer was lost on the way back, so the trade may be undone.
       const words = error.code
