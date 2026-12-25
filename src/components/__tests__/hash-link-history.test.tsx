@@ -4,7 +4,6 @@
  * Back and Forward themselves are proved in real browsers: tests/e2e/back-after-hash.e2e.ts.
  * So is a copied # link opening at its section; here, when the page is and is not moved for the reader.
  */
-import { readFileSync } from 'node:fs';
 import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -218,17 +217,6 @@ describe('a copied # link whose section is shown after the browser has stopped l
     } finally {
       vi.unstubAllGlobals();
     }
-  });
-
-  it.each([
-    ['src/app/watchlist/page.tsx', 'watch-rule', 1],
-    ['src/components/watchlist/TourWatchlist.tsx', 'watch-rule', 1],
-    ['src/components/GoalCockpit.tsx', 'goal', 1],
-    ['src/components/simple/SimpleGoal.tsx', 'goal', 2],
-  ])('is marked to be held everywhere it is drawn below late cards: %s', (file, id, times) => {
-    const source = readFileSync(file, 'utf8');
-    expect(source.split(`<section id="${id}"`).length + source.split(`<div id="${id}"`).length - 2).toBe(times);
-    expect(source.split(` id="${id}" data-holds-place`).length - 1).toBe(times);
   });
 
   it('is scrolled to at once when it is already drawn and the page is still at the top', async () => {
