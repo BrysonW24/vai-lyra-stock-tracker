@@ -27,6 +27,7 @@ from workers.stock_scanner.market_data import create_provider
 from workers.stock_scanner.models import IndicatorSnapshot, SignalResult, Ticker
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.portfolio_engine import calculate_portfolio_overlays
+from workers.stock_scanner.small_names import is_small, own_symbols
 from workers.stock_scanner.splits import YahooSplits, adjust_positions_for_splits, adjust_watchlist_for_splits
 from workers.stock_scanner.scheduler_guard import should_run_now
 from workers.stock_scanner.signal_engine import calculate_signal
@@ -252,6 +253,9 @@ def _route_signal_alert(repository, settings, signal_id, ticker, signal, decisio
     dispatch is unconfigured. Previously signal alerts hit legacy Telegram exclusively and never
     reached web push - the core alert type the user actually watches."""
     user_id = settings.default_user_id or None
+    if is_small(decision.symbol) and decision.symbol.upper() not in own_symbols(repository, user_id):
+        LOGGER.info("A small company's setup alert was not sent: the reader does not hold or watch it.")
+        return 0
     rich_payload = {"reason": decision.reason, **decision.payload, "signal_score": getattr(signal, "signal_score", None)}
 
     if repository.recently_alerted(

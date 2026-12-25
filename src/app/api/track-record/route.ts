@@ -3,6 +3,7 @@ import { createSupabasePublicClient, createSupabaseServerClient } from '@/lib/su
 import { aggregateTrackRecord, type OutcomeRow, type TrackRecord, type TrackRecordGroup } from '@/lib/track-record';
 import { STRONG_BAND_LABELS, flagCalibration, flagsBehindBands, type FlagCalibration, type FlagRow, type MeasuredFlag } from '@/lib/flag-calibration';
 import { countedOnce, testScore, YARDSTICK_COLUMNS, type ScoreTest } from '@/lib/score-test';
+import { isSmallName } from '@/lib/small-names';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { clientIp } from '@/lib/api/ai-guard';
 import { SIGNAL_OUTCOMES_MAX_PAGES, fetchAllRows } from '@/lib/supabase/paging';
@@ -59,8 +60,11 @@ type WindowRow = OutcomeRow & FlagRow & { signal_candle_time: string | null };
 
 const SELECT = 'symbol, signal_type, signal_status, signal_score, return_1d, return_5d, return_20d, return_60d, signal_candle_time';
 
-/** `calibration` is left out of a reply cached before it existed: read it as missing, never as no flags. */
-type Reply = TrackRecord & { window: { from: string; to: string } | null; scoreTest: ScoreTest | null; calibration?: FlagCalibration | null; measuredAt?: string };
+/**
+ * `calibration` is left out of a reply cached before it existed: read it as missing, never as no flags.
+ * `smallLeftOut` counts the signals from small companies, which every figure but the market test's leaves out.
+ */
+type Reply = TrackRecord & { window: { from: string; to: string } | null; scoreTest: ScoreTest | null; calibration?: FlagCalibration | null; measuredAt?: string; smallLeftOut?: number };
 
 /**
  * The status groups, each stock counted once in four weeks as the test counts it. A stock is flagged every hour it
@@ -70,7 +74,10 @@ type Reply = TrackRecord & { window: { from: string; to: string } | null; scoreT
  * CHANGED on 25 December 2026, after results had been seen. Until then every hourly signal counted here.
  */
 function groupsCountedOnce(rows: WindowRow[]): TrackRecordGroup[] {
-  const { live, setups } = countedOnce(rows);
+  // The stretches start where the market test's do, so the small companies are taken out after the count, not before.
+  const counted = countedOnce(rows);
+  const live = counted.live.filter((row) => !isSmallName(row.symbol));
+  const setups = counted.setups.filter((row) => !isSmallName(row.symbol));
   const dates = new Map(aggregateTrackRecord(live).groups.map(({ signalStatus, newest, oldest }) => [signalStatus, { newest, oldest }]));
   return aggregateTrackRecord(setups).groups.map((group) => ({ ...group, ...dates.get(group.signalStatus) }));
 }
@@ -102,10 +109,12 @@ async function measure(supabase: Client): Promise<{ reply: Reply; flags: Record<
     }, { maxPages: SIGNAL_OUTCOMES_MAX_PAGES });
   let result = await read(`${SELECT}, entry_price, ${YARDSTICK_COLUMNS}`);
   if (!result.complete && newColumnsMissing(failure)) result = await read(SELECT);
-  const { rows, complete } = result;
+  const { rows: every, complete } = result;
 
   // Part of the history is not the history: never publish a partial aggregate as the record.
   if (!complete) return null;
+  // Small companies are kept out of the main figures. The market test alone reads every row, as its own rule says.
+  const rows = every.filter((row) => !isSmallName(row.symbol));
   const record = aggregateTrackRecord(rows);
 
   // Honest window: the first/last labelled signal this aggregate covers.
@@ -114,7 +123,7 @@ async function measure(supabase: Client): Promise<{ reply: Reply; flags: Record<
     ? { from: times[0].slice(0, 10), to: times[times.length - 1].slice(0, 10) }
     : null;
 
-  const reply: Reply = { ...record, groups: groupsCountedOnce(rows), window, scoreTest: rows.length ? testScore(rows) : null, calibration: flagCalibration(rows), measuredAt };
+  const reply: Reply = { ...record, groups: groupsCountedOnce(every), window, scoreTest: every.length ? testScore(every) : null, calibration: flagCalibration(rows), measuredAt, smallLeftOut: every.length - rows.length };
 
   const flags = flagsBehindBands(rows);
 

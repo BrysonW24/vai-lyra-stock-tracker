@@ -27,6 +27,7 @@ import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import type { WorldRegion } from '@/lib/world/instruments';
 import { isPennyPrice, priceUsd } from '@/lib/preferences/penny';
+import { isSmallName } from '@/lib/small-names';
 import { newsFactsText, type Headline, type IpoListing } from '@/lib/world/news';
 import { pulseMoves } from '@/lib/world/pulse-days';
 import { formatChange, notableHtml, regionHtml, regionsFor, sessionLabel, techPulseHtml, worldFactsText } from '@/lib/world/text';
@@ -329,17 +330,19 @@ export const MAX_PENNY_NAMES = 8;
 /**
  * For someone who ticked penny stocks: the scanned names priced under US$5, cheapest first. A list of
  * what is there and nothing else - an empty one is said, never padded, and an unreadable scan is said
- * too. `audUsd` is US dollars per Australian dollar; without it an ASX price is not screened.
+ * too. The companies on the Small Caps page are left out: this list has no room for the risk that goes with
+ * one, and Lyra does not know what these readers hold. `audUsd` is US dollars per Australian dollar; without it an ASX price is not screened.
  */
 export function pennyHtml(scanned: readonly ScannedPrice[] | null, audUsd?: number): string {
   const title = '🪙 <b>Shares under US$5</b>';
   if (!scanned) return `${title}\n<i>Lyra could not read share prices this time.</i>`;
   const rates = { AUD: audUsd };
-  const found = scanned
+  const larger = scanned.filter((name) => !isSmallName(name.symbol));
+  const found = larger
     .filter((name) => isPennyPrice(name.symbol, name.price, rates))
     .map((name) => ({ ...name, usd: priceUsd(name.symbol, name.price, rates)! }))
     .sort((a, b) => a.usd - b.usd || a.symbol.localeCompare(b.symbol));
-  if (!found.length) return `${title}\n<i>None of the names Lyra scans is under US$5 in its latest prices.</i>`;
+  if (!found.length) return `${title}\n<i>None of the ${larger.length < scanned.length ? 'larger ' : ''}names Lyra scans is under US$5 in its latest prices.</i>`;
   const lines = found
     .slice(0, MAX_PENNY_NAMES)
     .map((name) => `• ${escapeHtml(name.symbol)} US$${name.usd.toFixed(2)}${name.day ? ` (${escapeHtml(sessionLabel(name.day))})` : ''}`);

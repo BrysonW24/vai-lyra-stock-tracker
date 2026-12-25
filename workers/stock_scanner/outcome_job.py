@@ -43,6 +43,7 @@ from workers.stock_scanner.outcome_engine import (
 from workers.stock_scanner.paper_idea_levels import label_levels
 from workers.stock_scanner.paper_idea_outcomes import label_pretend_buys
 from workers.stock_scanner.score_label import SCORE_UNTESTED
+from workers.stock_scanner.small_names import is_small, own_symbols
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("stock_scanner.outcome_job")
@@ -348,10 +349,13 @@ def similar_moves(outcome: OutcomeResult, outcomes: list[OutcomeResult]) -> list
     The scan flags a stock every hour it stays a setup, so each stock counts once in each four-week stretch, at its
     first flag, as the market test on the Track Record counts them. The stock the message is about is left out: its
     own setup is not a similar one. A setup whose five days are not up yet has no move, so it is not counted.
+    Small companies move far more than the rest, so the two are never counted together.
     """
+    small = is_small(outcome.symbol)
     alike = [
         o for o in outcomes
         if (o.signal_type, o.signal_status) == (outcome.signal_type, outcome.signal_status) and o.symbol != outcome.symbol
+        and is_small(o.symbol) == small
     ]
     if not alike:
         return []
@@ -419,6 +423,11 @@ def send_followups(
     user_id = settings.default_user_id or None
     if not user_id or not settings.notification_dispatch_enabled:
         return 0
+
+    if any(is_small(c["outcome"].symbol) for c in followup_candidates):
+        # Taken out before the loop, so a small company the reader does not hold or watch never uses up a place.
+        own = own_symbols(repo, user_id)
+        followup_candidates = [c for c in followup_candidates if not is_small(c["outcome"].symbol) or c["outcome"].symbol.upper() in own]
 
     sent = 0
     messaged: set[str] = set()
