@@ -2,7 +2,7 @@
 /** Home's New this week, as drawn: three counts, each opening its page, and a figure not read said in words. */
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { SimpleNewThisWeek, themeInWords } from '@/components/simple/SimpleNewThisWeek';
+import { newThemeLabel, SimpleNewThisWeek, themeInWords } from '@/components/simple/SimpleNewThisWeek';
 
 afterEach(cleanup);
 const tiles = () => screen.getAllByRole('link').map((link) => [link.querySelector('b')?.textContent, link.querySelector('[data-week-label]')?.textContent, link.getAttribute('href')]);
@@ -39,4 +39,14 @@ it('holds the same three tiles while it waits, with no figure', () => {
 
 it('keeps a short form in capitals', () => {
   expect(['AI', 'Quantum', 'AI chain: servers and networking'].map(themeInWords)).toEqual(['AI', 'quantum', 'AI servers and networking']);
+});
+
+it('names the one new theme on its tile unless a word of it is longer than the tile holds', () => {
+  expect(newThemeLabel('Quantum')).toBe('New theme: quantum');
+  expect(newThemeLabel('AI chain: power and cooling')).toBe('New theme: AI power');
+  expect(newThemeLabel('Cybersecurity')).toBe('New theme');
+  // The name is still said, and the tile still opens the themes.
+  render(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps: [], contracts: 0, themes: ['Cybersecurity'] }} />);
+  expect(screen.getByRole('link', { name: '1 theme new in the top five by price: cybersecurity' }).getAttribute('href')).toBe('/themes');
+  expect(screen.getByText('New theme')).toBeTruthy();
 });

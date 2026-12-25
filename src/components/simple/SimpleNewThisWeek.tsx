@@ -19,6 +19,18 @@ export function themeInWords(label: string): string {
   return /^[A-Z]{2}/.test(words) ? words : words.charAt(0).toLowerCase() + words.slice(1);
 }
 
+/** The longest word a tile a third of a phone wide is known to hold. */
+const WIDEST_WORD = 'Government'.length;
+
+/**
+ * The one new theme as the tile names it: "New theme: quantum". A name with a longer word than the tile holds
+ * ("cybersecurity") is left to the figure and "New theme"; a screen reader hears it, and the tile opens it.
+ */
+export function newThemeLabel(theme: string): string {
+  const name = themeInWords(theme).replace(/ and .*/, '');
+  return name.split(/\s+/).some((word) => word.length > WIDEST_WORD) ? 'New theme' : `New theme: ${name}`;
+}
+
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function weekTiles({ smallCaps, contracts, themes }: NewThisWeek): WeekTile[] {
@@ -27,7 +39,7 @@ export function weekTiles({ smallCaps, contracts, themes }: NewThisWeek): WeekTi
   return [
     { href: '/small-caps', ...(smallCaps ? { figure: String(smallCaps.length), label: 'Small caps turning up', said: `${count(smallCaps.length, 'small company', 'small companies')} newly turning up${smallCaps.length ? `: ${smallCaps.join(', ')}` : ''}` } : missing('Small caps did not load')) },
     { href: '/awards', ...(contracts !== null ? { figure: String(contracts), label: 'Government contracts', said: `${count(contracts, 'new US government contract', 'new US government contracts')} to companies Lyra follows, among the week's largest` } : missing('Contracts did not load', 'Government contracts did not load')) },
-    { href: '/themes', ...(themes ? { figure: String(themes.length), label: themes.length === 1 ? `New theme: ${themeInWords(themes[0]!).replace(/ and .*/, '')}` : 'New themes', said: `${count(themes.length, 'theme', 'themes')} new in the top five by price${themes.length ? `: ${themes.map(themeInWords).join(', ')}` : ''}` } : missing('Themes did not load')) },
+    { href: '/themes', ...(themes ? { figure: String(themes.length), label: themes.length === 1 ? newThemeLabel(themes[0]!) : 'New themes', said: `${count(themes.length, 'theme', 'themes')} new in the top five by price${themes.length ? `: ${themes.map(themeInWords).join(', ')}` : ''}` } : missing('Themes did not load')) },
   ];
 }
 
@@ -39,19 +51,19 @@ const WAITING: Array<Pick<WeekTile, 'href' | 'label'>> = [
 
 /**
  * "New this week" on Home (home-v3.html, frame 1d): three counts, each opening its own page. The words under a figure
- * keep three lines on a phone whatever they say, so nothing below the card moves when the figures arrive. Under 360 a
- * tile is a row of its own: a third of that width is too narrow for "Government".
+ * keep three lines on a phone whatever they say, so nothing below the card moves when the figures arrive. Under 375, the
+ * width it is drawn at, a tile is a row of its own: a third of less is too narrow for "Government".
  */
 export function SimpleNewThisWeek({ week }: { week?: NewThisWeek }) {
   const tiles: Array<Pick<WeekTile, 'href' | 'label'> & Partial<WeekTile>> = week ? weekTiles(week) : WAITING;
   return (
     <SimpleSection title="New this week" icon={CalendarPlus} group="discover" sub={week ? `Since ${dayLabel(week.since)}` : 'The last 7 days'}>
-      <ul aria-busy={!week} data-new-this-week className="grid gap-[8px] py-[4px] min-[360px]:grid-cols-3">
+      <ul aria-busy={!week} data-new-this-week className="grid gap-[8px] py-[4px] min-[375px]:grid-cols-3">
         {tiles.map(({ href, figure, label, said }) => (
           <li key={href} className="min-w-0">
-            <Link href={href} prefetch={false} aria-label={said ?? label} className="flex h-full min-h-11 min-w-0 items-center gap-[12px] rounded-card border border-line bg-panel px-[12px] py-[8px] min-[360px]:block min-[360px]:p-[8px] min-[640px]:p-[12px]">
+            <Link href={href} prefetch={false} aria-label={said ?? label} className="flex h-full min-h-11 min-w-0 items-center gap-[12px] rounded-card border border-line bg-panel px-[12px] py-[8px] min-[375px]:block min-[375px]:p-[8px] min-[640px]:p-[12px]">
               {figure === undefined ? <span aria-hidden data-skeleton className={`block h-[1lh] w-[24px] shrink-0 text-title ${SKELETON}`} /> : <b className="block min-w-[24px] shrink-0 text-title font-bold tabular-nums tracking-[-0.01em] text-ink">{figure}</b>}
-              <span data-week-label className="block text-small text-ink-3 min-[360px]:min-h-[3lh] min-[640px]:min-h-[2lh]">{label}</span>
+              <span data-week-label className="block text-small text-ink-3 min-[375px]:min-h-[3lh] min-[640px]:min-h-[2lh]">{label}</span>
             </Link>
           </li>
         ))}
