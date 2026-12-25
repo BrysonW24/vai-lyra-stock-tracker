@@ -14,7 +14,8 @@ const send = vi.fn(async () => new Response('{}', { status: 200 }));
 /** The newest scan finished a day before a Tuesday, and nobody has been told. */
 function stoppedScan() {
   const runs: Record<string, () => unknown> = { select: () => runs, eq: () => runs, not: () => runs, order: () => runs, limit: async () => ({ data: [{ finished_at: '2026-12-21T17:00:00Z' }], error: null }) };
-  from.mockImplementation((table: string) => (table === 'stock_scanner_runs' ? runs : { insert: async () => ({ error: null }) }));
+  const claims = { select: () => ({ eq: () => ({ limit: async () => ({ data: [], error: null }) }) }), insert: async () => ({ error: null }), upsert: async () => ({ error: null }) };
+  from.mockImplementation((table: string) => (table === 'stock_scanner_runs' ? runs : claims));
 }
 
 beforeEach(() => {

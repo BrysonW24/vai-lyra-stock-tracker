@@ -12,10 +12,12 @@
  * missing on the next trading day does. A run of any result counts, one the market-hours guard skipped
  * included: this asks whether scans are being started and finished, and a failed scan pages on its own.
  *
- * Once per outage: one row in `read_claims` (migration 127) says whether the owner has been told. 'held' is
- * told, 'released' is not. Only the start that moves the row sends the message, and a message Telegram did
- * not accept moves the row back, so the next start tries again. A slow yes can therefore repeat a message;
- * the other way round an outage could go untold.
+ * Once per outage: two rows in `read_claims` (migration 127). The told row says whether the owner has been
+ * told, 'held' for yes. It is written only after Telegram has accepted the message, so it is never ahead of
+ * what was sent. The sending row stops two starts that overlap from both sending. It holds for SENDING_MS and
+ * then lapses on its own, so a start that stopped half way, or a write that landed late, holds up no later
+ * start: they are ten minutes apart. When it is not known whether a message or its record went through, the
+ * next start sends again: a message too many, never an outage nobody heard about.
  */
 import { createHash } from 'node:crypto';
 import { sydneyTime } from '@/lib/ai/pool-tally';
@@ -33,10 +35,13 @@ export const LATE_AFTER_MS = 3 * 3_600_000;
 const STEP_LIMIT_MS = 1_500;
 
 const TABLE = 'read_claims';
-/** One row for good: a hash of this name, with no reader in it. */
-export const SCAN_LATE_ROW = createHash('sha256').update('scan-late:owner-told').digest('hex');
+/** Two rows for good: a hash of each name, with no reader in it. */
+const rowOf = (name: string): string => createHash('sha256').update(name).digest('hex');
+export const TOLD_ROW = rowOf('scan-late:owner-told');
+export const SENDING_ROW = rowOf('scan-late:sending');
+/** Longer than one whole check can take (under 15 seconds), and shorter than the ten minutes between starts. */
+export const SENDING_MS = 2 * 60_000;
 
-type Mark = 'held' | 'released';
 export type ScanCheck = 'off' | 'unknown' | 'current' | 'closed_day' | 'already_told' | 'told_late' | 'told_back' | 'not_sent';
 
 const step = async (work: PromiseLike<unknown>): Promise<Answer> => (await within(STEP_LIMIT_MS, work)) as Answer;
@@ -57,58 +62,49 @@ async function newestFinish(client: SupabaseLike): Promise<number | null> {
   return Number.isFinite(at) ? at : null;
 }
 
-/** Moves the row from one mark to the other. True for the one start that moved it. `stamp` names that start. */
-async function move(client: SupabaseLike, from: Mark, to: Mark, stamp: string): Promise<boolean> {
-  const { data, error } = await step(
-    client.from(TABLE).update({ state: to, claimed_at: stamp }).eq('claim_hash', SCAN_LATE_ROW).eq('state', from).select('claim_hash'),
-  );
-  if (error) throw new Error('unmoved');
-  return Array.isArray(data) && data.length > 0;
+/** Whether the owner has been told of an outage that has not been called over. Throws when the database cannot say. */
+async function ownerTold(client: SupabaseLike): Promise<boolean> {
+  const { data, error } = await step(client.from(TABLE).select('state').eq('claim_hash', TOLD_ROW).limit(1));
+  if (error || !Array.isArray(data)) throw new Error('unreadable');
+  return (data[0] as { state?: string } | undefined)?.state === 'held';
 }
 
-async function markTold(client: SupabaseLike, stamp: string): Promise<boolean> {
-  const { error } = await step(client.from(TABLE).insert({ claim_hash: SCAN_LATE_ROW, state: 'held', claimed_at: stamp }));
-  if (!error) return true;
-  // 23505: the row is there from an earlier outage, or from this one.
-  if (error.code !== '23505') throw new Error('unmarked');
-  return move(client, 'released', 'held', stamp);
+/** True for the one start that may send now. */
+async function takeSending(client: SupabaseLike, nowMs: number): Promise<boolean> {
+  const claimed_at = new Date(nowMs).toISOString();
+  const made = await step(client.from(TABLE).insert({ claim_hash: SENDING_ROW, state: 'held', claimed_at }));
+  if (!made.error) return true;
+  if (made.error.code !== '23505') return false;
+  const lapsed = new Date(nowMs - SENDING_MS).toISOString();
+  const taken = await step(client.from(TABLE).update({ claimed_at }).eq('claim_hash', SENDING_ROW).lt('claimed_at', lapsed).select('claim_hash'));
+  return !taken.error && Array.isArray(taken.data) && taken.data.length > 0;
 }
 
-/** Undoes this start's own move and no other start's: the stamp has to match. */
-async function undo(client: SupabaseLike, to: Mark, stamp: string): Promise<void> {
+/** Sends, and only then records what the owner now knows. */
+async function tell(client: SupabaseLike, nowMs: number, state: 'held' | 'released', text: string): Promise<boolean> {
+  if (!(await takeSending(client, nowMs)) || !(await sendOwnerAlert(text))) return false;
   try {
-    await step(client.from(TABLE).update({ state: to }).eq('claim_hash', SCAN_LATE_ROW).eq('claimed_at', stamp));
+    await step(client.from(TABLE).upsert({ claim_hash: TOLD_ROW, state, claimed_at: new Date(nowMs).toISOString() }, { onConflict: 'claim_hash' }));
   } catch {
-    // The row stays as it is. Nothing here may reach the briefing.
+    // The message went. Without its record the next start sends it again.
   }
-}
-
-/** Marks the row, then sends. Whatever stops the message puts the mark back. */
-async function tell(client: SupabaseLike, mark: () => Promise<boolean>, before: Mark, stamp: string, text: string): Promise<'sent' | 'not_mine' | 'not_sent'> {
-  try {
-    if (!(await mark())) return 'not_mine';
-    if (await sendOwnerAlert(text)) return 'sent';
-  } catch {
-    // The database did not answer in time and may still have moved the row: put it back below.
-  }
-  await undo(client, before, stamp);
-  return 'not_sent';
+  return true;
 }
 
 /** Never throws. The answer is for tests: the job's reply does not carry it. */
 export async function checkScanIsCurrent(client: SupabaseLike, nowMs: number): Promise<ScanCheck> {
   try {
     if (!ownerAlertReady()) return 'off';
-    const finished = await newestFinish(client);
+    const [finished, told] = await Promise.all([newestFinish(client), ownerTold(client)]);
     if (finished === null) return 'unknown';
-    const stamp = new Date(nowMs).toISOString();
 
     if (nowMs - finished <= LATE_AFTER_MS) {
+      if (!told) return 'current';
       const text = ['Lyra: scans are back.', `The newest one finished at ${sydneyTime(finished)}.`].join('\n');
-      const told = await tell(client, () => move(client, 'held', 'released', stamp), 'held', stamp, text);
-      return told === 'sent' ? 'told_back' : told === 'not_mine' ? 'current' : 'not_sent';
+      return (await tell(client, nowMs, 'released', text)) ? 'told_back' : 'not_sent';
     }
 
+    if (told) return 'already_told';
     if (!isTradingDayOn(nyParts(new Date(nowMs)).date, 'US')) return 'closed_day';
     const text = [
       `Lyra: no scan has finished since ${sydneyTime(finished)}.`,
@@ -116,8 +112,7 @@ export async function checkScanIsCurrent(client: SupabaseLike, nowMs: number): P
       'The scheduled jobs on GitHub are the place to look.',
       'One more message comes when scans are back.',
     ].join('\n');
-    const told = await tell(client, () => markTold(client, stamp), 'released', stamp, text);
-    return told === 'sent' ? 'told_late' : told === 'not_mine' ? 'already_told' : 'not_sent';
+    return (await tell(client, nowMs, 'held', text)) ? 'told_late' : 'not_sent';
   } catch {
     return 'unknown';
   }
