@@ -17,10 +17,10 @@ import {
   shortPeriod, shownValue, when, type SecondLine,
 } from './figure-words';
 import { gapPeriod, periodLabel } from '@/lib/economy/period';
-import { dateWords, nextFigures } from '@/lib/economy/release-dates';
+import { absBackOn, dateWords, nextFigures } from '@/lib/economy/release-dates';
 import type { EconomyIndicator, EconomyQuestion, EconomyRead, EconomyVerdict } from '@/lib/economy/types';
 import { VerdictChip } from '@/components/economy/VerdictChip';
-import { QUESTION_SHORT, dayMonth, keptWords, primaryFigure, secondaryFigure } from '@/components/economy/economy-format';
+import { QUESTION_SHORT, dayMonth, keptWords, primaryFigure, secondaryFigure, sourceLinkWords } from '@/components/economy/economy-format';
 
 const CONTRIBUTION_IDS = new Set([
   'contribHousehold',
@@ -101,7 +101,7 @@ export function SourceList({ indicators }: { indicators: EconomyIndicator[] }) {
                 rel="noopener noreferrer"
                 className="inline-flex shrink-0 items-center gap-0.5 text-ink-2 underline-offset-2 hover:text-accent hover:underline min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11"
               >
-                {i.agency} release <ArrowUpRight size={11} />
+                {sourceLinkWords(i)} <ArrowUpRight size={11} />
               </a>
             )}
           </li>
@@ -460,7 +460,7 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
           {/* The chart's credit names the publication, as drawn; the agency's own key for the series is kept here. */}
           <p className="break-words text-xs text-ink-3">Series: {i.seriesKey}</p>
           <div className="flex flex-wrap gap-x-4">
-            {i.sourceUrl && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={i.sourceUrl}>{i.agency} release <ArrowUpRight size={14} /></a>}
+            {i.sourceUrl && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={i.sourceUrl}>{sourceLinkWords(i)} <ArrowUpRight size={14} /></a>}
             {next && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={next.url}>{next.agency === 'RBA' ? 'RBA schedule' : 'ABS calendar'} <ArrowUpRight size={14} /></a>}
           </div>
         </OpeningRow>
@@ -506,8 +506,15 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
   const shown = useMemo(() => new Set(groups.flatMap((group) => group.rows.map((i) => i.id))), [groups]);
   // The notice counts the tiles that say "Not available" under it, as drawn, and names none: each says so itself.
   // A figure with no tile that did not load says so in the detail it sits in.
-  const missing = groups.reduce((count, group) => count + group.rows.filter((i) => !readable(i)).length, 0);
-  const kept = groups.reduce((count, group) => count + group.rows.filter((i) => i.provenance === 'kept').length, 0);
+  const tiles = groups.flatMap((group) => group.rows);
+  const blank = tiles.filter((i): boolean => !readable(i));
+  // While the ABS has announced that it is switched off, its blanks say so: until the day it expects to be back, or until it answers.
+  const backOn = indicators.some((i) => i.agency === 'ABS' && i.provenance === 'live') ? null : absBackOn(today);
+  const waiting = backOn ? blank.filter((i) => i.agency === 'ABS').length : 0;
+  const missing = blank.length - waiting;
+  const kept = tiles.filter((i) => i.provenance === 'kept').length;
+  const throughRba = tiles.filter((i) => i.kept?.via).length;
+  const unrefreshed = kept - throughRba;
   const selected = indicators.find((i) => i.id === opened);
   const question = read.questions.find((q) => q.indicators.some((i) => i.id === opened));
   const decision = nextFigures('cashRate', today)?.date ?? null;
@@ -552,10 +559,22 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
     <div className="mx-auto min-w-0 max-w-[1200px] space-y-[12px] pb-24 xl:pb-6">
       <PageHeader title={ECONOMY_TITLE} sub={kept > 0 ? 'Official figures · ABS and RBA' : 'Latest official figures · ABS and RBA'} />
       <Finding indicators={indicators} living={read.livingStandards} />
-      {kept > 0 && (
+      {unrefreshed > 0 && (
         <Notice
-          headline={`${COUNT[kept] ?? kept} ${kept === 1 ? 'figure' : 'figures'} couldn't be refreshed.`}
-          lines={[kept === 1 ? 'It shows the last one Lyra read, with its date.' : 'Each shows the last one Lyra read, with its date.']}
+          headline={`${COUNT[unrefreshed] ?? unrefreshed} ${unrefreshed === 1 ? 'figure' : 'figures'} couldn't be refreshed.`}
+          lines={[unrefreshed === 1 ? 'It shows the last one Lyra read, with its date.' : 'Each shows the last one Lyra read, with its date.']}
+        />
+      )}
+      {throughRba > 0 && (
+        <Notice
+          headline={`${COUNT[throughRba] ?? throughRba} ABS ${throughRba === 1 ? 'figure comes' : 'figures come'} through the RBA.`}
+          lines={[throughRba === 1 ? "The ABS did not answer, so it shows the RBA's copy, with its date." : "The ABS did not answer, so each shows the RBA's copy, with its date."]}
+        />
+      )}
+      {backOn && waiting > 0 && (
+        <Notice
+          headline={`The ABS has its service switched off until ${dayMonth(backOn)}.`}
+          lines={[`${COUNT[waiting] ?? waiting} ${waiting === 1 ? 'figure is' : 'figures are'} waiting for it.`]}
         />
       )}
       {missing > 0 && (

@@ -131,6 +131,31 @@ describe('check-schema-drift: NOT-NULL parser (parseMigrationSchema)', () => {
     expect(notNull.get('foo').has('note')).toBe(false);
   });
 
+  it('reads a rule spread over several lines as a rule, never as columns (company_values)', () => {
+    const migration = readFileSync(new URL('../../../supabase/migrations/135_company_values.sql', import.meta.url), 'utf8');
+    const columns = [
+      'symbol', 'tried_at', 'read_at', 'price_at_read', 'profit_usd', 'profit_from', 'profit_to', 'no_profit_reason',
+      'diluted_shares', 'diluted_to', 'cover_shares', 'cover_on', 'no_value_reason',
+    ];
+    const { tables, notNull } = parseMigrationSchema(migration);
+    expect([...tables.get('company_values')]).toEqual(columns);
+    expect([...notNull.get('company_values')]).toEqual(['symbol', 'tried_at']);
+    expect(createTableColumns(migration)).toEqual([['company_values', columns]]);
+  });
+
+  it('splits at the commas between columns, not at those in brackets, quotes or comments', () => {
+    const sql =
+      "create table foo (id uuid primary key, kind text check (kind in ('a, b', 'it''s (c')),\n" +
+      '  -- the price, in dollars (not cents\n' +
+      '  price numeric(10, 2)\n    not null,\n' +
+      '  unique (id,\n    kind));\ncreate table bar (id uuid);';
+    const { tables, notNull, types } = parseMigrationSchema(sql);
+    expect([...tables.get('foo')]).toEqual(['id', 'kind', 'price']);
+    expect([...notNull.get('foo')]).toEqual(['id', 'price']); // a `not null` on the next line still counts
+    expect(types.get('foo').get('price')).toBe('numeric');
+    expect(createTableColumns(sql)).toEqual([['foo', ['id', 'kind', 'price']], ['bar', ['id']]]);
+  });
+
   it('honors add column NOT NULL and set/drop not null in order', () => {
     const { notNull } = parseMigrationSchema(
       'create table foo (id uuid);\n' +
