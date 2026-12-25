@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MoversStrip } from '@/components/radar/MoversStrip';
 import { RadarList } from '@/components/radar/RadarList';
 import { demoDashboardData } from '@/lib/demo-data';
 import { moversStrip, moversWords, ownLabels, pastWords } from '@/lib/market/movers';
@@ -79,6 +80,17 @@ describe('the places', () => {
   it('is not drawn for under twenty names, nor for made-up ones', () => {
     expect(moversStrip(SCAN.slice(0, 19), none)).toBeNull();
     expect(moversStrip(SCAN.map((signal) => ({ ...signal, sample: true })), none)).toBeNull();
+  });
+
+  it('says the moves could not be read when enough names were scanned and too few moves came back', () => {
+    const unread = MOVES.map(([symbol], at) => row(symbol, at < 5 ? 1 : Number.NaN));
+    render(<MoversStrip signals={unread} own={none} waits={false} />);
+    expect(screen.getByRole('status').textContent).toBe("The day's moves could not be read for enough names to draw it.");
+    expect(document.querySelector('[data-movers]')).toBeNull();
+    cleanup();
+    // Too few names scanned is not a failed read: nothing is drawn and nothing is said.
+    const { container } = render(<MoversStrip signals={unread.slice(0, 10)} own={none} waits={false} />);
+    expect(container.innerHTML).toBe('');
   });
 
   it('names a day only when every price is from it', () => {
