@@ -1373,6 +1373,8 @@ export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon
 
 /** The cells of a `tinted` table: a move that rose or fell. Anything else has no fill. */
 const CELL_TINT: Partial<Record<keyof typeof TONE, string>> = { up: 'bg-positive-tint', down: 'bg-negative-tint' };
+/** One such cell, for a table that draws its own rows as New or lasting does: the fill, and the figure in ink. */
+export const tintedCellClass = (tone: keyof typeof TONE = 'flat') => `text-ink min-[375px]:font-semibold shadow-[inset_0_0_0_1px_var(--lyra-panel)] ${CELL_TINT[tone] ?? ''}`;
 
 /**
  * Up to six names side by side: one column a name, one row a measure. The measure column stays put
@@ -1448,7 +1450,7 @@ export function CompareTable({
                 )}
               </th>
               {shown.map((name, index) => (
-                <td key={name} className={`${side} py-3 text-right font-mono tabular-nums ${tinted ? `text-ink min-[375px]:font-semibold shadow-[inset_0_0_0_1px_var(--lyra-panel)] ${CELL_TINT[row.values[index]?.tone ?? 'flat'] ?? ''}` : TONE[row.values[index]?.tone ?? 'flat']}`}>
+                <td key={name} className={`${side} py-3 text-right font-mono tabular-nums ${tinted ? tintedCellClass(row.values[index]?.tone) : TONE[row.values[index]?.tone ?? 'flat']}`}>
                   {row.values[index]?.text ?? '-'}
                 </td>
               ))}

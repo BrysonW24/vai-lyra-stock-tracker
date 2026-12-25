@@ -42,6 +42,21 @@ const show = (how: 'read' | 'lost' | 'waits') => async (page: Page) => {
   await phoneFit(page, grid);
   const cut = await grid.locator('td, th').evaluateAll((cells) => cells.filter((cell) => cell.scrollWidth > cell.clientWidth + 1).map((cell) => cell.textContent));
   expect.soft(cut, 'a figure runs out of its box').toEqual([]);
+  if (how === 'read') {
+    // As drawn: one fill for every rise, another for every fall, none for the rest, and each figure whole inside its fill.
+    const cells = await grid.locator('td').evaluateAll((all) => all.map((cell) => {
+      const words = document.createRange();
+      words.selectNodeContents(cell);
+      const [box, text] = [cell.getBoundingClientRect(), words.getBoundingClientRect()];
+      return { figure: cell.textContent ?? '', fill: getComputedStyle(cell).backgroundColor, out: text.left < box.left - 0.5 || text.right > box.right + 0.5 };
+    }));
+    const fills = (wanted: (figure: string) => boolean) => [...new Set(cells.filter(({ figure }) => wanted(figure)).map(({ fill }) => fill))];
+    const [rose, fell, rest] = [fills((figure) => /^\+/.test(figure)), fills((figure) => /^-\d/.test(figure)), fills((figure) => !/^(\+|-\d)/.test(figure))];
+    expect.soft([rose.length, fell.length], 'one fill each way').toEqual([1, 1]);
+    expect.soft(rose[0], 'a rise and a fall look different').not.toBe(fell[0]);
+    expect.soft(rest, 'no fill where nothing moved or nothing was read').toEqual(['rgba(0, 0, 0, 0)']);
+    expect.soft(cells.filter(({ out }) => out).map(({ figure }) => figure), 'a figure runs out of its fill').toEqual([]);
+  }
   await grid.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 };
 
