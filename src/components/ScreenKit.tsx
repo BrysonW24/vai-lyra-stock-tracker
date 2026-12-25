@@ -1345,9 +1345,10 @@ export function GroupLabel({ children, id }: { children: string; id?: string }) 
  * `number` starts the row with the numbered dot that marks it on the chart above, as ticker-v3.html draws
  * What is new; null leaves the dot's width empty, so a row with no dot lines up with the rows that have one.
  * `whole` shows every word of both lines, on as many lines as they need. `valueUnder` puts the figure on the small
- * line, so a long title has the row's full width.
+ * line, so a long title has the row's full width. `onOpen` makes the row a button that opens a sheet over the page,
+ * with the same arrow, as feedback-v3.html opens a post in Lyra; a row has `href` or `onOpen`, never both.
  */
-export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon, group = 'desk', external = false, tag, under, value, valueNote, number, whole = false, valueUnder = false }: { /** The figure sits at the end of the small line, not beside the title. */ valueUnder?: boolean; title: string; /** Show every word: nothing is cut to two lines. */ whole?: boolean; /** The number of its dot on the chart (`NumberDot`), or null for a row with no dot in a list that has some. */ number?: number | null; /** A figure before the arrow, with `valueNote` small under it, as ticker-v3.html ends a deal with its size ("US$1.0m" over "5,400 shares"). */ value?: string; valueNote?: string; meta?: ReactNode; /** The small line wraps and is never cut, for a line that ends in a date or a figure. */ metaWraps?: boolean; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind }; /** `ariaLabel` starts with the label and names this row ("Remove from this list: Add a dark mode"), since every row says the same words. */ under?: { label: string; ariaLabel: string; onClick: () => void } }) {
+export function HeadlineRow({ onOpen, title, meta, metaWraps = false, href, symbol, icon, group = 'desk', external = false, tag, under, value, valueNote, number, whole = false, valueUnder = false }: { /** Opens a sheet in place of a page. The row is then one button, named by its words. */ onOpen?: () => void; /** The figure sits at the end of the small line, not beside the title. */ valueUnder?: boolean; title: string; /** Show every word: nothing is cut to two lines. */ whole?: boolean; /** The number of its dot on the chart (`NumberDot`), or null for a row with no dot in a list that has some. */ number?: number | null; /** A figure before the arrow, with `valueNote` small under it, as ticker-v3.html ends a deal with its size ("US$1.0m" over "5,400 shares"). */ value?: string; valueNote?: string; meta?: ReactNode; /** The small line wraps and is never cut, for a line that ends in a date or a figure. */ metaWraps?: boolean; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind }; /** `ariaLabel` starts with the label and names this row ("Remove from this list: Add a dark mode"), since every row says the same words. */ under?: { label: string; ariaLabel: string; onClick: () => void } }) {
   const inside = (
     <>
       {number === undefined ? null : number === null ? (
@@ -1383,7 +1384,7 @@ export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon
           {valueNote ? <span className="block text-xs font-normal text-ink-3">{valueNote}</span> : null}
         </span>
       ) : null}
-      {href ? (external ? <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />) : null}
+      {href ? (external ? <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />) : onOpen ? <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : null}
     </>
   );
   // The render's two-line row: 8px above and below; a one-line row keeps the 52px floor.
@@ -1398,6 +1399,10 @@ export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon
         <Link href={href} prefetch={loadsAhead(href)} className={`${look} transition hover:bg-panel`}>
           {inside}
         </Link>
+      ) : onOpen ? (
+        <button type="button" aria-haspopup="dialog" onClick={onOpen} className={`${look} w-full text-left transition hover:bg-panel`}>
+          {inside}
+        </button>
       ) : (
         <div className={look}>{inside}</div>
       )}
