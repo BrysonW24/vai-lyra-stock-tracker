@@ -203,9 +203,10 @@ export const robotics = themeFacts({
             { title: 'Factory arms', second: 'Dangerous, repeated jobs', icon: 'factory', slot: 1, value: '603,307', from: ['ifr-summary', 'osha'] },
             { title: 'Moving goods', second: 'Heavy lifting', icon: 'truck', slot: 3, squares: 17, value: '117,488', from: ['ifr-slides', 'amazon-robots'] },
             // 55,941 guiding guests, 44,644 cleaning and 17,141 farming.
-            { title: 'Cleaning, farming', second: 'Guiding guests too', icon: 'spark', slot: 4, squares: 17, value: '117,726', from: ['ifr-slides'] },
+            { title: 'Guiding, cleaning', second: 'Farming too', icon: 'spark', slot: 4, squares: 17, value: '117,726', from: ['ifr-slides'] },
             { title: 'Medical', second: 'Over half are for surgery', icon: 'medical', slot: 7, squares: 2, value: '15,300', from: ['ifr-slides', 'ifr-surgical'] },
             { title: 'Humanoids', second: 'Jobs built for people', icon: 'robot', slot: 2, squares: 1, value: 'About 7,000', from: ['ifr-slides', 'agility-digit'] },
+            { title: 'Inspection', second: 'Maintenance too', icon: 'eye', slot: 5, squares: 1, value: '6,467', from: ['ifr-slides'] },
           ],
         },
         { kind: 'notice', tone: 'caution', title: 'Most humanoids are still trials', second: 'IFR says ordinary robots suit factories better today.', from: ['ifr-summary'] },

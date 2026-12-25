@@ -44,3 +44,14 @@ test('the kinds of money open one at a time, and Next goes on to the last part',
   await page.getByRole('link', { name: 'Next: What could go wrong' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'What could go wrong' })).toBeVisible();
 });
+
+test('every square in the crowd is one size, as each stands for the same number of robots', async ({ page }) => {
+  await asReturningVisitor(page);
+  for (const width of [320, 430]) {
+    await page.setViewportSize({ width, height: 812 });
+    await page.goto('/themes/robotics-automation/what-they-sell');
+    const wide = await page.getByRole('img', { name: /86 squares/ }).locator('.aspect-square').evaluateAll((squares) => squares.map((square) => square.getBoundingClientRect().width));
+    expect(wide).toHaveLength(87);
+    expect(Math.max(...wide) - Math.min(...wide), `at ${width}`).toBeLessThan(0.5);
+  }
+});

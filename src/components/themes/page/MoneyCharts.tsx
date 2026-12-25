@@ -15,8 +15,10 @@ export function MiniSquares({ count, slot, across = 6 }: { count: number; slot: 
 export function Crowd({ chart, small }: { chart: Of<'crowd'>; small: boolean }) {
   const { many, few, each } = chart;
   const across = 18;
+  const gap = small ? 1 : 3;
+  // Each block starts as wide as its own gaps and shares the rest by its columns, so every square is the same size.
   const block = ({ name, count, slot }: Of<'crowd'>['many'], columns: number) => (
-    <span key={name} className={`grid content-start ${small ? 'gap-px' : 'gap-[3px]'}`} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, flexGrow: columns, flexBasis: 0 }}>
+    <span key={name} className="grid content-start" style={{ gap: `${gap}px`, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, flexGrow: columns, flexBasis: `${(columns - 1) * gap}px` }}>
       {Array.from({ length: count }, (_, at) => <span key={at} className={`aspect-square ${small ? 'rounded-[1px]' : 'rounded-[3px]'} ${BG[slot]}`} />)}
     </span>
   );
