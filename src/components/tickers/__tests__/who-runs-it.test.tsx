@@ -146,6 +146,20 @@ describe('big investors', () => {
     await show({ insiders });
     expect(screen.getByText('What big investors hold did not load.')).toBeTruthy();
   });
+
+  it('say they did not load when nothing else is known either, where the card used to be left out', async () => {
+    read.big.mockResolvedValue({ rows: [], failed: true });
+    await show({});
+    expect(headings()).toEqual(['Who is buying and selling']);
+    expect(screen.getByText('What big investors hold did not load.')).toBeTruthy();
+  });
+
+  it('say so under who runs it as well', async () => {
+    read.big.mockResolvedValue({ rows: [], failed: true });
+    await show({ runs });
+    expect(headings()).toEqual(['Who runs it', 'Who is buying and selling']);
+    expect(screen.getByText('What big investors hold did not load.')).toBeTruthy();
+  });
 });
 
 describe('when there is nothing to show', () => {
