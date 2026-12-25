@@ -5,6 +5,9 @@ A row means the feed was read that day. A feed that failed, or whose newest stor
 so it can never pass for a quiet day. Every run marks the feeds that answered; the nightly run also counts, going back
 a week because some stories arrive late. Each count carries the version of the word lists that made it, and the first
 night under changed lists counts every story still stored again, so a new list never looks like a change in the news.
+
+A stop longer than that week leaves older days without a row. The nightly run finds them and adds the ones it can
+(add_missed_days), as far back as stories are stored. It only ever adds: a saved row is left as it is.
 """
 
 from __future__ import annotations
@@ -150,6 +153,54 @@ def stored_stories(client: Any, since: str) -> tuple[list[dict[str, Any]], dict[
     return own + [story for start in range(0, len(elsewhere), 100) for story in held("id", elsewhere[start : start + 100])], listed
 
 
+def add_missed_days(
+    client: Any, today: date, *, held_days: int, exceptions: Iterable[tuple[str, str]] = frozenset()
+) -> int:
+    """Add the days older than the counted week that have no row at all, where stored stories prove a feed was read.
+    Returns the rows added. It goes back `held_days`, which is how long stories are stored, and never writes over a row.
+
+    A day nobody can be proved to have read stays missing. So does a day with any row already: its total is saved, and
+    one more feed would make that total wrong. Both are said in the log."""
+    since = (today - timedelta(days=WINDOW_DAYS - 1)).isoformat()
+    oldest = (today - timedelta(days=held_days - 1)).isoformat()
+    saved = every_row(
+        lambda: client.table(TABLE).select("day,source_id,stories").gte("day", oldest).lt("day", since).order("day").order("source_id")
+    )
+    have = {row["day"] for row in saved}
+    never_counted = have - {row["day"] for row in saved if row["stories"] is not None}
+    days = [(today - timedelta(days=back)).isoformat() for back in range(held_days - 1, WINDOW_DAYS - 1, -1)]
+    missing = {day for day in days if day not in have}
+    filled: set[str] = set()
+    rows: list[dict[str, Any]] = []
+    if missing:
+        # Dates only, to see which days can be counted: most nights there are none, and no story is read again.
+        proof_from = (today - timedelta(days=held_days - 1 + STOPPED_AFTER_DAYS)).isoformat()
+        dated = every_row(
+            lambda: client.table("scout_items")
+            .select("id,source_id,published_at,created_at")
+            .in_("source_id", sorted(COUNTED))
+            .gte("published_at", proof_from)
+            .order("published_at")
+            .order("id")
+        )
+        published = {(_utc_day(story["published_at"]).isoformat(), story["source_id"]) for story in dated}
+        proved = {key: newest for key, newest in days_with_new_stories(dated).items() if key[0] in missing}
+        filled = {day for day, _ in proved.keys() & published}
+        read = {key: {"newest_on": newest.isoformat(), "recounted": True} for key, newest in proved.items() if key[0] in filled}
+        if read:
+            stories, listed = stored_stories(client, min(filled))
+            rows = counted_rows(read, stories, listed, exceptions)
+            client.table(TABLE).upsert(
+                rows, on_conflict="day,source_id", ignore_duplicates=True, returning=ReturnMethod.minimal
+            ).execute()
+    logger.info(
+        "missed days by theme, last %d days: added %d (%s); left missing %d, no feed is known to have been read with a "
+        "story to count; left empty %d, a feed was read and the count never ran",
+        held_days, len(filled), ", ".join(sorted(filled)) or "none", len(missing - filled), len(never_counted),
+    )
+    return len(rows)
+
+
 def record(
     client: Any,
     items: list[ScoutItem],
@@ -159,8 +210,8 @@ def record(
     held_days: int,
     exceptions: Iterable[tuple[str, str]] = frozenset(),
 ) -> int | str:
-    """Mark the feeds that answered today and, when `count`, count the last week. Returns the rows written, or why none
-    were. `held_days` is how long stories are stored: the furthest back a first count can go."""
+    """Mark the feeds that answered today and, when `count`, count the last week and add any older day that was missed.
+    Returns the rows written, or why none were. `held_days` is how long stories are stored: the furthest back a first count can go."""
     today = _utc_day(now)
     newest = newest_stories(items, today)
     if not newest:
@@ -202,4 +253,5 @@ def record(
     rows = counted_rows(read, stories, listed, exceptions)
     for start in range(0, len(rows), 500):
         client.table(TABLE).upsert(rows[start : start + 500], on_conflict="day,source_id", returning=ReturnMethod.minimal).execute()
-    return len(rows)
+    # A first count has just gone back over everything stored, so nothing can have been missed.
+    return len(rows) + (0 if first_count else add_missed_days(client, today, held_days=held_days, exceptions=exceptions))

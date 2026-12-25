@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+import logging
 import re
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -247,6 +249,35 @@ def test_changed_lists_recount_what_is_stored_and_keeps_which_days_were_really_r
     td.record(client, today, NOW, count=True, held_days=90)
     row = client.day("2026-12-01", NASA)
     assert (row["stories"], row["lists"], row["recounted"]) == (1, LISTS, False)
+
+
+def test_a_long_stop_is_made_good_by_adding_days_and_never_by_changing_a_saved_one(caplog):
+    caplog.set_level(logging.INFO)
+    client = _Client(
+        stories=[
+            stored(CISA, "2026-12-08", "2026-12-08"),  # its day has a saved total already
+            stored(NASA, "2026-12-09", "2026-12-09"),  # its day was marked read and never counted
+            stored(NASA, "2026-12-10", "2026-12-10", "NASA awards launch services contract for lunar lander"),
+            stored(NASA, "2026-12-11", "2026-12-12"),  # read on the 12th; nothing says anyone read on the 11th
+            stored(NASA, "2026-09-20", "2026-09-20"),  # further back than stories are kept
+        ],
+        days=[
+            {"day": "2026-12-08", "source_id": NASA, "newest_on": "2026-12-08", "stories": 5, "themes": {}, "lists": LISTS, "recounted": False},
+            {"day": "2026-12-09", "source_id": NASA, "newest_on": "2026-12-09", "stories": None, "themes": {}, "lists": None, "recounted": False},
+        ],
+    )
+    saved = copy.deepcopy(client.tables[td.TABLE])
+    today = [item(NASA, "2026-12-24T09:00:00+00:00")]
+    client.store(today, "2026-12-24")
+    assert td.record(client, today, NOW, count=True, held_days=90) == 4  # today and the missed day, each with its total
+    assert client.tables[td.TABLE][:2] == saved
+    older = {(r["day"], r["source_id"]): (r["stories"], r["themes"], r["recounted"]) for r in client.tables[td.TABLE][2:] if r["day"] < "2026-12-18"}
+    assert older == {("2026-12-10", source): (1, {"space-economy": 1}, True) for source in (NASA, td.ALL_FEEDS)}
+    assert "added 1 (2026-12-10); left missing 80" in caplog.text and "left empty 1" in caplog.text
+    # The next night finds nothing more to add, and changes nothing it added.
+    before = copy.deepcopy(client.tables[td.TABLE])
+    assert td.record(client, today, NOW, count=True, held_days=90) == 2
+    assert client.tables[td.TABLE] == before
 
 
 def test_the_version_moves_when_any_list_does(monkeypatch):

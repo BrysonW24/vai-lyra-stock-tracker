@@ -8,6 +8,9 @@ Only companies on the themes' own list are looked for, by the name a headline pr
 those listed in the United States: the four feeds are three US agencies and a robotics site, so a name listed elsewhere
 is said to be not counted, never shown as nought.
 
+When this count stops for longer than the week it goes back over, the nightly run finds the older days theme_days has
+and this has not, and adds them (add_missed_days). It only ever adds: a saved row is left as it is.
+
 scout_story_companies holds which companies each stored story names, so a page can list the week's stories. It is
 deleted with the story.
 """
@@ -119,13 +122,50 @@ def counted_rows(
     return rows, told
 
 
+def add_missed_days(client: Any, today: date, *, held_days: int, lists: str) -> int:
+    """Add the days older than the counted week that theme_days has counted and this count has no row for. Returns the
+    day rows added. It goes back `held_days`, which is how long stories are stored, and never writes over a row."""
+    since = (today - timedelta(days=td.WINDOW_DAYS - 1)).isoformat()
+    oldest = (today - timedelta(days=held_days - 1)).isoformat()
+
+    def older(table: str, columns: str) -> list[dict[str, Any]]:
+        return every_row(
+            lambda: client.table(table).select(columns).gte("day", oldest).lt("day", since).order("day").order("source_id")
+        )
+
+    have = {row["day"] for row in older(TABLE, "day,source_id")}
+    missed = {
+        (row["day"], row["source_id"])
+        for row in older(td.TABLE, "day,source_id,stories")
+        if row["stories"] is not None and row["day"] not in have and row["source_id"] in {*td.COUNTED, td.ALL_FEEDS}
+    }
+    days = sorted({day for day, _ in missed})
+    rows: list[dict[str, Any]] = []
+    if missed:
+        stories, listed = td.stored_stories(client, days[0])
+        rows, told = counted_rows(missed, stories, listed, lists)
+        # The stories first: a day's row is what says the day is done, so a run cut short here is picked up tomorrow.
+        for table, new, key in ((STORIES, told, "story_id"), (TABLE, rows, "day,source_id")):
+            for start in range(0, len(new), 500):
+                client.table(table).upsert(
+                    new[start : start + 500], on_conflict=key, ignore_duplicates=True, returning=ReturnMethod.minimal
+                ).execute()
+    logger.info(
+        "missed days by company, last %d days: added %d (%s); left missing %d, not counted by theme either",
+        held_days, len(days), ", ".join(days) or "none", held_days - td.WINDOW_DAYS - len(have) - len(days),
+    )
+    return len(rows)
+
+
 def record(client: Any, today: date, *, held_days: int, exceptions: Iterable[tuple[str, str]] = frozenset()) -> int | str:
-    """Count the last week by company, after theme_days has counted it. The first night, and the first under a changed
-    list, goes back over every story still stored. Returns the day rows written, or why none were."""
+    """Count the last week by company, after theme_days has counted it, and add any older day that was missed. The first
+    night, and the first under a changed list, goes back over every story still stored instead. Returns the day rows
+    written, or why none were."""
     lists = version(exceptions)
     since = (today - timedelta(days=td.WINDOW_DAYS - 1)).isoformat()
     try:
-        if not client.table(TABLE).select("day").eq("lists", lists).lt("day", since).limit(1).execute().data:
+        first_count = not client.table(TABLE).select("day").eq("lists", lists).lt("day", since).limit(1).execute().data
+        if first_count:
             since = (today - timedelta(days=held_days - 1)).isoformat()
         counted = every_row(
             lambda: client.table(td.TABLE).select("day,source_id,stories").gte("day", since).order("day").order("source_id")
@@ -137,9 +177,10 @@ def record(client: Any, today: date, *, held_days: int, exceptions: Iterable[tup
             client.table(TABLE).upsert(rows[start : start + 500], on_conflict="day,source_id", returning=ReturnMethod.minimal).execute()
         for start in range(0, len(told), 500):
             client.table(STORIES).upsert(told[start : start + 500], on_conflict="story_id", returning=ReturnMethod.minimal).execute()
+        added = 0 if first_count else add_missed_days(client, today, held_days=held_days, lists=lists)
     except Exception as exc:  # noqa: BLE001 - only "no such table" means "not applied yet"
         if getattr(exc, "code", "") == "PGRST205":
             logger.warning("%s is not there yet (migration %s): nothing counted by company", TABLE, MIGRATION)
             return f"waiting for migration {MIGRATION}"
         raise
-    return len(rows)
+    return len(rows) + added

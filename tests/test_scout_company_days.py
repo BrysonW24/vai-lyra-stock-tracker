@@ -133,6 +133,33 @@ def test_the_first_night_and_a_changed_list_go_back_over_every_stored_story(monk
         cd.company_names.cache_clear()
 
 
+def test_days_the_count_by_company_missed_are_added_and_a_saved_day_is_left_as_it_was(caplog):
+    caplog.set_level("INFO")
+    client = Client(
+        stories=[
+            stored(CISA, "2026-12-08", "2026-12-08", "Okta publishes an advisory"),
+            stored(CISA, "2026-12-10", "2026-12-10", "Fortinet releases a security update"),
+            stored(CISA, "2026-12-12", "2026-12-12", "Okta publishes another advisory"),
+        ],
+        days=[
+            counted("2026-12-08", CISA, 1), counted("2026-12-08", td.ALL_FEEDS, 1),
+            counted("2026-12-10", CISA, 1), counted("2026-12-10", td.ALL_FEEDS, 1),
+            counted("2026-12-12", CISA, None),  # read, never counted by theme
+            counted("2026-12-24", td.ALL_FEEDS, 0),
+        ],
+    )
+    client.tables[cd.TABLE] += [
+        {"day": "2026-12-08", "source_id": source, "companies": {"FTNT": 9}, "lists": cd.version()} for source in (CISA, td.ALL_FEEDS)
+    ]
+    assert cd.record(client, TODAY, held_days=90) == 3
+    assert client.company_day("2026-12-10", CISA) == client.company_day("2026-12-10", td.ALL_FEEDS) == {"FTNT": 1}
+    assert client.company_day("2026-12-08", CISA) == {"FTNT": 9}
+    assert client.company_day("2026-12-12", CISA) is None
+    assert [row["symbols"] for row in client.tables[cd.STORIES]] == [["FTNT"]]
+    assert "added 1 (2026-12-10); left missing 81" in caplog.text
+    assert cd.record(client, TODAY, held_days=90) == 1  # nothing left to add
+
+
 def test_tables_not_applied_yet_are_said_and_any_other_fault_is_raised():
     assert cd.MIGRATION in cd.record(Client(applied=False), TODAY, held_days=90)
     with pytest.raises(AttributeError):

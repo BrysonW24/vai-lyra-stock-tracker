@@ -1,0 +1,7 @@
+{
+  "title": "News counts catch up after a long stop",
+  "highlights": [
+    "If Lyra's nightly news count stops for more than a week, it now goes back and adds the days it missed, up to 90 days. A day it cannot be sure about still shows as not counted, never as nought."
+  ],
+  "bump": "patch"
+}
