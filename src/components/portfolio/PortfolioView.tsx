@@ -1203,6 +1203,11 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       below={
                         <>
                           {phone && <OpenHoldingButton symbol={holding.symbol} holdingKey={keyOf(holding)} onOpen={openHolding} />}
+                          {/* On a phone the row opens a page, so its day is not one tap in. When the prices do not share one
+                              close there is no day under the list either: each row then says its own (trace-back row 47). */}
+                          {phone && !closeDay && priced && Number.isFinite(holding.currentPrice) && (
+                            <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="mt-1 block" />
+                          )}
                           {(tag || flagged) && (
                             <div className="mt-[6px] flex flex-wrap items-center gap-2">
                               {tag && <Tag kind={tag.kind}>{tag.text}</Tag>}
