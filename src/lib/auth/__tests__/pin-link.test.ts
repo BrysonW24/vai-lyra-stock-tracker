@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { closeNewPin, hasMark, keepForgotEmail, linkIsSpent, NEW_PIN_OPEN, newPinOpenCookie, notePinLinkAsked, PIN_LINK_ASKED, pinLinkAskedCleared, plainPinError, takeForgotEmail } from '@/lib/auth/pin-link';
+import { closeNewPin, hasMark, keepForgotEmail, linkIsSpent, NEW_PIN_OPEN, newPinOpenCookie, noteLinkAsked, notePinLinkAsked, PIN_LINK_ASKED, pinLinkAskedCleared, plainPinError, SEND_GAP_MS, sendWaitMs, takeForgotEmail } from '@/lib/auth/pin-link';
 
 afterEach(() => sessionStorage.clear());
 
@@ -32,6 +32,29 @@ describe('the email typed on sign in', () => {
     keepForgotEmail('ana@example.com');
     keepForgotEmail('   ');
     expect(takeForgotEmail()).toBe('');
+  });
+});
+
+describe('the wait between asks', () => {
+  const NOW = Date.UTC(2026, 11, 25, 10, 0, 0);
+
+  it('is nothing before any ask', () => {
+    expect(sendWaitMs(NOW)).toBe(0);
+  });
+
+  it('is a minute from the ask, counting down, then nothing', () => {
+    noteLinkAsked(NOW);
+    expect(sendWaitMs(NOW)).toBe(SEND_GAP_MS);
+    expect(sendWaitMs(NOW + 20_000)).toBe(SEND_GAP_MS - 20_000);
+    expect(sendWaitMs(NOW + SEND_GAP_MS)).toBe(0);
+    expect(sendWaitMs(NOW + 10 * SEND_GAP_MS)).toBe(0);
+  });
+
+  it('ignores a note it cannot read, or one from after now', () => {
+    sessionStorage.setItem('lyra_pin_link_sent', 'soon');
+    expect(sendWaitMs(NOW)).toBe(0);
+    noteLinkAsked(NOW + 5_000);
+    expect(sendWaitMs(NOW)).toBe(0);
   });
 });
 

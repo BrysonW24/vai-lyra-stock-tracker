@@ -11,7 +11,7 @@ vi.mock('@/lib/supabase/client', () => ({
 }));
 
 import { ForgotPinForm } from '@/components/auth/ForgotPinForm';
-import { keepForgotEmail } from '@/lib/auth/pin-link';
+import { keepForgotEmail, SEND_GAP_MS } from '@/lib/auth/pin-link';
 
 afterEach(() => {
   cleanup();
@@ -98,15 +98,53 @@ describe('Forgot your PIN, step 2', () => {
     expect(words()).not.toMatch(/no account|not found|does not exist|has an account/i);
   });
 
-  it('sends it again to the same email', async () => {
+  /** The tab's note of the last ask, moved back so the minute has passed. */
+  const aMinuteLater = () => sessionStorage.setItem('lyra_pin_link_sent', String(Date.now() - SEND_GAP_MS - 1));
+
+  it('does not ask again inside a minute, and says to wait', async () => {
     await sent();
+    fireEvent.click(screen.getByRole('button', { name: 'Send it again' }));
+    expect(words()).toContain('Wait a minute, then send it again.');
+    expect(words()).toContain('Check your email');
+    expect(resetPasswordForEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits the same for a different email, and after the page is opened again', async () => {
+    await sent();
+    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
+    fireEvent.change(email(), { target: { value: 'someone-else@example.com' } });
+    submit();
+    expect(words()).toContain('Wait a minute, then send it again.');
+    cleanup();
+    render(<ForgotPinForm />);
+    fireEvent.change(email(), { target: { value: 'third@example.com' } });
+    submit();
+    expect(words()).toContain('Wait a minute, then send it again.');
+    expect(resetPasswordForEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits the same after an ask that failed', async () => {
+    resetPasswordForEmail.mockResolvedValue({ error: { message: 'boom' } });
+    render(<ForgotPinForm />);
+    fireEvent.change(email(), { target: { value: 'sam@example.com' } });
+    submit();
+    await waitFor(() => expect(words()).toContain('The email was not sent. Nothing has changed.'));
+    submit();
+    expect(words()).toContain('Wait a minute, then send it again.');
+    expect(resetPasswordForEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends it again to the same email once the minute has passed', async () => {
+    await sent();
+    aMinuteLater();
     fireEvent.click(screen.getByRole('button', { name: 'Send it again' }));
     await waitFor(() => expect(resetPasswordForEmail).toHaveBeenCalledTimes(2));
     expect(resetPasswordForEmail.mock.calls[1]![0]).toBe('sam@example.com');
   });
 
-  it('says to wait when asked too often, and stays on the step', async () => {
+  it("puts the service's own too-many in Lyra's words, and stays on the step", async () => {
     await sent();
+    aMinuteLater();
     resetPasswordForEmail.mockResolvedValue({ error: { message: 'email rate limit exceeded' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send it again' }));
     await waitFor(() => expect(words()).toContain('Too many tries. Wait a minute and try again.'));

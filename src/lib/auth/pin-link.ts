@@ -59,6 +59,30 @@ export function takeForgotEmail(): string {
   }
 }
 
+/** After a link is asked for, the next ask waits this long, whatever the email and whatever the answer was. */
+export const SEND_GAP_MS = 60_000;
+const SENT_KEY = 'lyra_pin_link_sent';
+
+/** A link was asked for at `now`. Kept in this tab, so a reload or a different email waits the same. */
+export function noteLinkAsked(now: number): void {
+  try {
+    sessionStorage.setItem(SENT_KEY, String(now));
+  } catch {
+    // A browser that keeps nothing: there is no wait to keep.
+  }
+}
+
+/** How long until the next ask may go, in ms. 0 when it may go now. */
+export function sendWaitMs(now: number): number {
+  try {
+    const at = Number(sessionStorage.getItem(SENT_KEY));
+    if (!Number.isFinite(at) || at <= 0 || at > now) return 0;
+    return Math.max(0, at + SEND_GAP_MS - now);
+  } catch {
+    return 0;
+  }
+}
+
 /** What the account service said when a link could not be sent or a PIN could not be saved, in Lyra's words. */
 export function plainPinError(message: string, doing: 'send' | 'save'): string {
   const text = message.toLowerCase();

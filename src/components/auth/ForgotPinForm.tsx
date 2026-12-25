@@ -7,8 +7,10 @@ import { emailProblem } from '@/components/forms/checks';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, EmptyState, ICON, Notice } from '@/components/ScreenKit';
 import { PageHeader, StepHeader, TextField } from '@/components/ScreenKitForms';
-import { notePinLinkAsked, plainPinError, takeForgotEmail } from '@/lib/auth/pin-link';
+import { noteLinkAsked, notePinLinkAsked, plainPinError, sendWaitMs, takeForgotEmail } from '@/lib/auth/pin-link';
 
+/** Not in the drawing: the words for asking again too soon. */
+const WAIT = 'Wait a minute, then send it again.';
 const TEXT_LINK = 'inline-flex min-h-11 items-center justify-center px-3 text-sm font-semibold text-blue-info hover:underline';
 
 /**
@@ -32,9 +34,15 @@ export function ForgotPinForm() {
 
   async function send(to: string) {
     if (!supabase) return;
+    // One ask a minute from this tab, the same for every email, so the wait says nothing about any of them.
+    if (sendWaitMs(Date.now()) > 0) {
+      setFailed(WAIT);
+      return;
+    }
     setFailed(null);
     setSending(true);
     notePinLinkAsked();
+    noteLinkAsked(Date.now());
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(to, { redirectTo: `${window.location.origin}/auth/callback` });
       if (error) setFailed(plainPinError(error.message, 'send'));
@@ -113,7 +121,7 @@ export function ForgotPinForm() {
           />
           <div className="mt-auto grid gap-2 pt-2">
             <Action type="submit" block disabled={sending}>
-              {sending ? 'Sending the link' : failed ? 'Try again' : 'Email me a link'}
+              {sending ? 'Sending the link' : failed && failed !== WAIT ? 'Try again' : 'Email me a link'}
             </Action>
             <Action quiet block href="/auth/login">Back to sign in</Action>
           </div>

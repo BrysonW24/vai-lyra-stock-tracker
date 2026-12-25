@@ -15,8 +15,17 @@ export async function GET(request: Request) {
   const code = searchParams.get('code');
   const next = safeInternalPath(searchParams.get('next'));
 
+  // A link asked for from Forgot your PIN, in this browser. One that comes back broken goes to the new PIN page, which says so.
+  const askedForPin = hasMark(request.headers.get('cookie'), PIN_LINK_ASKED);
+  const linkDidNotWork = () => {
+    const failed = NextResponse.redirect(`${origin}/auth/new-pin`);
+    failed.cookies.set(pinLinkAskedCleared);
+    return failed;
+  };
+
+  // An old or used link comes back with no code.
   if (!code) {
-    return NextResponse.redirect(`${origin}/auth/login?error=missing_code`);
+    return askedForPin ? linkDidNotWork() : NextResponse.redirect(`${origin}/auth/login?error=missing_code`);
   }
 
   const supabase = await createSupabaseServerClient();
@@ -24,15 +33,12 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${origin}${next}`); // demo mode - nothing to exchange
   }
 
-  // A link asked for from Forgot your PIN, in this browser, goes on to the new PIN page, which says so if it failed.
-  const forNewPin = hasMark(request.headers.get('cookie'), PIN_LINK_ASKED);
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
+  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) {
-    if (!forNewPin) return NextResponse.redirect(`${origin}/auth/login?error=confirm_failed`);
-    const failed = NextResponse.redirect(`${origin}/auth/new-pin`);
-    failed.cookies.set(pinLinkAskedCleared);
-    return failed;
+    return askedForPin ? linkDidNotWork() : NextResponse.redirect(`${origin}/auth/login?error=confirm_failed`);
   }
+  // The link itself says what kind it is: only a new PIN link opens the new PIN page, whatever else was asked for here.
+  const forNewPin = (data as { redirectType?: string | null } | null)?.redirectType === 'recovery';
 
   // A confirmed sign-in address is proof it belongs to this account.
   const user = (await supabase.auth.getUser?.())?.data.user;
