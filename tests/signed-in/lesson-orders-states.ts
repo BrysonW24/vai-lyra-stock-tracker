@@ -1,14 +1,18 @@
 import type { Page } from '@playwright/test';
 import { reader } from './session';
 
-const LESSONS = ['order-types', 'stops-and-stop-limits', 'short-selling', 'options-a-call', 'options-a-put', 'margin-loans', 'leveraged-and-inverse-funds'];
+const LESSONS = [
+  ...['order-types', 'stops-and-stop-limits', 'short-selling', 'options-a-call', 'options-a-put', 'options-selling-a-call', 'margin-loans', 'leveraged-and-inverse-funds', 'futures', 'cfds'].map((id) => `orders-and-instruments/${id}`),
+  'dividends-and-tax/dividends-and-franking',
+  'dividends-and-tax/tax-on-a-sale',
+];
 const each = { user: reader('alerts-reader@example.test'), darkToo: true };
 
-/** Lessons 27 to 33 (learn-lessons-new-instruments-v3.html): each on its picture, and the first with its question answered. */
+/** Orders and instruments, and Dividends and tax (learn-lessons-new-instruments-v3.html and -2-v3.html): each on its picture, and the first with its question answered. */
 export const LESSON_ORDERS_STATES = [
   ...LESSONS.map((lesson) => ({
-    name: `lesson-${lesson}`,
-    path: `/education/lesson/orders-and-instruments/${lesson}`,
+    name: `lesson-${lesson.split('/')[1]}`,
+    path: `/education/lesson/${lesson}`,
     open: async (page: Page) => page.getByText('Try it').waitFor(),
     ...each,
   })),

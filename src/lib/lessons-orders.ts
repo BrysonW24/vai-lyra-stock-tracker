@@ -1,4 +1,5 @@
 import type { Lesson, Track } from '@/lib/lessons';
+import { CFDS, FUTURES, SELLING_A_CALL } from '@/lib/lessons-more-instruments';
 
 /**
  * Learn's track after "What you can own" (learn-lessons-new-instruments-v3.html, files 27 to 33; on screen each is
@@ -106,7 +107,7 @@ const LESSONS: Lesson[] = [
           'A stop-limit will not sell below its limit.',
           'In a gap like this one it may not sell at all.',
         ],
-        tryIt: { screen: 'position-size', does: 'with its stop price', note: "Lyra's calculator assumes the stop sells at its price." },
+        tryIt: { screen: 'position-size', does: 'with its stop price', note: ["Lyra's calculator assumes the stop sells at its price."] },
       },
       {
         kind: 'question',
@@ -266,6 +267,7 @@ const LESSONS: Lesson[] = [
     ],
     learned: 'You can say when a bought put pays, and when it expires worthless.',
   },
+  SELLING_A_CALL,
   {
     id: 'margin-loans',
     title: 'Margin loans',
@@ -366,6 +368,8 @@ const LESSONS: Lesson[] = [
     ],
     learned: 'You know these funds aim at one day, not at a long hold.',
   },
+  FUTURES,
+  CFDS,
 ];
 
 export const ORDERS_AND_INSTRUMENTS: Track = {

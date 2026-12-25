@@ -26,10 +26,10 @@ const play = (n: number) => render(<LessonPlayer trackId={TRACK} trackTitle={tra
 const tryRow = () => screen.getByText('Try it').closest('li')!;
 
 describe('Orders and instruments', () => {
-  it('comes after What you can own, seven lessons counted 1 to 7 inside the track, each opened by its own id', () => {
+  it('comes after What you can own, ten lessons counted 1 to 10 inside the track, each opened by its own id', () => {
     expect(TRACKS.indexOf(track)).toBe(TRACKS.findIndex((one) => one.id === 'what-you-can-own') + 1);
     // The ids the lessons list finds each tile's shape by.
-    expect(track.lessons.map((lesson) => lesson.id)).toEqual(['order-types', 'stops-and-stop-limits', 'short-selling', 'options-a-call', 'options-a-put', 'margin-loans', 'leveraged-and-inverse-funds']);
+    expect(track.lessons.map((lesson) => lesson.id)).toEqual(['order-types', 'stops-and-stop-limits', 'short-selling', 'options-a-call', 'options-a-put', 'options-selling-a-call', 'margin-loans', 'leveraged-and-inverse-funds', 'futures', 'cfds']);
     expect(lessonNumber(TRACK, 'options-a-put')).toBe(5);
     expect(track.lessons.map((lesson, index) => [shownNumber(track, index + 1), lesson.title])).toEqual([
       [1, 'Order types'],
@@ -37,13 +37,16 @@ describe('Orders and instruments', () => {
       [3, 'Short selling'],
       [4, 'Options: a call'],
       [5, 'Options: a put'],
-      [6, 'Margin loans'],
-      [7, 'Leveraged and inverse funds'],
+      [6, 'Options: selling a call'],
+      [7, 'Margin loans'],
+      [8, 'Leveraged and inverse funds'],
+      [9, 'Futures'],
+      [10, 'CFDs'],
     ]);
     expect(lessonLink(TRACK, 'margin-loans')).toBe('/education/lesson/orders-and-instruments/margin-loans');
   });
 
-  it.each([1, 3, 4, 5, 6, 7])('lesson %i says Lyra has nowhere to try it, and its row opens nothing', (n) => {
+  it.each([1, 3, 4, 5, 7, 8])('lesson %i says Lyra has nowhere to try it, and its row opens nothing', (n) => {
     play(n);
     const row = tryRow();
     expect(row.textContent).toMatch(/^Try itLyra/);
@@ -104,7 +107,7 @@ describe('Orders and instruments', () => {
   });
 
   it('shows why an answer is right, then the win', () => {
-    play(6);
+    play(7);
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     fireEvent.click(screen.getByText('$4,000'));
     expect(screen.getByText('$20,000 becomes $14,000, and the $10,000 loan is still owed.')).toBeTruthy();

@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import type { MarkedChart } from '@/components/ScreenKitMarked';
 import type { Sketch } from '@/components/education/LessonSketch';
+import { DIVIDENDS_AND_TAX } from '@/lib/lessons-more-instruments';
 import { ORDERS_AND_INSTRUMENTS } from '@/lib/lessons-orders';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 
@@ -56,6 +57,8 @@ export const TRY_SCREENS = {
   dividends: { name: 'Calculators, Dividends', href: '/calculators' },
   cybersecurity: { name: 'Themes, Cybersecurity', href: '/themes/cybersecurity' },
   economy: { name: 'Australian Economy', href: '/economy' },
+  commodities: { name: 'Commodities', href: '/commodities' },
+  'check-a-trade': { name: 'Portfolio, Check a trade first', href: '/portfolio' },
 } as const;
 export type TryScreen = keyof typeof TRY_SCREENS;
 
@@ -65,7 +68,7 @@ export type LessonCardData =
    * what it shows, only what the picture cannot say, and a screen to try it on. Its question follows. The picture's
    * `caption` is the line under the card. A new lesson of this kind needs its entry here and nothing else.
    */
-  | { kind: 'picture'; picture: LessonPicture; line: string; lines: string[]; tryIt: { screen: TryScreen; does: string; /** The tile's colour, by what the reader does there. Practice when left out. */ group?: 'practice' | 'research' | 'discover' | 'desk'; /** One more line under the row, for what the screen leaves out. */ note?: string } | { /** Lyra has nowhere to try this: one plain line that says so, and the row opens nothing. */ says: string } }
+  | { kind: 'picture'; picture: LessonPicture; line: string; lines: string[]; tryIt: { screen: TryScreen; does: string; /** The tile's colour, by what the reader does there. Practice when left out. */ group?: 'practice' | 'research' | 'discover' | 'desk'; /** More lines under the row, a sentence each, for what the screen leaves out. */ note?: string[] } | { /** Lyra has nowhere to try this: one plain line that says so, and the row opens nothing. */ says: string } }
   /** One idea: a small label, the big line, up to three short lines, and the picture it leads with. */
   | { kind: 'idea'; label: string; line: string; lines: string[]; picture?: LessonPicture }
   /** A short list under the big line: each row a name and one line, as the map of markets is drawn. */
@@ -2029,6 +2032,7 @@ export const TRACKS: Track[] = [
     ],
   },
   ORDERS_AND_INSTRUMENTS,
+  DIVIDENDS_AND_TAX,
 ];
 
 export function getTrack(id: string): Track | undefined {

@@ -48,6 +48,8 @@ const TRY_ICON: Record<TryScreen, LucideIcon> = {
   dividends: Calculator,
   cybersecurity: Shapes,
   economy: Landmark,
+  commodities: ChartLine,
+  'check-a-trade': ClipboardList,
 };
 
 /** A whole lesson on one card (learn-lesson-visuals-1-9-b-v3.html): its picture, what it shows, what it cannot say, and a screen to try it on. */
@@ -78,7 +80,7 @@ function PictureCard({ card }: { card: Extract<LessonCardData, { kind: 'picture'
             <PlainRow tall name="Try it" second={`${screen.name}: ${tryIt.does}`} icon={TRY_ICON[tryIt.screen]} group={tryIt.group ?? 'practice'} href={screen.href} chevron />
           )}
         </ul>
-        {'note' in tryIt && tryIt.note ? <p data-try-note className="px-[16px] pb-[12px] text-small text-ink-2">{tryIt.note}</p> : null}
+        {'note' in tryIt && tryIt.note ? <p data-try-note className="px-[16px] pb-[12px] text-small text-ink-2">{tryIt.note.join(' ')}</p> : null}
       </section>
       <p className="text-xs text-ink-3">{picture.caption}</p>
     </>
