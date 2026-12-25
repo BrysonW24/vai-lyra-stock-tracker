@@ -45,9 +45,14 @@ for (const route of themesWithFacts().flatMap((slug) => pagesOf(slug).map((part)
       expect(pressed.targetCount, `${route} at ${width}: nothing to press was found`).toBeGreaterThan(0);
       const cut = await page.getByRole('radio').evaluateAll((tabs) => tabs.filter((tab) => tab.scrollWidth > tab.clientWidth).map((tab) => tab.textContent));
       expect.soft(cut, `${route} at ${width}: a tab narrower than its word`).toEqual([]);
-      const broken = await page.locator('main').evaluate(wordsBrokenInTwo);
-      expect.soft(broken, `${route} at ${width}: words broken in two`).toEqual([]);
       expect.soft(pressed.tapCount, `${route} at ${width}: press areas under 44px: ${pressed.tap.join(' | ')}`).toBe(0);
+      // Every tab is opened, as a closed one has no lines to measure. The first is open again for the next width.
+      const tabs = await page.locator('main').getByRole('radio').all();
+      for (const tab of tabs.length > 0 ? [...tabs, tabs[0]!] : [null]) {
+        await tab?.click();
+        const broken = await page.locator('main').evaluate(wordsBrokenInTwo);
+        expect.soft(broken, `${route} at ${width}: words broken in two`).toEqual([]);
+      }
     }
     expect(problems.filter((problem) => /#418|#423|#425|hydrat|did not match|uncaught/i.test(problem))).toEqual([]);
   });
