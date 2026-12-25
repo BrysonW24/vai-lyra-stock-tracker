@@ -1,0 +1,8 @@
+{
+  "title": "The daily goal message's picture is never used if it was drawn too late",
+  "highlights": [
+    "Nothing changes on any screen, and the daily goal message stays off for everyone but the owner.",
+    "A picture that could not be drawn in the time allowed is left out, and the words go alone."
+  ],
+  "bump": "patch"
+}
