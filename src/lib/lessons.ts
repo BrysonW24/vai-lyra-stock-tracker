@@ -5,8 +5,9 @@ import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 /**
  * Learn's lessons (learn-lesson.html): short cards a thumb can tap through, one idea per card, one
  * question, then a win. Lessons are written here as data, in plain words, and served as they are: no
- * model writes or serves one. Every example is a made-up name or a made-up shape and says so; no lesson
- * is about a named share, and none says to buy or sell.
+ * model writes or serves one. Every figure is made up and says so. A well-known ticker may stand over made-up
+ * figures in a picture's `caption` ("MSFT · made-up figures") and nowhere else: no lesson says anything about a
+ * real company, and none says to buy or sell.
  *
  * Only tracks with written lessons are listed. More tracks join this list as their lessons are written
  * and approved (the proposed list is in learn-home.html).
@@ -26,7 +27,7 @@ export type LessonPicture = { label: string; caption: string } & (
   /** Amounts side by side, each a share of `of`. Rows with no `tone` are grey, the last in the accent. `mark` is one height to read them all against. */
   | { kind: 'amounts'; rows: Array<{ name: string; value: number; text: string; tone?: 'quiet' | 'accent' | 'positive' | 'negative' }>; of: number; mark?: { at: number; name: string } }
   /** A shape with its parts named on it (`MarkedChart`), and signs to tick off under it. */
-  | ({ kind: 'marked'; signs?: Array<{ name: string; second?: string }> } & Omit<ComponentProps<typeof MarkedChart>, 'label'>)
+  | ({ kind: 'marked'; /** What its marks are, for the key under it. */ markName?: string; signs?: Array<{ name: string; second?: string }> } & Omit<ComponentProps<typeof MarkedChart>, 'label'>)
 );
 
 /** The screens a lesson's "Try it" row can open. Add one here only when its page exists. */
@@ -44,7 +45,7 @@ export type TryScreen = keyof typeof TRY_SCREENS;
 
 export type LessonCardData =
   /**
-   * A whole lesson on one card, picture first (learn-lesson-visuals-1-9-b-v3.html): the picture, one headline that says
+   * A whole lesson on one card, picture first (learn-lesson-visuals-1-9-c-v3.html): the picture, one headline that says
    * what it shows, only what the picture cannot say, and a screen to try it on. Its question follows. The picture's
    * `caption` is the line under the card. A new lesson of this kind needs its entry here and nothing else.
    */
@@ -716,7 +717,7 @@ export const TRACKS: Track[] = [
               marks: [{ at: 7, kind: 'buy' }],
               labels: [
                 { says: 'Felt safest, $160', look: 'tip', side: 'over', at: 7, value: 160 },
-                { says: 'Then $120', look: 'plain', at: 11, value: 92 },
+                { says: 'Then $120', look: 'plain', side: 'under', at: 11, value: 120 },
               ],
               days: ['Week 1', 'Week 12'],
               label: 'A made-up share rises from $80 to $160 by week 8, is bought there, then falls back to $120 by week 12',
@@ -751,14 +752,20 @@ export const TRACKS: Track[] = [
           {
             kind: 'picture',
             picture: {
-              kind: 'amounts',
-              rows: [
-                { name: 'First trade', value: 500, text: '$500', tone: 'quiet' },
-                { name: 'Second, to win it back', value: 1000, text: '$1,000', tone: 'accent' },
-                { name: 'Third', value: 2000, text: '$2,000', tone: 'negative' },
+              kind: 'marked',
+              lines: [{ look: 'own', steps: true, points: [500, 1000, 2000, 2000] }],
+              top: 2600,
+              bottom: 0,
+              grid: [500, 1000, 2000],
+              marks: [{ at: 1, value: 500, kind: 'results' }, { at: 2, value: 1000, kind: 'results' }],
+              markName: 'A loss',
+              labels: [
+                { says: '$500', look: 'tip', side: 'over', at: 0.5, value: 500 },
+                { says: '$1,000', look: 'tip', side: 'over', at: 1.5, value: 1000 },
+                { says: '$2,000', look: 'tip', side: 'over', at: 2.5, value: 2000 },
               ],
-              of: 2000,
-              label: 'Three trades in one made-up day, each twice the last',
+              days: ['Morning', 'Close'],
+              label: 'Trade size through one made-up day: $500, then $1,000 after a loss, then $2,000 after another loss',
               caption: 'A made-up day',
             },
             line: 'Each trade gets bigger.',
@@ -791,22 +798,31 @@ export const TRACKS: Track[] = [
           {
             kind: 'picture',
             picture: {
-              kind: 'amounts',
-              rows: [
-                { name: '10 trades', value: 100, text: '$100 in fees', tone: 'quiet' },
-                { name: '50 trades', value: 500, text: '$500', tone: 'accent' },
-                { name: '200 trades', value: 2000, text: '$2,000', tone: 'negative' },
+              kind: 'marked',
+              lines: [
+                { look: 'up', points: [10000, 10150, 10050, 10300, 10250, 10450, 10400, 10600, 10700, 10650, 10850, 11000] },
+                // The same share, less $2,000 of fees spread evenly over the year.
+                { look: 'own', points: [10000, 9968, 9686, 9755, 9523, 9541, 9309, 9327, 9245, 9014, 9032, 9000] },
               ],
-              of: 2000,
-              label: 'What a made-up $10 fee adds up to in a year',
-              caption: 'A made-up year of fees',
+              top: 11600,
+              bottom: 7600,
+              grid: [11000, 10000, 9000],
+              shade: { from: 0, to: 11, tone: 'negative', line: 1 },
+              labels: [
+                { says: 'Left alone, $11,000', look: 'plain', at: 11, value: 11000 },
+                { says: 'Fees, $2,000', look: 'tip', side: 'over', at: 10, value: 9240 },
+                { says: 'Traded 200 times, $9,000', look: 'plain', side: 'under', at: 11, value: 9000 },
+              ],
+              days: ['Jan', 'Dec'],
+              label: 'One made-up share over a year, from $10,000: left alone it ends at $11,000, and traded 200 times it ends at $9,000, with $2,000 gone in fees',
+              caption: 'A made-up year, $10,000 put in',
             },
             line: 'More trades, more fees.',
             lines: [
               'Doing nothing is a choice, and often a good one.',
               'Many days have no setup that fits your plan.',
-              'Say each trade costs $10, a made-up fee.',
-              'Two hundred trades cost $2,000 before any of them wins or loses.',
+              'Say each trade costs $10, a made-up fee, and the trades neither win nor lose.',
+              'Two hundred trades cost $2,000.',
             ],
             tryIt: { screen: 'paper-bot', does: 'read its fees line' },
           },
@@ -891,12 +907,12 @@ export const TRACKS: Track[] = [
               marks: [{ at: 11, kind: 'dividend' }],
               labels: [
                 { says: 'Back near its average', look: 'tip', side: 'over', at: 11, value: 52 },
-                { says: 'Price', look: 'plain', at: 19, value: 67 },
-                { says: 'Average', look: 'plain', at: 19, value: 51 },
+                { says: 'Price', look: 'plain', at: 19, value: 68 },
+                { says: 'Average', look: 'plain', side: 'under', at: 2, value: 42.2 },
               ],
               days: ['Jan', 'Mar', 'May'],
               label: 'A made-up price rises from January to May, staying above its dashed average and coming back near it in March',
-              caption: 'A made-up share over 5 months',
+              caption: 'MSFT · made-up figures',
             },
             line: 'Above a rising average, the trend is up.',
             lines: [
@@ -937,11 +953,11 @@ export const TRACKS: Track[] = [
               marks: [{ at: 6, kind: 'dividend' }, { at: 13, kind: 'dividend' }, { at: 20, kind: 'dividend' }],
               labels: [
                 { says: 'Resistance, $60', look: 'plain', at: 0, value: 60 },
-                { says: 'Support, $40', look: 'plain', at: 0, value: 34 },
+                { says: 'Support, $40', look: 'plain', side: 'under', at: 0, value: 40 },
               ],
               days: ['Jan', 'Feb', 'Mar'],
               label: 'A made-up price moves between a floor at $40, which it touches three times, and a ceiling at $60',
-              caption: 'A made-up share over 3 months',
+              caption: 'AAPL · made-up figures',
             },
             line: 'Price keeps turning at the same levels.',
             lines: [
@@ -990,7 +1006,7 @@ export const TRACKS: Track[] = [
                 { name: 'Price close to its low' },
               ],
               label: 'A made-up share falls hard from $60 to $32, then steadies and starts to turn in the last three weeks',
-              caption: 'A made-up share over 12 weeks',
+              caption: 'ADBE · made-up figures',
             },
             line: 'Lyra looks for a fall that is starting to turn.',
             lines: [
@@ -1031,7 +1047,7 @@ export const TRACKS: Track[] = [
               of: 2,
               mark: { at: 1, name: 'A normal day, 1.0x' },
               label: 'How busy three made-up days were, each with the same 3% rise',
-              caption: 'Three made-up days',
+              caption: 'NVDA · three made-up days',
             },
             line: 'The same rise means more on a busy day.',
             lines: [

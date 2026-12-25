@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The picture-first lessons (learn-lesson-visuals-1-9-b-v3.html): the picture leads, one headline says what it shows, a
+ * The picture-first lessons (learn-lesson-visuals-1-9-c-v3.html): the picture leads, one headline says what it shows, a
  * Try it row opens a screen that exists, then the question. And the lesson's own loading and failed screens.
  */
 import { existsSync } from 'node:fs';
@@ -54,6 +54,22 @@ describe('a picture-first lesson', () => {
     for (const label of labels) expect(label.getAttribute('aria-hidden')).toBe('true');
     expect(container.querySelector('[data-shade="positive"]')).toBeTruthy();
     expect(container.querySelector('[data-shape="sell"]')).toBeTruthy();
+  });
+
+  it('steps up after each loss, with one key that says what the marks are', () => {
+    const { container } = play('managing-emotions', 3);
+    // Flat, then straight up: the size holds until the next trade.
+    expect(container.querySelector('[data-line="own"]')!.getAttribute('d')).toMatch(/^M0 80\.77 H33\.33 V61\.54 H66\.67 V23\.08 H100\.00 V23\.08$/);
+    expect(container.querySelectorAll('[data-marked-chart] [data-shape="results"]')).toHaveLength(2);
+    expect(screen.getAllByText('A loss')).toHaveLength(1);
+  });
+
+  it('shades the fees as the gap between the two lines', () => {
+    const { container } = play('managing-emotions', 4);
+    const gap = container.querySelector('[data-shade="negative"]')!.getAttribute('d')!;
+    expect(gap.startsWith('M0.00 40.00')).toBe(true);
+    expect(gap).toContain('L100.00 15.00 L100.00 65.00');
+    expect(screen.getByText('A made-up year, $10,000 put in')).toBeTruthy();
   });
 
   it('asks its question next, then keeps the lesson as done', () => {
