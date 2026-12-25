@@ -41,16 +41,20 @@ export interface SizeRank {
 export type RankAnswer = { rank: SizeRank } | { noSize: NoFigure } | null;
 
 type Priced = Pick<SignalRow, 'symbol' | 'close' | 'sample'>;
-type Scanned = Pick<TickerSetting, 'symbol' | 'isActive'>;
+type Scanned = Pick<TickerSetting, 'symbol' | 'isActive' | 'scanEnabled'>;
 
-/** `tickers` is every name Lyra scans; `signals` has only those with a recent price. */
+/**
+ * `tickers` is every name Lyra lists; `signals` has only those with a recent price. A name a reader added by hand is listed
+ * with its scan off (src/lib/supabase/ticker.ts) and the nightly job never reads a record for it, so it is not waited for.
+ */
 export function rankBySize(symbol: string, tickers: readonly Scanned[], signals: readonly Priced[], industries: readonly IndustryRow[], values: Record<string, CompanyValueRow>, now: Date): RankAnswer {
   const fresh = new Map(industries.filter((row) => now.getTime() - Date.parse(row.read_at) <= FACT_DAYS * DAY_MS).map((row) => [row.symbol, row.value ?? {}]));
   const prices = new Map(signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal.close]));
-  const scanned = [...new Set([...tickers.filter((ticker) => ticker.isActive !== false).map((ticker) => ticker.symbol), ...prices.keys()])].filter((name) => tradingCurrency(name) === 'USD');
+  const notScanned = new Set(tickers.filter((ticker) => ticker.isActive === false || ticker.scanEnabled === false).map((ticker) => ticker.symbol));
+  const scanned = [...new Set([...tickers.map((ticker) => ticker.symbol), ...prices.keys()])].filter((name) => !notScanned.has(name) && tradingCurrency(name) === 'USD');
   const mine = fresh.get(symbol);
   if (!mine || typeof mine.sic !== 'string' || typeof mine.industry !== 'string' || !Number.isInteger(mine.cik)) return null;
-  if (!prices.has(symbol) || scanned.some((name) => !fresh.has(name))) return null;
+  if (!prices.has(symbol) || !scanned.includes(symbol) || scanned.some((name) => !fresh.has(name))) return null;
 
   // One entry a company, by its SEC number, with the size of whichever of its listings has one.
   const companies = new Map<unknown, { usd: number; sharesOn: string } | null>();

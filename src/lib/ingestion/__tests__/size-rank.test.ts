@@ -70,6 +70,11 @@ describe('a place by size', () => {
       expect(rank({ signals, industries })).toBeNull();
     });
 
+    it.each([['with no signal', { signals }], ['with an old signal of its own', {}]])('is not held back by a name a reader added by hand, %s', (_name, change) => {
+      const added = [...tickers, { symbol: 'GGG', isActive: true, scanEnabled: false }];
+      expect(rank({ industries, tickers: added, ...change })).toMatchObject({ rank: { place: 2, of: 6, withoutSize: 0 } });
+    });
+
     it('does not count one Lyra no longer scans', () => {
       expect(rank({ signals, tickers: [...tickers, { symbol: 'GGG', isActive: false }] })).toMatchObject({ rank: { place: 2, of: 6, withoutSize: 0 } });
     });
