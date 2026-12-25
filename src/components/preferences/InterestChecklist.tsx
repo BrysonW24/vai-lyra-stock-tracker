@@ -29,7 +29,7 @@ export function InterestChecklist({ value, onChange }: { value: readonly CapTier
         {value.length === 0 ? 'None chosen: you hear about every size.' : `${value.length} of ${SIZE_TICKS.length} chosen`}
       </p>
       <p className="text-xs leading-snug text-ink-3">Optional. Your choices narrow the names you hear about; they do not add names to Lyra&apos;s scan.</p>
-      <p className="text-xs leading-snug text-ink-3">A company whose size is not certain is left out of these sizes.</p>
+      <p className="text-xs leading-snug text-ink-3">If a company&apos;s size is not certain, only Penny can match it, and you can still hear about it.</p>
     </fieldset>
   );
 }

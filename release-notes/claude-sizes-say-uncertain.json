@@ -1,7 +1,7 @@
 {
-  "title": "The company size choices say what is left out",
+  "title": "The company size choices say what an uncertain size means",
   "bump": "patch",
   "highlights": [
-    "Under the company size choices, one line now says that a company whose size is not certain is left out of them."
+    "Under the company size choices, one line now says what happens when a company's size is not certain: only Penny can match it, and you can still hear about it."
   ]
 }
