@@ -32,8 +32,11 @@ material; where their status chips differ from this one, this one wins. Redraw i
 In short: the deterministic score is live and scores about 100 US names twice an hour. Its track record is shown on the
 live site but has stopped growing: 3,194 outcomes, newest signal measured 31 Jul 2026, last row added 22 Oct 2026, because
 the nightly job that adds to it has not passed since October (checked 2026-12-07). The Emerging Winner Engine is written,
-back-tested on 27,420 point-in-time rows and examined three times, and has never scored a real company in
-production. The event model, every model family on the `families-*` cards and any graph model are designs
+back-tested on 27,420 point-in-time rows and examined three times. Since 10 December 2026 its weeknight job also
+scores real US and Australian listed companies, up to 300 a night, and keeps each prediction. These are research
+records, not proven picks: a prediction is settled only when the share doubles, falls 80% or reaches 12 months, so
+almost none is settled yet. The picture was drawn earlier and still shows the engine as not switched on; on that
+point this paragraph wins (checked 2026-12-26 against the nightly job's logs). The event model, every model family on the `families-*` cards and any graph model are designs
 with no code.
 
 ## The models on the table
@@ -43,7 +46,7 @@ Two model classes, one shared platform. Full framing in the research docs.
 | Model | What it answers | Status |
 | --- | --- | --- |
 | **A - Event model** (the `families-*.png` + `architecture-*.png` diagrams) | "Will stock X hit +20% in 21/63/126 days?" - technical momentum on liquid names | Designed (diagrams); substrate mostly exists in-repo |
-| **B - Emerging Winner Engine** (flagship) | "Does this small cap resemble the companies that became outsized winners?" - a 10-domain structural archetype classifier | **Built and back-tested; not switched on in production (checked 2026-12-07).** The full stack is in [`../workers/emerging_winner/`](../workers/emerging_winner/) and is scheduled in the nightly workflow, but it scores the real universe only when the repository variable `EW_REAL_UNIVERSE` is `1`, and that is not set. The production ledger (migrations 056 and 057, applied 2026-12-07) holds 0 runs and 0 predictions. Only model 2 is trained (a logistic regression, `real-v1`); models 1, 4, 5 and 6 are rules and model 3 is a stand-in. |
+| **B - Emerging Winner Engine** (flagship) | "Does this small cap resemble the companies that became outsized winners?" - a 10-domain structural archetype classifier | **Built and back-tested; scoring real companies on weeknights since 10 December 2026, for research only (checked 2026-12-26).** The full stack is in [`../workers/emerging_winner/`](../workers/emerging_winner/) and is scheduled in the nightly workflow, and it scores the real universe only while the repository variable `EW_REAL_UNIVERSE` is `1`, which it now is. Each run adds up to 300 predictions to the production ledger (migrations 056 and 057, applied 2026-12-07), and a prediction in it cannot be changed or deleted. Only model 2 is trained (a logistic regression, `real-v1`); models 1, 4, 5 and 6 are rules and model 3 is a stand-in. |
 
 Decision (2026-07-29): **build B first**; A is a fast-follow *timing* tenant on the same rails. The
 end-state combines them - archetype says "future winner," event says "timing is turning now."
