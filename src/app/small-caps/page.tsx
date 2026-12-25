@@ -1,5 +1,6 @@
 import { AppShell } from '@/components/AppShell';
 import { SmallCapsList } from '@/components/smallcaps/SmallCapsList';
+import { readDailyScores, withDailyScores } from '@/lib/daily-scores';
 import { getDashboardData } from '@/lib/data';
 import { fundStatusWords } from '@/lib/world-radar';
 import { getFundMovesRead } from '@/lib/investor-filings';
@@ -22,7 +23,8 @@ function readResearch(signals: Parameters<typeof buildSmallCapsView>[0], fundMov
 export default async function SmallCapsPage() {
   const data = await getDashboardData();
   const funds = await getFundMovesRead();
-  const view = readResearch(data.signals, funds.moves);
+  const daily = data.mode === 'supabase' ? await readDailyScores() : [];
+  const view = readResearch(withDailyScores(data.signals, daily), funds.moves);
   // Only a failed read is a notice: with no database connected (Solo) there is nothing to read and nothing to warn about.
   const unknown = funds.status === 'failed' ? fundStatusWords('failed') : null;
   const fundNote = unknown ? `${unknown.charAt(0).toUpperCase()}${unknown.slice(1)}` : undefined;

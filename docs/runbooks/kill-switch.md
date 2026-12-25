@@ -121,6 +121,7 @@ Checked on 25 December 2026 with `gh variable list` (names only; no value was re
 | Variable | Default when missing |
 |---|---|
 | `ENABLE_INDICATOR_READ` | Off: indicators.yml writes the read only while it is `true` |
+| `ENABLE_DAILY_SCORES` | Off: nightly-maintenance.yml scores the companies in `daily_scores` only while it is `true`. Scores already read leave the screens after 6 days; `enabled = false` on a row takes that company off at once |
 | `ENABLE_FEEDBACK_DIGEST` | Off: feedback-digest.yml runs on schedule only while it is `true` |
 | `PRICE_CROSS_CHECK` | Off: price-cross-check.yml runs only while it is `on` or `counts` |
 | `DELIVERY_RECOVERY` | Off: the workflows pass `off`, and delivery-watch.yml's recovery job runs only while it is `on` |

@@ -81,6 +81,8 @@ const MONITORED = [
   { table: 'insider_buys', ageColumn: 'filed_on', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the insider family of the crossover job, and a later test of whether clusters of buying helped' },
   // Each scanned US company's year of profit and share counts (migration 135, applied by hand): one ~500-byte row a company, replaced in place.
   { table: 'company_values', ageColumn: 'tried_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the price for each $1 of profit and the company value on the scan list (src/lib/sec/company-value.ts)' },
+  // The newest once-a-day score of each company outside the scan (migration 154, applied by hand): one row under 1 KB, written over.
+  { table: 'daily_scores', ageColumn: 'tried_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep (replaced in place)', awaitingApply: true, feeds: 'Small companies and the page of a stock outside the half-hourly scan' },
   // Live government awards as read (migration 095, applied by hand): tens of rows, rewritten in place by award id.
   { table: 'gov_awards', ageColumn: 'read_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'the award record links, kept as read' },
   { table: 'market_events', ageColumn: 'session_date', horizonDays: 90, budgetMb: 5, prunedBy: 'nightly prune-old-rows.sql (under PRUNE_OLD_ROWS, on since 10 Dec 2026; skipped while the table is absent)', awaitingApply: true, feeds: 'nothing yet - the message jobs, once built' },

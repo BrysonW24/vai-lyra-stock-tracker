@@ -26,6 +26,7 @@ import { YourPositionCard } from '@/components/tickers/YourPositionCard';
 import { pricePaid } from '@/components/tickers/price-paid';
 import { closesOf, yourPosition } from '@/components/tickers/your-position';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
+import { readDailyScores } from '@/lib/daily-scores';
 import { getDashboardData } from '@/lib/data';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
@@ -68,6 +69,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const retired = (data.retiredSymbols?.includes(symbol.toUpperCase()) ?? false) || (await isRetired(symbol));
   if (!signal || retired) {
     const quote = retired ? null : await lookupMarketQuote(symbol).catch(() => null);
+    // Not in the half-hourly scan, but perhaps scored once a day. A failed scan read is not that, so it is not asked.
+    const daily = !retired && data.mode === 'supabase' && !data.unavailable ? (await readDailyScores())?.find((row) => row.symbol === symbol.toUpperCase()) : undefined;
     const asxClose = quote?.valid && quote.source === EODHD_ASX_SOURCE ? quote : null;
     // Three answers, kept apart: a price; a source that answered it has nothing under this symbol (the page says
     // no listing was found); and a read that did not come back, which the lookup gives as not valid without that
@@ -83,6 +86,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           symbol={symbol}
           retired={retired}
           asxClose={asxClose}
+          daily={daily}
           accountLots={(data.portfolio ?? []).filter((row) => row.symbol.toUpperCase() === symbol.toUpperCase()).map((row) => ({ quantity: row.quantity, averagePrice: row.averagePrice }))}
           priceRead={priceRead}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
