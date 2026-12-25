@@ -26,18 +26,29 @@
       "app_metadata": { "provider": "email" },
       "user_metadata": { "onboarded": true },
       "created_at": "2026-10-01T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-0000000100f5",
+      "email": "following-reader@example.test",
+      "aud": "authenticated",
+      "role": "authenticated",
+      "app_metadata": { "provider": "email" },
+      "user_metadata": { "onboarded": true },
+      "created_at": "2026-10-01T00:00:00Z"
     }
   ],
   "tables": {
     "profiles": [
       { "id": "00000000-0000-4000-8000-0000000100b5", "display_name": "Loop Reader", "base_currency": "AUD", "created_at": "2026-10-01T00:00:00Z" },
       { "id": "00000000-0000-4000-8000-0000000100d5", "display_name": "Dollars Reader", "base_currency": "USD", "created_at": "2026-10-01T00:00:00Z" },
-      { "id": "00000000-0000-4000-8000-0000000100e5", "display_name": "Planning Reader", "base_currency": "USD", "created_at": "2026-10-01T00:00:00Z" }
+      { "id": "00000000-0000-4000-8000-0000000100e5", "display_name": "Planning Reader", "base_currency": "USD", "created_at": "2026-10-01T00:00:00Z" },
+      { "id": "00000000-0000-4000-8000-0000000100f5", "display_name": "Following Reader", "base_currency": "USD", "created_at": "2026-10-01T00:00:00Z" }
     ],
     "operator_profiles": [
       { "user_id": "00000000-0000-4000-8000-0000000100b5", "experience_level": "beginner", "cash_available": 10000, "goal_target_amount": null },
       { "user_id": "00000000-0000-4000-8000-0000000100d5", "experience_level": "beginner", "cash_available": 10000, "goal_target_amount": null },
-      { "user_id": "00000000-0000-4000-8000-0000000100e5", "experience_level": "beginner", "cash_available": 10000, "goal_target_amount": null }
+      { "user_id": "00000000-0000-4000-8000-0000000100e5", "experience_level": "beginner", "cash_available": 10000, "goal_target_amount": null },
+      { "user_id": "00000000-0000-4000-8000-0000000100f5", "experience_level": "beginner", "cash_available": 10000, "goal_target_amount": null }
     ],
     "portfolio_positions": [],
     "user_trade_logs": [],
@@ -135,9 +146,135 @@
             "raw_payload": { "close": 188, "rsi_14": 52, "previous_rsi_14": 50, "rsi_delta": 2, "macd_histogram": 0.1, "previous_macd_histogram": 0.05, "macd_histogram_slope": 0.05, "macd_state": "Bullish", "volume_ratio": 1.1, "price_vs_sma_20": 0.5, "price_vs_sma_50": 1 }
           }
         ]
+      },
+      {
+        "only_for": "00000000-0000-4000-8000-0000000100f5",
+        "symbol": "TGTQ",
+        "company_name": "Tallow Glassworks",
+        "exchange": "NASDAQ",
+        "is_active": true,
+        "scan_enabled": true,
+        "scan_timeframe": "1h",
+        "stock_signals": [
+          {
+            "symbol": "TGTQ",
+            "timeframe": "1h",
+            "candle_time": "2026-12-23T20:30:00Z",
+            "signal_score": 62,
+            "signal_type": "Hourly scan",
+            "signal_status": "watchlist",
+            "previous_signal_score": 60,
+            "signal_score_delta": 2,
+            "action_state": "watch",
+            "lifecycle_state": "unchanged",
+            "explanation": null,
+            "raw_payload": { "close": 50, "rsi_14": 52, "previous_rsi_14": 50, "rsi_delta": 2, "macd_histogram": 0.1, "previous_macd_histogram": 0.05, "macd_histogram_slope": 0.05, "macd_state": "Bullish", "volume_ratio": 1.1, "price_vs_sma_20": 0.5, "price_vs_sma_50": 1 }
+          }
+        ]
+      },
+      {
+        "only_for": "00000000-0000-4000-8000-0000000100f5",
+        "symbol": "STPQ",
+        "company_name": "Sturt Pumps",
+        "exchange": "NASDAQ",
+        "is_active": true,
+        "scan_enabled": true,
+        "scan_timeframe": "1h",
+        "stock_signals": [
+          {
+            "symbol": "STPQ",
+            "timeframe": "1h",
+            "candle_time": "2026-12-23T20:30:00Z",
+            "signal_score": 62,
+            "signal_type": "Hourly scan",
+            "signal_status": "watchlist",
+            "previous_signal_score": 60,
+            "signal_score_delta": 2,
+            "action_state": "watch",
+            "lifecycle_state": "unchanged",
+            "explanation": null,
+            "raw_payload": { "close": 50, "rsi_14": 52, "previous_rsi_14": 50, "rsi_delta": 2, "macd_histogram": 0.1, "previous_macd_histogram": 0.05, "macd_histogram_slope": 0.05, "macd_state": "Bullish", "volume_ratio": 1.1, "price_vs_sma_20": 0.5, "price_vs_sma_50": 1 }
+          }
+        ]
+      },
+      {
+        "only_for": "00000000-0000-4000-8000-0000000100f5",
+        "symbol": "NTHQ",
+        "company_name": "Northern Thread",
+        "exchange": "NASDAQ",
+        "is_active": true,
+        "scan_enabled": true,
+        "scan_timeframe": "1h",
+        "stock_signals": [
+          {
+            "symbol": "NTHQ",
+            "timeframe": "1h",
+            "candle_time": "2026-12-23T20:30:00Z",
+            "signal_score": 62,
+            "signal_type": "Hourly scan",
+            "signal_status": "watchlist",
+            "previous_signal_score": 60,
+            "signal_score_delta": 2,
+            "action_state": "watch",
+            "lifecycle_state": "unchanged",
+            "explanation": null,
+            "raw_payload": { "close": 50, "rsi_14": 52, "previous_rsi_14": 50, "rsi_delta": 2, "macd_histogram": 0.1, "previous_macd_histogram": 0.05, "macd_histogram_slope": 0.05, "macd_state": "Bullish", "volume_ratio": 1.1, "price_vs_sma_20": 0.5, "price_vs_sma_50": 1 }
+          }
+        ]
+      },
+      {
+        "only_for": "00000000-0000-4000-8000-0000000100f5",
+        "symbol": "GAPQ",
+        "company_name": "Gapstone Quarries",
+        "exchange": "NASDAQ",
+        "is_active": true,
+        "scan_enabled": true,
+        "scan_timeframe": "1h",
+        "stock_signals": [
+          {
+            "symbol": "GAPQ",
+            "timeframe": "1h",
+            "candle_time": "2026-12-23T20:30:00Z",
+            "signal_score": 62,
+            "signal_type": "Hourly scan",
+            "signal_status": "watchlist",
+            "previous_signal_score": 60,
+            "signal_score_delta": 2,
+            "action_state": "watch",
+            "lifecycle_state": "unchanged",
+            "explanation": null,
+            "raw_payload": { "close": 50, "rsi_14": 52, "previous_rsi_14": 50, "rsi_delta": 2, "macd_histogram": 0.1, "previous_macd_histogram": 0.05, "macd_histogram_slope": 0.05, "macd_state": "Bullish", "volume_ratio": 1.1, "price_vs_sma_20": 0.5, "price_vs_sma_50": 1 }
+          }
+        ]
+      },
+      {
+        "only_for": "00000000-0000-4000-8000-0000000100f5",
+        "symbol": "DUEQ",
+        "company_name": "Dunmore Quilting",
+        "exchange": "NASDAQ",
+        "is_active": true,
+        "scan_enabled": true,
+        "scan_timeframe": "1h",
+        "stock_signals": [
+          {
+            "symbol": "DUEQ",
+            "timeframe": "1h",
+            "candle_time": "2026-12-23T20:30:00Z",
+            "signal_score": 62,
+            "signal_type": "Hourly scan",
+            "signal_status": "watchlist",
+            "previous_signal_score": 60,
+            "signal_score_delta": 2,
+            "action_state": "watch",
+            "lifecycle_state": "unchanged",
+            "explanation": null,
+            "raw_payload": { "close": 50, "rsi_14": 52, "previous_rsi_14": 50, "rsi_delta": 2, "macd_histogram": 0.1, "previous_macd_histogram": 0.05, "macd_histogram_slope": 0.05, "macd_state": "Bullish", "volume_ratio": 1.1, "price_vs_sma_20": 0.5, "price_vs_sma_50": 1 }
+          }
+        ]
       }
     ],
     "paper_accounts": [
+      { "id": "00000000-0000-4000-8000-00000000accb", "user_id": "00000000-0000-4000-8000-0000000100f5", "name": "Lyra Paper", "starting_cash": 10000, "current_cash": 10000, "currency": "USD", "created_at": "2026-11-20T00:00:00Z" },
       { "id": "00000000-0000-4000-8000-00000000acc7", "user_id": "00000000-0000-4000-8000-0000000100b5", "name": "Lyra Paper", "starting_cash": 10000, "current_cash": 10000, "currency": "AUD", "created_at": "2026-11-20T00:00:00Z" },
       {
         "id": "00000000-0000-4000-8000-00000000acc9",

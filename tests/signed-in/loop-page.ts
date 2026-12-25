@@ -8,10 +8,10 @@ import day from './fixed-day.cjs';
 
 type SampleUser = { id: string; email: string };
 /**
- * The loop's reader, who keeps Australian dollars; one who keeps US dollars, the only account that can log a US buy; and
- * one for whom Lyra has priced KO and NVDA as well, so Plan opens on its list.
+ * The loop's reader, who keeps Australian dollars; one who keeps US dollars, the only account that can log a US buy; one
+ * for whom Lyra has priced KO and NVDA as well, so Plan opens on its list; and one who follows five trades to their results.
  */
-export const { users: [READER, DOLLARS, PLANNER] } = JSON.parse(readFileSync(join(__dirname, 'loop-rows.json'), 'utf8')) as { users: SampleUser[] };
+export const { users: [READER, DOLLARS, PLANNER, FOLLOWER] } = JSON.parse(readFileSync(join(__dirname, 'loop-rows.json'), 'utf8')) as { users: SampleUser[] };
 export const IDEA: string = day.IDEA;
 
 /** The sample rows as they began, on the fixed day. */

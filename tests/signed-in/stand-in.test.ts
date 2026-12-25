@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { join } from 'node:path';
@@ -8,7 +9,7 @@ import { GOAL_COLUMNS, planFromRow } from '@/lib/goal-input';
 import { readWorldToday, resetWorldTodayForTests } from '@/lib/world-today/read';
 import { daysOf, worldOf } from '@/lib/world-today/world';
 // @ts-expect-error a plain Node module, run as it is by the picture job
-import { read, startStandIn, tokenFor } from './stand-in.mjs';
+import { holds, read, startStandIn, tokenFor } from './stand-in.mjs';
 
 /** The stand-in has to answer the real Supabase client the way the app uses it, or the pictures show nothing true. */
 const PORT = 54398;
@@ -140,6 +141,18 @@ describe('the stand-in for Supabase', () => {
     expect(ask('at=is.null')).toEqual([1]);
     expect(ask('at=not.is.null&order=at.asc')).toEqual([2, 3]);
     expect(ask('missing_column=eq.x&order=n.asc')).toEqual([1, 2, 3]);
+  });
+
+  it("reads the nightly job's own question: the pretend buys still short of a result", () => {
+    // Asked of the job's code itself, so a new question there is a new question here.
+    const open = execFileSync('python3', ['-c', 'from workers.stock_scanner.paper_idea_outcomes import STILL_OPEN; print(STILL_OPEN)'], { encoding: 'utf8' }).trim();
+    const asks = (row: object) => holds(row, `or(${open})`);
+    const share = { return_5d: 1, return_20d: 2, return_60d: 3 };
+    const all = { ...share, index_entry_price: 620, index_return_5d: 1, index_return_20d: 2, index_return_60d: 3 };
+    expect(asks(all)).toBe(false);
+    for (const missing of Object.keys(all).filter((key) => key.includes('return'))) expect(asks({ ...all, [missing]: null }), missing).toBe(true);
+    // With no index price at the buy, there is no index result to wait for.
+    expect(asks({ ...share, index_entry_price: null, index_return_5d: null, index_return_20d: null, index_return_60d: null }), 'no index price').toBe(false);
   });
 });
 
