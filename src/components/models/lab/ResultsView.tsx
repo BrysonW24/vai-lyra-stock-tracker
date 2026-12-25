@@ -305,22 +305,13 @@ function GhostDisabled({ icon, label, title }: { icon: React.ReactNode; label: s
   );
 }
 
-/** The gates that stopped a name, or null when it was not blocked. A blocked name with no gate marked block says only "Blocked". */
-function blockedBy(r: LabResult): string[] | null {
-  if (!r.ew?.risk.blocked) return null;
-  return r.ew.risk.gates.filter((g) => g.verdict === 'block').map((g) => g.label);
+/** The gates a blocked name did not pass. None for a name that was not blocked, or when no gate is marked as the one that stopped it. */
+function gatesNotPassed(r: LabResult): string[] {
+  return r.ew?.risk.blocked ? r.ew.risk.gates.filter((g) => g.verdict === 'block').map((g) => g.label) : [];
 }
 
-function BlockedPill({ result }: { result: LabResult }) {
-  const gates = blockedBy(result);
-  if (!gates) return null;
-  return (
-    <Tag kind="caution">{gates.length ? `Blocked by ${gates.join(', ')}` : 'Blocked'}</Tag>
-  );
-}
-
-/** What the gates said of a name that was not blocked. */
-const VERDICT = { pass: { word: 'Passed', kind: 'good' }, review: { word: 'Review', kind: 'info' } } as const;
+/** What the gates said of a name, in one word. */
+const VERDICT = { pass: { word: 'Passed', kind: 'good' }, review: { word: 'Review', kind: 'info' }, block: { word: 'Blocked', kind: 'caution' } } as const;
 
 /** One name in the list. Its card opens under it, so the list keeps its place. */
 function NameRow({
@@ -336,7 +327,10 @@ function NameRow({
   onToggle: () => void;
   children: React.ReactNode;
 }) {
-  const verdict = r.ew && !r.ew.risk.blocked && r.ew.risk.verdict !== 'block' ? VERDICT[r.ew.risk.verdict] : null;
+  // A blocked name says so. One the gates marked but did not block has no word: it still counts as surfaced.
+  const said = r.ew?.risk.blocked ? 'block' : r.ew?.risk.verdict === 'block' ? undefined : r.ew?.risk.verdict;
+  const verdict = said ? VERDICT[said] : null;
+  const stoppedBy = gatesNotPassed(r);
   // The engine's sample names are made-up examples. The radar's are real tickers with sample figures.
   const what = [sample ? (r.ew ? 'Example company' : 'Sample figures') : null, r.group, capTier(r.marketCap)].filter(Boolean).join(' · ');
   return (
@@ -344,11 +338,13 @@ function NameRow({
       <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-[52px] w-full items-center gap-[12px] py-[10px] text-left">
         <LogoTile symbol={r.symbol} />
         <span className="min-w-0 flex-1">
-          <span className="block break-words text-body font-semibold text-ink">{r.companyName !== r.symbol ? `${r.companyName} (${r.symbol})` : r.symbol}</span>
+          <span className="flex flex-wrap items-center gap-x-[12px] gap-y-[2px]">
+            <span className="min-w-[84px] flex-1 break-words text-body font-semibold text-ink">{r.companyName !== r.symbol ? `${r.companyName} (${r.symbol})` : r.symbol}</span>
+            {verdict ? <Tag kind={verdict.kind}>{verdict.word}</Tag> : null}
+          </span>
           <span className="block break-words text-sub text-ink-2">{what}</span>
-          <BlockedPill result={r} />
+          {stoppedBy.length ? <span className="block break-words text-sub text-ink-2">{`Did not pass: ${stoppedBy.join(', ')}`}</span> : null}
         </span>
-        {verdict ? <Tag kind={verdict.kind}>{verdict.word}</Tag> : null}
         {r.radar ? <ScoreChip score={r.headlineValue} /> : null}
         <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
