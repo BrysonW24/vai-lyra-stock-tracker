@@ -121,7 +121,7 @@ function Names({ state, update, book, held }: { state: Setup; update: (state: Se
       symbol: ticker.symbol, name: ticker.name ?? undefined, lastPrice: ticker.price ?? undefined,
       currency: ticker.currency ?? undefined, priceAsOf: ticker.asOf ?? undefined,
     };
-    if (book) update({ ...state, portfolio: [...state.portfolio, item] });
+    if (book) update({ ...state, portfolio: [...state.portfolio, { ...item, priceSource: ticker.source }] });
     else update({ ...state, watchlist: [...state.watchlist, { ...item, alertPcts: [...DEFAULT_WATCHLIST_ALERT_PCTS] }] });
     setMore(false);
   };
