@@ -173,8 +173,8 @@ export function HeadlineFigure({
 }
 
 /**
- * The row whose own view is open beside the list, as kit-charts-lyra-draw-1-v3.html draws the pane on a laptop: a blue
- * tint to both edges of the `ListCard` or `Sheet` it sits in, which have the same 16px sides.
+ * The row whose own view is open, beside the list on a laptop or in a half-height sheet over it on a phone, as
+ * kit-charts-lyra-draw-1-v3.html draws both: a blue tint to both edges of the `ListCard` or `Sheet` it sits in, which have the same 16px sides.
  * It starts with a space, so a row that is not picked keeps its classes exactly.
  */
 const PICKED = ' -mx-4 bg-blue-tint px-4';
@@ -843,8 +843,8 @@ type TickerRowBase = {
    */
   reasons?: Reason[];
   /**
-   * What the row opens is showing beside the list (a pane on a laptop): the row is tinted blue and a screen reader hears
-   * "current". One row a list, in a `ListCard` or a `Sheet`. Leave it out on a phone, where the sheet covers the list.
+   * What the row opens is showing, beside the list on a laptop or in a half-height sheet over it on a phone: the row is
+   * tinted blue and a screen reader hears "current". One row a list, in a `ListCard` or a `Sheet`.
    */
   picked?: boolean;
 };
@@ -1376,8 +1376,8 @@ export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon
  * while the names scroll sideways on a phone. The caller formats every figure.
  *
  * `tight` is for short columns that must all show at once, as the four spans of kit-charts-lyra-draw-1-v3.html ("1D",
- * "1W", "1M", "3M"): the columns shrink to their figures, and the words go to 12px under 360 wide. Four figures of up to
- * six characters fit a 320 phone; anything longer still scrolls.
+ * "1W", "1M", "3M"): the columns shrink to their figures, and the words go to 12px under 375 wide. Four figures of up to
+ * six characters ("+12.4%") beside a name as long as "Semiconductors" fit a 320 phone; anything longer still scrolls.
  */
 export function CompareTable({
   caption,
@@ -1398,17 +1398,17 @@ export function CompareTable({
   /** Columns no wider than their figures, so four spans show at once on a phone. */
   tight?: boolean;
 }) {
-  const side = tight ? 'px-[4px]' : 'px-2';
+  const side = tight ? 'px-[2px]' : 'px-2';
   const shown = names.slice(0, 6);
   return (
     <div className="overflow-x-auto">
-      <table data-tight={tight || undefined} className={`w-full border-collapse text-sm ${tight ? 'max-[359px]:text-small' : ''}`}>
+      <table data-tight={tight || undefined} className={`w-full border-collapse text-sm ${tight ? 'max-[374px]:text-small' : ''}`}>
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
             <td className="sticky left-0 bg-panel" />
             {shown.map((name) => (
-              <th key={name} scope="col" className={`${tight ? 'max-[359px]:text-small' : 'min-w-[72px]'} ${side} py-2 text-right text-base font-semibold text-ink`}>
+              <th key={name} scope="col" className={`${tight ? 'max-[374px]:text-small' : 'min-w-[72px]'} ${side} py-2 text-right text-base font-semibold text-ink`}>
                 {name}
               </th>
             ))}
@@ -1420,7 +1420,7 @@ export function CompareTable({
               <th
                 scope="row"
                 aria-sort={sorted?.measure === row.measure ? sorted.direction : undefined}
-                className={`sticky left-0 bg-panel text-left font-normal text-ink-2 ${onSort ? 'p-0' : tight ? 'py-3 pr-[4px]' : 'py-3 pr-3'}`}
+                className={`sticky left-0 bg-panel text-left font-normal text-ink-2 ${onSort ? 'p-0' : tight ? 'py-3 pr-[2px]' : 'py-3 pr-3'}`}
               >
                 {onSort ? (
                   <button

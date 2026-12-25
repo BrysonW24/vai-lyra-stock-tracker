@@ -1,7 +1,8 @@
 import { asReturningVisitor, expect, test } from './support';
 
 /** The kit's parts for the charts and the pane (kit-charts-lyra-draw-1-v3.html), measured in the visual library. */
-for (const width of [320, 375, 430]) {
+// 360 is where the words of a tight table used to grow back to 14px while the room had not.
+for (const width of [320, 360, 375, 430]) {
   test(`four spans, a picked row, a chart in true pixels and the trail fit at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });
     await asReturningVisitor(page);
@@ -36,6 +37,7 @@ for (const width of [320, 375, 430]) {
     expect(drawn.over, 'the words stay inside').toBeLessThanOrEqual(1);
 
     const trail = page.getByRole('navigation', { name: 'How you got here' });
+    await expect(trail.getByRole('button', { name: 'Back to EXA' })).toBeVisible();
     for (const step of await trail.getByRole('button').all()) {
       const box = (await step.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(43.5);

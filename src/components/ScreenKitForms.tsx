@@ -674,20 +674,26 @@ export type TrailStep = { name: string; onOpen?: () => void };
 
 /**
  * The line of names at the top of a view opened from another, as kit-charts-lyra-draw-1-v3.html draws it: "Radar › NVDA ›
- * TSM", each earlier name a way back to it and the last in ink. A long trail wraps and no name is cut. `onClose` adds
+ * TSM", each earlier name a way back to it and the last in ink. From three names it starts with a back arrow, which
+ * goes one step back. A long trail wraps and no name is cut. `onClose` adds
  * Close at the right. The names only: what is under them, and how the view opens, is the screen's own.
  */
 export function Trail({ steps, onClose }: { steps: TrailStep[]; onClose?: () => void }) {
   if (steps.length === 0) return null;
+  const before = steps.length > 2 ? steps[steps.length - 2] : undefined;
   return (
     <div className="flex items-start justify-between gap-[8px]">
-      <nav aria-label="How you got here" className="min-w-0">
-        <ol className="flex flex-wrap items-center gap-x-[8px] text-sub">
+      <nav aria-label="How you got here" className="flex min-w-0 flex-1 items-start">
+        {before?.onOpen ? (
+          <button type="button" aria-label={`Back to ${before.name}`} onClick={before.onOpen} className={BACK}>
+            <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+          </button>
+        ) : null}
+        <ol className="flex min-w-0 flex-wrap items-center gap-x-[8px] text-sub">
           {steps.map(({ name, onOpen }, place) => {
             const here = place === steps.length - 1;
             return (
               <li key={`${place}-${name}`} className="flex min-h-11 min-w-0 items-center gap-[8px]">
-                {place > 0 ? <span aria-hidden className="text-ink-3">›</span> : null}
                 {here || !onOpen ? (
                   <span aria-current={here || undefined} className={`min-w-0 break-words ${here ? 'font-semibold text-ink' : 'text-ink-2'}`}>{name}</span>
                 ) : (
@@ -695,6 +701,7 @@ export function Trail({ steps, onClose }: { steps: TrailStep[]; onClose?: () => 
                     {name}
                   </button>
                 )}
+                {here ? null : <span aria-hidden className="text-ink-3">›</span>}
               </li>
             );
           })}

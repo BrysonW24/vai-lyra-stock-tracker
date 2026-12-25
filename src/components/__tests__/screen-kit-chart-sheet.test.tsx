@@ -54,12 +54,23 @@ describe('Trail', () => {
     const close = vi.fn();
     render(<Trail steps={[{ name: 'Radar', onOpen: back }, { name: 'EXA', onOpen: back }, { name: 'EXB', onOpen: back }]} onClose={close} />);
     const trail = screen.getByRole('navigation', { name: 'How you got here' });
-    expect(within(trail).getAllByRole('button').map((button) => button.textContent)).toEqual(['Radar', 'EXA']);
+    expect(within(trail).getAllByRole('listitem').flatMap((step) => within(step).queryAllByRole('button')).map((button) => button.textContent)).toEqual(['Radar', 'EXA']);
     expect(within(trail).getByText('EXB').getAttribute('aria-current')).toBe('true');
     fireEvent.click(within(trail).getByRole('button', { name: 'Radar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(back).toHaveBeenCalledTimes(1);
     expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts with an arrow one step back from three names, and has none at two', () => {
+    const [radar, first] = [vi.fn(), vi.fn()];
+    const steps = [{ name: 'Radar', onOpen: radar }, { name: 'EXA', onOpen: first }, { name: 'EXB' }];
+    const { rerender } = render(<Trail steps={steps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to EXA' }));
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(radar).not.toHaveBeenCalled();
+    rerender(<Trail steps={steps.slice(0, 2)} />);
+    expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
   });
 });
 

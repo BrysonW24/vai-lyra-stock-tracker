@@ -365,10 +365,12 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   `PriceChart` (`src/components/ScreenKitPrice.tsx`): a price line with its prices at the right and any number of the
   reader's levels dashed across it. Work the gridlines out from the closes and the levels together
   (`priceMarks`); the rows under the chart name the levels. `LineChart` stays the small line with one level.
-  `CompareTable tight`: columns no wider than their figures, so four time spans show at once at 320.
-  `TickerRow picked` and `PlainRow picked`: the row whose view is open beside the list, tinted blue to the
-  card's edges. One a list, on a laptop only: on a phone the sheet covers the list.
+  `CompareTable tight`: columns no wider than their figures, so four time spans show at once at 320. It colours the
+  figure. The green and red cells of New or lasting are drawn by that chart itself, built by its own lane.
+  `TickerRow picked` and `PlainRow picked`: the row whose view is open, tinted blue to the card's edges. One a
+  list, at every width: on a phone the sheet opens at half height with the list still in view.
   `Trail` (`ScreenKitForms.tsx`): the names a reader came through, each a way back, the last where they are.
+  From three names it starts with a back arrow, one step back.
   In a `Sheet`, rows go in a plain `ul`, and a chart goes in as it is: neither has sides of its own, so they
   line up with the sheet's title. Never a `ListCard` in a `Sheet`: its sides would be added to the sheet's.
 - Portfolio's pictures (portfolio-v3.html), same file. Marks on your line: `AgainstIndexChart pins`,
