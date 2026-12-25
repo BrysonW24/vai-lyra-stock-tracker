@@ -202,6 +202,16 @@ describe('the one label', () => {
     expect(asked()).toEqual([MARK_URL]);
   });
 
+  it('is named for a screen reader with one full stop between the words and where it opens', () => {
+    for (const mark of ['too_early', 'passed'] as const) {
+      const { container, unmount } = render(<ScoreLabel mark={mark} />);
+      const name = container.querySelector('[data-score-label] a')?.getAttribute('aria-label') ?? '';
+      expect(name).toMatch(/[^.]\. Open Track Record$/);
+      expect(name).not.toContain('..');
+      unmount();
+    }
+  });
+
   it('is the same box in every state, so nothing under it moves', async () => {
     verdict('passed');
     const { container } = render(<ScoreLabel />);
