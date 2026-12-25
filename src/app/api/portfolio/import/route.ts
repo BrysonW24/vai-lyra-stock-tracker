@@ -18,10 +18,9 @@ import { isSoldLot, MAX_SOLD_LOTS, type SoldLot } from '@/lib/true-return/sold-l
  */
 
 /** No code: the answer was lost on the way back, so the holding may be saved. */
+const NOT_CONFIRMED = 'Lyra could not confirm this holding was saved, so check your portfolio before you try again.';
 const notSaved = (error: { code?: string | null }) =>
-  error.code
-    ? 'Lyra could not save this holding, so it was left as it was.'
-    : 'Lyra could not confirm this holding was saved, so check your portfolio before you try again.';
+  error.code ? 'Lyra could not save this holding, so it was left as it was.' : NOT_CONFIRMED;
 
 interface StoredLot {
   id: string;
@@ -99,6 +98,8 @@ export async function POST(request: NextRequest) {
     let added = 0;
     const held: string[] = [];
     const checkLevels: string[] = [];
+    /** Names that failed and may have changed in the book all the same, so they are worth a look there. */
+    const checkHoldings: string[] = [];
     /** Names the market lists under another code, so the code and currency their sales were read with are wrong. */
     const renamed = new Set<string>();
     for (const [typed, rows] of wanted) {
@@ -167,6 +168,7 @@ export async function POST(request: NextRequest) {
       if (error) {
         for (const id of written) await setActive(id, { is_active: false });
         failed.push({ symbol, reason: error });
+        if (error === NOT_CONFIRMED) checkHoldings.push(symbol);
         continue;
       }
 
@@ -177,6 +179,7 @@ export async function POST(request: NextRequest) {
       ];
       if ((await Promise.all(rest)).some((result) => result.error)) {
         failed.push({ symbol, reason: 'Only part of this holding was replaced. Check it on your portfolio page.' });
+        checkHoldings.push(symbol);
         continue;
       }
       if (written.length && levels.unclear) checkLevels.push(symbol);
@@ -184,13 +187,14 @@ export async function POST(request: NextRequest) {
     }
 
     const sent = Array.isArray(body.sales) ? body.sales : [];
-    if (!sent.length) return NextResponse.json({ ok: failed.length === 0, added, held, failed, checkLevels });
+    const look = checkHoldings.length ? { checkHoldings } : {};
+    if (!sent.length) return NextResponse.json({ ok: failed.length === 0, added, held, failed, checkLevels, ...look });
     // A sale with one bad row is not kept in part, so its whole name is left.
     const bad = new Set(sent.filter((lot) => !isSoldLot(lot) || renamed.has(lot.symbol)).map((lot) => String(lot?.symbol ?? '').slice(0, 12)));
     const good = sent.filter((lot) => isSoldLot(lot) && !bad.has(lot.symbol));
     const kept = sent.length > MAX_SOLD_LOTS ? null : good.length ? await saveSales(supabase, user.id, good) : { added: 0, already: 0 };
     const lost = [...new Set([...bad, ...(kept ? [] : good.map(({ symbol }) => symbol))])].filter(Boolean);
-    return NextResponse.json({ ok: failed.length === 0, added, held, failed, checkLevels, sales: { added: 0, already: 0, ...kept, lost } });
+    return NextResponse.json({ ok: failed.length === 0, added, held, failed, checkLevels, ...look, sales: { added: 0, already: 0, ...kept, lost } });
   } catch (err) {
     return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 });
   }

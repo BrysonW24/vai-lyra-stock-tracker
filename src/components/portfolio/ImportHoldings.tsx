@@ -78,6 +78,8 @@ interface Outcome {
   saved: number;
   skipped: string[];
   failed: { symbol: string; reason: string }[];
+  /** Names that failed and may have changed all the same, so the reader is sent to look. */
+  checkHoldings: string[];
   /** Replaced names whose lots had different levels, so none was carried over. */
   checkLevels: string[];
   /** Names bought on several days, on a device that keeps one record a name. */
@@ -297,6 +299,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
         held?: string[];
         failed?: Outcome['failed'];
         checkLevels?: string[];
+        checkHoldings?: string[];
         sales?: KeptSales;
         error?: string;
       };
@@ -322,7 +325,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
       const got = result.sales ?? { added: 0, already: 0, lost: sales.map(({ symbol }) => symbol) };
       const keptSales = { ...got, lost: [...new Set([...got.lost, ...unsent])], unmatched };
       const missed = new Set([...skipped, ...failed.map((f) => f.symbol)]);
-      setOutcome({ holdings: chosenNames.length, withSold: ticked.length > chosenNames.length, stillHeld: ticked.filter((symbol) => soldOut.has(symbol) && heldNow.has(symbol)), saved: chosenNames.filter((symbol) => !missed.has(symbol)).length, skipped, failed, checkLevels: result.checkLevels ?? [], undated: undated.filter((symbol) => !missed.has(symbol)), sales: result.demo ? null : keptSales, salesNeedAccount: Boolean(result.demo) && inFile.length + unmatched.length + unsent.length > 0 });
+      setOutcome({ holdings: chosenNames.length, withSold: ticked.length > chosenNames.length, stillHeld: ticked.filter((symbol) => soldOut.has(symbol) && heldNow.has(symbol)), saved: chosenNames.filter((symbol) => !missed.has(symbol)).length, skipped, failed, checkLevels: result.checkLevels ?? [], checkHoldings: result.checkHoldings ?? [], undated: undated.filter((symbol) => !missed.has(symbol)), sales: result.demo ? null : keptSales, salesNeedAccount: Boolean(result.demo) && inFile.length + unmatched.length + unsent.length > 0 });
       setParsed(null);
       router.refresh();
     } catch {
@@ -421,7 +424,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
               </p>
             ))}
           </div>
-          {outcome.holdings > 0 || outcome.stillHeld.length > 0
+          {outcome.saved > 0 || outcome.skipped.length > 0 || outcome.stillHeld.length > 0 || outcome.checkHoldings.length > 0
             ? onView && <Action wide onClick={onView}>View holdings</Action>
             : !!outcome.sales && outcome.sales.added + outcome.sales.already > 0 && <Action wide href="/portfolio/sold">View sales</Action>}
           <Action quiet wide onClick={() => { flushSync(reset); fileBox.current?.focus(); }}>Import another file</Action>

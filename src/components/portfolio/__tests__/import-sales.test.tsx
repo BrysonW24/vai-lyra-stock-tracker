@@ -173,6 +173,18 @@ it('offers no page to look at when nothing was saved', async () => {
   expect(screen.getByRole('button', { name: 'Import another file' })).toBeTruthy();
 });
 
+const refused = ['ZZA.AX', 'ZZB.AX'].map((symbol) => ({ symbol, reason: 'No.' }));
+it.each([
+  ['the sales, when they alone were saved', { failed: refused, sales: { added: 1, already: 0, lost: [] } }, ['View sales', 'Import another file']],
+  ['no page, when nothing was saved', { failed: refused, sales: { added: 0, already: 0, lost: ['ZZC.AX'] } }, ['Import another file']],
+  ['the holdings, when one may have changed', { failed: refused, checkHoldings: ['ZZA.AX'], sales: { added: 1, already: 0, lost: [] } }, ['View holdings', 'Import another file']],
+  ['the holdings, when they were already there', { held: ['ZZA.AX', 'ZZB.AX'], sales: { added: 1, already: 0, lost: [] } }, ['View holdings', 'Import another file']],
+])('after no holding was saved, leads to %s', async (_where, answer, buttons) => {
+  await open({ ...ok, ...answer, ok: !('failed' in answer) });
+  await save();
+  expect([...document.querySelectorAll('a, button')].map((action) => action.textContent)).toEqual(buttons);
+});
+
 it('shows only what was saved after Save, and brings back the file box and the guides for another file', async () => {
   await open({ ...ok, sales: { added: 3, already: 0, lost: [] } });
   await save();
