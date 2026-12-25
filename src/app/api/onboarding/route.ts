@@ -75,6 +75,8 @@ export async function GET() {
   const strategy = !stratError && strat?.strategy_id ? { strategyId: String(strat.strategy_id), overrides: (strat.strategy_overrides ?? {}) as Record<string, unknown> } : undefined;
   const saved = {
     ...(strategy ? { strategy } : {}),
+    // Said, so the strategy question does not open as if none was ever chosen.
+    ...(stratError ? { strategyUnread: true } : {}),
     ...(capital !== undefined ? { capital } : {}),
     ...(alerts !== undefined ? { alerts } : {}),
     ...(baseCurrency !== undefined ? { baseCurrency } : {}),

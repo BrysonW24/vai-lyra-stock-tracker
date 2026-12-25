@@ -38,6 +38,7 @@ import type {
   TickerSetting,
   WatchlistRow,
 } from '@/types/scanner';
+import { nobodySignedIn } from '@/lib/auth/sign-in-check';
 import { getUserConstraints } from '@/lib/ai/user-context';
 
 export type SignalRecord = {
@@ -685,7 +686,8 @@ export async function loadTickersWithLatestSignal(
   }
   for (const [timeframe, symbols] of byOtherTimeframe) {
     const extra = await embedded(timeframe, symbols);
-    if (extra.error) continue;
+    // Left out, these names would read as "no score". A read that failed is said as one.
+    if (extra.error) return { tickers, signals: [], failed: true };
     for (const ticker of (extra.data ?? []) as unknown as TickerRecord[]) signals.push(...(ticker.stock_signals ?? []));
   }
 
@@ -842,8 +844,9 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
 
   try {
     const { data: userData, error: userError } = await supabase.auth.getUser();
-    // "No session" is a normal signed-out read; an unreachable auth server is not.
-    if (userError?.name === 'AuthRetryableFetchError') return unavailableDashboard();
+    // "No session" is a normal signed-out read. A check with no answer (no connection, too many requests) is not:
+    // going on without a user would read no holdings and call that an empty book.
+    if (!userData.user && !nobodySignedIn(userError)) return unavailableDashboard();
     const userId = userData.user?.id ?? null;
 
     // Named columns, not `*`: these run on every page that draws the shell, and every byte they
@@ -919,8 +922,9 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
       userId ? watchlistOverlayQuery.eq('user_id', userId) : watchlistOverlayQuery,
     ]);
 
-    // A book that could not be read is not an empty book.
-    if (positionsResult.error || watchlistItemsResult.error) return unavailableDashboard();
+    // A book that could not be read is not an empty book. Nor is a scan of it that could not be read "no score" or
+    // "not triggered": a name added by hand has its score, and every watched name its state, only there.
+    if (positionsResult.error || watchlistItemsResult.error || portfolioOverlayResult.error || watchlistOverlayResult.error) return unavailableDashboard();
 
     const quotes = await quoteUnscanned(
       [
@@ -965,7 +969,8 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
       mode: 'supabase',
       ...((await isLookingAround(userId, userError)) ? { lookAround: true as const } : {}),
       fx,
-      baseCurrency: constraints ? (constraints.baseCurrency ?? null) : undefined,
+      // Null is "none saved". One that could not be read is left out, as it is for someone signed out.
+      baseCurrency: constraints && !constraints.unread ? (constraints.baseCurrency ?? null) : undefined,
       cashAvailable: typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : undefined,
       maxPositionPct: constraints?.maxPositionSizePct ?? undefined,
       latestRun,

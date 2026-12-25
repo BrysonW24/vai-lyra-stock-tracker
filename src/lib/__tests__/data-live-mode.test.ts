@@ -120,7 +120,7 @@ function expectUnavailable(data: Awaited<ReturnType<typeof getDashboardData>>) {
 }
 
 describe('getDashboardData in live mode', () => {
-  it.each(['stock_tickers', 'stock_scanner_runs', 'stock_alerts', 'portfolio_positions', 'watchlist_items'])(
+  it.each(['stock_tickers', 'stock_scanner_runs', 'stock_alerts', 'portfolio_positions', 'watchlist_items', 'portfolio_signal_overlay', 'watchlist_signal_overlay'])(
     'reports data unavailable, not the sample book, when the %s read fails',
     async (table) => {
       tables[table] = { data: null, error: { message: 'paused' } };
@@ -142,6 +142,18 @@ describe('getDashboardData in live mode', () => {
   it('reports data unavailable when the auth server cannot be reached', async () => {
     userResult = { data: { user: null }, error: { name: 'AuthRetryableFetchError' } };
     expectUnavailable(await getDashboardData());
+  });
+
+  it('reports data unavailable, never an empty portfolio, when the sign-in check was turned away for too many requests', async () => {
+    userResult = { data: { user: null }, error: { name: 'AuthApiError', status: 429 } };
+    expectUnavailable(await getDashboardData());
+  });
+
+  it('is an honest empty portfolio and watchlist when every read worked and found nothing', async () => {
+    const data = await getDashboardData();
+    expect(data.unavailable).toBeUndefined();
+    expect(data.portfolio).toEqual([]);
+    expect(data.watchlist).toEqual([]);
   });
 
   it('never borrows sample rows for an empty database', async () => {
