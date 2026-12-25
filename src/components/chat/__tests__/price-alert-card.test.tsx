@@ -72,6 +72,20 @@ it("changes only the level of a watched name, and undo puts the reader's own lev
   ]);
 });
 
+it.each([
+  ['a price alert', {}, () => Response.json({ ok: false, demo: true })],
+  ['a watchlist name', { type: 'add_watchlist' }, () => Response.json({ ok: false }, { status: 401 })],
+])('says to sign in, and that nothing was saved, when nobody is signed in: %s', async (_, asked, reply) => {
+  action = asked;
+  save = async () => reply();
+  fireEvent.click(await ask());
+  expect(await screen.findByText('Nothing was saved.')).toBeTruthy();
+  expect(document.body.textContent).toContain('Sign in to save NVDA to your watchlist.');
+  expect(document.body.textContent).not.toMatch(/demo mode|real watchlist/i);
+  expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
+  expect(screen.queryByText('Undo', { selector: 'button' })).toBeNull();
+});
+
 const gradient = (el: Element) => el.className.includes('lyra-brand-gradient');
 
 it('draws the card as its render does: Confirm is words only and holds the one gradient, and the foot is one paragraph of three sentences', async () => {

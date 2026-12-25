@@ -7,6 +7,7 @@ import { ResearchNotes } from './ResearchNotes';
 import { dayInWords } from '@/lib/local-day';
 import { deviceTimezone, nextUtcMidnightClock, zonePlace } from '@/lib/timezone';
 import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from 'react';
+import { flushSync } from 'react-dom';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
@@ -35,11 +36,6 @@ import { loadSavedPrompts, toggleSavedPrompt } from '@/lib/saved-prompts';
 import type { ChatProfile } from '@/lib/ai/chat-context';
 import { usePathname } from 'next/navigation';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import {
-  aiFailureMessage,
-  normaliseAiFailureReason,
-  type AiFailureReason,
-} from '@/lib/ai/failures';
 import { loadShareBook, saveShareBook } from '@/lib/ai/share-book';
 import { FREE_MODEL_HOSTS } from '@/lib/ai/companies';
 import { whoAnswersReader } from '@/lib/ai/who-answers';
@@ -50,6 +46,7 @@ import { explicitlyAsked, offerText } from '@/lib/ai/action-offer';
 import { RichText } from '@/components/chat/RichText';
 import { cardChatReader, forgetCardChat, keepCardChat, keptCardChat, sameAsk } from '@/components/chat/card-answers';
 import { starterQuestions } from '@/components/chat/starters';
+import { ASK_WAIT_MS, STATUS_WAIT_MS, askBody, failureLines, lostReason, refusedReason, type AskFailure } from '@/components/chat/ask-request';
 import { factsAsText } from '@/components/chat/card-facts';
 import type { CardAsk, CardFacts } from '@/lib/launcher-events';
 
@@ -346,7 +343,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   /** Whether the last answer had this page's figures. The server says: its own read can miss what the page's got. */
   const [answeredWithFigures, setAnsweredWithFigures] = useState<boolean | null>(null);
   const [status, setStatus] = useState<Status>('idle');
-  const [errorReason, setErrorReason] = useState<AiFailureReason | null>(null);
+  const [errorReason, setErrorReason] = useState<AskFailure | null>(null);
   const [shareBook, setShareBook] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -406,7 +403,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     });
 
     let cancelled = false;
-    fetch('/api/ai/status')
+    fetch('/api/ai/status', { signal: AbortSignal.timeout(STATUS_WAIT_MS) })
       .then((res) => res.json())
       .then((data: AiRuntimeStatus) => {
         if (!cancelled) setRuntime(data);
@@ -428,6 +425,17 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   // open and back to the launcher on close, Tab stays inside the sheet, Escape closes, and the
   // page behind stops scrolling.
   useModalDialog({ open, container: sheetRef, initialFocus: closeBtnRef, onEscape: onClose });
+
+  // The first question moves the box from the top of the sheet to its foot, and the one being typed in is gone: the
+  // keyboard's place would fall to the page behind. With a mouse it goes to the new box, ready for a follow-up. On a
+  // touch screen it goes to the conversation, so the phone's keyboard does not open over the answer.
+  // After the dialog's own step above, which notes what to give the place back to.
+  const started = messages.length > 0;
+  useEffect(() => {
+    if (!open || (document.activeElement && document.activeElement !== document.body)) return;
+    const box = window.matchMedia?.('(pointer: fine)').matches ? sheetRef.current?.querySelector('textarea') : null;
+    (box ?? scrollRef.current)?.focus({ preventScroll: true });
+  }, [open, started]);
 
   // Ask closes itself when the page changes, so a link inside it (a kit row or button) needs no close
   // handler of its own. A tap on a link to the page already open is caught at the sheet below.
@@ -524,13 +532,22 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
       // Turns that logged a trade stay on screen but are not sent, unless the reader has their own
       // key, an account, or has switched on "Include my book". The route applies the same rule.
       const tradesShared = hasOwnKey || runtime?.authenticated === true || (soloMode && !bookWithheld);
-      if (!figuresAvailable) bumpAiUsage();
       const conversation = next.filter((message) => !message.feedbackTurn);
       const turns = tradesShared ? conversation : withoutTradeTurns(conversation, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []);
+      const body = askBody(turns, (kept) =>
+        JSON.stringify({ messages: kept.map(({ role, content, said }) => ({ role, content: said ?? content })), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }));
+      if (chatNo.current !== chat) return;
+      if (body === null) {
+        setErrorReason('too_long');
+        setStatus('error');
+        return;
+      }
+      if (!figuresAvailable) bumpAiUsage();
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
+        signal: AbortSignal.timeout(ASK_WAIT_MS),
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: turns.map(({ role, content, said }) => ({ role, content: said ?? content })), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }),
+        body,
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -599,12 +616,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         setStatus('idle');
       } else {
         if (chatNo.current !== chat) return;
-        setErrorReason(normaliseAiFailureReason(data.reason));
+        setErrorReason(refusedReason(data.reason));
         setStatus('error');
       }
-    } catch {
+    } catch (error) {
       if (chatNo.current !== chat) return;
-      setErrorReason('provider_unavailable');
+      setErrorReason(lostReason(error));
       setStatus('error');
     }
   };
@@ -892,6 +909,19 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     if (!lastQuestion) return;
     void send(lastQuestion, messages.slice(0, messages.map((m) => m.role).lastIndexOf('user')), true);
   };
+  /** Puts the last question back in the box, ahead of anything typed there since, and the reader in the box with it. */
+  const changeQuestion = () => {
+    if (!lastQuestion) return;
+    // Drawn before the box is focused: a first question moves the box back to the top of the sheet. Focused inside
+    // the press, or a phone does not open its keyboard.
+    flushSync(() => {
+      setMessages(messages.slice(0, messages.map((m) => m.role).lastIndexOf('user')));
+      setInput((typed) => [lastQuestion, typed.trim()].filter(Boolean).join('\n'));
+      setErrorReason(null);
+      setStatus('idle');
+    });
+    sheetRef.current?.querySelector('textarea')?.focus();
+  };
 
   // While Lyra answers, and once the allowance is spent, the box is dimmed and cannot send.
   const resting = reading || limitReached;
@@ -907,7 +937,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         // Typing wants the room: an open fold in the dock gives it back (walk 21 Dec, a short screen).
         onFocus={closeFold}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey) {
+          // Enter also picks a word in a Japanese or Chinese keyboard: that one is not a send.
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             send(input);
           }
@@ -928,7 +959,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
           openCard < 0 ? 'bg-[image:var(--lyra-brand-gradient)] text-[color:var(--lyra-on-brand)] hover:brightness-105' : 'border border-line-strong bg-panel text-ink-2 hover:text-ink'
         }`}
       >
-        {reading ? <Loader2 size={ICON.body} className="animate-spin" /> : <ArrowUp size={ICON.body} />}
+        {reading ? <Loader2 size={ICON.body} className="motion-safe:animate-spin" /> : <ArrowUp size={ICON.body} />}
       </button>
     </div>
   );
@@ -1072,16 +1103,17 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     if (m.actionStatus === 'demo' && level) {
       return (
         <div>
-          <Notice kind="caution" headline={`You're in demo mode - sign in to save ${symbol} to your real watchlist.`} />
+          <Notice kind="caution" headline={`Sign in to save ${symbol} to your watchlist.`} lines={['Nothing was saved.']} />
           <TextAction href="/auth/login" label="Sign in" />
         </div>
       );
     }
     if (m.actionStatus === 'demo') {
       return (
-        <p className="text-xs leading-snug text-accent">
-          You&apos;re in demo mode - <Link href="/auth/login" className="underline">sign in</Link> to save {symbol} to your real {type === 'add_watchlist' || type === 'set_level' ? 'watchlist' : type === 'add_portfolio' ? 'portfolio' : 'trade log'}.
-        </p>
+        <div className="text-xs leading-snug text-accent">
+          <p><Link href="/auth/login" className="underline">Sign in</Link> to save {symbol} to your {type === 'add_watchlist' || type === 'set_level' ? 'watchlist' : type === 'add_portfolio' ? 'portfolio' : 'trade log'}.</p>
+          <p>Nothing was saved.</p>
+        </div>
       );
     }
 
@@ -1154,7 +1186,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             </Action>
           ) : (
             <Action quiet={i !== openCard} onClick={() => runAction(i)} disabled={running || !ready}>
-              {running ? <Loader2 size={ICON.small} className="animate-spin" /> : <Check size={ICON.small} />} Confirm
+              {running ? <Loader2 size={ICON.small} className="motion-safe:animate-spin" /> : <Check size={ICON.small} />} Confirm
             </Action>
           )}
         </div>
@@ -1203,7 +1235,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         {!connected && !opening && !(ask && messages.length > 0) ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
             <span className="grid h-12 w-12 place-items-center rounded-full border border-pending/25 bg-blue-tint text-pending">
-              {checkingRuntime ? <Loader2 size={22} className="animate-spin" /> : <KeyRound size={22} />}
+              {checkingRuntime ? <Loader2 size={22} className="motion-safe:animate-spin" /> : <KeyRound size={22} />}
             </span>
             <p className="text-sm font-semibold text-ink">{checkingRuntime ? 'Checking for a model' : 'Connect a model to chat'}</p>
             <p className="max-w-xs text-[12px] leading-relaxed text-ink-2">
@@ -1225,7 +1257,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
           </div>
         ) : (
           <>
-            <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="min-h-[96px] flex-1 space-y-[12px] overflow-y-auto px-[16px] py-[12px] motion-safe:scroll-smooth">
+            <div ref={scrollRef} tabIndex={-1} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="min-h-[96px] flex-1 space-y-[12px] overflow-y-auto px-[16px] py-[12px] outline-none motion-safe:scroll-smooth">
               {empty && (
                 <div className="space-y-3">
                   {/* What ask.html draws, and nothing more: the box, three questions, the sign-in line. */}
@@ -1369,16 +1401,22 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                       headline="Lyra could not answer just now."
                       lines={[
                         // Only what the reader can act on, such as a key that was refused.
-                        ...(errorReason === 'provider_unavailable' || errorReason === 'error' || errorReason == null ? [] : [aiFailureMessage(errorReason)]),
+                        ...failureLines(errorReason),
                         'Your question is kept.',
                         'Nothing was changed.',
                       ]}
                     />
-                    {lastQuestion && (
-                      <Action quiet wide onClick={() => retry()}>
-                        <RotateCcw size={ICON.small} /> Try again
-                      </Action>
-                    )}
+                    {lastQuestion &&
+                      (errorReason === 'too_long' ? (
+                        // Sending the same words again would only be refused again.
+                        <Action quiet wide onClick={changeQuestion}>
+                          Change my question
+                        </Action>
+                      ) : (
+                        <Action quiet wide onClick={() => retry()}>
+                          <RotateCcw size={ICON.small} /> Try again
+                        </Action>
+                      ))}
                   </div>
                 ))}
 
