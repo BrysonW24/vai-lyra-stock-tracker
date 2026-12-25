@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import os
 from datetime import datetime, timedelta, timezone
+from statistics import median
 from typing import Any
 
 from workers.stock_scanner.call_outcomes import label_calls
@@ -28,7 +29,6 @@ from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.outcome_baseline import INDEX_SYMBOL, CloseSeries, Yardsticks, is_us_name
 from workers.stock_scanner.outcome_engine import (
     WIN_THRESHOLD_PCT,
-    OutcomeDistribution,
     OutcomeResult,
     aggregate_outcomes,
     compute_outcome,
@@ -52,6 +52,10 @@ FOLLOWUP_MIN_BARS = HORIZONS_BARS["5d"]
 FOLLOWUP_MAX_AGE_DAYS = 14
 # A busy fortnight holds hundreds of resolved setups: send the strongest few, one per symbol.
 MAX_FOLLOWUPS_PER_RUN = 3
+# A stock that stays a setup is one setup, not one an hour (STRETCH_DAYS in src/lib/score-test.ts).
+SETUP_STRETCH = timedelta(days=28)
+# Under this many, a percentage says more than the count can carry.
+COHORT_PERCENT_FROM = 20
 
 
 def parse_ts(value: Any) -> datetime:
@@ -206,14 +210,48 @@ def older_yardstick_records(rows: list[dict[str, Any]], yardsticks: Yardsticks) 
 
 
 def _format_pct(value: float | None) -> str:
-    return "n/a" if value is None else f"{value:+.1f}%"
+    if value is None:
+        return "n/a"
+    shown = round(value, 1)
+    return "0.0%" if shown == 0 else f"{shown:+.1f}%"
 
 
-def build_followup_body(
-    outcome: OutcomeResult,
-    distribution: OutcomeDistribution | None,
-) -> str:
-    """Engine-owned follow-up copy: realised returns plus the cohort baseline.
+def similar_moves(outcome: OutcomeResult, outcomes: list[OutcomeResult]) -> list[float]:
+    """The 5-day moves of setups like this one in other stocks, smallest first.
+
+    The scan flags a stock every hour it stays a setup, so each stock counts once in each four-week stretch, at its
+    first flag, as the market test on the Track Record counts them. The stock the message is about is left out: its
+    own setup is not a similar one. A setup whose five days are not up yet has no move, so it is not counted.
+    """
+    alike = [
+        o for o in outcomes
+        if (o.signal_type, o.signal_status) == (outcome.signal_type, outcome.signal_status) and o.symbol != outcome.symbol
+    ]
+    if not alike:
+        return []
+    start = min(o.signal_candle_time for o in alike)
+    first: dict[tuple[str, int], OutcomeResult] = {}
+    for o in sorted(alike, key=lambda o: o.signal_candle_time):
+        first.setdefault((o.symbol, (o.signal_candle_time - start) // SETUP_STRETCH), o)
+    return sorted(o.return_5d for o in first.values() if o.return_5d is not None)
+
+
+def cohort_line(moves: list[float]) -> str:
+    """How similar setups went, as a real count at any size. A percentage and the middle move only from 20 up."""
+    if not moves:
+        return ""
+    figures = cohort_figures(moves)
+    rose, of = figures["cohort_rose"], figures["cohort_setups"]
+    bar = f"more than {WIN_THRESHOLD_PCT:g}% in 5 trading days."
+    if of == 1:
+        return f"The one similar setup {'rose' if rose else 'did not rise'} {bar}"
+    if of < COHORT_PERCENT_FROM:
+        return f"{rose:,} of {of:,} similar setups rose {bar}"
+    return f"{rose:,} of {of:,} similar setups ({int(100 * rose / of + 0.5)}%) rose {bar} The middle one moved {_format_pct(figures['cohort_median_pct'])}."
+
+
+def build_followup_body(outcome: OutcomeResult, moves: list[float]) -> str:
+    """Engine-owned follow-up copy: realised returns, then how similar setups went.
 
     The research line closes the body on a line of its own, so every renderer that adds its own
     closing line drops this one whole and the reader sees it once.
@@ -227,22 +265,19 @@ def build_followup_body(
         f" max upside {_format_pct(outcome.max_upside_pct)},"
         f" max drawdown {_format_pct(outcome.max_drawdown_pct)})."
     ]
-    if distribution and distribution.sample_size >= 5:
-        parts.append(
-            f"Cohort baseline for {status_label} (n={distribution.sample_size}):"
-            f" median 5d {_format_pct(distribution.return_5d_median)},"
-            f" win rate {distribution.return_5d_win_rate:.0f}%."
-        )
+    if moves:
+        parts.append(cohort_line(moves))
     return " ".join(parts) + "\nResearch, not advice."
 
 
-def cohort_figures(distribution: OutcomeDistribution | None) -> dict[str, Any]:
-    """How similar setups went, as figures for the short message. Empty under five of them, as the sentence is."""
-    if not distribution or distribution.sample_size < 5:
+def cohort_figures(moves: list[float]) -> dict[str, Any]:
+    """How similar setups went, as figures for the short message, which words them the same way. Empty when none have."""
+    if not moves:
         return {}
     return {
-        "cohort_sample_size": distribution.sample_size,
-        "cohort_win_rate": distribution.return_5d_win_rate,
+        "cohort_setups": len(moves),
+        "cohort_rose": sum(1 for move in moves if move > WIN_THRESHOLD_PCT),
+        "cohort_median_pct": median(moves),
         "cohort_win_threshold_pct": WIN_THRESHOLD_PCT,
     }
 
@@ -251,7 +286,7 @@ def send_followups(
     repo: SupabaseRepository,
     settings: Settings,
     followup_candidates: list[dict[str, Any]],
-    distributions: dict[str, OutcomeDistribution],
+    outcomes: list[OutcomeResult],
 ) -> int:
     """Dispatch one signal_followup per resolved setup, deduped via stock_alerts."""
     user_id = settings.default_user_id or None
@@ -274,8 +309,8 @@ def send_followups(
             continue
         messaged.add(outcome.symbol)
 
-        distribution = distributions.get(f"{outcome.signal_type}|{outcome.signal_status}")
-        body = build_followup_body(outcome, distribution)
+        moves = similar_moves(outcome, outcomes)
+        body = build_followup_body(outcome, moves)
         result = dispatch_notification(
             settings,
             user_id=user_id,
@@ -291,7 +326,7 @@ def send_followups(
                 "return_5d": outcome.return_5d,
                 "max_upside_pct": outcome.max_upside_pct,
                 "max_drawdown_pct": outcome.max_drawdown_pct,
-                **cohort_figures(distribution),
+                **cohort_figures(moves),
                 "dedupe_key": f"signal_followup:{outcome.symbol}:{signal_time_iso}",
             },
             relevance_score=float(outcome.signal_score),
@@ -344,7 +379,7 @@ def main() -> None:
             measured = repo.save_signal_outcomes(older_yardstick_records(older, yardsticks))
             LOGGER.info("Yardsticks added to %s older outcomes", measured)
         distributions = aggregate_outcomes(outcomes)
-        followups_sent = send_followups(repo, settings, followup_candidates, distributions)
+        followups_sent = send_followups(repo, settings, followup_candidates, outcomes)
 
         # The owner's recorded calls are measured on the same run (rows 287, 288).
         label_calls(getattr(repo, "client", None))

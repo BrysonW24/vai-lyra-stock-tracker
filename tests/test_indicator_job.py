@@ -5,13 +5,15 @@ from __future__ import annotations
 
 import math
 import random
+import re
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
 from workers.indicators import main as job
 from workers.indicators import sources
-from workers.indicators.compile import compile_day, expected_session
+from workers.indicators.compile import PUBLISHED, compile_day, expected_session
 from workers.indicators.registry import load_registry, yahoo_symbols
 from workers.world_sessions.sessions import load_contract
 
@@ -56,6 +58,88 @@ def test_rba_series_finds_columns_on_the_series_id_row():
     assert got["FCMYGBAG10D"] == [("2026-12-09", 4.4), ("2026-12-11", 4.38)]
     with pytest.raises(ValueError, match="Series ID"):
         sources.rba_series("no header here\n", {"FCMYGBAG2D"})
+
+
+ECB_XML = (
+    '<Cube><Cube time="2026-12-11"><Cube currency="USD" rate="1.25"/><Cube currency="CNY" rate="8.75"/></Cube>'
+    '<Cube time="2026-12-10"><Cube currency="USD" rate="1.20"/></Cube>'
+    '<Cube time="2015-12-31"><Cube currency="USD" rate="1.09"/><Cube currency="CNY" rate="7.06"/></Cube></Cube>'
+)
+
+
+def test_ecb_pairs_come_from_two_rates_of_the_same_day():
+    got = sources.read_ecb_fx({"USD/CNY", "EUR/USD", "CNY/USD"}, "2016-01-01", lambda _: ECB_XML)
+    assert got["USD/CNY"] == [("2026-12-11", 7.0)]  # no yuan rate on the 10th, and 2015 is before the start
+    assert got["EUR/USD"] == [("2026-12-10", 1.2), ("2026-12-11", 1.25)]
+    assert got["CNY/USD"] == [("2026-12-11", pytest.approx(1 / 7))]
+
+
+def test_ecb_yields_and_the_gap_between_two_of_them():
+    asked = []
+
+    def read(url):
+        asked.append(url)
+        return ("KEY,INSTRUMENT_FM,DATA_TYPE_FM,TIME_PERIOD,OBS_VALUE\n"
+                "a,G_N_A,SR_10Y,2026-12-10,3.0\na,G_N_A,SR_10Y,2026-12-11,3.25\n"
+                "c,G_N_C,SR_10Y,2026-12-11,3.75\nc,G_N_C,SR_10Y,2026-12-14,NaN\n")
+
+    got = sources.read_ecb_yields({"G_N_A.SR_10Y", "G_N_C.SR_10Y-G_N_A.SR_10Y"}, "2016-01-01", read)
+    assert got["G_N_A.SR_10Y"] == [("2026-12-10", 3.0), ("2026-12-11", 3.25)]
+    assert got["G_N_C.SR_10Y-G_N_A.SR_10Y"] == [("2026-12-11", 0.5)]
+    assert len(asked) == 1 and "G_N_A+G_N_C" in asked[0]
+
+
+def test_japans_two_files_join_and_skip_titles_notes_and_dashes():
+    def read(url):
+        if "historical" in url:
+            return "Interest Rate,,\nDate,2Y,10Y\n2015/12/30,0.1,0.2\n2026/11/30,1.80,2.70\n"
+        return 'Interest Rate (December 2026),,\nDate,2Y,10Y\n2026/12/1,1.81,-\n2026/12/2,1.85,2.78\n"a note, below",,\n'
+
+    got = sources.read_mof({"2Y", "10Y"}, "2016-01-01", read)
+    assert got["2Y"] == [("2026-11-30", 1.8), ("2026-12-01", 1.81), ("2026-12-02", 1.85)]
+    assert got["10Y"] == [("2026-11-30", 2.7), ("2026-12-02", 2.78)]
+    with pytest.raises(ValueError, match="header"):
+        sources.read_mof({"2Y"}, "2016-01-01", lambda _: "<html>moved</html>")
+
+
+def test_canada_norway_and_the_stress_index_read_their_own_shapes():
+    canada = ('"TERMS AND CONDITIONS"\n"https://www.bankofcanada.ca/terms/"\n\n"SERIES"\n"id","label"\n"X10","Ten year"\n\n'
+              '"OBSERVATIONS"\n"date","X10"\n"2026-12-10","3.70"\n"2026-12-11",""\n"2026-12-14","3.73"\n')
+    assert sources.read_bank_of_canada({"X10"}, "2016-01-01", lambda _: canada) == {"X10": [("2026-12-10", 3.7), ("2026-12-14", 3.73)]}
+    norway = "TENOR;TIME_PERIOD;OBS_VALUE\n10Y;2026-12-11;4.298\n10Y;2026-12-10;4.276\n"
+    assert sources.read_norges({"10Y"}, "2016-01-01", lambda _: norway) == {"10Y": [("2026-12-10", 4.276), ("2026-12-11", 4.298)]}
+    stress = "Date,OFR FSI,Credit\n2015-12-31,1,1\n2026-12-10,-2.1,-0.7\n"
+    assert sources.read_ofr({"Credit"}, "2016-01-01", lambda _: stress) == {"Credit": [("2026-12-10", -0.7)]}
+
+
+def official_registry() -> dict:
+    charts = [("F1", "ecb_fx", "USD/CNY"), ("O1", "ofr", "Credit"), ("O2", "ofr", "Funding")]
+    return {"charts": [{"id": i, "source": s, "series": k} for i, s, k in charts]}
+
+
+def test_an_official_source_is_tried_again_and_one_down_never_costs_another():
+    asked, waits = [], []
+
+    def text(url):
+        asked.append(url)
+        if "ecb.europa.eu" in url and len(asked) < 3:
+            raise TimeoutError("slow today")
+        if "ecb.europa.eu" in url:
+            return ECB_XML
+        return "Date,Credit\n2026-12-10,-0.7\n"
+
+    got, failed = sources.fetch_all(official_registry(), [], CONTRACT, FRIDAY_RUN, 5, text=text, pause=waits.append)
+    assert got["ecb_fx:USD/CNY"] == [("2026-12-11", 7.0)] and len(asked) == 4  # two slow answers, then a good one
+    assert waits.count(sources.OFFICIAL_WAIT_SECONDS) == 2
+    assert got["ofr:Credit"] and failed == {"ofr:Funding": "nothing_published"}
+
+    def down(url):
+        if "ecb.europa.eu" in url:
+            raise TimeoutError("down")
+        return "Date,Credit,Funding\n2026-12-10,-0.7,-0.1\n"
+
+    got, failed = sources.fetch_all(official_registry(), [], CONTRACT, FRIDAY_RUN, 5, text=down, pause=lambda _: None)
+    assert set(got) == {"ofr:Credit", "ofr:Funding"} and failed == {"ecb_fx:USD/CNY": "TimeoutError"}
 
 
 def test_a_us_bar_counts_once_the_close_has_settled():
@@ -103,7 +187,9 @@ def test_fetch_all_reads_each_series_once_and_one_failure_costs_nothing_else():
                                     chart=chart, text=text, pause=lambda _: None)
     assert sorted(asked) == sorted(set(asked)) and "AAPL" in asked  # a scan name a chart already reads is not asked twice
     assert set(yahoo_symbols(registry)) <= set(asked)
-    assert failed == {"^VIX3M": "ConnectionError"}
+    assert failed.pop("^VIX3M") == "ConnectionError"
+    # Every other failure is an official file these stand-in answers leave empty, each named on its own.
+    assert failed and {key.partition(":")[0] for key in failed} == set(sources.OFFICIAL)
     assert sum("daily_treasury_yield_curve" in url for url in texts) == 11  # 2016 to 2026
     assert sum("rba.gov.au" in url for url in texts) == 3
 
@@ -174,6 +260,21 @@ def test_a_missing_source_is_not_read_and_so_is_what_is_built_from_it():
     assert {"chart": "Two year", "why": "not_read"} in summary["not_current"]
     assert {"chart": "Curve", "why": "not_read"} in summary["not_current"]
     assert "B3" not in {row["chart_id"] for row in rows}
+
+
+def test_a_source_that_publishes_late_is_held_to_its_own_lag_and_so_is_a_spread_built_on_it():
+    registry = small_registry()
+    registry["charts"] += [
+        {"id": "O1", "class": "bonds_rates", "name": "Stress", "source": "ofr", "series": "Credit", "pair": None, "unit": "points", "kind": "index", "exchange": "US"},
+        {"id": "O2", "class": "bonds_rates", "name": "Ten year less stress", "source": "derived", "series": "B1-O1", "pair": None, "unit": "points", "kind": "spread", "exchange": "US"},
+    ]
+    raw = small_raw()
+    raw["ofr:Credit"] = walk(12, date(2026, 12, 8))  # three weekdays behind the session
+    _, summary = compile_day(registry, raw, ["M1", "M2", "M3"], CONTRACT, FRIDAY_RUN, 5, {})
+    assert summary["not_current"] == []
+    raw["ofr:Credit"] = walk(12, date(2026, 12, 7))
+    _, summary = compile_day(registry, raw, ["M1", "M2", "M3"], CONTRACT, FRIDAY_RUN, 5, {})
+    assert {item["chart"] for item in summary["not_current"]} == {"Stress", "Ten year less stress"}
 
 
 def test_a_bar_already_stored_is_not_written_again_so_its_changes_are_reported_once():
@@ -301,7 +402,7 @@ def everything_fresh(registry, members, contract, now, settle):
     last = date(2026, 12, 11)
     raw = {symbol: walk(i, last) for i, symbol in enumerate(sorted(set(yahoo_symbols(registry)) | set(members)))}
     for chart in registry["charts"]:
-        if chart["source"] in ("treasury", "treasury_real", "rba"):
+        if chart["source"] in PUBLISHED:
             raw[f"{chart['source']}:{chart['series']}"] = [(d, 3 + v / 100) for d, v in walk(len(raw), last)]
     return raw, {}
 
@@ -309,8 +410,8 @@ def everything_fresh(registry, members, contract, now, settle):
 def test_a_run_stores_new_rows_keeps_the_read_and_prunes_its_own_tables():
     client = FakeClient()
     result = job.run(client, FRIDAY_RUN, fetch=everything_fresh)
-    assert result["current"] == 100 and result["enough_for_a_read"] is True
-    assert result["rows_written"] == 144  # the 100 charts and the 44 funds no chart covers
+    assert result["current"] == 200 and result["enough_for_a_read"] is True
+    assert result["rows_written"] == 244  # the 200 charts and the 44 funds no chart covers
 
     upserts = [c for c in client.calls if c[1] == "upsert"]
     assert {(name, conflict) for name, _, _, conflict, _ in upserts} == {
@@ -334,7 +435,7 @@ def test_a_second_run_on_the_same_bars_writes_only_the_summary():
     second = FakeClient(stored=stored)
     result = job.run(second, FRIDAY_RUN, fetch=everything_fresh)
     assert result["rows_written"] == 0
-    assert result["settle"] == {"checked": 144, "differs": 0, "charts": []}  # every stored close is what it was
+    assert result["settle"] == {"checked": 244, "differs": 0, "charts": []}  # every stored close is what it was
     assert result["exchanges_closed"] == []
     summary_row = next(payload for name, op, payload, *_ in second.calls if name == job.SUMMARIES_TABLE and op == "upsert")
     assert "settle" not in summary_row["summary"]  # the run's own check is not handed to the read
@@ -394,6 +495,86 @@ def test_an_exchange_still_empty_three_weekdays_back_is_named_closed_or_stopped(
     assert {item["why"] for item in summary["not_current"]} == {"exchange_closed_or_feed_stopped"}
     assert {item["chart"] for item in summary["not_current"]} == {"Aussie one", "Aussie two"}
     assert summary["exchanges_closed"] == [{"exchange": "AU", "status": "capped", "last_session": "2026-12-18", "expected": "2026-12-28"}]
+
+
+def allowed_words() -> dict[str, set[str]]:
+    """Each column of indicator_days the database holds to a list of words, read from the migration that made it."""
+    sql = (Path(__file__).resolve().parents[1] / "supabase/migrations/120_indicator_layer.sql").read_text()
+    table = sql.split("create table if not exists public.indicator_days (", 1)[1].split("\n);", 1)[0]
+    found = re.findall(r"^\s*(\w+) text(?: not null)? check \(\1 in \(([^)]*)\)\)", table, re.MULTILINE)
+    return {column: set(re.findall(r"'([^']*)'", words)) for column, words in found}
+
+
+def refused_by_the_table(rows: list[dict]) -> list[tuple[str, str, str]]:
+    return [(row["chart_id"], column, row[column]) for row in rows for column, words in allowed_words().items()
+            if row[column] is not None and row[column] not in words]
+
+
+def lunar_new_year(registry, members, contract, now, settle):
+    """Every chart fresh but Shanghai's and Hong Kong's, which last traded eight weekdays ago."""
+    raw, failed = everything_fresh(registry, members, contract, now, settle)
+    for chart in registry["charts"]:
+        if chart["exchange"] in ("CN", "HK"):
+            raw[chart["series"]] = walk(5, date(2026, 12, 1))
+    return raw, failed
+
+
+def test_a_long_holiday_writes_only_rows_the_table_takes_and_the_summary_says_why():
+    assert allowed_words()["stale"] and {"unit", "trend_d", "vs200", "extreme", "turning"} <= set(allowed_words())
+    shut = {c["id"]: c["name"] for c in load_registry()["charts"] if c["exchange"] in ("CN", "HK")}
+    client = FakeClient()
+    result = job.run(client, FRIDAY_RUN, fetch=lunar_new_year)
+
+    rows = [row for name, op, payload, *_ in client.calls if name == job.DAYS_TABLE and op == "upsert" for row in payload]
+    assert shut and set(shut) <= {row["chart_id"] for row in rows}
+    assert refused_by_the_table(rows) == []
+    assert {row["stale"] for row in rows if row["chart_id"] in shut} == {"behind"}
+    assert result["not_current"] == [{"chart": name, "why": "exchange_closed_or_feed_stopped"} for name in shut.values()]
+
+
+class RowRefused(Exception):
+    code = "23514"  # Postgres: a row breaks a check
+
+
+class CheckedTable(FakeTable):
+    """The days table with the migration's own checks: one bad row refuses the whole write, as Postgres does."""
+
+    def execute(self):
+        if self.op == "upsert" and self.name == job.DAYS_TABLE and refused_by_the_table(self.payload):
+            raise RowRefused()
+        return super().execute()
+
+
+class CheckedClient(FakeClient):
+    def table(self, name):
+        return CheckedTable(self, name)
+
+
+def test_one_refused_row_costs_its_own_chart_and_no_other():
+    rows, summary = compile_day(small_registry(), small_raw(), ["M1", "M2", "M3"], CONTRACT, FRIDAY_RUN, 5, {})
+    next(row for row in rows if row["chart_id"] == "B2")["stale"] = "a word the table does not know"
+    client = CheckedClient()
+    assert job.store(client, rows, summary) == ["B2"]
+    stored = [row["chart_id"] for name, op, payload, *_ in client.calls if name == job.DAYS_TABLE and op == "upsert" for row in payload]
+    assert sorted(stored) == sorted(row["chart_id"] for row in rows if row["chart_id"] != "B2")  # each once
+    assert [name for name, op, *_ in client.calls if op == "upsert"][-1] == job.SUMMARIES_TABLE
+
+
+def test_a_failure_that_is_not_a_refused_row_is_raised_at_once():
+    tries = []
+
+    class Down(FakeTable):
+        def execute(self):
+            tries.append(self.name)
+            raise ConnectionError("no route")
+
+    class Client(FakeClient):
+        def table(self, name):
+            return Down(self, name)
+
+    with pytest.raises(ConnectionError):
+        job.store(Client(), [{"chart_id": "S1"}, {"chart_id": "S2"}], {})
+    assert tries == [job.DAYS_TABLE]
 
 
 def test_a_normal_day_closes_no_exchange():

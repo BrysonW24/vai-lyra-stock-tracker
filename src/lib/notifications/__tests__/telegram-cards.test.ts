@@ -268,20 +268,33 @@ describe('a new strong setup', () => {
 
 describe('five days after a setup', () => {
   it('reads as the approved message, with the day of the US session the setup was on', () => {
-    expect(followup({ return_5d: 4.1, cohort_sample_size: 41, cohort_win_rate: 54.2, cohort_win_threshold_pct: 0 })).toBe(
+    expect(followup({ return_5d: 4.1, cohort_setups: 6, cohort_rose: 4, cohort_median_pct: 1, cohort_win_threshold_pct: 0.3 })).toBe(
       [
         '<b>Rose in the 5 days after its setup</b>',
         '<b>Adobe</b> (ADBE) · design software',
         '',
         '🔺 <b>+4.1%</b> in 5 trading days',
-        'Similar setups: 54 in 100 rose.',
+        '4 of 6 similar setups rose more than 0.3% in 5 trading days.',
         '<i>Setup of 7 Dec · Research, not advice.</i>',
       ].join('\n'),
     );
   });
 
-  it('says the bar a rise had to clear, so the count is never more than it is', () => {
-    expect(followup({ return_5d: 4.1, cohort_win_rate: 63, cohort_win_threshold_pct: 0.3 })).toContain('Similar setups: 63 in 100 rose more than 0.3%.');
+  // The same lines are asserted of the longer message in tests/test_outcome_job.py.
+  it.each([
+    [1, 1, 0.4, 'The one similar setup rose more than 0.3% in 5 trading days.'],
+    [1, 0, 0.3, 'The one similar setup did not rise more than 0.3% in 5 trading days.'],
+    [6, 4, 1, '4 of 6 similar setups rose more than 0.3% in 5 trading days.'],
+    [19, 19, 1, '19 of 19 similar setups rose more than 0.3% in 5 trading days.'],
+    [41, 26, 3.2, '26 of 41 similar setups (63%) rose more than 0.3% in 5 trading days.\nThe middle one moved +3.2%.'],
+    [20, 0, -0.04, '0 of 20 similar setups (0%) rose more than 0.3% in 5 trading days.\nThe middle one moved 0.0%.'],
+  ])('gives the real count of %i similar setups, %i of them up', (cohort_setups, cohort_rose, cohort_median_pct, line) => {
+    expect(followup({ return_5d: 4.1, cohort_setups, cohort_rose, cohort_median_pct, cohort_win_threshold_pct: 0.3 })).toContain(`\n${line}\n`);
+  });
+
+  it('says nothing of similar setups with none measured, or from an older alert that held a rate and no count', () => {
+    expect(followup({ return_5d: 4.1 })).not.toContain('imilar setup');
+    expect(followup({ return_5d: 4.1, cohort_sample_size: 41, cohort_win_rate: 63, cohort_win_threshold_pct: 0.3 })).not.toContain('imilar setup');
   });
 
   it('gives the setup the day of its own exchange, whatever day it is in UTC or Sydney', () => {

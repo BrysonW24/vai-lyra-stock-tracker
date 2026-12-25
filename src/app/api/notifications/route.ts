@@ -2,6 +2,7 @@ import { BRIEFINGS_ONLY } from '@/lib/notifications/briefing-mode';
 import { randomUUID } from 'node:crypto';
 import { accountReadsOn, marketReadsOf } from '@/lib/preferences/market-reads';
 import { NextRequest, NextResponse } from 'next/server';
+import { saveRefused } from '@/lib/api/save-refused';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 import { voiceFirstName } from '@/lib/notifications/voice';
 import { chatProofAvailable, withProvenTelegram } from '@/lib/notifications/chat-proof';
@@ -344,7 +345,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     const { error } = await supabase.from('user_alert_preferences').upsert(patch, { onConflict: 'user_id' });
-    if (error) return NextResponse.json({ ok: false, error: error.message || 'Failed to save preferences' }, { status: 400 });
+    if (error) return NextResponse.json({ ok: false, error: saveRefused(error, 'notifications.preferences', 'Lyra could not save your alert choices, try again.') }, { status: 400 });
     if (patch.mute_all === true || (typeof patch.muted_until === 'string' && Date.parse(patch.muted_until) > Date.now())) await record({ type: 'alert', channel: 'app', metric: 'paused' });
 
     return NextResponse.json({ ok: true });
@@ -418,7 +419,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) {
-      return NextResponse.json({ ok: false, error: error.message || 'Failed to save channel' }, { status: 400 });
+      return NextResponse.json({ ok: false, error: saveRefused(error, 'notifications.channel', 'Lyra could not save where your alerts go, try again.') }, { status: 400 });
     }
 
     // Attempt a real first send to confirm the destination actually works, and report the truth.
@@ -482,7 +483,7 @@ export async function DELETE(request: NextRequest) {
       .eq('channel_type', body.channelType);
 
     if (error) {
-      return NextResponse.json({ ok: false, error: error.message || 'Failed to remove channel' }, { status: 400 });
+      return NextResponse.json({ ok: false, error: saveRefused(error, 'notifications.remove', 'Lyra could not turn this off, try again.') }, { status: 400 });
     }
 
     // STOP takes the chat off the person's record; disconnecting here does the same. It never fails the disconnect.
