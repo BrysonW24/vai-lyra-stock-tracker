@@ -2,26 +2,29 @@
  * Whether a lesson's line tells or urges the reader to trade. A lesson may say how a trade works ("A call is a paid
  * right to buy at a set price."); it may never say to make one. The same rule holds in every track.
  */
-const TRADE = '(?:buy|sell|invest|borrow)';
-const TRADING = '(?:buying|selling|investing|borrowing|shorting)';
+/** The trade itself. "Short" is one only with what is shorted after it: "cut it short" and "Short selling" are not orders. */
+const TRADE = '(?:(?:buy|sell|invest|borrow)\\b|short (?:it|this|that|them|the|a|any|some|more|your|share|shares|stock|stocks|when|here|now)\\b|go (?:short|long)\\b)';
+const TRADING = '(?:buying|selling|investing|borrowing|shorting)\\b';
 /** "not a reason to buy" and "never says buy" say what a lesson does not do. */
 const UNLESS_DENIED = '(?<!\\b(?:not|never|no) (?:a |an |the )?)';
+const tells = (pattern: string) => new RegExp(pattern, 'i');
 
 const TELLS: readonly RegExp[] = [
-  // An order: "Buy the dip.", "Never sell in a panic.", "Now sell it.", "Short it here."
-  new RegExp(`^(?:(?:please|now|just|always|never|only|then|so|do not|don't|let's|let us) )*${TRADE}\\b`, 'i'),
-  /^(?:(?:now|just|always|never|then|so|do not|don't) )*short (?:it|this|that|them|the|a|any|some|when|here|now)\b/i,
+  // An order: "Buy the dip.", "Never sell in a panic.", "Go short when it turns.", "Hold and buy more."
+  tells(`^(?:(?:please|now|just|always|never|only|then|so|do not|don't|let's|let us) )*${TRADE}`),
+  tells(`^[a-z]+ and (?:then )?${TRADE}`),
   // An order after a condition, a colon or "so": "When RSI is under 30, buy.", "The score is high, so buy it."
-  new RegExp(`^(?:if|when|whenever|once|after|before|while|until|at|under|above|below|on)\\b[^,]*, (?:(?:then|just|always|never|only) )?${TRADE}\\b`, 'i'),
-  new RegExp(`(?:[:;] |\\bso )(?:(?:just|always|never|only) )?${TRADE}\\b`, 'i'),
+  tells(`^(?:if|when|whenever|once|after|before|while|until|at|under|above|below|on)\\b[^,]*, (?:(?:then|just|always|never|only) )?${TRADE}`),
+  tells(`(?:[:;] |\\bso )(?:(?:just|always|never|only) )?${TRADE}`),
   // Pressed on the reader: "You should sell.", "You can safely buy more.", "You had better sell."
-  new RegExp(`\\byou(?:'d| had)? (?:should|must|could|can|may|might|need to|have to|ought to|want to|better)(?: \\w+){0,2} ${TRADE}\\b`, 'i'),
-  new RegExp(`\\b(?:consider|recommend|suggest|try|start|keep|stop|avoid|think about|worth|time for)(?: \\w+)? ${TRADING}\\b`, 'i'),
-  // Sold as an idea: "A good time to buy.", "A reason to sell.", "It is safe to buy.", "RSI says buy.", "This is a strong buy."
-  new RegExp(`\\b${UNLESS_DENIED}(?:time|moment|day|price|place|point|chance|reason|signal|sign|cue|safe|smart|wise|best|better|cheap enough|ready|urged?|tells? you|telling you|pays|makes sense) to ${TRADE}\\b`, 'i'),
-  new RegExp(`\\b${UNLESS_DENIED}(?:says?|means?|signals?) (?:to )?${TRADE}\\b`, 'i'),
+  tells(`\\byou(?:'d| had)? (?:should|must|could|can|may|might|need to|have to|ought to|want to|better)(?: \\w+){0,2} ${TRADE}`),
+  tells(`\\b(?:consider|recommend|suggest|try|start|keep|stop|avoid|think about|worth|time for)(?: \\w+)? ${TRADING}`),
+  // Sold as an idea: "A good time to buy.", "A reason to sell.", "RSI says buy.", "A strong buy.", "Buying a call is a smart way."
+  tells(`\\b${UNLESS_DENIED}(?:time|moment|day|price|place|point|chance|reason|signal|sign|cue|safe|smart|wise|best|better|cheap enough|ready|urged?|tells? you|telling you|pays|makes sense|one|ones|share|shares|stock|stocks|name|names) to ${TRADE}`),
+  tells(`\\b${UNLESS_DENIED}(?:says?|means?|signals?) (?:to )?${TRADE}`),
+  tells(`\\b${TRADING}.*\\b(?:smart|good|great|wise|clever|safe|sensible|best|better|easy|cheap) (?:way|idea|move|bet|trade|time|choice)\\b`),
   /\b(?:is|are|looks like|becomes) (?:a |an )?(?:(?:strong|clear|good|great) )?(?:buy|sell)\b/i,
-  /\b(?:buy|sell) (?:signal|now|today|before it is too late)\b/i,
+  /\b(?:buy|sell) (?:signal|now|here|today|before it is too late)\b/i,
 ];
 
 export const tellsToTrade = (line: string): boolean => TELLS.some((pattern) => pattern.test(line));
@@ -44,6 +47,21 @@ export const TOLD: readonly string[] = [
   'You can safely buy more here.',
   'You might want to sell.',
   'You had better sell.',
+  'You should short it',
+  'Buy a call when you expect a rise',
+  'Now is the time to buy.',
+  'Buy shares in a company you know.',
+  'Buy puts before results day.',
+  'Sell puts for income.',
+  'Always buy at a limit.',
+  'It pays to buy a put before results.',
+  'You must sell when it drops 10%.',
+  'Hold and buy more on a fall.',
+  'Go short when the trend turns.',
+  'Short shares you think will fall.',
+  'Buying a call is a smart way to back a rise.',
+  'This is the share to buy.',
+  'Smart people buy here.',
   'Consider buying a put as cover.',
   'It is worth buying at this price.',
   'Keep buying each month.',
@@ -69,6 +87,8 @@ export const DESCRIBED: readonly string[] = [
   'The price can keep rising, and the short must buy back at it.',
   'A stop-limit will not sell below its limit.',
   'You know a stop sets when to sell, not the price.',
+  'Your stop is at $45, and the share closes at $46 and opens next day at $40: where does a plain stop sell?',
+  'A share is sold short at $50: what is the most that can be lost?',
   'People buy one as cover for shares they hold, or to back a fall.',
   'Selling a put is a different trade: the seller takes on a duty to buy.',
   'Borrowing to buy doubles the fall as well as the rise.',
