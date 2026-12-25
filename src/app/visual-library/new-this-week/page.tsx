@@ -13,6 +13,7 @@ const WEEKS: Array<[string, NewThisWeek | undefined]> = [
   ['drawn', { since, smallCaps: ['AAA', 'BBB', 'CCC'], contracts: 2, themes: ['Quantum'] }],
   ['long', { since, smallCaps: Array.from({ length: 12 }, (_, i) => `NW${i}`), contracts: 128, themes: ['AI chain: servers and networking'] }],
   ['wide-word', { since, smallCaps: [], contracts: 0, themes: ['Cybersecurity'] }],
+  ['not-scanned', { since, smallCaps: 'not scanned', contracts: 2, themes: ['Quantum'] }],
   ['missing', { since, smallCaps: null, contracts: null, themes: null }],
 ];
 

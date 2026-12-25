@@ -180,7 +180,7 @@ const momentumWords = (score: number, day: string | null | undefined): string =>
 
 /**
  * The opened name. `scanFailed` is a failed read of today's scan: the price momentum part then says
- * so, rather than "Not measured", which is for a name the scan does not cover.
+ * so, rather than "Not scanned yet", which is for a name the scan does not cover.
  */
 export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFailed = false, fundMoves: StoredFundMove[] = [], fundStatus: FundFilingsStatus = 'read'): SmallCapDetail | null {
   const momentum = marketMomentum(signals);
@@ -238,7 +238,7 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
       part('Fits the theme', score.themeFit, themeName),
       part('Sits at a bottleneck', score.bottleneck, pinch?.name),
       part('Evidence', score.evidence),
-      score.momentumMeasured ? part('Price momentum', score.momentum, momentumWords(score.momentum, scanned)) : { name: 'Price momentum', reading: scanFailed ? 'Data unavailable' : 'Not measured', share: null },
+      score.momentumMeasured ? part('Price momentum', score.momentum, momentumWords(score.momentum, scanned)) : { name: 'Price momentum', reading: scanFailed ? 'Data unavailable' : 'Not scanned yet', share: null },
       part('Quality', score.financialQuality),
       part('Easy to trade', score.liquidity),
     ],
