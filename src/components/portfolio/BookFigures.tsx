@@ -2,11 +2,12 @@
 
 import { StatTiles } from '@/components/ScreenKitCards';
 import { useHoldingActions } from '@/components/portfolio/DividendsPanel';
-import { bookDividends, figureTiles, type DayFigure } from '@/lib/portfolio-figures';
-import { convert, currencyOf, splitUnresolved, uniqueNames, type FxRates } from '@/lib/portfolio-totals';
+import { bookDividends, figureTiles, worthWhen, type DayFigure } from '@/lib/portfolio-figures';
+import { convert, currencyOf, isPriced, splitUnresolved, uniqueNames, type FxRates } from '@/lib/portfolio-totals';
+import { priceStampOf } from '@/lib/price-as-of';
 import type { PortfolioHolding } from '@/types/scanner';
 
-/** The figures under the first card (portfolio-v3.html): worth now, the day's move, and a year of dividends. */
+/** The figures under the first card (portfolio-v3.html): what it is worth, the day's move, and a year of dividends. */
 export function BookFigures({
   holdings,
   worth,
@@ -39,7 +40,12 @@ export function BookFigures({
         ...(others.length ? [{ currency: '', money: 0, read: 0, of: others.length, leftOut: others }] : []),
       ];
   const countUnclear = holdings.length > 0 && holdings.every(splitUnresolved);
-  const { tiles, notes } = figureTiles({ worth, countUnclear, days, dividends: paid });
+  // Only the prices inside a total date it.
+  const dated = worth.map((total) => ({
+    ...total,
+    when: worthWhen(holdings.filter((holding) => isPriced(holding) && (inOne || currencyOf(holding) === total.currency)).map(priceStampOf)),
+  }));
+  const { tiles, notes } = figureTiles({ worth: dated, countUnclear, days, dividends: paid });
   return (
     <>
       {tiles.length > 0 && <StatTiles tiles={tiles} />}

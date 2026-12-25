@@ -74,7 +74,7 @@ describe('the rows as drawn', () => {
   it('one name over the reader\'s own limit opens the trade check on it', () => {
     expect(first({ holdings: heavy })).toEqual({
       key: 'size:CBA.AX:25:35', kind: 'look', text: 'CBA.AX is 38% of your portfolio', detail: 'Above your limit of 25% in one name · Wed 23 Dec', date: '2026-12-23',
-      action: { label: 'Open the trade check', href: '/portfolio#check-buy-CBA.AX' },
+      action: { label: 'Open the trade check', href: '/portfolio#check-buy', handsOver: { to: 'trade-check', symbol: 'CBA.AX' } },
     });
     expect(first({ holdings: heavy, maxPositionPct: null })?.detail).toBe('Above 20% in one name, the limit until you set yours · Wed 23 Dec');
     expect(first({ holdings: [holding('CBA.AX', 25.3), ...BOOK.slice(0, 4)] })?.text).toBe('CBA.AX is 25.3% of your portfolio');
@@ -96,7 +96,7 @@ describe('the rows as drawn', () => {
     const holdings = [...BOOK.slice(0, 1), holding('CSL.AX', 16, { purchaseDate: '2026-01-02' }), ...BOOK.slice(2)];
     expect(first({ holdings })).toMatchObject({
       key: 'tax:CSL.AX:2027-01-02', text: 'CSL.AX: tax date in 9 days', detail: 'You reach 12 months after Sat 2 Jan', date: '2027-01-02',
-      action: { label: 'Open the trade check', href: '/portfolio#check-sell-CSL.AX' },
+      action: { label: 'Open the trade check', href: '/portfolio#check-sell', handsOver: { to: 'trade-check', symbol: 'CSL.AX' } },
     });
   });
 

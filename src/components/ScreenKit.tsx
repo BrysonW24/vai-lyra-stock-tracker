@@ -1261,8 +1261,10 @@ export function GroupLabel({ children, id }: { children: string; id?: string }) 
  * draws "Remove from this list". `value` is a figure before the arrow, with `valueNote` small under it.
  * `number` starts the row with the numbered dot that marks it on the chart above, as ticker-v3.html draws
  * What is new; null leaves the dot's width empty, so a row with no dot lines up with the rows that have one.
+ * `whole` shows every word of both lines, on as many lines as they need. `valueUnder` puts the figure on the small
+ * line, so a long title has the row's full width.
  */
-export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon, group = 'desk', external = false, tag, under, value, valueNote, number }: { title: string; /** The number of its dot on the chart (`NumberDot`), or null for a row with no dot in a list that has some. */ number?: number | null; /** A figure before the arrow, with `valueNote` small under it, as ticker-v3.html ends a deal with its size ("US$1.0m" over "5,400 shares"). */ value?: string; valueNote?: string; meta?: ReactNode; /** The small line wraps and is never cut, for a line that ends in a date or a figure. */ metaWraps?: boolean; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind }; /** `ariaLabel` starts with the label and names this row ("Remove from this list: Add a dark mode"), since every row says the same words. */ under?: { label: string; ariaLabel: string; onClick: () => void } }) {
+export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon, group = 'desk', external = false, tag, under, value, valueNote, number, whole = false, valueUnder = false }: { /** The figure sits at the end of the small line, not beside the title. */ valueUnder?: boolean; title: string; /** Show every word: nothing is cut to two lines. */ whole?: boolean; /** The number of its dot on the chart (`NumberDot`), or null for a row with no dot in a list that has some. */ number?: number | null; /** A figure before the arrow, with `valueNote` small under it, as ticker-v3.html ends a deal with its size ("US$1.0m" over "5,400 shares"). */ value?: string; valueNote?: string; meta?: ReactNode; /** The small line wraps and is never cut, for a line that ends in a date or a figure. */ metaWraps?: boolean; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind }; /** `ariaLabel` starts with the label and names this row ("Remove from this list: Add a dark mode"), since every row says the same words. */ under?: { label: string; ariaLabel: string; onClick: () => void } }) {
   const inside = (
     <>
       {number === undefined ? null : number === null ? (
@@ -1276,15 +1278,23 @@ export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon
       {icon ? <IconTile icon={icon} group={group} row /> : symbol ? <LogoTile symbol={symbol} /> : null}
       <span className="min-w-0 flex-1">
         {/* The number takes room from the words, so on a small phone they go onto another line and none are cut. */}
-        <span className={`${number === undefined ? 'line-clamp-2' : 'line-clamp-3'} text-body font-semibold leading-[1.3] text-ink`}>{title}</span>
-        {meta ? <span className={`block ${number === undefined && !metaWraps ? 'truncate' : 'break-words'} text-xs text-ink-3`}>{meta}</span> : null}
+        <span className={`${whole ? 'block break-words' : number === undefined ? 'line-clamp-2' : 'line-clamp-3'} text-body font-semibold leading-[1.3] text-ink`}>{title}</span>
+        {valueUnder && value ? (
+          <span className="mt-[2px] flex flex-wrap items-end gap-x-[12px]">
+            <span className="min-w-0 grow basis-[140px] break-words text-xs text-ink-3">{meta}</span>
+            <span data-headline-value className="ml-auto shrink-0 whitespace-nowrap text-body font-semibold tabular-nums text-ink">
+              {value}
+              {valueNote ? <span className="text-xs font-normal text-ink-3">{` ${valueNote}`}</span> : null}
+            </span>
+          </span>
+        ) : meta ? <span className={`block ${number === undefined && !whole && !metaWraps ? 'truncate' : 'break-words'} text-xs text-ink-3`}>{meta}</span> : null}
       </span>
       {tag ? (
         <span className="shrink-0 whitespace-nowrap">
           <Tag kind={tag.kind}>{tag.label}</Tag>
         </span>
       ) : null}
-      {value ? (
+      {value && !valueUnder ? (
         <span data-headline-value className="shrink-0 text-right text-body font-semibold tabular-nums text-ink">
           {value}
           {valueNote ? <span className="block text-xs font-normal text-ink-3">{valueNote}</span> : null}

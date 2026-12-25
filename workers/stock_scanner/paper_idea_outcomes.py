@@ -30,27 +30,33 @@ COLUMNS = ",".join(("paper_trade_id", "symbol", "bought_at", "entry_price", "ind
 STILL_OPEN = "return_60d.is.null,and(index_entry_price.not.is.null,index_return_60d.is.null)"
 
 
-def _open_ideas(client: Any) -> list[dict[str, Any]]:
-    """Oldest first; the API returns 1,000 rows a page. All are read before any is written, so no page shifts."""
+def open_ideas(client: Any, columns: str, still_open: str) -> list[dict[str, Any]] | None:
+    """Oldest first; the API returns 1,000 rows a page. All are read before any is written, so no page shifts.
+    None when the table is not there yet, which is not an error; any other failure is raised."""
     rows: list[dict[str, Any]] = []
     while True:
-        page = (
-            client.table(TABLE)
-            .select(COLUMNS)
-            .or_(STILL_OPEN)
-            .order("bought_at")
-            .order("paper_trade_id")
-            .range(len(rows), len(rows) + PAGE - 1)
-            .execute()
-            .data
-            or []
-        )
+        try:
+            page = (
+                client.table(TABLE)
+                .select(columns)
+                .or_(still_open)
+                .order("bought_at")
+                .order("paper_trade_id")
+                .range(len(rows), len(rows) + PAGE - 1)
+                .execute()
+                .data
+                or []
+            )
+        except Exception as error:  # noqa: BLE001 - re-raised unless the migration is simply not applied yet
+            if getattr(error, "code", None) in {"42P01", "PGRST205"}:
+                return None
+            raise
         rows.extend(page)
         if len(page) < PAGE:
             return rows
 
 
-def _price_day(row: dict[str, Any]) -> str | None:
+def price_day(row: dict[str, Any]) -> str | None:
     """The day the price paid is from. None when it was not kept, or could not be right, and the day of the buy stands."""
     kept = (row.get("paper_trades") or {}).get("price_day")
     try:
@@ -65,7 +71,7 @@ def _returns(symbol: Any, price: Any, row: dict[str, Any], kept: dict[str, Any],
     """The new results for one name, by day count. Empty when there is no name or price to measure from."""
     if not symbol or price is None:
         return {}
-    update = outcome_for({"symbol": symbol, "price": price, "called_at": row["bought_at"], **kept}, history, now, _price_day(row))
+    update = outcome_for({"symbol": symbol, "price": price, "called_at": row["bought_at"], **kept}, history, now, price_day(row))
     return {key: value for key, value in update.items() if key.startswith("return_")}
 
 
@@ -75,13 +81,10 @@ def label_pretend_buys(client: Any, history: History | None = None, now: datetim
         return 0
     now = now or datetime.now(timezone.utc)
     history = history or YahooHistory()
-    try:
-        rows = _open_ideas(client)
-    except Exception as error:  # noqa: BLE001 - re-raised unless the migration is simply not applied yet
-        if getattr(error, "code", None) in {"42P01", "PGRST205"}:
-            LOGGER.info("paper_trade_ideas is not there yet - pretend buys skipped")
-            return 0
-        raise
+    rows = open_ideas(client, COLUMNS, STILL_OPEN)
+    if rows is None:
+        LOGGER.info("paper_trade_ideas is not there yet - pretend buys skipped")
+        return 0
 
     updated = share_unread = index_unread = 0
     for row in rows:

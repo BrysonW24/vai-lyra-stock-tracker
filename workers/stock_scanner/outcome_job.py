@@ -33,6 +33,7 @@ from workers.stock_scanner.outcome_engine import (
     aggregate_outcomes,
     compute_outcome,
 )
+from workers.stock_scanner.paper_idea_levels import label_levels
 from workers.stock_scanner.paper_idea_outcomes import label_pretend_buys
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
@@ -385,6 +386,8 @@ def main() -> None:
         label_calls(getattr(repo, "client", None))
         # And whether each pretend buy's idea paid, beside its index fund (migration 134).
         label_pretend_buys(getattr(repo, "client", None))
+        # And the day its stop or target was reached, up to the sale.
+        label_levels(getattr(repo, "client", None))
 
         LOGGER.info(
             "Outcome job finished: labeled=%s saved=%s cohorts=%s followups_sent=%s",

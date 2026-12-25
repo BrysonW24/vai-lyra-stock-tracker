@@ -90,7 +90,8 @@ export function inNewShares(quantity: number, averagePrice: number, split: Holdi
   return { quantity: Number((quantity * split.factor).toFixed(6)), averagePrice: averagePrice / split.factor };
 }
 
-const longDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+/** "4 May 2026", from YYYY-MM-DD. */
+export const longDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 /** Each split concerned and its day: "10-for-1 on 10 June 2024". */
 export const splitDays = (split: HoldingSplit) => split.splits.map((event) => `${event.label} on ${longDate(event.date)}`).join(', then ');
 const shares = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 4 });

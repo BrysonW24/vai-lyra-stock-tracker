@@ -7,7 +7,7 @@ import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import type { CalendarEvent } from '@/lib/calendar';
 import { bookBriefSentences, buildDailyBrief, type BriefLine } from '@/lib/daily-brief';
-import { latestSession } from '@/lib/home-words';
+import { sharedSession } from '@/lib/home-words';
 import type { LocalQuotes } from '@/lib/local-dashboard';
 import { reportsToday } from '@/lib/own-reports';
 import { bookOf, isPriced } from '@/lib/portfolio-totals';
@@ -16,7 +16,7 @@ import { useDirectCalls } from '@/components/DirectCalls';
 import { DataMark } from '@/components/phone/DataLabel';
 import { ICON } from '@/components/ScreenKit';
 import { OpeningRow } from '@/components/ScreenKitForms';
-import { bookDayChange } from '@/components/simple/SimpleBook';
+import { bookDayChange, bookMoveSources } from '@/components/simple/SimpleBook';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 
 interface DailyBriefCardProps {
@@ -110,7 +110,8 @@ export function DailyBriefCard({ data, market, events = null, quotes = NO_QUOTES
   const change = priced && !doubted ? bookDayChange(data, data.portfolio, quotes, bookOf(data)) : null;
   const sentences = bookBriefSentences({
     pct: change?.pct ?? null,
-    session: latestSession(data),
+    // The move's own day, from the holdings it adds up: the scan's newest day can be another market's.
+    session: sharedSession(bookMoveSources(data, data.portfolio, quotes)),
     reporting: events ? reportsToday(new Date(), events, data.portfolio.map((holding) => holding.symbol)).length : null,
   });
   return frame(
