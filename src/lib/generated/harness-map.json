@@ -812,6 +812,7 @@
         "src/app/api/findings/",
         "src/lib/goal-range.ts",
         "src/lib/goal-outcomes.ts",
+        "src/lib/goal-made-up.ts",
         "src/lib/goal-road.ts",
         "src/lib/goal-road-read.ts",
         "src/lib/goal-pictures.ts",

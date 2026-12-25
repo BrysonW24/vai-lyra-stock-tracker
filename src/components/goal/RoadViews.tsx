@@ -5,6 +5,7 @@ import { RoadFan } from '@/components/goal/RoadFan';
 import { monthWords, roundly } from '@/lib/goal-chart';
 import { HISTORY_CREDIT, PRICES_CREDIT } from '@/lib/goal-range';
 import { writtenDay } from '@/lib/local-day';
+import { MARKETS } from '@/lib/goal-outcomes';
 import { FIRST_YEARS, lengthWords, type GoalRoad } from '@/lib/goal-road';
 import { formatWholeCurrency } from '@/lib/format';
 
@@ -43,14 +44,14 @@ export function RoadSource({ road, noWayOut }: { road: DrawnRoad; /** Setup says
 }
 
 /** The drawing's row: a name with its line under it, and a 16px figure level with the pair. */
-function FigureRow({ name, second, value }: { name: string; second?: string; value: string }) {
+export function FigureRow({ name, second, value }: { name: string; second?: ReactNode; /** Left out where the row is only words. */ value?: string }) {
   return (
     <li className="flex min-h-[52px] items-center justify-between gap-3 border-b border-line py-1.5 last:border-b-0">
       <span className="min-w-0">
         <span className="block break-words text-body font-semibold text-ink">{name}</span>
         {second ? <span className="block text-xs text-ink-3">{second}</span> : null}
       </span>
-      <span className="shrink-0 text-body font-semibold tabular-nums text-ink">{value}</span>
+      {value ? <span className="shrink-0 text-body font-semibold tabular-nums text-ink">{value}</span> : null}
     </li>
   );
 }
@@ -122,6 +123,16 @@ export function RoadCredits({ road, prices = road.status === 'ready' && Boolean(
         </>
       ) : null}
     </div>
+  );
+}
+
+/** Under both views of a goal (goal-range-of-outcomes-v3.html): one shows at a time, so this says why their counts differ. */
+export function WhyTwoCounts({ separate, years }: { separate: number; years: number }) {
+  return (
+    <ListCard title="Why the past gives another count" foot={[`Both rest on the same ${years} years.`, 'More markets is not more history.']}>
+      <FigureRow name="The past" second="Real stretches, in the order they happened" value={`${separate} separate`} />
+      <FigureRow name="Made-up" second="The same years, dealt in new orders" value={count(MARKETS)} />
+    </ListCard>
   );
 }
 

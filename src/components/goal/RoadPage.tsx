@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { ListCard } from '@/components/ScreenKit';
+import { MadeUpSwitch } from '@/components/goal/MadeUpControls';
 import { RoadFan } from '@/components/goal/RoadFan';
-import { AddingMore, DrawnFrom, EndedRows, NothingToDraw, RoadCredits, RoadLead, RoadSource, TooFew } from '@/components/goal/RoadViews';
+import { AddingMore, DrawnFrom, EndedRows, NothingToDraw, RoadCredits, RoadLead, RoadSource, TooFew, WhyTwoCounts } from '@/components/goal/RoadViews';
 import type { GoalRoad } from '@/lib/goal-road';
 
 const CARD = 'terminal-panel rounded-panel';
@@ -14,6 +15,7 @@ export function RoadPage({ road, names, beside = null }: { road: GoalRoad; names
     <div className="grid gap-[16px] lg:grid-cols-[3fr_2fr] lg:items-start">
       <div className="contents lg:grid lg:gap-[16px]">
         <section aria-label="Where those stretches ended" className={`${CARD} order-1 min-w-0 lg:order-none`}>
+          {road.firstYears ? null : <div className="px-[16px] pt-[16px]"><MadeUpSwitch view="past" /></div>}
           {road.firstYears ? <RoadLead road={road} /> : (
             <>
               <div className="hidden lg:block"><RoadLead road={road} /></div>
@@ -27,7 +29,11 @@ export function RoadPage({ road, names, beside = null }: { road: GoalRoad; names
           <ul className="px-[16px] pt-[8px] lg:hidden"><EndedRows road={road} /></ul>
         </section>
         <div className="order-4 lg:order-none"><RoadSource road={road} /></div>
-        <div className="order-3 min-w-0 lg:order-none"><DrawnFrom road={road} names={names} /></div>
+        <div className="order-3 grid min-w-0 gap-[16px] lg:order-none">
+          <DrawnFrom road={road} names={names} />
+          {/* Every month but the last few starts a stretch, so the two together are the months of the history. */}
+          {road.firstYears ? null : <WhyTwoCounts separate={road.separate} years={Math.floor((road.stretches + road.months - 1) / 12)} />}
+        </div>
       </div>
       <div className="contents lg:grid lg:gap-[16px]">
         <div className="order-2 min-w-0 empty:hidden lg:order-none"><AddingMore road={road} /></div>
