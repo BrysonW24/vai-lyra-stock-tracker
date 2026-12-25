@@ -206,7 +206,7 @@ describe('the lessons as written', () => {
     for (const line of words(lesson)) expect(line.split(/[.!?](?=\s+[A-Z])/).length, line).toBe(1);
   });
 
-  it.each(lessons)('$where never tells a reader to buy or sell, and names no real share', ({ where, lesson }) => {
+  it.each(lessons)('$where never tells a reader to buy or sell, and names no real share', ({ lesson }) => {
     const question = lesson.cards.find((card) => card.kind === 'question')!;
     // A wrong answer may name the mistake ("Lyra says buy it") only when its why corrects it.
     const wrong = question.kind === 'question' ? question.answers.filter((a) => a.value !== question.right) : [];
@@ -216,16 +216,7 @@ describe('the lessons as written', () => {
     for (const line of words(lesson)) {
       for (const caps of line.match(/\b[A-Z]{2,5}\b/g) ?? []) expect(['RSI', 'MACD'], line).toContain(caps);
     }
-    // Orders and instruments teaches what an order, a short, an option and a loan ARE, and each is a buy or a sell: "A call
-    // is a paid right to buy at a set price." So there the two words may describe how the thing works, and what fails is a
-    // line that tells the reader to do it: an order to the reader, a "you should", or a line that sells the idea.
-    const describes = where.startsWith('orders-and-instruments ');
     for (const line of taught) {
-      if (describes) {
-        expect(line, line).not.toMatch(/^(buy|sell|short|borrow|use|try|place|open) (it|a|an|the|one|them|these|this|now|when|if|some|more|your)\b/i);
-        expect(line, line).not.toMatch(/\b(you should|you could|you can (buy|sell|short|borrow)|consider|recommend|suggest|worth (buying|selling|a try)|a good (way|time|idea)|is a reason to)\b/i);
-        continue;
-      }
       // "Lyra never says buy or sell" is the one way the words appear: as what Lyra does not do.
       if (/\b(buy|sell)\b/i.test(line)) expect(line, line).toMatch(/\b(never|not|is a reason to look)\b/i);
     }
