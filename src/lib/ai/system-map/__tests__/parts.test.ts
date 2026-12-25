@@ -51,8 +51,10 @@ describe('the facts that are counted or named', () => {
       expect(findItem(PARTS, part), part).not.toBeNull();
       expect(ROUTES.some((one) => one.id === route), route).toBe(true);
     }
-    // Every part still to come says which route it changes, but for the thumbs, which are on none.
-    for (const item of allItems(PARTS).filter((one) => one.later && one.id !== 'your-thumbs')) expect(ROUTE_OF[item.id], item.id).toBeTruthy();
+    // Every part still to come says which route it changes, but for the two that are on none of the routes shown.
+    const onNone = ['your-thumbs', 'what-it-does'];
+    for (const id of onNone) expect(ROUTE_OF[id], id).toBeUndefined();
+    for (const item of allItems(PARTS).filter((one) => one.later && !onNone.includes(one.id))) expect(ROUTE_OF[item.id], item.id).toBeTruthy();
     for (const route of ROUTES) {
       // A half dot always says what is partial.
       expect(Boolean(route.partial && route.why), route.id).toBe(route.state === 'partly');
