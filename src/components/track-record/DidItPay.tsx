@@ -182,7 +182,7 @@ function tradeBar(trade: PretendTrade, paid: number, money: (value: number) => s
     `Bought at ${money(paid)}`,
     stop ? `stop ${money(stop.price)}` : null,
     target ? `target ${money(target.price)}` : null,
-    mark ? (trade.sold ? `sold at ${money(mark.price)}` : `${money(mark.price)} on ${dayOf(checked as string, now)}`) : null,
+    mark ? (trade.sold ? (trade.sold.priceAfterSplit ? `sold at ${money(trade.sold.priceAfterSplit)} after a share split, drawn as ${money(mark.price)}` : `sold at ${money(mark.price)}`) : `${money(mark.price)} on ${dayOf(checked as string, now)}`) : null,
   ].filter(Boolean).join(', ');
   return { paid, stop: priced(stop), target: priced(target), mark, notes, label };
 }
@@ -251,7 +251,7 @@ function Result({ read, prices, now }: { read: Ready; prices: PricesState; now: 
             }
           />
         ) : pay.state === 'sold_no_price' && trade.sold ? (
-          <HeadlineFigure value="Not known" sub={`Sold ${dayOf(trade.sold.on, now, true)}`} note="The price of the sale is missing, so Lyra cannot say what it paid" />
+          <HeadlineFigure value="Not known" sub={`Sold ${dayOf(trade.sold.on, now, true)}`} note={trade.sold.splitsUnread ? "Lyra could not read this share's splits, so it cannot say what it paid" : 'The price of the sale is missing, so Lyra cannot say what it paid'} />
         ) : (
           <>
             <HeadlineFigure {...firstResult(trade, now)} />

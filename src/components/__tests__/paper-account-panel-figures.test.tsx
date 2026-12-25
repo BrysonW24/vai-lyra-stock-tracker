@@ -82,6 +82,20 @@ describe('PaperAccountPanel figures', () => {
     expect(words).not.toContain('since you started');
   });
 
+  it('says a holding is valued at entry, and gives it no gain, when its splits could not be read', () => {
+    const held: Account = { ...account, positions: [{ ...account.positions[1]!, splitsUnread: true }] };
+    const words = render(<PaperAccountPanel account={held} {...props} />).container.textContent ?? '';
+    expect(words).toContain('Share splits could not be read, so that position is valued at entry.');
+    expect(words).not.toContain('-$12.34');
+  });
+
+  it('adds nothing up when a sale has no result, and names the share', () => {
+    const left: Account = { ...account, currency: 'USD', notCounted: ['NVDA'], splitsUnread: ['NVDA'] };
+    const words = render(<PaperAccountPanel account={left} {...props} />).container.textContent ?? '';
+    expect(words).toContain('Lyra could not read the share splits for NVDA right now, so nothing is added up.');
+    expect(words).not.toContain('since you started');
+  });
+
   it('names the account\'s own currency on every figure', () => {
     const { container } = render(<PaperAccountPanel account={{ ...account, currency: 'AUD', positions: account.positions.map((held) => ({ ...held, currency: 'AUD' as const })) }} {...props} />);
     const words = container.textContent ?? '';
