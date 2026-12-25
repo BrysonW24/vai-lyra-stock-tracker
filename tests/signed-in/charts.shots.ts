@@ -167,6 +167,18 @@ function faults(floor: number) {
   }
   const rows = [...document.querySelectorAll<HTMLElement>('[aria-label="Largest first"], [aria-label="Your largest names"]')].flatMap((card) => [...card.querySelectorAll<HTMLElement>('a .truncate')]);
   for (const ticker of rows) if (ticker.scrollWidth > ticker.clientWidth) found.push(`${ticker.textContent} is cut in its row`);
+  // A name wraps between its words and never inside one: every word sits on one line. None here is too long for its row.
+  for (const name of document.querySelectorAll<HTMLElement>('[data-whole-words]')) {
+    const text = name.firstChild;
+    if (!(text instanceof Text) || name.getClientRects().length === 0) continue;
+    if (name.scrollWidth > name.clientWidth + 1) found.push(`"${text.data}" is cut in its row`);
+    for (const word of text.data.matchAll(/\S+/g)) {
+      const range = document.createRange();
+      range.setStart(text, word.index);
+      range.setEnd(text, word.index + word[0].length);
+      if (new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size > 1) found.push(`"${word[0]}" breaks inside the word, in "${text.data}"`);
+    }
+  }
   return found;
 }
 

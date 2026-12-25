@@ -1,0 +1,9 @@
+{
+  "title": "Names wrap between words, and Needs a look says it is reading",
+  "highlights": [
+    "On a stock page, a big investor's name wraps between its words and never inside one, and its figure sits on the small line so the name has the row's full width",
+    "On Portfolio, Needs a look says \"Reading the month's prices\" in words while it reads, in place of a grey bar",
+    "Once read, the card remembers its height for the tab, so the next read of the same holdings holds the page still"
+  ],
+  "bump": "patch"
+}
