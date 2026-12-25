@@ -86,10 +86,10 @@ export function sendWaitMs(now: number): number {
 /** What the account service said when a link could not be sent or a PIN could not be saved, in Lyra's words. */
 export function plainPinError(message: string, doing: 'send' | 'save'): string {
   const text = message.toLowerCase();
-  if (text.includes('rate limit') || text.includes('too many') || text.includes('security purposes')) return 'Too many tries. Wait a minute and try again.';
-  if (doing === 'save' && text.includes('different from the old')) return 'That is the PIN you have now. Choose another.';
+  if (text.includes('rate limit') || text.includes('too many') || text.includes('security purposes')) return 'Too many tries, so wait a minute and try again.';
+  if (doing === 'save' && text.includes('different from the old')) return 'Choose a PIN other than the one you have now.';
   if (doing === 'save' && text.includes('password should be')) return 'Your PIN must be 6 digits.';
-  return doing === 'send' ? 'The email was not sent. Nothing has changed.' : 'The PIN was not saved. Nothing has changed.';
+  return doing === 'send' ? 'The email was not sent, and nothing has changed.' : 'The PIN was not saved, and nothing has changed.';
 }
 
 /** The account service saying the reader is no longer signed in, so the link has to be asked for again. */

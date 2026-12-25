@@ -65,7 +65,7 @@ describe('Forgot your PIN, step 1', () => {
     render(<ForgotPinForm />);
     fireEvent.change(email(), { target: { value: 'sam@example.com' } });
     submit();
-    await waitFor(() => expect(words()).toContain('The email was not sent. Nothing has changed.'));
+    await waitFor(() => expect(words()).toContain('The email was not sent, and nothing has changed.'));
     expect(words()).not.toContain('smtp');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(email().value).toBe('sam@example.com');
@@ -76,7 +76,7 @@ describe('Forgot your PIN, step 1', () => {
     render(<ForgotPinForm />);
     fireEvent.change(email(), { target: { value: 'sam@example.com' } });
     submit();
-    await waitFor(() => expect(words()).toContain('The email was not sent. Nothing has changed.'));
+    await waitFor(() => expect(words()).toContain('The email was not sent, and nothing has changed.'));
   });
 });
 
@@ -93,7 +93,7 @@ describe('Forgot your PIN, step 2', () => {
     await sent();
     expect(words()).toContain('Sent to sam@example.com');
     expect(words()).toContain('Open it in this browser');
-    expect(words()).toContain('Not there? Look in junk');
+    expect(words()).toContain('If it is not there, look in junk');
     expect(screen.getByRole('progressbar', { name: 'Forgot your PIN' }).getAttribute('aria-valuetext')).toBe('2 of 3');
   });
 
@@ -132,7 +132,7 @@ describe('Forgot your PIN, step 2', () => {
     render(<ForgotPinForm />);
     fireEvent.change(email(), { target: { value: 'sam@example.com' } });
     submit();
-    await waitFor(() => expect(words()).toContain('The email was not sent. Nothing has changed.'));
+    await waitFor(() => expect(words()).toContain('The email was not sent, and nothing has changed.'));
     submit();
     expect(words()).toContain('Wait a minute, then send it again.');
     expect(resetPasswordForEmail).toHaveBeenCalledTimes(1);
@@ -151,7 +151,7 @@ describe('Forgot your PIN, step 2', () => {
     aMinuteLater();
     resetPasswordForEmail.mockResolvedValue({ error: { message: 'email rate limit exceeded' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send it again' }));
-    await waitFor(() => expect(words()).toContain('Too many tries. Wait a minute and try again.'));
+    await waitFor(() => expect(words()).toContain('Too many tries, so wait a minute and try again.'));
     expect(words()).toContain('Check your email');
   });
 
