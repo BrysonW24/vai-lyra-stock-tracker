@@ -26,6 +26,25 @@ export function isTopDialog(el: HTMLElement): boolean {
   return dialogStack[dialogStack.length - 1] === el;
 }
 
+// Where focus was before a panel that closed underneath another one.
+let leftUnderneath: HTMLElement | null = null;
+
+/**
+ * Gives focus back as a panel closes. Call it before the panel is unregistered. A panel that closes underneath another
+ * (Back closes the one underneath first) leaves focus in the one on top. When that one closes, focus goes to what opened
+ * it or, where that went with the panel underneath, to what opened the panel underneath.
+ */
+export function giveFocusBack(panel: HTMLElement | null, opener: HTMLElement | null): void {
+  // Safari puts focus on no button that is clicked, so the page itself is what it finds there.
+  const here = opener?.isConnected && opener !== document.body ? opener : leftUnderneath;
+  if (panel && !isTopDialog(panel)) {
+    leftUnderneath = here;
+    return;
+  }
+  leftUnderneath = null;
+  if (here?.isConnected) here.focus();
+}
+
 // How many open panels hold the page still, and how the page was before the first of them.
 let pageHolds = 0;
 let pageBefore = { overflow: '', paddingRight: '' };
