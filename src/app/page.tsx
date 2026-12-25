@@ -31,7 +31,7 @@ import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayo
 import { HomeDate } from '@/components/HomeDate';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { computeGoalProgress } from '@/lib/goal';
-import { goalCardPlan, noneCounted } from '@/lib/goal-now';
+import { goalCardPlan, leftOutNote, noneCounted } from '@/lib/goal-now';
 import { readSavedGoal } from '@/lib/goal-saved';
 import { localDayIso } from '@/lib/local-day';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
@@ -234,7 +234,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal uncounted={uncounted} goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} /></> },
+    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal uncounted={uncounted} goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[leftOutNote(book.note, uncounted), book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} /></> },
     { id: 'scores', node: <SimpleScores data={data} /> },
     { id: 'paper-bot', node: <SimplePractice account={paperAccount} /> },
     { id: 'ai-offer', node: <SimpleAsk /> },

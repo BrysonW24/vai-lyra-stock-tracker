@@ -16,7 +16,7 @@ import { formatWholeCurrency } from '@/lib/format';
 import { formatRate } from '@/lib/goal';
 import { monthWords } from '@/lib/goal-chart';
 import type { SavedGoal } from '@/lib/goal-input';
-import { goalNow, moneyUnread, roadStart, type RoadStart } from '@/lib/goal-now';
+import { goalNow, leftOutNote, moneyUnread, roadStart, type RoadStart } from '@/lib/goal-now';
 import { readGoalRoad } from '@/lib/goal-road-read';
 import { readSavedGoal } from '@/lib/goal-saved';
 import { uniqueNames } from '@/lib/portfolio-totals';
@@ -64,7 +64,7 @@ export default async function GoalPage({ searchParams }: { searchParams?: Promis
                 <Road goal={goal} amount={start.amount} names={uniqueNames(data.portfolio).length} firstYears={params?.first === '10'} />
               </Suspense>
             )}
-            {now.note ? <p className="px-[4px] text-small text-ink-3">{now.note}</p> : null}
+            {now.note ? <p className="px-[4px] text-small text-ink-3">{leftOutNote(now.note, now.uncounted)}</p> : null}
             <p className="px-[4px] text-sub"><Link href="/goal/set" className={NOTICE_LINK}>Change your goal</Link></p>
           </>
         )}

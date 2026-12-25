@@ -96,7 +96,8 @@ describe("Home's goal card with a saved goal", () => {
     Object.assign(at, { price: Number.NaN, money: { baseCurrency: 'AUD', cashAvailable, goalTargetAmount: 250_000 } });
     const said = await cardText();
     expect(said).toContain('None of your holdings could be added up yet.');
-    expect(said).toContain('not priced: BHP.AX');
+    expect(said).toContain('Left out: 1 holding not priced: BHP.AX');
+    expect(said).not.toContain('Not in this total');
     expect(said).not.toMatch(/ahead|behind|to go|To 2034|in your book|no positions/i);
     expect(screen.queryByRole('progressbar')).toBeNull();
     if (cashAvailable) expect(said).toContain('A$86,400 cash free');

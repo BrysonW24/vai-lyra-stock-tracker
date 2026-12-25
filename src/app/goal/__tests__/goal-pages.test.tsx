@@ -57,8 +57,8 @@ describe('/goal', () => {
     at.data = { mode: 'supabase', portfolio: [{ ...demoDashboardData.portfolio[0]!, symbol: 'BHP.AX', currency: 'AUD', currentPrice: Number.NaN, marketValue: Number.NaN }] };
     render(await GoalPage({}));
     expect(text()).toContain('None of your holdings could be added up yet.');
-    expect(text()).toContain('not priced: BHP.AX');
-    expect(text()).not.toMatch(/road over|91,400/);
+    expect(text()).toContain('Left out: 1 holding not priced: BHP.AX');
+    expect(text()).not.toMatch(/Not in this total|road over|91,400/);
     expect(screen.getByRole('link', { name: 'Open your holdings' }).getAttribute('href')).toBe('/holdings');
   });
   it('counts a name bought twice once', async () => {

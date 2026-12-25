@@ -19,6 +19,8 @@ export interface GoalNow {
 
 /** Holdings, but none with a price (or a rate into the book's currency): the total is then cash alone, or nothing, and says nothing about the reader. */
 export const noneCounted = (holdings: PortfolioHolding[], book: Pick<Book, 'valued'>): boolean => holdings.length > 0 && book.valued.length === 0;
+/** With no total on the screen there is nothing for "Not in this total" to point to. */
+export const leftOutNote = (note: string | null, uncounted: boolean): string | null => (uncounted && note ? note.replace('Not in this total:', 'Left out:') : note);
 const NONE_COUNTED = 'None of your holdings could be added up yet.';
 const NO_ROAD = 'The road starts from what you have now, so none is drawn.';
 

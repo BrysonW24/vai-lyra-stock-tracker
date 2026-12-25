@@ -36,7 +36,7 @@ export function RoadFan({ road, tall = false }: { road: ReadyRoad; /** 280px fro
         {marks.map((value) => (
           <span key={value} aria-hidden className={MARK} style={{ top: pct(y(value)) }}>{shortAmount(value, mark)}</span>
         ))}
-        <span aria-hidden data-goal-name className="absolute whitespace-nowrap bg-panel pr-[4px] text-small text-ink-2" style={{ top: pct(goal), left: beside ? 12 : 0, transform: 'translateY(-125%)' }}>Your goal</span>
+        <span aria-hidden data-goal-name className="absolute whitespace-nowrap text-small text-ink-2" style={{ top: pct(goal), left: beside ? 12 : 0, transform: 'translateY(-125%)' }}>Your goal</span>
         <span aria-hidden className={`${DOT} bg-ink`} style={{ left: 0, top: pct(start) }} />
         {[last.high, last.middle, last.low].map((value, i) => (
           <span key={i} aria-hidden className={`${DOT} bg-series-1`} style={{ left: '100%', top: pct(y(value)) }} />
