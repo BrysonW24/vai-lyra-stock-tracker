@@ -6,6 +6,7 @@ import { PageHeader, StepHeader } from '@/components/ScreenKitForms';
 import { marketsHeld } from '@/lib/demo-carryover';
 import type { OnboardingState, OperatorProfile } from '@/lib/onboarding';
 import { firstRunQuestions, firstRunUnsure, type Beat } from '@/lib/onboarding-beat';
+import { HOLD_WORDS, holdTimeOf } from '@/lib/hold-time';
 import { EXPERIENCED_QUESTIONS } from './OperatorProfileForm';
 
 /** Setup's questions, in the order it asks them, by the names the drawing gives them. */
@@ -31,8 +32,11 @@ const sizes = (picked: number) => (picked === 0 ? 'Every company size' : picked 
 
 /** The answers given about the reader, in the words they were picked by. */
 function aboutYou(profile: OperatorProfile = {}): string[] {
+  const hold = holdTimeOf(profile);
   return EXPERIENCED_QUESTIONS.flatMap(({ key, options }, i) => {
     if (i === 0 && profile.tradedBefore === 'no') return 'New to this';
+    if (hold && key === 'investingStyle') return HOLD_WORDS[hold].label;
+    if (hold && hold !== 'unsure' && key === 'preferredTimeframe') return [];
     return options.find(({ value }) => value === profile[key])?.label ?? [];
   });
 }

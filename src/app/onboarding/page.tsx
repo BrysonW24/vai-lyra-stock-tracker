@@ -19,6 +19,7 @@ import {
 import { accountSave, onDemoTour } from '@/lib/account-save';
 import { hasNewAmount, openMoneyFresh, openMoneyOn, savedCurrencyOf } from '@/lib/money-currency';
 import { loadSavedProfile, loadSavedSetup, type SavedAnswer } from '@/lib/saved-profile';
+import { holdTimeOf } from '@/lib/hold-time';
 import { getPushSupportStatus } from '@/lib/push/client';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
 import { saveLocalHoldings, loadLocalHoldings } from '@/lib/local-portfolio';
@@ -1198,6 +1199,7 @@ export default function OnboardingPage() {
             onNext={handleNext}
             nextLabel={singleBeat ? 'Save answers' : undefined}
             revisiting={singleBeat === 'profile'}
+            holdPictures
           />
         );
 
@@ -1220,6 +1222,7 @@ export default function OnboardingPage() {
             hasSavedStrategy={opened.current?.beat === 'strategy' && !opened.current.firstAnswer}
             saving={isSaving}
             riskComfort={state.profile?.riskComfort}
+            hold={holdTimeOf(state.profile)}
             value={state.strategy! as StrategyValue}
             onChange={(strategy) => setState({ ...state, strategy })}
             onNext={handleNext}

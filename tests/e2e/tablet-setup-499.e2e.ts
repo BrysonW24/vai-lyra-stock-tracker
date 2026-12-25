@@ -17,9 +17,9 @@ test('Solo tablet setup fits answers and explains coverage once', async ({ page 
   const skip = main.getByRole('button', { name: 'Skip', exact: true });
   const caveat = main.getByText(/sample scores written by hand/i);
   const progress = main.getByRole('progressbar', { name: 'Question' });
-  await expect(progress).toHaveAttribute('aria-valuemax', '8');
+  await expect(progress).toHaveAttribute('aria-valuemax', '7');
   for (const [i, [answer, count]] of ([
-    [/^Intermediate/, 5], [/^Long-term investor/, 5], [/^Grow my portfolio/, 6], [/^Weekly$/, 5], [/^Balanced/, 4],
+    [/^Intermediate/, 5], [/^Years/, 4], [/^Grow my portfolio/, 6], [/^Balanced/, 4],
   ] as const).entries()) {
     await expect(progress).toHaveAttribute('aria-valuenow', String(i + 1));
     await checkTargets(main.getByRole('radio'), count);
@@ -37,7 +37,7 @@ test('Solo tablet setup fits answers and explains coverage once', async ({ page 
     await skip.click();
   }
   await expect(main.getByRole('heading', { name: /Solo cannot message you/ })).toBeVisible();
-  await expect(progress).toHaveAttribute('aria-valuenow', '8');
+  await expect(progress).toHaveAttribute('aria-valuenow', '7');
   await expect(main.getByRole('switch').or(main.getByRole('radio')).or(main.getByRole('checkbox'))).toHaveCount(0);
   await expect(main.getByRole('link', { name: 'Open Lyra with accounts' })).toBeVisible();
   await main.getByRole('button', { name: 'Finish' }).click();
@@ -54,11 +54,10 @@ test('Solo tablet setup fits answers and explains coverage once', async ({ page 
 
   await page.goto('/onboarding?beat=strategy&only=1');
   const choices = main.locator('button[aria-pressed]:visible');
-  for (const answer of ['Weekly', 'Ride momentum', 'Some']) {
-    await checkTargets(choices, 3);
-    await expect(caveat).toHaveCount(0);
-    await main.getByRole('button', { name: answer, exact: true }).click();
-  }
+  // How long they hold was answered above (Years), so only the volatility is asked.
+  await checkTargets(choices, 3);
+  await expect(caveat).toHaveCount(0);
+  await main.getByRole('button', { name: 'Some', exact: true }).click();
   await main.getByRole('button', { name: 'See all seven' }).click();
   await checkTargets(choices, 7);
   // A tap in All seven uses that set and goes home.

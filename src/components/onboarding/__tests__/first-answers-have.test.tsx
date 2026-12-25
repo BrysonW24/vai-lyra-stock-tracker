@@ -40,7 +40,7 @@ describe('questions the device already answered', () => {
 
   it('after risk comes the goal, then alerts: company sizes, names and holdings are not asked', () => {
     const moves = at(4, all);
-    expect(bar()).toBe('Question 5 of 6');
+    expect(bar()).toBe('Question 4 of 5');
     fireEvent.click(screen.getByRole('radio', { name: /^Balanced/ }));
     // 10 is the goal question, asked of an account between what you own and alerts.
     expect(moves.at(-1)?.firstQuestion).toBe(10);
@@ -48,9 +48,9 @@ describe('questions the device already answered', () => {
     expect(moves.at(-1)?.watchlist).toEqual(WATCHED);
   });
 
-  it('back from alerts returns to the goal, and alerts is the sixth of six', () => {
+  it('back from alerts returns to the goal, and alerts is the fifth of five', () => {
     const moves = at(8, all);
-    expect(bar()).toBe('Question 6 of 6');
+    expect(bar()).toBe('Question 5 of 5');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(moves.at(-1)?.firstQuestion).toBe(10);
   });
@@ -68,7 +68,7 @@ describe('questions the device already answered', () => {
 
   it('names only: company sizes is asked, then holdings', () => {
     const moves = at(5, { have: ['watchlist'], watchlist: WATCHED });
-    expect(bar()).toBe('Question 6 of 8');
+    expect(bar()).toBe('Question 5 of 7');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(moves.at(-1)?.firstQuestion).toBe(7);
     expect(moves.at(-1)?.watchlist).toEqual(WATCHED);
@@ -81,9 +81,9 @@ describe('questions the device already answered', () => {
     expect(moves.at(-1)?.portfolio).toEqual(HELD);
   });
 
-  it('nothing brought: every question is asked, nine on an account', () => {
+  it('nothing brought: every question is asked, eight on an account', () => {
     const moves = at(4, {});
-    expect(bar()).toBe('Question 5 of 9');
+    expect(bar()).toBe('Question 4 of 8');
     fireEvent.click(screen.getByRole('radio', { name: /^Balanced/ }));
     expect(moves.at(-1)?.firstQuestion).toBe(5);
   });

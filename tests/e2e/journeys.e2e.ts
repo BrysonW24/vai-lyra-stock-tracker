@@ -20,7 +20,7 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
 
   // A keyboard user can explore the choices without committing one or advancing.
   await heading(/How experienced are you/);
-  await expect(progress).toHaveAttribute('aria-valuemax', '8');
+  await expect(progress).toHaveAttribute('aria-valuemax', '7');
   const experience = main.getByRole('radiogroup', { name: /How experienced are you/ });
   await expect(experience.getByRole('radio', { checked: true })).toHaveCount(0);
   await page.keyboard.press('Tab');
@@ -30,11 +30,11 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   await expect(experience.getByRole('radio', { name: 'Intermediate' })).toBeFocused();
   await expect(experience.getByRole('radio', { checked: true })).toHaveCount(0);
   await page.keyboard.press('Enter');
-  await heading(/What is your style/);
+  await heading(/How long do you hold/);
   await button('Back').click();
   await expect(experience.getByRole('radio', { name: 'Intermediate' })).toBeChecked();
   await experience.getByRole('radio', { name: 'Intermediate' }).click();
-  for (const answer of [/^Long-term investor/, /^Grow my portfolio/, /^Weekly$/, /^Balanced/]) {
+  for (const answer of [/^Years/, /^Grow my portfolio/, /^Balanced/]) {
     await expect(main.getByRole('radio', { checked: true })).toHaveCount(0);
     await main.getByRole('radio', { name: answer }).click();
   }
@@ -54,7 +54,7 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   await button('Continue').click();
 
   await heading(/What do you own/);
-  await expect(progress).toHaveAttribute('aria-valuenow', '8');
+  await expect(progress).toHaveAttribute('aria-valuenow', '7');
   await search.fill('NVDA');
   await button('Add').click();
   const quantity = main.getByRole('textbox', { name: 'Shares of NVDA' });

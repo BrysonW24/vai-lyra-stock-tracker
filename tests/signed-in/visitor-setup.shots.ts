@@ -97,14 +97,14 @@ for (const width of [320, 375]) {
     // Half a setup in Look around, then Back once: company sizes are asked again, so they are not something Lyra has.
     await page.context().addCookies([{ name: 'lyra_demo', value: '1', domain: 'localhost', path: '/' }]);
     await page.goto('/onboarding');
-    for (const [at, choice] of [/^Advanced/, /^Swing trader/, /^Manage risk/, /^Weekly/, /^Balanced/].entries()) {
+    for (const [at, choice] of [/^Advanced/, /^A few months/, /^Manage risk/, /^Balanced/].entries()) {
       await page.getByRole('radio', { name: choice }).click();
-      await expect(bar).toHaveAttribute('aria-valuetext', `Question ${at + 2} of 8`);
+      await expect(bar).toHaveAttribute('aria-valuetext', `Question ${at + 2} of 7`);
     }
     await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(bar).toHaveAttribute('aria-valuetext', 'Question 7 of 8');
+    await expect(bar).toHaveAttribute('aria-valuetext', 'Question 6 of 7');
     await page.getByRole('button', { name: 'Back' }).click();
-    await expect(bar).toHaveAttribute('aria-valuetext', 'Question 6 of 8');
+    await expect(bar).toHaveAttribute('aria-valuetext', 'Question 5 of 7');
     await asAccount();
     expect(await counted(page)).toEqual({ button: 4, rows: 4 });
     await shot('setup-brought-after-back');
@@ -116,11 +116,11 @@ for (const width of [320, 375]) {
       localStorage.setItem('lyra.watchlist.items', JSON.stringify([{ symbol: 'WES.AX' }, { symbol: 'AAPL' }]));
     });
     await asAccount();
-    expect(await counted(page)).toEqual({ button: 6, rows: 6 });
+    expect(await counted(page)).toEqual({ button: 5, rows: 5 });
     await expect(page.getByRole('progressbar', { name: 'Setup' })).toHaveAttribute('aria-valuetext', 'Step 3 of 7');
     await shot('setup-brought');
-    await page.getByRole('button', { name: 'Answer 6 questions' }).click();
-    await expect(bar).toHaveAttribute('aria-valuetext', 'Question 1 of 6');
+    await page.getByRole('button', { name: 'Answer 5 questions' }).click();
+    await expect(bar).toHaveAttribute('aria-valuetext', 'Question 1 of 5');
     await shot('setup-brought-first-question');
   });
 }
