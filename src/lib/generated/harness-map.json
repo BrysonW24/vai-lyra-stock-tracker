@@ -551,6 +551,7 @@
         "src/lib/line-marks.ts",
         "src/lib/portfolio-figures.ts",
         "src/lib/portfolio-tiles.ts",
+        "src/lib/portfolio-dividends.ts",
         "src/lib/fair-value/"
       ],
       "chains": [
