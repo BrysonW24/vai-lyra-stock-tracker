@@ -21,6 +21,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from workers.indicators import facts as f
+from workers.indicators.mood import market_mood
 from workers.indicators.read_guard import needed_for_a_read
 from workers.indicators.registry import all_markets
 from workers.indicators.sources import PUBLISHERS
@@ -367,6 +368,8 @@ def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[
                     if c["source"] == "breadth" and states[c["id"]]["why"] is None},
         "funds": {label: _group([e for e in funds if e["exchange"] == exchange], states, names)
                   for exchange, label in FUND_GROUPS.items()},
+        # How nervous or confident US shares look, 0 to 100, with its five parts (mood.py). The read is not told it.
+        "mood": market_mood(raw, sessions["US"].isoformat()),
         "quotable_today": quotable[:QUOTABLE_LIMIT],
         "changes_today": len(changes),
         "charts_changed_today": len({chart_name for chart_name, _ in changes}),
