@@ -24,7 +24,7 @@ export function dataHandlingWords(solo: boolean): string[] {
       ]
     : [
         'On this device, Lyra keeps your profile, preferences, board layout and any AI key in local storage.',
-        'When you are signed in, your profile, settings, watchlist and practice trade history are also saved to your private Lyra account so they follow you across devices - never sold.',
+        'When you are signed in, your profile, settings, watchlist and paper-trade history are also saved to your private Lyra account so they follow you across devices - never sold.',
       ];
 }
 
