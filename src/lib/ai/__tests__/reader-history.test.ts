@@ -35,7 +35,7 @@ vi.mock('@/lib/supabase/server', () => ({
 
 import { loadReaderHistory } from '@/lib/ai/reader-history';
 
-const trade = (over: Row): Row => ({ symbol: 'NVDA', side: 'buy', notional_value: 1800, fill_price: 180, currency: 'USD', status: 'applied', traded_on: '2026-12-20', created_at: '2026-12-20T01:00:00Z', ...over });
+const trade = (over: Row): Row => ({ symbol: 'NVDA', side: 'buy', notional_value: 1800, fill_price: 180, currency: 'USD', status: 'applied', traded_on: '2026-12-20', created_at: '2026-12-26T01:00:00Z', ...over });
 const told = async (...rows: Row[]) => {
   stored.rows.user_trade_logs = rows;
   return (await loadReaderHistory('Australia/Sydney')).split('\n').filter((line) => line.startsWith('- '));
@@ -83,8 +83,8 @@ describe('the logged trades Ask is given', () => {
 
   it('gives the day a trade was made, and lists by it: a 1 December buy logged later is not the newest', async () => {
     expect(await told(
-      trade({ symbol: 'BHP.AX', currency: 'AUD', traded_on: '2026-12-01', created_at: '2026-12-26T01:00:00Z' }),
-      trade({ traded_on: '2026-12-15', created_at: '2026-12-15T15:00:00Z' }),
+      trade({ symbol: 'BHP.AX', currency: 'AUD', traded_on: '2026-12-01' }),
+      trade({ traded_on: '2026-12-15', created_at: '2026-12-17T01:00:00Z' }),
     )).toEqual([
       '- 2026-12-15 buy NVDA US$1,800 at US$180',
       '- 2026-12-01 buy BHP.AX A$1,800 at A$180',
@@ -102,9 +102,17 @@ describe('the logged trades Ask is given', () => {
     ]);
   });
 
+  it('says logged on where the saved day may only have been filled in, as the Trades page does', async () => {
+    // Both logged just after 9am on 20 December in Sydney. The database fills in UTC's day, and the form the reader's.
+    expect(await told(trade({ traded_on: '2026-12-19', created_at: '2026-12-19T22:02:00Z' }), trade({ symbol: 'AMD', side: 'sell', traded_on: '2026-12-20', created_at: '2026-12-19T22:01:00Z' }))).toEqual([
+      '- logged on 2026-12-20: buy NVDA US$1,800 at US$180',
+      '- logged on 2026-12-20: sell AMD US$1,800 at US$180',
+    ]);
+  });
+
   it('keeps the ten newest by that day, however many old trades were logged today', async () => {
-    const old = Array.from({ length: 10 }, (_, i) => trade({ symbol: 'AMD', traded_on: `2026-11-${10 + i}`, created_at: '2026-12-26T01:00:00Z' }));
-    const lines = await told(...old, trade({ traded_on: '2026-12-15', created_at: '2026-12-15T15:00:00Z' }));
+    const old = Array.from({ length: 10 }, (_, i) => trade({ symbol: 'AMD', traded_on: `2026-11-${10 + i}` }));
+    const lines = await told(...old, trade({ traded_on: '2026-12-15', created_at: '2026-12-17T01:00:00Z' }));
     expect(lines).toHaveLength(10);
     expect(lines[0]).toBe('- 2026-12-15 buy NVDA US$1,800 at US$180');
     expect(lines.join()).not.toContain('2026-11-10');

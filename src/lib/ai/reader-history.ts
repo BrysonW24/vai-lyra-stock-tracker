@@ -23,7 +23,7 @@ interface TradeRow {
   fill_price: number | null;
   currency: string | null;
   status: string | null;
-  /** The day it was made. Null where that was not saved. */
+  /** The day saved for it: the reader's own, or one filled in when it was logged. Null where none was saved. */
   traded_on: string | null;
   created_at: string;
 }
@@ -53,10 +53,20 @@ function amounts(trade: TradeRow): string {
   return said && !known ? `${said} (currency not known)` : said;
 }
 
+/**
+ * The day a trade is shown with, and whether it was made then. As on the Trades page (trade-day.ts), a saved day that
+ * is also the day of logging may only have been filled in, by the form or by the database in UTC: that is "logged on".
+ */
+function shown(trade: TradeRow, timeZone?: string) {
+  const logged = dayOf(trade.created_at, timeZone);
+  const made = trade.traded_on !== null && trade.traded_on !== logged && trade.traded_on !== dayOf(trade.created_at, 'UTC');
+  return { trade, made, day: made ? trade.traded_on! : logged };
+}
+
 /** The newest trades by the day each is shown with, so an old buy logged today does not lead the list. */
 function newestTrades(trades: TradeRow[], timeZone?: string) {
   return trades
-    .map((trade) => ({ trade, day: trade.traded_on ?? dayOf(trade.created_at, timeZone) }))
+    .map((trade) => shown(trade, timeZone))
     .sort((a, b) => b.day.localeCompare(a.day) || b.trade.created_at.localeCompare(a.trade.created_at))
     .slice(0, ROWS);
 }
@@ -67,9 +77,9 @@ export function formatReaderHistory(trades: TradeRow[] | null, alerts: AlertEven
   else if (!trades.length) lines.push('YOUR TRADE LOG: nothing logged.');
   else {
     const newest = newestTrades(trades, timeZone);
-    lines.push(`YOUR TRADE LOG (newest ${newest.length}, by the day each was made; "logged on" means that day was not saved):`);
-    for (const { trade, day } of newest) {
-      lines.push(`- ${trade.traded_on ? day : `logged on ${day}:`} ${trade.side} ${trade.symbol}${amounts(trade)}${trade.status === 'undone' ? ' (undone)' : ''}`);
+    lines.push(`YOUR TRADE LOG (newest ${newest.length}, by the day each was made; "logged on" means Lyra has only the day it was logged):`);
+    for (const { trade, made, day } of newest) {
+      lines.push(`- ${made ? day : `logged on ${day}:`} ${trade.side} ${trade.symbol}${amounts(trade)}${trade.status === 'undone' ? ' (undone)' : ''}`);
     }
   }
   if (alerts === null) lines.push('ALERTS SENT TO YOU: could not be read just now.');
