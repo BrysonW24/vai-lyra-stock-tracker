@@ -102,6 +102,7 @@ export function SectorMap({ name, names, unsized, market }: { name: string; name
                   sub={move === null ? 'No price yet' : `${formatMove(move)} ${market.when}`}
                   subTone={move === null ? 'flat' : moveSide(move)}
                   href={`/tickers/${symbol}`}
+                  prefetch={false}
                 />
               ))}
               {shown.length < names.length ? <PlainRow name={nameCount(names.length - shown.length).replace(' ', ' more ')} tall chevron onClick={() => open(names[first]!.symbol)} /> : null}

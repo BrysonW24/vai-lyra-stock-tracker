@@ -61,6 +61,11 @@ describe('a true tree map', () => {
     expect(tiles.map(({ name, tooSmall }) => [name, tooSmall])).toEqual([['NAM0', false], ['NAM1', true]]);
   });
 
+  it('never folds the largest into the smaller ones, however far ahead it is', () => {
+    const tiles = treeMap(items(9000, 3, 2, 1), PHONE);
+    expect(tiles.map(({ name, tooSmall }) => [name, tooSmall])).toEqual([['NAM0', false], ['3 smaller', true]]);
+  });
+
   it('leaves out an item with no size, and draws nothing for none', () => {
     expect(treeMap(items(5, 0, Number.NaN, -3, 4), PHONE).flatMap((tile) => tile.items.map((item) => item.key))).toEqual(['K0', 'K4']);
     expect(treeMap([], PHONE)).toEqual([]);

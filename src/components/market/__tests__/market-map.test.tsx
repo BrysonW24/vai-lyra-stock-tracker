@@ -51,6 +51,11 @@ describe('The market on Home', () => {
     for (const each of phoneMap().getAllByRole('link')) expect(each.textContent).toMatch(/([+-]\d+\.\d%|0\.0%|No price)$/);
   });
 
+  it('keeps every sector a press away when one leaves the rest no room', () => {
+    render(<MarketMapCard market={market} />);
+    expect(screen.getByRole('link', { name: '3 smaller sectors' }).getAttribute('href')).toBe('/market');
+  });
+
   it('says the prices did not load, with nothing in their place', () => {
     render(<MarketMapFailed lastRead="at 9:41 pm" />);
     expect(screen.getByRole('alert').textContent).toContain('Nothing is shown in its place.');

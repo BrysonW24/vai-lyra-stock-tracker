@@ -26,7 +26,7 @@ export interface MapTile<T extends MapItem> {
   /** The item's own name, or "4 smaller". */
   name: string;
   place: Place;
-  /** Too small for its words and with nothing to join, as the 2% of a portfolio held in two names is. */
+  /** Too small for its words however the rest are joined, as the 2% of a portfolio held in two names is. */
   tooSmall: boolean;
 }
 
@@ -99,7 +99,8 @@ export function treeMap<T extends MapItem>(items: readonly T[], size: MapSize, {
   if (sized.length === 0) return [];
   let best: MapTile<T>[] | null = null;
   let bestBad = Infinity;
-  for (let own = sized.length; own >= 0; own -= 1) {
+  // The largest always has a tile of its own: everything in one tile is no map.
+  for (let own = sized.length; own > 0; own -= 1) {
     // One item joined to nothing is only itself with its name taken away.
     if (own === sized.length - 1) continue;
     const joined = sized.slice(own);
@@ -118,8 +119,7 @@ export function treeMap<T extends MapItem>(items: readonly T[], size: MapSize, {
     });
     const bad = tiles.filter((tile) => tile.tooSmall).length;
     if (bad === 0) return tiles;
-    // All in one tile is no map, so it is only ever drawn when nothing else can be.
-    if (own > 0 && bad < bestBad) [best, bestBad] = [tiles, bad];
+    if (bad < bestBad) [best, bestBad] = [tiles, bad];
   }
   return best ?? [];
 }

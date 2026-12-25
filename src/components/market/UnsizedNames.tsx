@@ -11,7 +11,7 @@ export function UnsizedNames({ names }: { names: UnsizedName[] }) {
       <OpeningRow name={`${names.length} not sized`} second="No company value" chevron="right">
         <ul>
           {names.map(({ symbol, company, price, why }) => (
-            <TickerRow key={symbol} symbol={symbol} company={company} value={formatListingPrice(price, symbol)} href={`/tickers/${symbol}`} below={<p className="text-xs text-ink-3">{why}</p>} />
+            <TickerRow key={symbol} symbol={symbol} company={company} value={formatListingPrice(price, symbol)} href={`/tickers/${symbol}`} prefetch={false} below={<p className="text-xs text-ink-3">{why}</p>} />
           ))}
         </ul>
       </OpeningRow>

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
 import { SectorCredit } from '@/components/market/SectorCredit';
 import { SKELETON } from '@/components/phone/Figure';
-import { HeadlineFigure, Notice, SourceLine } from '@/components/ScreenKit';
+import { HeadlineFigure, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { TryAgain } from '@/components/TryAgain';
 import type { HeatGroup, HeatMarket } from '@/lib/market/heat-map';
 import { missingLines, moveTogether, shadeOf, sideCount, smallerSectors, titled, togetherWords } from '@/lib/market/heat-words';
@@ -95,6 +95,9 @@ export function MarketMapCard({ market }: { market: HeatMarket }) {
   const together = togetherWords(names);
   const missing = missingLines(names, unsized.length);
   const enough = names.length > 1;
+  const phone = treeMap(groups, PHONE);
+  // Beside one very large sector the rest can be too thin to print or press: said in words, with their page a press away.
+  const thin = phone.filter((tile) => tile.tooSmall).reduce((sum, tile) => sum + tile.items.length, 0);
   return (
     <div data-market-map className={BOX}>
     <section aria-label={title} className={CARD}>
@@ -106,7 +109,7 @@ export function MarketMapCard({ market }: { market: HeatMarket }) {
       {enough ? (
         <>
           <div data-map="phone" className="mx-[16px] mt-[12px] h-[320px] [@container_(min-width:900px)]:hidden">
-            <HeatTiles tiles={treeMap(groups, PHONE).map(groupTile)} label={`${title}, by sector`} />
+            <HeatTiles tiles={phone.map(groupTile)} label={`${title}, by sector`} />
           </div>
           <div data-map="laptop" className="mx-[16px] mt-[8px] hidden h-[560px] [@container_(min-width:900px)]:block">
             <SectorBoxes groups={groups} />
@@ -114,6 +117,11 @@ export function MarketMapCard({ market }: { market: HeatMarket }) {
           <div className="px-[16px] pt-[12px]">
             <HeatKeys />
           </div>
+          {thin ? (
+            <ul className="mt-[8px] px-[16px] [@container_(min-width:900px)]:hidden">
+              <PlainRow name={`${thin} smaller ${thin === 1 ? 'sector' : 'sectors'}`} tall href="/market" />
+            </ul>
+          ) : null}
         </>
       ) : null}
       <div className="h-[16px]" />

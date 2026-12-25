@@ -65,6 +65,19 @@ describe('the stand-in for Supabase', () => {
     expect(await seen(ALERTS)).not.toContain('KO');
   });
 
+  it('gives the charts reader a whole scan, each name once, with its filings, and nobody else any of it', async () => {
+    const CHARTS = '00000000-0000-4000-8000-00000000c4a7';
+    const scan = (await as(CHARTS).from('stock_tickers').select('*')).data ?? [];
+    const symbols = scan.map((row) => row.symbol);
+    expect(symbols.length).toBeGreaterThan(30);
+    expect(new Set(symbols).size).toBe(symbols.length);
+    expect(scan.find((row) => row.symbol === 'NVDA')).toMatchObject({ newest: [{ close: 188 }], stock_signals: [{ raw_payload: { close: 188, price_change_1d: 1.8 } }] });
+    expect(scan.find((row) => row.symbol === 'ABBV').stock_signals[0].raw_payload).not.toHaveProperty('price_change_1d');
+    const filed = (await as(CHARTS).from('company_values').select('*')).data ?? [];
+    expect(filed.find((row) => row.symbol === 'SNOW')).toMatchObject({ cover_shares: null, no_value_reason: 'foreign_accounts', profit_usd: -1e9 });
+    expect(((await as(ALERTS).from('stock_tickers').select('*')).data ?? []).map((row) => row.symbol)).not.toContain('AVGO');
+  });
+
   it('filters, orders and limits rows', () => {
     const rows = [{ n: 1, kind: 'a', at: null }, { n: 3, kind: 'b', at: '2026-01-02' }, { n: 2, kind: 'a', at: '2026-01-01' }];
     const ask = (query: string) => read(rows, new URLSearchParams(query)).map((row: { n: number }) => row.n);
