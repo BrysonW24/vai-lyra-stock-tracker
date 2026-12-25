@@ -47,7 +47,8 @@ describe('the world today', () => {
       row('E', { changed_today: [change('momentum_turning_up')] }),
     ]);
     expect(changed.charts).toBe(2);
-    expect(changed.lead).toBe('Alpha index: month trend now rising');
+    expect(changed.lead).toBe('Alpha: month trend now rising');
+    expect(build([row('C', { changed_today: [change('crossed_below_200d', 'down')] })]).changed.lead).toBe('US energy: below its 200 day average');
     expect(changed.groups.map(({ title, parts }) => [title, parts.map((part) => [part.title, part.turns.map(({ short }) => short)])])).toEqual([
       ['Trend turned', [['Month', ['Alpha']], ['Day', ['Alpha']]]],
       ['Crossed an average', [['200 day', ['US energy']]]],

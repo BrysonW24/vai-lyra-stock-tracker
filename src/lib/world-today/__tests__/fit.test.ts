@@ -20,3 +20,9 @@ it('every name on a tile fits the narrowest tile there is, on the wall and on Wh
   expect(names).toHaveLength(400);
   expect(names.filter((name) => widthOf(name) > ROOM)).toEqual([]);
 });
+
+it('the line that leads What changed fits a phone 320px wide, whichever chart it is', () => {
+  // Off the screen: the page and card margins (2 x 16, 2 x 17), the arrow and the space before it (28).
+  const names = CHARTS.map(({ short, alone }) => alone ?? short!);
+  expect(names.filter((name) => widthOf(`${name}: below its 200 day average`) > 320 - 32 - 34 - 28)).toEqual([]);
+});

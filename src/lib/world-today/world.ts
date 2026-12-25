@@ -39,7 +39,7 @@ export interface Turn {
 export interface Changed {
   /** Charts with a change shown on the page, each counted once. */
   charts: number;
-  /** The change to lead with: "S&P 500: month trend now rising". */
+  /** The change to lead with: "S&P 500: month trend now rising". Its short name and few words, so that it fits one line at 320. */
   lead: string | null;
   groups: { title: string; parts: { title: string | null; turns: Turn[] }[] }[];
   /** Charts whose turn today has carried on more, or less, often than usual, by the strict rule. */
@@ -121,7 +121,9 @@ export function worldOf(run: Run, charts: ChartEntry[] = CHARTS, classes?: strin
     { title: 'Yearly high or low', parts: [part(null, 'yearly')] },
   ].map((group) => ({ ...group, parts: group.parts.filter(({ turns: some }) => some.length > 0) })).filter((group) => group.parts.length > 0);
   const first = [...turns].sort((a, b) => rankOf(a.change.event) - rankOf(b.change.event))[0];
-  const leadWords = first && (first.kind!.group === 'trend' ? `${(first.kind as { of: string }).of.toLowerCase()} trend now ${first.change.dir === 'up' ? 'rising' : 'falling'}` : lower(changeWords(first.change)!));
+  const up = first?.change.dir === 'up';
+  const leadWords =
+    first?.kind?.group === 'trend' ? `${first.kind.of.toLowerCase()} trend now ${up ? 'rising' : 'falling'}` : first?.kind?.group === 'average' ? `${up ? 'above' : 'below'} its ${first.kind.of} average` : first && lower(changeWords(first.change)!);
   const judged = (verdict: string) => [...new Set(turns.filter(({ change }) => change.record?.verdict === verdict).map(({ chart }) => alone(chart)))];
 
   const move = (chart: ChartEntry, value: number): Move => ({ id: chart.id, short: alone(chart), value, text: moveWords(value, chart) });
@@ -141,7 +143,7 @@ export function worldOf(run: Run, charts: ChartEntry[] = CHARTS, classes?: strin
     day: closesTo(run),
     charts: charts.length,
     markets: marketsOf(charts, classes).map((market) => ({ ...market, groups: market.groups.map((group) => ({ title: group.title, part: group.part, tiles: group.charts.map((chart) => tile(chart, chart.short ?? chart.name)) })) })),
-    changed: { charts: new Set(turns.map(({ chart }) => chart.id)).size, lead: first ? `${first.chart.name}: ${leadWords}` : null, groups, better: judged('better_than_usual'), worse: judged('worse_than_usual') },
+    changed: { charts: new Set(turns.map(({ chart }) => chart.id)).size, lead: first ? `${alone(first.chart)}: ${leadWords}` : null, groups, better: judged('better_than_usual'), worse: judged('worse_than_usual') },
     moves,
     pair: apart ? { same: apart.link.corr > 0, moves: [move(apart.chart, apart.row.chg20!), move(apart.other.chart, apart.other.row.chg20!)] } : null,
     publishers: publishers(charts),
