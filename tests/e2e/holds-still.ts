@@ -209,7 +209,7 @@ async function madeUpPrices(page: Page) {
   const dates = Array.from({ length: 400 }, (_, at) => new Date(Date.now() - (400 - at) * 86_400_000).toISOString().slice(0, 10));
   const rising = (from: number, by: number) => ({ dates, closes: dates.map((_, at) => from + at * by) });
   const asked = (body: string | null) => (JSON.parse(body ?? '{}') as { symbols: string[] }).symbols;
-  await page.route('**/api/portfolio/frame', (route) => route.fulfill({ json: { audPerUsd: 1.5, rateSession: dates.at(-1), indices: { USD: rising(100, 0.05), AUD: rising(100, 0.02) }, funds: { USD: null, AUD: null } } }));
+  await page.route('**/api/portfolio/frame', (route) => route.fulfill({ json: { audPerUsd: 1.5, rateSession: dates.at(-1), indices: { USD: rising(100, 0.05), AUD: rising(100, 0.02) }, funds: { USD: null, AUD: null }, rates: { dates, audPerUsd: dates.map((_, at) => 1.5 + at * 0.0001), source: 'European Central Bank', readOn: dates.at(-1) } } }));
   await page.route('**/api/holdings/closes', (route) => route.fulfill({ json: { closes: Object.fromEntries(asked(route.request().postData()).map((symbol) => [symbol, rising(100, 0.1)])) } }));
   await page.route('**/api/holdings/actions', (route) => route.fulfill({ json: { actions: Object.fromEntries(asked(route.request().postData()).map((symbol) => [symbol, { currency: symbol.endsWith('.AX') ? 'AUD' : 'USD', splits: [], dividends: [], closes: {} }])) } }));
   await page.route('**/api/ticker-lookup*', (route) => {
@@ -220,7 +220,8 @@ async function madeUpPrices(page: Page) {
 
 /** Home's first card: nothing moves as its figures and its chart arrive, nor when another span is picked, and it fits. */
 export async function portfolioCardHoldsStill(browser: Browser, reader: Reader, width: number) {
-  const charted = reader === IN_US_DOLLARS;
+  // Both readers have a chart: US shares alone as they are, and US with Australian shares restated in Australian dollars.
+  const both = reader !== IN_US_DOLLARS;
   const { page, start, close } = await openHome(browser, reader, width, 'solo', madeUpPrices);
   const card = page.locator('[data-home-portfolio]').filter({ visible: true });
   const total = card.locator('a[href="/portfolio"]');
@@ -228,15 +229,14 @@ export async function portfolioCardHoldsStill(browser: Browser, reader: Reader, 
   const first = await top();
   start();
   await started(page);
-  if (charted) await expect(card.getByRole('list', { name: 'Lines in the chart' }).getByRole('listitem')).toHaveText([/^Your portfolio[+-]?\d+\.\d%$/, /^S&P 500[+-]?\d+\.\d%$/]);
-  else await expect(card).toContainText('Not set against the S&P 500 yet');
-  // This build has no exchange rate, so the Australian share is in no total, and the row says so with its count.
-  await expect(total).toContainText(charted ? /\$[\d,]+In 2 holdings/ : /\$[\d,]+In 1 of 2 holdings/);
+  await expect(card.getByRole('list', { name: 'Lines in the chart' }).getByRole('listitem')).toHaveText([/^Your portfolio[+-]?\d+\.\d%$/, /^S&P 500[+-]?\d+\.\d%$/]);
+  // No currency is chosen on this device, so the Australian share is in no total, and the row says so with its count.
+  await expect(total).toContainText(both ? /\$[\d,]+In 1 of 2 holdings/ : /\$[\d,]+In 2 holdings/);
   await expectStill(page, reader);
   expect(await top(), 'the total is where it was in the first drawing').toBe(first);
 
-  await expect(card.getByRole('radio')).toHaveCount(charted ? 4 : 0);
-  for (const span of charted ? ['1W', '1Y', 'Since bought', '1M'] : []) {
+  await expect(card.getByRole('radio')).toHaveCount(4);
+  for (const span of ['1W', '1Y', 'Since bought', '1M']) {
     await card.getByRole('radio', { name: span, exact: true }).click();
     await expect(card.getByRole('img')).toHaveAttribute('aria-label', { '1W': /the week/, '1M': /the month/, '1Y': /the year/, 'Since bought': /since you bought/ }[span]!);
     expect(await top(), `the total under ${span}`).toBe(first);
@@ -256,7 +256,7 @@ export async function portfolioCardHoldsStill(browser: Browser, reader: Reader, 
   // Its pictures. Dark is the page with no data-theme, as the app itself switches.
   for (const theme of ['dark', 'light']) {
     await page.evaluate((name) => (name === 'light' ? document.documentElement.setAttribute('data-theme', name) : document.documentElement.removeAttribute('data-theme')), theme);
-    await page.screenshot({ path: `import-shots/home-portfolio-card-${charted ? 'chart' : 'no-chart'}-${browser.browserType().name()}-${width}-${theme}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `import-shots/home-portfolio-card-${both ? 'chart-both-currencies' : 'chart'}-${browser.browserType().name()}-${width}-${theme}.png`, animations: 'disabled' });
   }
   await close();
 }

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * /account is one list. It replaced two rows of tabs, so the facts that matter are that every screen
- * the tabs reached is still reachable from the list, once, and that each screen has one way back.
+ * /account on account-hub-v3.html: who you are, four settings as tiles, then the rest as a list. It replaced
+ * two rows of tabs, so the facts that matter are that every screen the tabs reached is still reachable from
+ * here, once, and that a tile never claims a value nobody has read.
  */
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,7 +37,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const SCREENS = ['/account/profile', '/account/ai', '/account/notifications', '/account/schedule', '/account/data', '/account/knows', '/account/changes', '/account/messages', '/account/appearance', '/account/advanced'];
+const SCREENS = ['/account/profile', '/account/notifications', '/account/schedule', '/account/ai', '/account/appearance', '/account/messages', '/account/knows', '/account/data', '/account/changes', '/account/advanced'];
 const listed = (container: HTMLElement) => [...container.querySelectorAll('section[aria-label] a')].map((link) => link.getAttribute('href'));
 
 describe('the Account list', () => {
@@ -48,59 +49,63 @@ describe('the Account list', () => {
     expect(signOut).toHaveBeenCalledOnce();
   });
 
-  it('shows an account the currency saved on the server, not this device\'s default', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, account: { profile: { base_currency: 'USD' } } })));
-    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ baseCurrency: 'AUD' }));
-    const { container } = render(<AccountHub />);
-    await vi.waitFor(() => expect(container.querySelector('a[href="/account/profile"]')?.textContent).toContain('USD'));
-    expect(container.querySelector('a[href="/account/profile"]')?.textContent).not.toContain('AUD');
-  });
-
-  describe('an account\'s currency on the Profile row', () => {
-    const row = (container: HTMLElement) => container.querySelector('a[href="/account/profile"]')?.textContent ?? '';
+  describe('who an account is', () => {
+    const who = () => screen.getByRole('region', { name: 'You' });
     const answer = (body: unknown, init?: ResponseInit) => vi.fn(async (_url: string, _init?: RequestInit) => Response.json(body, init));
 
-    it('shows a saved AUD, never the device\'s copy', async () => {
-      vi.stubGlobal('fetch', answer({ ok: true, account: { profile: { base_currency: 'AUD' } } }));
-      window.localStorage.setItem('lyra.account.profile', JSON.stringify({ baseCurrency: 'USD' }));
-      const { container } = render(<AccountHub />);
-      await vi.waitFor(() => expect(row(container)).toContain('AUD'));
-      expect(row(container)).not.toContain('USD');
-    });
-
-    it('says Not set when the account has none saved, not a guess', async () => {
-      vi.stubGlobal('fetch', answer({ ok: true, account: { profile: { base_currency: null } } }));
-      window.localStorage.setItem('lyra.account.profile', JSON.stringify({ baseCurrency: 'AUD' }));
-      const { container } = render(<AccountHub />);
-      await vi.waitFor(() => expect(row(container)).toContain('Not set'));
-      expect(row(container)).not.toMatch(/AUD|USD/);
-    });
-
-    it('says Could not be read when the read fails, and when it cannot reach the server', async () => {
-      vi.stubGlobal('fetch', answer({ ok: false, error: 'down' }, { status: 500 }));
-      const { container, unmount } = render(<AccountHub />);
-      await vi.waitFor(() => expect(row(container)).toContain('Could not be read'));
-      expect(row(container)).not.toMatch(/AUD|USD|Not set/);
-      unmount();
-      vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
-      const again = render(<AccountHub />);
-      await vi.waitFor(() => expect(row(again.container)).toContain('Could not be read'));
-    });
-
-    it('only reads on load: opening Account writes no currency', async () => {
-      const fetchSpy = answer({ ok: true, account: { profile: { base_currency: null } } });
+    it('shows the name this device keeps, and asks the server for nothing', async () => {
+      const fetchSpy = vi.fn();
       vi.stubGlobal('fetch', fetchSpy);
-      const { container } = render(<AccountHub />);
-      await vi.waitFor(() => expect(row(container)).toContain('Not set'));
-      expect(fetchSpy).toHaveBeenCalled();
-      for (const [, init] of fetchSpy.mock.calls) expect((init?.method ?? 'GET').toUpperCase()).toBe('GET');
+      window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam' }));
+      render(<AccountHub />);
+      await within(who()).findByText('Sam');
+      expect(within(who()).getByText('Signed in')).toBeTruthy();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('holds the card until the name is read, then shows the account\'s own, and only reads', async () => {
+      let land = (_response: Response) => {};
+      const fetchSpy = vi.fn((_url: string, _init?: RequestInit) => new Promise<Response>((resolve) => { land = resolve; }));
+      vi.stubGlobal('fetch', fetchSpy);
+      render(<AccountHub />);
+      await screen.findByRole('button', { name: 'Sign out' });
+      expect(who().querySelectorAll('[data-skeleton]').length).toBeGreaterThan(0);
+      expect(within(who()).queryByText('Your account')).toBeNull();
+      land(Response.json({ ok: true, account: { profile: { display_name: 'Priya' } } }));
+      await within(who()).findByText('Priya');
+      expect(who().querySelector('[data-skeleton]')).toBeNull();
+      expect(fetchSpy.mock.calls.map(([url, init]) => [url, init?.method ?? 'GET'])).toEqual([['/api/account', 'GET']]);
+    });
+
+    it('is Your account when none is saved, with nothing said to be wrong', async () => {
+      vi.stubGlobal('fetch', answer({ ok: true, account: { profile: { display_name: null } } }));
+      render(<AccountHub />);
+      await within(who()).findByText('Your account');
+      expect(screen.queryByText(/could not be read/)).toBeNull();
+    });
+
+    it('says the account could not be read when the read fails or cannot reach the server, and every row still opens', async () => {
+      for (const down of [answer({ ok: false, error: 'down' }, { status: 500 }), vi.fn(async () => { throw new TypeError('offline'); })]) {
+        vi.stubGlobal('fetch', down);
+        const { container, unmount } = render(<AccountHub />);
+        await screen.findByText('Your account could not be read just now.');
+        expect(within(who()).getByText('Your account')).toBeTruthy();
+        expect(listed(container)).toEqual(SCREENS);
+        expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+        unmount();
+      }
     });
   });
 
   it('offers a visitor with no session an account, not sign out', async () => {
     session = null;
-    render(<AccountHub />);
+    const { container } = render(<AccountHub />);
     expect((await screen.findByRole('link', { name: 'Create a free account' })).getAttribute('href')).toBe('/auth/signup');
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
+    expect(within(screen.getByRole('region', { name: 'You' })).getByText('Not signed in')).toBeTruthy();
+    expect(within(screen.getByRole('link', { name: /^Notifications/ })).getByText('Not set')).toBeTruthy();
+    expect(within(screen.getByRole('link', { name: /^Message times/ })).getByText('Not set')).toBeTruthy();
+    expect(container.querySelector('[data-skeleton]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
 
@@ -115,16 +120,6 @@ describe('the Account list', () => {
     expect(within(container).queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
 
-  it('shows no currency on Solo until one was chosen, and shows a stored one as it is', () => {
-    configured = false;
-    const { container, unmount } = render(<AccountHub />);
-    expect(container.querySelector('a[href="/account/profile"]')?.textContent).not.toMatch(/AUD|USD/);
-    unmount();
-    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ baseCurrency: 'AUD' }));
-    const again = render(<AccountHub />);
-    expect(again.container.querySelector('a[href="/account/profile"]')?.textContent).toContain('AUD');
-  });
-
   it('names the notifications row the same everywhere, and says Off on Solo without a call', () => {
     configured = false;
     const fetcher = vi.fn();
@@ -137,20 +132,20 @@ describe('the Account list', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it('names the AI provider only when the reader uses a key of their own', () => {
+  it('says Your key, with its provider, only when the reader uses a key of their own', () => {
     configured = false;
     const row = (container: HTMLElement) => container.querySelector('a[href="/account/ai"]')?.textContent ?? '';
     const { container, unmount } = render(<AccountHub />);
-    expect(row(container)).toBe('AI');
+    expect(row(container)).toBe('AIExplains only');
     unmount();
     window.localStorage.setItem('lyra.account.ai', JSON.stringify({ provider: 'anthropic', apiKey: 'sk-ant-test', model: '', mode: 'byo' }));
     const again = render(<AccountHub />);
-    expect(row(again.container)).toContain('Anthropic, your key');
+    expect(row(again.container)).toBe('AIYour keyAnthropic');
     again.unmount();
     // A key kept while the hosted model answers is not "your key" on the list.
     window.localStorage.setItem('lyra.account.ai', JSON.stringify({ provider: 'openai', apiKey: 'sk-test', model: '', mode: 'hosted' }));
     const hosted = render(<AccountHub />);
-    expect(row(hosted.container)).toBe('AI');
+    expect(row(hosted.container)).toBe('AIExplains only');
   });
 
   it('puts This device under the name a Solo reader saved', () => {
@@ -161,11 +156,17 @@ describe('the Account list', () => {
     expect(screen.getByText('This device')).toBeTruthy();
   });
 
-  it('shows the theme and, on Solo, the message times this device keeps', () => {
+  it('shows the theme and view and, on Solo, the message times this device keeps with the day drawn', () => {
     configured = false;
     window.localStorage.setItem('lyra-theme', 'dark');
     window.localStorage.setItem('lyra.preferences.v1', JSON.stringify({ schedule: { morning: '07:00', evening: '18:00' } }));
-    render(<AccountHub />);
+    render(<AccountHub viewMode="full" />);
+    expect(within(screen.getByRole('link', { name: /Appearance/ })).getByText('Full view')).toBeTruthy();
+    // 7:00 and 18:00 on a day drawn from midnight to midnight.
+    const marks = [...screen.getByRole('link', { name: /Message times/ }).querySelectorAll<HTMLElement>('[data-sent]')].map((mark) => Number.parseFloat(mark.style.left));
+    expect(marks).toHaveLength(2);
+    expect(marks[0]).toBeCloseTo(29.17, 1);
+    expect(marks[1]).toBeCloseTo(75, 5);
     expect(within(screen.getByRole('link', { name: /Appearance/ })).getByText('Dark')).toBeTruthy();
     expect(within(screen.getByRole('link', { name: /Message times/ })).getByText('7:00, 18:00')).toBeTruthy();
     // Appearance has its own page now (account-appearance.html, 17 Dec); /settings keeps the scan list.
@@ -182,16 +183,34 @@ describe('the Account list', () => {
 
     keep({ morning: '07:00', evening: '18:00', morningDays: [], days: [] });
     render(<AccountHub />);
-    expect(screen.getByRole('link', { name: /Message times/ }).textContent).toBe('Message times');
+    expect(screen.getByRole('link', { name: /Message times/ }).textContent).toBe('Message timesNo times picked');
+    expect(document.querySelector('[data-day-strip]')).toBeNull();
   });
 
-  it('asks the server for nothing but the session, so an account shows no times it has not read', () => {
-    const fetchSpy = vi.fn();
-    vi.stubGlobal('fetch', fetchSpy);
+  it('draws quiet hours that run past midnight at both ends of the day, and none when they are off', () => {
+    configured = false;
+    const spans = () => [...document.querySelectorAll<HTMLElement>('[data-quiet]')].map((span) => [Number.parseFloat(span.style.left), Number.parseFloat(span.style.width)].map(Math.round));
+    const keep = (quiet: object) => window.localStorage.setItem('lyra.alertPrefs', JSON.stringify({ quietStart: '22:00', quietEnd: '06:00', ...quiet }));
+    keep({ quietHoursEnabled: true });
     render(<AccountHub />);
-    expect(screen.getByRole('link', { name: /Message times/ }).textContent).toBe('Message times');
+    expect(spans()).toEqual([[0, 25], [92, 8]]);
+    cleanup();
+    keep({ quietHoursEnabled: false });
+    render(<AccountHub />);
+    expect(document.querySelector('[data-day-strip]')).toBeTruthy();
+    expect(spans()).toEqual([]);
+  });
+
+  it('shows an account no times or channels it has not read: not sending yet, and no count', async () => {
+    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam' }));
+    render(<AccountHub />);
+    const times = screen.getByRole('link', { name: /Message times/ });
+    // Not known to be an account until the session is read.
+    expect(times.textContent).toBe('Message times');
     expect(within(screen.getByRole('link', { name: /Appearance/ })).getByText('Light')).toBeTruthy();
-    expect(fetchSpy).not.toHaveBeenCalled();
+    await within(times).findByText('Not sending yet');
+    expect(times.textContent).not.toMatch(/\d/);
+    expect(screen.getByRole('link', { name: /^Notifications/ }).textContent).toBe('NotificationsWhere Lyra reaches you');
   });
 
   it('ends with its foot line and a How Lyra works link', () => {

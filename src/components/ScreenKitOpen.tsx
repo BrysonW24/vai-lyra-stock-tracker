@@ -8,16 +8,19 @@
 import { useId, useState, type ReactNode } from 'react';
 
 /** The button over a whole row: it shows nothing itself, and a screen reader hears `label`. */
-export function RowButton({ label, onClick, expanded, controls }: {
+export function RowButton({ label, onClick, expanded, controls, current = false }: {
   label: string;
   onClick: () => void;
   /** Only for a row that opens in place: whether it is open, and the id of what it opens. */
   expanded?: boolean;
   controls?: string;
+  /** What the row opens is showing beside the list. */
+  current?: boolean;
 }) {
   return (
     <button
       type="button"
+      aria-current={current || undefined}
       aria-expanded={expanded}
       aria-controls={controls}
       onClick={onClick}

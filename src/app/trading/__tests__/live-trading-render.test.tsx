@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * /trading as learn-live-trading.html draws it (20 Dec): small capitals over the gates, the quiet Paper
- * Bot button, the drawn icons, and the two sheets in the render's words: the switches' short lines with
+ * /trading as learn-live-trading-v3.html draws it: Off over seven empty steps, a hollow dot and one line a
+ * gate with what it needs one tap down, the Paper Bot as the main button, and the two sheets in the render's words: the switches' short lines with
  * the six it shows first, and the example's checks one plain line each, its first two the render's.
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -19,34 +19,41 @@ const rowsOf = (root: HTMLElement) =>
   Array.from(root.querySelectorAll('li')).map((li) => Array.from(li.querySelectorAll('span')).filter((s) => s.children.length === 0).map((s) => s.textContent));
 
 describe('/trading, as drawn', () => {
-  it('labels the gates in small capitals, and draws the gates, rows and button as the render does', async () => {
+  it('draws Off with no step filled, a hollow dot on each gate, and the Paper Bot as the main button', async () => {
     const { container } = render(await TradingPage());
-    const label = screen.getByRole('heading', { level: 2, name: 'Before it can turn on' });
-    expect(label.className).toContain('uppercase');
-    // A gate: its name 16px, the line under it 12px, and Not met in the muted pill.
-    const gate = screen.getByText('Back-tests hold up');
-    expect(gate.className).toContain('text-[16px]');
-    expect(screen.getByText('On data never seen').className).toContain('text-xs');
-    const notMet = screen.getAllByText('Not met')[0]!;
-    expect(notMet.className).toContain('rounded-full');
-    expect(notMet.className).toContain('bg-well');
-    // The two rows: a stop sign and a shield with a tick, the count in ink-2 at 14px.
-    const switches = screen.getByRole('button', { name: /Safety switches/ });
-    expect(switches.querySelector('svg.lucide-octagon-minus')).toBeTruthy();
+    expect(screen.getByText('Switched off')).toBeTruthy();
+    expect(container.querySelector('[data-gate-steps] .bg-blue')).toBeNull();
+    const gates = within(screen.getByRole('region', { name: 'Before it can turn on' })).getAllByRole('button');
+    expect(gates).toHaveLength(7);
+    for (const gate of gates) expect(gate.querySelector('[data-check]')?.getAttribute('data-check')).toBe('not');
+    // What a gate needs is one tap down, so the list is one line a gate.
+    expect(screen.queryByText('On data never seen')).toBeNull();
+    const switches = screen.getByRole('button', { name: /^Safety switches Display only/ });
     expect(within(switches).getByText('11 ready').className).toContain('text-ink-2');
     const example = screen.getByRole('button', { name: /Example blocked order/ });
-    expect(example.querySelector('svg.lucide-shield-check')).toBeTruthy();
-    // The Paper Bot button is the quiet one: the one gradient here is the Lyra mark.
+    expect(within(example).getByText('5 blocks')).toBeTruthy();
+    expect(within(example).getByText('Not a real company')).toBeTruthy();
     const paper = screen.getByRole('link', { name: 'Open the Paper Bot' });
     expect(paper.getAttribute('href')).toBe('/paper-bot');
-    expect(paper.className).toContain('bg-panel');
-    expect(paper.className).not.toContain('lyra-brand-gradient');
+    expect(paper.className).toContain('lyra-brand-gradient');
     expect(container.textContent).toContain('Lyra does not place trades.');
+  });
+
+  it('opens a gate on what it needs, in short and in full, and closes back to the list', async () => {
+    render(await TradingPage());
+    fireEvent.click(screen.getByRole('button', { name: 'Paper trading proves it, not met' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Paper trading proves it' }));
+    expect(sheet.getByText('30 trades, positive after costs')).toBeTruthy();
+    expect(sheet.getByText('Not met')).toBeTruthy();
+    expect(sheet.getByText(/^At least 30 completed paper trades/)).toBeTruthy();
+    expect(sheet.getByText('Lyra never ticks a gate ahead of time.')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('names the safety switches in a few words, the render\'s six first', async () => {
     render(await TradingPage());
-    fireEvent.click(screen.getByRole('button', { name: /Safety switches/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Safety switches Display only/ }));
     const dialog = screen.getByRole('dialog');
     expect(rowsOf(dialog).slice(0, 6)).toEqual([
       ['Global', 'Stops everything', 'Inactive'],
@@ -61,7 +68,7 @@ describe('/trading, as drawn', () => {
 
   it('draws a down chevron on the rows that open the rest in place, and a right one on the rows that open a sheet', async () => {
     render(await TradingPage());
-    const opener = screen.getByRole('button', { name: /Safety switches/ });
+    const opener = screen.getByRole('button', { name: /^Safety switches Display only/ });
     expect(opener.querySelector('svg.lucide-chevron-right')).toBeTruthy();
     fireEvent.click(opener);
     const more = within(screen.getByRole('dialog')).getByRole('button', { name: 'Show all 11' });
@@ -74,12 +81,16 @@ describe('/trading, as drawn', () => {
     fireEvent.click(screen.getByRole('button', { name: /Example blocked order/ }));
     const dialog = screen.getByRole('dialog');
     const rows = rowsOf(dialog);
-    expect(rows[0]).toEqual(['EXMPL · Example Co', 'Made-up ticker · buy 10', 'Sample']);
+    expect(rows[0]).toEqual(['Example Co · buy 10', 'EXMPL, a made-up company', 'Sample']);
     expect(rows.slice(1, 3)).toEqual([
       ['Trading is disabled', 'Block'],
       ['No daily loss limit set', 'Block'],
     ]);
-    expect(within(dialog).getByText('Blocked by 5 checks').closest('[role="status"]')!.className).toContain('bg-accent-tint');
+    expect(within(dialog).getByText('5 checks')).toBeTruthy();
+    expect(within(dialog).getByText('15 passed, 0 warnings')).toBeTruthy();
+    // One bar: what passed against what blocked, as wide as their counts.
+    const parts = Array.from(dialog.querySelectorAll<HTMLElement>('[data-check-bar] > span')).map((part) => Number(part.style.flexGrow));
+    expect(parts).toEqual([15, 5]);
     // The order's value and the time it was checked wait at the end of the full list.
     expect(dialog.textContent).not.toContain('US$1,850');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Show all 20 checks' }));
