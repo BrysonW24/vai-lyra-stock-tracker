@@ -114,6 +114,46 @@ describe('the models', () => {
     expect(container.querySelector('img[src*="/landing/model-"]')).toBeNull();
   });
 
+  it('opens a slide full size over its sheet, makes it larger and smaller, and gives the sheet back', () => {
+    render(<TheModels run="ran" />);
+    fireEvent.click(screen.getByText('Look-alikes').closest('button')!);
+    const press = screen.getByRole('button', { name: /Look-alikes\. Open it full size/ });
+    press.focus();
+    fireEvent.click(press);
+    const full = screen.getByRole('dialog', { name: 'Look-alikes, full size' });
+    const slide = within(full).getByRole('img');
+    expect(slide.getAttribute('src')).toContain('/landing/model-3-look-alikes.webp');
+    expect(slide.style.width).toBe('1122px');
+    fireEvent.click(within(full).getByRole('button', { name: 'Larger' }));
+    expect(slide.style.width).toBe('1683px');
+    fireEvent.click(within(full).getByRole('button', { name: 'Larger' }));
+    expect(slide.style.width).toBe('2244px');
+    expect(within(full).getByRole('button', { name: 'Larger' })).toHaveProperty('disabled', true);
+    fireEvent.click(within(full).getByRole('button', { name: 'Smaller' }));
+    expect(slide.style.width).toBe('1496px');
+    // Escape closes the picture only: the sheet under it stays, with focus back on the picture.
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Look-alikes, full size' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Look-alikes' })).toBeTruthy();
+    expect(document.activeElement).toBe(press);
+  });
+
+  it('follows a pinch, and stops the browser enlarging the page', () => {
+    render(<TheModels run="ran" />);
+    fireEvent.click(screen.getByText('Look-alikes').closest('button')!);
+    fireEvent.click(screen.getByRole('button', { name: /Open it full size/ }));
+    const full = screen.getByRole('dialog', { name: 'Look-alikes, full size' });
+    const pane = within(full).getByRole('group');
+    const fingers = (gap: number) => ({ touches: [{ clientX: 100, clientY: 100 }, { clientX: 100 + gap, clientY: 100 }] });
+    fireEvent.touchStart(pane, fingers(100));
+    // fireEvent answers false when the page called preventDefault.
+    expect(fireEvent.touchMove(pane, fingers(150))).toBe(false);
+    expect(within(full).getByRole('img').style.width).toBe('1683px');
+    fireEvent.touchEnd(pane, { touches: [] });
+    expect(fireEvent.touchMove(pane, { touches: [{ clientX: 90, clientY: 90 }] })).toBe(true);
+    expect(within(full).getByRole('img').style.width).toBe('1683px');
+  });
+
   it('says not on where the engine has not run', () => {
     render(<TheModels run="not-run" />);
     expect(screen.getAllByText('Not on').length).toBeGreaterThanOrEqual(6);

@@ -1,0 +1,7 @@
+{
+  "title": "Sign out reaches your other open tabs",
+  "bump": "patch",
+  "highlights": [
+    "After you sign out, a Lyra tab you left open goes to the welcome page when you come back to it."
+  ]
+}

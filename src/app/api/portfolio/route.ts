@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readSave, BOOK_SAVE_BYTES } from '@/lib/api/body';
 import { saveRefused } from '@/lib/api/save-refused';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ensureTickerExists } from '@/lib/supabase/ticker';
@@ -196,7 +197,9 @@ export async function PUT(request: NextRequest) {
     const user = userData.user;
     if (!user) return unauthenticated();
 
-    const body = (await request.json()) as ReplacePortfolioRequest;
+    const sent = await readSave<ReplacePortfolioRequest>(request, BOOK_SAVE_BYTES);
+    if (sent.refusal) return sent.refusal;
+    const body = sent.body;
 
     if (!Array.isArray(body.holdings)) {
       return NextResponse.json({ ok: false, error: 'Missing required field: holdings (array)' }, { status: 400 });

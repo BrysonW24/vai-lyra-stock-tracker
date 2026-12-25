@@ -1,0 +1,55 @@
+{
+  "about": "Names whose ticker stopped standing for the company, checked by hand against the company's own notice. The app (src/lib/ended-listings.ts) and the messages (workers/stock_scanner/ended_listings.py) read the words from here. `ended` is the day it happened: a price from that day on is not this company's, and a review stops at the last price before it. `checked` is the day the source was read. An amount is written only when it was read in the notice itself.",
+  "listings": [
+    {
+      "symbol": "ANSS",
+      "ended": "2025-07-17",
+      "short": "Bought by Synopsys, 17 Jul 2025",
+      "sentence": "Synopsys bought Ansys on 17 Jul 2025. Each share became US$199.91 in cash and 0.3399 of a Synopsys (SNPS) share.",
+      "note": "The letters ANSS now belong to a different fund.",
+      "now": null,
+      "source": { "name": "Synopsys", "url": "https://investor.synopsys.com/resources/investor-faqs/default.aspx" },
+      "checked": "2026-12-25"
+    },
+    {
+      "symbol": "CFLT",
+      "ended": "2026-03-17",
+      "short": "Bought by IBM, 17 Mar 2026",
+      "sentence": "IBM bought Confluent on 17 Mar 2026. Each share became US$31 in cash.",
+      "note": null,
+      "now": null,
+      "source": { "name": "Confluent", "url": "https://www.confluent.io/press-release/ibm-completes-acquisition-of-confluent/" },
+      "checked": "2026-12-25"
+    },
+    {
+      "symbol": "CYBR",
+      "ended": "2026-02-11",
+      "short": "Bought by Palo Alto Networks, 11 Feb 2026",
+      "sentence": "Palo Alto Networks bought CyberArk on 11 Feb 2026.",
+      "note": null,
+      "now": null,
+      "source": { "name": "Palo Alto Networks", "url": "https://www.paloaltonetworks.com/company/press/2026/palo-alto-networks-completes-acquisition-of-cyberark-to-secure-the-ai-era" },
+      "checked": "2026-12-25"
+    },
+    {
+      "symbol": "PSTG",
+      "ended": "2026-04-17",
+      "short": "Trades as P since 17 Apr 2026",
+      "sentence": "Pure Storage is now Everpure. Its shares have traded as P, not PSTG, since 17 Apr 2026.",
+      "note": null,
+      "now": "P",
+      "source": { "name": "Everpure", "url": "https://www.everpuredata.com/company/newsroom/press-releases/everpure-to-change-ticker-symbol.html" },
+      "checked": "2026-12-25"
+    },
+    {
+      "symbol": "QRVO",
+      "ended": "2026-10-05",
+      "short": "Bought by Skyworks, 5 Oct 2026",
+      "sentence": "Skyworks bought Qorvo on 5 Oct 2026.",
+      "note": null,
+      "now": null,
+      "source": { "name": "Qorvo", "url": "https://www.qorvo.com/about/news-events/news-releases/2026/skyworks-completes-combination-with-qorvo" },
+      "checked": "2026-12-25"
+    }
+  ]
+}

@@ -234,7 +234,13 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
               </div>
             ) : null}
             {wide.stacks.top.map(cell)}
-            {(['left', 'right'] as const).map((side) => (
+            {wide.pairs.map((pair) => (
+              // One whose partner is off, or draws nothing, takes the row. A pair that draws nothing at all goes, with its gap.
+              <div key={pair.join()} data-home-pair className="flex min-w-0 basis-full items-start gap-[16px] [&:not(:has(>:not(:empty)))]:hidden [&>*]:flex-1 [&>*]:basis-0">
+                {pair.map(cell)}
+              </div>
+            ))}
+            {wide.pairs.length ? null : (['left', 'right'] as const).map((side) => (
               // A stack whose cards all draw nothing goes, and the other takes the row.
               <div key={side} data-home-stack={side} className="grid min-w-0 grow basis-[40%] gap-[12px] [&:not(:has(>:not(:empty)))]:hidden">
                 {wide.stacks[side].map(cell)}

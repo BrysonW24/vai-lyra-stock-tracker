@@ -46,6 +46,15 @@ describe('lookupMarketQuote cache integration', () => {
     resetCacheForTests();
   });
 
+  it.each(['..', '.', '-'])('says %s is not a ticker, and asks no price source', async (symbol) => {
+    const fetchMock = vi.fn(async () => new Response(yahooBody('AAPL', 210)));
+    vi.stubGlobal('fetch', fetchMock);
+    for (const lookup of [lookupMarketQuote, lookupMarketQuoteUncached]) {
+      expect(await lookup(symbol)).toMatchObject({ valid: false, error: 'Enter a ticker symbol.' });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('caches a valid quote and short-circuits Yahoo on the second call', async () => {
     const fetchMock = vi.fn(async () => new Response(yahooBody('AAPL', 210)));
     vi.stubGlobal('fetch', fetchMock);
