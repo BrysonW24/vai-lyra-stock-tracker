@@ -28,8 +28,9 @@ const READERS: SalesReaders = { splits: (symbols) => readHoldingActions(symbols)
 /**
  * The signed-in reader's sales of the past months, each counted once, for the colour: the ones a broker's
  * file listed (`sold_lots`) and the ones recorded in Ask (`user_trade_logs`), on their own session so row access holds
- * them to their own rows. Splits are asked for by ticker alone. A sale recorded in Ask does not say which purchase it
- * used, so main's rule leaves it out, and the colour then says it cannot tell.
+ * them to their own rows. Splits are asked for by ticker alone. An account's log takes buys only today, so it holds
+ * no sale. Should one be there, it does not say which purchase it used: main's rule leaves it out, and the colour
+ * then says it cannot tell.
  * Null when they could not all be read, signed out included: never "no sales".
  */
 export async function readGoalSales(today: string, readers: SalesReaders = READERS): Promise<SoldShares | null> {
