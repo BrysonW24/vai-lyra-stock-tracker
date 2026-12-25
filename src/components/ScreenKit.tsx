@@ -644,16 +644,18 @@ type TextActionProps = {
   prefetch?: boolean;
   onClick?: () => void;
   disabled?: boolean;
+  /** Only for a button that opens something in place: whether it is open, said to a screen reader. */
+  expanded?: boolean;
 };
 
-export function TextAction({ label, ariaLabel, href, prefetch, onClick, danger = false, disabled }: TextActionProps) {
+export function TextAction({ label, ariaLabel, href, prefetch, onClick, danger = false, disabled, expanded }: TextActionProps) {
   const look = `${TEXT_ACTION} ${danger ? 'text-negative-soft' : 'text-blue-info'}`;
   return href && !disabled ? (
     <Link href={href} prefetch={loadsAhead(href, prefetch)} aria-label={ariaLabel} className={look}>
       {label}
     </Link>
   ) : (
-    <button type="button" aria-label={ariaLabel} onClick={onClick} disabled={disabled} className={look}>
+    <button type="button" aria-label={ariaLabel} aria-expanded={expanded} onClick={onClick} disabled={disabled} className={look}>
       {label}
     </button>
   );

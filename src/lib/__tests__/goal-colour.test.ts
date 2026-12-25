@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { addDays } from '@/lib/goal';
 import { BACKWARDS_MEANING } from '@/lib/goal-backwards';
 import type { HeldLot } from '@/lib/goal-backwards';
-import { SALES_WINDOW_DAYS, SOLD_COUNTED, closeOn, colourNote, colourSales, colourSymbols, goalColour, heldLots, salesSince, type CloseSeries } from '@/lib/goal-colour';
+import { SALES_WINDOW_DAYS, SOLD_COUNTED, closeOn, colourNote, colourSales, colourSymbols, figureSince, goalColour, heldLots, salesSince, type CloseSeries } from '@/lib/goal-colour';
 import type { SoldLeftOut, SoldParcel, SoldShares } from '@/lib/true-return/sold-shares';
 import { goalCardPlan } from '@/lib/goal-now';
 import type { SavedGoal } from '@/lib/goal-input';
@@ -109,6 +109,25 @@ describe('shares sold in the past months', () => {
     const older = colour({ TST2: flat, 'TST1.AX': fallingFor(20), 'OLD.AX': flat }, [holding(), kept], [{ symbol: 'OLD.AX', currency: 'AUD', quantity: 10, boughtPrice: 100, boughtOn: '2025-01-01', soldOn: addDays(TODAY, -100)!, soldPrice: 100 }]);
     expect(older).toMatchObject({ state: 'amber' });
     expect(older).not.toHaveProperty('withSold');
+  });
+
+  it('takes that sold share through to the card’s words: never the shares held today, which are level', () => {
+    const fall = fallingFor(120);
+    const sales = colourSales(sold([parcel(10, fall)]), TODAY);
+    const note = colourNote(colour({ TST2: flat, 'TST1.AX': fall }, [kept], 'lots' in sales ? sales.lots : []))!;
+    expect(note.kind).toBe('trouble');
+    expect(note.headline).toMatch(/^Your shares, with what you sold, have fallen \d+\.\d% in a month$/);
+    expect(note.lines[0]).toBe('Your shares, with what you sold, fell more than 1% for the third month in a row.');
+    expect(note.lines.some((line) => line.startsWith('TST1.AX took off A$'))).toBe(true);
+    expect(JSON.stringify([note.headline, note.lines])).not.toContain('you hold today');
+  });
+
+  it('counts a sale as in the red figure from where the rule’s three months start, at a short month’s end too', () => {
+    // 30 April: two months back is 28 February, and one more is 28 January. A sale on 29 or 30 January is in the figure.
+    expect(figureSince('red', '2027-04-30')).toBe('2027-01-28');
+    expect(figureSince('red', '2027-08-31')).toBe('2027-05-30');
+    expect(figureSince('red', '2027-06-30')).toBe('2027-03-30');
+    expect(figureSince('amber', '2027-04-30')).toBe('2027-03-30');
   });
 
   it('a rising share that was sold does not turn the card red in months the reader’s shares rose', () => {

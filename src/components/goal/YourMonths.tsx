@@ -38,7 +38,9 @@ export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; mo
   const asked = monthly.ask && !months.some((kept) => kept.month === monthly.ask?.month) ? askedMonth(monthly.ask, monthly.today) : null;
   const listed = asked ? [asked, ...months] : months;
   const total = saidTotal(months);
-  const clearSaid = clearWords(months, money(monthly.usual), asked);
+  // A reader who adds nothing each month now sees what they said before and can clear it. No month opens to be answered or changed.
+  const adds = monthly.usual > 0;
+  const clearSaid = clearWords(months, adds ? money(monthly.usual) : null, asked);
   // The page is read again when the question above is answered: the list then shows that answer too.
   useEffect(() => {
     setMonths(first);
@@ -112,11 +114,13 @@ export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; mo
 
   return (
     <div id="months" data-your-months className="grid min-w-0 scroll-mt-20 gap-[16px]">
-      <section aria-label="Your monthly amount" className={CARD}>
-        <h2 className={TITLE}>Your monthly amount</h2>
-        <p className={MORE}>{usualLine(monthly)}</p>
-        {next ? <ul><PlainRow tall name={shortDay(next.dueOn)} second="Next" value={money(next.amount, next.currency)} /></ul> : null}
-      </section>
+      {adds ? (
+        <section aria-label="Your monthly amount" className={CARD}>
+          <h2 className={TITLE}>Your monthly amount</h2>
+          <p className={MORE}>{usualLine(monthly)}</p>
+          {next ? <ul><PlainRow tall name={shortDay(next.dueOn)} second="Next" value={money(next.amount, next.currency)} /></ul> : null}
+        </section>
+      ) : null}
       {listed.length > 0 ? (
         <>
           <section aria-label="What you said" className={CARD}>
@@ -131,10 +135,12 @@ export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; mo
                       <span className="block text-[16px] font-semibold leading-6 text-ink">{monthName(kept.month)}</span>
                       <span className="mt-0.5 block text-xs text-ink-3">{saidWords(kept)}</span>
                     </span>
-                    {kept === asked ? null : <TextAction label="Answer" ariaLabel={`Answer for ${monthName(kept.month)}`} onClick={() => openMonth(kept)} />}
+                    {kept === asked || !adds ? null : <TextAction label="Answer" ariaLabel={`Answer for ${monthName(kept.month)}`} onClick={() => openMonth(kept)} />}
                   </li>
-                ) : (
+                ) : adds ? (
                   <PlainRow key={kept.month} tall chevron name={monthName(kept.month)} second={saidWords(kept)} value={money(said, kept.currency)} onClick={() => openMonth(kept)} />
+                ) : (
+                  <PlainRow key={kept.month} tall name={monthName(kept.month)} second={saidWords(kept)} value={money(said, kept.currency)} />
                 );
               })}
             </ul>

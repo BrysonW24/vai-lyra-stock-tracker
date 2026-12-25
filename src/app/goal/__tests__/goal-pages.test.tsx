@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { isValidElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -120,6 +120,29 @@ describe('/goal, the monthly amount', () => {
     expect(screen.queryByRole('button', { name: 'Answer for December' })).toBeNull();
     expect(screen.getAllByRole('button').map((button) => button.textContent).slice(0, 3)).toEqual(['I did add it', 'We’ll double it next month', 'Had to skip the month']);
     expect(text().indexOf('Did you add it?')).toBeLessThan(text().indexOf('so no road is drawn'));
+  });
+
+  it('still lists the months of a reader who adds nothing each month now, to see and clear, and never asks', async () => {
+    at.saved = { state: 'saved', goal: { ...goal, monthlyAddition: 0 } };
+    const november = { ...december, month: '2026-11-01', dueOn: '2026-11-24', askedOn: '2026-11-25', answer: 'skipped', reason: 'car repairs', answeredOn: '2026-11-25' };
+    at.months = { months: [december, november], differs: true, keeps: true };
+    render(await GoalPage({}));
+    for (const words of ['What you said', 'November', 'Had to skip the month · car repairs', 'December', 'Not answered']) expect(text()).toContain(words);
+    // Never asked, and no month opens to be answered or changed.
+    for (const words of ['Did you add it?', 'Your monthly amount']) expect(text()).not.toContain(words);
+    expect(screen.queryByRole('button', { name: /^Answer/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /November/ })).toBeNull();
+    // They can clear it, and the sheet does not speak of an amount they no longer add.
+    fireEvent.click(screen.getByRole('button', { name: 'Clear these months' }));
+    for (const words of ['Your answers for all 2 months and your reasons go for good.', 'Your goal stays.']) expect(text()).toContain(words);
+    expect(text()).not.toContain('a month stay');
+  });
+
+  it('shows no months to a reader who adds nothing each month and has none kept', async () => {
+    at.saved = { state: 'saved', goal: { ...goal, monthlyAddition: 0 } };
+    at.months = { months: [], differs: true, keeps: true };
+    render(await GoalPage({}));
+    for (const words of ['Did you add it?', 'What you said', 'Nothing asked yet', 'Your months did not load']) expect(text()).not.toContain(words);
   });
 
   it('does not ask again about a month already asked about on Home, and lists it to answer late', async () => {

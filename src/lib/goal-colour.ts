@@ -93,6 +93,16 @@ export const heldLots = (holdings: PortfolioHolding[]): HeldLot[] =>
 /** `withSold`: a share sold in the months the figure covers is counted in it, so the card must not say it is only the shares held today. */
 export type GoalColour = (Backwards & { withSold?: boolean }) | { state: 'unreadable'; symbol: string; missing: 'split' | 'cost' | 'sale' };
 
+/**
+ * The day the figure starts from: a sale after it is in the figure. Amber speaks of the past month. Red speaks of
+ * the past three, stepped back as the rule steps: two months, then one more, each ending on a month's last day
+ * where the month is shorter. So on 30 April it reaches 28 January, not 30 January.
+ */
+export function figureSince(state: 'amber' | 'red', today: string): string {
+  if (state === 'amber') return addMonths(today, -1) ?? today;
+  return addMonths(addMonths(today, -2) ?? today, -1) ?? today;
+}
+
 /** The colour for a book today. A share whose split could not be read has no count to trust, so there is no colour and it is named. */
 export function goalColour(holdings: PortfolioHolding[], closes: Record<string, CloseSeries | null | undefined>, rate: (currency: string) => number | null, today: string, /** Shares sold in the past months (`colourSales`). */ sold: readonly HeldLot[] = []): GoalColour {
   const unclear = holdings.find((holding) => counted(holding) && (holding.splitUnclear || holding.splitCheck));
@@ -105,8 +115,7 @@ export function goalColour(holdings: PortfolioHolding[], closes: Record<string, 
     return { state: 'unreadable', symbol: result.symbol, missing: 'cost' };
   }
   if (result.state === 'amber' || result.state === 'red') {
-    // Amber speaks of the past month and red of the past three: a sale since then is in the figure.
-    const since = addMonths(today, result.state === 'red' ? -3 : -1) ?? today;
+    const since = figureSince(result.state, today);
     if (sold.some((lot) => typeof lot.soldOn === 'string' && lot.soldOn > since)) return { ...result, withSold: true };
   }
   return result;
