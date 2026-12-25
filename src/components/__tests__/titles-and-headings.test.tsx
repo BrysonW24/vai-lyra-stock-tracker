@@ -114,6 +114,7 @@ describe('one main heading a screen', () => {
     ['/world', () => import('@/app/world/page')],
     ['/world/changed', () => import('@/app/world/changed/page')],
     ['/world/links', () => import('@/app/world/links/page')],
+    ['/world/mood', () => import('@/app/world/mood/page')],
     ['/world/then', () => import('@/app/world/then/page')],
   ] as const)('%s has exactly one, and it says what the tab says', async (_route, load) => {
     const page = (await load()) as unknown as { metadata: Meta; default: (props: object) => ReactNode | Promise<ReactNode> };

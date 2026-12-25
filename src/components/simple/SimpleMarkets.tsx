@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Globe } from 'lucide-react';
 import { Notice, TextAction } from '@/components/ScreenKit';
 import { MarketTiles, type MarketTile } from '@/components/ScreenKitCharts';
@@ -146,11 +146,11 @@ function useRegionLines(rows: WorldCardRow[] | null): { ready: boolean; lines: R
  * Home's Markets card. It mounts, and asks, only while the reader has the card on: a card that is off costs nothing.
  * The figures wait a moment for their lines, so the card is drawn once.
  */
-export function HomeMarkets() {
+export function HomeMarkets({ mood }: { /** Market mood's own row, under the tiles. */ mood?: ReactNode } = {}) {
   const { read, retry } = useMarketsRead();
   const rows = read.status === 'stored' || read.status === 'recorded' ? read.card.rows : null;
   const { ready, lines } = useRegionLines(rows);
-  return <SimpleMarkets read={rows && !ready ? { status: 'loading' } : read} lines={lines} onRetry={retry} />;
+  return <SimpleMarkets read={rows && !ready ? { status: 'loading' } : read} lines={lines} onRetry={retry} mood={mood} />;
 }
 
 const at = (day: string) => Date.parse(`${day}T00:00:00Z`);
@@ -243,7 +243,7 @@ export function marketTiles(rows: readonly WorldCardRow[], lines: RegionLines, f
  *
  * The card is one height in every state, at every width: see `HEIGHT_TILES`.
  */
-export function SimpleMarkets({ read, lines = {}, onRetry, nowMs }: { read: MarketsRead; lines?: RegionLines; onRetry?: () => void; nowMs?: number }) {
+export function SimpleMarkets({ read, lines = {}, onRetry, nowMs, mood }: { read: MarketsRead; lines?: RegionLines; onRetry?: () => void; nowMs?: number; /** Market mood's own row, one height in every state (`MoodRow`). */ mood?: ReactNode }) {
   const now = nowMs ?? Date.now();
   const stored = read.status === 'stored' || read.status === 'recorded';
   // Recorded closes are finished sessions, so none of them can be trading.
@@ -289,6 +289,7 @@ export function SimpleMarkets({ read, lines = {}, onRetry, nowMs }: { read: Mark
       </div>
       {/* The kept height counts the 4px above and below the words as well as their lines. */}
       <p data-markets-foot className="min-h-[calc(3lh+8px)] pb-[4px] pt-[4px] text-small text-ink-3 min-[440px]:min-h-[calc(2lh+8px)]">{stored ? foot : SOURCE}</p>
+      {mood}
     </SimpleSection>
   );
 }

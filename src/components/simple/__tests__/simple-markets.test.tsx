@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandLayout } from '@/components/CommandLayout';
 import { HEIGHT_TILES, HomeMarkets, LAST_LINE_LETTERS, lastLine, LINES_WAIT_MS, marketTiles, ownDay, sameSpan, shortIndex, SimpleMarkets, type RegionLines } from '@/components/simple/SimpleMarkets';
+import { MoodRow } from '@/components/market-mood/MoodRow';
 import { HOME_WIDGETS, saveCommandLayout } from '@/lib/command-layout';
 import { BOARD_INSTRUMENTS } from '@/lib/world/instruments';
 import { recordedWorldCard, WORLD_CARD_INDEX_SYMBOLS, type WorldCard, type WorldCardRow } from '@/lib/world/text';
@@ -247,6 +248,16 @@ describe('the Markets card', () => {
       }
     }
     expect(longest).toBeLessThanOrEqual(LAST_LINE_LETTERS);
+  });
+
+  it('carries Market mood under the tiles in every state of its own, whatever the mood row says', () => {
+    const { rerender } = render(<SimpleMarkets read={{ status: 'loading' }} mood={<MoodRow />} />);
+    for (const read of [{ status: 'loading' }, { status: 'failed' }, { status: 'empty' }, { status: 'stored', card: CARD }] as const) {
+      rerender(<SimpleMarkets read={read} lines={LINES} nowMs={NOW} mood={<MoodRow />} />);
+      const row = screen.getByRole('link', { name: /Market mood/ });
+      expect(row.getAttribute('href')).toBe('/world/mood');
+      expect(document.querySelector('[data-markets-foot]')!.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
   });
 
   it('keeps room for its last line in every state, so words about a region move nothing', () => {

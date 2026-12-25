@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
 import { FALL_STATES } from './fall-states';
 import { LINE_STATES } from './line-states';
+import { MOOD_STATES } from './mood-states';
 import { SPAN_STATES } from './span-states';
 import { TILE_STATES } from './tile-states';
 import { reader, signIn, type SampleUser } from './session';
@@ -205,6 +206,8 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   // A small chart for each holding.
   ...TILE_STATES,
   ...SPAN_STATES,
+  // Market mood: the page, each state it has, Home's row and the World board's card.
+  ...MOOD_STATES,
 ];
 
 /** A finger needs 44px. */

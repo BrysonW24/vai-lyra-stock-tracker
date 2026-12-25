@@ -67,6 +67,7 @@ import { MarketMapLoader } from '@/components/market/MarketMapLoader';
 import { MarketMapPending } from '@/components/market/MarketMapCard';
 import { SimpleNewThisWeek, SimpleNewThisWeekLoader } from '@/components/simple/SimpleNewThisWeek';
 import { SimpleThemesLoader, SimpleThemesPending } from '@/components/simple/SimpleThemes';
+import { MoodRowStreamed } from '@/components/market-mood/MoodRow';
 import { HomeMarkets } from '@/components/simple/SimpleMarkets';
 import { governmentBackedCount } from '@/lib/small-cap-lifecycle';
 import { leadingThemes } from '@/lib/world-radar';
@@ -262,7 +263,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },
     calmWidget('setups'),
     // Third on Home, as home-v3.html draws it. The closes are recorded in the database, so Solo and the sample have none.
-    { id: 'world', node: data.mode === 'supabase' ? <HomeMarkets /> : null },
+    { id: 'world', node: data.mode === 'supabase' ? <HomeMarkets mood={<MoodRowStreamed />} /> : null },
     calmWidget('movers'),
     // Counted from Lyra's own stored reads, so only an account that has them gets the card.
     { id: 'new-this-week', node: data.mode === 'supabase' ? <Suspense fallback={<SimpleNewThisWeek />}><SimpleNewThisWeekLoader data={data} /></Suspense> : null },
