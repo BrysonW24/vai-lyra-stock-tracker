@@ -138,12 +138,13 @@ describe('a share split', () => {
 
   /** 10 at 100 on 5 January, a goal set on 1 February, 10 more at 140 on 2 March, then all sold. In today's shares: 10, 10 and 14. */
   const goal: SavedGoal = { kind: 'amount', targetValue: 100_000, targetDate: '2034-06-30', startAmount: 10_000, startDate: '2026-02-01', monthlyAddition: 0, additionDay: 1, currency: 'USD' };
-  const reasonFor = async (splitOn: string) => {
-    const record = { currency: null, dividends: [], splits: [{ date: splitOn, factor: 10, label: '10-for-1' }], readAt: `${TODAY}T00:00:00Z`, closes: { '2026-01-05': 10, '2026-03-02': 14 } };
-    const { shares } = await readGoalWhy({ goal, path: pathNow(goal, TODAY, 12_000)!, months: [], holdings: [], fx: null, today: TODAY }, {
-      read: (async () => ({ dates: ['2026-01-30', '2026-12-23'], closes: [10, 15] })) as never,
+  const bought = { symbol: 'TST1', currency: 'USD', day: '2026-03-02', shares: 10, price: 140 };
+  const reasonFor = async (splitOn: string, { firstClose = 10, buyClose = 14, buys = [bought], holdings = [] as PortfolioHolding[] } = {}) => {
+    const record = { currency: null, dividends: [], splits: [{ date: splitOn, factor: 10, label: '10-for-1' }], readAt: `${TODAY}T00:00:00Z`, closes: { '2026-01-05': 10, '2026-03-02': buyClose } };
+    const { shares } = await readGoalWhy({ goal, path: pathNow(goal, TODAY, 12_000)!, months: [], holdings, fx: null, today: TODAY }, {
+      read: (async () => ({ dates: ['2026-01-30', '2026-12-23'], closes: [firstClose, 15] })) as never,
       readSales: (today, since) => readGoalSales(today, { ...readers, splits: async () => ({ TST1: record }) }, since),
-      readBuys: async () => [{ symbol: 'TST1', currency: 'USD', day: '2026-03-02', shares: 10, price: 140 }],
+      readBuys: async () => buys,
     });
     return shares;
   };
@@ -159,6 +160,17 @@ describe('a share split', () => {
     // The same 20 sold at 150 in June, in the old shares, and split in August.
     db.tables.user_trade_logs = [sale('a', '2026-06-01', 20, 150, { held: 20, average: 120, bought: '2026-01-05' })];
     expect(await reasonFor('2026-08-03')).toMatchObject({ moved: 600, shares: [{ symbol: 'TST1', change: 600, soldOn: '2026-06-01' }] });
+  });
+
+  it('then bought again after it is all sold still reads the old purchases in today’s shares', async () => {
+    // 10 at 100, then 4 at 100, split in June and the holding changed to 140 at 10, all sold at 15. The goal's first day closed at 11.
+    db.tables.user_trade_logs = [sale('a', '2026-09-01', 140, 15, { held: 140, average: 10, bought: '2026-01-05' })];
+    const day = { firstClose: 11, buyClose: 10, buys: [{ ...bought, shares: 4, price: 100 }] };
+    // 100 x (15 - 11) and 40 x (15 - 10).
+    expect(await reasonFor('2026-06-02', day)).toMatchObject({ moved: 600 });
+    // 10 bought again at 14 in October, now at 16: 20 more. Bought after the split, so nothing is said of one beside it.
+    const again = { ...holding(10, 14, 0, 16), id: 'row-2', purchaseDate: '2026-10-01' };
+    expect(await reasonFor('2026-06-02', { ...day, buys: [...day.buys, { ...bought, day: '2026-10-01', shares: 10, price: 14 }], holdings: [again] })).toMatchObject({ moved: 620, shares: [{ symbol: 'TST1', change: 620, soldOn: null }] });
   });
 });
 
