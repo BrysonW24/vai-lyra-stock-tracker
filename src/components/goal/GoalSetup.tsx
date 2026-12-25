@@ -20,13 +20,14 @@ const BOXES: Box[] = ['target', 'by', 'haveNow', 'addMonthly'];
 const CARD = 'terminal-panel rounded-panel';
 
 /** The answer and its picture: what a figure needs, or what a rate would come to. */
-export function GoalAnswer({ plan, read }: { plan: GoalPlan; read: GoalRead }) {
+export function GoalAnswer({ plan, read, plain = false }: { plan: GoalPlan; read: GoalRead; /** Drawn inside a card that is already there, so with none of its own. */ plain?: boolean }) {
+  const card = plain ? '' : CARD;
   const money = (value: number) => formatWholeCurrency(value, plan.currency);
   const points = pathPoints({ plan, read });
   const drawn = points && plan.targetDate && read.months && (read.status === 'needs' || read.status === 'stated' || read.status === 'additions_reach_it');
   if (!drawn) {
     return (
-      <section aria-label="What it needs" className={`${CARD} grid gap-[4px] p-[16px]`}>
+      <section aria-label="What it needs" className={`${card} grid gap-[4px] p-[16px]`}>
         <p className="text-body font-semibold text-ink">{read.lines[0]}</p>
         {read.lines.slice(1).map((line) => <p key={line} className="text-sub text-ink-2">{line}</p>)}
       </section>
@@ -39,7 +40,7 @@ export function GoalAnswer({ plan, read }: { plan: GoalPlan; read: GoalRead }) {
         ? { label: 'This target needs', value: `${formatRate(read.yearlyPct!)} a year`, note: `Growth has to add ${money(read.fromGrowth!)}` }
         : { label: 'This target needs', value: 'No growth', note: 'What you add reaches it' };
   return (
-    <section aria-label="What it needs" className={CARD}>
+    <section aria-label="What it needs" className={card || undefined}>
       <div className="px-[16px] pb-[8px] pt-[12px]"><HeadlineFigure {...figure} /></div>
       <GoalPath points={points} startDay={plan.startDate} endDay={plan.targetDate!} months={read.months!} currency={plan.currency} />
       <div className="px-[16px] pb-[12px]">
