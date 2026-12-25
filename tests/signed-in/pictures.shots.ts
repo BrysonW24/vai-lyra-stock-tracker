@@ -206,6 +206,7 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   ...HOW_IT_WORKS_STATES,
   // How far down from the top, on Portfolio and the stock page.
   ...FALL_STATES,
+  { name: 'all-six-measures', path: '/transparency/measures', user: reader('alerts-reader@example.test'), darkToo: true },
   // The marks on your line and the list under it.
   ...LINE_STATES,
   // The Model Lab, from the question to a finished run.
