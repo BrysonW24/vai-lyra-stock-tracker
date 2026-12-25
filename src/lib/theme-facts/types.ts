@@ -21,11 +21,12 @@ export type From<K extends string> = readonly [K, ...K[]];
 export type Slot = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 'quiet';
 
 export type FactIcon =
-  | 'backup' | 'box' | 'broken-lock' | 'cloud' | 'down' | 'eye' | 'landmark' | 'laptop' | 'link' | 'lock' | 'mail' | 'page' | 'people' | 'spark';
+  | 'atom' | 'backup' | 'box' | 'broken-lock' | 'bulb' | 'chip' | 'cloud' | 'cog' | 'cross' | 'down' | 'eye' | 'factory' | 'landmark' | 'laptop' | 'link' | 'lock' | 'mail' | 'page' | 'people' | 'spark';
 
 export type Chart =
   | { kind: 'split'; parts: readonly { name: string; share: number; icon: FactIcon; slot: Slot }[] }
-  | { kind: 'bars'; rows: readonly { name: string; value: number; text: string; slot: Slot }[] }
+  /** A row whose value is null is a figure nobody gives: an empty outline and its words, never a bar of nought. */
+  | { kind: 'bars'; rows: readonly { name: string; value: number | null; text: string; slot: Slot }[] }
   | { kind: 'columns'; rows: readonly { name: string; value: number; text: string; slot: Slot }[] }
   | {
       kind: 'forecast';
@@ -36,12 +37,31 @@ export type Chart =
       /** What one step of the scale is written as: 200 is "200B". */
       unit: string;
       lines: readonly { name: string; slot: Slot; points: readonly (readonly [number, number])[] }[];
+      /** One forecaster who gives a low and a high for the last year drawn, opening out from its own earlier figure. */
+      range?: { name: string; slot: Slot; from: readonly [number, number]; low: number; high: number };
     }
   /** Two figures for one company: its full accounts, and its own figure, which is drawn as an outline. */
   | { kind: 'pair'; full: { value: number; name: string }; own: { value: number; name: string } }
   | { kind: 'bubbles'; groups: readonly { name: string; finished: boolean; items: readonly { value: number; text: string; name: string }[] }[] }
   | { kind: 'squares'; count: number; across: number; each: string }
+  /** Two amounts as two areas on one scale, for when one is hundreds of times the other. */
+  | { kind: 'areas'; big: { value: number; name: string }; small: { value: number; name: string } }
+  /** Dates companies set themselves, and what came of each. */
+  | { kind: 'marks'; marks: readonly { name: string; year: string; result: 'Met' | 'Missed' | 'Not shown' | 'Changed' }[] }
+  /** One dollar sold, and the dollars lost for it. */
+  | { kind: 'coins'; lost: number }
+  /** Two figures a company, each on its own scale. A word in place of a figure is why there is none. */
+  | { kind: 'double'; heads: readonly [string, string]; rows: readonly { name: string; a: Measure; b: Measure | string }[] }
+  /** Lost to the left and sold to the right of one line, on one scale. */
+  | { kind: 'lost-sold'; unit: string; rows: readonly { name: string; lost: number; sold: number }[] }
+  /** How many of a number are done; the rest are outlines. */
+  | { kind: 'tally'; count: number; done: number; doneWords: string; restWords: string }
+  /** How far prices fell, hanging from a line, in per cent. */
+  | { kind: 'falls'; rows: readonly { name: string; when: string; pct: number }[] }
+  | { kind: 'drawing'; drawing: 'rented-machine' }
   | { kind: 'beats'; count: number; words: string };
+
+export interface Measure { value: number; text: string }
 
 export interface FactRow<K extends string> {
   title: string;
@@ -51,9 +71,20 @@ export interface FactRow<K extends string> {
   when?: { top: string; bottom: string; sure: boolean };
   value?: string;
   valueNote?: string;
-  tag?: { label: string; kind: 'good' | 'caution' };
+  tag?: { label: string; kind: 'good' | 'caution' | 'bad' | 'plain' };
   /** Another site, opened in a new tab. */
   url?: string;
+  from: From<K>;
+}
+
+/** `share` is the company's share of sales from the theme, null where it does not say. `line` is another fact in its place. */
+export interface FactCompany<K extends string> {
+  /** Left out where no share code was found or there is none: the row then opens nothing. */
+  symbol?: string;
+  name: string;
+  what: string;
+  share?: number | null;
+  line?: { text: string; loss: boolean };
   from: From<K>;
 }
 
@@ -66,15 +97,19 @@ export interface FactFund<K extends string> {
   /** What the manager charges a year, in per cent. The page writes it as a cost on each $1,000. */
   costPct: number;
   companies: number;
-  topFivePct: number;
+  topFivePct?: number;
   /** The day the holdings are for: "23 Dec". */
   holdingsOn: string;
+  /** What is in the fund, in its own currency: "A$5.4M". */
+  size?: string;
+  /** How much of the fund is companies mainly in this theme, where Lyra has added it up. Takes the place of the top five. */
+  mainly?: { name: string; pct: number };
   largest: readonly { name: string; pct: number }[];
   from: From<K>;
 }
 
 export type Block<K extends string = string> =
-  | { kind: 'picture'; picture: 'shield'; keys: readonly { name: string; tone: 'bad' | Slot }[]; sentence: string; from: From<K> }
+  | { kind: 'picture'; picture: 'shield' | 'bits'; keys: readonly { name: string; tone: 'bad' | Slot }[]; sentence: string; from: From<K> }
   /** The two ways on from What it is: who supplies whom, and the longer idea. */
   | { kind: 'ways' }
   | { kind: 'sentence'; text: string; from: From<K> }
@@ -88,12 +123,14 @@ export type Block<K extends string = string> =
       reach: number;
       rows: readonly { name: string; icon: FactIcon; dots: readonly { company: string; kept: number; from: From<K> }[] }[];
     }
-  | { kind: 'companies'; title: string; companies: readonly { symbol: string; name: string; what: string; share: number | null; from: From<K> }[]; more?: true }
+  | { kind: 'companies'; title: string; companies: readonly FactCompany<K>[]; more?: true }
+  /** What a claim means beside what it does not, as two small pictures. */
+  | { kind: 'means'; title: string; means: string; not: string; foot: string; from: From<K> }
   | { kind: 'people'; people: readonly FactPerson<K>[]; more?: true }
   | { kind: 'funds'; funds: readonly FactFund<K>[] }
   | { kind: 'notice'; tone: 'info' | 'caution'; title: string; second?: string; from: From<K> }
-  /** The theme's companies as the app itself lists them. Nothing to source here: it is Lyra's own list. */
-  | { kind: 'app-list' }
+  /** The theme's companies as the app itself lists them, with why each is there and who says so. */
+  | { kind: 'app-list'; title?: string; reasons?: Readonly<Record<string, { why: string; from: From<K> }>> }
   | { kind: 'tabs'; label: string; tabs: readonly { name: string; blocks: readonly Block<K>[] }[] };
 
 export const PARTS = [
@@ -114,13 +151,15 @@ export type PartId = (typeof PARTS)[number]['id'];
 export interface Part<K extends string = string> {
   /** The one line on its tile. Left out for Companies, whose tile counts the app's own list. */
   tile?: string;
+  /** The tile's picture is the first chart on the part's longer list, not one on the part itself. */
+  tileFromAll?: true;
   blocks: readonly Block<K>[];
   /** Small print under the part. */
   notes?: readonly string[];
   /** Who the facts came from, in a few words. */
   credit: string;
   /** The longer list one tap further in. `{n}` in the label is the number of companies on the app's list. */
-  all?: { label: string; block: Block<K>; note?: string; credit?: string };
+  all?: { label: string; blocks: readonly Block<K>[]; note?: string; credit?: string };
 }
 
 export interface ThemeFacts<K extends string = string> {

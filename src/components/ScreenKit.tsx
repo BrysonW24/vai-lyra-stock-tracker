@@ -502,10 +502,12 @@ export function ScoreChip({
 // `muted` is the renders' .tag.mut (the well, ink-2: 6.45:1 light, 9.26:1 dark): Not met, Inactive, Sample.
 // `plain` is the render kit's .tag.plain (kit v1.3): the same well and ink-2 with a hairline round it, for
 // words that are read and never tapped, such as a reason. The hairline keeps it a chip on a panel in dark.
+// `bad` is the theme page's red tag (quantum-second-2026-12-25.html): a date missed, a claim in dispute.
 const TAG = {
   info: 'bg-blue-tint text-blue-info',
   good: 'bg-positive-tint text-positive',
   caution: 'bg-accent-tint text-accent',
+  bad: 'bg-negative-tint text-negative-soft',
   muted: 'bg-well text-ink-2',
   plain: 'bg-well text-ink-2 ring-1 ring-inset ring-line-strong',
 } as const;

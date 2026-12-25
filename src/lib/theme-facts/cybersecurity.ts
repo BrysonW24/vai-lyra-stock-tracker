@@ -302,14 +302,14 @@ export const cybersecurity = themeFacts({
         },
         { kind: 'notice', tone: 'info', title: 'Two on the ASX', second: "Senetas and archTIS. Both small, and not on Lyra's list yet.", from: ['techpartner'] },
       ],
-      all: { label: 'All {n} companies', block: { kind: 'app-list' } },
+      all: { label: 'All {n} companies', blocks: [{ kind: 'app-list' }] },
     },
     'who-runs-them': {
       tile: '12 people named',
       credit: 'Company sites and notices',
       notes: ['Initials only. No photos are shown.'],
       blocks: [{ kind: 'people', people: [PEOPLE[0], PEOPLE[1], PEOPLE[2], PEOPLE[3], PEOPLE[4], PEOPLE[5]], more: true }],
-      all: { label: 'All 12 companies', block: { kind: 'people', people: PEOPLE } },
+      all: { label: 'All 12 companies', blocks: [{ kind: 'people', people: PEOPLE }] },
     },
     funds: {
       tile: '2 on the ASX',
@@ -328,7 +328,7 @@ export const cybersecurity = themeFacts({
         { kind: 'notice', tone: 'info', title: 'Cisco is mostly networks, Broadcom mostly chips', from: ['hack-asx', 'cibr'] },
       ],
       all: {
-        label: 'All 6 funds', block: { kind: 'funds', funds: FUNDS },
+        label: 'All 6 funds', blocks: [{ kind: 'funds', funds: FUNDS }],
         note: 'Cost: a year, for each $1,000. Three more trade, BUG, WCBR and PSWD, but their pages could not be read.',
       },
     },
@@ -387,7 +387,7 @@ export const cybersecurity = themeFacts({
           ] },
         ],
       }],
-      all: { label: 'All seven deals', credit: 'Company releases', block: { kind: 'rows', rows: DEALS }, note: 'Prices are from when each deal was agreed. A deal that is not finished still needs approval.' },
+      all: { label: 'All seven deals', credit: 'Company releases', blocks: [{ kind: 'rows', rows: DEALS }], note: 'Prices are from when each deal was agreed. A deal that is not finished still needs approval.' },
     },
     'what-could-go-wrong': {
       tile: '8.5M machines hit at once',
@@ -414,7 +414,7 @@ export const cybersecurity = themeFacts({
         },
       ],
       all: {
-        label: 'Sites to follow', credit: 'The sites themselves', note: 'Outside sources, free to read. Places to read, not reasons to buy or sell.', block: { kind: 'rows', rows: [
+        label: 'Sites to follow', credit: 'The sites themselves', note: 'Outside sources, free to read. Places to read, not reasons to buy or sell.', blocks: [{ kind: 'rows', rows: [
           { title: 'CISA, flaws under attack', second: 'Flaws criminals are using now', url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog', from: ['site-flaws'] },
           { title: 'Australian Signals Directorate', second: 'Australian warnings and a yearly report', url: 'https://www.cyber.gov.au', from: ['site-asd'] },
           { title: 'FBI, internet crime', second: 'Alerts, and the yearly count of losses', url: 'https://www.ic3.gov', from: ['site-fbi'] },
@@ -424,7 +424,7 @@ export const cybersecurity = themeFacts({
           { title: 'Cybersecurity Dive', second: 'Business news', url: 'https://www.cybersecuritydive.com', from: ['site-dive'] },
           { title: 'The Record', second: 'Attacks and policy', url: 'https://therecord.media', from: ['site-record'] },
           { title: 'Krebs on Security', second: 'Careful investigations', url: 'https://krebsonsecurity.com', from: ['site-krebs'] },
-        ] },
+        ] }],
       },
     },
   },

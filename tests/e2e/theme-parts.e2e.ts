@@ -3,18 +3,17 @@
  * are drawn for. Each opens, stays inside the screen, and keeps its words and taps at a size that can be used.
  */
 import { CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
-import { getThemeFacts, PARTS } from '../../src/lib/theme-facts';
+import { getThemeFacts, PARTS, themesWithFacts } from '../../src/lib/theme-facts';
 import { asReturningVisitor, expect, expectNoCrash, test } from './support';
 
-const facts = getThemeFacts('cybersecurity')!;
-const pages = ['', ...PARTS.map(({ id }) => `/${id}`), ...PARTS.filter(({ id }) => facts.parts[id].all).map(({ id }) => `/${id}/all`)];
+const pagesOf = (slug: string) => ['', ...PARTS.map(({ id }) => `/${id}`), ...PARTS.filter(({ id }) => getThemeFacts(slug)!.parts[id].all).map(({ id }) => `/${id}/all`)];
 
-for (const width of [320, 375, 430]) {
-  test(`a theme's parts fit a phone ${width} wide`, async ({ page, problems }) => {
+for (const [slug, width] of themesWithFacts().flatMap((slug) => [320, 375, 430].map((width) => [slug, width] as const))) {
+  test(`${slug}: its parts fit a phone ${width} wide`, async ({ page, problems }) => {
     await page.setViewportSize({ width, height: 812 });
     await asReturningVisitor(page);
-    for (const part of pages) {
-      const route = `/themes/cybersecurity${part}`;
+    for (const part of pagesOf(slug)) {
+      const route = `/themes/${slug}${part}`;
       const response = await page.goto(route);
       expect(response?.status(), route).toBeLessThan(400);
       await expectNoCrash(page);

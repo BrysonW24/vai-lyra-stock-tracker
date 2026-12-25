@@ -6,19 +6,13 @@
 import type { CSSProperties } from 'react';
 import { ICON } from '@/components/ScreenKit';
 import type { Chart, FactFund, Slot } from '@/lib/theme-facts';
+import { BG, FILL, STROKE, TILE } from './chart-look';
 import { FACT_ICONS } from './fact-icons';
+import { Areas, Coins, Double, Falls, LostSold, Marks, Tally } from './ResultCharts';
+import { RentedMachine } from './pictures';
 
-const BG: Record<Slot, string> = {
-  1: 'bg-series-1', 2: 'bg-series-2', 3: 'bg-series-3', 4: 'bg-series-4', 5: 'bg-series-5', 6: 'bg-series-6', 7: 'bg-series-7', 8: 'bg-series-8', quiet: 'bg-line-strong',
-};
-const STROKE: Record<Slot, string> = {
-  1: 'stroke-series-1', 2: 'stroke-series-2', 3: 'stroke-series-3', 4: 'stroke-series-4', 5: 'stroke-series-5', 6: 'stroke-series-6', 7: 'stroke-series-7', 8: 'stroke-series-8', quiet: 'stroke-line-strong',
-};
 /** The years nobody credible draws. */
 const HATCH: CSSProperties = { backgroundImage: 'repeating-linear-gradient(135deg, rgb(var(--lyra-line-strong-rgb)) 0 1px, transparent 1px 8px)' };
-/** A picture on a tile: 52px on a phone, taller on a laptop, as drawn. */
-const TILE = 'h-[52px] lg:h-[118px]';
-
 /** A figure per $100 of sales, in words the page and a screen reader share: "$31", "−$6". */
 export const perHundred = (value: number) => `${value < 0 ? '\u2212' : ''}$${Math.abs(value)}`;
 
@@ -29,12 +23,20 @@ export function KeyDot({ slot }: { slot: Slot | 'bad' }) {
 export function FactChart({ chart, small = false }: { chart: Chart; small?: boolean }) {
   switch (chart.kind) {
     case 'split': return <Split chart={chart} small={small} />;
-    case 'bars': return small ? <Columns rows={chart.rows} small /> : <Bars rows={chart.rows} />;
+    case 'bars': return small ? <Columns rows={chart.rows.flatMap((row) => (row.value === null ? [] : [{ ...row, value: row.value }]))} small /> : <Bars rows={chart.rows} />;
     case 'columns': return <Columns rows={chart.rows} small={small} />;
     case 'forecast': return <Forecast chart={chart} small={small} />;
     case 'pair': return <Pair chart={chart} />;
     case 'bubbles': return <Bubbles chart={chart} small={small} />;
     case 'squares': return <Squares chart={chart} small={small} />;
+    case 'areas': return <Areas chart={chart} small={small} />;
+    case 'marks': return <Marks chart={chart} small={small} />;
+    case 'coins': return <Coins lost={chart.lost} />;
+    case 'double': return <Double chart={chart} />;
+    case 'lost-sold': return <LostSold chart={chart} small={small} />;
+    case 'tally': return <Tally chart={chart} />;
+    case 'falls': return <Falls chart={chart} small={small} />;
+    case 'drawing': return <RentedMachine small={small} />;
     case 'beats': return (
       <div role="img" aria-label={chart.words} className="flex gap-[6px]">
         {Array.from({ length: chart.count }, (_, index) => <span key={index} className="h-[20px] flex-1 rounded-[4px] bg-negative" />)}
@@ -70,14 +72,14 @@ function Split({ chart, small }: { chart: Extract<Chart, { kind: 'split' }>; sma
 type Row = { name: string; value: number; text: string; slot: Slot };
 
 /** Names, bars from one left edge on one scale, and the figure at the end of each. */
-function Bars({ rows }: { rows: readonly Row[] }) {
-  const most = Math.max(...rows.map((row) => row.value));
+function Bars({ rows }: { rows: Extract<Chart, { kind: 'bars' }>['rows'] }) {
+  const most = Math.max(...rows.map((row) => row.value ?? 0));
   return (
     <ul className="grid gap-[8px] text-sub">
       {rows.map(({ name, value, text, slot }) => (
         <li key={name} className="grid grid-cols-[108px_minmax(0,1fr)_72px] items-center gap-[8px] leading-tight">
           <span className="text-ink">{name}</span>
-          <span aria-hidden className={`block h-[12px] min-w-[2px] rounded-r-[4px] ${BG[slot]}`} style={{ width: `${(value / most) * 100}%` }} />
+          {value === null ? <span aria-hidden className="block h-[12px] border border-dashed border-line-strong" /> : <span aria-hidden className={`block h-[12px] min-w-[2px] rounded-r-[4px] ${BG[slot]}`} style={{ width: `${(value / most) * 100}%` }} />}
           <b className="whitespace-nowrap text-right tabular-nums text-ink">{text}</b>
         </li>
       ))}
@@ -114,12 +116,14 @@ function Forecast({ chart, small }: { chart: Extract<Chart, { kind: 'forecast' }
   const x = (year: number) => ((year - from) / (to - from)) * 100;
   const y = (value: number) => 100 - (value / chart.top) * 100;
   const steps = [0, 1, 2, 3].map((step) => (chart.top / 3) * step);
-  const said = chart.lines.map((line) => `${line.name}: ${line.points.map(([year, value]) => `${Math.round(value)}${chart.unit} in ${year}`).join(', ')}.`).join(' ');
+  const { range } = chart;
+  const said = [...chart.lines.map((line) => `${line.name}: ${line.points.map(([year, value]) => `${Math.round(value)}${chart.unit} in ${year}`).join(', ')}.`), ...(range ? [`${range.name}: ${range.low}${chart.unit} to ${range.high}${chart.unit} in ${chart.drawnTo}.`] : [])].join(' ');
   return (
     <div role="img" aria-label={small ? undefined : `${said} No line after ${chart.drawnTo}.`} aria-hidden={small || undefined} className={small ? `relative ${TILE}` : 'relative mb-[24px] mr-[44px] mt-[8px] h-[180px]'}>
       <span className="absolute inset-y-0 right-0" style={{ ...HATCH, left: `calc(${x(chart.drawnTo)}% + 4px)` }} />
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
         {(small ? [0] : steps).map((value) => <path key={value} d={`M0 ${y(value)} H100`} className="stroke-line" strokeWidth={1} vectorEffect="non-scaling-stroke" fill="none" />)}
+        {range ? <path d={`M${x(range.from[0])} ${y(range.from[1])} L${x(chart.drawnTo)} ${y(range.high)} V${y(range.low)} Z`} className={FILL[range.slot]} opacity={0.2} /> : null}
         {chart.lines.map((line) => (
           <path key={line.name} d={`M${line.points.map(([year, value]) => `${x(year).toFixed(1)} ${y(value).toFixed(1)}`).join(' L')}`} className={STROKE[line.slot]} strokeWidth={small ? 2.5 : 2} strokeDasharray={small ? undefined : '4 4'} strokeLinecap="round" vectorEffect="non-scaling-stroke" fill="none" />
         ))}
@@ -127,8 +131,10 @@ function Forecast({ chart, small }: { chart: Extract<Chart, { kind: 'forecast' }
       {chart.lines.flatMap((line) => (small ? line.points.slice(-1) : line.points).map(([year, value]) => (
         <span key={`${line.name}-${year}`} className={`absolute h-[10px] w-[10px] -translate-x-1/2 -translate-y-1/2 rounded-full ${small ? '' : 'border-2 border-panel'} ${BG[line.slot]}`} style={{ left: `${x(year)}%`, top: `${y(value)}%` }} />
       )))}
+      {range ? [range.high, range.low].map((value) => <span key={value} className={`absolute h-[10px] w-[10px] -translate-x-1/2 -translate-y-1/2 rounded-full ${small ? '' : 'border-2 border-panel'} ${BG[range.slot]}`} style={{ left: `${x(chart.drawnTo)}%`, top: `${y(value)}%` }} />) : null}
       {small ? null : (
         <>
+          {range ? [range.high, range.low].map((value) => <span key={value} className="absolute ml-[10px] -translate-y-1/2 whitespace-nowrap rounded-[4px] bg-panel px-[5px] py-px text-small text-ink-2" style={{ left: `${x(chart.drawnTo)}%`, top: `${y(value)}%` }}><b className="text-ink">{`${value}${chart.unit}`}</b>{value === range.high ? ` ${range.name}` : ''}</span>) : null}
           {chart.lines.map((line) => {
             const [year, value] = line.points[line.points.length - 1]!;
             return <span key={line.name} className="absolute ml-[10px] -translate-y-1/2 whitespace-nowrap rounded-[4px] bg-panel px-[5px] py-px text-small text-ink-2" style={{ left: `${x(year)}%`, top: `${y(value)}%` }}><b className="text-ink">{`${value}${chart.unit}`}</b> {line.name}</span>;
@@ -233,8 +239,15 @@ export function SpreadSmall({ rows, reach }: { rows: readonly { name: string; do
   );
 }
 
-/** Two funds as two bars: each one's five largest holdings, and the rest in grey. */
+/** Two funds as two bars: each one's five largest holdings, and the rest in grey. Where Lyra has added up how much of a fund is the theme, a bar a fund of that instead. */
 export function FundsSmall({ funds }: { funds: readonly FactFund<string>[] }) {
+  if (funds.some(({ mainly }) => mainly)) {
+    return (
+      <span aria-hidden className="grid gap-[4px] lg:gap-[12px]">
+        {funds.slice(0, 4).map((fund) => <span key={`${fund.code}-${fund.exchange}`} className="block h-[9px] overflow-hidden rounded-[3px] bg-line lg:h-[18px]"><span className="block h-full bg-series-7" style={{ width: `${fund.mainly?.pct ?? 0}%` }} /></span>)}
+      </span>
+    );
+  }
   return (
     <span aria-hidden className="grid gap-[10px] lg:gap-[28px]">
       {funds.slice(0, 2).map((fund) => (

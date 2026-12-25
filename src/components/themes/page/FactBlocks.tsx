@@ -4,13 +4,14 @@
  */
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, ChevronRight, FileText, Link2 } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronRight, FileText, Link2, X } from 'lucide-react';
 import { loadsAhead } from '@/components/kitLink';
 import { HeadlineFigure, ICON, IconTile, Notice, Tag, type TileGroup } from '@/components/ScreenKit';
 import { LogoTile } from '@/components/LogoTile';
 import type { Block, FactFund, FactPerson, FactRow } from '@/lib/theme-facts';
 import { FACT_ICONS } from './fact-icons';
 import { FactChart, KeyDot, perHundred, Shield, SpreadLine } from './FactCharts';
+import { Bits, MeansDots } from './pictures';
 import { PartTabs } from './PartTabs';
 
 export interface FactContext {
@@ -89,7 +90,7 @@ function FactRowLine({ row, group }: { row: FactRow<string>; group: TileGroup })
           </span>
         ) : null}
         <Words title={row.title} second={row.second} />
-        {row.value || row.tag ? (
+        {row.value || row.valueNote || row.tag ? (
           <span className="shrink-0 text-right">
             {row.value ? <b className="block whitespace-nowrap text-body tabular-nums text-ink">{row.value}</b> : null}
             {row.valueNote ? <span className="block text-small text-ink-3">{row.valueNote}</span> : null}
@@ -116,14 +117,16 @@ function PersonLine({ person, at, opens }: { person: FactPerson<string>; at: num
 export const costOnAThousand = (fund: Pick<FactFund<string>, 'costPct' | 'exchange'>) => `${fund.exchange === 'ASX' ? 'A$' : 'US$'}${(fund.costPct * 10).toFixed(2)}`;
 
 function FundCard({ fund }: { fund: FactFund<string> }) {
-  const lines = [['Cost', costOnAThousand(fund)], ['Companies', String(fund.companies)], [`Top 5, ${fund.holdingsOn}`, `${fund.topFivePct}%`]] as const;
+  const { mainly, size, topFivePct } = fund;
+  const measured = mainly ? { name: mainly.name, pct: mainly.pct } : topFivePct === undefined ? undefined : { name: `Top 5, ${fund.holdingsOn}`, pct: topFivePct };
+  const lines = [['Cost', costOnAThousand(fund)], ...(size ? [['Size', size]] : []), [mainly ? 'Holds' : 'Companies', String(fund.companies)], ...(measured ? [[measured.name, `${measured.pct}%`]] : [])];
   return (
     <li className={`${CARD} rounded-card p-[10px]`} title={fund.name}>
       <p className="flex items-center justify-between gap-[8px]"><b className="text-body text-ink">{fund.code}</b><Tag kind="plain">{fund.exchange}</Tag></p>
       <dl className="mt-[6px] grid gap-[6px]">
         {lines.map(([name, value]) => <div key={name} className="flex items-baseline justify-between gap-[8px]"><dt className="text-small text-ink-3">{name}</dt><dd className="text-sub font-semibold tabular-nums text-ink">{value}</dd></div>)}
       </dl>
-      <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-well"><span className="block h-full rounded-full bg-series-7" style={{ width: `${fund.topFivePct}%` }} /></span>
+      {measured ? <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-well"><span className="block h-full rounded-full bg-series-7" style={{ width: `${measured.pct}%` }} /></span> : null}
     </li>
   );
 }
@@ -136,7 +139,7 @@ export function FactBlock({ block, context }: { block: Block; context: FactConte
           <ul className="mb-[4px] flex flex-wrap justify-around gap-[4px]">
             {block.keys.map(({ name, tone }) => <li key={name} className="inline-flex items-center gap-[6px] rounded-full border border-line-strong px-[8px] py-[2px] text-small font-semibold text-ink"><KeyDot slot={tone} />{name}</li>)}
           </ul>
-          <Shield />
+          {block.picture === 'bits' ? <Bits /> : <Shield />}
           <p className="mt-[12px] text-title font-semibold leading-[1.3] text-ink">{block.sentence}</p>
         </section>
       );
@@ -147,6 +150,24 @@ export function FactBlock({ block, context }: { block: Block; context: FactConte
             <li className="border-b border-line"><MaybeLink href={`/supply-chain?theme=${context.slug}`}><IconTile icon={Link2} row /><Words title="See who supplies whom" /></MaybeLink></li>
             <li><MaybeLink href={`/themes/${context.slug}/idea`}><IconTile icon={FileText} group="learn" row /><Words title="The longer idea" /></MaybeLink></li>
           </ul>
+        </section>
+      );
+    case 'means':
+      return (
+        <section className={CARD}>
+          <h2 className={TITLE}>{block.title}</h2>
+          <dl className="grid grid-cols-2 gap-[16px] p-[16px] pt-[8px]">
+            {([['Means', block.means, true], ["Doesn't mean", block.not, false]] as const).map(([name, words, right]) => {
+              const Icon = right ? Check : X;
+              return (
+                <div key={name} className="min-w-0">
+                  <dt className={`mb-[8px] flex items-center gap-[6px] text-sub font-semibold ${right ? 'text-positive' : 'text-negative-soft'}`}><Icon aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0" />{name}</dt>
+                  <dd className="text-sub font-semibold leading-[1.3] text-ink"><MeansDots good={right} />{words}</dd>
+                </div>
+              );
+            })}
+          </dl>
+          <p className="px-[16px] pb-[16px] text-small leading-relaxed text-ink-3">{block.foot}</p>
         </section>
       );
     case 'sentence':
@@ -221,15 +242,16 @@ export function FactBlock({ block, context }: { block: Block; context: FactConte
         <section className={CARD}>
           <h2 className={TITLE}>{block.title}</h2>
           <ul>
-            {block.companies.map(({ symbol, name, what, share }) => (
-              <li key={symbol} className="border-b border-line last:border-b-0">
-                <MaybeLink href={context.opens.has(symbol) ? `/tickers/${symbol}` : undefined}>
-                  <LogoTile symbol={symbol} name={name} />
+            {block.companies.map(({ symbol, name, what, share, line }) => (
+              <li key={name} className="border-b border-line last:border-b-0">
+                <MaybeLink href={symbol && context.opens.has(symbol) ? `/tickers/${symbol}` : undefined}>
+                  {symbol ? <LogoTile symbol={symbol} name={name} /> : <span aria-hidden className="grid h-[36px] w-[36px] shrink-0 place-items-center rounded-cell bg-well text-small font-semibold text-ink-2">{name.slice(0, 2).toUpperCase()}</span>}
                   <Words title={name} second={what}>
-                    <span className="mt-[4px] flex items-center gap-[8px] text-small text-ink-2">
+                    {line ? <span className={`block text-small font-semibold ${line.loss ? 'text-negative-soft' : 'text-ink-2'}`}>{line.text}</span> : null}
+                    {share === undefined ? null : <span className="mt-[4px] flex items-center gap-[8px] text-small text-ink-2">
                       <span aria-hidden className={`block h-[8px] w-[76px] max-w-[30%] overflow-hidden rounded-full ${share === null ? 'border border-dashed border-line-strong' : 'bg-well'}`}>{share === null ? null : <span className="block h-full rounded-full bg-series-7" style={{ width: `${share}%` }} />}</span>
                       {share === null ? 'Not stated' : `${share} in 100`}
-                    </span>
+                    </span>}
                   </Words>
                 </MaybeLink>
               </li>
@@ -241,12 +263,16 @@ export function FactBlock({ block, context }: { block: Block; context: FactConte
     case 'app-list':
       return (
         <section className={CARD}>
+          {block.title ? <h2 className={TITLE}>{block.title}</h2> : null}
           <ul>
-            {context.companies.map(({ symbol, name, what }) => (
+            {context.companies.map(({ symbol, name, what: listed }) => {
+              const what = block.reasons?.[symbol]?.why ?? listed;
+              return (
               <li key={symbol} className="border-b border-line last:border-b-0">
                 <MaybeLink href={context.opens.has(symbol) ? `/tickers/${symbol}` : undefined}><LogoTile symbol={symbol} name={name} /><Words title={name} second={what ? `${symbol} · ${what}` : symbol} /></MaybeLink>
               </li>
-            ))}
+              );
+            })}
           </ul>
         </section>
       );

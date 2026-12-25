@@ -37,8 +37,8 @@ export async function PartPage({ params, all }: PartParams & { all: boolean }) {
   const data = await getDashboardData();
   const companies = appList(slug);
   const longer = facts.parts[part].all;
-  const blocks = all && longer ? [longer.block] : facts.parts[part].blocks;
-  const named = blocks.some((block) => block.kind === 'app-list') ? companies.map(({ symbol }) => symbol) : symbolsIn(blocks);
+  const blocks = all && longer ? longer.blocks : facts.parts[part].blocks;
+  const named = [...(blocks.some((block) => block.kind === 'app-list') ? companies.map(({ symbol }) => symbol) : []), ...symbolsIn(blocks)];
   const pages = await tickerPagesFor(named, data);
   const Page = all ? ThemePartAll : ThemePart;
   return (
