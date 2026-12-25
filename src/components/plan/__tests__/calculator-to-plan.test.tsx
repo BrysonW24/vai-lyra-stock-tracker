@@ -39,6 +39,8 @@ const plan = (symbols = names) =>
   render(<TradePlanCard symbols={symbols} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} hasCapitalOnFile />);
 const pick = (symbol: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp('^' + symbol) }));
 const box = (label: string | RegExp) => (screen.getByLabelText(label) as HTMLInputElement).value;
+/** The plan's limits, as its button says them: the account and the risk are behind it. */
+const limits = () => screen.getByLabelText(/^Your limits/).textContent ?? '';
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 /** Work out a size on the calculator, then go where its button goes. */
@@ -63,8 +65,7 @@ describe('Take this to a trade plan', () => {
   it('fills the plan with the account, the risk, the entry and the stop that were worked out', () => {
     takeToPlan({ account: '80000', risk: '2', entry: '40', stop: '36' });
     pick('AMD');
-    expect(box('Account size')).toBe('80000');
-    expect(box(/^At risk if the stop is hit/)).toBe('2');
+    expect(limits()).toContain('$80,000 account · 2% at risk');
     // The calculator's entry, not the company's last close of 160.
     expect(box('Price you would buy at')).toBe('40');
     expect(box(/^Get out at/)).toBe('36');
@@ -73,15 +74,14 @@ describe('Take this to a trade plan', () => {
   it('carries other figures when those are the ones worked out', () => {
     takeToPlan({ account: '25000', risk: '0.5', entry: '412.5', stop: '399' });
     pick('ADBE');
-    expect(box('Account size')).toBe('25000');
-    expect(box(/^At risk if the stop is hit/)).toBe('0.5');
+    expect(limits()).toContain('$25,000 account · 0.5% at risk');
     expect(box('Price you would buy at')).toBe('412.5');
     expect(box(/^Get out at/)).toBe('399');
   });
 
   it('fills the boxes at once when the plan is for one company', () => {
     takeToPlan({ account: '80000', risk: '2', entry: '40', stop: '36' }, [names[1]!]);
-    expect(box('Account size')).toBe('80000');
+    expect(limits()).toContain('$80,000 account');
     expect(box('Price you would buy at')).toBe('40');
     expect(box(/^Get out at/)).toBe('36');
   });
@@ -89,13 +89,12 @@ describe('Take this to a trade plan', () => {
   it('gives the entry and stop to the first company chosen only: the next starts from its own price', () => {
     takeToPlan({ account: '80000', risk: '2', entry: '40', stop: '36' });
     pick('AMD');
-    fireEvent.click(screen.getByRole('button', { name: /^AMD/ }));
+    fireEvent.click(screen.getByLabelText('Change ticker, currently AMD'));
     pick('ADBE');
     expect(box('Price you would buy at')).toBe('420.00');
     expect(box(/^Get out at/)).toBe('');
     // The account and the risk are the reader's own, whatever the company.
-    expect(box('Account size')).toBe('80000');
-    expect(box(/^At risk if the stop is hit/)).toBe('2');
+    expect(limits()).toContain('$80,000 account · 2% at risk');
   });
 
   it('takes the figures once: they are gone from the device after the plan has read them', () => {
@@ -104,7 +103,7 @@ describe('Take this to a trade plan', () => {
     cleanup();
     plan();
     pick('AMD');
-    expect(box('Account size')).toBe('10000');
+    expect(limits()).toContain('$10,000 account');
     expect(box('Price you would buy at')).toBe('160.00');
   });
 });
@@ -121,8 +120,7 @@ describe('figures that do not hold up', () => {
     handOverPlan(figures as typeof good);
     plan();
     pick('AMD');
-    expect(box('Account size')).toBe('10000');
-    expect(box(/^At risk if the stop is hit/)).toBe('1');
+    expect(limits()).toContain('$10,000 account · 1% at risk');
     expect(box('Price you would buy at')).toBe('160.00');
     expect(box(/^Get out at/)).toBe('');
   });
