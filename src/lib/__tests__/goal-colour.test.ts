@@ -151,6 +151,10 @@ describe('what the card says', () => {
     });
   });
 
+  it('leaves out a share that took off less than one whole unit, which would read as nothing', () => {
+    expect(colourNote({ state: 'amber', changePct: -1.4, reasons: [{ symbol: 'NVDA', currency: 'USD', change: -820 }, { symbol: 'BHP.AX', currency: 'AUD', change: -0.3 }] })!.lines).toEqual(['NVDA took off US$820.']);
+  });
+
   it('red: says it is the third fall in a row, first', () => {
     const note = colourNote({ state: 'red', changePct: -4.6, reasons: [{ symbol: 'NVDA', currency: 'USD', change: -1450 }] })!;
     expect(note).toMatchObject({ kind: 'trouble', headline: 'Your shares fell 4.6% in a month', lines: ['The third fall in a row of more than 1%.', 'NVDA took off US$1,450.'], meaning: { label: 'What red means', lines: [...BACKWARDS_MEANING.red, BACKWARDS_MEANING.counted, ...SOLD_COUNTED] } });
@@ -214,8 +218,29 @@ describe('the read before Home is drawn', () => {
     expect(asked).toEqual([]);
   });
 
-  it('names the share whose closes did not come', async () => {
-    expect(await readGoalColour(input, { read: reads({ 'TST1.AX': fallingFor(20) }), readSales: noSales })).toEqual({ state: 'unreadable', symbol: 'TST2', missing: 'price' });
+  it('gives no colour on this visit when one share’s closes failed to load, and tells no share it has no price', async () => {
+    expect(await readGoalColour(input, { read: reads({ 'TST1.AX': fallingFor(20) }), readSales: noSales })).toBeNull();
+    const throws = async (symbol: string) => {
+      if (symbol === 'TST2') throw new Error('busy');
+      return { ...series(fallingFor(20)), lastDayFinished: true };
+    };
+    expect(await readGoalColour(input, { read: throws as never, readSales: noSales })).toBeNull();
+  });
+
+  it('names the share whose closes were read and do not cover the days', async () => {
+    // TST2's closes stop 40 days ago: read, and too old to stand for today.
+    const old = async (symbol: string) => {
+      const got = { ...series(symbol === 'TST2' ? flat : fallingFor(20)), lastDayFinished: true };
+      return symbol === 'TST2' ? { ...got, dates: got.dates.slice(0, -40), closes: got.closes.slice(0, -40) } : got;
+    };
+    expect(await readGoalColour(input, { read: old as never, readSales: noSales })).toEqual({ state: 'unreadable', symbol: 'TST2', missing: 'price' });
+  });
+
+  it('waits for the day’s rate and the reader’s currency only once the closes are asked for', async () => {
+    const later = { ...input, fx: Promise.resolve(input.fx), baseCurrency: Promise.resolve('AUD') };
+    expect(await readGoalColour(later, { read: reads({ 'TST1.AX': fallingFor(20), TST2: flat }), readSales: noSales })).toMatchObject({ state: 'amber' });
+    // A rate that could not be read is no rate: the share in another currency is named.
+    expect(await readGoalColour({ ...input, fx: Promise.reject(new Error('down')) }, { read: reads({ 'TST1.AX': fallingFor(20), TST2: flat }), readSales: noSales })).toEqual({ state: 'unreadable', symbol: 'TST2', missing: 'currency rate' });
   });
 
   it('gives up without a colour when the closes are slow or the read throws, so Home is not held', async () => {

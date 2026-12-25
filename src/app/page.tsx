@@ -129,8 +129,9 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     // What the reader said about their monthly amount, so the goal card's one question is in the page as drawn.
     readGoalMonths(),
     // Amber or red in the goal card, read before the page is drawn so the card holds still. Only for a reader's own book with a goal saved.
-    Promise.all([dashboard, goalRead, rates, money]).then(([read, saved, fx, own]) =>
-      saved.state === 'saved' && read.mode === 'supabase' && !read.unavailable ? readGoalColour({ holdings: read.portfolio, fx, baseCurrency: own?.baseCurrency ?? null, today: localDayIso(new Date()) }) : null,
+    // It starts as soon as the holdings and the goal are read: the sales and the closes need neither the rate nor the settings.
+    Promise.all([dashboard, goalRead]).then(([read, saved]) =>
+      saved.state === 'saved' && read.mode === 'supabase' && !read.unavailable ? readGoalColour({ holdings: read.portfolio, fx: rates, baseCurrency: money.then((own) => own?.baseCurrency ?? null), today: localDayIso(new Date()) }) : null,
     ),
   ]);
   // Only a visitor on Look around has these: their Home opens on the sample.

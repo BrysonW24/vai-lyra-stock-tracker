@@ -77,12 +77,16 @@ export interface ColourReaders {
  * Whether the reader's shares have been going backwards, read before Home is drawn so the goal card holds still.
  * Their sales of the past months first, then a year of public daily closes for each share held or sold in that time,
  * by ticker alone: the same read the Portfolio lines make, kept for hours once a day has finished.
- * Null when it could not all be read in time, the sales included: no colour then, nothing said, and never a guess.
+ * Null when it could not all be read in time, the sales included, or a read failed: no colour then, nothing said, and
+ * never a guess. A share is named as having no price only when its closes were read and do not cover the days.
  */
 export async function readGoalColour(
-  { holdings, fx, baseCurrency, today }: { holdings: PortfolioHolding[]; fx: FxRates | null; baseCurrency: string | null; today: string },
+  { holdings, fx, baseCurrency, today }: { holdings: PortfolioHolding[]; /** The day's rate, or the read of it: only waited for once the closes are asked for. */ fx: FxRates | null | Promise<FxRates | null>; baseCurrency: string | null | Promise<string | null>; today: string },
   { read = readDailyCloses, readSales = readGoalSales, waitMs = COLOUR_WAIT_MS }: ColourReaders = {},
 ): Promise<GoalColour | null> {
+  // Caught at once: a rate or a setting that could not be read is none, never an error left unhandled.
+  const rateRead = Promise.resolve(fx).catch(() => null);
+  const baseRead = Promise.resolve(baseCurrency).catch(() => null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), waitMs);
@@ -96,12 +100,18 @@ export async function readGoalColour(
     const symbols = [...new Set([...colourSymbols(holdings), ...sales.lots.map((lot) => lot.symbol)])];
     if (symbols.length === 0) return { state: 'neutral' };
     if (symbols.length > MOST_NAMES) return null;
-    const series = await Promise.all(symbols.map((symbol) => read(symbol, '1y').catch(() => null)));
+    const [series, rates, base] = await Promise.all([
+      Promise.all(symbols.map((symbol) => read(symbol, '1y').catch(() => null))),
+      rateRead,
+      baseRead,
+    ]);
+    // A read that failed just now is like a slow one: no colour on this visit, and no share is told it has no price.
+    if (series.some((closes) => closes === null)) return null;
     const closes = Object.fromEntries(symbols.map((symbol, at) => [symbol, series[at]]));
     // One rate a currency into the reader's own, the same at both ends of a month. With no currency saved, the first share's.
     const held = holdings.find((holding) => symbols.includes(holding.symbol));
-    const into = baseCurrency ?? (held ? currencyOf(held) : sales.lots[0]!.currency);
-    return goalColour(holdings, closes, (currency) => convert(1, currency, into, fx), today, sales.lots);
+    const into = base ?? (held ? currencyOf(held) : sales.lots[0]!.currency);
+    return goalColour(holdings, closes, (currency) => convert(1, currency, into, rates), today, sales.lots);
   };
   try {
     // A read that fails after Home has stopped waiting is dropped here, not left unhandled.

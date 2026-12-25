@@ -147,7 +147,8 @@ export function colourNote(colour: GoalColour): ColourNote | null {
     headline: `Your shares fell ${Math.abs(colour.changePct).toFixed(1)}% in a month`,
     lines: [
       ...(red ? [`The third fall in a row of more than ${BACKWARDS_PCT}%.`] : []),
-      ...colour.reasons.map((reason) => `${reason.symbol} took off ${wholeMoneyNamed(Math.abs(reason.change), reason.currency)}.`),
+      // A share that took off less than one whole unit of its currency would read as taking off nothing.
+      ...colour.reasons.filter((reason) => Math.abs(reason.change) >= 0.5).map((reason) => `${reason.symbol} took off ${wholeMoneyNamed(Math.abs(reason.change), reason.currency)}.`),
     ],
     meaning: { label: red ? 'What red means' : 'What amber means', lines: [...BACKWARDS_MEANING[red ? 'red' : 'amber'], BACKWARDS_MEANING.counted, ...SOLD_COUNTED] },
   };
