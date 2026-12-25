@@ -203,8 +203,16 @@ export function lastFinishedSession(symbol: string, now: Date): string {
   return tradingDayAtOrBefore(closed ? today : dayBefore(today), symbol);
 }
 
-/** The source line's words for prices that share one close. */
-export const lastCloseWords = (day: string) => `Prices at the last close, ${day}`;
+/**
+ * Where a screen's prices came from: "Yahoo Finance", or every source when a price names another. A price names its
+ * source only when that is not Yahoo's own chart, as an Australian close can.
+ */
+export function priceSources(prices: readonly { priceSource?: string | null }[]): string {
+  return [...new Set(prices.map((price) => price.priceSource || 'Yahoo Finance'))].sort((a, b) => Number(b === 'Yahoo Finance') - Number(a === 'Yahoo Finance')).join(' and ');
+}
+
+/** The source line's words for prices that share one close, with where they came from when it is given. */
+export const lastCloseWords = (day: string, from?: string) => `Prices at the last close, ${day}${from ? `, ${from}` : ''}`;
 
 /** When a looked-up price is from, for a sentence about it. */
 export type QuoteWhen = { live: true } | { live: false; at: string };

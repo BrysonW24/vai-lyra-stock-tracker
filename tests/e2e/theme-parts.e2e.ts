@@ -8,6 +8,23 @@ import { asReturningVisitor, expect, expectNoCrash, test } from './support';
 
 const pagesOf = (slug: string) => ['', ...PARTS.map(({ id }) => `/${id}`), ...PARTS.filter(({ id }) => getThemeFacts(slug)!.parts[id].all).map(({ id }) => `/${id}/all`)];
 
+/** Words written over two lines with no space or hyphen where they part: "Humanoi" above "ds". */
+function wordsBrokenInTwo(main: Element): string[] {
+  const broken: string[] = [];
+  const texts = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const text = texts.currentNode as Text;
+    if (text.parentElement?.closest('.sr-only, svg')) continue;
+    for (const word of text.data.matchAll(/[^\s\-\u2010-\u2014/]+/g)) {
+      const range = document.createRange();
+      range.setStart(text, word.index);
+      range.setEnd(text, word.index + word[0].length);
+      if (new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1) broken.push(word[0]);
+    }
+  }
+  return broken;
+}
+
 // One page to a test, measured at each width. Going on to the next page in the same test leaves this one while its
 // files are still arriving, and Safari's engine then reports every one it cancels as an error of the page.
 for (const route of themesWithFacts().flatMap((slug) => pagesOf(slug).map((part) => `/themes/${slug}${part}`))) {
@@ -29,6 +46,13 @@ for (const route of themesWithFacts().flatMap((slug) => pagesOf(slug).map((part)
       const cut = await page.getByRole('radio').evaluateAll((tabs) => tabs.filter((tab) => tab.scrollWidth > tab.clientWidth).map((tab) => tab.textContent));
       expect.soft(cut, `${route} at ${width}: a tab narrower than its word`).toEqual([]);
       expect.soft(pressed.tapCount, `${route} at ${width}: press areas under 44px: ${pressed.tap.join(' | ')}`).toBe(0);
+      // Every tab is opened, as a closed one has no lines to measure. The first is open again for the next width.
+      const tabs = await page.locator('main').getByRole('radio').all();
+      for (const tab of tabs.length > 0 ? [...tabs, tabs[0]!] : [null]) {
+        await tab?.click();
+        const broken = await page.locator('main').evaluate(wordsBrokenInTwo);
+        expect.soft(broken, `${route} at ${width}: words broken in two`).toEqual([]);
+      }
     }
     expect(problems.filter((problem) => /#418|#423|#425|hydrat|did not match|uncaught/i.test(problem))).toEqual([]);
   });

@@ -10,8 +10,10 @@ export interface StoredTableSpec {
   title: string;
   about: string;
   source: string;
-  /** Column that says when a row was written or read. */
+  /** Column that says when a row was written. */
   readAt: string;
+  /** What that time is: when Lyra found the move, or when it stored the figures. Never when a source was read. */
+  writtenWord: 'Found' | 'Stored';
   rowProvenance?: boolean;
   sourceLabel?: string;
   columns: { key: string; label: string; /** Plain words for a stored code; an unknown code shows as it is. */ words?: Record<string, string> }[];
@@ -25,6 +27,7 @@ export const STORED_TABLES: StoredTableSpec[] = [
     about: 'Big one-day moves of indexes, themes and names, names that closed well under their recent high, and dates coming up. Measured says which each row is.',
     source: 'Worked out by Lyra from stored prices and the events calendar',
     readAt: 'detected_at',
+    writtenWord: 'Found',
     columns: [
       { key: 'session_date', label: 'Session' },
       { key: 'subject', label: 'What moved' },
@@ -49,6 +52,7 @@ export const STORED_TABLES: StoredTableSpec[] = [
     about: 'How close a name is to a scheduled event, worked out by rule (elevated, moderate or low).',
     source: 'Worked out by Lyra from the events calendar',
     readAt: 'computed_at',
+    writtenWord: 'Stored',
     columns: [
       { key: 'symbol', label: 'Name' },
       { key: 'risk_date', label: 'Day' },
@@ -62,6 +66,7 @@ export const STORED_TABLES: StoredTableSpec[] = [
     about: 'Company size, growth and margins as last stored. Money figures are in US dollars (market cap in billions, the rest in millions).',
     source: 'Company figures as Lyra last stored them',
     readAt: 'snapshot_date',
+    writtenWord: 'Stored',
     columns: [
       { key: 'symbol', label: 'Name' },
       { key: 'company_name', label: 'Company' },
@@ -78,6 +83,7 @@ export const STORED_TABLES: StoredTableSpec[] = [
     about: 'Ratios worked out from the fundamentals by rule, with a rich, fair or cheap flag. Research only.',
     source: 'Worked out by Lyra from the stored fundamentals · Research only',
     readAt: 'computed_at',
+    writtenWord: 'Stored',
     columns: [
       { key: 'symbol', label: 'Name' },
       { key: 'pe_ratio', label: 'P/E' },

@@ -7,6 +7,7 @@ import { env } from '@/lib/env';
 import { getInvestorsRead } from '@/lib/investor-filings';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { knownScores } from '@/lib/score-words';
+import { scanBehind } from '@/lib/small-caps-view';
 import { getCapitalEvents, getNodesForTheme, scoreThemeCompanies, type Theme } from '@/lib/world-radar';
 import { tickerPagesFor } from './ticker-pages';
 
@@ -21,6 +22,7 @@ export async function DossierPage({ theme, backHref }: { theme: Theme; backHref?
 
   const nodes = getNodesForTheme(slug);
   const companies = scoreThemeCompanies(slug, momentumBySymbol);
+  const scan = scanBehind(companies, data.signals);
   const events = getCapitalEvents(slug);
   const tickerPages = await tickerPagesFor(companies.map(({ symbol }) => symbol), data);
   const themeSymbols = new Set(companies.map((c) => c.symbol));
@@ -35,7 +37,7 @@ export async function DossierPage({ theme, backHref }: { theme: Theme; backHref?
         <ThemeDossier theme={theme} backHref={backHref} nodes={nodes} companies={companies} events={events} tickerPages={tickerPages} investors={investors} investorsFailed={read.failed} scanFailed={data.unavailable === true} filingsConnected={Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY)} />
 
         {/* As the theme list: the research and the month it was written. Its scale and date sit by How it scores. */}
-        <SourceLine words={`Lyra research, written ${RESEARCH_AS_OF}`} />
+        <SourceLine words={`Lyra research, written ${RESEARCH_AS_OF}${scan ? `, with prices from ${scan}` : ''}`} />
       </div>
     </AppShell>
   );

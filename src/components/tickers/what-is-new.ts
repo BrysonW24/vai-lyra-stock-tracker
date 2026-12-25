@@ -34,7 +34,7 @@ export interface NewItem {
   short?: string;
   /** A contract's own words for what was bought, as its record wrote them. Absent when it says nothing. */
   purpose?: string;
-  /** "Insider · 10 Dec", "Contract · US Army · 11 Sep", "Contract · US Army · work from 11 Sep", "Results · filed 12 Nov". */
+  /** "Insider · 10 Dec", "Contract · US Army · 11 Sep", "Contract · US Army · work from 11 Sep", "Results to 30 Sep · filed 12 Nov". */
   meta: string;
   /** "US$1.0m". Absent when the source gave no amount. */
   value?: string;

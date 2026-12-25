@@ -48,6 +48,8 @@ it('filters the actual transactions and separates the trade date from the SEC fi
   fireEvent.click(screen.getByRole('button', { name: 'Buys' }));
   expect(screen.queryByText('Insider sold')).toBeNull();
   const entry = screen.getByText('Insider bought').closest('details')!;
+  // The day on the closed row is the filing's, and says so.
+  expect(entry.querySelector('summary')!.textContent).toContain('Filed 15 Dec');
   // Who the trade is in, as the render's row reads it, and the filing day; both filed this week.
   expect(within(entry).getByText('EXA · Example Aerospace · Space')).toBeTruthy();
   expect(within(screen.getByRole('region', { name: 'This week' })).getByText('Insider bought')).toBeTruthy();

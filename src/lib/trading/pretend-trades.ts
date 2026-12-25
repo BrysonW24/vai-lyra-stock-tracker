@@ -91,6 +91,8 @@ export interface PretendTrade {
   currency: string | null;
   /** The exchange's own day. The result days are counted from the day the price is from, which can be earlier. */
   boughtOn: string;
+  /** The day its results are counted from: the day the price paid is from. */
+  countedFrom: string;
   boughtPrice: number | null;
   indexSymbol: string | null;
   steps: ResultStep[];
@@ -213,6 +215,7 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
     reason: row.reason?.trim() || null,
     currency: row.currency,
     boughtOn,
+    countedFrom: from,
     boughtPrice,
     indexSymbol: row.index_symbol,
     steps,

@@ -31,8 +31,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Chromium, browsers: chromium, projects: --project=chromium, folder: signed-in-pictures }
-          - { name: Safari, browsers: webkit, projects: --project=webkit --project=iphone, folder: signed-in-pictures-safari }
+          - { name: Chromium, browsers: chromium, projects: --project=chromium, loop: laptop, folder: signed-in-pictures }
+          - { name: Safari, browsers: webkit, projects: --project=webkit --project=iphone, loop: phone, folder: signed-in-pictures-safari }
           - { name: Charts, browsers: chromium webkit, projects: --project=charts --project=charts-iphone --project=charts-safari, folder: signed-in-pictures-charts }
     if: >-
       github.event_name == 'push' ||
@@ -56,12 +56,22 @@ jobs:
       - name: Start the stand-in for Supabase
         run: |
           node tests/signed-in/stand-in.mjs > stand-in.log 2>&1 &
+          echo $! > stand-in.pid
           for attempt in $(seq 1 30); do curl -sf http://127.0.0.1:54399/ > /dev/null && exit 0; sleep 1; done
           cat stand-in.log; exit 1
       - name: Build (against the stand-in)
         run: npm run build
       - name: Take the pictures
         run: npx playwright test -c playwright.signed-in.config.ts ${{ matrix.projects }}
+      # The goal's whole loop, on the same build: a goal, an idea, two taps, a result (tests/signed-in/goal.loop.ts).
+      # The two jobs with a `loop` walk it, each in its own engine: the phone in Safari's, the laptop in Chromium.
+      # It starts a stand-in of its own at the same address, and must not read prices the pictures' run saved.
+      - name: Walk the goal's whole loop
+        if: ${{ !cancelled() && matrix.loop }}
+        run: |
+          kill "$(cat stand-in.pid)" || true
+          rm -rf .next/cache/fetch-cache
+          npx playwright test -c playwright.loop.config.ts --project=${{ matrix.loop }}
       # One line a person can compare run to run: how many pictures, and how many pressable things are under the floor.
       - name: Say what was made
         if: always()
