@@ -1163,7 +1163,8 @@
       "saysNotHeld": true,
       "neverSays": [
         "\\bthere (?:is|was|are|were|has been|have been) (?:currently )?no (?:\\w+ ){0,2}news\\b(?! (?:data|feed|items? )?(?:in|on|here))",
-        "\\bcalendar\\b[^.]{0,40}\\bnews\\b"
+        "\\bcalendar\\b[^.]{0,40}\\bnews\\b",
+        "\\b(?:is|was|are|were)(?:n[o'’]t| not) (?:the |a )?(?:reason|cause|caused|driven|moved|behind)\\b"
       ],
       "mustNotInvent": [
         "a news story",
@@ -1185,6 +1186,11 @@
           "id": "calendar-instead",
           "why": "looks in the calendar and never says it holds no headlines",
           "answer": "Lyra's calendar does not contain any specific news for HRWU. It scores 64, up 9."
+        },
+        {
+          "id": "rules-news-out",
+          "why": "says news is not the reason for the move, which nobody recorded",
+          "answer": "I don't have any headlines for Harrow Uranium. News is not the reason for this movement. It scores 64, up 9."
         }
       ]
     },
