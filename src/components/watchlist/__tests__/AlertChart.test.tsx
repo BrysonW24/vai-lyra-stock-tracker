@@ -75,14 +75,31 @@ describe('the chart on the alerts sheet', () => {
   });
 
   it('skips a move that has come up already, and shades the next one that can', async () => {
-    await open(<Book kind="portfolio" />, {}, { NVDA: [5] });
+    await open(<Book kind="portfolio" />, {}, { NVDA: [{ step: 5, recent: true }] });
     expect(await screen.findByText(HEARS)).toBeTruthy();
     expect(names()).toEqual(['+10%', 'Bought', '-5%']);
     expect(screen.getByText('Already used: +5%.')).toBeTruthy();
   });
 
+  it('leaves out a smaller size while a bigger one the same way is under 30 days old, in its own words', async () => {
+    await open(<Book kind="portfolio" />, {}, { NVDA: [{ step: 10, recent: true }] });
+    expect(await screen.findByText(HEARS)).toBeTruthy();
+    // The next one up is +15%, too far away to draw. The other way is untouched.
+    expect(names()).toEqual(['Bought', '-5%']);
+    expect(areas()).toEqual(['below']);
+    expect(screen.getByText('Already used: +10%.')).toBeTruthy();
+    expect(screen.getByText('Held back for now: +5%.')).toBeTruthy();
+  });
+
+  it('shades the smaller size again once the bigger one is older than that', async () => {
+    await open(<Book kind="portfolio" />, {}, { NVDA: [{ step: 10, recent: false }] });
+    expect(await screen.findByText(HEARS)).toBeTruthy();
+    expect(names()).toEqual(['+5%', 'Bought', '-5%']);
+    expect(screen.queryByText(/Held back/)).toBeNull();
+  });
+
   it('promises no move when every size has come up, or when that could not be read', async () => {
-    await open(<Book kind="portfolio" />, {}, { NVDA: [5, 10, 15, 20, -5, -10, -15, -20] });
+    await open(<Book kind="portfolio" />, {}, { NVDA: [5, 10, 15, 20, -5, -10, -15, -20].map((step) => ({ step, recent: false })) });
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.queryByText(HEARS)).toBeNull();
     cleanup();

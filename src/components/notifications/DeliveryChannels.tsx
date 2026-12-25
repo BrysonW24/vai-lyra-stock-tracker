@@ -8,6 +8,7 @@ import { OfferCard } from '@/components/ScreenKitCards';
 import { SwitchRow } from '@/components/ScreenKitForms';
 import { saveNotificationPreferences } from '@/lib/notifications/preferences';
 import { useIsNativeShell } from '@/lib/native/platform';
+import type { MovesUsed } from '@/lib/notifications/moves-used';
 import type { NotificationPreferences } from '@/lib/notifications/types';
 import { getExistingPushSubscription, getPushSupportStatus, subscribeToPush, type PushSupportStatus } from '@/lib/push/client';
 
@@ -19,8 +20,8 @@ export type NotificationApiState = {
   voiceFirstName?: string;
   briefingsOnly?: boolean;
   marketReads?: { on: boolean } | null;
-  /** Move sizes that have come up already, by ticker. Null or absent when that could not be read. */
-  movesUsed?: Record<string, number[]> | null;
+  /** Moves that have come up already, by ticker. Null or absent when that could not be read. */
+  movesUsed?: MovesUsed | null;
   snoozedUntil?: string | null;
   channels?: Array<{ channel_type: Channel; destination: string | null; is_active?: boolean; is_verified?: boolean | null; verified_at?: string | null }>;
   push?: { activeSubscriptions: number; vapidPublicKey: string; configured: boolean };

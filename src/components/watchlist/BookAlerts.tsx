@@ -18,6 +18,7 @@ import { STRONG_SCORE } from '@/lib/score-bands';
 import { LEVEL_HELD } from '@/lib/alert-status';
 import { formatCurrency } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
+import { sortMoves } from '@/lib/notifications/moves-used';
 import type { NotificationPreferences } from '@/lib/notifications/types';
 import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 
@@ -191,11 +192,12 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   // Only what would really be sent is shaded: never an alert that is off, held back, or not sent yet.
   const nameOn = !!selected && !muted.has(selected.symbol);
   const movesSent = nameOn && !setup && !importantOnly && (portfolio || WATCHLIST_ALERTS_SENT) && prefs[movement] === true;
-  // A holding's move comes up once and never again. While what has come up is not known, no move is promised.
+  // A holding's move comes up once and never again, and holds the smaller ones back for 30 days. While what has come
+  // up is not known, no move is promised.
   const used = portfolio ? delivery.movesUsed && (delivery.movesUsed[selected?.symbol.toUpperCase() ?? ''] ?? []) : [];
   const sizesSent = movesSent ? (portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : selected.movementAlertPcts ?? []) : [];
-  const sentSteps = used ? sizesSent.filter((step) => !used.includes(step)) : [];
-  const usedWords = used ? [...sizesSent].filter((step) => used.includes(step)).sort((a, b) => a - b).map((step) => `${step > 0 ? '+' : ''}${step}%`).join(', ') : '';
+  const moves = sortMoves(used ? sizesSent : [], used ?? []);
+  const sizeWords = (sizes: number[]) => [...sizes].sort((a, b) => a - b).map((size) => `${size > 0 ? '+' : ''}${size}%`).join(', ');
   const sentLevel = nameOn && hasLevel && prefs.levelAlerts !== false && (!setup || levelsOnly) ? level : null;
   const levelOf = (name: Name) => !!name.targetBuyZone && Number.isFinite(name.targetBuyZone) && !name.levelUnchecked;
   function description(name: Name) {
@@ -246,7 +248,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
             {muted.has(selected.symbol) && (
               <p className="text-sm text-ink-2">Alerts are off for {selected.symbol}. <TextAction label="Turn on" disabled={busy} onClick={() => setEnabled([selected.symbol], true)} /></p>
             )}
-            <AlertChart key={selected.symbol} symbol={selected.symbol} startName={portfolio ? 'Bought' : 'Added'} startPrice={selected.startPrice} steps={sentSteps} level={sentLevel} />
+            <AlertChart key={selected.symbol} symbol={selected.symbol} startName={portfolio ? 'Bought' : 'Added'} startPrice={selected.startPrice} steps={moves.open} level={sentLevel} />
             {/* The moves switch is one setting for every name, so it lives in Notifications; here it is a label. */}
             <GroupLabel>{portfolio ? 'Moves since you bought' : 'Moves since you added it'}</GroupLabel>
             {chips.length > 0 ? (
@@ -257,7 +259,8 @@ export function useBookAlerts({ kind, names, solo }: Book) {
             {!portfolio && !WATCHLIST_ALERTS_SENT && chips.length > 0 && <p className="text-sm text-ink-2">These are not sent yet.</p>}
             {importantOnly && chips.length > 0 && (portfolio || WATCHLIST_ALERTS_SENT) && <p className="text-sm text-ink-2">You chose only the important ones, so these are not sent.</p>}
             {movesSent && !used && <p className="text-sm text-ink-2">Which of these have already come up could not be read, so none is drawn.</p>}
-            {usedWords && <p className="text-sm text-ink-2"><Sentences plain headline="Each size comes up once." lines={[`Already used: ${usedWords}.`]} /></p>}
+            {moves.used.length > 0 && <p className="text-sm text-ink-2"><Sentences plain headline="Each size comes up once." lines={[`Already used: ${sizeWords(moves.used)}.`]} /></p>}
+            {moves.heldBack.length > 0 && <p className="text-sm text-ink-2"><Sentences plain headline={`Held back for now: ${sizeWords(moves.heldBack)}.`} lines={['A bigger move the same way came up in the last 30 days.']} /></p>}
             <ul>
               {/* A switch, as drawn. Nothing is kept for one name alone (a level has no armed or fired record), so
                   the switch is the account's level alerts, said as "all names"; it is off and still while this name
