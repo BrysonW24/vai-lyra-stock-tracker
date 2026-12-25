@@ -4,7 +4,8 @@
  *
  * In this order:
  * 1. A message to the reader failed. The next one would go the same way, so it hides everything else.
- * 2. A line was reached: a price level they saved, the loss line, the size limit. It has already happened.
+ * 2. A line was reached: a price level they saved, the loss line. It has already happened. A holding past the size limit
+ *    they set has a card of its own on Home (`pastLimit`), and is a row only on Portfolio (`holdingRows`).
  * 3. A date is coming: results for a name they hold or watch, the 12-month tax date. The sooner first.
  * 4. A figure cannot be relied on: an old price, no price, a share count unclear after a split.
  * 5. Something is not set up. It waits, so it comes last.
@@ -16,7 +17,7 @@
 import { anniversaryOf, CGT_APPROACH_WINDOW_DAYS, cgtStatusFor } from '@/lib/cgt';
 import { formatCurrency } from '@/lib/format';
 import { dayInWords, DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
-import { isPriced, onePerName, shareRateDay, sharesOfAll, uniqueNames } from '@/lib/portfolio-totals';
+import { convert, currencyOf, isPriced, onePerName, shareRateDay, sharesOfAll, uniqueNames } from '@/lib/portfolio-totals';
 import { priceAsOf } from '@/lib/price-as-of';
 import { oneNameLimit } from '@/lib/size-limit';
 import { tradeCurrency } from '@/lib/symbols';
@@ -71,7 +72,7 @@ export interface NextRows {
   more: number;
   /** Rows the reader put away that are still true. */
   putAway: number;
-  /** True only when every fact here was read, in full, and none gave a row. Only then may a screen say nothing needs them. */
+  /** True only when every fact here was read, in full, none gave a row and no holding is past the reader's limit. Only then may a screen say nothing needs them. */
   quiet: boolean;
   /** What the figures leave out, so that a limit may have been passed unseen. */
   leftOut?: string;
@@ -87,7 +88,7 @@ const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T
 const inDays = (days: number) => (days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`);
 const openName = (symbol: string) => ({ label: `Open ${symbol}`, href: `/tickers/${symbol}` });
 /** Your money, in setup: where the most to hold in one name is chosen. */
-const YOUR_MONEY = '/onboarding?beat=capital&only=1';
+export const YOUR_MONEY = '/onboarding?beat=capital&only=1';
 const OPEN_PORTFOLIO = { label: 'Open portfolio', href: '/portfolio' };
 /** Steps of five points, so a share of the holdings that drifts by one is the same fact, and one that keeps growing is not. */
 const step = (value: number) => Math.floor(Math.abs(value) / 5) * 5;
@@ -101,14 +102,86 @@ export const rateDay = ({ holdings, fx }: Pick<NextInput, 'holdings' | 'fx'>) =>
   return day ? ` · rate ${day}` : '';
 };
 
-function reachedRows(input: NextInput): NextRow[] {
+/** A share beside the limit it is past, with as many decimals as show that it is: 38 beside 20, and 25.3 beside 25. */
+function shareBeside(value: number, limit: number): string {
+  const digits = [0, 1].find((n) => Number(value.toFixed(n)) > limit) ?? 2;
+  return value.toFixed(digits);
+}
+
+/** One holding past the limit the reader set for one name: what Home's "Past your limit" card draws (goal-limit-home-card-v3.html). */
+export interface PastLimit {
+  symbol: string;
+  /** Its share of the portfolio in percent, and the same share as it is said ("38"). */
+  share: number;
+  said: string;
+  limit: number;
+  /** How many points past, as said ("18"). */
+  points: string;
+  /** The day of the price behind it (YYYY-MM-DD), or null when no dated price is. */
+  day: string | null;
+  /** The day of the exchange rate behind it, where two currencies were put together. */
+  rate: string | null;
+  /** In whole units of one currency, or null when that cannot be worked out: no exchange rate, or no currency chosen to add two up in. */
+  money: { held: number; limit: number; past: number; total: number; currency: string } | null;
+  /** Names the fact as it stands: "Not now" lasts until the share as said, or the limit, is another. */
+  key: string;
+  /** Names the holding: "Stop flagging" lasts whatever its share does. */
+  stopKey: string;
+}
+
+/** The same shares in money. Never drawn where it would not agree with the share beside it. */
+function moneyPast(input: NextInput, symbol: string, share: number, limit: number): PastLimit['money'] {
+  const priced = input.holdings.filter(isPriced);
+  const codes = [...new Set(priced.map(currencyOf))];
+  const currency = codes.length === 1 ? codes[0]! : (input.baseCurrency ?? null);
+  if (currency === null) return null;
+  const worth = priced.map((h) => ({ symbol: h.symbol, value: codes.length === 1 ? h.marketValue : convert(h.marketValue, currencyOf(h), currency, input.fx ?? null) }));
+  if (worth.some(({ value }) => value === null)) return null;
+  const sum = (rows: typeof worth) => rows.reduce((all, { value }) => all + (value as number), 0);
+  const [total, held] = [sum(worth), sum(worth.filter((row) => row.symbol === symbol))];
+  if (!(total > 0) || Math.abs((held / total) * 100 - share) > 0.5) return null;
+  const [heldWhole, limitWhole] = [Math.round(held), Math.round((total * limit) / 100)];
+  // Taken from the two whole figures beside it, so the three add up.
+  return { held: heldWhole, limit: limitWhole, past: heldWhole - limitWhole, total: Math.round(total), currency };
+}
+
+/**
+ * Every holding past the reader's own limit for one name, the furthest past first. With no limit of their own there is
+ * none: Lyra's 20% is nobody's limit. Nor in a portfolio of one name, which is 100% that name by arithmetic (board row
+ * 575), nor where the limit or the holdings could not be read.
+ */
+export function pastLimit(input: NextInput): PastLimit[] {
+  const limit = oneNameLimit(input.maxPositionPct);
+  if (!limit.own || input.limitsUnread || input.unavailable || input.place === 'sample' || largestFirst(input.holdings).length < 2) return [];
+  return everyReached(input)
+    .filter((fact) => fact.kind === 'size')
+    .sort((a, b) => b.value - a.value)
+    .map(({ symbol, value, day }) => {
+      const said = shareBeside(value, limit.pct);
+      return {
+        symbol,
+        share: value,
+        said,
+        limit: limit.pct,
+        points: String(Number((Number(said) - limit.pct).toFixed(2))),
+        day,
+        rate: shareRateDay(input.holdings, input.fx),
+        money: moneyPast(input, symbol, value, limit.pct),
+        key: `limit:${symbol}:${limit.pct}:${said}`,
+        stopKey: `limit:${symbol}`,
+      };
+    });
+}
+
+/** `sizes`: whether a holding past the size limit is a row here. On Home it is a card of its own. */
+function reachedRows(input: NextInput, sizes: boolean): NextRow[] {
   const limit = oneNameLimit(input.maxPositionPct);
   // A line the reader may have set, that Lyra could not read, is never replaced by Lyra's own.
   const facts = everyReached(input).filter((fact) => !input.limitsUnread || (fact.kind !== 'loss' && fact.kind !== 'size'));
   // Lyra's own size line is nobody's limit, so it is never said as one: with none saved, only the largest holding is named.
   const sizedAt = rateDay(input);
   const [largest, second] = largestFirst(sharesOfAll(input.holdings, input.fx ?? null) ?? input.holdings);
-  const sizes = (fact: ReachedFact) => limit.own || (fact.symbol === largest?.symbol && second !== undefined);
+  const sized = (fact: ReachedFact) => sizes && (limit.own || (fact.symbol === largest?.symbol && second !== undefined));
   const of = (kind: ReachedFact['kind'], sort: (a: ReachedFact, b: ReachedFact) => number) => facts.filter((fact) => fact.kind === kind).sort(sort);
   const on = (fact: ReachedFact) => (fact.day ? ` · ${dayInWords(fact.day)}` : '');
   return [
@@ -132,7 +205,7 @@ function reachedRows(input: NextInput): NextRow[] {
       date: fact.day,
       action: openName(fact.symbol),
     })),
-    ...of('size', (a, b) => b.value - a.value).filter(sizes).map((fact): NextRow => {
+    ...of('size', (a, b) => b.value - a.value).filter(sized).map((fact): NextRow => {
       const whole = Math.round(fact.value);
       if (!limit.own) {
         const level = second !== undefined && Math.round(second.portfolioWeight) === whole;
@@ -148,8 +221,7 @@ function reachedRows(input: NextInput): NextRow[] {
       return {
         key: `size:${fact.symbol}:${fact.line}:${step(fact.value)}`,
         kind: 'look',
-        // 25.3% beside a limit of 25% needs its decimal, or the row contradicts itself.
-        text: `${fact.symbol} is ${whole > (fact.line as number) ? whole : fact.value.toFixed(1)}% of your portfolio`,
+        text: `${fact.symbol} is ${shareBeside(fact.value, limit.pct)}% of your portfolio`,
         detail: `Above your limit of ${limit.pct}% in one name${on(fact)}${sizedAt}`,
         date: fact.day,
         action: { label: 'Open the trade check', href: tradeCheckHref(), handsOver: { to: 'trade-check', symbol: fact.symbol } },
@@ -289,7 +361,7 @@ function failedRow({ id, at }: { id: string; at: string }): NextRow {
 export function holdingRows(input: Omit<NextInput, 'watchlist' | 'watchedSymbols'>): NextRow[] {
   const held: NextInput = { ...input, watchlist: [], watchedSymbols: [] };
   const today = localDayIso(input.now);
-  return [...reachedRows(held), ...[...resultsRows(held, today), ...taxRows(held, today)].sort((a, b) => a.days - b.days).map(({ row }) => row)];
+  return [...reachedRows(held, true), ...[...resultsRows(held, today), ...taxRows(held, today)].sort((a, b) => a.days - b.days).map(({ row }) => row)];
 }
 
 export function nextRows(input: NextInput): NextRows {
@@ -301,12 +373,13 @@ export function nextRows(input: NextInput): NextRows {
   const dated = own ? [...resultsRows(input, today), ...taxRows(input, today)].sort((a, b) => a.days - b.days).map(({ row }) => row) : [];
   const all: NextRow[] = [
     ...(failed ? [failedRow(failed)] : []),
-    ...(own ? reachedRows(input) : []),
+    ...(own ? reachedRows(input, false) : []),
     ...dated,
     ...(own ? doubtRows(input) : []),
     ...setupRows(input),
   ];
 
+  const past = pastLimit(input);
   const here = all.filter((row) => !input.saidElsewhere?.has(row.key) && !input.saidElsewhere?.has(row.key.split(':')[0]!));
   const kept = here.filter((row) => !input.putAway?.has(row.key));
   const facts: [string, boolean][] = [
@@ -326,10 +399,10 @@ export function nextRows(input: NextInput): NextRows {
     rows: kept.slice(0, NEXT_ROWS),
     more: Math.max(0, kept.length - NEXT_ROWS),
     putAway: here.length - kept.length,
-    quiet: own && all.length === 0 && unread.length === 0 && !leftOut,
+    quiet: own && all.length === 0 && past.length === 0 && unread.length === 0 && !leftOut,
     ...(leftOut ? { leftOut } : {}),
     checked: listed(true),
     unread,
-    keys: all.map((row) => row.key),
+    keys: [...all, ...past].map(({ key }) => key),
   };
 }

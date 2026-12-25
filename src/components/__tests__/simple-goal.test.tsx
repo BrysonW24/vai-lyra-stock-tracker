@@ -197,6 +197,14 @@ describe('Your goal and cash', () => {
     for (const call of recorded) expect(rows.some((row) => row.includes(call.symbol))).toBe(true);
   });
 
+  it('leaves a holding\'s size to its own card, so it is not held here to a limit nobody set', () => {
+    const base = demoDashboardData.portfolio[0];
+    const holdings = [45, 55].map((portfolioWeight, at) => ({ ...base, symbol: ['AAA', 'BBB'][at]!, riskState: 'normal' as typeof base.riskState, splitCheck: undefined, unrealisedPnlPercent: 1, portfolioWeight }));
+    const actions = computePortfolioActions({ holdings, cashAvailable: 0, equity: 10_000 });
+    expect(actions.map((action) => action.kind)).toContain('trim_concentration');
+    expect(goalFlags(actions)).toEqual({ shown: [], folded: [] });
+  });
+
   it('with four flags, shows the urgent ones and folds only the extra opportunity row', () => {
     const actions = [flag('exit', 'W setup broken'), flag('urgent', 'X past its loss line'), flag('opportunity', 'Y past the gain mark'), flag('opportunity', 'Z extended')];
     render(<SimpleGoal goal={goal(100_000)} actions={actions} currency="USD" bookValue={48_210} cash={0} canSetTarget />);

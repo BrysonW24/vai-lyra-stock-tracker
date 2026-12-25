@@ -37,6 +37,12 @@ describe('which calls are recorded', () => {
     expect(callsFrom(actionsFor(mixed), mixed).map((c) => [c.symbol, c.call])).toEqual([['BBB', 'trim']]);
   });
 
+  it('keeps no trim call for a holding past the size limit: that card says a fact, and makes no call', () => {
+    const big = [holding('AAA', { portfolioWeight: 45 }), holding('BBB', { portfolioWeight: 55, riskState: 'elevated_risk' })];
+    expect(actionsFor(big).map((action) => action.kind)).toContain('trim_concentration');
+    expect(callsFrom(actionsFor(big), big).map((c) => [c.symbol, c.kind])).toEqual([['BBB', 'reduce_risk']]);
+  });
+
   it('keeps no call without a price that can be measured from', () => {
     const holdings = [
       holding('AAA', { riskState: 'invalidated', currentPrice: Number.NaN }),

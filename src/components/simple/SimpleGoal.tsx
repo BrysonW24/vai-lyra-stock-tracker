@@ -32,9 +32,11 @@ export const FLAGS_IN_SIGHT = 3;
  * Which flags on the book the card lists, in order: every exit and urgent flag, then the opportunity
  * flags, then "Nothing flagged yet" (weights and loss lines not checked - never an all-clear). The idle
  * cash and behind-pace notes and the true all-clear are left out. `folded` are the opportunity rows past
- * the first three rows in all; exit and urgent rows never fold.
+ * the first three rows in all; exit and urgent rows never fold. A holding's size is left to the "Past your limit" card,
+ * which holds it to the reader's own limit and never to Lyra's 20%.
  */
-export function goalFlags(actions: PortfolioAction[]): { shown: PortfolioAction[]; folded: PortfolioAction[] } {
+export function goalFlags(all: PortfolioAction[]): { shown: PortfolioAction[]; folded: PortfolioAction[] } {
+  const actions = all.filter((action) => action.kind !== 'trim_concentration');
   const protect = actions.filter((action) => PROTECT.has(action.urgency));
   const chances = actions.filter((action) => action.urgency === 'opportunity');
   const unchecked = actions.filter((action) => action.id === 'splits-unchecked');

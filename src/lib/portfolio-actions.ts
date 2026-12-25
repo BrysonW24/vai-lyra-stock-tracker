@@ -250,13 +250,9 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         urgency: 'urgent',
         priority: 60 + (h.portfolioWeight - t.maxPositionPct),
         symbol: sym,
-        ...words(
-          { title: `${sym} is ${Math.round(h.portfolioWeight)}% of your book`, detail: `Over ${capLine}. ${scoreRead(h)}` },
-          {
-            title: `${sym} is ${Math.round(h.portfolioWeight)}% of your book - concentrated`,
-            detail: `${sym} is over your ${t.maxPositionPct}% single-position cap. One bad day in one name should not sink the whole plan - trimming back spreads the risk.`,
-          },
-        ),
+        // One form for everyone, the founder's own account too: the fact, as goal-limit-home-card-v3.html says it (approved 25 Dec 2026).
+        title: `${sym} is ${Math.round(h.portfolioWeight)}% of your book`,
+        detail: `Over ${capLine}. ${scoreRead(h)}`,
         href,
       });
       continue;

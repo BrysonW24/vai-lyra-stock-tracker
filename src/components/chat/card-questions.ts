@@ -30,6 +30,10 @@ export const askNamesYouWatch = (page: Page): CardAsk | null =>
 export const askComingUp = (page: Page): CardAsk | null =>
   answers(page) ? { card: 'Coming up', question: 'What is on the calendar this week?', about: 'this week' } : null;
 
+/** Past your limit, on Home: about one holding, by the two figures on the card. Never what to do with it. */
+export const askPastLimit = (page: Page, symbol: string): CardAsk | null =>
+  signedIn(page) ? { card: 'Past your limit', question: `How much of my portfolio is ${symbol}, and what limit did I set?`, about: symbol } : null;
+
 /** A stock page: what came after its last results. With no dated results held, why it is one to watch, if it is. */
 export function askStock(page: Pick<Page, 'mode'>, symbol: string, { results, reasons }: { results: boolean; reasons: boolean }): CardAsk | null {
   if (!answers(page) || !(results || reasons)) return null;

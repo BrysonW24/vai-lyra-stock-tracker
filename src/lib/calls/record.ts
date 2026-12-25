@@ -21,7 +21,7 @@ const CALL_OF: Partial<Record<PortfolioActionKind, Call>> = {
   cut_loss: 'exit',
   reduce_risk: 'trim',
   take_profit: 'trim',
-  trim_concentration: 'trim',
+  // Not `trim_concentration`: a holding past the size limit is said as a fact to everyone, so there is no call to measure.
 };
 
 export interface CallMade {
