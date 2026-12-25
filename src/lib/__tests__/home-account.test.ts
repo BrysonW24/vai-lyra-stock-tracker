@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 const { client } = vi.hoisted(() => ({ client: vi.fn().mockResolvedValue(null) }));
-vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: client }));
+vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: client, createSupabaseServiceClient: () => null }));
+vi.mock('@/lib/notifications/chat-proof', () => ({ withProvenTelegram: async (_: unknown, _user: string, rows: { channel_type: string; destination: string }[]) => rows.filter((row) => row.channel_type !== 'telegram' || row.destination === 'proven') }));
 
-const { alertsNow, getHomeAccount, getTelegramConnected } = await import('@/lib/home-account');
+const { alertsNow, getHomeAccount, getLevelHold, getTelegramConnected } = await import('@/lib/home-account');
 const { alertsLine, SimpleAlerts } = await import('@/components/simple/SimpleAlerts');
 const { demoDashboardData } = await import('@/lib/demo-data');
 
@@ -163,7 +164,31 @@ describe('Your alerts: the names an alert would go out for now', () => {
     expect(eq.mock.calls.slice(0, 4)).toEqual([['user_id', 'reader'], ['channel_type', 'telegram'], ['is_active', true], ['is_verified', true]]);
   });
 
+  // The reads Ask makes before it promises an alert at a level. Rows are shaped as the live tables.
+  const chat = (over = {}) => ({ channel_type: 'telegram', destination: 'proven', is_verified: true, ...over });
+  const NO_ANSWER = { data: null, error: { code: '57014' } };
+  it.each([
+    ['a proven Telegram chat', {}, { data: [chat()] }, { data: [] }, null],
+    ['Slack alone, from before chats were verified', {}, { data: [chat({ channel_type: 'slack', destination: 'hook', is_verified: null })] }, { data: [] }, null],
+    ['only this phone', {}, { data: [] }, { data: [{ id: 'p1' }] }, null],
+    ['no place at all', {}, { data: [] }, { data: [] }, 'nowhere'],
+    ['a chat the reader never confirmed', {}, { data: [chat({ destination: 'other' })] }, { data: [] }, 'nowhere'],
+    ['a WhatsApp number not verified yet', {}, { data: [chat({ channel_type: 'whatsapp', is_verified: false })] }, { data: [] }, 'nowhere'],
+    ['alerts paused, whatever is connected', { mute_all: true }, { data: [] }, { data: [] }, 'paused'],
+    ['level alerts off', { level_alerts: false }, { data: [chat()] }, { data: [] }, 'off'],
+    ['places that could not be read', {}, NO_ANSWER, { data: [] }, null],
+  ])('knows why a level sends no alert: %s', async (_name, prefs, chats, phones, hold) => {
+    const answers: Record<string, unknown> = { user_alert_preferences: { data: { muted_symbols: ['nvda'], ...prefs } }, notification_channels: chats, push_subscriptions: phones };
+    const from = (table: string) => {
+      const query = { select: () => query, eq: () => query, limit: () => query, maybeSingle: () => query, then: (done: (value: unknown) => unknown) => Promise.resolve(answers[table]).then(done) };
+      return query;
+    };
+    client.mockResolvedValueOnce({ auth: { getUser: async () => ({ data: { user: { id: 'reader' } } }) }, from });
+    expect(await getLevelHold()).toEqual({ hold, off: ['NVDA'] });
+  });
+
   it('claims nothing without an account to read', async () => {
+    expect(await getLevelHold()).toEqual({ hold: null, off: [] });
     expect(await getHomeAccount()).toEqual({ telegramConnected: null, alerts: null });
     expect(await getTelegramConnected()).toBeNull();
   });

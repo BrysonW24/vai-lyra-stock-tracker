@@ -14,7 +14,7 @@ test.use({ viewport: { width: 1440, height: 1000 }, isMobile: false, hasTouch: f
 const blankBeside = (page: Page) =>
   page.locator('[data-home-widgets]').evaluate((home) => {
     const width = home.getBoundingClientRect().width;
-    const columns = [...home.querySelectorAll('[data-home-stack], [data-home-lead] > [data-widget], [data-home-widgets] > [data-widget]')]
+    const columns = [...home.querySelectorAll('[data-home-stack], [data-home-lead] > [data-widget], [data-home-pair] > [data-widget], [data-home-widgets] > [data-widget]')]
       .map((column) => ({ id: column.getAttribute('data-home-stack') ?? column.getAttribute('data-widget'), box: column.getBoundingClientRect() }))
       .filter(({ box }) => box.height > 0);
     return columns
@@ -23,6 +23,16 @@ const blankBeside = (page: Page) =>
         const beside = columns.filter((other) => other.box !== box && other.box.top < box.bottom && other.box.bottom > box.top);
         return { id, alone: beside.length === 0, blank: Math.round(box.bottom - Math.max(box.top, ...beside.map((other) => other.box.bottom))) };
       });
+  });
+
+/** The cards drawn in half the width with no other card beside them, one inside a stack included. */
+const loneCards = (page: Page) =>
+  page.locator('[data-home-widgets]').evaluate((home) => {
+    const cards = [...home.querySelectorAll('[data-widget]')]
+      .map((card) => ({ id: card.getAttribute('data-widget')!, box: card.getBoundingClientRect() }))
+      .filter(({ box }) => box.height > 0);
+    const half = home.getBoundingClientRect().width * 0.7;
+    return cards.filter(({ box }) => box.width < half && !cards.some((other) => other.box !== box && other.box.top < box.bottom && other.box.bottom > box.top)).map(({ id }) => id);
   });
 
 test('Home leaves no half row blank, as it opens or with a card added or taken off', async ({ page }) => {
@@ -37,6 +47,8 @@ test('Home leaves no half row blank, as it opens or with a card added or taken o
   const changes = await sheet.locator('[data-customise^="add:"], [data-customise^="remove:"]').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-customise')!));
   expect(changes.length).toBeGreaterThan(25);
 
+  // Lyra's own two stacks stand as drawn, so a tape taken off from under them changes no card beside another.
+  const alone = await loneCards(page);
   const deepest = async () => Math.max(0, ...(await blankBeside(page)).map(({ blank }) => blank));
 
   for (const change of changes) {
@@ -45,6 +57,10 @@ test('Home leaves no half row blank, as it opens or with a card added or taken o
     await sheet.locator(`[data-customise="${change}"]`).click();
     await expect(page.locator(`[data-home-widgets] [data-widget="${id}"]`)).toHaveCount(act === 'add' ? 1 : 0);
     await expect.poll(async () => (await blankBeside(page)).filter(({ alone }) => alone), { message: `${act} ${id}: cards alone in half a row` }).toEqual([]);
+    if (act === 'remove') {
+      const stacked = (await page.locator('[data-home-stack]').count()) > 0;
+      await expect.poll(() => loneCards(page), { message: `${act} ${id}: cards alone in half a row, inside a stack too` }).toEqual(stacked ? alone : []);
+    }
     // An added card goes under Lyra's own layout, so it never makes a gap deeper than hers.
     if (act === 'add') await expect.poll(deepest, { message: `${act} ${id}: px left blank beside a card` }).toBeLessThanOrEqual(lyras + 1);
     await sheet.getByRole('button', { name: "Reset to Lyra's order" }).click();
