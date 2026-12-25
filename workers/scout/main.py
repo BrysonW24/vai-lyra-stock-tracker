@@ -221,10 +221,16 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
             summary["theme_days"] = record_theme_days(
                 repo.client, fetched_all, datetime.now(timezone.utc), count=True, held_days=RETENTION_DAYS, exceptions=exceptions
             )
-            # By company, from the days that count has just written.
-            summary["company_days"] = record_company_days(
-                repo.client, datetime.now(timezone.utc).date(), held_days=RETENTION_DAYS, exceptions=exceptions
-            )
+            # By company, from the days that count has just written. It feeds one card and no idea, so a failure
+            # here never fails the scout run: it is logged, the summary says so, and the days it missed read as
+            # not counted on the screen (a gap, never nought) until a later night counts them.
+            try:
+                summary["company_days"] = record_company_days(
+                    repo.client, datetime.now(timezone.utc).date(), held_days=RETENTION_DAYS, exceptions=exceptions
+                )
+            except Exception as exc:  # noqa: BLE001 - never the scout run's failure
+                logger.exception("the count by company failed; the scout run carries on")
+                summary["company_days"] = f"failed: {type(exc).__name__}"
 
         summary["status"] = "ok"
         return summary
