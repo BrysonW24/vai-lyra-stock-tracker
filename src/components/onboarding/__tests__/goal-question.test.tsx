@@ -4,7 +4,7 @@
  * only where the account has none and one already saved is never changed, a save that failed keeps the answers, and
  * the saved goal leads on to the next question.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
@@ -68,14 +68,14 @@ async function typeAGoal() {
   type('Target', '120000');
   type('By', `Dec ${new Date().getFullYear() + 8}`);
   type('Have now', '40000');
-  type('Add each month', '400');
+  type('Add a month', '400');
 }
 const sentTo = (url: string) => writes.filter((write) => write.url === url);
 
 describe('the goal question in setup', () => {
   it('opens with nothing typed for the reader, and no limit suggested', async () => {
     render(<GoalQuestion onNext={() => {}} />);
-    for (const label of ['Target', 'By', 'Have now', 'Add each month', 'Deepest fall you would sit through']) {
+    for (const label of ['Target', 'By', 'Have now', 'Add a month', 'Deepest fall you would sit through']) {
       expect(((await screen.findByLabelText(label)) as HTMLInputElement).value).toBe('');
     }
     expect(screen.queryByRole('group', { name: 'Your currency' })).toBeNull();
@@ -83,6 +83,35 @@ describe('the goal question in setup', () => {
     // The limit is measured from the peak, as Portfolio's fall chart measures it, never from today's value.
     expect(screen.getByText('Below your peak, like 20%')).toBeTruthy();
     expect(screen.queryByText(/today's value/)).toBeNull();
+  });
+
+  it('keeps the answer, the choice, the four boxes and the arithmetic in one card, with the limit in its own', async () => {
+    render(<GoalQuestion onNext={() => {}} />);
+    const card = within(await screen.findByRole('region', { name: 'Your goal' }));
+    expect(card.getByText('Type a target and a date to see what it needs')).toBeTruthy();
+    expect((card.getByLabelText('By') as HTMLInputElement).placeholder).toBe('e.g. Dec 2034');
+    expect(card.getAllByRole('radio').map((choice) => choice.textContent)).toEqual(['An amount', 'A rate a year']);
+    expect(card.queryByLabelText('Deepest fall you would sit through')).toBeNull();
+    // Nothing has been worked out yet, so there is no arithmetic to speak of.
+    expect(screen.queryByText(/^Arithmetic on/)).toBeNull();
+    await typeAGoal();
+    expect(card.getByRole('region', { name: 'What it needs' })).toBeTruthy();
+    expect(card.getByText('Arithmetic on your four answers.')).toBeTruthy();
+    expect(card.getByText('Not a forecast.')).toBeTruthy();
+    expect(card.queryByText('Type a target and a date to see what it needs')).toBeNull();
+  });
+
+  it('says "four answers" only once all four boxes are filled', async () => {
+    render(<GoalQuestion onNext={() => {}} />);
+    await screen.findByLabelText('Target');
+    type('Target', '120000');
+    expect(screen.getByText('Enter a starting amount or a monthly amount.')).toBeTruthy();
+    expect(screen.getByText('Arithmetic on your answers.')).toBeTruthy();
+    expect(screen.queryByText('Arithmetic on your four answers.')).toBeNull();
+    await typeAGoal();
+    expect(screen.getByText('Arithmetic on your four answers.')).toBeTruthy();
+    type('Have now', '');
+    expect(screen.getByText('Arithmetic on your answers.')).toBeTruthy();
   });
 
   it('saves the goal and the limit, never the currency an account already has, then leads on', async () => {
@@ -149,6 +178,7 @@ describe('the goal question in setup', () => {
     expect(notice.textContent).toContain('Your goal was not saved.');
     expect(notice.textContent).toContain('Your answers are still here.');
     expect((screen.getByLabelText('Target') as HTMLInputElement).value).not.toBe('');
+    expect(screen.getByRole('region', { name: 'What it needs' })).toBeTruthy();
     goalSaves = true;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Goal saved')).toBeTruthy();

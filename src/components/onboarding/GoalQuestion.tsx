@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Action, KeyValueRow, Notice } from '@/components/ScreenKit';
+import { Flag } from 'lucide-react';
+import { Action, EmptyState, KeyValueRow, Notice } from '@/components/ScreenKit';
 import { Chips, Segmented, TextField } from '@/components/ScreenKitForms';
 import { GoalAnswer } from '@/components/goal/GoalSetup';
 import { RoadCredits, RoadFailed, RoadPicture, RoadSource } from '@/components/goal/RoadViews';
@@ -124,7 +125,7 @@ function SetupRoad({ amountNow, currency }: { amountNow: number; currency: strin
 }
 
 /**
- * The goal question in setup, as goal-in-setup-b-v3.html draws it: the answer and its picture over the four boxes,
+ * The goal question in setup, as join-in-five-v3.html draws it: the answer and its picture over the four boxes, in one card,
  * the reader's own limit with nothing filled in for them, and once saved, how the market has done over a stretch
  * this long. Asked of a signed-in reader only, since a goal is kept on the account. Skip is the header's.
  */
@@ -306,31 +307,36 @@ export function GoalQuestion({ onNext }: { /** On to the next question. */ onNex
           <Chips<Currency> label="Your currency" value={picked} onChange={setPicked} options={CURRENCIES.map((code) => ({ value: code, label: code }))} />
         </div>
       ) : null}
-      {failed ? (
-        <Notice kind="trouble" headline={failed.headline} lines={[...failed.lines, 'Your answers are still here.']} />
-      ) : plan ? (
-        <GoalAnswer plan={plan.plan} read={plan.read} />
-      ) : (
-        <section className={`${CARD} p-[16px]`}>
-          <p className="text-sub text-ink-2">{!currency ? 'Choose your currency to start' : rate ? 'Type a yearly rate and a date to see what it comes to' : 'Type a target and a date to see what it needs'}</p>
-        </section>
-      )}
-      <fieldset disabled={!currency || busy} className={`${CARD} grid min-w-0 gap-[16px] p-[16px]`}>
-        <Segmented<GoalKind>
-          label="What you are aiming for"
-          fit
-          value={draft.kind}
-          // A figure is not a rate, so the box starts again.
-          onChange={(kind) => kind !== draft.kind && change({ kind, target: '' })}
-          options={[{ value: 'amount', label: 'A dollar amount' }, { value: 'yearly_rate', label: 'A growth rate' }]}
-        />
-        <div className="grid grid-cols-2 items-start gap-[12px]">
-          <TextField label={rate ? 'Growth a year' : 'Target'} placeholder={rate ? 'e.g. 8%' : 'e.g. 120,000'} inputMode="decimal" {...box('target')} />
-          <TextField label="By" placeholder="e.g. Dec 2034" {...box('by')} />
-          <TextField label="Have now" placeholder="e.g. 5,000" inputMode="decimal" {...box('haveNow')} />
-          <TextField label="Add each month" placeholder="e.g. 400" inputMode="decimal" {...box('addMonthly')} />
-        </div>
-      </fieldset>
+      {failed ? <Notice kind="trouble" headline={failed.headline} lines={[...failed.lines, 'Your answers are still here.']} /> : null}
+      <section aria-label="Your goal" className={`${CARD} min-w-0`}>
+        {plan ? (
+          <GoalAnswer plain plan={plan.plan} read={plan.read} />
+        ) : (
+          <EmptyState icon={Flag} line={!currency ? 'Choose your currency to start' : rate ? 'Type a yearly rate and a date to see what it comes to' : 'Type a target and a date to see what it needs'} />
+        )}
+        <fieldset disabled={!currency || busy} className="grid min-w-0 gap-[16px] px-[16px] pb-[16px]">
+          <Segmented<GoalKind>
+            label="What you are aiming for"
+            fit
+            value={draft.kind}
+            // A figure is not a rate, so the box starts again.
+            onChange={(kind) => kind !== draft.kind && change({ kind, target: '' })}
+            options={[{ value: 'amount', label: 'An amount' }, { value: 'yearly_rate', label: 'A rate a year' }]}
+          />
+          <div className="grid grid-cols-2 items-start gap-[12px]">
+            <TextField label={rate ? 'Growth a year' : 'Target'} placeholder={rate ? 'e.g. 8%' : 'e.g. 120,000'} inputMode="decimal" {...box('target')} />
+            <TextField label="By" placeholder="e.g. Dec 2034" {...box('by')} />
+            <TextField label="Have now" placeholder="e.g. 5,000" inputMode="decimal" {...box('haveNow')} />
+            <TextField label="Add a month" placeholder="e.g. 400" inputMode="decimal" {...box('addMonthly')} />
+          </div>
+        </fieldset>
+        {plan ? (
+          <div className="px-[16px] pb-[16px]">
+            <p className="text-small text-ink-3">{BOXES.every((name) => draft[name].trim()) ? 'Arithmetic on your four answers.' : 'Arithmetic on your answers.'}</p>
+            <p className="text-small text-ink-3">Not a forecast.</p>
+          </div>
+        ) : null}
+      </section>
       <fieldset disabled={!currency || busy} className={`${CARD} grid min-w-0 gap-[8px] p-[16px]`}>
         <h2 className="text-body font-[650] text-ink">Your limit</h2>
         <p className="text-sub text-ink-2">Lyra flags this.</p>
@@ -352,8 +358,6 @@ export function GoalQuestion({ onNext }: { /** On to the next question. */ onNex
         <p className="text-small text-ink-3">Leave it blank and no limit is set.</p>
       </fieldset>
       <Action type="submit" block disabled={!currency || busy}>{busy ? 'Saving' : failed ? 'Try again' : 'Save and go on'}</Action>
-      <p className="text-small text-ink-3">Arithmetic on your answers.</p>
-      <p className="text-small text-ink-3">Not a forecast.</p>
     </form>
   );
 }
