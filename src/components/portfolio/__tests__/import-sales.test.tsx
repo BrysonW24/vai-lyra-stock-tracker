@@ -57,7 +57,7 @@ it('sends the sales of ticked names only: none of one unticked or left out', asy
   expect(sent.sales![1]).toMatchObject({ quantity: 10, boughtOn: null, soldOn: '2026-05-04', proceeds: 1490, piece: 1 });
   expect(body).not.toMatch(/ZZB|ZZC/);
   expect(said).toContain('Saved 2 sales from the file.');
-  expect(said).toContain('The file sells more ZZD.AX than it shows bought, so those sales are saved with no purchase and are in no gain or tax figure. Import the earlier files to add the purchases.');
+  expect(said).toContain('The file sells more ZZD.AX than it shows bought. A sale Lyra has no purchase for is saved without one, and is in no gain or tax figure. Import the earlier files to add the purchases.');
   // Unticking was the reader's own choice, so it is not called a failure.
   expect(said).not.toMatch(/ZZB|ZZC|could not be saved/);
 });
@@ -107,7 +107,7 @@ it('does not say a sale with no purchase was saved when the answer says it was l
   await open({ ...ok, sales: { added: 3, already: 0, lost: ['ZZD.AX'] } });
   const said = await save();
   expect(said).toContain('Your sales of ZZD.AX could not be saved.');
-  expect(said).not.toMatch(/saved with no purchase/);
+  expect(said).not.toMatch(/sells more|saved without one/);
 });
 
 it('says a file read before is counted once', async () => {

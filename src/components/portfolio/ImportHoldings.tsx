@@ -413,7 +413,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
             {outcome.sales && outcome.sales.added > 0 && <p>Saved {sold(outcome.sales.added)} from the file.</p>}
             {outcome.sales && outcome.sales.already > 0 && <p>{sold(outcome.sales.already)} {outcome.sales.already === 1 ? 'was already saved, so it is' : 'were already saved, so each is'} counted once.</p>}
             {outcome.sales && outcome.sales.unmatched.length > 0 && (
-              <p>The file sells more {outcome.sales.unmatched.join(', ')} than it shows bought, so those sales are saved with no purchase and are in no gain or tax figure. Import the earlier files to add the purchases.</p>
+              <p>The file sells more {outcome.sales.unmatched.join(', ')} than it shows bought. A sale Lyra has no purchase for is saved without one, and is in no gain or tax figure. Import the earlier files to add the purchases.</p>
             )}
             {outcome.sales && outcome.sales.lost.length > 0 && (
               <p>Your sales of {outcome.sales.lost.join(', ')} could not be saved.</p>
