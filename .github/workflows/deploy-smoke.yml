@@ -37,7 +37,9 @@ concurrency:
 jobs:
   smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # The wait for a deploy can take 45 minutes and the pages 15. A job stopped at its limit is cancelled, not failed,
+    # and would page nobody, so each long step has its own shorter limit and fails inside the job's.
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,6 +54,7 @@ jobs:
       # is on an older version the deploy is "pending" and the run keeps waiting; once main has been
       # ahead for 45 minutes it is "missed" and the run goes red. A down site still fails in 10.
       - name: Wait for deploy + probe live surfaces
+        timeout-minutes: 50
         env:
           APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL || 'https://vai-lyra-stock-tracker.vercel.app' }}
         run: node scripts/check-deploy-health.mjs --timeout 600 --grace 2700 --interval 15
@@ -63,6 +66,7 @@ jobs:
       - name: Install the browser (version pinned by @playwright/test)
         run: npx playwright install --with-deps chromium
       - name: Open Home, Updates, Portfolio and a stock page
+        timeout-minutes: 15
         env:
           APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL || 'https://vai-lyra-stock-tracker.vercel.app' }}
         run: node scripts/check-deploy-pages.mjs
