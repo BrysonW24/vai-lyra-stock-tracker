@@ -2,7 +2,9 @@ import { asReturningVisitor, expect, test } from './support';
 
 const LESSONS = ['managing-emotions/fear', 'managing-emotions/greed', 'managing-emotions/revenge-trades', 'managing-emotions/sitting-on-your-hands', 'managing-emotions/size-so-you-can-sleep', 'reading-patterns/trend', 'reading-patterns/support-and-resistance', 'reading-patterns/the-setup-lyra-scores', 'reading-patterns/volume', 'reading-patterns/what-rsi-is-saying', 'reading-patterns/what-macd-is-saying', 'reading-patterns/which-chart-to-read', 'the-calendar/earnings-day', 'the-calendar/rate-decisions', 'the-calendar/ex-dividend-dates', 'the-calendar/before-and-after', 'putting-it-together/from-a-score-to-a-plan', 'putting-it-together/entry', 'putting-it-together/size', 'putting-it-together/level-and-exit', 'putting-it-together/review', 'what-you-can-own/etfs', 'what-you-can-own/bonds', 'what-you-can-own/term-deposits', 'what-you-can-own/reits', 'what-you-can-own/currencies',
   // How markets behave, 1 to 5. Lesson 4 has no screen to try, so its row is not a link: it is held below.
-  'how-markets-behave/corrections-are-normal', 'how-markets-behave/bear-markets-end', 'how-markets-behave/nobody-can-call-it', 'how-markets-behave/fees-compound-against-you'];
+  'how-markets-behave/corrections-are-normal', 'how-markets-behave/bear-markets-end', 'how-markets-behave/nobody-can-call-it', 'how-markets-behave/fees-compound-against-you',
+  // How markets behave, 6 to 10.
+  'how-markets-behave/active-or-index', 'how-markets-behave/who-gives-you-advice', 'how-markets-behave/four-rules-that-last', 'how-markets-behave/the-plan-for-a-fall', 'how-markets-behave/your-brain-is-the-risk'];
 
 type Box = { x: number; y: number; width: number; height: number };
 const clear = (a: Box, b: Box) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;

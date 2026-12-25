@@ -89,6 +89,56 @@ export const LESSON_TILES: Record<string, TileSketch> = {
       { line: '4,31 40,29.5 70,26.5 95,22 116,17', ink: 'ink', thick: 2 },
     ],
   },
+  // How markets behave, 6 to 10 (learn-lessons-markets-6-10-b-v3.html): each lesson's picture with the words off.
+  // Dots round one line, most of them under it.
+  'active-or-index': {
+    parts: [
+      { line: '4,13 116,13', ink: 'ink', thick: 1.5 },
+      { dot: [48, 6], ink: 'one' },
+      { dot: [92, 6], ink: 'one' },
+      ...[[16, 21], [36, 21], [56, 21], [76, 21], [96, 21], [26, 30], [46, 30], [66, 30], [86, 30], [106, 30]].map(([x, y]): TilePart => ({ dot: [x!, y!], ink: 'quiet' })),
+    ],
+  },
+  // Who pays, through the adviser, to you.
+  'who-gives-you-advice': {
+    parts: [
+      { line: '34,18 48,18', ink: 'quiet', thick: 1.5 },
+      { line: '72,18 86,18', ink: 'quiet', thick: 1.5 },
+      { box: [8, 9, 26, 18], ink: 'accent' },
+      { box: [48, 9, 24, 18], ink: 'quiet' },
+      { box: [86, 9, 26, 18], ink: 'one' },
+    ],
+  },
+  // The gain a loss needs, steeper as the loss grows.
+  'four-rules-that-last': {
+    parts: [
+      { line: '4,33 116,33', ink: 'rule' },
+      { line: '4,33 32,31.1 60,28 74,25.5 88,21.5 95,18.4 102,14 109,8 114,3', ink: 'one', thick: 2 },
+      { dot: [32, 31.1], ink: 'ink' },
+      { dot: [74, 25.5], ink: 'ink' },
+      { dot: [109, 8], ink: 'ink' },
+    ],
+  },
+  // A fall and a climb back, with money added at even steps.
+  'the-plan-for-a-fall': {
+    parts: [
+      { line: '4,21 116,21', ink: 'rule', dash: '3 3' },
+      { line: '4,10 23,6 38,16 54,31 72,26 91,17 116,8', ink: 'ink', thick: 2 },
+      { dot: [23, 6], ink: 'one' },
+      { dot: [38, 16], ink: 'one' },
+      { dot: [54, 31], ink: 'one' },
+      { dot: [72, 26], ink: 'one' },
+      { dot: [91, 17], ink: 'one' },
+    ],
+  },
+  // A short fall beside the long rise it sits at the end of.
+  'your-brain-is-the-risk': {
+    parts: [
+      { line: '4,5 14,9 22,8 32,19 42,24 50,32', ink: 'negative', thick: 2 },
+      { line: '60,4 60,32', ink: 'rule' },
+      { line: '70,32 78,28 86,17 94,16 102,17 108,7 113,5 116,12', ink: 'one', thick: 2 },
+    ],
+  },
   // Each step up is a bigger trade.
   'revenge-trades': { stretch: true, parts: [{ line: '0,32 32,32 32,22 66,22 66,6 100,6', ink: 'ink', thick: 2 }] },
   // Two paths apart, and the gap between them.

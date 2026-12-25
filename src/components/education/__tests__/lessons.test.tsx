@@ -123,13 +123,13 @@ describe('the lessons as written', () => {
     lesson.title,
     lesson.learned,
     ...lesson.cards.flatMap((card) =>
-      card.kind === 'idea' ? [card.line, ...card.lines] : card.kind === 'picture' ? [card.line, ...card.lines, card.tryIt.does, card.picture.caption, ...(card.picture.kind === 'marked' ? (card.picture.labels ?? []).map((label) => label.says) : card.picture.kind === 'sketch' ? [...(card.picture.note ?? []), ...card.picture.parts.flatMap((part) => ('says' in part ? [part.says] : []))] : [])] : card.kind === 'list' ? [card.line, ...card.rows.flatMap((r) => [r.name, r.line])] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why])],
+      card.kind === 'idea' ? [card.line, ...card.lines] : card.kind === 'picture' ? [card.line, ...card.lines, ...(card.rows ?? []).flatMap((row) => [row.name, row.second]), card.tryIt.does, card.picture.caption, ...(card.picture.kind === 'marked' ? (card.picture.labels ?? []).map((label) => label.says) : card.picture.kind === 'sketch' ? [...(card.picture.note ?? []), ...card.picture.parts.flatMap((part) => ('says' in part ? [part.says] : []))] : [])] : card.kind === 'list' ? [card.line, ...card.rows.flatMap((r) => [r.name, r.line])] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why])],
     ),
   ];
 
   it('lists only what is written, track by track', () => {
-    expect(TRACKS.map((t) => [t.id, t.lessons.length])).toEqual([['lyra-itself', 6], ['how-markets-fit-together', 8], ['managing-emotions', 5], ['how-markets-behave', 5], ['reading-patterns', 7], ['the-calendar', 4], ['putting-it-together', 5], ['what-you-can-own', 5]]);
-    expect(LESSON_COUNT).toBe(45);
+    expect(TRACKS.map((t) => [t.id, t.lessons.length])).toEqual([['lyra-itself', 6], ['how-markets-fit-together', 8], ['managing-emotions', 5], ['how-markets-behave', 10], ['reading-patterns', 7], ['the-calendar', 4], ['putting-it-together', 5], ['what-you-can-own', 5]]);
+    expect(LESSON_COUNT).toBe(50);
   });
 
   it('gives every lesson a stable id, unique in its track, that its link opens', async () => {
@@ -153,7 +153,7 @@ describe('the lessons as written', () => {
       // A picture-first lesson is one card: the picture, one headline, and under 60 words of reading.
       expect(lesson.cards.map((card) => card.kind)).toEqual(['picture', 'question']);
       for (const card of pictured) {
-        expect(card.lines.join(' ').split(/\s+/).length).toBeLessThan(60);
+        expect([...card.lines, ...(card.rows ?? []).flatMap((row) => [row.name, row.second])].join(' ').split(/\s+/).length).toBeLessThan(60);
         if (card.picture.kind === 'marked') expect((card.picture.labels ?? []).length).toBeLessThanOrEqual(3);
       }
     } else {

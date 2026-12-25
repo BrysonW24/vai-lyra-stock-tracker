@@ -39,7 +39,8 @@ function Drawn({ picture, short }: { picture: LessonPicture; short: boolean }) {
     return (
       <>
         <LessonSketch size={picture.size} parts={picture.parts} label={picture.label} />
-        {picture.keys ? <div className="mt-[8px]"><ChartKeys label="Lines in the picture" keys={picture.keys} /></div> : null}
+        {/* A sketch counts its two colours from 1, as `one` and `two`; the kit counts its slots from 0. */}
+        {picture.keys ? <div className="mt-[8px]"><ChartKeys label="Lines in the picture" keys={picture.keys.map((key) => ({ ...key, slot: key.slot - 1 }))} /></div> : null}
         {picture.note ? <p className="mt-[8px] text-small text-ink-2">{picture.note.join(' ')}</p> : null}
       </>
     );
