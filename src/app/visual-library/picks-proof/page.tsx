@@ -25,7 +25,8 @@ function made(count: number, lastDay: string, lean: number, more: Partial<PicksP
     from: finished[finished.length - 1]?.day ?? null, to: finished[0]?.day ?? null,
     ideas: 0, compared: count, waiting: 0, finished,
     running: [{ symbol: 'NWR', day: '2026-12-23', endsOn: null }, { symbol: 'QBIT', day: '2026-12-14', endsOn: '2027-01-13' }, { symbol: 'DUNE', day: '2026-11-24', endsOn: '2026-12-23' }],
-    noPrice: [{ symbol: 'ORRA', day: '2026-08-12' }], noResult: [{ symbol: 'VEXO', day: '2026-09-03' }], noFund: [{ symbol: 'TMBL', day: '2026-10-08' }],
+    // QRVO is real, for its written reason: the longest line this list draws.
+    noPrice: [{ symbol: 'QRVO', day: '2026-09-14' }, { symbol: 'ORRA', day: '2026-08-12' }], noResult: [{ symbol: 'VEXO', day: '2026-09-03' }], noFund: [{ symbol: 'TMBL', day: '2026-10-08' }],
     raisedChecked: true, money: count ? { putIn: 1000 * count, picks, fund, gap: picks - fund } : null,
     beatFund: finished.filter((idea) => idea.pickPct > idea.fundPct).length, few: count < 20,
     mark: 'too_early', firstMark: 'too_early', mayClaim: false, listBeatFund: false, ...more,

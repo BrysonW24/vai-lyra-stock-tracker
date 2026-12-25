@@ -165,6 +165,13 @@ function runningWords({ running }: PicksProof, now: Date): string | undefined {
   return ends ? `${are}, and the first ends ${shortDay(ends)}` : are;
 }
 
+/** What the average leaves out can move it either way. Null when it leaves out nothing. */
+function leftOutWords(proof: PicksProof): string | null {
+  const left = notComparable(proof);
+  if (left === 0 && proof.raisedChecked) return null;
+  return `Leaving out ${left ? `the ${withCommas(left)} not comparable` : 'ideas with no saved result'} could make this average look better or worse.`;
+}
+
 /** `onOpen` opens every idea one by one (`ProofIdeas`). */
 export function ProofCard({ proof, onOpen, now = new Date() }: { proof: PicksProof; onOpen: () => void; now?: Date }) {
   const label = `${proof.raisedChecked ? 'Every Strong idea' : 'Strong ideas'}, against the fund`;
@@ -177,6 +184,7 @@ export function ProofCard({ proof, onOpen, now = new Date() }: { proof: PicksPro
     );
   }
   const { big, say } = proofWords(proof);
+  const leftOut = leftOutWords(proof);
   return (
     <ListCard label={label}>
       <li className="border-b border-line pt-[12px]">
@@ -189,6 +197,7 @@ export function ProofCard({ proof, onOpen, now = new Date() }: { proof: PicksPro
         <>
           <PlainRow tall strong name="US$1,000 in each idea" second="Average after 20 trading days and costs" value={wholeMoneyNamed(proof.money.picks / proof.compared, 'USD')} />
           <PlainRow tall strong name="In the Nasdaq-100 fund" second="QQQ, same days, while Home uses the S&P 500" value={wholeMoneyNamed(proof.money.fund / proof.compared, 'USD')} />
+          {leftOut ? <li data-left-out className="border-b border-line py-[12px] text-xs text-ink-3">{leftOut}</li> : null}
         </>
       ) : null}
       <AllIdeasRow proof={proof} onOpen={onOpen} />

@@ -50,6 +50,16 @@ describe('The card', () => {
     expect(words()).not.toMatch(/24,\d{3}/);
   });
 
+  it('says beside the average that what it leaves out could move it either way, and only when something is left out', () => {
+    const { rerender } = card(PROOF);
+    const line = 'could make this average look better or worse.';
+    expect(words()).toContain(`Leaving out the 3 not comparable ${line}`);
+    rerender(<ProofCard proof={sums(HAND, [], false)} now={NOW} onOpen={() => {}} />);
+    expect(words()).toContain(`Leaving out ideas with no saved result ${line}`);
+    rerender(<ProofCard proof={sums(HAND)} now={NOW} onOpen={() => {}} />);
+    expect(words()).not.toContain('Leaving out');
+  });
+
   it('draws a bar for every finished idea, oldest first, and counts each side', () => {
     const { container } = card(PROOF);
     const bars = [...container.querySelectorAll('[data-idea]')].map((bar) => bar.getAttribute('data-idea'));
@@ -171,6 +181,24 @@ describe('Every idea', () => {
     expect(why.getByText('GONE, 26 Aug').closest('li')?.textContent).toContain('No price after 20 days');
     expect(why.getByText('LOST, 3 Sep').closest('li')?.textContent).toContain('No result kept');
     expect(why.getByText('SPLT, 10 Sep').closest('li')?.textContent).toContain('No fund figure for its days');
+  });
+
+  it('says what happened to a stock that was bought inside its 20 days, saved row or none, and keeps it out of the average', () => {
+    const bought = 'Bought by Skyworks on 5 Oct 2026, so it has no price after 20 days';
+    // Flagged 14 Sep: its 20th trading day is 12 Oct, a week after the sale closed.
+    const saved = sums([...HAND, flagged('QRVO', '2026-09-14', null, null)]);
+    expect([saved.compared, saved.ideas, saved.noPrice.length]).toEqual([24, 25, 1]);
+    list(saved);
+    expect(screen.getByText('QRVO, 14 Sep').closest('li')?.textContent).toContain(bought);
+    cleanup();
+    list({ ...PROOF, noPrice: [], noResult: [{ symbol: 'QRVO', day: '2026-09-14' }] });
+    expect(screen.getByText('QRVO, 14 Sep').closest('li')?.textContent).toContain(bought);
+  });
+
+  it('keeps the plain words when the 20 days were over before the stock was bought', () => {
+    list({ ...PROOF, noPrice: [{ symbol: 'QRVO', day: '2026-08-03' }] });
+    expect(screen.getByText('QRVO, 3 Aug').closest('li')?.textContent).toMatch(/No price after 20 days$/);
+    expect(words()).not.toContain('Skyworks');
   });
 
   it('says that ideas with no result could not be counted when the flags were not read', () => {
