@@ -42,9 +42,9 @@ export function ConvictionFunnel({
   return (
     <div className="space-y-2">
       {universeNote ? (
-        <div className="flex items-center justify-between rounded-lg border border-ink/8 bg-ink/[0.02] px-3 py-1.5">
+        <div className="flex items-baseline justify-between gap-3 rounded-lg border border-ink/8 bg-ink/[0.02] px-3 py-1.5">
           <span className="text-xs font-semibold uppercase tracking-wide text-ink-3">Universe</span>
-          <span className="text-xs text-ink-2">{universeNote}</span>
+          <span className="min-w-0 text-xs text-ink-2">{universeNote}</span>
         </div>
       ) : null}
 
@@ -73,7 +73,7 @@ export function ConvictionFunnel({
         {open.map((s) => (
           <div key={s.label} className="flex items-center gap-2">
             <span className="w-24 shrink-0 text-xs text-ink-3">{s.label}</span>
-            <div className="flex h-6 flex-1 items-center rounded-md border border-dashed border-ink/12 px-2">
+            <div className="flex min-h-6 min-w-0 flex-1 items-center rounded-md border border-dashed border-ink/12 px-2 py-[2px]">
               <span className="text-xs text-ink-dim">open · {s.hint}</span>
             </div>
           </div>
