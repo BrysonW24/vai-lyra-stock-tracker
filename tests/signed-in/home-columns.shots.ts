@@ -8,8 +8,18 @@ import { reader, signIn } from './session';
  * build with accounts, in both engines.
  */
 test('Home at 1280 ends its two columns near each other, each in the phone order', async ({ page, browserName }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page, reader('alerts-reader@example.test'));
+  // The phone order is read from the page itself, on a phone, so a card added to Home needs no change here.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+  await expect(page.locator('[data-home-widgets] [data-widget="new-this-week"]')).toContainText('New this week');
+  const PHONE = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-home-widgets] [data-widget]')].filter((card) => card.getBoundingClientRect().height > 0).map((card) => card.getAttribute('data-widget')),
+  );
+  expect(PHONE, 'the phone shows the cards this test is about').toEqual(expect.arrayContaining(['watching', 'telegram', 'setups', 'movers', 'new-this-week', 'coming-up', 'alerts']));
+  expect(new Set(PHONE).size, 'no card is on the phone twice').toBe(PHONE.length);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await expect(page.locator('[data-home-wide]')).toBeVisible({ timeout: 30_000 });
   const left = page.locator('[data-home-stack="left"]');
@@ -30,8 +40,10 @@ test('Home at 1280 ends its two columns near each other, each in the phone order
     });
   const first = await read();
   // Read top to bottom, each column is in the order a phone shows the cards.
-  const PHONE = ['watching', 'telegram', 'setups', 'movers', 'new-this-week', 'coming-up', 'alerts'];
-  for (const side of [first.left, first.right]) expect(side.ids).toEqual(PHONE.filter((id) => side.ids.includes(id)));
+  for (const side of [first.left, first.right]) {
+    expect(side.ids.length).toBeGreaterThan(0);
+    expect(side.ids).toEqual(PHONE.filter((id) => side.ids.includes(id)));
+  }
   expect(first.left.ids).toContain('telegram');
   // Near each other: the blank beside the longer column is less than the smallest move could close, a short card's
   // height. It was about 650px.
