@@ -83,7 +83,7 @@ describe('the small company research, picked out for the screens', () => {
     const detail = buildSmallCapDetail('POWL', [scan('POWL', 97, sample)])!;
     const momentum = detail.parts.find((part) => part.name === 'Price momentum');
     if (sample) {
-      expect(momentum).toMatchObject({ reading: 'Not measured', share: null });
+      expect(momentum).toMatchObject({ reading: 'Not scanned yet', share: null });
       expect(detail.score).toBe(unscanned.score);
       expect(buildSmallCapsView([scan('POWL', 97, true)]).rows.find((row) => row.symbol === 'POWL')?.score).toBe(unscanned.score);
     } else {
@@ -126,8 +126,17 @@ describe('the small company research, picked out for the screens', () => {
     expect(head([])).toContain('Research score · June 2026');
   });
 
-  it('says a failed read of the scan, rather than Not measured', () => {
+  it('says a failed read of the scan, rather than Not scanned yet', () => {
     expect(buildSmallCapDetail('POWL', [], true)!.parts.find((part) => part.name === 'Price momentum')).toMatchObject({ reading: 'Data unavailable', share: null });
+  });
+
+  it('says in the place of its button that the scan read it with too little data, and on which day', () => {
+    const run = { ...demoDashboardData.latestRun, finishedAt: '2026-12-23T20:05:00Z', unscored: { tooLittleData: ['POWL'], other: [] } };
+    render(<SmallCapName detail={buildSmallCapDetail('POWL', [], false, [], 'read', run)!} tickerPage="not-scanned" />);
+    const page = document.body.textContent!.replace(/\u00a0/g, ' ');
+    expect(page).toContain('Not enough data yet');
+    expect(page).toContain('Lyra scanned POWL on Thu 24 Dec, but there was not enough data for a score.');
+    expect(page).not.toMatch(/Not scanned yet|does not scan/);
   });
 
   it('reads every part of every name in words, with the figure behind it as its bar', () => {
@@ -255,7 +264,7 @@ describe('/small-caps/<symbol>', () => {
     expect(screen.getByText(String(detail.score))).toBeTruthy();
     const scored = within(screen.getByRole('region', { name: 'Research score' }));
     expect(['Fits the theme', 'Sits at a bottleneck', 'Evidence', 'Price momentum', 'Quality', 'Easy to trade'].map((name) => scored.getByText(name).textContent)).toHaveLength(6);
-    expect(scored.getByText('Not measured')).toBeTruthy();
+    expect(scored.getByText('Not scanned yet')).toBeTruthy();
     // The score, then its line; each part is a word with a bar, and its figure is said to a screen reader.
     expect(screen.getByText(String(detail.score)).nextElementSibling?.textContent).toBe('Research score · June 2026');
     const evidencePart = detail.parts.find((part) => part.name === 'Evidence')!;

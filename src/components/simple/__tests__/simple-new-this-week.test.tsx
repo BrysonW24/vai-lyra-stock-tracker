@@ -32,6 +32,12 @@ it('says a figure did not load, and never gives it as nought', () => {
   expect(names()).toEqual(['Small caps did not load', 'Government contracts did not load', 'Themes did not load']);
 });
 
+it('says small companies are not scanned yet, with no nought beside them', () => {
+  render(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps: 'not scanned', contracts: 2, themes: [] }} />);
+  expect(tiles()[0]).toEqual(['-', 'Small caps not scanned yet', '/small-caps']);
+  expect(names()[0]).toBe('Small caps not scanned yet');
+});
+
 it('holds the same three tiles while it waits, with no figure', () => {
   const { container } = render(<SimpleNewThisWeek />);
   expect(tiles().map(([figure]) => figure)).toEqual([undefined, undefined, undefined]);

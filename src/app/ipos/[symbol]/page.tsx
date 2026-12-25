@@ -10,6 +10,7 @@ import { getDashboardData } from '@/lib/data';
 import { getIpoBySymbolLive } from '@/lib/ipos-live';
 import { closeDayOf } from '@/lib/price-as-of';
 import { isRetired } from '@/lib/retired-symbols';
+import { noScoreFrom } from '@/lib/no-score';
 import { noTickerPageWords, tickerPageState } from '@/lib/scan-coverage';
 import {
   aboutWords,
@@ -159,7 +160,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
             Open {ipo.symbol}
           </Action>
         ) : (
-          <p className="text-sub text-ink-2">{noTickerPageWords(ipo.symbol, tickerPage)}</p>
+          <p className="text-sub text-ink-2">{noTickerPageWords(ipo.symbol, tickerPage, noScoreFrom(data.latestRun, ipo.symbol))}</p>
         )}
 
         {/* Not in the render: what the company is, its own figures, the modelled band and the rest, one tap deeper. */}

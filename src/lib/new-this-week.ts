@@ -20,8 +20,11 @@ const CONTRACTS_READ = 500;
 export interface NewThisWeek {
   /** The first day counted, YYYY-MM-DD in UTC. */
   since: string;
-  /** Small companies in Lyra's research that are a strong setup now and were not in the week before. */
-  smallCaps: string[] | null;
+  /**
+   * Small companies in Lyra's research that are a strong setup now and were not in the week before. 'not scanned' while
+   * the scan covers none of them: nobody has looked, so it is not "none turning up".
+   */
+  smallCaps: string[] | 'not scanned' | null;
   /** New US contracts, among the week's largest, whose buyer named a company Lyra follows. */
   contracts: number | null;
   /** Themes in the week's top five by average price move that were not in it a week ago. */
@@ -40,10 +43,11 @@ type StrongDays = (symbol: string, days: number, nowMs: number) => Promise<Stron
  * Both ends are the one score, from daily closes: the one each name's row shows. The scan's stored rows are scored on
  * hourly bars, and a name can be strong on one and not on the other, so they are never set beside it.
  */
-async function smallCapsTurningUp(data: DashboardData, now: number, strongDays: StrongDays): Promise<string[] | null> {
+async function smallCapsTurningUp(data: DashboardData, now: number, strongDays: StrongDays): Promise<NewThisWeek['smallCaps']> {
   const scanned = data.signals.filter((signal) => !signal.sample);
   if (data.unavailable || !scanned.some((signal) => recent(signal.scoredDay, now))) return null;
   const small = new Set(getSmallCapCompanies().map((company) => company.symbol));
+  if (!scanned.some((signal) => small.has(signal.symbol))) return 'not scanned';
   const strong = [...new Set(scanned.filter((signal) => signal.status === 'strong_setup' && small.has(signal.symbol)).map((signal) => signal.symbol))];
   const [since, before] = [isoDay(now - 7 * DAY_MS), isoDay(now - 14 * DAY_MS)];
   const read = await Promise.all(strong.map(async (symbol) => ({ symbol, days: (await strongDays(symbol, 14, now)).filter(({ day }) => day >= before) })));

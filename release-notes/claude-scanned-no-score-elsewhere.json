@@ -1,0 +1,7 @@
+{
+  "title": "New listings and Portfolio say when a company was scanned but not scored",
+  "highlights": [
+    "Open a new listing, or a share you hold. If Lyra's last scan read it without enough data for a score, the page now says that and gives the day. It used to say Lyra does not scan it."
+  ],
+  "bump": "patch"
+}

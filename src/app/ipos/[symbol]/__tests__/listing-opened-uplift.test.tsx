@@ -14,7 +14,7 @@ type Held = { symbol: string; companyName: string; close: number; lastUpdated: s
 const signals: Held[] = [];
 const tickers: { symbol: string; exchange: string }[] = [];
 // What else the scan's read says: that it failed, or which names it has retired.
-const read: { unavailable?: boolean; retiredSymbols?: string[] } = {};
+const read: { unavailable?: boolean; retiredSymbols?: string[]; latestRun?: { finishedAt: string; unscored: { tooLittleData: string[]; other: string[] } } } = {};
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ signals, tickers, ...read }) }));
 // The names retired by hand, which the ticker page asks about too.
 const retiredByHand: string[] = [];
@@ -384,6 +384,7 @@ describe('/ipos/[symbol] offers the ticker page only for a name Lyra covers', ()
     retiredByHand.length = 0;
     delete read.unavailable;
     delete read.retiredSymbols;
+    delete read.latestRun;
   };
   beforeEach(reset);
   afterEach(reset);
@@ -403,6 +404,14 @@ describe('/ipos/[symbol] offers the ticker page only for a name Lyra covers', ()
     expect(way('EACU')).toBeNull();
     expect(document.body.querySelector('a[href^="/tickers/"]')).toBeNull();
     expect(screen.getByText(notCovered('EACU'))).toBeTruthy();
+  });
+
+  it('says the last scan had too little data for a score, with the day, for a new listing it read', async () => {
+    read.latestRun = { finishedAt: '2026-12-23T20:05:00Z', unscored: { tooLittleData: ['EACU'], other: [] } };
+    await open({ symbol: 'EACU', companyName: 'Example Acquisition Corp' });
+    expect(way('EACU')).toBeNull();
+    expect(screen.getByText('Lyra scanned EACU on Thu 24 Dec, but there was not enough data for a score.')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/does not scan/);
   });
 
   it('draws no button for a ticker Lyra has retired, by the scan read or by hand', async () => {

@@ -132,6 +132,11 @@ export interface ScannerRun {
   alertsSent: number;
   /** Counts from one successful public scanner run; absent for old, failed or skipped runs. */
   coverage?: { listed: number; scored: number; priceOnly: number } | null;
+  /**
+   * The names that run read and gave no score, from its own record: too little price history, or held back or not
+   * read. They have no stored row (the database keeps only scored ones). Null when the run did not record them.
+   */
+  unscored?: { tooLittleData: string[]; other: string[] } | null;
   /** A newer scan has started and not finished: every figure above is from the last finished run. */
   scanning?: boolean;
 }
