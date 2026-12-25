@@ -65,6 +65,26 @@ export async function keptQuarters(symbol: string): Promise<CompanyQuarters | nu
   return (await cacheGet<CompanyQuarters>(QUARTERS_KEY(ticker))) ?? null;
 }
 
+/** Asked for in the last hour, so a company SEC does not answer for is not asked about again on every view. */
+const ASKED_KEY = (symbol: string) => `sec:quarters:asked:v1:${symbol}`;
+const ASK_AGAIN_SECONDS = 3_600;
+
+/** True when a company's kept quarters are missing or a day old. */
+export const quartersAreDue = (kept: CompanyQuarters | null, nowMs = Date.now()): boolean => !kept || nowMs - Date.parse(kept.readAt) >= FRESH_MS;
+
+/**
+ * Reads one scanned company's accounts again when its quarters are due, for the results row on its own page. That page
+ * only ever shows what is kept, so it calls this once it has answered. Without it the quarters are filled only when
+ * someone opens Company figures or More about.
+ */
+export async function refreshQuarters(symbol: string, { nowMs = Date.now(), fetchImpl = fetch }: Pick<ReadOptions, 'nowMs' | 'fetchImpl'> = {}): Promise<void> {
+  const ticker = symbol.toUpperCase();
+  if (!SCANNED_NAMES.some(([scanned]) => scanned === ticker) || !quartersAreDue(await keptQuarters(ticker), nowMs)) return;
+  if (await cacheGet<string>(ASKED_KEY(ticker))) return;
+  await cacheSet(ASKED_KEY(ticker), new Date(nowMs).toISOString(), ASK_AGAIN_SECONDS);
+  await readSecCompany(ticker, { nowMs, fetchImpl, again: true });
+}
+
 export interface CompanyReading {
   /** When SEC was read (ISO). */
   readAt: string;
@@ -207,9 +227,10 @@ const COMPANY_KEY = (symbol: string) => `sec:company:v1:${symbol}`;
  * One US-listed company, for its own page: the board's reading when it has a fresh one, else one read of that company
  * alone, kept for a day under its own key so two pages never overwrite the board. The board lists the built-in names;
  * the scan also covers names people add, and SEC has their accounts too, so any US ticker is read here. Null for a
- * name listed elsewhere: SEC has nothing on it.
+ * name listed elsewhere: SEC has nothing on it. `again` reads it even when a fresh reading is kept: an annual reading kept
+ * before the quarters began has none beside it.
  */
-export async function readSecCompany(symbol: string, { nowMs = Date.now(), fetchImpl = fetch }: Pick<ReadOptions, 'nowMs' | 'fetchImpl'> = {}): Promise<FundamentalsRow | null> {
+export async function readSecCompany(symbol: string, { nowMs = Date.now(), fetchImpl = fetch, again = false }: Pick<ReadOptions, 'nowMs' | 'fetchImpl'> & { again?: boolean } = {}): Promise<FundamentalsRow | null> {
   const ticker = secTicker(symbol);
   if (!ticker) return null;
   // The row carries the symbol it was asked for (BRK.B); SEC is asked, and the reading kept, under SEC's spelling (BRK-B).
@@ -220,7 +241,7 @@ export async function readSecCompany(symbol: string, { nowMs = Date.now(), fetch
   const known = [await cacheGet<CompanyReading>(COMPANY_KEY(ticker)), (await cacheGet<Readings>(CACHE_KEY))?.[ticker]]
     .filter((reading): reading is CompanyReading => Boolean(reading))
     .sort((a, b) => b.readAt.localeCompare(a.readAt))[0];
-  if (known && nowMs - Date.parse(known.readAt) < FRESH_MS) return rowOf(known);
+  if (!again && known && nowMs - Date.parse(known.readAt) < FRESH_MS) return rowOf(known);
 
   const get = (url: string) =>
     fetchImpl(url, {

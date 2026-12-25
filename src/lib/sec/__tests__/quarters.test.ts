@@ -9,7 +9,7 @@ vi.mock('@/lib/cache', () => ({
 import { SCANNED_NAMES } from '../names';
 import type { CompanyFacts } from '../parse';
 import { againstYearEarlier, newestPeriodEnd, quarterlyFigures } from '../quarters';
-import { keptQuarters, readSecCompany, readSecFundamentals } from '../read';
+import { keptQuarters, readSecCompany, readSecFundamentals, refreshQuarters } from '../read';
 
 /**
  * A made-up company with a calendar year, in the shape SEC's company facts answer with.
@@ -269,5 +269,30 @@ describe('keeping the quarters', () => {
   it('are kept by the read of one company\'s own page too', async () => {
     await readSecCompany(FIRST, { nowMs: NOW, fetchImpl: sec(() => company({ Revenues: SALES }, 11)) });
     expect((await keptQuarters(FIRST))!.quarters).toHaveLength(6);
+  });
+
+  it('are filled when the page asks for them, even beside a fresh annual reading kept before they began, then once a day', async () => {
+    const fetchImpl = sec(() => company({ Revenues: SALES }, 11));
+    const factsAsked = () => fetchImpl.mock.calls.filter(([url]) => /companyfacts/.test(String(url))).length;
+    // An hour-old annual reading with no quarters beside it, as every company had on the day the quarters shipped.
+    store.set(`sec:company:v1:${FIRST}`, { readAt: new Date(NOW - 3_600_000).toISOString(), cik: 11, figures: null });
+    await readSecCompany(FIRST, { nowMs: NOW, fetchImpl });
+    expect(await keptQuarters(FIRST)).toBeNull();
+
+    await refreshQuarters(FIRST, { nowMs: NOW, fetchImpl });
+    expect((await keptQuarters(FIRST))!.quarters).toHaveLength(6);
+    await refreshQuarters(FIRST, { nowMs: NOW + 23 * 3_600_000, fetchImpl });
+    expect(factsAsked()).toBe(1);
+  });
+
+  it('are asked for once an hour at most while SEC does not answer, and never for a name outside the scan', async () => {
+    const refused = vi.fn(async () => new Response('', { status: 503 }));
+    await refreshQuarters(FIRST, { nowMs: NOW, fetchImpl: refused });
+    const asked = refused.mock.calls.length;
+    expect(asked).toBeGreaterThan(0);
+    await refreshQuarters(FIRST, { nowMs: NOW, fetchImpl: refused });
+    await refreshQuarters('NOT-SCANNED', { nowMs: NOW, fetchImpl: refused });
+    expect(refused.mock.calls).toHaveLength(asked);
+    expect(await keptQuarters(FIRST)).toBeNull();
   });
 });
