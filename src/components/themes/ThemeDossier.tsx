@@ -35,6 +35,8 @@ import {
 
 interface ThemeDossierProps {
   theme: Theme;
+  /** Where Back goes: the theme's own page when this is its longer idea, else the theme list. */
+  backHref?: string;
   nodes: SupplyChainNode[];
   companies: ScoredCompany[];
   events: CapitalEvent[];
@@ -188,7 +190,7 @@ function quarterOf(periodEnd: string | undefined): string | null {
 /** How many companies show before Show all, as the render keeps the list short. */
 const TOP_COMPANIES = 5;
 
-export function ThemeDossier({ theme, nodes, companies, events, tickerPages = {}, investors: allInvestors, investorsFailed = false, filingsConnected = true, scanFailed = false }: ThemeDossierProps) {
+export function ThemeDossier({ theme, backHref = '/themes', nodes, companies, events, tickerPages = {}, investors: allInvestors, investorsFailed = false, filingsConnected = true, scanFailed = false }: ThemeDossierProps) {
   // Only managers whose filing is stored are shown, each with its quarter. A hand-typed list is never passed off as a filing.
   const investors = allInvestors.filter((i) => i.source === 'sec');
   const [openNode, setOpenNode] = useState<string | null>(null);
@@ -213,7 +215,7 @@ export function ThemeDossier({ theme, nodes, companies, events, tickerPages = {}
   return (
     <div className="min-w-0 space-y-[12px]">
       {/* The render writes the stage into the sub ("Early · 16 companies"), in the same words as the theme list. */}
-      <PageHeader title={theme.name} sub={themeStageLine(theme.maturity, companies.length)} backHref="/themes" />
+      <PageHeader title={theme.name} sub={themeStageLine(theme.maturity, companies.length)} backHref={backHref} />
       <section className="terminal-panel rounded-card p-[16px]">
         <h2 className="text-body font-semibold text-ink">The idea</h2>
         <p className="mt-1 text-sub text-ink-2">{theme.thesis}</p>
