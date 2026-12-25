@@ -5,7 +5,8 @@ import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligen
 import { companyChainPosition, traceThemeChain } from '@/lib/value-chain';
 import { crowdingWord, getNode, getTheme, getThemes, scoreThemeCompanies, type ScoredCompany, type SupplyChainNode } from '@/lib/world-radar';
 import { dayLabel } from '@/lib/local-day';
-import type { SignalRow } from '@/types/scanner';
+import type { ScannerRun, SignalRow } from '@/types/scanner';
+import { noScoreFrom, noScoreReading, type NoScore } from '@/lib/no-score';
 import { knownScores } from '@/lib/score-words';
 
 /**
@@ -54,6 +55,8 @@ export type SmallCapDetail = {
   why: string;
   evidence: SmallCapLine[];
   sources: SmallCapSource[];
+  /** Set when the last scan covered it and could not score it. */
+  noScore?: NoScore;
 };
 
 const SIZES = new Set(['small', 'micro']);
@@ -180,9 +183,10 @@ const momentumWords = (score: number, day: string | null | undefined): string =>
 
 /**
  * The opened name. `scanFailed` is a failed read of today's scan: the price momentum part then says
- * so, rather than "Not scanned yet", which is for a name the scan does not cover.
+ * so, rather than "Not scanned yet", which is for a name the scan does not cover. `run` is the last scan: a name it
+ * covered and could not score says that instead.
  */
-export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFailed = false, fundMoves: StoredFundMove[] = [], fundStatus: FundFilingsStatus = 'read'): SmallCapDetail | null {
+export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFailed = false, fundMoves: StoredFundMove[] = [], fundStatus: FundFilingsStatus = 'read', run?: ScannerRun): SmallCapDetail | null {
   const momentum = marketMomentum(signals);
   const scanned = signals.find((signal) => !signal.sample && signal.symbol === symbol.toUpperCase())?.scoredDay;
   const company = smallCompanies(momentum).find((candidate) => candidate.symbol === symbol.toUpperCase());
@@ -197,6 +201,7 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
   const step = position ? tiers.findIndex((tier) => tier.nodes.some((entry) => entry.node.id === position.node.id)) : -1;
   const life = buildLifecycleCandidates(momentum, fundMoves).find((candidate) => candidate.symbol === company.symbol);
   const score = company.score;
+  const noScore = score.momentumMeasured ? undefined : noScoreFrom(run, company.symbol);
 
   const evidence: SmallCapLine[] = [];
   const sources: SmallCapSource[] = [];
@@ -238,12 +243,13 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
       part('Fits the theme', score.themeFit, themeName),
       part('Sits at a bottleneck', score.bottleneck, pinch?.name),
       part('Evidence', score.evidence),
-      score.momentumMeasured ? part('Price momentum', score.momentum, momentumWords(score.momentum, scanned)) : { name: 'Price momentum', reading: scanFailed ? 'Data unavailable' : 'Not scanned yet', share: null },
+      score.momentumMeasured ? part('Price momentum', score.momentum, momentumWords(score.momentum, scanned)) : { name: 'Price momentum', reading: scanFailed ? 'Data unavailable' : noScore ? noScoreReading(noScore) : 'Not scanned yet', share: null },
       part('Quality', score.financialQuality),
       part('Easy to trade', score.liquidity),
     ],
     why: company.whyItMatters,
     evidence,
     sources,
+    noScore,
   };
 }

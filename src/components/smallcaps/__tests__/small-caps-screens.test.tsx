@@ -130,6 +130,15 @@ describe('the small company research, picked out for the screens', () => {
     expect(buildSmallCapDetail('POWL', [], true)!.parts.find((part) => part.name === 'Price momentum')).toMatchObject({ reading: 'Data unavailable', share: null });
   });
 
+  it('says in the place of its button that the scan read it with too little data, and on which day', () => {
+    const run = { ...demoDashboardData.latestRun, finishedAt: '2026-12-23T20:05:00Z', unscored: { tooLittleData: ['POWL'], other: [] } };
+    render(<SmallCapName detail={buildSmallCapDetail('POWL', [], false, [], 'read', run)!} tickerPage="not-scanned" />);
+    const page = document.body.textContent!.replace(/\u00a0/g, ' ');
+    expect(page).toContain('Not enough data yet');
+    expect(page).toContain('Lyra scanned POWL on Thu 24 Dec, but there was not enough data for a score.');
+    expect(page).not.toMatch(/Not scanned yet|does not scan/);
+  });
+
   it('reads every part of every name in words, with the figure behind it as its bar', () => {
     for (const { symbol } of buildSmallCapsView([]).rows) {
       const company = scoreThemeCompanies(undefined, {}).find((entry) => entry.symbol === symbol)!;
