@@ -89,8 +89,13 @@ describe('ImportHoldings', () => {
     choose(FILE);
     fireEvent.click(await screen.findByRole('checkbox', { name: /BHP\.AX/ }));
     save();
-    await screen.findByText(/saved 1 name/i);
+    // The file also sells WOW.AX with no purchase. That sale is now offered and sent (#2164), so the count is of
+    // holdings, and an answer that says nothing of the sale did not save it.
+    await screen.findByText('Saved 1 holding.');
+    expect(screen.getByText('Your sales of WOW.AX could not be saved.')).toBeTruthy();
+    expect(screen.getByText('Your holdings were.')).toBeTruthy();
     expect(sent[0].holdings.map((row) => row.symbol)).toEqual(['CBA.AX', 'CBA.AX']);
+    expect((sent[0] as { sales?: { symbol: string }[] }).sales?.map((sale) => sale.symbol)).toEqual(['WOW.AX']);
     expect(sent[0].ifHeld).toBe('skip');
     expect(refresh).toHaveBeenCalled();
   });
@@ -140,7 +145,10 @@ describe('ImportHoldings', () => {
     choose(FILE);
     await screen.findByText('CBA.AX');
     save();
-    await screen.findByText(/saved 2 names/i);
+    // The file also sells WOW.AX with no purchase (#2164). Sales are not kept on a device, and the screen says so.
+    await screen.findByText('Saved 2 holdings.');
+    expect(screen.getByText('Sales are saved only in an account.')).toBeTruthy();
+    expect(screen.queryByText(/could not be saved/)).toBeNull();
     expect(screen.getByText(/^CBA\.AX saved with no purchase date/)).toBeTruthy();
     expect(loadLocalHoldings()).toEqual([
       { symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 },
@@ -250,7 +258,12 @@ describe('ImportHoldings', () => {
     expect(screen.getByText('0 of 3 names selected')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
     save();
-    await screen.findByText('Saved 1 name.');
+    // The file also sells WOW.AX with no purchase. That sale is now offered and sent (#2164), so the count is of
+    // holdings, and an answer that says nothing of the sale did not save it.
+    await screen.findByText('Saved 1 holding.');
+    expect(screen.getByText('Your sales of WOW.AX could not be saved.')).toBeTruthy();
+    // One holding was not saved either, so the screen does not say the holdings were.
+    expect(screen.queryByText('Your holdings were.')).toBeNull();
     expect(screen.getByText(/BHP.AX was not saved. Check the listing./)).toBeTruthy();
     expect(view).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'View holdings' }));
