@@ -16,7 +16,7 @@ export default async function SavedPage() {
     if (s.sample) continue;
     // The scan's own move for the day, or null when it was not read: a missing move is never a flat day.
     const dayChangePct = dayMove(s.symbol, { signal: s })?.pct ?? null;
-    current[s.symbol] = { score: s.score, scoreDelta: s.scoreDelta, close: s.close, dayChangePct, closeAt: s.lastUpdated, priceDay: s.priceDay, priceFinal: s.priceFinal, companyName: s.companyName, status: s.status, group: groups[s.symbol] };
+    current[s.symbol] = { score: s.score, scoreDelta: s.scoreDelta, close: s.close, dayChangePct, closeAt: s.lastUpdated, priceDay: s.priceDay, priceFinal: s.priceFinal, scoreDay: s.scoredDay, companyName: s.companyName, status: s.status, group: groups[s.symbol] };
   }
 
   return (
