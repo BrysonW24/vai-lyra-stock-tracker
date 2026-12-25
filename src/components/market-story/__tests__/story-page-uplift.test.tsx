@@ -6,6 +6,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
+import type { StorySnapshot } from '@/lib/market-story/build-facts';
+import { figuresSession } from '@/lib/market-story/figure-day';
 import { sessionLine } from '@/lib/market-story/load';
 import type { StoryPayload } from '@/lib/market-story/load';
 
@@ -62,12 +64,25 @@ describe('the /story page', () => {
 });
 
 describe('the session line under the title', () => {
-  it('names the session by its New York date and says when it has closed', () => {
-    // 17 Dec 8:00am Sydney = 16 Dec 4:00pm New York, the close.
-    expect(sessionLine(new Date('2026-12-16T21:00:00Z'))).toBe('Wed 16 Dec, at the US close');
-    // A Saturday in Sydney is still Friday's session.
-    expect(sessionLine(new Date('2026-12-19T02:00:00Z'))).toBe('Fri 18 Dec, at the US close');
-    // During the session it is open, not closed.
-    expect(sessionLine(new Date('2026-12-16T17:00:00Z'))).toBe('Wed 16 Dec, US session open');
+  const read = (over: Partial<StorySnapshot>): string | null => {
+    const session = figuresSession({ ...base.snapshot!, ...over });
+    return session && sessionLine(session);
+  };
+  const day = (date: string) => ({ sp500: date, nasdaq: date, dow: date });
+
+  it("names the figures' own session and says when it has closed, however old the snapshot is", () => {
+    expect(read({ days: day('2026-12-16'), movingAt: {} })).toBe('Wed 16 Dec, at the US close');
+    const at = '2026-12-16T17:00:00Z';
+    expect(read({ days: day('2026-12-16'), movingAt: { sp500: at, nasdaq: at, dow: at } })).toBe('Wed 16 Dec, US session open');
+  });
+
+  it('gives the day alone when the snapshot does not say whether it had closed', () => {
+    expect(read({ days: day('2026-12-16') })).toBe('Wed 16 Dec');
+  });
+
+  it('claims no session for figures from different days, with no day, or that are samples', () => {
+    expect(read({ days: { ...day('2026-12-16'), dow: '2026-12-15' }, movingAt: {} })).toBeNull();
+    expect(read({})).toBeNull();
+    expect(read({ days: day('2026-12-16'), movingAt: {}, source: 'sample' })).toBeNull();
   });
 });

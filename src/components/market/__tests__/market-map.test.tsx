@@ -8,6 +8,7 @@ import { HoldingsMapCard } from '@/components/portfolio/HoldingsMapCard';
 import { heatMarket } from '@/lib/market/heat-map';
 import type { ScanListRow } from '@/lib/market/scan-list';
 import { holdingsMap } from '@/lib/portfolio-map';
+import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import type { DashboardData, PortfolioHolding, SignalRow } from '@/types/scanner';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, back: () => {} }), usePathname: () => '/' }));
@@ -118,7 +119,8 @@ describe('Every sector', () => {
 
 describe("Portfolio's map", () => {
   const held = (symbol: string, marketValue: number) => ({ symbol, quantity: 1, averagePrice: 1, currentPrice: 158.2, marketValue, currency: 'AUD' }) as PortfolioHolding;
-  const draw = (holdings: PortfolioHolding[], onOpen?: (holding: PortfolioHolding) => void) =>
+  const draw = (book: PortfolioHolding[], onOpen?: (holding: PortfolioHolding) => void) => {
+    const holdings = withPortfolioWeights(book);
     render(
       <HoldingsMapCard
         holdings={holdings}
@@ -131,6 +133,7 @@ describe("Portfolio's map", () => {
         source="Prices: Yahoo Finance, Wed close"
       />,
     );
+  };
 
   it('starts at how it is sized, with no second total, and says each share', () => {
     draw([held('CBA.AX', 600), held('CSL.AX', 300), held('BHP.AX', 100)]);

@@ -30,7 +30,6 @@ import { SimpleScores } from '@/components/simple/SimpleScores';
 import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayout';
 import { HomeDate } from '@/components/HomeDate';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
-import { latestSession } from '@/lib/home-words';
 import { computeGoalProgress } from '@/lib/goal';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { directCallsAllowed } from '@/lib/ai/recommend/levels';
@@ -236,7 +235,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'market-story', node: <MarketStoryCard /> },
     { id: 'world', node: <HomeWorld /> },
     calmWidget('economy'),
-    { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} tickers={data.tickers} session={latestSession(data)} events={reportDates} /> },
+    { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} tickers={data.tickers} events={reportDates} /> },
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} run={data.latestRun} demo={data.mode === 'demo'} /> },
     { id: 'countdown', node: <CatalystCountdown events={calendar?.events ?? []} calendarSource={calendar?.source ?? 'sample'} pageMode={data.mode} /> },
     { id: 'evening-briefing', node: <HomeEveningBriefing /> },

@@ -1,5 +1,6 @@
 'use client';
 
+import { HandsOver } from '@/components/HandsOver';
 import { endedListing, holdingAdvice } from '@/lib/ended-listings';
 import { dayMove } from '@/lib/day-move';
 import { moveDayWords, moveSession } from '@/lib/home-words';
@@ -8,7 +9,7 @@ import { dayLabel, localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
 import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
-import { bookOf, convert, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal, addPurchaseDateHref, splitUnclearFix, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
+import { bookOf, convert, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal, ADD_PURCHASE_DATE_HREF, splitUnclearFix, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -21,13 +22,15 @@ import { planRowWords, planStatus, planTag, type PlanRead } from '@/lib/holding-
 import { HoldingPage, OpenHoldingButton, useOpenedHolding, usePhone, type HoldingFigure } from '@/components/portfolio/HoldingPage';
 import { companyLine, groupsBySymbol } from '@/lib/group-names';
 import { howItWorks } from '@/lib/how-it-works-links';
-import { barPriceAsOf, closeDayOf, lastCloseWords, sharedCloseDay, type PriceStamp } from '@/lib/price-as-of';
+import { barPriceAsOf, closeDayOf, lastCloseWords, priceStampOf, sharedCloseDay } from '@/lib/price-as-of';
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
 import { BookFigures } from '@/components/portfolio/BookFigures';
 import { HoldingsMapCard, HoldingsMapPending } from '@/components/portfolio/HoldingsMapCard';
-import { holdingsMap, mapDays } from '@/lib/portfolio-map';
-import { dayFigure } from '@/lib/portfolio-figures';
+import { holdingsMap } from '@/lib/portfolio-map';
+import { SoldSharesRow } from '@/components/portfolio/SoldSharesRow';
+import { DayStepsCard } from '@/components/portfolio/DayStepsCard';
+import { dayParts } from '@/lib/portfolio-figures';
 import { TradeCheckRow } from '@/components/portfolio/TradeCheckRow';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
@@ -121,8 +124,6 @@ const formatQuantity = formatShares;
 /** How long a removal can be undone. */
 export const UNDO_MS = 8000;
 const keyOf = (holding: PortfolioHolding) => holding.id ?? holding.symbol;
-const priceStampOf = (holding: PortfolioHolding): PriceStamp =>
-  ({ stamp: holding.priceAsOf, symbol: holding.symbol, sessionDate: holding.priceSessionDate, priceDay: holding.priceBarDay, priceFinal: holding.priceFinal });
 const sameHolding = (a: PortfolioHolding, b: PortfolioHolding) => (a.id && b.id ? a.id === b.id : a.symbol === b.symbol);
 
 /**
@@ -140,6 +141,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // deploy) still consults isSupabaseConfigured(), preserving existing behavior for that case.
   const soloMode =
     data.mode === 'solo' ? true : data.mode === 'supabase' ? false : !isSupabaseConfigured();
+  /** Sales from a broker file are saved only in an account. */
+  const salesKept = data.mode === 'supabase' && !demo;
   const [book, setHoldings] = useState<PortfolioHolding[]>(data.portfolio);
   // A tapped Remove hides the holding for UNDO_MS and only then deletes it (row 617): one tap cannot empty the book.
   const [pending, setPending] = useState<PortfolioHolding | null>(null);
@@ -174,7 +177,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     setAdding(false);
     setImportOpen(false);
     setAdded(message);
-    if (window.location.hash === '#add-holding') {
+    if (['#add-holding', '#import'].includes(window.location.hash)) {
       // null, not the entry's own state: Next skips an entry that already carries its state, so it would
       // go on believing the address ends in #add-holding and the next refresh would put it back.
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -196,7 +199,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const { openedKey, openHolding, closeHolding } = useOpenedHolding();
   const [lastTrade, setLastTrade] = useState('-');
   const [removing, setRemoving] = useState<string | null>(null);
-  // The add form waits behind the one Add holding button; a link to #add-holding opens it.
+  // The add form waits behind the one Add holding button; a link to #add-holding opens it, and #import opens it at the broker file.
   const [adding, setAdding] = useState(false);
   // Only when the form opens: opening or closing the import link later leaves the focus where it is.
   const focusedForm = useRef(false);
@@ -208,7 +211,11 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     document.querySelector<HTMLElement>(selector)?.focus();
   }, [adding, importOpen]);
   useEffect(() => {
-    const open = () => window.location.hash === '#add-holding' && setAdding(true);
+    const open = () => {
+      const { hash } = window.location;
+      if (hash === '#add-holding' || hash === '#import') setAdding(true);
+      if (hash === '#import') setImportOpen(true);
+    };
     open();
     window.addEventListener('hashchange', open);
     return () => window.removeEventListener('hashchange', open);
@@ -495,7 +502,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const audPerUsd = data.fx?.usdPer.AUD ? 1 / data.fx.usdPer.AUD : null;
   const days = worth.map(({ currency }) => {
     const rows = worth.length === 1 ? holdings : holdings.filter((holding) => currencyOf(holding) === currency);
-    return dayFigure(rows, sessionMove, currency, audPerUsd, (counted) => moveDayWords(counted.map(moveSource)));
+    return dayParts(rows, sessionMove, currency, audPerUsd, (counted) => moveDayWords(counted.map(moveSource)));
   });
   // The heat map: each name by what it is worth, in the currency the total is printed in.
   const heldMap = holdingsMap({
@@ -504,8 +511,11 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     into: (amount, from, to) => convert(amount, from, to, worth.length === 1 ? data.fx ?? null : null),
     moveOf: sessionMove,
   });
-  const mapRead = mapDays(heldMap.maps.flatMap((map) => map.names).filter((name) => name.move !== null).map((name) => moveSession(moveSource(name.holding))));
-  const mapDay = mapRead.day ? dayLabel(mapRead.day) : null;
+  // Its moves are dated by the rule Step by step reads: one day only when every move is from it, else "last session".
+  const mapMoves = heldMap.maps.flatMap((map) => map.names).filter((name) => name.move !== null).map((name) => moveSource(name.holding));
+  const mapWhen = moveDayWords(mapMoves);
+  const mapSession = mapWhen === 'last session' ? null : moveSession(mapMoves[0]!);
+  const mapDay = mapSession ? `${dayLabel(mapSession.day)}${mapSession.open ? ', so far' : ''}` : mapMoves.length ? mapWhen : null;
   function showList() {
     const list = document.querySelector<HTMLElement>('[data-holdings-list]');
     list?.focus({ preventScroll: true });
@@ -662,6 +672,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           />
         </div>
       )}
+      {/* A person who has sold everything can still see and remove their saved sales. */}
+      {empty && !adding && salesKept && <ul className="terminal-panel rounded-card px-4 empty:hidden"><SoldSharesRow /></ul>}
       {/* The first card of portfolio-v3.html: the holdings against the S&P 500 as a picture. A sample book gets its own later. */}
       {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && (
         <AgainstIndexCard holdings={holdings} account={data.mode === 'supabase'} />
@@ -675,7 +687,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               <div className="mt-1 min-h-10">{readingPrices}</div>
             </div>
           ) : (
-            <BookFigures holdings={holdings} worth={worth} days={days} fx={data.fx ?? null} account={data.mode === 'supabase'} dividends={showDividends} />
+            <BookFigures holdings={holdings} worth={worth} days={days.map(({ figure }) => figure)} fx={data.fx ?? null} account={data.mode === 'supabase'} dividends={showDividends} />
           )}
           {pendingCosts.length > 0 && (
             <div className="mt-2 space-y-1 px-1 text-xs text-ink-2">
@@ -700,7 +712,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
             <p>Share count unclear after a split for {unresolvedNames.join(', ')}. Left out of value, cost and gain.</p>
             {unclearFix.lines.map((line) => <p key={line}>{line}</p>)}
             {unclearFix.needDate.map((symbol) => (
-              <TextAction key={symbol} href={addPurchaseDateHref(symbol)} label={unclearFix.needDate.length > 1 ? `Add purchase date for ${symbol}` : 'Add purchase date'} ariaLabel={`Add purchase date for ${symbol}`} />
+              <HandsOver key={symbol} to="purchase-date" symbol={symbol}>
+                <TextAction href={ADD_PURCHASE_DATE_HREF} label={unclearFix.needDate.length > 1 ? `Add purchase date for ${symbol}` : 'Add purchase date'} ariaLabel={`Add purchase date for ${symbol}`} />
+              </HandsOver>
             ))}
           </div>
         )}
@@ -709,17 +723,20 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       </div>
       )}
 
-      {bookRead && !empty && !adding && !opened && (pricesPending ? <HoldingsMapPending names={uniqueNames(holdings).length} /> : (
+      {/* What moved the day, over the holdings it moved (chart-waterfall-v3.html). Real figures only, so never a sample book. */}
+      {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && <DayStepsCard days={days} />}
+
+      {/* Then the same holdings by size (chart-heat-map-v3.html), real figures only as well. */}
+      {bookRead && !empty && !adding && !opened && !sampleBook && (pricesPending ? <HoldingsMapPending names={uniqueNames(holdings).length} /> : (
         <HoldingsMapCard
           holdings={holdings}
           read={heldMap}
-          day={mapDay && mapRead.soFar ? `${mapDay}, so far` : mapDay}
-          eachDay={mapRead.each}
+          day={mapDay}
           whenOf={(holding) => moveDayWords([moveSource(holding)])}
           hrefOf={(holding) => (openState(holding) === 'retired' ? undefined : `/tickers/${holding.symbol}`)}
           onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}
           onRest={showList}
-          source={`Prices: Yahoo Finance${mapRead.open ? ', session open' : mapDay && !mapRead.soFar ? `, ${mapDay.split(' ')[0]} close` : ''}`}
+          source={`Prices: Yahoo Finance${mapSession ? (mapSession.open ? ', session open' : `, ${dayLabel(mapSession.day).split(' ')[0]} close`) : ''}`}
         />
       ))}
 
@@ -1056,6 +1073,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               <DividendsPanel data={{ mode: data.mode, portfolio: holdings }} />
             </OpeningRow>
           )}
+          {salesKept && <SoldSharesRow />}
         </ul>
       )}
       <div className="px-1" data-portfolio-source>
