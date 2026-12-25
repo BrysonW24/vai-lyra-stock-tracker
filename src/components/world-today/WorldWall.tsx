@@ -102,7 +102,7 @@ export function WorldWall({ world }: { world: World }) {
                       <div className="hidden xl:block">
                         <GroupLabel>{part ? `${market.title}: ${part}` : title}</GroupLabel>
                       </div>
-                      <TrendTiles wide label={title} frame={`${frameName.toLowerCase()} trend`} tiles={tiles.map((tile) => asTrend(tile, frame))} />
+                      <TrendTiles label={title} frame={`${frameName.toLowerCase()} trend`} tiles={tiles.map((tile) => asTrend(tile, frame))} />
                     </div>
                   ))}
                 </div>

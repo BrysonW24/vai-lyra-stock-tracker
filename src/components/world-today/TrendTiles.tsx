@@ -11,13 +11,14 @@ const SHAPE = { up: 'M0 9 5 1l5 8z', flat: 'M0 4h10v3H0z', down: 'M0 1l5 8 5-8z'
 const SHAPE_FILL = { up: 'fill-positive', flat: 'fill-ink-3', down: 'fill-negative' } as const;
 
 /**
- * Markets as small tiles, as daily-charts/index.html draws the wall: three across on the smallest phone, four on
- * the rest, and with `wide` ten across on a laptop. Direction shows by shape as well as colour. Each opens the
- * chart's page. `label` names the list, `frame` what a tile's direction is of ("week trend").
+ * Markets as small tiles, as daily-charts/index.html draws the wall: three across on the smallest phones, four from 375
+ * and more on a laptop. A tile is never under 74px, which leaves every name the 66px that fit.test.ts holds it to, so none
+ * is cut. Direction shows by shape as well as colour. Each opens the chart's page. `label` names the list, `frame` what a
+ * tile's direction is of ("week trend").
  */
-export function TrendTiles({ tiles, label, frame, wide = false }: { tiles: TrendTile[]; label: string; frame?: string; wide?: boolean }) {
+export function TrendTiles({ tiles, label, frame }: { tiles: TrendTile[]; label: string; frame?: string }) {
   return (
-    <ul aria-label={label} className={`grid grid-cols-3 gap-[4px] min-[360px]:grid-cols-4 ${wide ? 'xl:grid-cols-10' : ''}`}>
+    <ul aria-label={label} className="grid grid-cols-[repeat(auto-fill,minmax(74px,1fr))] gap-[4px]">
       {tiles.map(({ id, short, name, mark, why }) => (
         <li key={id} className="min-w-0">
           <Link
@@ -26,7 +27,7 @@ export function TrendTiles({ tiles, label, frame, wide = false }: { tiles: Trend
             title={name}
             aria-label={`${name}, ${mark ? `${frame ? `${frame} ` : ''}${TREND_WORDS[mark]}` : why}`}
             data-mark={mark ?? 'none'}
-            className={`grid min-h-[44px] content-between rounded-[6px] px-[5px] py-[4px] text-small font-medium transition hover:opacity-80 ${mark ? `${FILL[mark]} text-ink` : 'border border-dashed border-line-strong text-ink-3'}`}
+            className={`grid min-h-[44px] content-between rounded-[6px] py-[4px] pl-[4px] pr-[3px] text-small font-medium transition hover:opacity-80 ${mark ? `${FILL[mark]} text-ink` : 'border border-dashed border-line-strong text-ink-3'}`}
           >
             <span className="truncate">{short}</span>
             {mark ? (

@@ -15,7 +15,7 @@ export interface ChartEntry {
   kind: string;
   exchange: string | null;
   pair?: string;
-  /** The name on a tile, and the one used where charts of different groups sit together. */
+  /** The name on a tile, and the one used where charts of different groups sit together. Both are written by hand to fit the narrowest tile. */
   short?: string;
   alone?: string;
   /** Splits a class into two groups of tiles: "us_sectors". */
@@ -62,7 +62,7 @@ const PUBLISHERS: Record<string, string> = {
   ecb_fx: 'European Central Bank',
   ecb_yc: 'European Central Bank',
   mof: 'Ministry of Finance Japan',
-  boc: 'Bank of Canada',
+  boc: 'The Bank of Canada',
   norges: 'Norges Bank',
   ofr: 'Office of Financial Research',
 };

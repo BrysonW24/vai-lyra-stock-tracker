@@ -42,7 +42,7 @@ re-discovered. Authors draft, verifiers try to KILL each row:
   a disclosed backing event with an actor the backing engine can match
   (`GOVERNMENT_ACTORS` / `HYPERSCALER_ACTORS` regexes in `src/lib/small-cap-lifecycle.ts`)
   - the content coherence tests enforce this and WILL go red on an unbacked small cap.
-- **Attach keywords** (`workers/scout/attach.py` theme index source): the terms that let
+- **Attach phrases** (the theme's entry in `workers/scout/theme_phrases.py`): the whole names and phrases that let
   the scout map FUTURE news to this vertical - this is what closes the loop (the signal
   that announced the vertical starts populating it instead of banking as unmapped).
 - **Gate:** every verifier verdict resolved; no company row without a live-verified
@@ -53,7 +53,7 @@ re-discovered. Authors draft, verifiers try to KILL each row:
 - Append the JSONL rows, run `npm run content:build`, then the full gates:
   `npm run type-check && npm test && npm run lint` (the content coherence suite inside
   Vitest is the real judge here) and `node scripts/py.mjs -m pytest tests/ -q`
-  (attach tests cover the new keywords - add a pin: the vertical's headline entity must
+  (a theme with no phrases fails the attach tests - add a pin: the vertical's headline entity must
   attach, and a bare unrelated headline must not).
 - **Gate:** all green LOCALLY before any branch is pushed.
 

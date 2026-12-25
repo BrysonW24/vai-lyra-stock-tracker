@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { Action } from '@/components/ScreenKit';
+import { Action, TextAction } from '@/components/ScreenKit';
 import { TextField } from '@/components/ScreenKitForms';
 import { outsideScan as outsideList, SOLO_NOT_SCORED_SHORT } from '@/lib/solo-not-scored';
 import { SuggestionNote } from '@/components/SuggestionNote';
@@ -20,7 +20,8 @@ import { formatCurrency, formatNumber } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
 import { quoteWhen, quotedPriceLine, type QuoteWhen } from '@/lib/price-as-of';
 import { WATCH_FORM_MORE_EVENT } from '@/components/watchlist/WatchlistIntro';
-import { useAlertSheetOpen } from '@/components/watchlist/BookAlerts';
+import { useAlertSheetOpen, useLevelHeld } from '@/components/watchlist/BookAlerts';
+import { savedButHeld } from '@/lib/alert-status';
 import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 
 /**
@@ -51,6 +52,7 @@ export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
     requireVolumeRatio: '0.0',
     notes: '',
   });
+  const levelHeld = useLevelHeld(formData.symbol);
   const [status, setStatus] = useState<{ type: 'idle' | 'loading' | 'success' | 'error'; message?: string }>({
     type: 'idle',
   });
@@ -255,7 +257,7 @@ export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
     <form onSubmit={handleSubmit} noValidate className="grid gap-[8px]">
       {/* One line: the ticker, an optional price level and Add. The boxes name themselves; their labels
           are kept for screen readers. The score and the note sit behind More. */}
-      <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_auto] items-start gap-[8px]">
+      <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(98px,1fr)_auto] items-start gap-[8px]">
         <TextField
           label="Ticker"
           placeholder="Ticker"
@@ -315,6 +317,12 @@ export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
           {status.type === 'loading' ? (editingId ? 'Saving...' : 'Adding...') : editingId ? 'Save' : 'Add'}
         </Action>
       </div>
+      {/* Said while a level is in the box, before it is saved. */}
+      {levelHeld && formData.targetPrice.trim() !== '' && (
+        <p data-level-held role="status" className="text-sub text-ink-2">
+          {savedButHeld(levelHeld.line)}{levelHeld.settings && <> <TextAction label="Settings" href="/account/notifications" /></>}
+        </p>
+      )}
       {priceNote && <p data-price-note className="text-sub text-ink-3">{priceNote}</p>}
 
       {/* Closed, More sits under the add row; open, its fields come first and Less closes them. */}

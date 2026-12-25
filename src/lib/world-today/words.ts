@@ -86,14 +86,16 @@ export const highWords = (gap: number, chart: Shown) => (gap >= 0 ? 'At the high
 /** "A", "A and B", "A, B and C". */
 export const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
-/** The notice over what changed. Being beaten is rare, and about one turn in forty would look special by luck. */
+/** The notice over what changed: whether any turn has, by the strict rule, a past record of prices going on its way more often than they usually do. That is rare, and about one turn in forty would look special by luck. */
 export function recordNotice({ charts, better, worse }: { charts: number; better: string[]; worse: string[] }): { headline: string; lines: string[] } | null {
   if (charts === 0) return null;
-  const headline = better.length === 0 ? 'None beats its usual record' : `${listed(better)} ${better.length === 1 ? 'beats its' : 'beat their'} usual record`;
+  const headline = better.length === 0 ? 'No turn here beats its usual record' : `${listed(better)} ${better.length === 1 ? 'beats its' : 'beat their'} usual record`;
   return {
     headline,
     lines: [
-      ...(better.length ? ['With this many turns read each day, one or two look special by luck.'] : []),
+      ...(better.length
+        ? ['After past turns like this, prices kept going more often than usual.', 'With this many turns read each day, one or two look special by luck.']
+        : ['After past turns like these, prices did not clearly keep going more often than usual.']),
       ...(worse.length ? [`${listed(worse)} carried on less often than usual.`] : []),
     ],
   };

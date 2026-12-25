@@ -343,7 +343,7 @@ flowchart LR
     AI --> OI[OrderIntent built<br/>CODE]
     OI --> R[Risk gate<br/>CODE]
     R --> A[User approval<br/>YOU]
-    A --> F[Paper fill<br/>CODE<br/>real price + fee + slippage]
+    A --> F[Paper fill<br/>CODE<br/>real price + fee + currency cost + slippage]
     F --> P[Position and P/L<br/>CODE]
     P --> T[Track record<br/>equity curve, win rate, expectancy]
     LIVE[Live trading] -. disabled .-> R

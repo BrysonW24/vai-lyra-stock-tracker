@@ -42,7 +42,7 @@ export function ChartPage({ facts }: { facts: ChartFacts }) {
       <div className="grid gap-[12px]">
         <Notice
           kind="caution"
-          headline={state === 'stuck' ? 'This price has stopped moving' : publisher ? `Waiting on ${publisher === 'Yahoo' || publisher === 'Norges Bank' ? '' : 'the '}${publisher}` : 'Waiting on a newer figure'}
+          headline={state === 'stuck' ? 'This price has stopped moving' : publisher ? `Waiting on ${publisher === 'Yahoo' || publisher === 'Norges Bank' ? '' : 'the '}${publisher.replace(/^The /, '')}` : 'Waiting on a newer figure'}
           lines={state === 'stuck' ? ['The source keeps sending the same one.', 'No trend is shown.'] : [`Last figure is ${when}.`, 'It is left out of every count.']}
         />
         <section className="terminal-panel rounded-card p-[16px]">
