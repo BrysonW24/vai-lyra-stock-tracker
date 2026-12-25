@@ -5,7 +5,9 @@
  * - a marker is set before reloading; while it is there, no second reload;
  * - the marker is cleared only after a page has stayed up for a while with no such error;
  * - whatever happens, a tab reloads itself at most MAX_RELOADS times;
- * - it never reloads itself while the browser says there is no connection.
+ * - it never reloads itself while the browser says there is no connection;
+ * - it never reloads itself for a file that is still on the server. Safari reports a file as failed when a person
+ *   leaves a page that was still fetching it, and a reload then brings back the page they left.
  *
  * Without sessionStorage there is nothing to remember a reload by, so none happens.
  */
@@ -15,7 +17,18 @@ export const MAX_RELOADS = 3;
 /** How long a page must stay up before the next missing file may reload it again. */
 export const SETTLED_MS = 30_000;
 
+/**
+ * How long a page gives a visit to happen. Until then it doesn't say a file did not load, because the reader may only be
+ * leaving, and the bar's Reload would cancel the visit. It waits this long after every stopped file, whether or not the
+ * browser said the page was being left: an iPhone may never say it. So the bar can show only on a page that is still up
+ * this long after the file stopped.
+ */
+export const LEAVING_MS = 20_000;
+
 const CHUNK_MESSAGE = /Loading (CSS )?chunk [^ ]+ failed|Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i;
+
+/** The address of a page file, as a failure's own words give it. */
+const FILE_ADDRESS = /https?:[^\s)]+\/_next\/static\/[^\s)]+/;
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -37,6 +50,20 @@ export function isChunkLoadError(error: unknown): boolean {
  * loses whatever was typed, so the page stays and offers Reload instead. Only a plain "no" from the browser counts.
  */
 const offline = (): boolean => typeof navigator !== 'undefined' && navigator.onLine === false;
+
+/** The file that failed, when the error says which one. */
+function failedFile(error: unknown): string | null {
+  const { request, message } = (error ?? {}) as { request?: unknown; message?: unknown };
+  return FILE_ADDRESS.exec(`${request ?? ''} ${message ?? ''}`)?.[0] ?? null;
+}
+
+/** True when the server no longer has the file, or the error doesn't say which file it was. The inline guard below asks the same way. */
+export async function fileIsGone(error: unknown): Promise<boolean> {
+  const file = failedFile(error);
+  if (!file) return true;
+  const answer = await fetch(file, { method: 'HEAD', cache: 'no-store' }).catch(() => null);
+  return answer !== null && !answer.ok;
+}
 
 /** True once per broken page: the caller should reload now. */
 export function claimReload(error: unknown, storage: () => Store = () => window.sessionStorage): boolean {
@@ -73,19 +100,30 @@ export function resetChunkReloadForTests(): void {
 /**
  * The same guard as claimReload, as plain text for an inline <script> in the page head. It has to be
  * inline: when a deploy removed the page's own script files, nothing that lives in a chunk can run, and
- * React never starts, so no error boundary can catch it. It reloads once (same marker, same cap), and if
- * that is spent it puts a visible "Lyra could not load part of this page - Reload" bar on the page instead of leaving it blank.
+ * React never starts, so no error boundary can catch it. It asks the server whether the file is gone (or reads that
+ * the browser was already told so), and reloads once if it is (same marker, same cap). It never reloads a page that is on its way out. If the file is still there, or
+ * the reload is spent, it puts a visible "Lyra could not load part of this page - Reload" bar on the page instead of leaving it blank.
  */
 export const CHUNK_GUARD_SCRIPT = `(function(){
-var W=window,M=${JSON.stringify(MARKER)},C=${JSON.stringify(COUNT)},MAX=${MAX_RELOADS},RE=new RegExp(${JSON.stringify(CHUNK_MESSAGE.source)},'i');
+var W=window,M=${JSON.stringify(MARKER)},C=${JSON.stringify(COUNT)},MAX=${MAX_RELOADS},RE=new RegExp(${JSON.stringify(CHUNK_MESSAGE.source)},'i'),AT=new RegExp(${JSON.stringify(FILE_ADDRESS.source)}),LEFT=0,GOING=0;
 function claim(){try{var s=W.sessionStorage,u=Number(s.getItem(C)||0);if(s.getItem(M)||u>=MAX)return false;s.setItem(M,'1');s.setItem(C,String(u+1));return s.getItem(M)==='1'}catch(e){return false}}
-function bar(){var d=W.document;if(!d||d.getElementById('lyra-updated'))return;var b=d.createElement('div');b.id='lyra-updated';b.setAttribute('role','alert');
+function bar(){W.__lyraChunkFailed=true;var d=W.document;if(!d||d.getElementById('lyra-updated'))return;var b=d.createElement('div');b.id='lyra-updated';b.setAttribute('role','alert');
 b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483647;display:flex;gap:12px;align-items:center;justify-content:center;padding:12px 16px;background:#2a1f0f;color:#eef3f8;border-bottom:1px solid #9a6a1f;font:14px -apple-system,BlinkMacSystemFont,system-ui,sans-serif';
 var t=d.createElement('span');t.textContent=${JSON.stringify(UPDATED_TITLE + ' - ' + UPDATED_HINT)};var k=d.createElement('button');k.type='button';k.textContent=${JSON.stringify(UPDATED_BUTTON)};
 k.style.cssText='padding:0 18px;min-height:44px;min-width:44px;border-radius:8px;border:1px solid #9a6a1f;background:#f3a33a;color:#07090c;font:inherit;font-weight:600;cursor:pointer';k.onclick=function(){W.location.reload()};
 b.appendChild(t);b.appendChild(k);(d.body||d.documentElement).appendChild(b)}
-function hit(){W.__lyraChunkFailed=true;if(!(W.navigator&&W.navigator.onLine===false)&&claim())W.location.reload();else bar()}
-W.addEventListener('error',function(e){var t=e&&e.target;if(t&&(t.tagName==='SCRIPT'||t.tagName==='LINK')){var u=String(t.src||t.href||'');if(u.indexOf('/_next/static/')>-1)hit();return}
-if(e&&e.message&&RE.test(String(e.message)))hit()},true);
-W.addEventListener('unhandledrejection',function(e){var r=(e&&e.reason)||{};if(r.name==='ChunkLoadError'||RE.test(String(r.message||'')))hit()});
+function act(){W.__lyraChunkFailed=true;if(claim())W.location.reload();else bar()}
+function told(u){try{return W.performance.getEntriesByName(u).some(function(e){return e.responseStatus>=400})}catch(e){return false}}
+function leaving(){return GOING+${LEAVING_MS}-Date.now()}
+function hit(u){if(W.navigator&&W.navigator.onLine===false)return bar();if(!u||!W.fetch)return act();
+var here=LEFT,wait=setTimeout(say,${LEAVING_MS});
+function say(){if(LEFT!==here)return;var more=leaving();if(more>0)wait=setTimeout(say,more);else bar()}
+function answer(gone){if((gone||told(u))&&LEFT===here&&leaving()<=0){clearTimeout(wait);act()}}
+W.fetch(u,{method:'HEAD',cache:'no-store'}).then(function(r){answer(!r.ok)},function(){answer(false)})}
+function file(r){var m=AT.exec((r.request||'')+' '+(r.message||''));return m&&m[0]}
+W.addEventListener('pagehide',function(){LEFT++});
+W.addEventListener('beforeunload',function(){GOING=Date.now()});
+W.addEventListener('error',function(e){var t=e&&e.target;if(t&&(t.tagName==='SCRIPT'||t.tagName==='LINK')){var u=String(t.src||t.href||'');if(u.indexOf('/_next/static/')>-1)hit(u);return}
+if(e&&e.message&&RE.test(String(e.message)))hit(file(e))},true);
+W.addEventListener('unhandledrejection',function(e){var r=(e&&e.reason)||{};if(r.name==='ChunkLoadError'||RE.test(String(r.message||'')))hit(file(r))});
 })();`;

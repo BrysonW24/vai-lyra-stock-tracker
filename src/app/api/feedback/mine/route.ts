@@ -1,4 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { readJsonCapped, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
+import { tooLargeAnswer } from '@/lib/api/size-limit';
 import { clientIp } from '@/lib/api/ai-guard';
 import { accountRaised, readStates, signedInReader, takeOffAccount } from '@/lib/feedback/mine';
 import { isIssueUrl, issueNumbers, type MineAnswer, type RaisedIssue } from '@/lib/feedback/raised';
@@ -41,7 +43,8 @@ export async function DELETE(request: NextRequest) {
   const refused = await tooMany(request);
   if (refused) return refused;
 
-  const body = (await request.json().catch(() => null)) as { url?: unknown } | null;
+  const { body, tooLarge } = await readJsonCapped<{ url?: unknown }>(request, SETTINGS_SAVE_BYTES);
+  if (tooLarge) return tooLargeAnswer('That is too much to read at once, so nothing was removed.');
   const url = body?.url;
   if (!isIssueUrl(url)) return NextResponse.json({ ok: false }, { status: 400 });
   const reader = await signedInReader();

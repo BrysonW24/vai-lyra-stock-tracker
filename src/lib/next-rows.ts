@@ -22,6 +22,7 @@ import { oneNameLimit } from '@/lib/size-limit';
 import { tradeCurrency } from '@/lib/symbols';
 import { buildNeedsYou, everyReached, priceDay, type ReachedFact, type TodayInput } from '@/lib/today';
 import { clockIn } from '@/lib/timezone';
+import type { HandOver } from '@/lib/hand-over';
 import { tradeCheckHref } from '@/lib/trade-check';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -39,7 +40,8 @@ export interface NextRow {
   detail: string;
   /** The day the fact is from, or the day it falls on (YYYY-MM-DD). Null for something not set up, which has none. */
   date: string | null;
-  action: { label: string; href: string };
+  /** `handsOver`: the name the link passes on through HandsOver, where its address doesn't say it. */
+  action: { label: string; href: string; handsOver?: { to: HandOver; symbol: string } };
 }
 
 export interface NextInput extends TodayInput {
@@ -117,7 +119,7 @@ function reachedRows(input: NextInput): NextRow[] {
         text: `${fact.symbol} is ${whole > (fact.line as number) ? whole : fact.value.toFixed(1)}% of your portfolio`,
         detail: `${limit.own ? `Above your limit of ${limit.pct}% in one name` : `Above ${limit.pct}% in one name, the limit until you set yours`}${on(fact)}`,
         date: fact.day,
-        action: { label: 'Open the trade check', href: tradeCheckHref(fact.symbol) },
+        action: { label: 'Open the trade check', href: tradeCheckHref(), handsOver: { to: 'trade-check', symbol: fact.symbol } },
       };
     }),
   ];
@@ -168,7 +170,7 @@ function taxRows(input: NextInput, today: string): { days: number; row: NextRow 
         text: `${symbol}: tax date ${inDays(status.daysToAnniversary)}`,
         detail: `You reach 12 months after ${dayInWords(day)}${bought.length > 1 ? ', for your first shares' : ''}`,
         date: day,
-        action: { label: 'Open the trade check', href: tradeCheckHref(symbol, 'sell') },
+        action: { label: 'Open the trade check', href: tradeCheckHref('sell'), handsOver: { to: 'trade-check', symbol } },
       } satisfies NextRow,
     }];
   });

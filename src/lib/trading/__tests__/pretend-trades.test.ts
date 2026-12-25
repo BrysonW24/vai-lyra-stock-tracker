@@ -10,6 +10,7 @@ const row = (over: Partial<IdeaRow> = {}): IdeaRow => ({
   paper_trade_id: '3f6f2a51-6a0e-4a4f-9f6d-0d1c6c1f0a01',
   symbol: 'NVDA',
   bought_at: '2026-11-23T15:04:05.123456+00:00',
+  reason: null,
   currency: 'USD',
   entry_price: 182,
   stop_price: null,
@@ -75,6 +76,12 @@ describe('the day a result is due', () => {
 });
 
 describe('one pretend trade', () => {
+  it("keeps the reader's own reason, and none when they gave none", () => {
+    expect(trade({ reason: 'Data centre orders are growing' }).reason).toBe('Data centre orders are growing');
+    expect(trade().reason).toBeNull();
+    expect(trade({ reason: '  ' }).reason).toBeNull();
+  });
+
   it('shows the price paid and no result before the first one', () => {
     const fresh = trade({ symbol: 'AAPL', bought_at: '2026-12-21T15:00:00Z', entry_price: 198.4 });
     expect(fresh).toMatchObject({ boughtOn: '2026-12-21', boughtPrice: 198.4, latest: null, sold: null });
@@ -110,6 +117,21 @@ describe('one pretend trade', () => {
     expect(levels.target).toEqual({ price: 196, reachedOn: '2026-12-18', checkedTo: '2026-12-23' });
     expect(trade({ stop_price: 168 }).stop).toEqual({ price: 168, reachedOn: null, checkedTo: null });
     expect(trade().stop).toBeNull();
+  });
+
+  it('says neither price was reached before the sale only when every day up to it was read', () => {
+    const soldAt = (exit_time: string | null, over: Partial<IdeaRow>) =>
+      trade({ stop_price: 168, target_price: 196, paper_trades: { entry_price: 182, exit_time, exit_price: 185 }, ...over }).atSale;
+    // Friday 11 December, 1pm in New York.
+    const friday = '2026-12-11T18:00:00Z';
+    expect(soldAt(friday, { levels_checked_to: '2026-12-11' })).toBe('neither_reached');
+    expect(soldAt(friday, { levels_checked_to: '2026-12-10' })).toBe('not_known');
+    expect(soldAt(friday, { levels_checked_to: null })).toBe('not_known');
+    // Sunday, and Monday before the open: Friday is the last day there was.
+    for (const later of ['2026-12-13T18:00:00Z', '2026-12-14T14:00:00Z']) expect(soldAt(later, { levels_checked_to: '2026-12-11' })).toBe('neither_reached');
+    expect(soldAt(friday, { levels_checked_to: '2026-12-11', stop_reached_on: '2026-12-09' })).toBeNull();
+    expect(soldAt(friday, { stop_price: null, target_price: null })).toBeNull();
+    expect(soldAt(null, { levels_checked_to: '2026-12-11' })).toBeNull();
   });
 
   it('gives the move to the sale, against the index to the same day', () => {

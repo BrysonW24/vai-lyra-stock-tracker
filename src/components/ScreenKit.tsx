@@ -7,6 +7,7 @@ import { RowButton, RowOpener } from '@/components/ScreenKitOpen';
 import { Sentences } from '@/components/Sentences';
 import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
+import { NumberDot } from '@/components/ScreenKitCharts';
 
 /**
  * The pieces a redesigned screen is made of (lyra-ux/PATTERNS.md "Screen kit"). Fewer words, one
@@ -887,13 +888,22 @@ export function TickerRow({
     );
   if (opened !== undefined || bell !== undefined) {
     // Right-aligned here as well: a figure shorter than the line under it takes its side from this block, not from its own span.
-    const corner = 'col-start-3 row-start-1 justify-self-end text-right';
+    // The company is under the symbol, with the rest centred on both. In a row with a bell a phone gives it the full width
+    // under the head, as in the row with reasons: beside the figure and the bell it had 55px and its words broke in the middle.
+    const named = Boolean(company || note);
+    const beside = bell === undefined;
+    const both = !named ? '' : beside ? 'row-span-2' : 'sm:row-span-2';
+    const corner = `col-start-3 row-start-1 min-w-0 justify-self-end text-right ${both}`;
+    // The symbol keeps its whole width: where both do not fit, the day of the move goes to a second line.
+    const columns = bell ? 'grid-cols-[auto_minmax(min-content,1fr)_minmax(0,auto)_auto]' : 'grid-cols-[auto_minmax(min-content,1fr)_minmax(0,auto)]';
+    // What spans the row takes its width from it and never widens the symbol's column.
+    const across = 'col-span-full w-0 min-w-full';
     return (
-      <li className={`relative grid min-w-0 ${bell ? 'grid-cols-[auto_minmax(0,1fr)_auto_auto]' : 'grid-cols-[auto_minmax(0,1fr)_auto]'} items-center gap-x-[12px] border-b border-line py-[12px] last:border-b-0`}>
-        <span className="col-start-1 row-start-1 flex">
+      <li className={`relative grid min-w-0 ${columns} items-center gap-x-[12px] border-b border-line py-[12px] last:border-b-0`}>
+        <span className={`col-start-1 row-start-1 flex ${both}`}>
           <LogoTile symbol={symbol} name={company} />
         </span>
-        <span className="col-start-2 row-start-1 min-w-0">
+        <span className={`col-start-2 row-start-1 min-w-0 ${!named ? '' : beside ? 'self-end' : 'sm:self-end'}`}>
           {href ? (
             <Link
               href={href}
@@ -905,9 +915,13 @@ export function TickerRow({
           ) : (
             <span className="block truncate text-body font-semibold text-ink">{symbol}</span>
           )}
-          {company ? <span className="block break-words text-xs text-ink-3">{company}</span> : null}
-          {note}
         </span>
+        {named ? (
+          <span data-company className={beside ? 'col-start-2 row-start-2 min-w-0 self-start' : `${across} row-start-2 mt-[4px] sm:col-span-1 sm:col-start-2 sm:mt-0 sm:w-auto sm:min-w-0 sm:self-start`}>
+            {company ? <span className="block break-words text-xs text-ink-3">{company}</span> : null}
+            {note}
+          </span>
+        ) : null}
         {score === undefined ? (
           spark ? (
             <span className={`${corner} flex items-center gap-[10px]`}>
@@ -919,12 +933,12 @@ export function TickerRow({
           )
         ) : null}
         {facts?.length || factsTag ? (
-          <div className="col-span-full row-start-2 mt-[8px] min-w-0">
+          <div className={`${across} row-start-3 mt-[8px]`}>
             <FactLine facts={facts ?? []} join={factsJoin} end={factsTag} />
           </div>
         ) : null}
         {why.length || below ? (
-          <div className="col-span-full row-start-3 min-w-0">
+          <div className={`${across} row-start-4`}>
             {/* Under the row's own button, so a tap on a reason opens the row as a tap on its name does. */}
             {why.length ? (
               <span data-reasons className={`mt-[6px] ${REASONS}`}>
@@ -935,9 +949,9 @@ export function TickerRow({
           </div>
         ) : null}
         {score !== undefined ? <span className={corner}>{figure}</span> : null}
-        {bell ? <span className="relative z-10 col-start-4 row-start-1 -my-[4px] -ml-[4px] -mr-[12px] flex">{bell}</span> : null}
+        {bell ? <span className={`relative z-10 col-start-4 row-start-1 -my-[4px] -ml-[4px] -mr-[12px] flex ${both}`}>{bell}</span> : null}
         {opened !== undefined ? (
-          <RowOpener label={openLabel ?? `${symbol} details`} className="col-span-full row-start-4 min-w-0">
+          <RowOpener label={openLabel ?? `${symbol} details`} className={`${across} row-start-5`}>
             {opened}
           </RowOpener>
         ) : onOpen ? (
@@ -1240,21 +1254,42 @@ export function GroupLabel({ children, id }: { children: string; id?: string }) 
  * `tag` sits before the arrow, as explore-filings.html ends a filing with its form ("10-K").
  * `under` is a quiet second action below the words, outside the row's link and 44px tall, as feedback.html
  * draws "Remove from this list". `value` is a figure before the arrow, with `valueNote` small under it.
+ * `number` starts the row with the numbered dot that marks it on the chart above, as ticker-v3.html draws
+ * What is new; null leaves the dot's width empty, so a row with no dot lines up with the rows that have one.
+ * `whole` shows every word of both lines, on as many lines as they need. `valueUnder` puts the figure on the small
+ * line, so a long title has the row's full width.
  */
-export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', external = false, tag, under, value, valueNote }: { title: string; /** A figure before the arrow, with `valueNote` small under it, as ticker-v3.html ends a deal with its size ("US$1.0m" over "5,400 shares"). */ value?: string; valueNote?: string; meta?: ReactNode; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind }; /** `ariaLabel` starts with the label and names this row ("Remove from this list: Add a dark mode"), since every row says the same words. */ under?: { label: string; ariaLabel: string; onClick: () => void } }) {
+export function HeadlineRow({ title, meta, metaWraps = false, href, symbol, icon, group = 'desk', external = false, tag, under, value, valueNote, number, whole = false, valueUnder = false }: { /** The figure sits at the end of the small line, not beside the title. */ valueUnder?: boolean; title: string; /** Show every word: nothing is cut to two lines. */ whole?: boolean; /** The number of its dot on the chart (`NumberDot`), or null for a row with no dot in a list that has some. */ number?: number | null; /** A figure before the arrow, with `valueNote` small under it, as ticker-v3.html ends a deal with its size ("US$1.0m" over "5,400 shares"). */ value?: string; valueNote?: string; meta?: ReactNode; /** The small line wraps and is never cut, for a line that ends in a date or a figure. */ metaWraps?: boolean; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind }; /** `ariaLabel` starts with the label and names this row ("Remove from this list: Add a dark mode"), since every row says the same words. */ under?: { label: string; ariaLabel: string; onClick: () => void } }) {
   const inside = (
     <>
+      {number === undefined ? null : number === null ? (
+        <span aria-hidden data-no-dot className="w-[20px] shrink-0" />
+      ) : (
+        <>
+          <span className="sr-only">{`Dot ${number} on the chart. `}</span>
+          <NumberDot number={number} />
+        </>
+      )}
       {icon ? <IconTile icon={icon} group={group} row /> : symbol ? <LogoTile symbol={symbol} /> : null}
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-body font-semibold leading-[1.3] text-ink">{title}</span>
-        {meta ? <span className="block truncate text-xs text-ink-3">{meta}</span> : null}
+        {/* The number takes room from the words, so on a small phone they go onto another line and none are cut. */}
+        <span className={`${whole ? 'block break-words' : number === undefined ? 'line-clamp-2' : 'line-clamp-3'} text-body font-semibold leading-[1.3] text-ink`}>{title}</span>
+        {valueUnder && value ? (
+          <span className="mt-[2px] flex flex-wrap items-end gap-x-[12px]">
+            <span className="min-w-0 grow basis-[140px] break-words text-xs text-ink-3">{meta}</span>
+            <span data-headline-value className="ml-auto shrink-0 whitespace-nowrap text-body font-semibold tabular-nums text-ink">
+              {value}
+              {valueNote ? <span className="text-xs font-normal text-ink-3">{` ${valueNote}`}</span> : null}
+            </span>
+          </span>
+        ) : meta ? <span className={`block ${number === undefined && !whole && !metaWraps ? 'truncate' : 'break-words'} text-xs text-ink-3`}>{meta}</span> : null}
       </span>
       {tag ? (
         <span className="shrink-0 whitespace-nowrap">
           <Tag kind={tag.kind}>{tag.label}</Tag>
         </span>
       ) : null}
-      {value ? (
+      {value && !valueUnder ? (
         <span data-headline-value className="shrink-0 text-right text-body font-semibold tabular-nums text-ink">
           {value}
           {valueNote ? <span className="block text-xs font-normal text-ink-3">{valueNote}</span> : null}

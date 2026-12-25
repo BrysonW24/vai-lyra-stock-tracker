@@ -126,17 +126,13 @@ function saleOf({ shares, price, today }: TradeCheckInput, lots: PortfolioHoldin
   };
 }
 
-/**
- * The address that opens the trade check on Portfolio for one name. The ticker sits after the #, which a
- * browser never sends, so no server log carries a name from a reader's book.
- */
-export const tradeCheckHref = (symbol: string, side: TradeCheckInput['side'] = 'buy') => `/portfolio#check-${side}-${symbol.trim().toUpperCase()}`;
+type Side = TradeCheckInput['side'];
 
-/** The trade an address asks to check, or null for any other address. */
-export function askedTradeCheck(hash: string): { side: TradeCheckInput['side']; symbol: string } | null {
-  const asked = /^#check-(buy|sell)-([A-Z0-9][A-Z0-9.-]{0,11})$/.exec(hash);
-  return asked ? { side: asked[1] as TradeCheckInput['side'], symbol: asked[2] } : null;
-}
+/** The address that opens the trade check on Portfolio, on one side. HandsOver tells the page which name; the address never does. */
+export const tradeCheckHref = (side: Side = 'buy') => `/portfolio#check-${side}`;
+
+/** The side an address asks to check, or null for any other address. */
+export const askedTradeCheck = (hash: string): Side | null => (/^#check-(buy|sell)$/.exec(hash)?.[1] as Side | undefined) ?? null;
 
 const KEY = 'lyra.trade.planned-reason';
 

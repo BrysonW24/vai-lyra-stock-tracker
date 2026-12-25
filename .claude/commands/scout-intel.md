@@ -24,8 +24,8 @@ Confidence is breadth math (items x sources), never a model opinion.
   dependency). Nothing that needs a paid key or X access is listed (row 635).
   Access gating lives in `workers/scout/sources.py::active_sources`.
 - **Pipeline** - `workers/scout/main.py`: fetch -> dedupe -> deterministic attach
-  (`attach.py`, keyword index built from `src/lib/generated/*.json`; bare 2-3 letter
-  tickers NEVER match - $SYM or 4-5 letter words only) -> persist `scout_items` ->
+  (`attach.py`: each theme's phrases in `theme_phrases.py` plus its companies' whole names;
+  bare 2-3 letter tickers NEVER match - $SYM or 4-5 letter words only) -> persist `scout_items` ->
   cluster the trailing 14-day unmapped window (`cluster.py`, multi-word entities only,
   >=3 items from >=2 independent sources) -> upsert idea cards by `dedupe_key`.
 - **Board** - `community_ideas` with scout columns (origin/kind/evidence/confidence,
@@ -46,10 +46,14 @@ Confidence is breadth math (items x sources), never a model opinion.
 ## Stage 2 - Attachment honesty
 
 - Sample 10 recent `scout_items` marked unmapped: should any have attached? If a real
-  vertical term is missing from the index, the fix is CONTENT (themes/nodes/companies
-  keywords), not a looser matcher.
-- Sample 10 attached items: false attachments mean a term in the index is too generic -
-  add it to `STOP_TERMS` in `attach.py`.
+  vertical term is missing, add the whole phrase to that theme in `theme_phrases.py`,
+  not a looser matcher.
+- Sample 20 attached items per theme: fewer than 16 right means a phrase is too generic.
+  `why()` in `attach.py` names the words that filed a story. Replace the phrase with a longer
+  one, or add the company to `BROAD_COMPANIES`, and raise `LABEL_RULE` so the screen does not
+  add the new counts to the old ones.
+- The ideas board reads `attach_loosely` instead (`STOP_TERMS` tunes only that): never show
+  its answer as a label.
 
 ## Stage 3 - Cluster quality
 

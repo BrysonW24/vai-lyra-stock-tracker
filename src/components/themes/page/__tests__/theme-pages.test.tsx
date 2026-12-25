@@ -36,7 +36,7 @@ describe('the ten tiles', () => {
     expect(screen.getByRole('link', { name: /Companies/ }).textContent).toContain(`${listed} on Lyra's list`);
   });
 
-  it('leaves a theme with no approved facts on its own page', async () => {
+  it('leaves a theme with no facts file on its own page', async () => {
     render(await ThemeDetailPage({ params: Promise.resolve({ slug: 'fusion-energy' }) }));
     expect(screen.getByText('The idea')).toBeTruthy();
     await expect(PartPage(params('funds', 'fusion-energy'))).rejects.toBeInstanceOf(NotAPage);
@@ -154,12 +154,12 @@ describe('quantum, on the same page', () => {
     expect(row.querySelector('[style]')).toBeNull();
   });
 
-  it('says each fund is mostly quantum or not, in place of its top five', async () => {
+  it('says each fund is mostly quantum or not, in place of its top five, with its whole name as there is no longer list', async () => {
     const { container } = await openPart('funds', slug);
     const cards = [...container.querySelectorAll('li')].map((item) => item.textContent).filter((words) => /Mainly quantum/.test(words ?? ''));
     expect(cards).toEqual([
-      'QNTMASXCostA$6.50SizeA$5.4MHolds63Mainly quantum17%', 'QTUMUSCostUS$4.00SizeUS$4.6BHolds91Mainly quantum12%',
-      'QTUPUSCostUS$7.70SizeUS$28.4MHolds9Mainly quantum95%', 'QCUSCostUS$6.50SizeUS$1.1MHolds21Mainly quantum70%',
+      'QNTMASXVanEck QuantumCostA$6.50SizeA$5.4MHolds63Mainly quantum17%', 'QTUMUSDefiance QuantumCostUS$4.00SizeUS$4.6BHolds91Mainly quantum12%',
+      'QTUPUSDefiance Pure QuantumCostUS$7.70SizeUS$28.4MHolds9Mainly quantum95%', 'QCUSRoundhill Quantum ComputingCostUS$6.50SizeUS$1.1MHolds21Mainly quantum70%',
     ]);
   });
 
@@ -195,7 +195,7 @@ describe('semiconductors, on the same page', () => {
     const { container } = await openAll('funds', slug);
     const cards = [...container.querySelectorAll('li')].map((item) => item.textContent ?? '');
     expect(cards.find((words) => words.startsWith('SHOC'))).toContain('CompaniesNot stated');
-    expect(cards.find((words) => words.startsWith('SEMI'))).toBe('SEMIASXCostA$4.50Companies30Top 5, 24 Dec52%');
+    expect(cards.find((words) => words.startsWith('SEMI'))).toBe('SEMIASXGlobal X SemiconductorCostA$4.50Companies30Top 5, 24 Dec52%');
   });
 
   it('reads out the unfinished year as unfinished, and every guess for 2030', async () => {
@@ -245,5 +245,57 @@ describe('robotics, on the same page', () => {
   it('says Tesla was not read, and never that it has no chief', async () => {
     await openAll('who-runs-them', slug);
     expect(screen.getByText('Tesla: not read.')).toBeTruthy();
+  });
+});
+
+describe('what quantum says it does not know', () => {
+  const slug = 'quantum-computing';
+  it('denies no company a score, as Lyra scores some that are not on its quantum list', async () => {
+    scan = { signals: [{ symbol: 'NVDA', score: 60 }, { symbol: 'MSFT', score: 55 }] };
+    for (const open of [openPart, openAll]) {
+      const { container } = await open('companies', slug);
+      expect(container.textContent).not.toMatch(/score/i);
+      cleanup();
+    }
+    const { container } = await openAll('companies', slug);
+    expect(container.textContent).toContain("Only the first group is on Lyra's quantum list today.");
+    // The rows the old words were wrong about: they open a stock page.
+    expect([...container.querySelectorAll('a[href^="/tickers/"]')].map((link) => link.getAttribute('href'))).toEqual(expect.arrayContaining(['/tickers/NVDA', '/tickers/MSFT']));
+  });
+
+  it('names all six that joined a stock market in 2026, and gives no amount that is not confirmed', async () => {
+    await openPart('companies', slug);
+    expect(screen.getByText('Six of the ten mainly in quantum listed in 2026')).toBeTruthy();
+    cleanup();
+    const { container } = await openPart('money-going-in', slug);
+    const section = [...container.querySelectorAll('section')].find((item) => item.querySelector('h2')?.textContent === 'Joined a stock market in 2026')!;
+    const rows = [...section.querySelectorAll('li')].map((item) => item.textContent!);
+    expect(rows).toHaveLength(6);
+    for (const name of ['Infleqtion', 'Horizon Quantum']) {
+      const row = rows.find((words) => words.includes(name))!;
+      expect(row).toContain('Amount not confirmed');
+      expect(row).not.toMatch(/\$/);
+    }
+  });
+
+  it('says the day the funds hold what they hold, and that one size is older', async () => {
+    const { container } = await openPart('funds', slug);
+    const [day] = new Set(getThemeFacts(slug)!.parts.funds.blocks.flatMap((block) => (block.kind === 'funds' ? block.funds.map(({ holdingsOn }) => holdingsOn) : [])));
+    expect(container.textContent).toContain(`What each fund holds is at ${day} 2026.`);
+    expect(container.textContent).toContain("QNTM's size is from November 2026.");
+  });
+});
+
+describe('what a phone can read without a hover', () => {
+  it("writes every fund's whole name on the longer list, and never only on hover", async () => {
+    const { container } = await openAll('funds');
+    // Two of the six share the code HACK, so the code alone cannot tell them apart.
+    for (const name of ['Betashares Global Cybersecurity', 'Amplify Cybersecurity', 'Global X Cybersecurity', 'First Trust Nasdaq Cybersecurity', 'iShares Cybersecurity and Tech', 'Themes Cybersecurity']) expect(screen.getByText(name)).toBeTruthy();
+    expect(container.querySelector('[title]')).toBeNull();
+  });
+
+  it("says NCC Group's figure is its cyber business, beside the line that calls the rest whole companies", async () => {
+    await openPart('where-the-money-is');
+    expect(screen.getByText('Whole companies: Cisco is 13% security.').closest('p')!.textContent).toContain('NCC Group is its cyber business only.');
   });
 });

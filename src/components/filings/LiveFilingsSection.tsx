@@ -109,6 +109,7 @@ export function LiveFilingsSection({
                       symbol={filing.symbol}
                       title={filingTitle(filing.form, filing.covers)}
                       meta={[filing.symbol, companyLine(filing.name, groups[filing.symbol])].filter(Boolean).join(' · ')}
+                      metaWraps
                       href={summary ?? filing.url}
                       external={!summary}
                       tag={{ label: filing.form }}

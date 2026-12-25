@@ -8,10 +8,10 @@ const everyBlock = (slug: string): Block[] => {
 };
 const block = <K extends Block['kind']>(kind: K, slug = 'cybersecurity') => everyBlock(slug).filter((item): item is Extract<Block, { kind: K }> => item.kind === kind);
 
-describe('the themes with approved facts', () => {
+describe('the themes with a facts file', () => {
   it('is cybersecurity, quantum, semiconductors and robotics, and no other theme', () => {
     expect(themesWithFacts()).toEqual(['cybersecurity', 'quantum-computing', 'semiconductors', 'robotics-automation']);
-    expect(getThemeFacts('nuclear-energy')).toBeUndefined();
+    expect(getThemeFacts('nuclear-uranium')).toBeUndefined();
   });
 
   it.each(themesWithFacts())('%s: every source is a page that can be opened, with its date, and is used', (slug) => {

@@ -76,7 +76,7 @@ flowchart LR
 | OrderIntent | deterministic code | immutable `OrderIntent` (status `drafted`) |
 | Risk gate | `runPreTradeChecks` | `PreTradeReport` (passed / blocking / warnings) |
 | Approval gate | user | `approved` / `rejected` |
-| Paper execution | `simulatePaperFill` | `PaperFill` (fee + slippage, re-validated) |
+| Paper execution | `simulatePaperFill` | `PaperFill` (fee + currency cost + slippage, re-validated) |
 | Audit / performance | code | audit events, paper P/L, future readiness score |
 
 ## AI boundaries
@@ -107,7 +107,7 @@ No part of the current spine should be rebuilt; the bot is added behind it.
 - [x] AI cannot create an executable order (boundary)
 - [x] Forbidden tools structurally unrunnable
 - [x] Risk engine pass/fail cases (live blocked, over-notional blocked, valid paper passes)
-- [x] Paper fill calculation (fee + slippage)
+- [x] Paper fill calculation (fee + currency cost + slippage)
 - [x] Approval gate (execute rejects unapproved) - verified via the live endpoint
 - [ ] Per-user RLS isolation (pending persistence)
 - [ ] Granular route auth (pending routes)
