@@ -9,6 +9,7 @@ import { dayLabel, localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
 import { CompanyHealthCard } from '@/components/portfolio/CompanyHealthCard';
+import { DividendsComingCard } from '@/components/portfolio/DividendsComingCard';
 import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
 import { bookOf, convert, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal, ADD_PURCHASE_DATE_HREF, splitUnclearFix, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -59,6 +60,7 @@ import type { TourShown } from '@/lib/looking-around';
 import { comeAlong, TourBookSwitch, useTourBook } from '@/components/portfolio/TourBookSwitch';
 import { Sentences } from '@/components/Sentences';
 import { useBookAlerts } from '@/components/watchlist/BookAlerts';
+import { NewOrLasting } from '@/components/NewOrLasting';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { SKELETON } from '@/components/phone/Figure';
 import { useSplitHistory } from '@/lib/use-split-history';
@@ -223,7 +225,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   }
   useEffect(() => {
     if (!added) return;
-    const timeout = window.setTimeout(() => setAdded(''), 3000);
+    // Longer for words that say how a share split was counted.
+    const timeout = window.setTimeout(() => setAdded(''), added.length > 60 ? 10_000 : 3000);
     return () => window.clearTimeout(timeout);
   }, [added]);
   function openImport() {
@@ -567,11 +570,14 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     return dayParts(rows, sessionMove, currency, audPerUsd, (counted) => moveDayWords(counted.map(moveSource)));
   });
   // The heat map: each name by what it is worth, in the currency the total is printed in.
+  const inTotal = {
+    currencies: worth.map(({ currency }) => currency),
+    into: (amount: number, from: string, to: string) => convert(amount, from, to, worth.length === 1 ? data.fx ?? null : null),
+  };
   const heldMap = holdingsMap({
     sample: readOnly,
     holdings,
-    currencies: worth.map(({ currency }) => currency),
-    into: (amount, from, to) => convert(amount, from, to, worth.length === 1 ? data.fx ?? null : null),
+    ...inTotal,
     moveOf: sessionMove,
   });
   // Its moves are dated by the rule Step by step reads: one day only when every move is from it, else "last session".
@@ -837,7 +843,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                 // A holding can be changed or taken off with no price, so one name never leaves the reader stuck here.
                 opened={
                   <RowActions>
-                    <TextAction href="/holdings" label="Edit" ariaLabel={`Edit ${holding.symbol}`} />
+                    <HandsOver to="edit-holding" symbol={holding.symbol} className="inline-flex">
+                      <TextAction href="/holdings" label="Edit" ariaLabel={`Edit ${holding.symbol}`} />
+                    </HandsOver>
                     <TextAction label="Remove" ariaLabel={`Remove ${holding.symbol}`} danger disabled={removing === holding.symbol} onClick={() => handleRemove(holding)} />
                   </RowActions>
                 }
@@ -969,6 +977,11 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}
           onRest={showList}
         />
+      )}
+
+      {/* What the holdings paid last year, a year on (portfolio-v3.html, frame 1e). */}
+      {showDividends && bookRead && !empty && !adding && !opened && !sampleBook && !mineWaits && !pricesPending && (
+        <DividendsComingCard holdings={holdings} account={data.mode === 'supabase'} {...inTotal} />
       )}
 
       {/* The holdings take the full width; the forms sit in a row underneath, reached by Add holding. */}
@@ -1205,7 +1218,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                           {!readOnly && <RowActions>
                             <TextAction ariaLabel={`${planLabel} for ${holding.symbol}`} label={planLabel} onClick={() => openPlan(holding.symbol)} />
                             {soloMode && <TextAction ariaLabel={`Log a trade in ${holding.symbol}`} label="Log a trade" onClick={() => setLogFor(holding.symbol)} />}
-                            <TextAction href="/holdings" label="Edit" />
+                            <HandsOver to="edit-holding" symbol={holding.symbol} className="inline-flex">
+                              <TextAction href="/holdings" label="Edit" />
+                            </HandsOver>
                             <TextAction label="Remove" ariaLabel={`Remove ${holding.symbol}`} danger disabled={removing === holding.symbol} onClick={() => handleRemove(holding)} />
                           </RowActions>}
                         </>
@@ -1285,6 +1300,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       {bookRead && holdings.length > 0 && !adding && !opened && !mineWaits && (
         <ListCard title="Look closer">
           <PlainRow name="Every holding as a list" second="Shares, cost and gain" icon={ListChecks} chevron onClick={showList} />
+          <NewOrLasting symbols={uniqueNames(holdings)} />
           {/* The whole-book view counts only priced holdings, so it waits for the prices too. The book's
               counts, cost and scan timeframe are one tap deeper here (they were a row of their own). */}
           {/* This and the trade check are about the reader's own holdings: look-around-v3.html has neither on the sample. */}
