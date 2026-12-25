@@ -6,7 +6,7 @@ import { Action, HeadlineFigure, ListCard, Notice, PlainRow, kitLabelClass, type
 import { LocalTime } from '@/components/LocalTime';
 import { LessonsLine, useProgressUnread } from '@/components/education/LessonsLine';
 import { SKELETON } from '@/components/phone/Figure';
-import { loadOnboardingSummary } from '@/lib/onboarding-summary';
+import { loadLearnLevel } from '@/lib/learn-level';
 import { LessonCard, LessonJourney, WeekDots } from '@/components/ScreenKitCards';
 import { ChipLinks, ConfirmSheet } from '@/components/ScreenKitForms';
 import { LEARN_PROGRESS_CHANGED, clearLearnProgress, doneInTrack, lessonKey, lessonsLearned, loadLearnProgress, localDay, nextLesson, thisWeek, type LearnProgress } from '@/lib/learn-progress';
@@ -185,7 +185,8 @@ export function ProgressScreen() {
   const [level, setLevel] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const unread = useProgressUnread();
-  useEffect(() => setLevel(LEVEL_WORDS[loadOnboardingSummary()?.experienceLevel ?? ''] ?? 'Beginner'), []);
+  // The level chosen on the learning path, else the one from setup: the same one that page opens on.
+  useEffect(() => setLevel(LEVEL_WORDS[loadLearnLevel()] ?? 'Beginner'), []);
   if (!progress) {
     return (
       <div className="grid gap-[12px]">

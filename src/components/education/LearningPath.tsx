@@ -9,8 +9,8 @@ import { EducationCarousel, WALKTHROUGH_CARDS } from '@/components/education/Edu
 import { useLearnProgress } from '@/components/education/LearnProgressViews';
 import { LessonFigure } from '@/components/education/LessonFigure';
 import { LEARN_PROGRESS_CHANGED, doneInTrack, learnProgressUnread, lessonKey } from '@/lib/learn-progress';
+import { loadLearnLevel, saveLearnLevel } from '@/lib/learn-level';
 import { getTrack, lessonHref, lessonPicture } from '@/lib/lessons';
-import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 
 type Level = 'beginner' | 'intermediate' | 'advanced';
 
@@ -181,17 +181,12 @@ const LEVELS: { value: Level; label: string }[] = [
 const LEVEL_NAME: Record<Level, string> = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
 const AFTER: Partial<Record<Level, Level>> = { beginner: 'intermediate', intermediate: 'advanced' };
 
-function normalise(level?: string): Level {
-  if (level === 'advanced' || level === 'professional') return 'advanced';
-  if (level === 'intermediate') return 'intermediate';
-  return 'beginner';
-}
-
 const minutes = (n: number) => `${n} ${n === 1 ? 'minute' : 'minutes'}`;
 
 /**
  * Your learning path (learn-path-v3.html): the three levels, and for the chosen one the next step as one card
- * with one button, then the whole path as a list. It opens at the level picked in setup.
+ * with one button, then the whole path as a list. It opens at the level chosen here
+ * before, else the one picked in setup.
  *
  * Beginner is the six lessons of Lyra itself: each row opens its lesson, and Done and Next come from the lesson
  * progress this device keeps, nothing else. The other two levels are ideas to read: nothing records that one
@@ -230,7 +225,8 @@ export function LearningPath() {
   }
 
   useEffect(() => {
-    let level = normalise(loadOnboardingSummary()?.experienceLevel);
+    // The level chosen here before, else the one given in setup.
+    let level: Level = loadLearnLevel();
     let walkthrough = false;
     try {
       if (new URLSearchParams(window.location.search).get('track') === 'beginner') {
@@ -246,6 +242,8 @@ export function LearningPath() {
   }, []);
 
   function selectLevel(level: Level) {
+    // Kept on this device: this page opens on it again, and Your progress shows it.
+    saveLearnLevel(level);
     setActive(level);
     setIdea(null);
     setShowWalkthrough(false);
