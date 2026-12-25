@@ -223,7 +223,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   }
   useEffect(() => {
     if (!added) return;
-    const timeout = window.setTimeout(() => setAdded(''), 3000);
+    // Longer for words that say how a share split was counted.
+    const timeout = window.setTimeout(() => setAdded(''), added.length > 60 ? 10_000 : 3000);
     return () => window.clearTimeout(timeout);
   }, [added]);
   function openImport() {

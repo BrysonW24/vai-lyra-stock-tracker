@@ -3,6 +3,7 @@
   "highlights": [
     "When you add shares to a holding kept on this device, its purchase day, fees and note now stay. Before, they were replaced by what you typed, or lost if you left those boxes empty.",
     "If that holding has no purchase date saved, Lyra tells you before you add that the date you typed will not be saved.",
+    "If the share split between the two buys, both are now counted in today's shares, and when Lyra cannot tell, it says so and adds nothing.",
     "A day, fee or note lost this way before cannot be brought back, so check holdings you have added to."
   ],
   "bump": "patch"

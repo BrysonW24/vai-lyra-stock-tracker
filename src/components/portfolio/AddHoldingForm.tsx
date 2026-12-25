@@ -4,7 +4,10 @@ import { refusedPaste } from '@/lib/pasted-number';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
-import { addLocalHolding, loadLocalHoldings } from '@/lib/local-portfolio';
+import { longDate } from '@/lib/holding-splits';
+import { addLocalHolding, loadLocalHoldings, type LocalHolding } from '@/lib/local-portfolio';
+import { formatShares } from '@/lib/format';
+import { readSplits } from '@/lib/local-trades';
 import { addToHolding } from '@/lib/merge-lots';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Action } from '@/components/ScreenKit';
@@ -137,6 +140,8 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
     }
     setPending(null);
     setStatus({ type: 'loading' });
+    /** Said after an add that counted a share split. */
+    let countedWords = '';
 
     try {
       const response = await accountSave('/api/portfolio', {
@@ -171,8 +176,10 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
           const feeInput = noCost ? Number.NaN : parseFloat(formData.brokerageFee);
           const typedQuantity = Number(formData.quantity);
           const typedPrice = noCost ? 0 : Number(formData.averageBuyPrice);
-          const held = loadLocalHoldings().find((h) => h.symbol === formData.symbol.trim().toUpperCase());
+          const symbol = formData.symbol.trim().toUpperCase();
+          const splits = decision === 'add' ? await readSplits(symbol) : null;
           // A save here takes the place of the name's record. Solo asked before sending; a tour is asked now.
+          const held = loadLocalHoldings().find((h) => h.symbol === symbol);
           if (held && !decision) {
             setPending({ held: held.quantity, noDay: !held.purchaseDate });
             setStatus({ type: 'idle' });
@@ -186,7 +193,26 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
             purchaseDate: formData.purchaseDate || undefined,
             notes: formData.notes || undefined,
           };
-          const saved = addLocalHolding(decision === 'add' && held ? addToHolding(held, typed) : typed);
+          let next: LocalHolding = typed;
+          if (decision === 'add' && held) {
+            if (!splits) {
+              setStatus({ type: 'error', message: `Could not check ${symbol} for share splits right now, so nothing was added: try again in a minute.` });
+              return;
+            }
+            const sum = addToHolding(held, typed, splits, localToday(), listing.price);
+            const split = sum.split?.splits.map((event) => `${event.label} split on ${longDate(event.date)}`).join(' and ');
+            if ('unclear' in sum) {
+              const why = `${symbol} had a ${split}, and Lyra can't tell if`;
+              const message = sum.unclear === 'held' ? `${why} your ${formatShares(held.quantity)} saved ${held.quantity === 1 ? 'share is' : 'shares are'} from before that, so nothing was added: type your total in today's shares and choose Replace.`
+                : `${why} the ${formData.quantity} you typed ${typedQuantity === 1 ? 'is' : 'are'} from before that, so nothing was added: ${typed.purchaseDate ? "type them in today's shares and price" : 'type their purchase date'}.`;
+              if (sum.unclear === 'added' && !typed.purchaseDate) setMore(true);
+              setStatus({ type: 'error', message });
+              return;
+            }
+            next = sum.holding;
+            if (split) countedWords = `, counted in today's shares after its ${split}, so you hold ${formatShares(next.quantity)} now`;
+          }
+          const saved = addLocalHolding(next);
           if (!saved) {
             setStatus({
               type: 'error',
@@ -203,7 +229,7 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
         }
       }
 
-      const message = decision === 'add' ? `Added ${formData.quantity} more ${formData.symbol}` : decision === 'replace' ? `Replaced your ${formData.symbol} with ${formData.quantity}` : `Added ${formData.symbol}`;
+      const message = decision === 'add' ? `Added ${formData.quantity} more ${formData.symbol}${countedWords}` : decision === 'replace' ? `Replaced your ${formData.symbol} with ${formData.quantity}` : `Added ${formData.symbol}`;
       setStatus(onAdded ? { type: 'idle' } : { type: 'success', message });
       setMore(false);
       onAdded?.(message);
@@ -223,10 +249,10 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
       // Refresh data
       router.refresh();
 
-      // Clear success message after 2 seconds
+      // Clear the message after 2 seconds, or later when there is more to read
       if (!onAdded) window.setTimeout(() => {
         setStatus({ type: 'idle' });
-      }, 2000);
+      }, countedWords ? 10_000 : 2000);
     } catch (err) {
       setStatus({
         type: 'error',

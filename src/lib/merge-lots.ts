@@ -1,3 +1,4 @@
+import { holdingSplit, inNewShares, type HoldingSplit, type SplitActions } from '@/lib/holding-splits';
 import type { LocalHolding } from '@/lib/local-portfolio';
 
 /**
@@ -15,20 +16,46 @@ export function mergeLots(
   return { quantity, averageBuyPrice: Math.round(average * 1_000_000) / 1_000_000 };
 }
 
+/** The two as one holding, or whose shares cannot be told from before the split. `split` is the one that was counted. */
+export type AddedTo = { holding: LocalHolding; split: HoldingSplit | null } | { unclear: 'held' | 'added'; split: HoldingSplit };
+
 /**
  * More shares of a holding kept on this device. Nothing saved is lost: the fees add, both notes stay, and the
  * purchase day only moves earlier, the rules a logged buy follows. Shares held with no day keep none, as the day of
  * the new ones is not theirs.
+ *
+ * Each side is in the shares of its own day, so where a split came between them both are brought into today's first,
+ * and the holding says so (`countedOn`): its average then mixes the two, and no longer tells which shares it is in.
+ * `quote` is the price now, which says what shares a price typed with no day is in.
  */
-export function addToHolding(held: LocalHolding, added: LocalHolding): LocalHolding {
+export function addToHolding(held: LocalHolding, added: LocalHolding, splits: SplitActions, today: string, quote?: number): AddedTo {
+  const heldSplit = holdingSplit({ purchaseDate: held.purchaseDate, averagePrice: held.averageBuyPrice, countedOn: held.countedOn }, splits, today, quote);
+  if (heldSplit?.state === 'unknown') return { unclear: 'held', split: heldSplit };
+  const addedSplit = added.purchaseDate ? holdingSplit({ purchaseDate: added.purchaseDate, averagePrice: added.averageBuyPrice }, splits, today) : heldSplit && splitOfPrice(added.averageBuyPrice, heldSplit, today, quote);
+  if (addedSplit?.state === 'unknown') return { unclear: 'added', split: addedSplit };
+
+  const split = heldSplit ?? addedSplit;
   const fee = Math.round(((held.brokerageFee ?? 0) + (added.brokerageFee ?? 0)) * 100) / 100;
   const earlier = held.purchaseDate && added.purchaseDate && added.purchaseDate < held.purchaseDate;
   const notes = [held.notes, added.notes].filter(Boolean).join('; ');
-  return {
+  const holding = {
     ...held,
-    ...mergeLots(held, added),
+    ...mergeLots(inToday(held, heldSplit), inToday(added, addedSplit)),
     ...(added.brokerageFee ? { brokerageFee: fee } : {}),
     ...(earlier ? { purchaseDate: added.purchaseDate } : {}),
     ...(notes ? { notes } : {}),
+    ...(split ? { countedOn: today } : {}),
   };
+  return { holding, split };
+}
+
+function inToday(lot: LocalHolding, split: HoldingSplit | null): { quantity: number; averageBuyPrice: number } {
+  const { quantity, averagePrice } = inNewShares(lot.quantity, lot.averageBuyPrice, split);
+  return { quantity, averageBuyPrice: averagePrice };
+}
+
+/** Which side of `split` a price typed with no day is on: near today's price, near today's price before the split, or neither. */
+function splitOfPrice(price: number, split: HoldingSplit, today: string, quote?: number): HoldingSplit {
+  const isToday = (at: number) => holdingSplit({ averagePrice: at }, { splits: split.splits, closes: {} }, today, quote) === null;
+  return { ...split, state: isToday(price) ? 'after' : isToday(price / split.factor) ? 'before' : 'unknown' };
 }
