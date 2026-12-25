@@ -345,7 +345,8 @@ export function GoalQuestion({ onNext }: { /** On to the next question. */ onNex
           }}
           inputMode="numeric"
           error={limitWrong || undefined}
-          hint="From today's value, like 20%"
+          // Portfolio measures this limit from the highest close so far, not from today, so the hint says so.
+          hint="Below your peak, like 20%"
           input={{ autoComplete: 'off' }}
           compact
         />

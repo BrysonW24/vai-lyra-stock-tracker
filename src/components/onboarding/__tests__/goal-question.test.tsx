@@ -80,6 +80,9 @@ describe('the goal question in setup', () => {
     }
     expect(screen.queryByRole('group', { name: 'Your currency' })).toBeNull();
     expect(screen.getByText('Type a target and a date to see what it needs')).toBeTruthy();
+    // The limit is measured from the peak, as Portfolio's fall chart measures it, never from today's value.
+    expect(screen.getByText('Below your peak, like 20%')).toBeTruthy();
+    expect(screen.queryByText(/today's value/)).toBeNull();
   });
 
   it('saves the goal and the limit, never the currency an account already has, then leads on', async () => {
