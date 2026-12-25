@@ -665,8 +665,8 @@ NOTICE (every night)
   Finnhub key)                                          providers.py
   |
   v
-  dedupe -> deterministic attach to vertical themes     attach.py (keyword index from
-  (attach-exception ledger enforced - a corrected        generated JSON; exceptions from
+  dedupe -> deterministic attach to vertical themes     attach.py (theme_phrases.py +
+  (attach-exception ledger enforced - a corrected        company names; exceptions from
   mis-attach can never recur)                            scout_attach_exceptions)
   |
   v
