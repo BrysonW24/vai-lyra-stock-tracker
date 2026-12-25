@@ -5,7 +5,7 @@
  * had no title of their own, and a dozen screens had no main heading. One pattern now: the page
  * sets its own words, the layout adds " · Lyra", and each screen has one h1 saying the same words.
  */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -125,7 +125,7 @@ describe('one main heading a screen', () => {
     // The walkthrough sat on Learn until Learn took learn-home.html's shape; it is on Your learning path now.
     const page = (await import('@/app/education/path/page')) as unknown as { metadata: Meta; default: (props: object) => ReactNode | Promise<ReactNode> };
     render(<>{await page.default({})}</>);
-    fireEvent.click(screen.getByRole('button', { name: /Beginner walkthrough/ }));
+    screen.getByText('Beginner walkthrough').closest('details')!.open = true;
     // The walkthrough's own title is a section heading under the page's.
     expect(screen.getByRole('heading', { level: 2, name: 'Learn the basics' })).toBeTruthy();
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([titleOf(page.metadata)]);

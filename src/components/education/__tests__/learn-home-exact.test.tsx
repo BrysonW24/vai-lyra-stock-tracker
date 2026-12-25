@@ -146,7 +146,8 @@ describe('the beginner walkthrough, one tap from Home (ruling, 21 Dec)', () => {
     render(<>{await LearningPathPage()}</>);
     // The walkthrough is already showing: its own title is on the page, under the row that opens it.
     expect(await screen.findByRole('heading', { level: 2, name: 'Learn the basics' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Beginner walkthrough/ })).toBeTruthy();
+    // As main's button said it was open, the row says so: an open details element.
+    expect(screen.getByText('Beginner walkthrough').closest('details')!.open).toBe(true);
     // The page's own Back, before its title, is a button that goes back (to Home, here), not a fixed
     // link to Your progress. The walkthrough below has a Back of its own for its steps.
     expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
@@ -167,14 +168,14 @@ describe('Your learning path, one tap from Your progress', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your learning path');
     expect(screen.queryByRole('heading', { level: 2, name: 'Your learning path' })).toBeNull();
     expect(screen.getAllByRole('button', { pressed: undefined }).filter((b) => b.hasAttribute('aria-pressed')).map((b) => b.textContent?.replace(' · you', ''))).toEqual(['Beginner', 'Intermediate', 'Advanced']);
-    expect(screen.getByRole('button', { name: /Beginner walkthrough/ })).toBeTruthy();
+    expect(screen.getByText('Beginner walkthrough').closest('details')).toBeTruthy();
   });
 
   it('names the walkthrough in a row of its own and says how many cards it has (learn-path-v3.html)', async () => {
     render(<>{await LearningPathPage()}</>);
-    const walk = screen.getByRole('button', { name: /Beginner walkthrough/ });
-    expect(walk.textContent).toMatch(/\d+ cards/);
-    // Shut until asked for: the walkthrough's own title is not on the page yet.
-    expect(screen.queryByRole('heading', { level: 2, name: 'Learn the basics' })).toBeNull();
+    const walk = screen.getByText('Beginner walkthrough').closest('details')!;
+    expect(walk.querySelector('summary')!.textContent).toMatch(/\d+ cards/);
+    // Shut until asked for, and it says so, as main's button did with aria-expanded.
+    expect(walk.open).toBe(false);
   });
 });

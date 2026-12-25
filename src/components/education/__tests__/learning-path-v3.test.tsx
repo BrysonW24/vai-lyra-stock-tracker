@@ -76,6 +76,17 @@ describe('the beginner level', () => {
     expect(within(list('Lessons')).getAllByRole('link')).toHaveLength(lessons.length);
   });
 
+  it('brings back the lessons already done on Try again, once the device can be read', () => {
+    window.localStorage.setItem(LEARN_PROGRESS_KEY, '{broken');
+    render(<LearningPath />);
+    seed(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.queryByText('Your progress could not be read.')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Start lesson 3' })).toBeTruthy();
+    expect(screen.getByText(`2 of ${lessons.length} done`)).toBeTruthy();
+    expect(tags('Done')).toBe(2);
+  });
+
   it('reads progress again on Try again', () => {
     window.localStorage.setItem(LEARN_PROGRESS_KEY, '{broken');
     render(<LearningPath />);
@@ -85,19 +96,19 @@ describe('the beginner level', () => {
     expect(screen.getByRole('link', { name: 'Start lesson 1' })).toBeTruthy();
   });
 
-  it('keeps the walkthrough as a row of its own, shut until asked for', () => {
+  it('keeps the walkthrough as a row that opens in place, shut until asked for, and says which it is', () => {
     render(<LearningPath />);
-    const row = within(list('Walkthrough')).getByRole('button', { name: /Beginner walkthrough/ });
-    expect(row.textContent).toMatch(/\d+ cards/);
-    expect(screen.queryAllByRole('button', { name: /^Go to slide / })).toHaveLength(0);
-    fireEvent.click(row);
-    expect(screen.getAllByRole('button', { name: /^Go to slide / }).length).toBeGreaterThan(0);
+    const row = within(list('Walkthrough')).getByText('Beginner walkthrough').closest('details')!;
+    expect(row.querySelector('summary')!.textContent).toMatch(/\d+ cards/);
+    // A details element: a screen reader hears open or shut from it, and the cards sit inside it.
+    expect(row.open).toBe(false);
+    expect(row.querySelectorAll('button[aria-label^="Go to slide "]').length).toBeGreaterThan(0);
   });
 
   it('opens with the walkthrough showing from the beginner link', () => {
     window.history.replaceState({}, '', '/education/path?track=beginner');
     render(<LearningPath />);
-    expect(screen.getAllByRole('button', { name: /^Go to slide / }).length).toBeGreaterThan(0);
+    expect(screen.getByText('Beginner walkthrough').closest('details')!.open).toBe(true);
   });
 });
 
@@ -127,6 +138,27 @@ describe('the other two levels', () => {
     level('Back to the path');
     expect(list('Ideas')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Intermediate' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('puts the top of the view on screen and the focus on it when an idea opens, moves on or closes', () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    render(<LearningPath />);
+    level('Intermediate');
+    // A change of level leaves the focus where it was.
+    expect(scrolled).not.toHaveBeenCalled();
+    fireEvent.click(within(list('Ideas')).getByRole('button', { name: /Moving averages/ }));
+    const opened = document.querySelector<HTMLElement>('[data-path-idea]')!;
+    expect(document.activeElement).toBe(opened);
+    expect(opened.getAttribute('aria-label')).toBe('Moving averages');
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    level('Next: Volume confirmation');
+    expect(document.activeElement).toBe(document.querySelector('[data-path-idea]'));
+    expect(document.activeElement!.getAttribute('aria-label')).toBe('Volume confirmation');
+    expect(scrolled).toHaveBeenCalledTimes(2);
+    level('Back to the path');
+    expect(document.activeElement).toBe(document.querySelector('[data-path-list]'));
+    expect(scrolled).toHaveBeenCalledTimes(3);
   });
 
   it('ends the last idea on the way back, with no next', () => {

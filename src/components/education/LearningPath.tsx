@@ -1,14 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GraduationCap } from 'lucide-react';
 import { Action, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import { LessonCard } from '@/components/ScreenKitCards';
-import { BackRow, Chips } from '@/components/ScreenKitForms';
+import { BackRow, Chips, OpeningRow } from '@/components/ScreenKitForms';
 import { EducationCarousel, WALKTHROUGH_CARDS } from '@/components/education/EducationCarousel';
 import { useLearnProgress } from '@/components/education/LearnProgressViews';
 import { LessonFigure } from '@/components/education/LessonFigure';
-import { doneInTrack, learnProgressUnread, lessonKey } from '@/lib/learn-progress';
+import { LEARN_PROGRESS_CHANGED, doneInTrack, learnProgressUnread, lessonKey } from '@/lib/learn-progress';
 import { getTrack, lessonHref, lessonPicture } from '@/lib/lessons';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 
@@ -196,7 +196,9 @@ const minutes = (n: number) => `${n} ${n === 1 ? 'minute' : 'minutes'}`;
  * Beginner is the six lessons of Lyra itself: each row opens its lesson, and Done and Next come from the lesson
  * progress this device keeps, nothing else. The other two levels are ideas to read: nothing records that one
  * was read, so they carry no ticks. An idea opens one tap down, in place of the list, with Back to the path.
- * The walkthrough is a row of its own under the beginner lessons, and opens already showing from
+ * Opening an idea, walking on to the next and coming back each put the view's top on screen and the focus on it,
+ * so nobody is left at the foot of the next idea or with the focus on a button that has gone.
+ * The walkthrough is a row of its own under the beginner lessons that opens in place, and opens already showing from
  * /education/path?track=beginner.
  */
 export function LearningPath() {
@@ -205,6 +207,27 @@ export function LearningPath() {
   const [idea, setIdea] = useState<number | null>(null);
   const [showWalkthrough, setShowWalkthrough] = useState(false);
   const [unread, setUnread] = useState(false);
+  const view = useRef<HTMLDivElement>(null);
+  const moved = useRef(false);
+
+  // Only after the reader opened, walked on from or closed an idea: a change of level leaves the focus on its chip.
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    view.current?.focus({ preventScroll: true });
+    view.current?.scrollIntoView?.({ block: 'start' });
+  }, [idea]);
+
+  function show(next: number | null) {
+    moved.current = true;
+    setIdea(next);
+  }
+
+  /** Reads this device again: whether it can be read, and what it holds, so lessons already done come back with their ticks. */
+  function readAgain() {
+    window.dispatchEvent(new Event(LEARN_PROGRESS_CHANGED));
+    setUnread(learnProgressUnread());
+  }
 
   useEffect(() => {
     let level = normalise(loadOnboardingSummary()?.experienceLevel);
@@ -234,8 +257,8 @@ export function LearningPath() {
   if (opened && idea !== null) {
     const next = topics[idea + 1];
     return (
-      <div className="space-y-3" data-path-idea>
-        <BackRow label="the path" onBack={() => setIdea(null)} />
+      <div ref={view} tabIndex={-1} role="group" aria-label={opened.t} style={{ scrollMarginTop: 96 }} className="space-y-3 outline-none" data-path-idea>
+        <BackRow label="the path" onBack={() => show(null)} />
         <LessonCard label={`${LEVEL_NAME[active]} · ${idea + 1} of ${topics.length}`} line={opened.t} lines={[opened.summary]} />
         <ListCard label="About this idea">
           <PlainRow name="What it is" second={opened.def} />
@@ -244,9 +267,9 @@ export function LearningPath() {
           <PlainRow name="Example" second={opened.example} />
         </ListCard>
         {next ? (
-          <Action wide onClick={() => setIdea(idea + 1)}>{`Next: ${next.t}`}</Action>
+          <Action wide onClick={() => show(idea + 1)}>{`Next: ${next.t}`}</Action>
         ) : (
-          <Action wide onClick={() => setIdea(null)}>Back to the path</Action>
+          <Action wide onClick={() => show(null)}>Back to the path</Action>
         )}
       </div>
     );
@@ -262,7 +285,7 @@ export function LearningPath() {
   const first = topics[0];
 
   return (
-    <div className="space-y-3">
+    <div ref={view} tabIndex={-1} role="group" aria-label={`${LEVEL_NAME[active]} path`} style={{ scrollMarginTop: 96 }} className="space-y-3 outline-none" data-path-list>
       <Chips label="Level" value={active} onChange={selectLevel} options={LEVELS} />
 
       {active === 'beginner' ? (
@@ -270,7 +293,7 @@ export function LearningPath() {
           {unread ? (
             <>
               <Notice kind="trouble" headline="Your progress could not be read." lines={['Every lesson still opens.']} />
-              <Action quiet wide onClick={() => setUnread(learnProgressUnread())}>Try again</Action>
+              <Action quiet wide onClick={readAgain}>Try again</Action>
             </>
           ) : nextLesson ? (
             <LessonCard
@@ -311,23 +334,25 @@ export function LearningPath() {
 
           {unread ? null : (
             <ListCard label="Walkthrough">
-              <PlainRow icon={GraduationCap} group="learn" name="Beginner walkthrough" second={`${WALKTHROUGH_CARDS} cards`} onClick={() => setShowWalkthrough((shown) => !shown)} chevron />
+              {/* A row that opens in place, so a screen reader hears whether the walkthrough is open or shut. */}
+              <OpeningRow icon={GraduationCap} group="learn" name="Beginner walkthrough" second={`${WALKTHROUGH_CARDS} cards`} secondStays open={showWalkthrough}>
+                <EducationCarousel />
+              </OpeningRow>
             </ListCard>
           )}
-          {showWalkthrough ? <EducationCarousel /> : null}
         </>
       ) : (
         <>
           {first ? (
             <LessonCard label={`Idea 1 of ${topics.length}`} line={first.t} lines={[first.summary]}>
               <div className="px-[16px] pb-[16px]">
-                <Action wide onClick={() => setIdea(0)}>Open idea 1</Action>
+                <Action wide onClick={() => show(0)}>Open idea 1</Action>
               </div>
             </LessonCard>
           ) : null}
           <ListCard label="Ideas">
             {topics.map((topic, index) => (
-              <PlainRow key={topic.t} number={index + 1} name={topic.t} second={topic.summary} onClick={() => setIdea(index)} chevron />
+              <PlainRow key={topic.t} number={index + 1} name={topic.t} second={topic.summary} onClick={() => show(index)} chevron />
             ))}
           </ListCard>
         </>
