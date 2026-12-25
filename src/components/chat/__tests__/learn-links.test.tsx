@@ -28,12 +28,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function boot(text: string) {
+function boot(text: string, more: Record<string, unknown> = {}) {
   Element.prototype.scrollTo = () => {};
   Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: () => null, setItem: () => {}, removeItem: () => {} } });
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (url === '/api/ai/status') return Response.json({ freeAvailable: true, authenticated: true });
-    return Response.json({ ok: true, text });
+    return Response.json({ ok: true, text, ...more });
   }));
 }
 
@@ -66,6 +66,14 @@ describe('the Learn links under an answer in Ask', () => {
     await screen.findByText('RSI compares recent rises with recent falls.');
     const link = within(await screen.findByRole('list', { name: 'Learn' })).getByRole('link', { name: 'Learn: RSI in plain words' });
     expect(link.getAttribute('href')).toBe('/education/lesson/lyra-itself/rsi-in-plain-words');
+  });
+
+  it('sits under the confirm card, so Confirm does not move when the link arrives', async () => {
+    boot('I can add ADBE to your watchlist. RSI compares recent rises with recent falls.', { action: { type: 'add_watchlist', symbol: 'ADBE', company: 'Adobe · Software', score: 72 } });
+    await ask('Add ADBE to my watchlist, and what is RSI?');
+    const learn = await screen.findByRole('list', { name: 'Learn' });
+    const confirm = screen.getByRole('button', { name: /Confirm/ });
+    expect(confirm.compareDocumentPosition(learn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('is absent when the question touches no lesson', async () => {
