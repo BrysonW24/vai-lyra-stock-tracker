@@ -32,10 +32,13 @@ function eventTitle(event: MarketEvent): string {
 const NOTHING = {
   unconfigured: 'The market event source is unavailable in this mode.',
   unavailable: 'Market events could not be loaded. Try reloading.',
-  empty: 'No market events have been recorded.',
+  empty: 'No market events to show.',
 };
 
-/** Not in explore-wire.html: index, theme and drawdown moves with where each was read, one tap deeper. */
+/**
+ * Not in explore-wire.html: index, theme and drawdown moves with where each was read, one tap deeper. The read stops at
+ * the latest few and can leave some out, so the count is of those shown, and the newest can be a day still to come.
+ */
 export function MarketEvents({ read }: { read: Awaited<ReturnType<typeof readMarketEvents>> }) {
   const events = read.status === 'available' ? read.events : [];
   return (
@@ -43,7 +46,7 @@ export function MarketEvents({ read }: { read: Awaited<ReturnType<typeof readMar
       {events.length === 0 ? (
         <PlainRow tall name="Latest market events" second={NOTHING[read.status === 'available' ? 'empty' : read.status]} />
       ) : (
-        <OpeningRow name="Latest market events" second={`${events.length} recorded, newest ${sessionDate.format(new Date(events[0]!.session_date))}`}>
+        <OpeningRow name="Latest market events" second={`${events.length === 1 ? 'The latest one, dated' : `The latest ${events.length}, dated to`} ${sessionDate.format(new Date(events[0]!.session_date))}`}>
           <ul className="divide-y divide-line">
             {events.map((event) => (
               <li key={event.id} className="space-y-1 break-words py-2">
