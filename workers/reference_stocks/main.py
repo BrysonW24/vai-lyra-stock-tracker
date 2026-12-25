@@ -3,8 +3,8 @@ for US and ASX common stocks, from Finnhub (board row 442).
 
 Finnhub lists symbols in one call per exchange but gives market cap and website only per company,
 one call each at about 54 a minute. A run therefore profiles a bounded batch, never-profiled names
-first and then the oldest, so the list fills in over a few weeks and stays fresh after that. Symbols
-Lyra already knows (the scanner's names, the type-ahead seed) go first.
+first and then the oldest, so the list fills in over a few weeks and stays fresh after that. Every
+scanned name (from the stored scan list) and the kept starter and large company lists go first, every week.
 
 Run: python -m workers.reference_stocks.main
 """
@@ -225,11 +225,19 @@ def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: i
     return {"listed": len(symbols), "written": written, "skipped": skipped, "failed": failed, "refused": len(refused)}
 
 
-def known_symbols() -> set[str]:
+def known_symbols(client: Any) -> set[str]:
+    """The names read first every week: all the scanned ones, then the starter and large company lists.
+
+    The scanned names come from the stored scan list, so a longer list needs no change here. A name Finnhub does not
+    call a common stock is still not in the reference list, wherever it stands: ARM and ASML were missing on
+    26 December 2026 although both are read first.
+    """
+    from workers.market_events.main import universe_symbols
     from workers.stock_scanner.universe import NASDAQ_TECH_UNIVERSE
 
     large = json.loads(LARGE_US_COMPANIES.read_text())["companies"]
-    return {ticker.symbol.upper() for ticker in NASDAQ_TECH_UNIVERSE} | {company["symbol"] for company in large}
+    scanned = {symbol.upper() for symbol in universe_symbols(client)}
+    return scanned | {ticker.symbol.upper() for ticker in NASDAQ_TECH_UNIVERSE} | {company["symbol"] for company in large}
 
 
 def main() -> None:
@@ -265,7 +273,7 @@ def main() -> None:
             raise SystemExit(f"reference stocks: ASX directory failed ({asx_error})")
         return
     try:
-        counts = run(repo.client, api_key, known_symbols())
+        counts = run(repo.client, api_key, known_symbols(repo.client))
     except FinnhubKeyRefused as exc:
         raise SystemExit(f"reference stocks: key refused, nothing written ({exc})") from None
     LOGGER.info(

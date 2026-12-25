@@ -1,0 +1,8 @@
+{
+  "title": "Stock search knows the stocks Lyra follows",
+  "bump": "patch",
+  "highlights": [
+    "The weekly company list was filling from A onwards, so stocks Lyra follows, such as Dell and Cloudflare, had no company size there yet.",
+    "Every stock Lyra scores is now read first each week."
+  ]
+}
