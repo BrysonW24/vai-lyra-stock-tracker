@@ -7,7 +7,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandLayout } from '@/components/CommandLayout';
-import { COMMAND_LAYOUT_KEY, OLD_DEFAULT_ORDER, homeStacks, saveCommandLayout, stacksThenRest } from '@/lib/command-layout';
+import { COMMAND_LAYOUT_KEY, OLD_DEFAULT_ORDER, heldFromFirstRow, homeStacks, saveCommandLayout, stacksThenRest } from '@/lib/command-layout';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
@@ -62,6 +62,14 @@ describe('Home on a laptop', () => {
     // With the tapes off, three narrow cards open the page and nothing wide follows them at once: rows of two, the first still the two.
     const off = stacksThenRest(ORDER.filter((id) => id !== 'markets-tape' && id !== 'market-map'), ORDER)!;
     expect(off.pairs[0]).toEqual(['book', 'needs-you']);
+  });
+
+  it('before the app starts, Ones to watch is held from the first row, so it never takes half of Your portfolio\'s', () => {
+    expect(heldFromFirstRow(['book', 'needs-you', 'setups', 'markets-tape', 'watching'])).toBe('setups');
+    // A tape third runs across on its own, and with Next for you off the two that are left share the row.
+    expect(heldFromFirstRow(['book', 'needs-you', 'markets-tape', 'setups'])).toBeNull();
+    expect(heldFromFirstRow(['book', 'setups', 'markets-tape'])).toBeNull();
+    expect(heldFromFirstRow([])).toBeNull();
   });
 
   it('a reader who saved the order of before 25 Dec keeps it: Ones to watch counts as theirs to place, so the columns give way to their own order', () => {

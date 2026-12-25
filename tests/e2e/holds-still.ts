@@ -227,9 +227,11 @@ async function madeUpPrices(page: Page) {
   await page.route('**/api/portfolio/frame', (route) => route.fulfill({ json: { audPerUsd: 1.5, rateSession: dates.at(-1), indices: { USD: rising(100, 0.05), AUD: rising(100, 0.02) }, funds: { USD: null, AUD: null }, rates: { dates, audPerUsd: dates.map((_, at) => 1.5 + at * 0.0001), source: 'European Central Bank', readOn: dates.at(-1) } } }));
   await page.route('**/api/holdings/closes', (route) => route.fulfill({ json: { closes: Object.fromEntries(asked(route.request().postData()).map((symbol) => [symbol, rising(100, 0.1)])) } }));
   await page.route('**/api/holdings/actions', (route) => route.fulfill({ json: { actions: Object.fromEntries(asked(route.request().postData()).map((symbol) => [symbol, { currency: symbol.endsWith('.AX') ? 'AUD' : 'USD', splits: [], dividends: [], closes: {} }])) } }));
+  // The Australian price is always a day newer, so its card always has its longest label ("latest session"). With both a day
+  // old, the two were on one day or on two by the hour the test ran: it passed before 13:00 UTC and failed after.
   await page.route('**/api/ticker-lookup*', (route) => {
     const symbol = ((route.request().postDataJSON() as { symbol?: string } | null)?.symbol ?? new URL(route.request().url()).searchParams.get('symbol') ?? '').toUpperCase();
-    return route.fulfill({ json: { valid: true, symbol, price: 140, currency: symbol.endsWith('.AX') ? 'AUD' : 'USD', changePercent: 0.7, asOf: new Date(Date.now() - 86_400_000).toISOString() } });
+    return route.fulfill({ json: { valid: true, symbol, price: 140, currency: symbol.endsWith('.AX') ? 'AUD' : 'USD', changePercent: 0.7, asOf: new Date(Date.now() - (symbol.endsWith('.AX') ? 0 : 86_400_000)).toISOString() } });
   });
 }
 
@@ -247,6 +249,7 @@ export async function portfolioCardHoldsStill(browser: Browser, reader: Reader, 
   await expect(card.getByRole('list', { name: 'Lines in the chart' }).getByRole('listitem')).toHaveText([/^Your portfolio[+-]?\d+\.\d%$/, /^S&P 500[+-]?\d+\.\d%$/]);
   // No currency is chosen on this device, so the Australian share is in no total, and the row says so with its count.
   await expect(total).toContainText(both ? /\$[\d,]+In 1 of 2 holdings/ : /\$[\d,]+In 2 holdings/);
+  if (both) await expect(card).toContainText('Your portfolio, latest session');
   await expectStill(page, reader);
   expect(await top(), 'the total is where it was in the first drawing').toBe(first);
 

@@ -146,6 +146,17 @@ export function homeStacks(shown: string[]): HomeStacks {
   return stacks;
 }
 
+/**
+ * The third card where the first row is the two before it, and null where nothing is held back. Until the app has started,
+ * a laptop it has not drawn for before gets the cards in one run of rows, with no stacks to hold that card. Next for you can
+ * draw nothing there, so this card would slip in beside Your portfolio, halve it, and widen it again a moment later.
+ */
+export function heldFromFirstRow(shown: string[]): string | null {
+  const { lead } = homeStacks(shown);
+  const third = shown[lead.length];
+  return lead.length === 2 && third && HOME_WIDGETS[third] && !HOME_WIDGETS[third].wide ? third : null;
+}
+
 /** Lyra's half-width cards two by two, each beside one of about its own height. */
 const HOME_PAIRS: readonly (readonly string[])[] = [['book', 'needs-you'], ['watching', 'coming-up'], ['telegram', 'alerts'], ['setups', 'movers']];
 /** Two of these left without a partner share a row. The others are too tall to sit beside a short card. */

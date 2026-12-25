@@ -18,6 +18,7 @@ import {
   addWidget,
   clearCommandLayout,
   defaultLayout,
+  heldFromFirstRow,
   inListOrder,
   isAustralianReader,
   loadCommandLayout,
@@ -189,11 +190,14 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
   // Asked for but unable to draw (its read failed): say so, never show nothing where the link pointed.
   const askedMissing = asked && byId.has(asked.id) && !byId.get(asked.id) ? asked.missing : null;
   const wide = laptop ? stacksThenRest(inPlace, knownIds) : null;
+  // Before the app starts, this one has a row of its own on a laptop, never half of Your portfolio's.
+  const ownRow = laptop ? null : heldFromFirstRow(inPlace);
   const cell = (id: string) => inPlace.includes(id) ? (
     <div
       key={id}
       data-widget={id}
-      className={`min-w-0 empty:hidden min-[1100px]:grow ${HOME_WIDGETS[id] && !HOME_WIDGETS[id].wide ? 'min-[1100px]:basis-[40%]' : 'min-[1100px]:col-span-2 min-[1100px]:basis-full'}`}
+      // A card still being sent holds only a <template>, which is not empty and would keep a place, and its gap, for nothing.
+      className={`min-w-0 empty:hidden [&:not(:has(>:not(template)))]:hidden min-[1100px]:grow ${HOME_WIDGETS[id] && !HOME_WIDGETS[id].wide && id !== ownRow ? 'min-[1100px]:basis-[40%]' : 'min-[1100px]:col-span-2 min-[1100px]:basis-full'}`}
     >
       {/* One widget that fails to draw never takes the rest of Home with it. */}
       <CardErrorBoundary>{byId.get(id)}</CardErrorBoundary>
