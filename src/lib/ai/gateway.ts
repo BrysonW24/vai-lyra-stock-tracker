@@ -105,10 +105,25 @@ export class ProviderHttpError extends Error {
     public readonly provider: AiProvider,
     public readonly status: number,
     public readonly retryAfterSec: number | null,
+    /** What a 429 with no Retry-After was about, when the provider says: its day's allowance, or a short wait. */
+    public readonly refusal: 'day' | 'soon' | null = null,
   ) {
     super(describeProviderError(provider, status));
     this.name = 'ProviderHttpError';
   }
+}
+
+/**
+ * Cloudflare Workers AI refuses with 429 both when the day's free neurons are gone (code 3036, back at
+ * 00:00 UTC) and when it is only short of room (3040), and sends no time to wait. Its error code tells them
+ * apart (developers.cloudflare.com/workers-ai/platform/errors, read 2026-12-26). The body is read for that
+ * code alone: it is never logged or shown.
+ */
+async function cloudflareRefusal(res: Response): Promise<'day' | 'soon' | null> {
+  const body = await Promise.resolve(res.text?.()).catch(() => undefined);
+  if (!body) return null;
+  if (/\b3036\b|daily free allocation/i.test(body)) return 'day';
+  return /\b3040\b|capacity temporarily exceeded/i.test(body) ? 'soon' : null;
 }
 
 /** Defaults per provider. OpenAI intentionally uses the powerful hosted beta default. */
@@ -300,7 +315,8 @@ async function callOpenAiCompatible(
   if (res.status === 400 && options.extraBody && Object.keys(options.extraBody).length > 0) res = await post(undefined);
   if (!res.ok) {
     const retryAfter = Number(res.headers?.get?.('retry-after'));
-    throw new ProviderHttpError(provider, res.status, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null);
+    const refusal = provider === 'cloudflare' && res.status === 429 ? await cloudflareRefusal(res) : null;
+    throw new ProviderHttpError(provider, res.status, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null, refusal);
   }
   const data = (await res.json()) as {
     choices?: Array<{ message?: { content?: unknown } }>;

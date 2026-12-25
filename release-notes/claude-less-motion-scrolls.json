@@ -1,0 +1,7 @@
+{
+  "title": "Less motion now covers scrolling",
+  "highlights": [
+    "If your device is set to reduce motion, Lyra now goes straight to a place on the page instead of sliding there."
+  ],
+  "bump": "patch"
+}

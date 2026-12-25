@@ -16,6 +16,7 @@ import { moneyNamed, signedMoneyNamed, wholeMoneyNamed } from '@/lib/money-named
 import type { AiCreds } from '@/lib/ai/run-agent';
 import { aiFailureMessage, normaliseAiFailureReason } from '@/lib/ai/failures';
 import { beforeCurrencyCostWords } from './currency-cost-words';
+import { realisedWords, whyNoTotal } from './no-total-words';
 import { proposeBotRun, executeBotRun, runClose, type PaperFill } from './paper-bot';
 import { getPaperAccountSummaryAuthAware as getPaperAccountSummary } from './paper-account-repo';
 import { listFlags } from './notifications-store';
@@ -98,14 +99,20 @@ const signed = (n: number) => `${n >= 0 ? '+' : ''}${n}`;
 const total = (n: number, currency: string | undefined) => (currency === undefined ? money(n) : moneyNamed(n, currency));
 const checkLines = (checks: PreTradeCheck[] = []) => checks.map((check) => `  - ${check.label}: ${check.detail}`);
 const NO_CURRENCY: CommandResult = { ok: false, kind: 'no_currency', lines: ["Your currency isn't set, so set it in Your money before you start."] };
-/** Money in two currencies with no rate between them has no total. */
-const noTotal = (left: string[]) => `No total right now: Lyra has no exchange rate for ${left.join(', ')}.`;
+type Summary = NonNullable<Awaited<ReturnType<typeof getPaperAccountSummary>>>;
+/** Money in two currencies with no rate between them has no total, nor has an account with a sale whose result is not known. */
+const noTotal = (s: Summary) => `No total right now: Lyra ${whyNoTotal(s)}.`;
+/** The gain on what is held, or why there is none: a share whose splits could not be read has no gain to add. */
+const gainWords = (s: Summary) => {
+  const unread = s.positions.filter((p) => p.splitsUnread).map((p) => p.symbol);
+  return unread.length ? `unrealised P/L not known, as Lyra could not read the share splits for ${unread.join(', ')}` : `unrealised P/L ${signed(s.unrealisedPnl)} (${signed(s.unrealisedPnlPct)}%)`;
+};
 
 const UNREAD: CommandResult = { ok: false, kind: 'error', lines: ['Lyra could not read your practice account just now, so try again soon.'] };
 
-function statusLines(s: NonNullable<Awaited<ReturnType<typeof getPaperAccountSummary>>>): string[] {
+function statusLines(s: Summary): string[] {
   return [
-    s.notCounted ? noTotal(s.notCounted) : `equity ${total(s.equity, s.currency)}  ·  unrealised P/L ${signed(s.unrealisedPnl)} (${signed(s.unrealisedPnlPct)}%)`,
+    s.notCounted ? noTotal(s) : `equity ${total(s.equity, s.currency)}  ·  ${gainWords(s)}`,
     `${s.openPositions} open position${s.openPositions === 1 ? '' : 's'}  ·  ${s.fillCount} fill${s.fillCount === 1 ? '' : 's'}`,
   ];
 }
@@ -146,14 +153,14 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
       if (!s) return UNREAD;
       if (s.needsCurrency) return NO_CURRENCY;
       if (!s.positions.length) return { ok: true, kind: 'positions', lines: ['No open paper positions. Try `propose NVDA 10`.'] };
-      return { ok: true, kind: 'positions', lines: s.positions.map((p) => `${p.symbol}  ${p.quantity} @ ${ownPrice(p.avgEntryPrice, p.currency)} -> ${ownPrice(p.currentPrice, p.currency)}  ${p.notCounted ? signedMoneyNamed(p.unrealisedPnl, p.currency) : signed(p.unrealisedPnl)} (${signed(p.unrealisedPnlPct)}%)`) };
+      return { ok: true, kind: 'positions', lines: s.positions.map((p) => p.splitsUnread ? `${p.symbol}  ${p.quantity} @ ${ownPrice(p.avgEntryPrice, p.currency)}  result not known, as its share splits could not be read` : `${p.symbol}  ${p.quantity} @ ${ownPrice(p.avgEntryPrice, p.currency)} -> ${ownPrice(p.currentPrice, p.currency)}  ${p.notCounted ? signedMoneyNamed(p.unrealisedPnl, p.currency) : signed(p.unrealisedPnl)} (${signed(p.unrealisedPnlPct)}%)`) };
     }
 
     case 'pnl': {
       const s = await getPaperAccountSummary();
       if (!s) return UNREAD;
       if (s.needsCurrency) return NO_CURRENCY;
-      return { ok: true, kind: 'pnl', lines: [s.notCounted ? noTotal(s.notCounted) : `unrealised P/L ${signed(s.unrealisedPnl)} (${signed(s.unrealisedPnlPct)}%) across ${s.openPositions} position${s.openPositions === 1 ? '' : 's'}  ·  equity ${total(s.equity, s.currency)}`] };
+      return { ok: true, kind: 'pnl', lines: [s.notCounted ? noTotal(s) : `${gainWords(s)} across ${s.openPositions} position${s.openPositions === 1 ? '' : 's'}  ·  equity ${total(s.equity, s.currency)}`] };
     }
 
     case 'propose': {
@@ -215,7 +222,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
       if (run.status === 'no_position') return { ok: false, kind: 'no_position', lines: [`No open ${symbol} position to close.`] };
       if (run.status === 'blocked_by_risk') return { ok: false, kind: 'blocked', lines: [`Close blocked by the risk gate for ${symbol}.`] };
       if (run.status !== 'closed' || !run.fill) return { ok: false, kind: 'error', lines: (run.error ?? `Could not close ${symbol}.`).split('\n') };
-      return { ok: true, kind: 'closed', lines: [`Closed ${run.fill.quantity} ${symbol} @ ${moneyNamed(run.fill.fillPrice, run.fill.currency)} · realised P/L ${run.realisedPnl !== undefined ? signedMoneyNamed(run.realisedPnl, run.fill.currency) : 'n/a'}${run.fill.currencyCost ? ` · currency cost ${moneyNamed(run.fill.currencyCost, run.fill.currency)}` : ''}`, ...(run.beforeCurrencyCost ? [beforeCurrencyCostWords(run.beforeCurrencyCost)] : [])] };
+      return { ok: true, kind: 'closed', lines: [`Closed ${run.fill.quantity} ${symbol} @ ${moneyNamed(run.fill.fillPrice, run.fill.currency)} · realised P/L ${realisedWords(run.realisedPnl, run.fill.currency)}${run.fill.currencyCost ? ` · currency cost ${moneyNamed(run.fill.currencyCost, run.fill.currency)}` : ''}`, ...(run.beforeCurrencyCost ? [beforeCurrencyCostWords(run.beforeCurrencyCost)] : [])] };
     }
 
     case 'flags':

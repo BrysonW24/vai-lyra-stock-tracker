@@ -6,7 +6,7 @@
  * it names the gap in neutral language and never tells the user what to do about it.
  */
 import type { UserConstraints } from '@/lib/ai/user-context';
-import type { RevealedRisk } from '@/lib/twin/model';
+import type { CapitalFrom, RevealedRisk } from '@/lib/twin/model';
 
 export type RiskBand = 'cautious' | 'balanced' | 'bold' | 'unknown';
 export type ReconciliationGap =
@@ -71,6 +71,13 @@ export function leavingOut(count: number | undefined): string {
 
 /** For the reader whose practice account could not be read: a missing figure is explained, never filled in. */
 export const ACCOUNT_UNREAD = "Lyra could not read your practice account just now, so your average position isn't counted here.";
+/** The same, for one with no practice account whose saved cash could not be read. */
+export const SAVED_CASH_UNREAD = "Lyra could not read the cash you saved in setup just now, so your average position isn't counted here.";
+
+/** Why there is no average position, when that is a read that failed. */
+export function cashUnreadLine(from: CapitalFrom | undefined): string | null {
+  return from === 'unread' ? ACCOUNT_UNREAD : from === 'setup_unread' ? SAVED_CASH_UNREAD : null;
+}
 
 function buildFactors(r: RevealedRisk, maxPositionSizePct?: number | null): string[] {
   const factors: string[] = [];
@@ -93,7 +100,7 @@ function buildFactors(r: RevealedRisk, maxPositionSizePct?: number | null): stri
 }
 
 export function reconcileStatedVsRevealed(
-  stated: Pick<UserConstraints, 'riskComfort' | 'maxPositionSizePct'> | null,
+  stated: Pick<UserConstraints, 'riskComfort' | 'maxPositionSizePct' | 'unread'> | null,
   revealed: RevealedRisk,
 ): Reconciliation {
   const statedRisk = statedBand(stated?.riskComfort);
@@ -123,11 +130,14 @@ export function reconcileStatedVsRevealed(
     default:
       summary = revealed.tradeCount < 3
         ? 'Not enough trading history yet to compare your stated posture with how you actually trade.'
-        : 'Your stated risk posture is not set, so there is nothing to compare your behaviour against yet.';
+        : stated?.unread && !stated.riskComfort
+          ? 'Your stated risk posture could not be read just now, so it is not compared with how you trade.'
+          : 'Your stated risk posture is not set, so there is nothing to compare your behaviour against yet.';
   }
 
   // After the lead is chosen: this explains a gap in the reasons and is not one of them.
-  if (revealed.capitalFrom === 'unread') factors.push(ACCOUNT_UNREAD);
+  const cashUnread = cashUnreadLine(revealed.capitalFrom);
+  if (cashUnread) factors.push(cashUnread);
 
   return { statedRisk, revealedRisk: revealed_, gap, summary, factors };
 }

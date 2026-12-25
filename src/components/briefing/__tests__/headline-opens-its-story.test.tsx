@@ -104,6 +104,27 @@ describe('a briefing headline opens its own story', () => {
     expect(scrolled).toHaveLength(before);
   });
 
+  it('keeps the story at the top while the page above it fills in, until a section is picked', async () => {
+    const pages = new Set<{ grow: () => void; seen: Element[] }>();
+    vi.stubGlobal('ResizeObserver', class {
+      private readonly entry: { grow: () => void; seen: Element[] };
+      constructor(callback: ResizeObserverCallback) { this.entry = { grow: () => callback([], this as unknown as ResizeObserver), seen: [] }; }
+      observe(element: Element) { this.entry.seen.push(element); pages.add(this.entry); }
+      unobserve() {}
+      disconnect() { pages.delete(this.entry); }
+    });
+    const grow = () => act(() => [...pages].filter(({ seen }) => seen.some((box) => box.parentElement === document.body)).forEach((page) => page.grow()));
+    const href = hrefOf(<BriefingPreview briefing={tonight} book={{ mode: 'none' }} />, 'Company 1 opened a new plant');
+    await follow(href, [tonight]);
+    const before = scrolled.length;
+    grow();
+    expect(scrolled).toHaveLength(before + 1);
+    expect(scrolled.at(-1)).toContain('Company 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Your book' }));
+    grow();
+    expect(scrolled).toHaveLength(before + 1);
+  });
+
   it('opens at the top, with nothing open, from the plain address', async () => {
     await follow('/briefing', [tonight]);
     expect(screen.queryAllByRole('button', { expanded: true })).toHaveLength(0);

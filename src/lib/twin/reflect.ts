@@ -5,7 +5,7 @@
  */
 import type { TwinProfile } from '@/lib/twin/model';
 import type { UserConstraints } from '@/lib/ai/user-context';
-import { ACCOUNT_UNREAD, leavingOut, reconcileStatedVsRevealed, type Reconciliation } from '@/lib/twin/reconcile';
+import { cashUnreadLine, leavingOut, reconcileStatedVsRevealed, type Reconciliation } from '@/lib/twin/reconcile';
 import { SIGNAL_KIND_LABEL, type SignalKind } from '@/lib/signal-intelligence';
 
 /** One of the reader's own practice trades, as the claim about their risk counted it. */
@@ -88,7 +88,8 @@ export function buildReflection(profile: TwinProfile, stated: UserConstraints | 
     observations.push(`${profile.symbols[0].key} is the name you have engaged with most (${profile.symbols[0].count}x).`);
   }
 
-  const unread = profile.revealedRisk.capitalFrom === 'unread' ? [ACCOUNT_UNREAD] : [];
+  const cashUnread = cashUnreadLine(profile.revealedRisk.capitalFrom);
+  const unread = cashUnread ? [cashUnread] : [];
 
   const topSignalKinds = profile.signalKinds
     .slice(0, 3)

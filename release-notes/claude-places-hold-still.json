@@ -1,0 +1,9 @@
+{
+  "title": "The page stays where you went while it loads",
+  "highlights": [
+    "On Portfolio, your holdings list, a holding's plan and the trade check stay in view while the cards above them load.",
+    "Going back from a holding on a phone puts its row back where it was.",
+    "A briefing story opened from Home stays at the top of the page."
+  ],
+  "bump": "patch"
+}

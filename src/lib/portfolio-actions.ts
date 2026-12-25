@@ -125,7 +125,8 @@ function scoreRead(h: PortfolioHolding): string {
   if (h.scanned === false) return `Lyra does not score ${h.symbol}.`;
   if (!isKnown(h.signalScore)) return `${h.symbol} has ${NO_SCORE_YET}.`;
   // A first scan says so; a real 0 change says nothing, as before.
-  const delta = !isKnown(h.scoreDelta) ? ` (${FIRST_SCAN})` : h.scoreDelta ? ` (${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta})` : '';
+  // Nor does a change left out because it is on other prices than the score.
+  const delta = h.changeLeftOut ? '' : !isKnown(h.scoreDelta) ? ` (${FIRST_SCAN})` : h.scoreDelta ? ` (${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta})` : '';
   return `Score ${h.signalScore}${delta}.`;
 }
 

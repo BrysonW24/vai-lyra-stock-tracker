@@ -4,7 +4,13 @@ import { useEffect, useState } from 'react';
 import { Action } from '@/components/ScreenKit';
 import { SUPPORT_EMAIL } from './rows';
 
-const SAYS = { idle: 'Copy the address', copied: 'Copied', failed: 'Could not copy it' } as const;
+const SAYS = {
+  idle: 'Copy the address',
+  copied: 'Copied',
+  copiedAgain: 'Copied again',
+  failed: 'Could not copy it',
+  failedAgain: 'Still could not copy it',
+} as const;
 
 /**
  * Copies the support address, for a reader whose browser opens no mail app. The address stays in sight
@@ -22,9 +28,10 @@ export function CopyAddress() {
   async function copy() {
     try {
       await navigator.clipboard.writeText(SUPPORT_EMAIL);
-      setSaid('copied');
+      // The same word twice would look like a press that did nothing, and a screen reader would say nothing.
+      setSaid((now) => (now === 'copied' ? 'copiedAgain' : 'copied'));
     } catch {
-      setSaid('failed');
+      setSaid((now) => (now === 'failed' ? 'failedAgain' : 'failed'));
     }
   }
 

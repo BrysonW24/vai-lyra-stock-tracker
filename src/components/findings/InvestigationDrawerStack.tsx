@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Globe, Landmark, Newspaper, ScrollText, Tren
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { Action, ICON, IconTile, ListCard, PlainRow, type TileGroup } from '@/components/ScreenKit';
 import { aboutWords } from './FindingCard';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { DataLabel } from '@/components/phone/DataLabel';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { containFocus, registerDialog } from '@/lib/focus-trap';
@@ -204,6 +205,8 @@ function FindingBody({
         />
         <PlainRow name="Score" value={s.total === 0 ? 'NR' : String(s.total)} />
       </ListCard>
+      {/* A reader's own finding carries the scan's score; an example's is made up, of no name. */}
+      {!example && s.total !== 0 && <ScoreLabel />}
 
       {finding.evidence.length > 0 && (
         <ListCard title="Evidence">

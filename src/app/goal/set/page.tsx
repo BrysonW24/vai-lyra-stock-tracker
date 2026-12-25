@@ -30,7 +30,7 @@ export default async function SetGoalPage() {
           <NoAccountGoal solo={data.mode === 'solo'} />
         ) : saved.state === 'unread' ? (
           <DataUnavailable what="your goal" />
-        ) : moneyUnread(saved, currency) ? (
+        ) : constraints?.unread || moneyUnread(saved, currency) ? (
           <DataUnavailable what="your cash and currency" />
         ) : currency === null ? (
           <CurrencyNotSet leftOut="Choose it first, so your goal has one." />

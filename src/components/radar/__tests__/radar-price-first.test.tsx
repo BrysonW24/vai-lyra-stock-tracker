@@ -66,10 +66,10 @@ describe("a row on Today's scan", () => {
   it('leads with the price over the day and its move, and carries no score', () => {
     draw();
     const up = rowOf('NWRX');
-    expect(within(up).getByText('$84.10')).toBeTruthy();
+    expect(within(up).getByText('US$84.10')).toBeTruthy();
     expect(within(up).getByText('+1.8% Thu').className).toContain('text-positive');
     const down = rowOf('KSLX');
-    expect(within(down).getByText('$31.20')).toBeTruthy();
+    expect(within(down).getByText('US$31.20')).toBeTruthy();
     expect(within(down).getByText('-0.4% Thu').className).toContain('text-negative');
     // The list is still in score order, but no row says a score.
     expect([...document.querySelectorAll('li > button .truncate')].map((ticker) => ticker.textContent)).toEqual(['NWRX', 'KSLX', 'QTMX', 'FLTX']);
@@ -79,7 +79,7 @@ describe("a row on Today's scan", () => {
   it('says a move that was not stored was not read, and never calls it flat', () => {
     draw();
     const unread = rowOf('QTMX');
-    expect(within(unread).getByText('$84.10')).toBeTruthy();
+    expect(within(unread).getByText('US$84.10')).toBeTruthy();
     expect(within(unread).getByText(MOVE_NOT_READ)).toBeTruthy();
     expect(unread.textContent).not.toMatch(/0\.0%/);
     // A day that really was flat says so.

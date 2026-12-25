@@ -25,11 +25,11 @@ describe('the price card chart', () => {
     const range = screen.getByRole('radiogroup', { name: 'Price range' });
     expect(within(range).getAllByRole('radio').map((option) => option.textContent)).toEqual(['1W', '1M', '3M', '1Y']);
     expect(within(range).getByRole('radio', { name: '1M' }).getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('NVDA daily closes over a month, from $435.00 to $465.00');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('NVDA daily closes over a month, from US$435.00 to US$465.00');
     fireEvent.click(within(range).getByRole('radio', { name: '1Y' }));
-    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('NVDA daily closes over a year, from $100.00 to $465.00');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('NVDA daily closes over a year, from US$100.00 to US$465.00');
     fireEvent.click(within(range).getByRole('radio', { name: '1W' }));
-    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('NVDA daily closes over a week, from $458.00 to $465.00');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('NVDA daily closes over a week, from US$458.00 to US$465.00');
   });
 
   it('is green over a range that ended up, red over one that ended down, with no axes or labels', () => {
@@ -81,7 +81,7 @@ describe('the price card chart', () => {
     for (const name of ['3M', '1Y']) {
       fireEvent.click(within(range).getByRole('radio', { name }));
       expect(screen.getByText('Since 14 Oct')).toBeTruthy();
-      expect(screen.getByRole('img').getAttribute('aria-label')).toBe('NVDA daily closes since 14 Oct, from $407.00 to $465.00');
+      expect(screen.getByRole('img').getAttribute('aria-label')).toBe('NVDA daily closes since 14 Oct, from US$407.00 to US$465.00');
     }
   });
 

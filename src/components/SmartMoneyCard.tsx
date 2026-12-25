@@ -9,6 +9,7 @@ import { DataMark } from '@/components/phone/DataLabel';
 import { useMemo, useState } from 'react';
 import { Newspaper } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { DetailDrawer } from '@/components/DetailDrawer';
 import { safeSourceUrl } from '@/components/SourceLink';
 import { scoredAtWords } from '@/lib/score-words';
@@ -146,6 +147,7 @@ export function SmartMoneyCard({ items: given = EXAMPLE_ROWS, live = false, book
               {score !== undefined ? <PlainRow tall name="Score at last scan" value={String(Math.round(score))} second={selected ? scoredAtWords(scoredDays[selected.ticker]) : undefined} /> : null}
               {!live ? <PlainRow tall name="Source" value="Example" /> : null}
             </ListCard>
+            {score !== undefined ? <ScoreLabel /> : null}
             {live ? (
               <ListCard title="Source headline" foot={['The title above is an AI summary of this headline.', 'It is news, not a price signal.']}>
                 <HeadlineRow icon={Newspaper} group="research" title={selected.headline ?? selected.source} meta={`${selected.source} · ${eventDay(selected.date)}`} href={link ?? undefined} external />

@@ -12,7 +12,7 @@ import type { NextRequest } from 'next/server';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 
 const mocks = vi.hoisted(() => ({
-  constraints: null as { baseCurrency: string | null } | null,
+  constraints: null as { baseCurrency?: string | null; unread?: boolean } | null,
   body: {} as Record<string, unknown>,
   data: null as unknown,
   answerWith: vi.fn(),
@@ -730,6 +730,15 @@ describe('POST /api/ai/chat with the free pool', () => {
     const reply = await ask('I sold $500 of NVDA');
     expect(reply.action).toBeUndefined();
     expect(reply.text).toContain('I sold 10 shares of NVDA at $180');
+  });
+
+  it('declines a buy, and never says none is set, when the saved currency could not be read', async () => {
+    mocks.constraints = { unread: true };
+    const reply = await ask('I bought 10 shares of NVDA at $180');
+    mocks.constraints = null;
+    expect(reply.action).toBeUndefined();
+    expect(reply.text).toContain('could not be loaded');
+    expect(reply.text).not.toContain("isn't set");
   });
 
   it('declines a buy, with no card, when a signed-in reader has saved no currency', async () => {

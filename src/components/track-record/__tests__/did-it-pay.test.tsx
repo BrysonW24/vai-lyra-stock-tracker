@@ -59,6 +59,19 @@ describe('the answer', () => {
     expect(page()).toContain('TXN · pretend money');
   });
 
+  it('counts a split since the buy: ten shares at US$100 sold as a hundred at US$12 is a gain', () => {
+    const split = row('NVDA', '2026-11-23T15:00:00Z', 100, { stop_price: 90, target_price: 130, paper_trades: { entry_price: 100, exit_time: '2026-12-11T18:00:00Z', exit_price: 12 } });
+    show(ready(split, { trade: pretendTrade(split, NOW, () => [{ date: '2026-12-07', factor: 10, label: '10-for-1' }]) }));
+    expect(answer()).toContain('Yes.');
+    expect(answer()).toContain('US$1,000 became US$1,200');
+    expect(document.querySelector('[aria-label*="after a share split"]')?.getAttribute('aria-label')).toContain('sold at US$12.00 after a share split, drawn as US$120.00');
+    cleanup();
+    show(ready(split, { trade: pretendTrade(split, NOW, () => null) }));
+    expect(page()).toContain("Lyra could not read this share's splits, so it cannot say what it paid");
+    expect(page()).not.toContain('became');
+    expect(page()).not.toContain('88');
+  });
+
   it('draws a loss the same way, with no softer words', () => {
     show(ready(MSFT, { shares: 5 }));
     expect(answer()).toContain('No.');
@@ -301,7 +314,7 @@ describe('the idea', () => {
     expect(within(idea).getByText('Volume 2.1x usual')).toBeTruthy();
     expect(within(idea).getByText('Near its 60-day low')).toBeTruthy();
     expect(plain(idea)).toContain("Lyra's scan showed, Mon 28 Sep · Tried from the stock page");
-    expect(plain(idea)).toContain('Bought Mon 28 Sep10 shares at US$170.00');
+    expect(plain(idea)).toContain('10 shares at US$170.00Bought Mon 28 Sep');
   });
 
   it('says honestly that no reason was kept on an older trade, and still where it was tried from', () => {
@@ -343,6 +356,15 @@ describe('the other states', () => {
   it("says there is no such trade of theirs, the same for another person's as for one that never was", () => {
     show({ state: 'not_found' });
     expect(page()).toContain('Lyra has no pretend trade of yours here.');
+  });
+
+  it('sends Back to the pretend trades card, and a visitor, who has no such card, to the top of Track Record', () => {
+    const back = () => screen.getByRole('link', { name: 'Back' }).getAttribute('href');
+    show({ state: 'not_found' });
+    expect(back()).toBe('/track-record#pretend-trades');
+    cleanup();
+    show({ state: 'signed_out' });
+    expect(back()).toBe('/track-record');
   });
 
   it('asks a visitor to sign in, and offers no sign-in on a site with no accounts', () => {

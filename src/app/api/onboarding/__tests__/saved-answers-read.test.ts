@@ -16,7 +16,7 @@ vi.mock('@/lib/supabase/server', () => ({
         eq: () => ({
           maybeSingle: async () => {
             // operator_profiles is read twice: once for the profile answers, once for the money ones.
-            const key = table === 'operator_profiles' && columns.includes('cash_available') ? 'money' : table;
+            const key = table !== 'operator_profiles' ? table : columns.includes('cash_available') ? 'money' : columns.includes('strategy_id') ? 'strategy' : table;
             return rows[key] ?? { data: null, error: null };
           },
         }),
@@ -67,6 +67,16 @@ describe('GET /api/onboarding: the saved money answer', () => {
     expect(body.ok).toBe(true);
     expect(body.profile).toEqual({ riskComfort: 'balanced' });
     expect('capital' in body).toBe(false);
+  });
+});
+
+describe('GET /api/onboarding: the saved strategy', () => {
+  it('says when it could not be read, and says nothing when none was chosen', async () => {
+    expect(await read()).not.toHaveProperty('strategyUnread');
+    rows.strategy = { data: null, error: { message: 'down' } };
+    const body = await read();
+    expect(body.strategyUnread).toBe(true);
+    expect(body).not.toHaveProperty('strategy');
   });
 });
 

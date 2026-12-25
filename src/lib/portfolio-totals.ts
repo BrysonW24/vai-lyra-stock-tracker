@@ -197,11 +197,19 @@ export interface Book extends CurrencyTotal {
   uncostedValue: number;
   /** What `pnl` leaves out or cannot vouch for; null when there is nothing to say. */
   gainNote: string | null;
+  /** Set when a gain in another currency is in `pnl`: what a gain at one day's rate leaves out. */
+  rateNote: string | null;
   /** What to show when `pnl` is NaN. */
   noGain: string;
   /** `pnl` counts a holding whose splits could not be read. */
   doubted: boolean;
 }
+
+/**
+ * The cost is converted at the same day's rate as the value, not at the rate of the day each share was bought. So the
+ * gain has the share price in it and none of what the exchange rate did in between, and the cost is not what was paid.
+ */
+export const GAIN_AT_TODAYS_RATE = "Your gain uses today's exchange rate for what you paid as well, so it leaves out what the rate itself has done since you bought.";
 
 /**
  * One total for the surfaces that can only show one. It is in the preferred (cash) currency when the
@@ -250,6 +258,7 @@ export function bookTotals(holdings: PortfolioHolding[], preferred: string | nul
     valued: covered.map((holding) => ({ holding, value: into(holding.marketValue, currencyOf(holding)) })),
     uncostedValue: finiteSum(uncosted.map((holding) => into(holding.marketValue, currencyOf(holding)) ?? holding.marketValue)),
     gainNote: gainNotes(covered),
+    rateNote: costedConverted.length > 0 ? GAIN_AT_TODAYS_RATE : null,
     noGain: noGainWords(covered),
     doubted: covered.some((holding) => holding.splitCheck === 'failed' && hasCost(holding)),
     whole: left.length === 0 && !unclear,

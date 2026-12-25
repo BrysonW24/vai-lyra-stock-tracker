@@ -123,6 +123,12 @@ export async function GET() {
       supabase.from('operator_profiles').select('*').eq('user_id', user.id).maybeSingle(),
     ]);
 
+    // A failed read is said, never answered as "nothing saved": setup asks for a currency where the account has none,
+    // and would save the answer over the one that could not be read.
+    if (profile.error || settings.error || operator.error) {
+      return NextResponse.json({ ok: false, readFailed: true, error: 'Your account could not be read just now.' }, { status: 503 });
+    }
+
     return NextResponse.json({
       ok: true,
       account: {

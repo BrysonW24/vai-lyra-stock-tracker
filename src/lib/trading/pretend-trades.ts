@@ -9,11 +9,11 @@
  * A price nobody could read is null and stays null. It is never nought, and it never counts as ahead or behind.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { MARKET_DAY_ZONE } from '@/lib/calendar';
-import { localDayIso } from '@/lib/local-day';
 import { ASX_MARKET_CALENDAR_END, US_MARKET_CALENDAR_END, exchangeOf, isTradingDayOn, tradingDaysBetween, type Exchange } from '@/lib/market-calendar';
 import { sessionDay } from '@/lib/saved-price-since';
 import { fetchAllRows } from '@/lib/supabase/paging';
+import { countedFrom, exchangeDay, lastTradingDay, plusDays, sharesBecameBySale, type SplitsOf } from './trade-splits';
+import type { ReadSplits } from './trade-splits-read';
 
 /** Trading days after the buy at which a result is read, as the table has them. */
 export const RESULT_DAYS = [5, 20, 60] as const;
@@ -118,8 +118,11 @@ export interface PretendTrade {
   latest: (Move & { days: ResultDays }) | null;
   stop: Level | null;
   target: Level | null;
-  /** Set once the shares were sold. A null move means a price is missing. */
-  sold: { on: string; move: Move | null } | null;
+  /**
+   * Set once the shares were sold. A null move means a price is missing or, with `splitsUnread`, that both prices are
+   * there and Lyra could not tell whether the share split between them: no move is given, as it could be a made-up loss.
+   */
+  sold: { on: string; move: Move | null; splitsUnread?: true; /** The price it sold at, only when the share split since the buy: the prices beside it are from before the split. */ priceAfterSplit?: number } | null;
   /**
    * Only for a trade that was sold with a stop or target neither of which was reached. 'neither_reached': every day up
    * to the sale was read. 'not_known': some day was not, or a price was touched on the day of the sale and nobody
@@ -157,9 +160,6 @@ const price = (value: unknown): number | null => {
   const read = number(value);
   return read !== null && read > 0 ? read : null;
 };
-const exchangeDay = (at: Date, exchange: Exchange) => localDayIso(at, exchange === 'ASX' ? MARKET_DAY_ZONE.au : MARKET_DAY_ZONE.us);
-
-const plusDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** The nth day the exchange trades after `from`, not counting `from`. Null past its holiday list, where the day would be a guess. */
 export function tradingDayAfter(from: string, days: number, exchange: Exchange): string | null {
@@ -173,23 +173,9 @@ export function tradingDayAfter(from: string, days: number, exchange: Exchange):
   return cursor.toISOString().slice(0, 10);
 }
 
-const moved = (from: number | null, to: number | null): number | null => (from !== null && to !== null ? (to / from - 1) * 100 : null);
-
-/**
- * The day results are counted from, by the same rule as the nightly job (paper_idea_outcomes.py): the day the price
- * paid is from. A buy before Monday's open is at Friday's close, so Monday is its first day. The day of the buy
- * stands when that was not kept or could not be right.
- */
-function countedFrom(priceDay: string | null | undefined, boughtOn: string): string {
-  return priceDay && /^\d{4}-\d{2}-\d{2}$/.test(priceDay) && !Number.isNaN(Date.parse(priceDay)) && priceDay <= boughtOn ? priceDay : boughtOn;
-}
-
-/** The last day the exchange traded up to and including `day`. */
-function lastTradingDay(day: string, exchange: Exchange): string {
-  let at = day;
-  while (!isTradingDayOn(at, exchange)) at = plusDays(at, -1);
-  return at;
-}
+/** The move from a price paid to a later one, with the shares each share bought became since. Null when any of it is not known. */
+const moved = (from: number | null, to: number | null, became: number | null = 1): number | null =>
+  from !== null && to !== null && became !== null ? (to / (from / became) - 1) * 100 : null;
 
 function atSale(row: IdeaRow, exchange: Exchange): PretendTrade['atSale'] {
   const session = sessionDay(row.paper_trades?.exit_time, row.symbol);
@@ -212,8 +198,18 @@ function tagsKept(kept: unknown): string[] | null {
   });
 }
 
-/** One idea as the page shows it. Pure. */
-export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
+/** Which of the row's two symbols need their splits read: only a sale is measured here, and only when a day passed since the price paid. */
+function splitsNeeded(row: IdeaRow): string[] {
+  const soldAt = row.paper_trades?.exit_time;
+  if (!soldAt) return [];
+  const exchange = exchangeOf(row.symbol);
+  const from = countedFrom(row.paper_trades?.price_day, exchangeDay(new Date(row.bought_at), exchange));
+  const became = (symbol: string) => sharesBecameBySale(symbol, from, soldAt, () => null);
+  return [row.symbol, ...(row.index_symbol && row.index_exit_price !== null ? [row.index_symbol] : [])].filter((symbol) => became(symbol) === null);
+}
+
+/** One idea as the page shows it. Pure. `splitsOf` is the split record; the two reads below always give it. */
+export function pretendTrade(row: IdeaRow, now: Date, splitsOf: SplitsOf = () => []): PretendTrade {
   const exchange = exchangeOf(row.symbol);
   const today = exchangeDay(now, exchange);
   const boughtOn = exchangeDay(new Date(row.bought_at), exchange);
@@ -237,7 +233,10 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
 
   const tags = tagsKept(row.paper_trades?.reasons);
   const soldAt = row.paper_trades?.exit_time ?? null;
-  const soldMove = moved(boughtPrice, price(row.paper_trades?.exit_price));
+  const exitPrice = price(row.paper_trades?.exit_price);
+  const became = (symbol: string) => (soldAt ? sharesBecameBySale(symbol, from, soldAt, splitsOf) : 1);
+  const shareBecame = became(row.symbol);
+  const soldMove = moved(boughtPrice, exitPrice, shareBecame);
   return {
     id: row.paper_trade_id,
     symbol: row.symbol,
@@ -257,7 +256,9 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
     sold: soldAt
       ? {
           on: exchangeDay(new Date(soldAt), exchange),
-          move: soldMove === null ? null : { pct: soldMove, indexPct: moved(price(row.index_entry_price), price(row.index_exit_price)) },
+          move: soldMove === null ? null : { pct: soldMove, indexPct: moved(price(row.index_entry_price), price(row.index_exit_price), row.index_symbol ? became(row.index_symbol) : 1) },
+          ...(boughtPrice !== null && exitPrice !== null && shareBecame === null ? { splitsUnread: true as const } : {}),
+          ...(exitPrice !== null && shareBecame !== null && shareBecame !== 1 ? { priceAfterSplit: exitPrice } : {}),
         }
       : null,
     atSale: atSale(row, exchange),
@@ -279,6 +280,9 @@ export function countPretendTrades(trades: readonly PretendTrade[]): PretendCoun
   return { kept: trades.length, ahead: count('ahead'), behind: count('behind'), level: count('level'), noResult: count('no_result'), noIndex: count('no_index') };
 }
 
+/** No split record was given, so nothing is known of any share. */
+const NOT_READ: ReadSplits = async () => () => null;
+
 /**
  * Only a missing table reads as nothing kept. PGRST200 is the same thing said another way: no link from an idea to
  * its trade, and 134 makes that link with the table. A wrong column or any other failure is a failed read.
@@ -287,9 +291,10 @@ const NO_TABLE = new Set(['PGRST205', '42P01', 'PGRST200']);
 
 /**
  * Every idea one signed-in person has kept, newest first. `client` is that person's own client, so
- * row-level security holds the read to their rows, and `userId` comes from the checked sign-in.
+ * row-level security holds the read to their rows, and `userId` comes from the checked sign-in. `readSplits` is the
+ * split record (trade-splits-read.ts), asked only about shares sold. Without it such a sale is not known, never a loss.
  */
-export async function readPretendTrades(client: SupabaseClient, userId: string, now: Date): Promise<PretendTradesRead> {
+export async function readPretendTrades(client: SupabaseClient, userId: string, now: Date, readSplits: ReadSplits = NOT_READ): Promise<PretendTradesRead> {
   let noTable = false;
   try {
     const { rows, complete } = await fetchAllRows<IdeaRow>(async (from, to) => {
@@ -306,7 +311,8 @@ export async function readPretendTrades(client: SupabaseClient, userId: string, 
     if (noTable) return { state: 'none' };
     if (!complete) return { state: 'failed' };
     if (rows.length === 0) return { state: 'none' };
-    const trades = rows.map((row) => pretendTrade(row, now));
+    const splitsOf = await readSplits(rows.flatMap(splitsNeeded));
+    const trades = rows.map((row) => pretendTrade(row, now, splitsOf));
     return { state: 'ready', trades, counts: countPretendTrades(trades) };
   } catch {
     return { state: 'failed' };
@@ -327,7 +333,7 @@ export type PretendTradeRead =
  * One idea of one signed-in person's, for its own page. `client` is that person's own client, so row-level
  * security holds the read to their rows; the `user_id` filter says the same thing twice on purpose.
  */
-export async function readPretendTrade(client: SupabaseClient, userId: string, id: string, now: Date): Promise<PretendTradeRead> {
+export async function readPretendTrade(client: SupabaseClient, userId: string, id: string, now: Date, readSplits: ReadSplits = NOT_READ): Promise<PretendTradeRead> {
   try {
     const { data, error } = await client.from('paper_trade_ideas').select(ONE_COLUMNS).eq('user_id', userId).eq('paper_trade_id', id).limit(1);
     if (error) return NO_TABLE.has(error.code) ? { state: 'not_found' } : { state: 'failed' };
@@ -337,7 +343,7 @@ export async function readPretendTrade(client: SupabaseClient, userId: string, i
     const fundPaid = Number(row.index_entry_price);
     return {
       state: 'ready',
-      trade: pretendTrade(row, now),
+      trade: pretendTrade(row, now, await readSplits(splitsNeeded(row))),
       shares: Number.isFinite(shares) && shares > 0 ? shares : null,
       cameFrom: row.came_from ?? null,
       fundPaid: row.index_entry_price !== null && Number.isFinite(fundPaid) && fundPaid > 0 ? fundPaid : null,

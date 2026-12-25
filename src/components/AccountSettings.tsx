@@ -202,7 +202,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
     if (!target) return;
     deepLinked.current = true;
     if (target instanceof HTMLDetailsElement) target.open = true;
-    requestAnimationFrame(() => target.scrollIntoView?.({ behavior: 'smooth', block: 'start' }));
+    requestAnimationFrame(() => target.scrollIntoView?.({ block: 'start' }));
   }, [section, signedIn]);
 
   // Take the last emoji (grapheme) the user typed/inserted so the icon is always one glyph,
