@@ -264,7 +264,7 @@ export const demoDashboardData: DashboardData = {
         'do_not_add',
         ['Long trend remains intact', 'Price is still above major moving averages'],
         ['RSI is outside recovery band', 'MACD histogram is fading', 'Price is extended from the recent low'],
-        ['Avoid adding until reset conditions return'],
+        ['Signal is technical only and does not include earnings, filings, or news context'],
       ),
       summary: {
         rsi: 'RSI is above the recovery zone and softening.',
@@ -474,7 +474,7 @@ export const demoDashboardData: DashboardData = {
         'hold',
         ['Long trend remains intact', 'Score is stable'],
         ['RSI has not reset into range', 'Volume is below confirmation', 'Signal score is below watchlist threshold'],
-        ['Wait for backend trigger state before alerting'],
+        ['Signal is technical only and does not include earnings, filings, or news context'],
       ),
       summary: {
         rsi: 'RSI has not reset into the preferred range.',
@@ -507,7 +507,7 @@ export const demoDashboardData: DashboardData = {
         'do_not_add',
         ['Position is profitable', 'Long trend remains intact'],
         ['Backend signal status is overextended', 'Score dropped by 12', 'MACD histogram is fading'],
-        ['Avoid adding while signal state weakens'],
+        ['Signal is technical only and does not include earnings, filings, or news context'],
       ),
     },
     {
@@ -624,7 +624,7 @@ export const demoDashboardData: DashboardData = {
       macdHistogram: 0.12,
       volumeRatio: 0.74,
       alertStatus: 'Dormant',
-      notes: 'Wait for RSI reset below 50.',
+      notes: 'Watching RSI against 50.',
       explanation: explanation(
         'hold',
         ['Ticker remains active on watchlist'],

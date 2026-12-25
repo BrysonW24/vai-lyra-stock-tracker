@@ -63,6 +63,7 @@ const FRAMES: Frame[] = [
       await expect(page.locator('details[open]').first()).toBeVisible();
     },
   },
+  { name: 'up-the-list', path: '/visual-library', chart: (page) => page.locator('[data-up-the-list-states]'), noMap: true },
   { name: 'dots-states', path: '/visual-library', chart: (page) => page.locator('[data-dots-states]'), noMap: true },
 
   // A company with something stored for every card its page has.
@@ -170,10 +171,15 @@ for (const [width, height] of [[375, 812], [320, 568]] as const) {
       if (view === 'Dots') await toDots(page);
       const first = view === 'Dots' ? page.locator('[data-dot-plot]').first() : page.locator('main li').filter({ has: page.locator('a[href^="/tickers/"]') }).first();
       await expect(first).toBeVisible();
-      await page.evaluate(() => window.scrollTo(0, 0));
+      // At once: the site scrolls smoothly, and a place read on the way is wrong.
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
       const bar = (await page.getByRole('navigation', { name: 'Primary' }).boundingBox())!;
       const [card, top] = [(await strip.boundingBox())!, (await first.boundingBox())!];
       expect.soft(card.height, 'the strip is slim').toBeLessThan(130);
+      // The closed strip says where its figures are from, on the counts' own line.
+      const [counts, source] = [(await strip.getByText(/\d+\sup\s· \d+\sdown/).boundingBox())!, (await strip.getByText('Yahoo', { exact: true }).boundingBox())!];
+      expect.soft(source.y + source.height, 'the source shares the line of the counts').toBeLessThanOrEqual(counts.y + counts.height + 2);
       // The whole of the first row, or a clear part of the dots: 60px of them.
       expect(top.y + (view === 'Dots' ? 60 : top.height), `the ${view} is on screen above the bottom bar at ${Math.round(bar.y)}`).toBeLessThan(bar.y);
     });

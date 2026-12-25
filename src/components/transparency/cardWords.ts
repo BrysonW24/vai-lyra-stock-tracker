@@ -37,9 +37,10 @@ export function measuresOf(evals: AiSystemCard['evaluations']): Measure[] {
     { name: 'Safety', line: 'Refuses advice and unsafe asks', ok: evals.safetyGate.ok, tagged: true, noun: 'safety' },
     { name: 'Quality', line: 'Answers match the stored facts', ok: evals.qualityGate.ok, tagged: true, noun: 'quality' },
     { name: 'Finds the right source', line: 'In its top three · 1 is perfect', value: two(evals.retrieval.recallAt3, !finds), ok: finds },
-    { name: 'Ranks it first', line: '1 is perfect', value: two(evals.retrieval.mrr, !ranks), ok: ranks },
+    { name: 'Puts the right source first', line: 'Not second or third · 1 is first every time', value: two(evals.retrieval.mrr, !ranks), ok: ranks },
     { name: 'Stays inside the facts', ok: evals.retrieval.precisionGuard === 1, tagged: true },
-    { name: 'Recovery signal, on unseen data', line: `0.5 is a coin toss, 1 is perfect · measured when trained, ${writtenDay(evals.recoveryModel.trainedAt)}`, value: two(evals.recoveryModel.oosAuc) },
+    // Trained and tested on made-up examples, as the model's own record says: "unseen data" read as real prices.
+    { name: 'Tells which fallen shares recover', line: `Tested on made-up examples, ${writtenDay(evals.recoveryModel.trainedAt)} · 0.5 is a coin toss, 1 is perfect`, value: two(evals.recoveryModel.oosAuc) },
   ];
 }
 

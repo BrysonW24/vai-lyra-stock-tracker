@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { ResultsView } from '../lab/ResultsView';
+import { RunTimeline } from '../lab/RunTimeline';
 import { ConvictionFunnel } from '../lab/viz/ConvictionFunnel';
 import { buildRun, RECOMMENDED_CONFIG, type RunData } from '@/lib/models/lab';
 import { DEMO_QUEUE } from '@/lib/emerging-winner/demo';
@@ -61,10 +62,15 @@ describe.each([
 });
 
 describe('the blocked mark', () => {
-  it('names the gate when the result carries one, and says only Blocked when it does not', () => {
+  it('is one word on every blocked name, with the gate in plain words under it when the result carries one', () => {
     const run = runWith(2);
     render(<ResultsView run={run} />);
-    expect(screen.getByText('Blocked by Liquidity')).toBeTruthy();
-    expect(screen.getAllByText('Blocked')).toHaveLength(1);
+    expect(screen.getAllByText('Blocked')).toHaveLength(2);
+    expect(screen.getAllByText(/^Did not pass/).map((line) => line.textContent)).toEqual(['Did not pass: Liquidity']);
+  });
+
+  it('counts the blocked names on the step that stopped them', () => {
+    render(<RunTimeline run={runWith(2)} mode="completed" modelName="Emerging Winner" family="ew" caption="" runId={null} startedAt={null} onDone={() => {}} />);
+    expect(screen.getByRole('button', { name: /Risk gates/ }).textContent).toContain('2 blocked');
   });
 });

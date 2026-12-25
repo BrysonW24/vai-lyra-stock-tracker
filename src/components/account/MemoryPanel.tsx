@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Action, TextAction } from '@/components/ScreenKit';
 import { memoryLine, readMemory, writeMemory, type Memory } from '@/lib/knows/memory';
 
 const button = 'inline-flex min-h-11 items-center justify-center rounded-cell border px-3 text-sm font-semibold disabled:opacity-40';
@@ -61,9 +62,7 @@ export function MemoryPanel({ signedIn, solo, bare = false, onLoaded }: { signed
                     <span className="block break-words text-sm text-ink-title">{fact.fact}</span>
                     <span className="block text-xs text-ink-3">{memoryLine(fact)}</span>
                   </span>
-                  <button type="button" disabled={busy} onClick={() => void write({ id: fact.id })} aria-label={`Forget: ${fact.fact}`} className={`${button} shrink-0 border-line text-negative`}>
-                    Forget
-                  </button>
+                  <TextAction label="Forget" ariaLabel={`Forget: ${fact.fact}`} disabled={busy} onClick={() => void write({ id: fact.id })} />
                 </li>
               ))}
             </ul>
@@ -116,10 +115,12 @@ export function MemoryPanel({ signedIn, solo, bare = false, onLoaded }: { signed
               </div>
             </div>
           ) : (
-            <button type="button" onClick={() => setAsking(true)} className={`${button} border-line text-negative`}>
+            <Action quiet wide onClick={() => setAsking(true)}>
               Forget everything
-            </button>
+            </Action>
           )}
+
+          {memory.facts.length > 0 ? <p className="text-xs text-ink-3">Lyra uses these when it answers you.</p> : null}
 
           {failed && (
             <p role="status" className="text-sm text-negative">

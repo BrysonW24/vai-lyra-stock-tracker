@@ -12,7 +12,7 @@ import type { ClosesBySymbol } from '@/lib/portfolio-lines';
 import { costOf, currencyOf } from '@/lib/portfolio-totals';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import type { PortfolioHolding } from '@/types/scanner';
-import { rateOn, type DailyRates } from './aud-per-usd';
+import { RATES_CREDIT, rateOn, type DailyRates } from './aud-per-usd';
 
 /** Why a holding is not in the restated book: priced in a third currency, or a day of its own has no rate. */
 export type NotRestated = { symbol: string; why: 'currency' | 'rate' };
@@ -124,4 +124,29 @@ export function inAustralianDollars(holdings: PortfolioHolding[], closes: Closes
     leftOut,
     valuedOn,
   };
+}
+
+const shortDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+/**
+ * What a card says once its lines are restated: the money they are in, which day's rate today's values use, what was
+ * left out by name, and last the rates' credit as two lines (who published them, and that Lyra worked them out).
+ * `index` is the index's name as the card says it.
+ */
+export function rateFacts(inAud: InAustralianDollars, index: string): string[] {
+  const other = inAud.leftOut.filter(({ why }) => why === 'currency').map(({ symbol }) => symbol);
+  const unrated = inAud.leftOut.filter(({ why }) => why === 'rate').map(({ symbol }) => symbol);
+  return [
+    "Both lines are in Australian dollars, each day at that day's exchange rate.",
+    // The bank is shut on some days New York is open, so the rate's day is said as the index's only when it is.
+    ...(inAud.valuedOn
+      ? [inAud.valuedOn.published === inAud.valuedOn.day
+          ? `Today's values use the rate of ${shortDay(inAud.valuedOn.published)}, the day the ${index} last closed.`
+          : `Today's values use the rate of ${shortDay(inAud.valuedOn.published)}, the last one published before the ${index} closed on ${shortDay(inAud.valuedOn.day)}.`]
+      : []),
+    ...(other.length ? [`Left out, priced in another currency: ${[...new Set(other)].join(', ')}.`] : []),
+    ...(unrated.length ? [`Left out, with no exchange rate for a day of its own: ${[...new Set(unrated)].join(', ')}.`] : []),
+    `Exchange rates: ${RATES_CREDIT.name}.`,
+    `${RATES_CREDIT.worked}.`,
+  ];
 }

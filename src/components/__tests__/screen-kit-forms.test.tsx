@@ -398,7 +398,7 @@ describe('StepHeader, setup (Lyra-walk E)', () => {
     render(<StepHeader step={1} of={8} onBack={back} onSkip={skip} />);
     const bar = screen.getByRole('progressbar', { name: 'Setup' });
     expect(bar.getAttribute('aria-valuetext')).toBe('1 of 8');
-    expect(bar.className).toContain('h-[6px] overflow-hidden rounded-full bg-well');
+    expect(bar.className).toContain('h-[6px] overflow-hidden rounded-full bg-track');
     expect((bar.firstElementChild as HTMLElement).style.width).toBe('12.5%');
     expect(screen.getByText('1 of 8').className).toContain('mt-[4px] text-xs text-ink-3');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));

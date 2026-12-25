@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CalendarDays, ChartLine, ClipboardList, Compass, GraduationCap, Network, Play, Shapes, Smile, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, CalendarDays, ChartLine, ClipboardList, Compass, GraduationCap, Landmark, Network, Play, Shapes, Smile, type LucideIcon } from 'lucide-react';
 import { Action, HeadlineFigure, ListCard, Notice, PlainRow, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { LocalTime } from '@/components/LocalTime';
 import { LessonsLine, useProgressUnread } from '@/components/education/LessonsLine';
@@ -93,6 +93,8 @@ const TRACK_TILE: Record<string, { icon: LucideIcon; group: TileGroup }> = {
   'the-calendar': { icon: CalendarDays, group: 'discover' },
   'putting-it-together': { icon: ClipboardList, group: 'practice' },
   'what-you-can-own': { icon: Shapes, group: 'discover' },
+  'orders-and-instruments': { icon: ArrowLeftRight, group: 'desk' },
+  'dividends-and-tax': { icon: Landmark, group: 'research' },
 };
 const ANY_TRACK: { icon: LucideIcon; group: TileGroup } = { icon: GraduationCap, group: 'learn' };
 

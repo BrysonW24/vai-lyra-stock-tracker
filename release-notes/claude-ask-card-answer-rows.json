@@ -1,0 +1,7 @@
+{
+  "title": "Ask shows its reasons as rows, with sources",
+  "highlights": [
+    "Ask about a name on Ones to watch and each reason now has its own row with its source and date, then what could go wrong. It uses none of your free answers."
+  ],
+  "bump": "patch"
+}
