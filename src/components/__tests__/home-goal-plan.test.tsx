@@ -30,6 +30,9 @@ vi.mock('@/lib/intelligence-live', () => ({ getIntelligenceLive: async () => nul
 vi.mock('@/lib/supabase/server', () => ({ getSessionUser: async () => ({ id: 'reader' }), createSupabaseServiceClient: () => ({}) }));
 vi.mock('@/lib/home-account', () => ({ getHomeAccount: async () => ({ telegramConnected: false, telegramSummary: null, alerts: null }) }));
 vi.mock('@/lib/investor-filings', () => ({ getStoredFundMoves: async () => [] }));
+// The closes behind the goal card's colour are read from outside before Home is drawn; not read here.
+const colour = vi.hoisted(() => ({ read: null as unknown }));
+vi.mock('@/lib/goal-colour-read', () => ({ readGoalColour: async () => colour.read }));
 
 import { CommandLayout } from '@/components/CommandLayout';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
@@ -68,6 +71,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T03:00:00Z') });
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'test-anon-key');
+  colour.read = null;
   asked.mockReset().mockReturnValue(new Promise(() => {}));
   vi.stubGlobal('fetch', asked);
   Object.assign(at, { mode: 'supabase', currency: 'AUD', empty: false, more: [], price: 5_000, saved: { state: 'saved', goal }, money: { baseCurrency: 'AUD', cashAvailable: 86_400, goalTargetAmount: 250_000 } });
@@ -88,6 +92,18 @@ describe('the goal card on Home by default', () => {
 });
 
 describe("Home's goal card with a saved goal", () => {
+  it('carries the colour to the card: amber, with how far the shares fell and the share that took the most off', async () => {
+    colour.read = { state: 'amber', changePct: -3.1, reasons: [{ symbol: 'NVDA', currency: 'USD', change: -820 }] };
+    const said = await cardText();
+    expect(said).toContain('The shares you hold today have fallen 3.1% in a month');
+    expect(said).toContain('NVDA took off US$820.');
+    expect(document.querySelector('[data-goal-colour="caution"]')).toBeTruthy();
+    // With no colour read, none is drawn.
+    cleanup();
+    colour.read = null;
+    expect(await cardText()).not.toContain('have fallen');
+  });
+
   it('says how far ahead of the path they are', async () => {
     const said = await cardText();
     expect(said).toContain('Towards A$250,000');

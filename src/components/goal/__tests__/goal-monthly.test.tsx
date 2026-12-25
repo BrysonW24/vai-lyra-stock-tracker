@@ -7,12 +7,14 @@ import { computeGoalProgress } from '@/lib/goal';
 import type { DepositMonth } from '@/lib/goal-deposits';
 import type { SavedGoal } from '@/lib/goal-input';
 import { monthlyNow } from '@/lib/goal-monthly';
+import { colourNote, type ColourNote } from '@/lib/goal-colour';
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh, back: vi.fn() }), usePathname: () => '/' }));
 const { MonthlyQuestion } = await import('../MonthlyQuestion');
 const { MonthsNotLoaded, YourMonths } = await import('../YourMonths');
 const { SimpleGoal } = await import('@/components/simple/SimpleGoal');
+const { GoalColourNote } = await import('../GoalColourNote');
 
 const goal: SavedGoal = { kind: 'amount', targetValue: 250_000, targetDate: '2034-06-30', startAmount: 82_000, startDate: '2026-06-23', monthlyAddition: 500, additionDay: 23, currency: 'AUD' };
 const kept = (month: string, answer: DepositMonth['answer'], over: Partial<DepositMonth> = {}): DepositMonth => ({ month, agreedAmount: 500, currency: 'AUD', dueOn: `${month.slice(0, 8)}23`, askedOn: `${month.slice(0, 8)}24`, answer, reason: null, answeredOn: answer ? `${month.slice(0, 8)}24` : null, ...over });
@@ -293,12 +295,12 @@ describe('asked once, across Home and Your goal', () => {
   });
 });
 
-describe('the goal card on Home', () => {
-  const progress = computeGoalProgress({ equity: 91_400, investedBasis: 80_000, targetAmount: 250_000, currency: 'AUD' });
-  const card = (monthly: ReturnType<typeof monthlyNow>) => (
-    <SimpleGoal goal={progress} actions={[]} currency="AUD" bookValue={86_400} cash={5_000} canSetTarget currentTarget={250_000} goalCurrency="AUD" plan={{ state: 'saved', rate: null, standing: ['The path says A$89,126 by now: A$2,274 ahead.'], road: null, monthly }} />
-  );
+const progress = computeGoalProgress({ equity: 91_400, investedBasis: 80_000, targetAmount: 250_000, currency: 'AUD' });
+const card = (monthly: ReturnType<typeof monthlyNow>, colour?: ColourNote | null) => (
+  <SimpleGoal goal={progress} actions={[]} currency="AUD" bookValue={86_400} cash={5_000} canSetTarget currentTarget={250_000} goalCurrency="AUD" plan={{ state: 'saved', rate: null, standing: ['The path says A$89,126 by now: A$2,274 ahead.'], road: null, monthly, ...(colour === undefined ? {} : { colour }) }} />
+);
 
+describe('the goal card on Home', () => {
   it('has the question in the page as it is first drawn, under the path line, so nothing moves when it loads', () => {
     const html = renderToStaticMarkup(card(asking()));
     expect(html).toContain('Did you add it?');
@@ -311,6 +313,68 @@ describe('the goal card on Home', () => {
     const { rerender } = render(card(asking()));
     rerender(card(settled()));
     expect(text()).toContain('Did you add it?');
+  });
+});
+
+describe('the colour in the goal card', () => {
+  const amber = colourNote({ state: 'amber', changePct: -3.1, reasons: [{ symbol: 'NVDA', currency: 'USD', change: -820 }, { symbol: 'BHP.AX', currency: 'AUD', change: -960 }] })!;
+  const red = colourNote({ state: 'red', changePct: -4.6, reasons: [{ symbol: 'NVDA', currency: 'USD', change: -1450 }] })!;
+
+  it('says how far the shares fell and which took the most off, and opens what amber means on a press', () => {
+    render(<GoalColourNote note={amber} />);
+    for (const words of ['The shares you hold today have fallen 3.1% in a month', 'NVDA took off US$820.', 'BHP.AX took off A$960.']) expect(text()).toContain(words);
+    expect(text()).not.toContain('Amber starts when');
+    fireEvent.click(screen.getByRole('button', { name: 'What amber means' }));
+    for (const words of ['Amber starts when your shares lose more than 1% in a month', 'It stays, even when the loss gets smaller', 'Each share counts only while you held it']) expect(text()).toContain(words);
+    // One tap down, what is counted of the shares they sold, and what is not.
+    for (const words of ['Shares sold in these months count up to the day they were sold, where Lyra has the sale saved.', 'A sale Lyra could not match to a purchase is left out, and so is a share taken off your holdings by hand.']) expect(text()).toContain(words);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(text()).not.toContain('Amber starts when');
+    expect(screen.getByRole('button', { name: 'What amber means' })).toBeTruthy();
+  });
+
+  it('red says whose fall it is and that it is the third month in a row, and opens what red means', () => {
+    render(<GoalColourNote note={red} />);
+    expect(document.querySelector('[data-goal-colour="trouble"]')).toBeTruthy();
+    expect(text()).toContain('The shares you hold today fell more than 1% for the third month in a row.');
+    fireEvent.click(screen.getByRole('button', { name: 'What red means' }));
+    expect(text()).toContain('Red means your shares lost more than 1% in each of the last three months.');
+  });
+
+  it('when Lyra cannot tell, names the share and links to where the date is added, with nothing to open', () => {
+    render(<GoalColourNote note={colourNote({ state: 'unreadable', symbol: 'BHP.AX', missing: 'buy date' })!} />);
+    expect(text()).toContain('Lyra cannot tell if your shares went backwards');
+    expect(text()).toContain('BHP.AX has no buy date.');
+    expect(screen.getByRole('link', { name: 'Add the date' }).getAttribute('href')).toBe('/holdings');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('is in the card as first drawn: after the path line and before the question', () => {
+    const html = renderToStaticMarkup(card(asking(), amber));
+    const at = (words: string) => html.indexOf(words);
+    expect(at('The path says')).toBeGreaterThan(-1);
+    expect(at('The path says')).toBeLessThan(at('The shares you hold today have fallen 3.1% in a month'));
+    expect(at('The shares you hold today have fallen 3.1% in a month')).toBeLessThan(at('Did you add it?'));
+  });
+
+  it('keeps the colour as first drawn when the page is read again: none appears, and none goes', () => {
+    const drawn = render(card(settled(), amber));
+    drawn.rerender(card(settled(), null));
+    expect(document.querySelector('[data-goal-colour="caution"]')).toBeTruthy();
+    cleanup();
+    const plain = render(card(settled(), null));
+    plain.rerender(card(settled(), amber));
+    expect(document.querySelector('[data-goal-colour]')).toBeNull();
+  });
+
+  it('draws no colour for a reader who is only behind the path', () => {
+    const behind = (
+      <SimpleGoal goal={progress} actions={[]} currency="AUD" bookValue={86_400} cash={5_000} canSetTarget currentTarget={250_000} goalCurrency="AUD" plan={{ state: 'saved', rate: null, standing: ['The path says A$95,000 by now: A$3,600 behind.'], road: null, colour: null }} />
+    );
+    const html = renderToStaticMarkup(behind);
+    expect(html).toContain('A$3,600 behind.');
+    expect(html).not.toContain('data-goal-colour');
+    expect(html).not.toMatch(/bg-accent-tint|bg-negative-tint/);
   });
 });
 
