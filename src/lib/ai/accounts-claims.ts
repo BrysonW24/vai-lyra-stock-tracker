@@ -64,7 +64,8 @@ const says = (asked: boolean): RegExp[] => {
 const DENIED = /\b(?:not|never|cannot|neither|nor|whether|if|unless|rather than|instead of|nothing|independent(?:ly)?|separate(?:ly)?)\b|n['’]t\b|\bno (?:\w+ )?(?:evidence|link|sign|reason|way|connection|support|record)\b/i;
 /** "Nothing in the data contradicts the strong signal", "no red flags in its accounts", "it passes every check". */
 const NOTHING_AGAINST = [
-  /\b(?:nothing|no(?:ne| \w+)?)\b[^.;]{0,60}\b(?:contradict|conflict|undermin|disagree|argu|go(?:es)? against|pull)\w*/i,
+  // "Pulls against it" or "pulls the other way" only: a pullback is a price move, and "No headline explains the pullback" is a true line.
+  /\b(?:nothing|no(?:ne| \w+)?)\b[^.;]{0,60}\b(?:(?:contradict|conflict|undermin|disagree|argu)\w*|go(?:es)? against|pull(?:s|ed|ing)? (?:against|the other way|in (?:the other|another|a different) direction))/i,
   new RegExp(String.raw`\b(?:no|without(?: any)?) (?:\w+ )?(?:red flags?|warning signs?|weak(?:ness(?:es)?| spots?)|concerns?)\b[^.;]{0,60}${ACCOUNTS}|${ACCOUNTS}[^.;]{0,60}\b(?:no|without(?: any)?) (?:\w+ )?(?:red flags?|warning signs?|weak(?:ness(?:es)?| spots?)|concerns?)\b`, 'i'),
   // Not the scan's own confirming checks, which are a different list.
   /\bpass(?:es|ed|ing)? (?:all|every)(?: (?!confirm|entry|prime|scan)\w+){0,3} checks?\b|\b(?:all|every)(?: (?!confirm|entry|prime|scan)\w+){0,4} checks? (?:is |are |was |were )?(?:pass|met|clear)/i,
