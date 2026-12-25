@@ -96,7 +96,7 @@ def _scan_with_stored_close(monkeypatch, stored_close, name="AAA"):
         (datetime.now(timezone.utc) - timedelta(days=200), stored_close) if symbol == name else None
     )
     repo.load_active_tickers.return_value = [Ticker(symbol=s, provider_symbol=s, company_name=s) for s in ("AAA", "BBB", "CCC")]
-    monkeypatch.setattr("workers.stock_scanner.main.YahooSplits", lambda: MagicMock(splits=lambda symbol: []))
+    monkeypatch.setattr("workers.stock_scanner.main.YahooSplits", lambda *_names: MagicMock(splits=lambda symbol: []))
     _run(monkeypatch, repo, provider=_Provider())
     return repo
 

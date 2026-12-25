@@ -1,18 +1,24 @@
-"""The nightly jobs that read daily prices themselves never use another company's. Every name here is made up."""
+"""The jobs that read prices, splits and dividends themselves never use another company's. Every name here is made up."""
 
 from __future__ import annotations
 
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from types import SimpleNamespace
 
 import pandas as pd
 import pytest
 
+from workers.dividends import main as dividends
 from workers.stock_scanner.call_outcomes import label_calls
+from workers.stock_scanner.models import PortfolioPosition, WatchlistItem
 from workers.stock_scanner.paper_idea_levels import label_levels
 from workers.stock_scanner.paper_idea_outcomes import label_pretend_buys
-from workers.stock_scanner.same_company import name_received, saved_names
+from workers.stock_scanner.same_company import AnotherCompany, name_received, saved_names
+from workers.stock_scanner.splits import YahooSplits, adjust_positions_for_splits, adjust_watchlist_for_splits, unread_line
+
+# conftest.py swaps this for one that finds no splits.
+READ_SPLITS = YahooSplits.splits
 
 NOW = datetime(2026, 12, 23, 23, 0, tzinfo=timezone.utc)
 JOBS = [label_calls, label_pretend_buys, label_levels]
@@ -96,3 +102,97 @@ def test_the_names_are_keyed_by_ticker_and_an_empty_one_is_left_out():
 
 def test_a_listing_with_nothing_kept_has_no_name():
     assert name_received(SimpleNamespace()) == "" and name_received(SimpleNamespace(_price_history=None)) == ""
+
+
+OURS = {"KSTL": "Kestrel Launch"}
+# What the source calls the company that is still ours, or that nothing can be said against.
+RIGHT = [(OURS, "Kestrel Launch Systems, Inc."), ({"KSTL": "KSTL"}, "Harbor Mining Limited"), ({}, "Harbor Mining Limited"), (OURS, "")]
+
+
+@pytest.fixture
+def splitting(monkeypatch):
+    """The source again, with a 10-for-1 split on 1 December 2026 and a dividend on the 10th."""
+    monkeypatch.setattr(YahooSplits, "splits", READ_SPLITS)
+    state = SimpleNamespace(name="", asked=0)
+    days = pd.bdate_range("2026-11-02", "2026-12-23", tz="America/New_York")
+    frame = pd.DataFrame({"Close": 10.0, "Stock Splits": [10.0 if day.date() == date(2026, 12, 1) else 0.0 for day in days]}, index=days)
+
+    def history(**_asked):
+        state.asked += 1
+        return frame
+
+    def ticker(_symbol):
+        kept = SimpleNamespace(_history_metadata={"longName": state.name})
+        paid = pd.Series([0.5], index=pd.DatetimeIndex(["2026-12-10"], tz="America/New_York"))
+        return SimpleNamespace(history=history, _price_history=kept, dividends=paid, fast_info={"currency": "USD"})
+
+    monkeypatch.setitem(sys.modules, "yfinance", SimpleNamespace(Ticker=ticker))
+    return state
+
+
+def restated(names):
+    """A level and a lot written before the split, after the job has counted them in today's shares."""
+    history = YahooSplits(names)
+    level = WatchlistItem(id="w1", symbol="KSTL", target_price=100.0, created_at="2026-11-10T00:00:00Z")
+    lot = PortfolioPosition(id="p1", symbol="KSTL", quantity=3, average_buy_price=100.0, purchase_date="2026-11-10", stop_loss_price=80.0)
+    return adjust_watchlist_for_splits([level], history, NOW)[0], adjust_positions_for_splits([lot], {"KSTL": 10.0}, history, NOW)[0]
+
+
+def test_another_companys_split_restates_nothing_and_says_so(splitting):
+    splitting.name = "Harbor Mining Limited"
+    level, lot = restated(OURS)
+    assert (level.target_price, level.target_unchecked, level.level_note) == (None, True, unread_line("KSTL", 100.0))
+    assert (lot.quantity, lot.average_buy_price, lot.stop_loss_price, lot.splits_unread) == (3, 100.0, None, True)
+    assert splitting.asked == 1  # asked about once in a run
+
+
+@pytest.mark.parametrize(("names", "called"), RIGHT)
+def test_a_real_split_is_never_refused_for_a_name(splitting, names, called):
+    splitting.name = called
+    level, lot = restated(names)
+    assert (level.target_price, level.target_unchecked) == (10.0, False)
+    assert (lot.quantity, lot.average_buy_price, lot.stop_loss_price, lot.splits_unread) == (30, 10.0, 8.0, False)
+
+
+def test_a_close_beside_a_split_is_refused_the_same_way(splitting):
+    splitting.name = "Harbor Mining Limited"
+    with pytest.raises(AnotherCompany):
+        YahooSplits(OURS).close_on("KSTL", "2026-11-10")
+
+
+class Written:
+    """The dividends table, and what was written to it."""
+
+    def __init__(self):
+        self.rows = []
+
+    def table(self, name):
+        assert name == "dividends"
+        return self
+
+    def upsert(self, rows, on_conflict):
+        self.rows += rows
+        return self
+
+    def execute(self):
+        return self
+
+
+def recorded(names):
+    client = Written()
+    counts = dividends.record(client, ["KSTL"], fetch=lambda symbol: dividends.fetch_dividends(symbol, names.get(symbol, "")), now=NOW)
+    return client.rows, counts
+
+
+def test_another_companys_dividends_are_not_written_and_no_kept_row_is_touched(splitting, caplog):
+    splitting.name = "Harbor Mining Limited"
+    assert recorded(OURS) == ([], (0, [], 1))  # refused is not failed: the source answered
+    assert "KSTL" not in caplog.text
+
+
+@pytest.mark.parametrize(("names", "called"), RIGHT)
+def test_a_real_dividend_is_never_lost_for_a_name(splitting, names, called):
+    splitting.name = called
+    rows, counts = recorded(names)
+    assert [(row["ex_date"], row["amount"], row["currency"]) for row in rows] == [("2026-12-10", 0.5, "USD")]
+    assert counts == (1, [], 0)

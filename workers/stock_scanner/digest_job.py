@@ -44,6 +44,7 @@ from workers.stock_scanner.review_job import (
     send_periodic_reviews,
 )
 from workers.stock_scanner.score_label import SCORE_UNTESTED
+from workers.stock_scanner.same_company import saved_names
 from workers.stock_scanner.splits import YahooSplits, adjust_watchlist_for_splits
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
@@ -288,7 +289,7 @@ def send_digests(
         LOGGER.info("No target users for digest")
         return 0
 
-    split_history = split_history or YahooSplits()
+    split_history = split_history or YahooSplits(saved_names(getattr(repo, "client", None)))
     # One run a week-night, so the Friday session's weekly report is decided on the run's weekday; every date a
     # reader sees or a dedupe key carries is the READER's calendar day (row 529), set per account below.
     is_friday = now.weekday() == 4
@@ -442,7 +443,7 @@ def main() -> None:
         # Seed the macro calendar first so tonight's companions (and the frontend
         # calendar) see the rows. Idempotent upsert on event_id - safe every night.
         seeded = seed_macro_calendar(repo)
-        split_history = YahooSplits()  # one for the whole run, so each share is asked about once
+        split_history = YahooSplits(saved_names(getattr(repo, "client", None)))  # one for the whole run, so each share is asked about once
         sent = send_digests(repo, settings, split_history=split_history)
         reviews_sent = send_periodic_reviews(repo, settings, split_history=split_history)
         macro_sent = send_macro_companions(repo, settings)

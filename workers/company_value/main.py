@@ -29,6 +29,7 @@ from workers.emerging_winner.universe_source import DEFAULT_UA, SEC_TICKERS_URL
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
+from workers.stock_scanner.same_company import saved_names
 from workers.stock_scanner.splits import YahooSplits
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
@@ -125,7 +126,7 @@ def refresh(
 ) -> list[str]:
     """Reads what it can inside the time limit and returns the lines for the log."""
     started = clock()
-    splits_of = splits_of or YahooSplits().splits
+    splits_of = splits_of or YahooSplits(saved_names(client)).splits
     prices, unpriced = names_with_prices(client)
     kept = {row["symbol"]: row for row in client.table(TABLE).select("*").limit(1000).execute().data or []}
     due = sorted(prices, key=lambda symbol: (str((kept.get(symbol) or {}).get("tried_at") or ""), symbol))

@@ -18,7 +18,7 @@ from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.logger import get_logger
-from workers.stock_scanner.same_company import AnotherCompany, CompanyCheck, saved_names
+from workers.stock_scanner.same_company import AnotherCompany, saved_names
 from workers.stock_scanner.splits import YahooSplits, quiet_source
 from workers.stock_scanner.trading_days import trading_day_after
 
@@ -41,8 +41,7 @@ class YahooHistory(YahooSplits):
     `names` is what Lyra calls each ticker: one the source now gives another company raises AnotherCompany."""
 
     def __init__(self, names: dict[str, str] | None = None) -> None:
-        super().__init__()
-        self._company = CompanyCheck(names)
+        super().__init__(names)
         self._closes: dict[str, tuple[str, list[tuple[str, float]]]] = {}
 
     def daily_closes(self, symbol: str, after: str) -> list[tuple[str, float]]:
