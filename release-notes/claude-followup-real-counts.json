@@ -1,7 +1,0 @@
-{
-  "title": "The 5-day follow-up counts similar setups properly",
-  "highlights": [
-    "It now gives the real count, such as 4 of 6 similar setups, and a percentage only from 20 up.",
-    "Each stock counts once in four weeks, not once an hour, and the setup the message is about is never counted as a similar one."
-  ]
-}
