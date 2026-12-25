@@ -37,7 +37,7 @@ describe('the idea card', () => {
     // Nine moves, but seven above the cost where the count says six rose.
     expect(none(record({ moves: [-18, -7.5, 0.9, 1.4, 3.2, 5.6, 8.9, 12.4, 20] }))).toMatchObject({ rose: 6, of: 9, moves: null });
     // A rise smaller than the cost of a round trip is not one that rose.
-    expect(none(record({ moves: [-18, -7.5, 0.2, 1.4, 3.2, 5.6, 8.9, 12.4, 20] })).moves).toHaveLength(9);
+    expect(none(record({ moves: [-18, -7.5, 0.2, 1.4, 3.2, 5.6, 8.9, 12.4, 20] }))?.moves).toHaveLength(9);
     expect(none(record({ cost: undefined }))).toMatchObject({ rose: 6, of: 9, moves: null });
   });
 
