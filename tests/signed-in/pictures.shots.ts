@@ -1,3 +1,4 @@
+import { DRAWN, FEW, serveFlags } from './flags-sample';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
@@ -114,6 +115,23 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
     },
   },
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },
+  // Did stronger flags pay, from made-up flags: the chart, a bar pressed, how sure it is, and a band too small to draw.
+  { name: 'stronger-flags', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN) },
+  {
+    name: 'stronger-flags-band', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN),
+    open: async (page) => {
+      await page.getByRole('button', { name: /^90 and over/ }).click();
+      await expect(dialog(page, 'Scored 90 and over, after 20 days').getByText('92 more')).toBeVisible();
+    },
+  },
+  {
+    name: 'stronger-flags-how-sure', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN),
+    open: async (page) => {
+      await page.getByText('How sure is this?', { exact: true }).click();
+      await expect(page.getByText('The likely range for each count', { exact: true })).toBeVisible();
+    },
+  },
+  { name: 'stronger-flags-few', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, FEW) },
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
 ];
 
