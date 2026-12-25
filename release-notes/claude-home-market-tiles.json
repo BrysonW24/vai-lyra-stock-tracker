@@ -1,0 +1,8 @@
+{
+  "title": "Home: Markets, a tile for each region",
+  "highlights": [
+    "Home has a Markets card, third from the top: a tile for Australia, Asia, Europe and the United States, each with its index, its latest move and a small line of its last 30 closes. It replaces the World markets card you could add before.",
+    "The card says the day the moves are from and where the closes come from, and it keeps one height while it loads. If you have set up your own Home, your layout stays as it is, and Markets is in Customise."
+  ],
+  "bump": "minor"
+}

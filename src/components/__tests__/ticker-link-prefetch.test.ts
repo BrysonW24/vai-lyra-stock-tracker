@@ -71,6 +71,16 @@ const OWN: Record<string, number> = {
   // The Full read lists the reader's own holdings and watchlist names when they are signed in.
   'components/updates/FullReadView.tsx': 1,
   'components/watchlist/WatchTriggers.tsx': 2,
+  // The one idea on the goal card and the page that explains the goal: names picked for this reader.
+  'components/goal/GoalNextIdea.tsx': 2,
+  'components/goal/GoalWhy.tsx': 1,
+  // The tickers the reader chose to scan.
+  'components/settings/ScanSettings.tsx': 1,
+  // Try again on the news card of the name on show.
+  'components/tickers/NewsAgainstUsual.tsx': 1,
+  // Updates as one read: the one setup, and the reader's own names.
+  'components/updates/OneRead.tsx': 1,
+  'components/updates/YourNames.tsx': 1,
 };
 
 /** The same list for everyone, so a prefetch says nothing about the reader. */

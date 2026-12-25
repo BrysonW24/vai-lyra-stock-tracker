@@ -10,9 +10,10 @@ import { Action, IconTile, Notice, kitLabelClass } from '@/components/ScreenKit'
 import { Sentences } from '@/components/Sentences';
 import { StepHeader } from '@/components/ScreenKitForms';
 import { OnboardingChannels } from '@/components/notifications/OnboardingChannels';
+import { GoalQuestion } from './GoalQuestion';
 import { SIZE_TICKS } from '@/lib/preferences/profile';
 import { DEFAULT_WATCHLIST_ALERT_PCTS, type OnboardingState as Setup, type OperatorProfile } from '@/lib/onboarding';
-import type { Beat } from '@/lib/onboarding-beat';
+import { firstRunQuestions, firstRunUnsure, type Beat } from '@/lib/onboarding-beat';
 import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
 import { thresholdsForRisk } from '@/lib/portfolio-actions';
 import { EXPERIENCED_QUESTIONS, articleFor } from './OperatorProfileForm';
@@ -49,11 +50,8 @@ type Answer = { value: string; label: string; second?: string; chosenSecond?: st
 /** The chosen risk answer's levels, as the render's Balanced row says them. */
 function riskLevels(risk: string): string {
   const { cutLossPct, takeProfitPct } = thresholdsForRisk(risk);
-  const balanced = thresholdsForRisk('balanced');
   const fall = Math.abs(cutLossPct);
-  // "Experimental" has no levels of its own; it says so rather than repeat Balanced's quietly.
-  const same = risk !== 'balanced' && cutLossPct === balanced.cutLossPct && takeProfitPct === balanced.takeProfitPct ? ', the same as Balanced' : '';
-  return `Lyra flags a holding at ${articleFor(fall)} ${fall}% fall or ${articleFor(takeProfitPct)} ${takeProfitPct}% gain${same}.`;
+  return `Lyra flags a holding at ${articleFor(fall)} ${fall}% fall or ${articleFor(takeProfitPct)} ${takeProfitPct}% gain.`;
 }
 
 /** Arrows move focus within the list. Only a deliberate activation advances the question. */
@@ -196,6 +194,12 @@ const alertChoices = [
   { value: 'off', label: 'Not now', icon: BellOff },
 ];
 
+/**
+ * The goal question's own number. It is asked between what you own (7) and alerts (8), of a signed-in reader only,
+ * and takes a number past the others so theirs stay as saved checkpoints hold them.
+ */
+const GOAL = 10;
+
 export function FirstAnswers({ state, update, held, busy, device, visitor = false, error, notice, back, finish, skipSetup }: {
   state: Setup; update: (state: Setup) => void; held: Set<string> | null;
   busy: boolean;
@@ -214,16 +218,17 @@ export function FirstAnswers({ state, update, held, busy, device, visitor = fals
   const have = new Set(state.have ?? []);
   /** A question this run leaves out: one it already has the answer to, and holdings for someone who has never traded. */
   const leftOut = (at: number, newHere: boolean) =>
-    (at === 5 && have.has('markets')) || (at === 6 && have.has('watchlist')) || (at === 7 && (have.has('holdings') || newHere));
-  const total = 8 + Number(!device) - [5, 6, 7].filter((at) => leftOut(at, beginner)).length;
+    at < 8 && !firstRunQuestions({ have, newHere }).some((question) => question.at === at);
+  const asked = firstRunQuestions({ have, newHere: beginner, device });
+  const total = asked.length;
+  const goal = first === GOAL;
   const preview = first === 8 && device;
   const channels = first === 9 && !device;
   // The screen after the last question is not a question, so it is not counted a second time.
   const closing = preview || channels;
-  // The first answer settles whether holdings are asked. Until then no total would be sure to hold.
-  const unsure = first === 0 && !have.has('holdings');
+  const unsure = firstRunUnsure(first, have);
   const question = EXPERIENCED_QUESTIONS[first];
-  const title = ['How experienced are you?', 'What is your style?', 'What matters most?', 'Your timeframe?',
+  const title = goal ? 'Your goal' : ['How experienced are you?', 'What is your style?', 'What matters most?', 'Your timeframe?',
     'How much risk?', 'Which company sizes?', 'What will you watch?', 'What do you own?',
     visitor ? 'Alerts need an account' : device ? 'Solo cannot message you' : 'Do you want alerts?', 'How can we reach you?'][first];
   const picked = first === 0 && beginner ? 'new' : question && state.profile?.[question.key];
@@ -236,7 +241,13 @@ export function FirstAnswers({ state, update, held, busy, device, visitor = fals
 
   function move(next: Setup, to: number, back = false) {
     let at = to;
-    while (leftOut(at, next.profile?.tradedBefore === 'no')) at += back ? -1 : 1;
+    // Back from alerts is the goal, for a reader who was asked it.
+    if (back && first === 8 && !device) at = GOAL;
+    else {
+      while (leftOut(at, next.profile?.tradedBefore === 'no')) at += back ? -1 : 1;
+      // Before alerts comes the goal: optional, and only where there is an account to keep it.
+      if (!back && at === 8 && !goal && !device) at = GOAL;
+    }
     update({ ...next, firstQuestion: at });
   }
   function commit(next: Setup, beat: Beat, step: number, skip: boolean) {
@@ -294,10 +305,11 @@ export function FirstAnswers({ state, update, held, busy, device, visitor = fals
     if (names) move(next, 9);
     else finish(next);
   }
-  const previous = () => first === 0 ? back() : move(state, first - 1, true);
+  const previous = () => first === 0 ? back() : move(state, goal ? 7 : first - 1, true);
   // Its number among the questions asked: one left out is not counted.
-  const count = Math.min(total, first + 1 - [5, 6, 7].filter((at) => at < first && leftOut(at, beginner)).length);
-  const says = closing ? 'Last step' : unsure ? 'Question 1' : undefined;
+  // The goal is not one of the counted questions: its bar stands where alerts will.
+  const count = Math.min(total, 1 + asked.filter(({ at }) => at < (goal ? 8 : first)).length);
+  const says = goal ? 'Optional' : closing ? 'Last step' : unsure ? 'Question 1' : `Question ${count} of ${total}`;
   // The one muted line, only where onboarding.html draws it: the first question, holdings, alerts and
   // channels. An answered question shows the hint in its place.
   const hint = Boolean(picked && question);
@@ -313,17 +325,19 @@ export function FirstAnswers({ state, update, held, busy, device, visitor = fals
     <>{words} · <Link href="/account/how-it-works" className="inline-flex min-h-11 items-center text-blue-info">How it works</Link></>
   ));
   return <main className="min-h-[100dvh] bg-[var(--lyra-ground)] text-ink">
-    {notice}
     <fieldset disabled={busy} className="min-w-0">
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[375px] flex-col px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
+      <div data-setup-column className="mx-auto flex min-h-[100dvh] w-full max-w-[375px] flex-col px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
+        {/* Inside the column, which is one screen tall: above it, the strip pushed the last button to the screen's edge. */}
+        {notice ? <div className="mb-[8px]">{notice}</div> : null}
         <StepHeader label="Question" step={count} of={total} says={says} onBack={previous}
-          onSkip={closing ? undefined : () => question ? choose() : multi(true)} skipLabel="Skip" />
+          onSkip={closing ? undefined : () => goal ? move(state, 8) : question ? choose() : multi(true)} skipLabel="Skip" />
         <section key={first} className="mt-[16px] space-y-[12px]">
           <h1 id="first-heading" ref={heading} tabIndex={-1} className="text-[clamp(1.25rem,6.1vw,1.5rem)] font-bold leading-[1.15] tracking-[-0.025em] outline-none">
-            {!closing && <span className="sr-only">{says ?? `Question ${count} of ${total}`} · </span>}{title}
+            {!closing && <span className="sr-only">{says} · </span>}{title}
           </h1>
           {error}
           {first === 4 && <p className="text-sub text-ink-2">This sets when Lyra flags a holding for review.</p>}
+          {goal && <GoalQuestion onNext={() => move(state, 8)} />}
           {question && <RadioAnswers choices={profileChoices(first)} picked={picked} answer={choose} />}
           {first === 5 && <>
             <p className="text-sub text-ink-2"><Sentences plain headline="Pick any." lines={['None picked means every size.']} /></p>

@@ -34,6 +34,19 @@ describe('a tile for each holding', () => {
     expect(words).toEqual(['Over 1 week, to Wed 23 Dec.', 'The dashed line is the price a week ago.']);
   });
 
+  it('names the first and last day of each line it draws, and no days where there is no line', () => {
+    // The week asked for, which this share has a close on at both ends.
+    expect(card({}).tiles[0]!.days).toEqual({ from: '2026-12-16', to: '2026-12-23' });
+    // Bought inside the week: the line starts on the day it was bought, and that is the day named.
+    expect(card({ holdings: [held({ purchaseDate: '2026-12-18' })] }).tiles[0]!.days).toEqual({ from: '2026-12-18', to: '2026-12-23' });
+    // Too short for a line, bought too recently, and prices not read: nothing is drawn, so no days are named.
+    expect(card({ holdings: [held({ purchaseDate: '2026-12-21' })] }).tiles[0]!.days).toBeUndefined();
+    expect(card({ holdings: [held({ purchaseDate: '2026-12-23' })] }).tiles[0]!.days).toBeUndefined();
+    expect(card({ closes: null }).tiles[0]!.days).toBeUndefined();
+    // Every tile with days has a line, and the other way round.
+    for (const tile of card({ span: 'Bought' }).tiles) expect(tile.days !== undefined).toBe(tile.values !== undefined);
+  });
+
   it('measures since you bought from the price paid', () => {
     const { words, tiles } = card({ span: 'Bought', holdings: [held({ averagePrice: 110 })] });
     // Paid 110, now 132.

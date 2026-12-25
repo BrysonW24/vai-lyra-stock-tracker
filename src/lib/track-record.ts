@@ -67,6 +67,14 @@ export interface HorizonStat {
   worstPct: number | null;
 }
 
+/**
+ * How many of a period's measured setups rose above costs: the count the rate is made of. A handful is said as this
+ * count ("4 of 6"), never as a rate, which two results would turn into 100%. Null with nothing measured.
+ */
+export function roseCount(stat: Pick<HorizonStat, 'n' | 'winRatePct'>): number | null {
+  return stat.n > 0 && stat.winRatePct !== null ? Math.round((stat.n * stat.winRatePct) / 100) : null;
+}
+
 /** One signal-status group (e.g. strong_setup) with its per-horizon measured stats. */
 export interface TrackRecordGroup {
   signalStatus: string;

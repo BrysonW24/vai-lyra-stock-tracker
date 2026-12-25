@@ -1,0 +1,10 @@
+{
+  "title": "The pretend-trade sheet shows the exchange rate and what it does to the trade",
+  "highlights": [
+    "Under what a pretend trade costs, the sheet now says the shares in their own currency and the rate with its day, such as US$1 = A$1.5385 from Wed 23 Dec. A share priced in your account's own currency says there is no exchange.",
+    "One tap on How the dollar changes this opens the rate over three months, from the European Central Bank's daily rates, the sum in three rows that add up to what you pay, and what a 5% rise in your currency would do to the shares.",
+    "A new pretend buy keeps the rate it was worked out at with the trade. Trades from before have no kept rate.",
+    "When Lyra has no exchange rate it can use, it says so and asks you to try again. A rate more than 7 days old is still never used."
+  ],
+  "bump": "patch"
+}

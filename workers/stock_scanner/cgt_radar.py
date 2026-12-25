@@ -1,7 +1,8 @@
 """CGT 12-month anniversary radar - the date your holding's tax treatment changes.
 
-Australian CGT rules apply a 50% discount to capital gains on assets held over 12
-months. Every input is already stored: purchase_date, quantity, average_buy_price,
+Capital gains tax counts 12 months of ownership. Until 30 June 2027 that is when the 50%
+discount can apply; from 1 July 2027 gain made from that day gets cost base indexation
+instead (see cgt_rule_line). Every input is already stored: purchase_date, quantity, average_buy_price,
 brokerage_fee, and the latest close the scanner persisted. This module is pure date
 arithmetic plus the cost-base math review_job already uses - it never fetches anything.
 
@@ -9,7 +10,7 @@ Trigger bands, not exact days: the nightly job only runs Mon-Fri, so "exactly 30
 out" can fall on a weekend and never fire. Instead a position enters the 30-day band
 (8-30 days out) and later the 7-day band (0-7 days out); each band fires once per
 position, dedupe-keyed, whichever night the job first sees it. Loss positions are
-excluded - the discount only applies to gains, and congratulating a loss would be noise.
+excluded - the 12-month rule only matters for gains, and congratulating a loss would be noise.
 
 Copy doctrine: the date math is from the user's records and the gain is measured from
 stored prices; the message says exactly that, and closes with "General information, not
@@ -114,6 +115,29 @@ def cgt_notices_for(
     return notices
 
 
+# The rule changes on 1 July 2027 (Treasury Laws Amendment (Tax Reform No. 1) Act 2026, assent 26 June 2026):
+# for Australian resident individuals, trusts and partnerships, gain made on or after that day gets cost base
+# indexation in place of the 50% discount. Gain made before it keeps the discount, also when sold later.
+# Mirrors cgtRuleLines in src/lib/cgt.ts: no line promises a discount on gain made after the change.
+CGT_SOURCE = (
+    'Source: Australian Taxation Office, "Capital gains tax reform", updated 18 Dec 2026. '
+    "For Australian residents. Lyra is not a tax adviser."
+)
+
+
+def cgt_rule_line(anniversary: date) -> str:
+    """What 12 months means for shares that reach it on `anniversary`, so bought a year before."""
+    if anniversary >= date(2028, 7, 1):
+        return (
+            "Shares bought from 1 July 2027 get no 50% capital gains tax discount. "
+            "After 12 months, their cost is adjusted for inflation instead."
+        )
+    return (
+        "After 12 months, the 50% capital gains tax discount can apply to gain made before 1 July 2027. "
+        "Gain made from 1 July 2027 gets no discount: the cost is adjusted for inflation instead."
+    )
+
+
 def compose_cgt_notice(notice: CgtNotice) -> tuple[str, str]:
     """Pure composer: (title, body)."""
     when = notice.anniversary.strftime("%d %b %Y")
@@ -131,9 +155,9 @@ def compose_cgt_notice(notice: CgtNotice) -> tuple[str, str]:
             lead,
             f"Unrealised gain today: {format_pct(notice.gain_pct)} on cost base including fees."
             + (f" This is one {notice.symbol} lot; lots with no cost saved are not in it." if notice.other_lots_uncosted else ""),
-            "Australian CGT rules apply a 50% discount to capital gains on assets held "
-            "over 12 months. The date math is from your records; the gain is measured "
-            "from stored prices.",
+            cgt_rule_line(notice.anniversary),
+            "The date math is from your records; the gain is measured from stored prices.",
+            CGT_SOURCE,
             "General information, not tax advice. Verify with your accountant. \"Held 12 months\" is a guide that shows from the day after the anniversary.",
         ]
     )

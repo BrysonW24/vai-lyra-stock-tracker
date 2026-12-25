@@ -121,24 +121,28 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
     open({ name: 'form', editing: null });
   };
 
-  // Portfolio, Home and the trade log hand over a holding whose purchase date is missing (hand-over.ts):
-  // open its form with the date box showing. Once, when the rows are read.
-  const askedDate = useRef(false);
+  // Another page hands over one holding (hand-over.ts), and its form opens instead of the list. Edit on an opened
+  // holding hands over that holding. Portfolio, Home and the trade log hand over one whose purchase date is
+  // missing, and the date box shows. Once, when the rows are read.
+  const askedFor = useRef(false);
   useEffect(() => {
-    if (!ready || askedDate.current) return;
-    askedDate.current = true;
-    const wanted = normaliseSymbol(takeHandOver('purchase-date') ?? '');
+    if (!ready || askedFor.current) return;
+    askedFor.current = true;
+    // Both are read, so neither is left behind for a later visit.
+    const dateFor = normaliseSymbol(takeHandOver('purchase-date') ?? '');
+    const editFor = normaliseSymbol(takeHandOver('edit-holding') ?? '');
+    const wanted = dateFor || editFor;
     // Only a name held as one row. A name bought more than once has no Edit in the list, because its
     // form saves one row in place of the name's whole record: the link must not go around that.
     const held = wanted ? rows.filter((candidate) => candidate.symbol === wanted) : [];
-    const row = held.length === 1 && !held[0].date ? held[0] : undefined;
+    const row = held.length === 1 && !(dateFor && held[0].date) ? held[0] : undefined;
     if (!row) return;
-    setForm({ symbol: row.symbol, quantity: String(row.quantity), price: row.price > 0 ? String(row.price) : '', fee: row.fee ? String(row.fee) : '', date: '', notes: row.notes, noCost: !(row.price > 0) });
+    setForm({ symbol: row.symbol, quantity: String(row.quantity), price: row.price > 0 ? String(row.price) : '', fee: row.fee ? String(row.fee) : '', date: row.date.slice(0, 10), notes: row.notes, noCost: !(row.price > 0) });
     setError('');
     setDone('');
     setSuggesting(false);
     setScreen({ name: 'form', editing: row });
-    setMore(true);
+    setMore(Boolean(dateFor));
   }, [ready, rows]);
 
   const startEdit = (row: Row) => {
@@ -368,7 +372,8 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
       {done && <p role="status" className="text-sub text-positive">{done}</p>}
       {!ready ? <p role="status" className="text-sub text-ink-3">Reading your holdings…</p> : rows.length === 0 ? (
         <div className="terminal-panel rounded-card">
-          {fromAccount || soloMode || data.lookAround ? (
+          {/* A read that failed comes back with no rows too: it is said as a failed read, never as an empty book. */}
+          {!data.unavailable && (fromAccount || soloMode || data.lookAround) ? (
             <EmptyState line="No holdings yet." second="Add one to see what it is worth." action={actions} />
           ) : (
             <EmptyState line="Could not read your holdings." second="Try again shortly." action={actions} />

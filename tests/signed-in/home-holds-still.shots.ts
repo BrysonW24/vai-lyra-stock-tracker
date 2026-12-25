@@ -6,8 +6,9 @@ import { reader, signIn } from './session';
 const NEW = reader('new-reader@example.test');
 const PART_WAY = reader('alerts-reader@example.test');
 const SIGNED_IN: Reader[] = [
-  { who: 'a new account', kept: {}, row: true, signIn: (page) => signIn(page, NEW) },
-  { who: 'an account that put the setup row away', kept: { 'lyra.tourSeen': 'true', 'lyra.setupChecklistDismissed': 'true' }, row: false, signIn: (page) => signIn(page, NEW) },
+  { who: 'a new account', kept: {}, row: true, telegram: true, signIn: (page) => signIn(page, NEW) },
+  { who: 'an account that put the setup row away', kept: { 'lyra.tourSeen': 'true', 'lyra.setupChecklistDismissed': 'true' }, row: false, telegram: true, signIn: (page) => signIn(page, NEW) },
+  { who: 'an account that closed the Telegram card', kept: { 'lyra.tourSeen': 'true', 'lyra.telegramOffer.dismissed': '1' }, row: true, telegram: false, signIn: (page) => signIn(page, NEW) },
   {
     who: 'an account part way through, with its own answers kept here',
     kept: {
@@ -15,6 +16,7 @@ const SIGNED_IN: Reader[] = [
       [`lyra.onboarding.summary:${PART_WAY.id}`]: JSON.stringify({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, skipped: ['profile', 'capital'] }),
     },
     row: true,
+    telegram: true,
     signIn: (page) => signIn(page, PART_WAY),
   },
 ];

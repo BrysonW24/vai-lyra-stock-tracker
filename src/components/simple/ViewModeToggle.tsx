@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
 import { LayoutGrid, Rows3 } from 'lucide-react';
-import { Chips } from '@/components/ScreenKitForms';
+import { PicturePair, ViewPicture } from '@/components/account/PicturePair';
 import { VIEW_HINT_SLOT_ID, VIEW_MODE_COOKIE, VIEW_MODE_MAX_AGE, type ViewMode } from '@/lib/view-mode';
 
 /**
@@ -19,10 +19,10 @@ export const VIEW_HINT_SEEN_KEY = 'lyra.viewModeHintSeen';
 export { VIEW_HINT_SLOT_ID };
 
 /**
- * `chips` draws the kit's two chips (Simple, Full) for Account > Appearance, in place of the header's
+ * `pictures` draws two small pictures (Simple, Full) for Account > Appearance, in place of the header's
  * small switch. Both write the same cookie.
  */
-export function ViewModeToggle({ mode, hint = true, chips = false }: { mode: ViewMode; hint?: boolean; chips?: boolean }) {
+export function ViewModeToggle({ mode, hint = true, pictures = false }: { mode: ViewMode; hint?: boolean; pictures?: boolean }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [optimistic, setOptimistic] = useState<ViewMode>(mode);
@@ -58,19 +58,19 @@ export function ViewModeToggle({ mode, hint = true, chips = false }: { mode: Vie
     startTransition(() => router.refresh());
   }
 
-  if (chips) {
+  if (pictures) {
     return (
-      <span className={pending ? 'opacity-70' : undefined}>
-        <Chips
+      <div className={pending ? 'opacity-70' : undefined}>
+        <PicturePair
           label="View"
           value={optimistic}
           onChange={set}
           options={[
-            { value: 'simple', label: 'Simple' },
-            { value: 'full', label: 'Full' },
+            { value: 'simple', label: 'Simple', picture: <ViewPicture view="simple" /> },
+            { value: 'full', label: 'Full', picture: <ViewPicture view="full" /> },
           ]}
         />
-      </span>
+      </div>
     );
   }
 

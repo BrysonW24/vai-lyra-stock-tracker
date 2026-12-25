@@ -1,0 +1,8 @@
+{
+  "title": "See what kind of names Lyra scans",
+  "highlights": [
+    "The scan list opens with a bar of the kinds of company on it.",
+    "A name that is scanned has a tick, so the few that are not stand out."
+  ],
+  "bump": "minor"
+}

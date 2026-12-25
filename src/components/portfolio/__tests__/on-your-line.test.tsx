@@ -26,7 +26,7 @@ const sold = { id: 's1', symbol: 'TSTB', currency: 'USD', shares: 4, price: 50, 
 beforeEach(() => {
   vi.mocked(requestPortfolioFrame).mockResolvedValue({ audPerUsd: 1.5, rateSession: '2026-12-04', indices: { USD: on([98, 100, 105, 110, 115, 118, 120]), AUD: null } });
   vi.mocked(requestHoldingCloses).mockResolvedValue({ TSTA: on([95, 100, 120, 130, 140, 146, 150]), 'TSTD.AX': on([95, 100, 120, 130, 140, 146, 150]) });
-  vi.mocked(requestHoldingActions).mockResolvedValue({ TSTA: { currency: 'USD', dividends: [], splits: [], readAt: '' } } as never);
+  vi.mocked(requestHoldingActions).mockResolvedValue({ TSTA: { currency: 'USD', dividends: [], splits: [], closes: {}, readAt: '' } } as never);
   vi.mocked(readSales).mockResolvedValue({ state: 'ready', sales: [sold] });
 });
 afterEach(() => {
@@ -88,10 +88,25 @@ describe('marks on your line', () => {
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'By holding' }));
     cleanup();
     vi.mocked(readSales).mockClear();
-    render(<AgainstIndexCard holdings={[held({}), held({ symbol: 'TSTD.AX', currency: 'AUD' })]} account />);
+    // Australian shares alone have no one line, so no marks and no sales read.
+    render(<AgainstIndexCard holdings={[held({ symbol: 'TSTD.AX', currency: 'AUD' })]} account />);
     await screen.findByRole('list', { name: 'Holdings in the chart' });
     expect(screen.queryByRole('region', { name: 'On your line' })).toBeNull();
     expect(readSales).not.toHaveBeenCalled();
+  });
+
+  it('marks the one line of a book with US and Australian shares too, once the daily rates are read', async () => {
+    vi.mocked(requestPortfolioFrame).mockResolvedValue({
+      audPerUsd: 1.5, rateSession: '2026-12-04', indices: { USD: on([98, 100, 105, 110, 115, 118, 120]), AUD: null },
+      rates: { dates: DAYS, audPerUsd: DAYS.map(() => 1.5), source: 'European Central Bank', readOn: '2026-12-05' },
+    });
+    const { container } = render(<AgainstIndexCard holdings={[held({}), held({ symbol: 'TSTD.AX', currency: 'AUD' })]} account />);
+    const rows = within(await listed()).getAllByRole('listitem').map((row) => row.textContent);
+    expect(readSales).toHaveBeenCalled();
+    // Each mark keeps the money it was paid in, as the reader's broker records it.
+    expect(rows).toContain('Bought TSTA5 Jan 2026 · 10 still held, $100.00 each');
+    expect(rows).toContain('Sold 4 TSTB1 Sep 2026 · $50.00 each');
+    expect(container.querySelector('[data-pin]')).not.toBeNull();
   });
 
   it('asks for no sales without an account', async () => {

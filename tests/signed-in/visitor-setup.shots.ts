@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { asReturningVisitor, expect, expectNoCrash, test } from '../e2e/support';
+import { reader, signIn } from './session';
 
 /**
  * Someone looking around the main site with no account goes through setup on a phone, in Chromium and in WebKit.
@@ -35,7 +36,7 @@ for (const width of [320, 375, 430]) {
     await shot('setup-first');
     await main.getByRole('radio', { name: /^New to this/ }).click();
     for (let at = 2; at <= 7; at += 1) {
-      await expect(says).toHaveAttribute('aria-valuetext', `${at} of 7`);
+      await expect(says).toHaveAttribute('aria-valuetext', `Question ${at} of 7`);
       if (at === 2 || at === 7) await shot(`setup-${at}`);
       await main.getByRole('button', { name: 'Skip' }).click();
     }
@@ -65,5 +66,61 @@ for (const width of [320, 375, 430]) {
       await expect(page.getByText('1 of 3 done').first()).toBeVisible();
       await page.screenshot({ path: `signed-in-pictures/visitor/home-${visit}-${project.name}-${width}.png` });
     }
+  });
+}
+
+/** The number on the main button, and what the rows under "Still to ask" add up to. */
+async function counted(page: Page) {
+  const button = page.getByRole('button', { name: /^Answer / });
+  const rows = await page.getByRole('region', { name: 'Still to ask' }).locator('li').allTextContents();
+  return {
+    button: Number((await button.textContent())?.match(/\d+/)?.[0]),
+    rows: rows.reduce((sum, row) => sum + Number(row.match(/(\d+) questions?/)?.[1] ?? 0), 0),
+  };
+}
+
+for (const width of [320, 375]) {
+  test(`a new account after a look around counts what it will be asked at ${width}`, async ({ page }, { project }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const shot = async (name: string) => {
+      expect(await faults(page), `${name} at ${width}`).toEqual(NONE);
+      await page.screenshot({ path: `signed-in-pictures/visitor/${name}-${project.name}-${width}.png`, fullPage: true });
+    };
+    const bar = page.getByRole('progressbar', { name: 'Question' });
+    const asAccount = async () => {
+      await page.context().clearCookies();
+      await signIn(page, reader('starting-reader@example.test'));
+      await page.goto('/onboarding');
+      await expect(page.getByRole('heading', { name: 'Set up Lyra' })).toBeVisible();
+    };
+
+    // Half a setup in Look around, then Back once: company sizes are asked again, so they are not something Lyra has.
+    await page.context().addCookies([{ name: 'lyra_demo', value: '1', domain: 'localhost', path: '/' }]);
+    await page.goto('/onboarding');
+    for (const [at, choice] of [/^Advanced/, /^Swing trader/, /^Manage risk/, /^Weekly/, /^Balanced/].entries()) {
+      await page.getByRole('radio', { name: choice }).click();
+      await expect(bar).toHaveAttribute('aria-valuetext', `Question ${at + 2} of 8`);
+    }
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(bar).toHaveAttribute('aria-valuetext', 'Question 7 of 8');
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(bar).toHaveAttribute('aria-valuetext', 'Question 6 of 8');
+    await asAccount();
+    expect(await counted(page)).toEqual({ button: 4, rows: 4 });
+    await shot('setup-brought-after-back');
+
+    // Holdings and names kept on this device, and no setup begun: the drawing's own case.
+    await page.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem('lyra.portfolio.holdings', JSON.stringify(['BHP.AX', 'CBA.AX', 'NVDA', 'MSFT'].map((symbol) => ({ symbol, quantity: 10, averageBuyPrice: 40, purchaseDate: '2026-11-03' }))));
+      localStorage.setItem('lyra.watchlist.items', JSON.stringify([{ symbol: 'WES.AX' }, { symbol: 'AAPL' }]));
+    });
+    await asAccount();
+    expect(await counted(page)).toEqual({ button: 6, rows: 6 });
+    await expect(page.getByRole('progressbar', { name: 'Setup' })).toHaveAttribute('aria-valuetext', 'Step 3 of 7');
+    await shot('setup-brought');
+    await page.getByRole('button', { name: 'Answer 6 questions' }).click();
+    await expect(bar).toHaveAttribute('aria-valuetext', 'Question 1 of 6');
+    await shot('setup-brought-first-question');
   });
 }

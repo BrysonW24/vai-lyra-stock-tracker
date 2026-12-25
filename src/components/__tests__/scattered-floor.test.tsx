@@ -101,8 +101,8 @@ describe('the small labels', () => {
 
 describe('the controls', () => {
   it('Simple and Full are 44px at every width, in the header and on Appearance', () => {
-    for (const chips of [false, true]) {
-      const { container } = render(<ViewModeToggle mode="simple" chips={chips} />);
+    for (const pictures of [false, true]) {
+      const { container } = render(<ViewModeToggle mode="simple" pictures={pictures} />);
       expect(container.querySelectorAll('button, a[href]').length).toBeGreaterThan(0);
       expect(under(container)).toEqual([]);
       expect(shortControls(container)).toEqual([]);

@@ -1,0 +1,7 @@
+{
+  "title": "Each small chart on Portfolio names its first and last day",
+  "highlights": [
+    "On Portfolio, each holding's small chart now says the day its line starts and the day it ends, under the line.",
+    "A holding with no line shows no days."
+  ]
+}

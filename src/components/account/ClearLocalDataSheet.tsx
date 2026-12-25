@@ -1,41 +1,28 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Download, Trash2 } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { CLEAR_LOCAL_REMOVES, LOCAL_COPY_LEAVES_OUT, downloadLocalCopy } from '@/lib/account';
 import { containFocus, registerDialog } from '@/lib/focus-trap';
-import { ActRow } from '@/components/account/ActRow';
+import { Action, Notice } from '@/components/ScreenKit';
 
 /** The words on the copy button, the same beside the clear button and inside the sheet. */
 export const DOWNLOAD_COPY_LABEL = 'Download a copy';
 
+/** Hands the copy over and gives back the line that says whether a file was saved. */
+export const saveLocalCopy = () =>
+  downloadLocalCopy()
+    ? 'Copy saved to your downloads as one JSON file.'
+    : 'This browser would not save the file. Try again, or use another browser.';
+
 /** Saves the copy and says, in a line under the button, whether a file was handed over. */
-export function DownloadCopyButton({ className = '', row = false }: { className?: string; row?: boolean }) {
+function DownloadCopyButton({ className = '' }: { className?: string }) {
   const [note, setNote] = useState<string | null>(null);
-  const save = () =>
-    setNote(
-      downloadLocalCopy()
-        ? 'Copy saved to your downloads as one JSON file.'
-        : 'This browser would not save the file. Try again, or use another browser.',
-    );
-  // As a row in the Data and privacy list: a tile, the name, and the note under it.
-  if (row) {
-    return (
-      <ActRow
-        icon={Download}
-        group="discover"
-        name={DOWNLOAD_COPY_LABEL}
-        onClick={save}
-        chevron
-        after={note ? <p role="status" className="pb-2 text-xs leading-snug text-ink-2">{note}</p> : null}
-      />
-    );
-  }
   return (
     <span className="inline-flex flex-col gap-1">
       <button
         type="button"
-        onClick={save}
+        onClick={() => setNote(saveLocalCopy())}
         className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs font-medium text-blue-info transition hover:bg-blue-tint ${className}`}
       >
         <Download size={13} aria-hidden /> {DOWNLOAD_COPY_LABEL}
@@ -58,17 +45,17 @@ interface ClearLocalDataSheetProps {
 
 /**
  * The confirm for "Clear local data". It names everything the button removes, offers the copy
- * first, and keeps the clear as the last, plainly worded choice. Escape and Cancel close it.
+ * first, and keeps the clear as the last, plainly worded choice. Escape and Keep it close it.
  */
 export function ClearLocalDataSheet({ onlyCopy, onCancel, onClear }: ClearLocalDataSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
+  const keepRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const sheet = sheetRef.current;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const unregister = sheet ? registerDialog(sheet) : () => {};
-    cancelRef.current?.focus();
+    keepRef.current?.querySelector('button')?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onCancel();
       else containFocus(sheet, event);
@@ -93,8 +80,11 @@ export function ClearLocalDataSheet({ onlyCopy, onCancel, onClear }: ClearLocalD
         className="relative max-h-full w-full max-w-md overflow-y-auto rounded-panel border border-line-strong bg-panel-deep p-4 shadow-2xl"
       >
         <h2 id="clear-local-title" className="text-base font-semibold text-ink">
-          Clear everything Lyra keeps on this device?
+          Clear this device?
         </h2>
+        <div className="mt-3">
+          <Notice kind="caution" headline="Download a copy first if you may want it back." />
+        </div>
         <div id="clear-local-what">
           <p className="mt-2 text-sm leading-relaxed text-ink-2">This removes, from this browser only:</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-snug text-ink">
@@ -112,22 +102,16 @@ export function ClearLocalDataSheet({ onlyCopy, onCancel, onClear }: ClearLocalD
           <DownloadCopyButton className="w-full sm:w-auto" />
           <p className="mt-1 text-xs leading-snug text-ink-3">{LOCAL_COPY_LEAVES_OUT}</p>
         </div>
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row-reverse">
-          <button
-            type="button"
-            onClick={onClear}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-sm font-medium text-negative transition hover:bg-negative/15"
-          >
-            <Trash2 size={14} aria-hidden /> Clear everything
-          </button>
-          <button
-            ref={cancelRef}
-            type="button"
-            onClick={onCancel}
-            className="inline-flex min-h-11 items-center justify-center rounded-cell border border-line-strong bg-panel px-3 py-2 text-sm font-medium text-ink"
-          >
-            Cancel
-          </button>
+        {/* Removing is never the gradient button: two quiet ones, and the notice carries the warning. */}
+        <div className="mt-4 grid gap-2">
+          <Action quiet wide onClick={onClear}>
+            Clear this device
+          </Action>
+          <div ref={keepRef} className="grid">
+            <Action quiet wide onClick={onCancel}>
+              Keep it
+            </Action>
+          </div>
         </div>
       </div>
     </div>

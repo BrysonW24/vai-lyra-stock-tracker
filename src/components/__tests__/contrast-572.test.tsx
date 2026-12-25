@@ -22,7 +22,7 @@ vi.mock('@/lib/usage-store', async () => {
   for (const [surface, times] of [['/radar', 40], ['/portfolio', 12], ['/filings', 2]] as const) {
     for (let i = 0; i < times; i += 1) rec = recordVisit(rec, surface, 30_000, now);
   }
-  return { getUsage: () => rec, clearUsage: () => {} };
+  return { getUsage: () => rec, clearUsage: () => {}, usageReadable: () => true };
 });
 
 beforeEach(() => installMemoryStorage());

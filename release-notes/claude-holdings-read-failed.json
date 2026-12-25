@@ -1,0 +1,5 @@
+{
+  "title": "Your holdings says when they could not be read",
+  "highlights": ["If your holdings could not be read, the page now says so and asks you to try again shortly. It no longer says you have no holdings yet."],
+  "bump": "patch"
+}

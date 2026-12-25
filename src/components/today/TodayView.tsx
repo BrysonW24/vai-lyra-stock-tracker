@@ -197,7 +197,7 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
             isEmptyState={holdings.length === 0 && own.cash <= 0}
             noHoldings={holdings.length === 0}
           />
-          <NextBestActions report signals={data.signals} portfolio={holdings} watchlist={watchlist} />
+          <NextBestActions report signals={data.signals} portfolio={holdings} watchlist={watchlist} riskComfort={own.riskComfort} />
         </>
       )}
     </div>

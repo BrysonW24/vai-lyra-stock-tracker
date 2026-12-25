@@ -7,6 +7,7 @@
  */
 import { escapeHtml as esc } from '@/lib/notifications/telegram-templates';
 import type { InstrumentMove } from '@/lib/world/compute';
+import { shortIndexName } from '@/lib/world/short-names';
 import { sessionLabel } from '@/lib/world/text';
 import type { Edition } from './briefing-edition';
 
@@ -21,15 +22,6 @@ const CONTINENTS: Record<Continent, { label: string; lead: string[] }> = {
 const ORDER = Object.keys(CONTINENTS) as Continent[];
 /** A board region's continent; the gauges under "macro" have none. */
 const OF_REGION: Record<string, Continent | undefined> = { australia: 'australia', us: 'americas', americas: 'americas', europe: 'europe', asia: 'asia' };
-/** Names that would not fit the table's first column. */
-const SHORT: Record<string, string> = {
-  '^STOXX': 'STOXX 600',
-  '^STOXX50E': 'Euro Stoxx',
-  '000001.SS': 'Shanghai',
-  '^SOX': 'US chips',
-  '^AXIJ': 'ASX tech',
-  '^STI': 'Singapore',
-};
 
 const NAME_WIDTH = 15;
 const DAY_WIDTH = 7;
@@ -43,7 +35,8 @@ export interface PulseRow {
   move: Read;
 }
 
-const shortName = (move: InstrumentMove) => SHORT[move.symbol] ?? move.label;
+/** Names that would not fit the table's first column are cut short, by the list Home's Markets tiles share. */
+const shortName = (move: InstrumentMove) => shortIndexName(move.symbol, move.label);
 const percent = (n: number | null) => (n === null ? 'n/a' : `${n > 0 ? '+' : ''}${(Object.is(n, -0) ? 0 : n).toFixed(1)}%`);
 const weekday = (session: string) => sessionLabel(session).slice(0, 3);
 

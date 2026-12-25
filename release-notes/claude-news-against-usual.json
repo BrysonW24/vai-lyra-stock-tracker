@@ -1,0 +1,9 @@
+{
+  "title": "News this week, against a company's usual week",
+  "highlights": [
+    "News this week on a stock's page: How many stories named the company in the last seven days, against its own usual week, with 13 weeks drawn and the week's stories listed by headline, feed and day. It is a count, never a verdict on the news.",
+    "Only four feeds are counted: NASA, Robohub, CISA and the EIA, whose terms are settled. A company those feeds do not cover has no card, and a week with a day that was not read is left as a gap.",
+    "No usual until 12 whole weeks are counted: Until then the card says how many weeks it has, and nothing is marked as unusual."
+  ],
+  "bump": "minor"
+}

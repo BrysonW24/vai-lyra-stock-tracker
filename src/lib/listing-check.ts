@@ -1,8 +1,8 @@
 /** Longer than the server's own wait for one price, so this ends only a check that is stuck. */
 const LISTING_WAIT_MS = 12_000;
 
-/** What the check found. `listed: null` means it could not be checked, or did not answer in time. */
-export type Listing = { listed: true } | { listed: false; why: string } | { listed: null };
+/** What the check found, with the price now when it gave one. `listed: null` means it could not be checked, or did not answer in time. */
+export type Listing = { listed: true; price?: number } | { listed: false; why: string } | { listed: null };
 
 type PriceLookup = (symbol: string, account?: boolean, signal?: AbortSignal) => Promise<Response>;
 
@@ -17,8 +17,9 @@ export async function checkListing(lookup: PriceLookup, symbol: string): Promise
   const check = async (): Promise<Listing> => {
     const response = await lookup(symbol, false, stop.signal);
     if (!response.ok) throw new Error('lookup unavailable');
-    const found = (await response.json()) as { valid?: boolean; error?: string };
-    return found.valid ? { listed: true } : { listed: false, why: found.error || 'No market listing found for this ticker.' };
+    const found = (await response.json()) as { valid?: boolean; error?: string; price?: number | null };
+    if (found.valid) return { listed: true, ...(typeof found.price === 'number' && found.price > 0 ? { price: found.price } : {}) };
+    return { listed: false, why: found.error || 'No market listing found for this ticker.' };
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const tooSlow = new Promise<never>((_, reject) => {

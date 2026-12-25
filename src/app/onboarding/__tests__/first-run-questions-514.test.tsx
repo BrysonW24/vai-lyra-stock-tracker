@@ -66,7 +66,7 @@ afterEach(() => {
 });
 
 const sent = (url: string) => calls.filter((call) => call.url === url);
-const counter = () => screen.getByText(/^Setup · \d+(?:\/\d+)?$/).textContent;
+const counter = () => screen.getByText(/^Step \d+(?: of \d+)?$/).textContent;
 
 /** Presses "Skip for now" until the page goes home; returns the counter shown on each screen. */
 async function skipEverything(): Promise<string[]> {
@@ -106,10 +106,11 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
     expect(push).toHaveBeenCalledWith('/welcome');
   });
 
-  it('is nine short questions, each with Skip, and skipping the last lands home', async () => {
+  it('is nine short questions and the optional goal, each with Skip, and skipping the last lands home', async () => {
     render(<OnboardingPage />);
     const seen = await skipEverything();
-    expect(seen).toEqual(['Question 1', ...Array.from({ length: 8 }, (_, i) => `${i + 2} of 9`)]);
+    // The goal is asked of an account before alerts. It is optional, so it is not one of the nine.
+    expect(seen).toEqual(['Question 1', ...Array.from({ length: 7 }, (_, i) => `Question ${i + 2} of 9`), 'Optional', 'Question 9 of 9']);
     expect(replace).toHaveBeenCalledWith('/');
   });
 
@@ -151,7 +152,7 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
     render(<OnboardingPage />);
     fireEvent.click(await screen.findByRole('radio', { name: /New to this/ }));
     const rest = await skipEverything();
-    expect(rest).toEqual(['2 of 7', '3 of 7', '4 of 7', '5 of 7', '6 of 7', '7 of 7', 'Last step']);
+    expect(rest).toEqual([...[2, 3, 4, 5, 6, 7].map((at) => `Question ${at} of 7`), 'Last step']);
     expect(loadOnboardingSummary()?.tradedBefore).toBe('no');
     expect(loadOnboardingSummary()?.skipped).toContain('capital');
     expect(sent('/api/portfolio')).toHaveLength(0);
@@ -161,7 +162,7 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
     saveOnboardingProgress({ state: createInitialOnboardingState('full_setup'), currentStep: 1, phase: 'primer', savedAt: '2026-12-10T00:00:00Z' });
     render(<OnboardingPage />);
     await screen.findByRole('button', { name: 'Skip for now' });
-    expect(counter()).toBe('Setup · 1');
+    expect(counter()).toBe('Step 1');
   });
 });
 
@@ -172,7 +173,7 @@ describe('Solo skips the unavailable Alerts question (V5B-017)', () => {
     window.localStorage.setItem('lyra.alertPrefs', existingAlerts);
     render(<OnboardingPage />);
     const seen = await skipEverything();
-    expect(seen).toEqual(['Question 1', ...Array.from({ length: 7 }, (_, i) => `${i + 2} of 8`), 'Last step']);
+    expect(seen).toEqual(['Question 1', ...Array.from({ length: 7 }, (_, i) => `Question ${i + 2} of 8`), 'Last step']);
     expect(screen.queryByText('Review your notification options.')).toBeNull();
     expect(loadOnboardingSummary()?.skipped).toEqual(['profile', 'markets', 'watchlist', 'holdings', 'strategy', 'capital']);
     expect(sent('/api/onboarding').every((call) => call.body.alerts === undefined)).toBe(true);
@@ -186,12 +187,12 @@ describe('Solo skips the unavailable Alerts question (V5B-017)', () => {
     state.alerts = { ...state.alerts!, dailyDigest: true };
     saveOnboardingProgress({ state, currentStep: 8, phase: 'questionnaire', savedAt: '2026-12-10T00:00:00Z' });
     render(<OnboardingPage />);
-    await waitFor(() => expect(counter()).toBe('Setup · 6/6'));
+    await waitFor(() => expect(counter()).toBe('Step 6 of 6'));
     expect(screen.getByRole('heading', { name: 'Your money (optional)' })).toBeTruthy();
     expect(loadOnboardingProgress()?.state.profile?.tradedBefore).toBe('yes');
     expect(loadOnboardingProgress()?.state.alerts?.dailyDigest).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await waitFor(() => expect(counter()).toBe('Setup · 5/6'));
+    await waitFor(() => expect(counter()).toBe('Step 5 of 6'));
   });
 
   it('sends an old Solo Alerts deep link to notification information', async () => {

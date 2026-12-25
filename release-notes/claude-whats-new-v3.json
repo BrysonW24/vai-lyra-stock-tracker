@@ -1,0 +1,8 @@
+{
+  "title": "What's New opens on the newest update",
+  "highlights": [
+    "The newest update now has a card of its own, with its notes open.",
+    "A line shows how many updates came each week."
+  ],
+  "bump": "minor"
+}

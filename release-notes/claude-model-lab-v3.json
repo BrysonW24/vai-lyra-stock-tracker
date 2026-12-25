@@ -1,0 +1,8 @@
+{
+  "title": "Model Lab, simpler",
+  "highlights": [
+    "Model Lab opens on one question, with a bar showing how many data sources are on, limited or not connected.",
+    "Press Run and the run takes the page: its steps, what is left at each one, then the ranked names. Tap a name to open it, and Back returns to the question.",
+    "If the lab cannot be read, or a run cannot be worked out, the page says so and gives one button to try again."
+  ]
+}

@@ -15,6 +15,7 @@ from workers.indicators.compile import build_series, compile_day
 from workers.indicators.connections import compile_connections, load_connections
 from workers.indicators.registry import load_registry
 from workers.indicators.sources import fetch_all
+from workers.indicators.turning import theme_companies
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
@@ -141,11 +142,15 @@ def run(client: Any, now: datetime, *, fetch=fetch_all, then: Callable[..., dict
     registry = load_registry()
     contract = load_contract()
     members = scan_list(client)
-    raw, failed = fetch(registry, members, contract, now, SETTLE_MINUTES)
+    themes = theme_companies()
+    # A theme's companies are fetched beside the scan list, for three months only. They are never counted as part of it.
+    also = sorted({company for companies in themes.values() for company in companies} - set(members))
+    raw, failed = fetch(registry, members, contract, now, SETTLE_MINUTES, recent=also)
     stored = stored_latest(client, now.date())
     rows, summary = compile_day(registry, raw, members, contract, now, SETTLE_MINUTES,
                                 {chart: as_of for chart, (as_of, _) in stored.items()},
-                                {chart: (as_of, close) for chart, (as_of, close) in stored.items() if close is not None})
+                                {chart: (as_of, close) for chart, (as_of, close) in stored.items() if close is not None},
+                                themes)
     settle = summary.pop("settle")  # the run's own check; the read is not handed it
     refused = store(client, rows, summary)
     stuck = sources_stuck(client, summary)
@@ -166,6 +171,10 @@ def run(client: Any, now: datetime, *, fetch=fetch_all, then: Callable[..., dict
         "sources_stuck": stuck,
         "exchanges_closed": summary["exchanges_closed"],
         "settle": settle,
+        "mood": {key: summary["mood"][key] for key in ("as_of", "reading", "parts_used", "parts_total")},
+        "holding_up": {"as_of": summary["holding_up"]["as_of"], "days": len(summary["holding_up"]["days"])},
+        "themes_drawn": sum(bool(one["points"]) for one in summary["themes_against_index"]["themes"]),
+        "themes": len(themes),
     }
 
 
@@ -189,6 +198,16 @@ def main() -> None:
         print("::notice::indicator_connections does not exist yet (migration 141 not applied), so the connections were not worked out.")
     elif not isinstance(result["connections"], int):
         print(f"::warning::connections {result['connections']}")
+    mood = result["mood"]
+    LOGGER.info("indicators market mood for %s: %s, from %s of %s parts", mood["as_of"], mood["reading"], mood["parts_used"], mood["parts_total"])
+    if mood["parts_used"] < mood["parts_total"]:
+        print(f"::warning::market mood for {mood['as_of']} had {mood['parts_used']} of {mood['parts_total']} parts"
+              + ("" if mood["reading"] is not None else ": no reading"))
+    held = result["holding_up"]
+    LOGGER.info("indicators holding up to %s in %s points; %s of %s themes against the index",
+                held["as_of"], held["days"], result["themes_drawn"], result["themes"])
+    if not held["days"] or result["themes_drawn"] < result["themes"]:
+        print(f"::warning::holding up has {held['days']} points, and {result['themes_drawn']} of {result['themes']} themes have enough companies to draw")
     settle = result["settle"]
     LOGGER.info("indicators settle check: %s of %s stored closes differ from today's fetch", settle["differs"], settle["checked"])
     if settle["differs"]:

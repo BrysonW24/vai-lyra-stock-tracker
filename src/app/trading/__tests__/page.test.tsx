@@ -11,7 +11,7 @@ import TradingPage from '@/app/trading/page';
 describe('/trading', () => {
   it('labels the sample safety switches before any account details and offers no way to turn one on', async () => {
     render(await TradingPage());
-    fireEvent.click(screen.getByRole('button', { name: /Safety switches/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Safety switches Display only/ }));
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).toContain('Display only');
     expect(dialog.textContent!.indexOf('example account')).toBeLessThan(dialog.textContent!.indexOf('Global'));

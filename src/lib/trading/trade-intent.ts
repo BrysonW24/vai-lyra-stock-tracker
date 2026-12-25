@@ -2,7 +2,8 @@ import { localDayIso } from '@/lib/local-day';
 import { UNIVERSE_TICKERS } from '@/lib/universe';
 
 export interface ParsedTradeIntent {
-  side: 'buy';
+  /** 'sell' only from parseSellLogIntent: a sale the reader says they made, always with a typed count and price. */
+  side: 'buy' | 'sell';
   symbol: string;
   notional: number;
   /** The share count and price the reader typed. Set together, and only for that wording. */
@@ -224,6 +225,34 @@ function parseStrictBuy(input: string, now: Date, zone: string | null | undefine
   return notional > 0 ? { side: 'buy', symbol, notional } : null;
 }
 
+/** "I sold 10 shares of NVDA at $180", "sold 10 NVDA at $180 a share": the count and the price are both the reader's own. */
+const SOLD_SHARES_AT_PRICE = new RegExp(String.raw`^(?:(?:i|we)\s+)?(?:just\s+)?sold\s+${NUMBER}\s+shares?\s+of\s+${TICKER}\s+(?:at|@)\s*\$?\s*${NUMBER}(?:\s*${PER_SHARE})?(?:\s+(.*?))?\s*[.!]?$`, 'i');
+const SOLD_COUNT_TICKER_AT_PRICE = new RegExp(String.raw`^(?:(?:i|we)\s+)?(?:just\s+)?sold\s+${NUMBER}\s+${TICKER}\s+(?:at|@)\s*\$?\s*${NUMBER}(?:\s*${PER_SHARE})?(?:\s+(.*?))?\s*[.!]?$`, 'i');
+
+/**
+ * A sale the reader says they made, with the shares sold and the price of each. Only this whole-sentence wording
+ * makes a card: a sale is never worked out from an amount and a quote, so "I sold $500 of NVDA" is not one (the
+ * caller asks for the count and price, see detectSellLogIntent). A question is never a sale. It records what the
+ * reader did and places no order.
+ */
+export function parseSellLogIntent(text: string, options: TradeIntentOptions = {}): ParsedTradeIntent | null {
+  const { now = new Date(), readerZone: zone, held = [] } = options;
+  const input = withoutSubjectFiller(withoutFiller(text.trim()));
+  if (!input || isNotATrade(input) || /\b(short|shorted|option|options|call|put|margin)\b/i.test(input)) return null;
+  const sold = input.match(SOLD_SHARES_AT_PRICE) ?? input.match(SOLD_COUNT_TICKER_AT_PRICE);
+  const symbol = sold?.[2];
+  if (!sold || !symbol) return null;
+  // A ticker typed in lower case counts only when it is a name Lyra knows or one the reader holds, as for a buy.
+  const upper = symbol.toUpperCase();
+  if (!isTicker(symbol) && !UNIVERSE_SYMBOLS.has(upper) && !held.some((h) => h.toUpperCase() === upper)) return null;
+  const count = Math.round(parseAmount(sold[1]) * 1_000_000) / 1_000_000;
+  const price = Math.round(parseAmount(sold[3]) * 10_000) / 10_000;
+  const notional = Math.round(count * price * 10_000) / 10_000;
+  const tail = parseTail(sold[4] ?? '', now, zone);
+  if (!tail.ok || !isTypedPair(count, price) || !(notional > 0)) return null;
+  return { side: 'sell', symbol: upper, notional, shares: count, price, ...(tail.fee !== undefined ? { fee: tail.fee } : {}), ...(tail.tradedOn ? { tradedOn: tail.tradedOn } : {}) };
+}
+
 // "at $180" and "$180 a share" are prices. With no share count there is no amount to log.
 const PRICE_ONLY = new RegExp(String.raw`^(?:(?:i|we)\s+)?(?:just\s+)?(?:bought|purchased)\s+${TICKER}\s+(?:(?:at|@)\s*\$?\s*${NUMBER}(?:\s+${PER_SHARE})?|(?:for\s*)?\$\s*${NUMBER}\s*${PER_SHARE}|for\s+${NUMBER}\s+${PER_SHARE})${END}`, 'i');
 
@@ -248,9 +277,9 @@ const SELL_LOG_PATTERNS: RegExp[] = [
 ];
 
 /**
- * True when the text is a declarative request to LOG a sell ("I sold $5k of NVDA", "closed my AMD"),
- * which is NOT yet supported - so the caller can reply honestly instead of dropping it into a generic
- * answer. Deliberately does NOT fire on research questions ("should I sell NVDA?", "is it time to
+ * True when the text is a declarative request to LOG a sell ("I sold $5k of NVDA", "closed my AMD").
+ * parseSellLogIntent takes the one wording that has the shares and the price; for any other the caller
+ * asks for those two, instead of dropping it into a generic answer. Deliberately does NOT fire on research questions ("should I sell NVDA?", "is it time to
  * sell?") so those still reach the AI as normal questions.
  */
 export function detectSellLogIntent(text: string): boolean {

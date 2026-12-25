@@ -179,6 +179,15 @@ describe('HoldingTiles', () => {
     expect(last.textContent).toContain('Bought today');
   });
 
+  it('names the first and last day of a line under it, and no days where no line is drawn', () => {
+    const days = { from: '2026-02-09', to: '2026-12-23' };
+    render(<HoldingTiles label="Your holdings" tiles={[{ ...tiles[0]!, days }, { ...tiles[1]!, values: [0, null], days }, { ...tiles[2]!, days }, tiles[1]!]} />);
+    const items = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(within(items[0]!).getByText('9 Feb 2026')).toBeTruthy();
+    expect(within(items[0]!).getByText('23 Dec')).toBeTruthy();
+    expect(items.map((item) => item.querySelectorAll('[data-line-days]').length)).toEqual([1, 0, 0, 0]);
+  });
+
   it('draws nothing with no holdings', () => {
     const { container } = render(<HoldingTiles label="Your holdings" tiles={[]} />);
     expect(container.firstChild).toBeNull();

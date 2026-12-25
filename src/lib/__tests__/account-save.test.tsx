@@ -16,6 +16,8 @@ vi.mock('@/lib/preferences/check-in', async (importOriginal) => ({
 vi.mock('@/lib/next-best-actions', () => ({
   computeNextBestActions: () => [{ id: 'a1', priority: 1, kind: 'watch', tone: 'info', title: 'Watch NVDA', detail: '', symbol: 'NVDA', cta: { label: 'Add NVDA', addWatchlist: true } }],
 }));
+// Adding to a holding reads the share's splits first. None here.
+vi.mock('@/lib/request-holding-actions', () => ({ requestHoldingActions: async (symbol: string) => ({ [symbol]: { splits: [], closes: {} } }) }));
 
 import { NextBestActions } from '@/components/NextBestActions';
 import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';

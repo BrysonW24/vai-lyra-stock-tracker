@@ -47,6 +47,33 @@ export function writtenDay(iso: string): string {
   return m && month ? `${Number(m[3])} ${month} ${m[1]}` : iso;
 }
 
+const noYear = (day: string) => writtenDay(day).replace(/ \d{4}$/, '');
+/** "Tue 16 Jun". Not `dayLabel`, which writes June, July and Sept: the two ends of one line would spell a month two ways. */
+const withWeekday = (day: string) => `${dayLabel(day).split(' ')[0]} ${noYear(day)}`;
+
+/**
+ * The two ends of a chart's line, in the fewest words that cannot be read as another day. `from` and `to` are the
+ * calendar days of its first and last figure. Within a week the first day keeps its weekday ("Wed 16 Dec"); past six
+ * months, or in another year, it has its year ("9 Feb 2026"); between those it is "24 Nov". `short` is the first day
+ * for a tile on a 320 phone: "16 Dec" up to six months, and "Feb 2026" past that, where the year matters more. Null
+ * when either is not a day, or the line does not run forward. The last day never shows a year, as a line ends now: for
+ * one that ended in an earlier year (a share that stopped trading), the caller has to say so.
+ */
+export function lineEnds(from: string, to: string): { from: string; short: string; to: string } | null {
+  const [first, last] = [from, to].map((day) => (writtenDay(day) === day ? NaN : Date.parse(`${day}T12:00:00Z`))) as [number, number];
+  if (!(last > first)) return null;
+  const days = Math.round((last - first) / 86_400_000);
+  if (days <= 7) return { from: withWeekday(from), short: noYear(from), to: noYear(to) };
+  if (days > 183) return { from: writtenDay(from), short: writtenDay(from).replace(/^\d+ /, ''), to: noYear(to) };
+  return { from: from.slice(0, 4) === to.slice(0, 4) ? noYear(from) : writtenDay(from), short: noYear(from), to: noYear(to) };
+}
+
+/** What a card says once of the small lines in it: "24 Nov to Wed 23 Dec", never "30 days", which has no end. */
+export function lineSpanWords(from: string, to: string): string | null {
+  const ends = lineEnds(from, to);
+  return ends && `${ends.from} to ${withWeekday(to)}`;
+}
+
 /**
  * The earliest day a buy can be dated. It refuses a slip and not an old holding: a year typed as "24" is the year 24 in a
  * date box, and saved it would move the day of a holding that already had a good one.

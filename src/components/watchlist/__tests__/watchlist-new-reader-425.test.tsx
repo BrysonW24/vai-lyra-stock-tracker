@@ -60,7 +60,7 @@ describe('an empty list (V4-021)', () => {
     const { container } = render(<><AddWatchRuleForm /><WatchTriggers rows={[]} signals={[]} soloMode={soloMode} /></>);
     const empty = container.querySelectorAll('[data-watchlist-empty]');
     expect(empty).toHaveLength(1);
-    expect([...empty[0].querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Not watching anything yet.', 'Add a ticker above.']);
+    expect([...empty[0].querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Not watching anything yet.', 'Add a ticker below.']);
     expect(screen.getByLabelText('Ticker')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy();
   });

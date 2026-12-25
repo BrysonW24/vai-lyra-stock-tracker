@@ -3,11 +3,14 @@
  * index and index fund figures a return is set against. The route takes nothing from the reader, so nothing about
  * the holdings is sent.
  */
+import type { DailyRates } from '@/lib/market/aud-per-usd';
 import type { IndexSeries } from '@/lib/portfolio-frame';
 
 export interface FrameMarket {
   audPerUsd: number | null;
   rateSession: string | null;
+  /** Each day's rate, oldest first, with its source. Left out of a reply from before it was sent; null when not read. */
+  rates?: DailyRates | null;
   indices: { USD: IndexSeries | null; AUD: IndexSeries | null };
   /** Index funds with dividends put back in. Left out of a reply from before they were read. */
   funds?: { USD: IndexSeries | null; AUD: IndexSeries | null };

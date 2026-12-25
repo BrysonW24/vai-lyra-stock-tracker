@@ -42,6 +42,8 @@ export interface LocalTradeLog {
   /** One unit of the trade's currency in the cash's currency, as used, and the trading day of that rate. */
   fx_rate?: number;
   fx_session?: string;
+  /** Who published that rate, as the rate's own reply named it. Absent on trades logged before it was kept. */
+  fx_source?: string;
   /**
    * The holding exactly as it was before this trade (null = none held), and as the trade left it.
    * Undo puts back holding_before only while the holding still equals holding_after; a holding the
@@ -229,7 +231,7 @@ export const RATE_TIMEOUT_MS = 5_000;
  * unrounded. Null for any other pair, a failed read, or one slower than RATE_TIMEOUT_MS - a hung request
  * must never leave the form saying "Logging..." for good.
  */
-async function readRate(from: string, to: string): Promise<{ rate: number; session: string } | null> {
+async function readRate(from: string, to: string): Promise<{ rate: number; session: string; source?: string } | null> {
   if ([from, to].sort().join('/') !== 'AUD/USD') return null;
   const controller = typeof AbortController === 'undefined' ? null : new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -243,10 +245,12 @@ async function readRate(from: string, to: string): Promise<{ rate: number; sessi
     try {
       const reply = await fetch('/api/portfolio/fx', controller ? { signal: controller.signal } : undefined);
       if (!reply.ok) return null;
-      const json = (await reply.json()) as { audPerUsd?: number | null; rateSession?: string | null };
+      const json = (await reply.json()) as { audPerUsd?: number | null; rateSession?: string | null; source?: string | null };
       const audPerUsd = json.audPerUsd;
       if (typeof audPerUsd !== 'number' || !Number.isFinite(audPerUsd) || audPerUsd <= 0 || !json.rateSession) return null;
-      return { rate: from === 'USD' ? audPerUsd : 1 / audPerUsd, session: json.rateSession };
+      // Kept only when the reply names one in plain words: a source is never filled in here.
+      const source = typeof json.source === 'string' && /^[A-Za-z][A-Za-z .&'-]{1,59}$/.test(json.source) ? json.source : undefined;
+      return { rate: from === 'USD' ? audPerUsd : 1 / audPerUsd, session: json.rateSession, ...(source ? { source } : {}) };
     } catch {
       return null;
     }
@@ -258,8 +262,8 @@ async function readRate(from: string, to: string): Promise<{ rate: number; sessi
   }
 }
 
-/** The share's splits, or null when they could not be read in time: the sale then goes by the saved count, as typed. */
-async function readSplits(symbol: string): Promise<SplitActions | null> {
+/** The share's splits, or null when they could not be read in time: a logged sale then goes by the saved count, as typed. */
+export async function readSplits(symbol: string): Promise<SplitActions | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), RATE_TIMEOUT_MS);
@@ -290,7 +294,7 @@ export { tradeCurrency };
 
 interface CashPlan {
   /** What goes on the log: the cash it moves, in the cash's currency, and how that was reached. */
-  fields: Pick<LocalTradeLog, 'cash_moved' | 'cash_currency' | 'fx_rate' | 'fx_session'>;
+  fields: Pick<LocalTradeLog, 'cash_moved' | 'cash_currency' | 'fx_rate' | 'fx_session' | 'fx_source'>;
   /** Said once the trade is logged: what was taken from or added to the cash, and at which rate, or that it was left alone. */
   note?: string;
   /** Said instead of logging, when the buy is larger than the saved cash. */
@@ -335,7 +339,7 @@ async function planCash(cashDelta: number, tradeIn: string | undefined, tradedOn
       };
     }
     const moved = cents(cashDelta * fx.rate);
-    fields = { cash_moved: moved, cash_currency: cashIn, fx_rate: fx.rate, fx_session: fx.session };
+    fields = { cash_moved: moved, cash_currency: cashIn, fx_rate: fx.rate, fx_session: fx.session, ...(fx.source ? { fx_source: fx.source } : {}) };
     const rate = `${rateWords(fx.rate)} ${cashIn} per ${tradeIn}`;
     words = `This buy comes to ${formatCurrency(Math.abs(moved), cashIn)} at ${rate}, more than the cash you have saved in Lyra, so it was not logged.`;
     const amount = formatCurrency(Math.abs(moved), cashIn);

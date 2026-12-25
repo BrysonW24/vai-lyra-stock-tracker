@@ -10,7 +10,11 @@ const fixtures = vi.hoisted(() => ({
 }));
 
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => children }));
-vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({}) }));
+// The lists Production always returns (src/lib/data.ts), empty: the page reads the scan's names for Your names,
+// so an answer with no `signals` list is not one the page can be given.
+vi.mock('@/lib/data', () => ({
+  getDashboardData: async () => ({ generatedFrom: 'demo', mode: 'demo', signals: [], alerts: [], tickers: [], portfolio: [], watchlist: [], signalChanges: [], scoreHistory: [] }),
+}));
 vi.mock('@/lib/updates/store', () => ({ updatesAvailable: () => true, loadLatestRead: async () => fixtures.read, loadFacts: async () => null }));
 const briefingRead = vi.hoisted(() => ({ status: 'empty' as 'empty' | 'failed' }));
 vi.mock('@/lib/briefing-live', () => ({ readLatestBriefing: async () => ({ status: briefingRead.status }) }));

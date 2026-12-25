@@ -1,0 +1,7 @@
+{
+  "title": "Markets: one short name for each long index",
+  "highlights": [
+    "Where an index's name is too long to fit, Home's Markets tiles and the Telegram pulse now call it the same thing: Singapore, US chips, Euro Stoxx, Shanghai, ASX tech and STOXX 600."
+  ],
+  "bump": "patch"
+}

@@ -1,8 +1,0 @@
-{
-  "title": "Lyra's health page says why its shared cache is down",
-  "highlights": [
-    "When the cache Lyra's sites share can't be reached, the health page now says which kind of failure it was: no answer in time, a refused key, a used-up limit, or something else.",
-    "It never shows an address, a key or what the provider said."
-  ],
-  "bump": "patch"
-}

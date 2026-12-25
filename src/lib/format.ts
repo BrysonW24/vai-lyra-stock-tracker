@@ -64,6 +64,9 @@ export function formatCurrency(value: number, currency = 'USD'): string {
   });
 }
 
+/** The currency as a reader writes it: A$, NZ$, US$, £. */
+export const currencySign = (currency: string): string => (currency === 'USD' ? 'US$' : formatCurrency(0, currency).replace(/[\d.,\s]/g, ''));
+
 /**
  * Book money in whole dollars, as the approved Portfolio render draws it ("$10,078", "Paid $2,404").
  * A price per share keeps its cents through formatCurrency. Under half a dollar reads as $0, never -$0.

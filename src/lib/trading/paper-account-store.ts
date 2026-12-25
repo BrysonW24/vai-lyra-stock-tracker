@@ -8,7 +8,7 @@
  * This is the "why" of the paper bot: practise the exact AI-explained, risk-gated, deterministic
  * pipeline with pretend money + real prices, building an auditable track record before any real money.
  */
-import { markPrice } from '@/lib/mark-price';
+import { markPrice, markSessions, type MarkSession } from '@/lib/mark-price';
 import { getDashboardData } from '@/lib/data';
 import { DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
 import { maybeFlagPositionMove, DEMO_OWNER } from './notifications-store';
@@ -173,6 +173,9 @@ export interface PaperAccountSummary {
   // Realised performance from closed round-trip trades.
   realisedPnl: number;
   closedTrades: number;
+  /** How many of them made money, and how many lost it: a trade that came out even is neither. Absent in an older reply. */
+  wins?: number;
+  losses?: number;
   winRate: number;
   avgWin: number;
   avgLoss: number;
@@ -194,6 +197,14 @@ export interface PaperAccountSummary {
   signedOut?: true;
   /** Signed in, with no account yet and no currency saved to open one in: the page asks for it. */
   needsCurrency?: true;
+  /** The session the positions' prices are from, one for each exchange. Absent when none is priced. */
+  priceSessions?: MarkSession[];
+}
+
+/** The account with the session its priced positions were marked at, so the screen can say which close. */
+export function withPriceSessions(summary: PaperAccountSummary, data: Parameters<typeof markSessions>[0]): PaperAccountSummary {
+  const sessions = markSessions(data, summary.positions.filter((position) => !position.priceMissing).map((position) => position.symbol));
+  return sessions.length ? { ...summary, priceSessions: sessions } : summary;
 }
 
 /** Mark the open positions to the latest scan price and roll up the account analytics. */
@@ -234,7 +245,7 @@ export async function getPaperAccountSummary(): Promise<PaperAccountSummary> {
   // Equity = starting cash + locked-in realised P/L + open unrealised P/L.
   const equity = round2(STARTING_PAPER_CASH + analytics.realisedPnl + unrealisedPnl);
   snapshotEquity(equity);
-  return {
+  return withPriceSessions({
     positions: positions.sort((a, b) => b.marketValue - a.marketValue),
     totalInvested: round2(totalInvested),
     marketValue: round2(marketValue),
@@ -248,12 +259,14 @@ export async function getPaperAccountSummary(): Promise<PaperAccountSummary> {
     equityCurve: [...EQUITY_SERIES].reverse().map((p) => p.equity),
     realisedPnl: analytics.realisedPnl,
     closedTrades: analytics.closedTrades,
+    wins: analytics.wins,
+    losses: analytics.losses,
     winRate: analytics.winRate,
     avgWin: analytics.avgWin,
     avgLoss: analytics.avgLoss,
     expectancy: analytics.expectancy,
     dataSource: 'demo',
-  };
+  }, data);
 }
 
 /**

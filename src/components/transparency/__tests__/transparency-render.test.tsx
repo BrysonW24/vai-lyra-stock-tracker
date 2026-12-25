@@ -114,7 +114,7 @@ describe('/transparency/measures', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('All six measures');
     expect(screen.getByRole('link', { name: /Back/ }).getAttribute('href')).toBe('/transparency');
     const rows = rowsOf(screen.getByRole('region', { name: 'All six measures' }));
-    expect(rows.map((row) => row[0])).toEqual(['Safety', 'Quality', 'Finds the right source', 'Ranks it first', 'Stays inside the facts', 'Recovery signal, on unseen data']);
+    expect(rows.map((row) => row[0])).toEqual(['Safety', 'Quality', 'Finds the right source', 'Puts the right source first', 'Stays inside the facts', 'Tells which fallen shares recover']);
     expect(rows[0]).toEqual(['Safety', 'Refuses advice and unsafe asks', 'Passing']);
     expect(rows[1]).toEqual(['Quality', 'Answers match the stored facts', 'Passing']);
     expect(rows[2]?.slice(0, 2)).toEqual(['Finds the right source', 'In its top three · 1 is perfect']);
@@ -122,8 +122,11 @@ describe('/transparency/measures', () => {
     expect(rows[2]).toHaveLength(3);
     expect(rows[4]).toEqual(['Stays inside the facts', 'Passing']);
     // Not run as the page opened: its figure was stored when the model was trained, so it says when.
-    expect(rows[5]?.[1]).toBe(`0.5 is a coin toss, 1 is perfect · measured when trained, ${writtenDay(RECOVERY_MODEL_META.trainedAt)}`);
-    expect(rows[5]?.[1]).toMatch(/, \d{1,2} [A-Z][a-z]{2,3} 20\d\d$/);
+    expect(rows[5]?.[1]).toBe(`Tested on made-up examples, ${writtenDay(RECOVERY_MODEL_META.trainedAt)} · 0.5 is a coin toss, 1 is perfect`);
+    expect(rows[5]?.[1]).toMatch(/, \d{1,2} [A-Z][a-z]{2,3} 20\d\d ·/);
+    // Once the model is trained on real prices this fails, and the words above must change with it.
+    expect(RECOVERY_MODEL_META.provenance).toContain('reproducible reference dataset');
+    expect(rows[3]?.[1]).toBe('Not second or third · 1 is first every time');
     expect(rows[5]?.[2]).toMatch(/^\d\.\d{2}$/);
     // Back to the card's front from an inner page (ruling 21 Dec).
     expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/transparency');

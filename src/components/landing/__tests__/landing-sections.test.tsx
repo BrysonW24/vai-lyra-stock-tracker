@@ -174,6 +174,13 @@ describe('Ask Lyra', () => {
     expect(text()).toContain('Never places a trade.');
   });
 
+  it('prints the name of a maker it holds no logo for, in place of a picture', () => {
+    render(ask());
+    expect(screen.getByTitle('Claude').querySelector('img')).not.toBeNull();
+    expect(screen.getByTitle('xAI').querySelector('img')).toBeNull();
+    expect(screen.getByTitle('xAI').textContent).toBe('xAI');
+  });
+
   it('marks the chat as an example and reads it out as one picture', () => {
     render(ask());
     expect(screen.getByRole('img', { name: /^An example chat\./ })).toBeTruthy();

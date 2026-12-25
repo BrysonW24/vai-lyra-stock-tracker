@@ -10,7 +10,7 @@ vi.mock('@/lib/cache', () => ({
 }));
 
 import { rateOn, ratesSince, type DailyRates } from '../aud-per-usd';
-import { parseEuroRates, readAudPerUsd } from '../aud-per-usd-read';
+import { latestOf, parseEuroRates, readAudPerUsd } from '../aud-per-usd-read';
 
 /** Made-up rates in the bank's own layout: newest first, a comma at the end of each row, N/A where there is none. */
 function table(days = 7_200, change: (rows: string[]) => string[] = (rows) => rows): string {
@@ -114,5 +114,20 @@ describe('readAudPerUsd', () => {
   it('is null when the answer is not the file', async () => {
     answer.mockResolvedValue(new Response('<html>Not found</html>'));
     expect(await readAudPerUsd()).toBeNull();
+  });
+});
+
+describe('latestOf', () => {
+  const some: DailyRates = { dates: ['2026-12-22', '2026-12-23'], audPerUsd: [1.49, 1.50004], source: 'European Central Bank', readOn: '2026-12-24' };
+
+  it('is the last rate published, to four places, with the day it was published', () => {
+    expect(latestOf(some, '2026-12-23')).toEqual({ rate: 1.5, session: '2026-12-23' });
+    // Over a weekend and the holidays the last one stands, and still says its own day.
+    expect(latestOf(some, '2026-12-28')).toEqual({ rate: 1.5, session: '2026-12-23' });
+  });
+
+  it('is nothing with no history, or once the last rate is over a week old', () => {
+    expect(latestOf(null, '2026-12-23')).toBeNull();
+    expect(latestOf(some, '2026-12-31')).toBeNull();
   });
 });

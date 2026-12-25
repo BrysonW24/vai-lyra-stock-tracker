@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
-import { ICON, ListCard, Notice } from '@/components/ScreenKit';
+import { ChevronRight, Trash2 } from 'lucide-react';
+import { ICON, IconTile, ListCard, Notice } from '@/components/ScreenKit';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { ARROW, ROW, SUPPORT_EMAIL } from './rows';
 
@@ -41,7 +41,7 @@ const SIGNED_OUT_LINES = [
 ];
 
 /**
- * The last card, with Delete your data switched by session as support.html draws it (ruling 21 Dec).
+ * The last card, with Delete your data switched by session as support-v3.html draws it (ruling 21 Dec).
  * Signed in, the row goes to Account, Data and privacy, where the delete is. Signed out, it says Sign in
  * first and goes to sign in, and the "Signed out?" notice under the card keeps every word of the
  * deletion meaning. The page is built signed out, so asking for deletion stays reachable without
@@ -60,7 +60,8 @@ export function YourDataCard({ children }: { children: ReactNode }) {
       <ListCard label="Your data and the legal pages">
         <li className="border-b border-line last:border-b-0">
           <Link href={deleteHere ? '/account/data' : '/auth/login'} className={`${ROW} transition hover:bg-panel`}>
-            <span className="min-w-0 py-2">
+            <IconTile icon={Trash2} row />
+            <span className="min-w-0 flex-1 py-2">
               <span className="block">Delete your data</span>
               <span className="block text-xs font-normal leading-normal text-ink-3">{deleteHere ? 'Account, Data and privacy' : 'Sign in first'}</span>
             </span>

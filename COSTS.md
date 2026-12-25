@@ -7,6 +7,9 @@ than a few months old, spot-check the sources before budgeting.
 Companion file: [`DATA-ECONOMICS.md`](./DATA-ECONOMICS.md) - what the live deployment actually
 consumes (measured call volumes, table growth, free-tier runway). Prices live here; usage lives there.
 
+**Lyra's own deployment:** its database is on Supabase's Pro plan. The free-plan rows and the first
+gotcha below describe a fresh copy somebody else sets up for themselves, which starts on the free plan.
+
 ## TL;DR - four cost scenarios
 
 | Scenario | What you get | Monthly cost |

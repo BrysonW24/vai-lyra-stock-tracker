@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LevelChart } from '@/components/ScreenKitLevel';
+import { LevelChart, RsiReading } from '@/components/ScreenKitLevel';
 
 afterEach(cleanup);
 const heights = (path: Element) => [...path.getAttribute('d')!.matchAll(/[ML ]*([\d.-]+) ([\d.-]+)/g)].map((spot) => Number(spot[2]));
@@ -35,6 +35,26 @@ describe('the level chart', () => {
     expect(container.innerHTML).not.toMatch(/NaN|Infinity/);
     expect(screen.getByText('Level')).toBeTruthy();
     rerender(<LevelChart points={[0]} days={[]} label="x" />);
+    expect(container.innerHTML).toBe('');
+  });
+});
+
+describe('one RSI reading', () => {
+  const dot = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-reading]')!.style.left;
+
+  it.each([[38, '38%'], [140, '100%'], [-3, '0%']])('puts %s on the line at %s', (reading, at) => {
+    const { container } = render(<RsiReading reading={reading} name="RSI of LOW" />);
+    expect(dot(container)).toBe(at);
+    expect([...container.querySelectorAll<HTMLElement>('[data-level]')].map((level) => level.style.left)).toEqual(['30%', '70%']);
+  });
+
+  it.each([[24, 'at or below 30, oversold'], [30, 'at or below 30, oversold'], [55, 'between the two levels'], [70, 'at or above 70, overbought']])('says where %s is', (reading, where) => {
+    render(<RsiReading reading={reading} name="RSI of LOW" />);
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe(`RSI of LOW: ${reading} on a line from 0 to 100, ${where}. Oversold is 30, overbought is 70.`);
+  });
+
+  it('draws nothing for a reading that is not a number', () => {
+    const { container } = render(<RsiReading reading={Number.NaN} name="RSI of LOW" />);
     expect(container.innerHTML).toBe('');
   });
 });

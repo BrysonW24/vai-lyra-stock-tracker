@@ -4,18 +4,18 @@ import { TrackLessons } from '@/components/education/LearnProgressViews';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { getDashboardData } from '@/lib/data';
 import { getModule, getModuleHref, topicNames } from '@/lib/education';
-import { getTrack } from '@/lib/lessons';
+import { namedTrack } from '@/lib/lessons';
 
 type Props = { params: Promise<{ track: string }> };
 
 export async function generateMetadata({ params }: Props) {
-  const track = getTrack((await params).track);
+  const track = namedTrack((await params).track);
   return { title: track ? track.title : 'Track not found' };
 }
 
 /** One track open (learn-home.html): its name and Back, then `TrackLessons`, with the topic pages its lessons lead to. */
 export default async function TrackPage({ params }: Props) {
-  const track = getTrack((await params).track);
+  const track = namedTrack((await params).track);
   if (!track) notFound();
   const data = await getDashboardData();
   const topics = [...new Set(track.lessons.flatMap((lesson) => lesson.topic ?? []))].flatMap((id) => {

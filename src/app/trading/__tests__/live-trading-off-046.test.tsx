@@ -25,13 +25,14 @@ describe('live trading, switched off (V4-046)', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Live trading');
     expect(screen.getByText('Off')).toBeTruthy();
     expect(screen.getByText('0 of 7 gates met')).toBeTruthy();
-    expect(screen.getAllByText('Not met')).toHaveLength(7);
+    expect(screen.getAllByRole('button', { name: /, not met$/ })).toHaveLength(7);
+    expect(screen.queryByRole('button', { name: /, met$/ })).toBeNull();
     expect(container.textContent).not.toMatch(/EXMPL|NVDA|Live Bot/);
     fireEvent.click(screen.getByRole('button', { name: /Example blocked order/ }));
     const sheet = screen.getByRole('dialog');
     expect(sheet.querySelector('[data-mark="example"]')).toBeTruthy();
     expect(sheet.textContent).toContain('EXMPL');
-    expect(sheet.textContent).toContain('Made-up ticker');
+    expect(sheet.textContent).toContain('EXMPL, a made-up company');
     expect(sheet.textContent).not.toMatch(/NVDA|Live Bot/);
     expect(sheet.textContent).toContain('Demo - not your account');
     expect(sheet.textContent!.indexOf('Demo - not your account')).toBeLessThan(sheet.textContent!.indexOf('Blocked by'));

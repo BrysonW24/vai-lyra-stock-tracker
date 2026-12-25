@@ -17,6 +17,11 @@ export const GOAL_MILESTONES = [1000, 2500, 5000, 10000, 25000, 50000, 100000, 2
 export type GoalPace = 'ahead' | 'on_track' | 'behind' | 'unknown';
 
 export interface GoalInput {
+  /**
+   * The card these sentences sit in writes its figures in whole dollars (Home's and Solo's goal card), so the sentences
+   * do too: "$9,600 you put in" beside "$9,000", never "$9,600.00". Left out, they keep their cents, as Today's card does.
+   */
+  wholeMoney?: boolean;
   /** Total account value now = holdings market value + uninvested cash. */
   equity: number;
   /** Sum of cost basis of open holdings (for the return calculation). */
@@ -84,8 +89,9 @@ export function nextMilestone(value: number): { from: number; to: number } {
   return { from: top, to: top * 2 };
 }
 
-// Amounts in the sentences are written like the tiles beside them (full precision, the reader's own
-// currency), so a sentence and a figure never disagree ("$2k to go" next to "$1,500.00 to go").
+// Amounts in the sentences are written like the figures beside them (the reader's own currency; cents where the card
+// writes cents, whole dollars where it writes whole dollars: `wholeMoney`), so a sentence and a figure never disagree
+// ("$2k to go" next to "$1,500.00 to go", or "$9,600.00 you put in" next to "$9,000").
 
 /**
  * Compute the full goal read. Progress runs from zero to the target (an explicit target or the next
@@ -93,7 +99,7 @@ export function nextMilestone(value: number): { from: number; to: number } {
  * `fromAnchor` still records the previous milestone for context, but no longer scales the bar.
  */
 export function computeGoalProgress(input: GoalInput): GoalProgress {
-  const fmt = (n: number) => (input.currency ? formatCurrency(n, input.currency) : formatNumber(n));
+  const fmt = (n: number) => (input.currency ? (input.wholeMoney ? formatWholeCurrency(n, input.currency) : formatCurrency(n, input.currency)) : formatNumber(n, input.wholeMoney ? 0 : undefined));
   const equity = Math.max(0, Number.isFinite(input.equity) ? input.equity : 0);
   const investedBasis = Math.max(0, Number.isFinite(input.investedBasis) ? input.investedBasis : 0);
   const monthly = Math.max(0, Number(input.monthlyContribution) || 0);

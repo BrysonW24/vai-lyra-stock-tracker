@@ -16,6 +16,7 @@ import { SYDNEY } from '@/lib/notifications/briefing-mode';
 import { tradeCurrency } from '@/lib/symbols';
 import { dayChangeSince, type InstrumentMove, type TechPulse, type WorldSnapshot } from '@/lib/world/compute';
 import type { WorldRegion } from '@/lib/world/instruments';
+import { fiveSessionsTo, pulseDays, pulseMoves } from '@/lib/world/pulse-days';
 import { formatChange as signedChange, formatLevel, byTime, notableHtml, regionParts, sessionLabel as withComma, unfinishedWords } from '@/lib/world/text';
 import { addDays, articles, companyReports, day, dollars, finite, https, inPast, link, nameDays, stamp, valid, type CalendarItem, type Inputs, type NameDay } from './briefing-edition';
 import { bellRung, forReader } from './daily-read';
@@ -165,17 +166,23 @@ export const TECH: Record<Exclude<TechPulse['level'], 'unknown'>, [string, strin
   rally: ['🔺', 'rallying'],
 };
 
-function tech(world: WorldSnapshot, allowed: (symbol: string) => boolean): Section | null {
+/** The Tech pulse part of the morning note. Exported so its words can be checked on their own. */
+export function tech(world: WorldSnapshot, allowed: (symbol: string) => boolean): Section | null {
   const read = world.techPulse;
   if (!read?.level || read.level === 'unknown') return null;
   const [emoji, word] = TECH[read.level];
-  const week = (list: InstrumentMove[], up: boolean) => dots(list.filter((m) => allowed(m.symbol) && m.change5d !== null && (up ? m.change5d > 0 : m.change5d < 0)).map((m) => `${label(m)} ${formatChange(m.change5d, m.unit)}`));
+  // The day, or days, the five sessions end on, from the names the pulse counts. Where those days differ, each
+  // fall and gain says its own; on one day they take the sentence's.
+  const counted = pulseMoves(world);
+  const over = fiveSessionsTo(counted, (session) => esc(dayLabel(session))) ?? 'five sessions';
+  const mixed = pulseDays(counted).length > 1;
+  const week = (list: InstrumentMove[], up: boolean) => dots(list.filter((m) => allowed(m.symbol) && m.change5d !== null && (up ? m.change5d > 0 : m.change5d < 0)).map((m) => `${label(m)} ${formatChange(m.change5d, m.unit)}${mixed ? ` (${esc(dayLabel(m.session))})` : ''}`));
   const falls = week(read.worst, false);
   const gains = week(read.best, true);
   return {
     head: `${emoji} ${bold(`Tech pulse: ${word}`)}`,
     lines: [
-      `${read.down5d} of ${read.count} tech names and gauges are down over five sessions (average ${formatChange(read.avg5d)}).`,
+      `${read.down5d} of ${read.count} tech names and gauges are down over ${over} (average ${formatChange(read.avg5d)}).`,
       falls && `🔻 Biggest falls: ${falls}`,
       gains && `🔺 Biggest gains: ${gains}`,
     ].filter(Boolean),

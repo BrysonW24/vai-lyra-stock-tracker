@@ -40,6 +40,17 @@ describe('a theme\'s chain, as explore-supply-chain.html draws it', () => {
     expect(screen.getByText(`${tightest.node.name} · out of 100`)).toBeTruthy();
   });
 
+  it('leads with the tightest link, then says it is written research, then offers the themes', () => {
+    const { container } = render(<SupplyChainGraph />);
+    const after = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const figure = screen.getByText('Tightest link');
+    const notice = screen.getByText('Written research.');
+    const themes = container.querySelector('[aria-label="Choose a theme"]')!;
+    expect(after(figure, notice)).toBe(true);
+    expect(after(notice, themes)).toBe(true);
+    expect(after(themes, screen.getByRole('region', { name: 'Links in this chain' }))).toBe(true);
+  });
+
   it('draws a bar per link from demand down, the tightest in amber, each row opening its link', () => {
     const { container } = render(<SupplyChainGraph initialSlug={first.slug} />);
     const nodes = getNodesForTheme(first.slug);

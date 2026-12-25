@@ -1,7 +1,12 @@
 /** How long the index and fund figures are kept: never hours behind the shares they are set against. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/fx', () => ({ fxRate: async () => ({ rate: 1.5, session: '2026-12-23' }) }));
+vi.mock('server-only', () => ({}));
+vi.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn }));
+// The bank's rates as the reader hands them on: one a day, the last on Wednesday 23 December.
+const RATES = { dates: ['2020-06-01', '2021-01-04', '2026-12-22', '2026-12-23'], audPerUsd: [1.4, 1.3, 1.49, 1.5], source: 'European Central Bank', readOn: '2026-12-24' };
+const rates: { value: typeof RATES | null } = { value: RATES };
+vi.mock('@/lib/market/aud-per-usd-read', async (original) => ({ ...(await original<typeof import('@/lib/market/aud-per-usd-read')>()), readAudPerUsd: async () => rates.value }));
 
 // New York on Wednesday 23 December 2026: 9:30am to 4:00pm is 14:30 to 21:00 UTC.
 const session = { start: Date.UTC(2026, 11, 23, 14, 30) / 1000, end: Date.UTC(2026, 11, 23, 21, 0) / 1000 };
@@ -71,5 +76,33 @@ describe('the index and the funds a return is set against', () => {
     vi.setSystemTime(new Date('2026-12-24T03:00:00Z'));
     await read(get);
     expect(source).toHaveBeenCalledTimes(asked);
+  });
+});
+
+describe('the Australian dollar rate', () => {
+  it("is the bank's last published rate with its day, and each day's rate from five years back, source named", async () => {
+    rates.value = RATES;
+    vi.setSystemTime(new Date('2026-12-23T22:00:00Z'));
+    body = chart(bars, [100, 101]);
+    const reply = await read(await route());
+    expect(reply).toMatchObject({ audPerUsd: 1.5, rateSession: '2026-12-23' });
+    // From the last rate on or before 1 January five years back, so that day has its answer too.
+    expect(reply.rates).toEqual(RATES);
+  });
+
+  it('says there is no rate when the bank could not be read, and never fills one in', async () => {
+    rates.value = null;
+    vi.setSystemTime(new Date('2026-12-23T22:00:00Z'));
+    body = chart(bars, [100, 101]);
+    expect(await read(await route())).toMatchObject({ audPerUsd: null, rateSession: null, rates: null });
+  });
+
+  it('gives no rate for today once the last one is over a week old, and still sends the history', async () => {
+    rates.value = RATES;
+    vi.setSystemTime(new Date('2027-01-05T22:00:00Z'));
+    body = chart(bars, [100, 101]);
+    const reply = await read(await route());
+    expect(reply).toMatchObject({ audPerUsd: null, rateSession: null });
+    expect(reply.rates.dates).toEqual(['2021-01-04', '2026-12-22', '2026-12-23']);
   });
 });

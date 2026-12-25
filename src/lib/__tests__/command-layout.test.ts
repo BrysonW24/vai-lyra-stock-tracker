@@ -64,6 +64,11 @@ describe('defaultLayout', () => {
     expect(defaultLayout(HOME, true).hidden).toEqual(['goal-cockpit', 'prime', 'scores']);
   });
 
+  it('turns on a card that is on for this reader, such as the goal card for a reader with a goal', () => {
+    expect(defaultLayout(HOME, false, ['goal-cockpit']).hidden).toEqual(['au-tape', 'prime', 'scores']);
+    expect(defaultLayout(HOME, true, ['goal-cockpit']).hidden).toEqual(['prime', 'scores']);
+  });
+
   it('hides nothing it does not know: a new card is never silently lost', () => {
     expect(defaultLayout(['goal', 'something-new']).hidden).toEqual([]);
   });
@@ -89,6 +94,13 @@ describe('what is saved on the device', () => {
     expect(loaded.order.slice(0, 3)).toEqual(['watching', 'book', 'markets-tape']);
     // What the reader chose stands: they turned the book off and everything else on.
     expect(loaded.hidden).toEqual(['book']);
+  });
+
+  it('shows the goal card to a reader with a goal who has saved nothing, and leaves a saved Home as it was saved', () => {
+    expect(loadCommandLayout(HOME, false, ['goal-cockpit']).hidden).toEqual(['au-tape', 'prime', 'scores']);
+    // They turned the goal card off, or saved their Home while it was off: either way it is their saved choice.
+    saveCommandLayout({ order: ['watching', 'book', 'markets-tape', 'au-tape', 'goal-cockpit', 'prime', 'scores'], hidden: ['au-tape', 'goal-cockpit', 'prime', 'scores'] });
+    expect(loadCommandLayout(HOME, false, ['goal-cockpit']).hidden).toEqual(['au-tape', 'goal-cockpit', 'prime', 'scores']);
   });
 
   it('starts a widget added since the last save in its default state', () => {
@@ -144,15 +156,22 @@ describe('Home on a laptop, with the reader\'s own money first (24 Dec)', () => 
     const stacks = homeStacks(['book', 'needs-you', 'markets-tape', 'watching', 'telegram', 'setups', 'movers', 'news-tape', 'coming-up', 'alerts']);
     expect(stacks.lead).toEqual(['book', 'needs-you']);
     expect(stacks.top).toEqual(['markets-tape']);
-    expect(stacks.left).toEqual(['setups', 'coming-up', 'alerts']);
-    expect(stacks.right).toEqual(['watching', 'telegram', 'movers']);
+    expect(stacks.left).toEqual(['telegram', 'setups', 'coming-up', 'alerts']);
+    expect(stacks.right).toEqual(['watching', 'movers']);
     expect(stacks.bottom).toEqual(['news-tape']);
   });
 
-  it('leads with nothing when a tape is first, or when more than two cards come before the first tape', () => {
+  it('leads with nothing when a tape is first, or when more than three cards come before the first tape', () => {
     expect(homeStacks(['markets-tape', 'book', 'needs-you']).lead).toEqual([]);
-    expect(homeStacks(['book', 'needs-you', 'watching', 'markets-tape']).lead).toEqual([]);
-    expect(homeStacks(['book', 'needs-you', 'watching', 'markets-tape']).bottom).toEqual(['markets-tape']);
+    // Four cards ahead of the first tape: no first row, and the tape follows the stacks to the foot.
+    expect(homeStacks(['book', 'needs-you', 'watching', 'telegram', 'markets-tape']).lead).toEqual([]);
+    expect(homeStacks(['book', 'needs-you', 'watching', 'telegram', 'markets-tape']).bottom).toEqual(['markets-tape']);
     expect(homeStacks(['book', 'needs-you']).lead).toEqual([]);
+  });
+
+  it('with three cards before the first tape, leads with the first two, runs the tape across and starts the stacks with the third (25 Dec)', () => {
+    // Until 25 Dec this order led with nothing and sent the tape to the foot. Ones to watch is third now, so the rule changed.
+    const stacks = homeStacks(['book', 'needs-you', 'watching', 'markets-tape']);
+    expect(stacks).toEqual({ lead: ['book', 'needs-you'], top: ['markets-tape'], left: [], right: ['watching'], bottom: [] });
   });
 });

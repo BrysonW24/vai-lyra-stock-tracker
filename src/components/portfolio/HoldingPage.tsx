@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Clock, SlidersHorizontal } from 'lucide-react';
+import { HandsOver } from '@/components/HandsOver';
 import { HoldingDividends } from '@/components/portfolio/DividendsPanel';
 import { HoldingTradesRow } from '@/components/portfolio/HoldingTrades';
 import { Action, HeadlineFigure, IconTile, Notice, SampleTag, TextAction, type FigureLine } from '@/components/ScreenKit';
@@ -146,6 +147,7 @@ export function HoldingPage({
   noOpen,
   onBack,
   onLog,
+  logHref,
   onRemove,
   removing,
   sample = false,
@@ -173,6 +175,8 @@ export function HoldingPage({
   noOpen?: string | null;
   onBack: () => void;
   onLog?: () => void;
+  /** An account's trades are logged on the trade log page: its address. The name is handed over, never in the address. */
+  logHref?: string;
   /** Left out for a holding nobody can change: the sample on Look around. Then Edit and Remove are not drawn. */
   onRemove?: () => void;
   removing: boolean;
@@ -239,18 +243,27 @@ export function HoldingPage({
       {canOpen ? <Action wide quiet={quiet} href={`/tickers/${symbol}`}>Open {symbol}</Action>
         : noOpen ? <p className="text-sub text-ink-2">{noOpen}</p> : null}
       {/* Three across, as drawn. Under 360px "Log a trade" takes the width it needs. */}
-      <div className={`grid gap-[8px] empty:hidden ${onLog ? 'grid-cols-3 max-[359px]:grid-cols-[auto_1fr_1fr]' : 'grid-cols-2'}`}>
+      <div className={`grid gap-[8px] empty:hidden ${onLog || logHref ? 'grid-cols-3 max-[359px]:grid-cols-[auto_1fr_1fr]' : 'grid-cols-2'}`}>
         {onLog ? (
           <Action wide quiet className={button} onClick={onLog}>
             {/* The space sits outside the hidden words: one inside them is dropped from the spoken name. */}
             <span>Log a trade <span className="sr-only">in {symbol}</span></span>
           </Action>
+        ) : logHref ? (
+          <HandsOver to="trade" symbol={symbol}>
+            <Action wide quiet className={button} href={logHref}>
+              <span>Log a trade <span className="sr-only">in {symbol}</span></span>
+            </Action>
+          </HandsOver>
         ) : null}
         {onRemove ? (
           <>
-            <Action wide quiet className={button} href="/holdings">
-              <span>Edit <span className="sr-only">{symbol}</span></span>
-            </Action>
+            {/* The holdings page opens this holding's own form, not the list. */}
+            <HandsOver to="edit-holding" symbol={symbol}>
+              <Action wide quiet className={button} href="/holdings">
+                <span>Edit <span className="sr-only">{symbol}</span></span>
+              </Action>
+            </HandsOver>
             <Action wide quiet className={`${button} !text-negative`} disabled={removing} onClick={onRemove}>
               <span>Remove <span className="sr-only">{symbol}</span></span>
             </Action>

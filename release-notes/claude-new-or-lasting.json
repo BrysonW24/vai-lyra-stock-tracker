@@ -1,0 +1,8 @@
+{
+  "title": "See whether a move is new or has lasted",
+  "bump": "minor",
+  "highlights": [
+    "Watchlist and Portfolio have a New or lasting row. Open it to see each name's move over a day, a week, a month and three months, side by side.",
+    "A line under it says which names have turned. A figure that is not known is a dash, never a zero."
+  ]
+}

@@ -575,7 +575,7 @@ function StrategyQuestions({ value, onChange, onClose, onNext, selected, questio
   const current = asked[index];
   const fromFirstRun = riskComfort ? REPLAY_RISK[riskComfort] : undefined;
   const presets = getStrategyList();
-  const common = { label: 'How you pick a name', total: asked.length, saving };
+  const common = { label: 'How you pick a name', counts: 'Question' as const, total: asked.length, saving };
 
   if (current) {
     const short: Record<string, string> = { compound: 'Slow and steady', waves: 'Ride momentum' };

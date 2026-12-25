@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
-import { BrandBar, ICON, ListCard } from '@/components/ScreenKit';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { BrandBar, ICON, ListCard, NumberTile } from '@/components/ScreenKit';
 import { BRAND_NAME } from '@/lib/brand';
 import { issuesAreOn } from '@/lib/feedback';
 import { ARROW, ROW } from './rows';
@@ -15,9 +15,9 @@ export const metadata: Metadata = {
 };
 
 /**
- * A row that opens in place, as the kit's OpeningRow draws it with chevron="right" (the arrow turns down
- * while open). It is the page's own because it takes a name: rows with one name open one at a time, as
- * support.html's note asks ("four rows that open one at a time"). Swap to OpeningRow once it takes one.
+ * A row that opens in place: the arrow points down, and up while it is open (support-v3.html). It is the
+ * page's own because it takes a name: rows with one name open one at a time. Swap to the kit's OpeningRow
+ * once that takes one.
  */
 function Opens({ name, group, children }: { name: string; group?: string; children: ReactNode }) {
   return (
@@ -25,11 +25,34 @@ function Opens({ name, group, children }: { name: string; group?: string; childr
       <details name={group} className="group/open">
         <summary className={`${ROW} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
           <span className="min-w-0">{name}</span>
-          <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`${ARROW} transition-transform group-open/open:rotate-90`} />
+          <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`${ARROW} transition-transform group-open/open:rotate-180`} />
         </summary>
-        <p className="pb-3 text-sub leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{children}</p>
+        <div className="pb-3 text-sub leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{children}</div>
       </details>
     </li>
+  );
+}
+
+const STEPS: { name: string; more?: string }[] = [
+  { name: 'Published prices and volume' },
+  { name: 'Code works out every number', more: 'From those prices and volume' },
+  { name: 'The AI only words the result', more: 'It never changes a score' },
+];
+
+/** Where a score comes from, in the order it happens. */
+function Steps() {
+  return (
+    <ol className="grid gap-[12px]">
+      {STEPS.map((step, place) => (
+        <li key={step.name} className="flex items-center gap-[12px]">
+          <NumberTile n={place + 1} />
+          <span className="min-w-0">
+            <span className="block text-body font-medium leading-normal text-ink">{step.name}</span>
+            {step.more ? <span className="block text-xs text-ink-3">{step.more}</span> : null}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -45,7 +68,7 @@ function Goes({ href, name }: { href: string; name: string }) {
 }
 
 /**
- * Support page, as support.html draws it.
+ * Support page, as support-v3.html draws it.
  *
  * Required by App Store Connect: every submission must carry a support URL, and a reviewer
  * opens it. This route did not exist until 2026-07-20 - /support returned a 307 to /welcome,
@@ -70,9 +93,7 @@ export default function SupportPage() {
               <span className="block">Creating an account adds alerts on your names, Telegram, your trading profile and syncing across devices.</span>
             </Opens>
             <Opens group="support-question" name="Where do the scores come from?">
-              <span className="block">Code works out every number from published prices and volume.</span>
-              <span className="block">The AI only words the result.</span>
-              <span className="block">It never changes a score.</span>
+              <Steps />
             </Opens>
             <Opens group="support-question" name="Is market data live?">
               <span className="block">Market data may be delayed depending on the source.</span>
@@ -82,10 +103,10 @@ export default function SupportPage() {
               <span className="block">No. {BRAND_NAME} is informational research software.</span>
               <span className="block">It does not take your personal circumstances into account, does not recommend trades, does not place orders, and is not connected to any brokerage.</span>
             </Opens>
-            {/* Not drawn, kept: sign in sends a forgotten PIN here (AuthForm's How it works link). */}
+            {/* Not drawn, kept. The way back itself is on sign in (auth-forgot-pin-b-v3.html). */}
             <Opens group="support-question" name="I forgot my PIN.">
-              <span className="block">{BRAND_NAME} cannot reset a PIN by email yet.</span>
-              <span className="block">Create a new account with another email to carry on, or ask the person who runs this {BRAND_NAME}.</span>
+              <span className="block">On sign in, press Forgot your PIN?</span>
+              <span className="block">{BRAND_NAME} emails you a link to choose a new one.</span>
             </Opens>
           </ListCard>
         }

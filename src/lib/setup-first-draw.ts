@@ -6,10 +6,11 @@
  *
  * The words, for whoever is here (the account's own values when signed in, else the browser's):
  * - away: "Hide this" was pressed. set-up: setup was finished. basics: finished, and has never traded.
- * - holds: something is owned here, so Home's first card has a figure. With it, holds-us: all of it is listed in the US, so
- *   the card keeps room for its chart; or holds-other: some of it is not.
+ * - holds: something is owned here, so Home's first card has a figure. With it, holds-us: some of it is listed in the US, so
+ *   the card keeps room for its chart; or holds-other: none of it is.
  * - names: something is owned or watched here, so the row is closed. profile: goal and risk are answered here.
  * - finished: every step of a visitor's row is done.
+ * - telegram-away: the Telegram card was closed.
  * - lists: setup kept a list of skipped questions. skip-<question>: that one was skipped. skipped: any of them was.
  *
  * With storage blocked there are no words, and the row stays as it was sent, which is also what the app then draws.
@@ -27,8 +28,9 @@ export const SETUP_FIRST_DRAW_SCRIPT =
   'if(t.indexOf("base64-")===0)t=atob(t.slice(7).replace(/-/g,"+").replace(/_/g,"/"));' +
   't=JSON.parse(t).user.id;if(t&&typeof t==="string")k=s+":"+t}catch(e){k=""}}' +
   'if(L.getItem(A?"lyra.setupChecklistDismissed":"lyra.gettingStartedDismissed")==="true")w.push("away");' +
+  'if(L.getItem("lyra.telegramOffer.dismissed")==="1")w.push("telegram-away");' +
   'var h=has("lyra.portfolio.holdings"),v=has("lyra.watchlist.items"),a=k&&g(k);' +
-  'if(h)w.push("holds",g("lyra.portfolio.holdings").every(function(x){return String(x&&x.symbol).indexOf(".")<0})?"holds-us":"holds-other");if(h||v)w.push("names");' +
+  'if(h)w.push("holds",g("lyra.portfolio.holdings").some(function(x){return String(x&&x.symbol).indexOf(".")<0})?"holds-us":"holds-other");if(h||v)w.push("names");' +
   'if(a&&a.onboarded===true&&(a.tradedBefore==="yes"||a.tradedBefore==="no")){' +
   'var q=Array.isArray(a.skipped)?a.skipped:null,m=["profile","markets","strategy","capital"].filter(function(b){return q&&q.indexOf(b)>=0}),' +
   'p=!!(a.experienceLevel||a.riskComfort||a.tradedBefore==="no")&&m[0]!=="profile";' +

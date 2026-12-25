@@ -48,7 +48,7 @@ export interface SaleCheck {
   gain: number | null;
   /** The gain or loss has the cost to sell taken off. False with no exchange rate to work that cost out. */
   afterCosts: boolean;
-  /** The 12-month date for the tax discount. Null with no purchase date. `daysLeft` is 0 once it is past. */
+  /** The date the shares reach 12 months held, which capital gains tax counts (src/lib/cgt.ts). Null with no purchase date. `daysLeft` is 0 once it is past. */
   taxDate: { day: string; daysLeft: number; past: boolean } | null;
   /** The lots were bought on different days, so the date is only the earliest one's. */
   severalLots: boolean;

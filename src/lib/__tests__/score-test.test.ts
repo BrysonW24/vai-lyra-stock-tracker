@@ -141,6 +141,7 @@ describe('testScore', () => {
     expect(wild.enoughFrom! > '2027-12-31').toBe(true);
     expect(calm.detectablePct! < 1).toBe(true);
     expect(calm.enoughFrom).toBe(null);
+    expect(calm.spellsNeeded).toBe(null);
   });
 
   describe('the pass mark', () => {
@@ -212,7 +213,9 @@ describe('testScore', () => {
       // The fund's own date is years later, and is not the one a reader is waiting for.
       expect(index!.enoughFrom! > scan!.enoughFrom!).toBe(true);
       expect(test.passMark).toBe('too_early');
-      expect(test.waitingOn).toEqual({ yardstick: 'scan', detectablePct: scan!.detectablePct, enoughFrom: scan!.enoughFrom });
+      expect(test.waitingOn).toEqual({ yardstick: 'scan', detectablePct: scan!.detectablePct, enoughFrom: scan!.enoughFrom, spells: scan!.spells, spellsNeeded: scan!.spellsNeeded });
+      // The two counts and the day are one answer: the last stretch needed, and the one after it to run.
+      expect(scan!.spellsNeeded! > scan!.spells).toBe(true);
     });
 
     it('says a lead over the fund is the list\'s when the average scanned stock had it too', () => {

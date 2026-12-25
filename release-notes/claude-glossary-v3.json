@@ -1,0 +1,8 @@
+{
+  "title": "The glossary draws its first four words",
+  "highlights": [
+    "In Learn, the glossary shows a picture for Score, Band, Level and Reading, with the meaning under each.",
+    "The other terms are listed below, and search still covers them all."
+  ],
+  "bump": "patch"
+}

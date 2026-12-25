@@ -124,7 +124,7 @@ export function OnboardingShell({
             <BrandLogo size={24} showWordmark />
             {!single && (
               <span className="ml-1 font-mono text-xs uppercase tracking-[0.16em] text-ink-3">
-                Setup · {safeNumber}{totalKnown ? `/${totalSteps}` : ''}
+                {totalKnown ? `Step ${safeNumber} of ${totalSteps}` : `Step ${safeNumber}`}
               </span>
             )}
           </div>

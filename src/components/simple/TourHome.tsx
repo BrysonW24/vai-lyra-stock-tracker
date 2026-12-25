@@ -5,6 +5,7 @@ import { HomeDate } from '@/components/HomeDate';
 import { comeAlong, TourBookSwitch, useTourBook } from '@/components/portfolio/TourBookSwitch';
 import { NextForYou } from '@/components/simple/NextForYou';
 import { PRICE_WAIT_MS, SimpleBook } from '@/components/simple/SimpleBook';
+import { SimpleMoved } from '@/components/simple/SimpleMoved';
 import { SimpleWatching } from '@/components/simple/SimpleWatching';
 import { useTourNames } from '@/components/watchlist/useTourNames';
 import { buildLocalPortfolioHoldings, buildLocalWatchlistRows } from '@/lib/local-dashboard';
@@ -15,6 +16,7 @@ import type { MarketContextSnapshot } from '@/lib/market-context';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { isPriced } from '@/lib/portfolio-totals';
 import { SAMPLE_CURRENCY } from '@/lib/sample-book';
+import { useDeviceCurrency } from '@/lib/use-device-currency';
 import { useOneNameLimit } from '@/lib/use-one-name-limit';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
@@ -42,6 +44,11 @@ export function TourHomeBook({ data, sample, market, start }: { data: DashboardD
     : <SimpleBook key="mine" data={{ ...data, mode: 'solo' }} market={market} />;
 }
 
+/** What moved your portfolio: the visitor's own holdings on Mine, read on the device as Solo's are. The sample has no such card. */
+export function TourHomeMoved({ data, start }: { data: DashboardData; start: TourShown }) {
+  return useTourBook(start) === 'sample' ? null : <SimpleMoved key="mine" data={{ ...data, mode: 'solo' }} />;
+}
+
 type NextShared = Pick<ComponentProps<typeof NextForYou>, 'reader' | 'away' | 'nowIso' | 'events' | 'calendarSource' | 'calendarUnavailable'>;
 
 /** Next for you: one step to make the sample theirs, or the facts about what they keep on this device. */
@@ -56,6 +63,7 @@ function DeviceNext({ data, ...shared }: { data: DashboardData } & NextShared) {
   const [waited, setWaited] = useState(false);
   const quotes = useSoloQuotes(data.signals, true);
   const limit = useOneNameLimit(null, true);
+  const currency = useDeviceCurrency(true);
   const splitHistory = useSplitHistory((kept?.watched ?? []).filter((item) => item.targetBuyPrice).map((item) => item.symbol));
   useEffect(() => {
     const read = () => setKept({ held: loadLocalHoldings(), watched: loadLocalWatchlist(), riskComfort: loadOnboardingSummary()?.riskComfort ?? null });
@@ -83,6 +91,7 @@ function DeviceNext({ data, ...shared }: { data: DashboardData } & NextShared) {
       watchedSymbols={(kept?.watched ?? []).map((item) => item.symbol)}
       signals={data.signals}
       fx={data.fx}
+      baseCurrency={currency ?? null}
       riskComfort={kept?.riskComfort ?? null}
       maxPositionPct={limit.own ? limit.pct : null}
     />

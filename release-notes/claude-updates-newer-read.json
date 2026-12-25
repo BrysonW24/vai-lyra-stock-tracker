@@ -1,0 +1,6 @@
+{
+  "title": "Updates shows the newest read it can find",
+  "highlights": [
+    "When Lyra cannot check for a newer read, Updates now shows whichever is newer: the read it last loaded or the last saved one. Before, it could keep showing an older read."
+  ]
+}

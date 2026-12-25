@@ -20,6 +20,21 @@ import { syncOperatorProfile } from '@/lib/sync-onboarding';
  */
 export type Beat = 'profile' | 'markets' | 'watchlist' | 'holdings' | 'strategy' | 'capital' | 'alerts';
 
+/** The part of setup each first-run question belongs to, by its number: five about you, then one each. */
+const FIRST_RUN: Beat[] = ['profile', 'profile', 'profile', 'profile', 'profile', 'markets', 'watchlist', 'holdings', 'alerts'];
+
+/**
+ * The questions the first run asks, by number. Left out: a part already had, holdings for someone who has never
+ * traded, and alerts where nothing can be sent (`device`). Strategy and money are never here: they wait on Home.
+ * One list for the screen that says "Answer 6 questions" and the bar that then counts to 6.
+ */
+export function firstRunQuestions({ have, newHere, device = false }: { have: ReadonlySet<Beat>; newHere: boolean; device?: boolean }): { at: number; beat: Beat }[] {
+  return FIRST_RUN.map((beat, at) => ({ at, beat })).filter(({ beat }) =>
+    beat === 'profile' || !(have.has(beat) || (beat === 'holdings' && newHere) || (beat === 'alerts' && device)));
+}
+/** The first answer settles whether holdings are asked. Until then no total would be sure to hold. */
+export const firstRunUnsure = (from: number, have: ReadonlySet<Beat>) => from === 0 && !have.has('holdings');
+
 /** Tickers typed in the markets question, upper-cased, without ones already on the watchlist. */
 export function typedMarketTickers(state: OnboardingState): string[] {
   const watched = new Set(state.watchlist.map((w) => w.symbol.toUpperCase().trim()));

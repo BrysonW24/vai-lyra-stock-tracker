@@ -1,0 +1,8 @@
+{
+  "title": "Your profile shows you as Lyra does",
+  "highlights": [
+    "Profile in Account now opens on your icon, name, currency and region, and follows what you type before you save.",
+    "If a save fails, the message is at the top, with Try again below."
+  ],
+  "bump": "patch"
+}

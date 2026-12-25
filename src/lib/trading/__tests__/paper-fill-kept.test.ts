@@ -159,6 +159,10 @@ describe('a pretend buy by a signed-in reader', () => {
     expect(flags()).toHaveLength(1);
   });
 
+  it('says which session its price is from, read from the scan it was filled on', async () => {
+    expect((await executeBotRun(order(2), owner)).price?.sessions).toMatchObject([{ market: 'US', day: '2026-06-02' }]);
+  });
+
   it('counts both buys of one name on the same day', async () => {
     await executeBotRun(order(2), owner);
     expect((await executeBotRun(order(3), owner)).status).toBe('paper_executed');
@@ -739,6 +743,9 @@ describe('the currency cost of a pretend trade', () => {
     const run = await executeBotRun(buy(symbol), owner);
     expect(run.fill).toMatchObject({ notional: 4004, simulatedFee: 4, currencyCost: cost });
     expect(trades()[0]).toMatchObject({ fees: 4 + cost, risk_snapshot: { currency_cost: cost } });
+    // The buy keeps the rate it was worked out at, with its day, and only where money was changed.
+    const keptRate = (trades()[0] as { risk_snapshot?: { exchange_rate?: unknown } } | undefined)?.risk_snapshot?.exchange_rate;
+    expect(keptRate).toEqual(cost ? { rate: fx.rate!.rate, from: fx.rate!.from, to: fx.rate!.to, day: '2026-12-24' } : undefined);
     expect((await held(symbol)).beforeCurrencyCost).toBeUndefined();
     // Sold at 39.96: 8 lost on the price, 4 in fees each way, and the cost of changing 3,996 back.
     const saleCost = cost ? 19.98 : 0;

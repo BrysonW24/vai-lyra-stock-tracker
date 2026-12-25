@@ -8,6 +8,7 @@
  * much new setups are emphasised; experience level decides how much hand-holding (paper-test, learn)
  * surfaces.
  */
+import { lossMarkFrom, lossRead } from '@/lib/loss-mark';
 import { STRONG_SCORE } from '@/lib/score-bands';
 import { isKnown } from '@/lib/score-words';
 export type NbaTone = 'urgent' | 'opportunity' | 'info';
@@ -36,6 +37,7 @@ export interface NbaHolding {
   marketValue: number;
   riskState?: string;
   splitCheck?: 'pending' | 'failed';
+  splitUnclear?: boolean;
 }
 export interface NbaWatch {
   symbol: string;
@@ -65,8 +67,6 @@ export function computeNextBestActions(
   const watched = new Set(watchlist.map((w) => w.symbol));
 
   const riskComfort = profile.riskComfort ?? 'balanced';
-  // Conservative books flag risk sooner; aggressive/experimental give a wider leash.
-  const stopPct = riskComfort === 'conservative' ? -5 : riskComfort === 'aggressive' || riskComfort === 'experimental' ? -12 : -8;
   const isBeginner = profile.experienceLevel === 'beginner';
 
   // 1. Position risk reviews (urgent) - holdings underwater past the comfort threshold, or flagged risk.
@@ -78,15 +78,15 @@ export function computeNextBestActions(
       marketValue: whole.marketValue + lot.marketValue,
       unrealisedPnl: whole.unrealisedPnl + lot.unrealisedPnl,
       splitCheck: whole.splitCheck ?? lot.splitCheck,
+      splitUnclear: whole.splitUnclear || lot.splitUnclear,
     }));
   });
   for (const h of positions) {
-    const cost = h.marketValue - h.unrealisedPnl;
-    if (cost <= 0) continue; // can't compute a meaningful % from a non-positive cost basis
-    if (h.splitCheck) continue; // an unread split can look like a large loss
-    const pct = (h.unrealisedPnl / cost) * 100;
+    const loss = lossRead(h, profile.riskComfort);
+    if (!loss) continue; // no cost, no price or an unread split: there is no percentage to state
+    const { mark, pct, past } = loss;
     const riskFlag = !!h.riskState && /elevated|high|breach|stop|reduce/i.test(h.riskState);
-    if (h.unrealisedPnl < 0 && (pct <= stopPct || riskFlag)) {
+    if (h.unrealisedPnl < 0 && (past || riskFlag)) {
       actions.push({
         id: `risk-${h.symbol}`,
         kind: 'review_position',
@@ -94,10 +94,7 @@ export function computeNextBestActions(
         priority: 100 + Math.min(40, Math.abs(pct)),
         symbol: h.symbol,
         title: `${h.symbol} is down ${Math.abs(round1(pct))}%`,
-        detail:
-          pct <= stopPct
-            ? `Past the ${Math.abs(stopPct)}% line ${profile.riskComfort ? `for your ${profile.riskComfort} setting` : "by Lyra's default"}.`
-            : 'The engine has its risk raised.',
+        detail: past ? `Past the ${Math.abs(mark)}% line ${lossMarkFrom(profile.riskComfort)}.` : 'Lyra reads rising risk.',
         cta: { label: 'Open', href: `/tickers/${h.symbol}` },
       });
     }

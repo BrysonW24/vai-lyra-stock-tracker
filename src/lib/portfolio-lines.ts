@@ -75,13 +75,16 @@ export interface HoldingLines {
 }
 
 /** The day that long before another. A day the earlier month does not have becomes that month's last day. */
-function startOf(span: PeriodSpan, end: string): string {
+export function dayBefore(end: string, back: { days: number } | { months: number }): string {
   const [year, month, date] = end.split('-').map(Number) as [number, number, number];
-  if (span === '1W' || span === '30D') return new Date(Date.UTC(year, month - 1, date - (span === '1W' ? 7 : 30))).toISOString().slice(0, 10);
-  const back = new Date(Date.UTC(year, month - 1 - (span === '1M' ? 1 : 12), date));
-  if (back.getUTCDate() !== date) back.setUTCDate(0);
-  return back.toISOString().slice(0, 10);
+  if ('days' in back) return new Date(Date.UTC(year, month - 1, date - back.days)).toISOString().slice(0, 10);
+  const day = new Date(Date.UTC(year, month - 1 - back.months, date));
+  if (day.getUTCDate() !== date) day.setUTCDate(0);
+  return day.toISOString().slice(0, 10);
 }
+
+const BACK: Record<PeriodSpan, Parameters<typeof dayBefore>[1]> = { '1W': { days: 7 }, '30D': { days: 30 }, '1M': { months: 1 }, '1Y': { months: 12 } };
+const startOf = (span: PeriodSpan, end: string) => dayBefore(end, BACK[span]);
 
 /**
  * The days a period draws. A period can start on a day nothing traded, a weekend or a holiday: it is then measured

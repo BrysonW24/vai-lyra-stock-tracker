@@ -67,7 +67,7 @@ export const maySendOn = (as: string, from: string, to: string) => Object.hasOwn
  * How many pages the app has. Every part of a run must report at least this many, so a page that quietly stops being
  * walked is a red. Raise it when pages are added; lower it only when one is taken out on purpose.
  */
-export const PAGES_AT_LEAST = 105;
+export const PAGES_AT_LEAST = 133;
 
 /**
  * A second value for a key whose first one may be what the page shows without it: /supply-chain opens on one theme, and

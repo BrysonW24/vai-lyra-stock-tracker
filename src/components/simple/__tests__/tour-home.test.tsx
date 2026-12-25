@@ -4,7 +4,7 @@
  * visitor keeps on this device, by the one switch Portfolio has too. The data is in the shape Production serves a
  * visitor: mode 'supabase', an empty portfolio and watchlist, and the samples handed over apart.
  */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HomeDate } from '@/components/HomeDate';
@@ -110,6 +110,23 @@ describe('Home on Look around', () => {
     const date = container.querySelector('[data-home-date]');
     expect(date?.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2,4}$/);
     expect(date?.nextElementSibling?.textContent).toBe('Sample');
+  });
+
+  it('Mine with holdings and no name watched yet: the names are the sample\'s, and their card says so', async () => {
+    saveLocalHoldings([BHP]);
+    render(<Home />);
+    // Their own portfolio, so the page's Sample tag is gone.
+    expect((await screen.findByRole('group', { name: 'Your portfolio' })).textContent).toContain('$440');
+    expect(tag()).toHaveLength(0);
+    // The names are still the sample's. The card's title is then the one place that says so, and it does.
+    expect(screen.getByText('Sample watchlist')).toBeTruthy();
+    expect(screen.getByText('MSFT')).toBeTruthy();
+    expect(screen.queryByText('Names you watch')).toBeNull();
+    // Once they watch a name, the card is theirs and the sample's name is gone.
+    act(() => { addLocalWatchItem({ symbol: 'AMD' }); });
+    expect(await screen.findByText('Names you watch')).toBeTruthy();
+    expect(screen.queryByText('Sample watchlist')).toBeNull();
+    expect(screen.queryByText('MSFT')).toBeNull();
   });
 
   it('Mine shows what is kept on this device, priced, with no sample figure or tag left on the page', async () => {

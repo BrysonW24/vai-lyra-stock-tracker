@@ -1,4 +1,4 @@
-import { expect, test as base, type Page } from '@playwright/test';
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 
@@ -66,4 +66,13 @@ export async function stubTickerLookup(page: Page) {
 
 export function readLocal<T>(page: Page, key: string): Promise<T | null> {
   return page.evaluate((k) => JSON.parse(window.localStorage.getItem(k) ?? 'null'), key) as Promise<T | null>;
+}
+
+/**
+ * Waits until the app has started on a control. It is on the page before that, and pressed that soon it does nothing:
+ * the menu or chat it opens never shows, and the test passes only on a second try (E2E runs of 24 and 25 Dec).
+ * The same check as `started` in tests/signed-in/loop-page.ts.
+ */
+export async function started(control: Locator) {
+  await expect.poll(() => control.evaluate((element) => Object.keys(element).some((key) => key.startsWith('__reactProps')))).toBe(true);
 }

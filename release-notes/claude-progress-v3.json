@@ -1,0 +1,9 @@
+{
+  "title": "Your progress shows your lessons as a line",
+  "highlights": [
+    "Your progress now draws the lessons you have learned over time.",
+    "Each track is a bar, so you can see how far along you are.",
+    "If this device will not give your progress, the page says so instead of showing nought."
+  ],
+  "bump": "minor"
+}

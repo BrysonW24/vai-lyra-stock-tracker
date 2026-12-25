@@ -7,6 +7,7 @@ import { IdeasBoard } from '@/components/community/IdeasBoard';
 import { ScoutFeed } from '@/components/community/ScoutFeed';
 import { ScoutProposals } from '@/components/community/ScoutProposals';
 import { Chips, PageHeader } from '@/components/ScreenKitForms';
+import { RELEASES } from '@/lib/version';
 
 type Tab = 'updates' | 'ideas' | 'scout';
 
@@ -23,7 +24,7 @@ const HELP: Partial<Record<Tab, string>> = {
 };
 
 /**
- * The /whats-new surface (learn-whats-new.html): the title, three chips, then the chosen list.
+ * The /whats-new surface (learn-whats-new-v3.html): the title with how many updates so far, three chips, then the chosen list.
  * Product Updates is the one true changelog, generated from RELEASES. Ideas is PURELY the community
  * board: what people want built inside Lyra, votable without an account. Scout is everything external:
  * the AI scout's proposal cards plus the perception stream of what it read. The split is doctrine, not
@@ -37,17 +38,21 @@ export function WhatsNewClient() {
   const [tab, setTab] = useState<Tab>(initial === 'ideas' ? 'ideas' : initial === 'scout' ? 'scout' : 'updates');
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-3">
+    <div className="mx-auto w-full max-w-2xl space-y-3 xl:max-w-[1160px]">
       {/* What's New lives in Learn (its bucket, and the render's "Learn: What's New"): back goes
           there, as Learn's other pages do. */}
-      <PageHeader title="What's New" backHref="/education" />
+      <PageHeader title="What's New" sub={`${RELEASES.length.toLocaleString('en-AU')} updates so far`} backHref="/education" />
       <Chips label="Show" value={tab} onChange={setTab} options={TABS} />
       {HELP[tab] ? <p className="text-sub text-ink-2">{HELP[tab]}</p> : null}
 
       {tab === 'updates' && <ProductUpdatesTimeline />}
-      {tab === 'ideas' && <IdeasBoard />}
+      {tab === 'ideas' && (
+        <div className="max-w-2xl">
+          <IdeasBoard />
+        </div>
+      )}
       {tab === 'scout' && (
-        <div className="space-y-3">
+        <div className="max-w-2xl space-y-3">
           <ScoutFeed />
           <ScoutProposals />
         </div>

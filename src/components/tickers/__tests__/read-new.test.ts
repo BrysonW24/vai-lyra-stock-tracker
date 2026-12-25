@@ -35,7 +35,8 @@ describe('what the stock page reads for its two cards', () => {
     const found = await readNew('NWR');
     expect(whatIsNew(found).map((row) => row.kind)).toEqual(['insider', 'insider', 'insider', 'insider', 'insider', 'contract']);
     const [contract] = sourcedWatchReasons(found);
-    expect(contract!.short).toBe('Environmental Protection Agency contract, US$7.0m so far');
+    // The chip says the day as well as the amount.
+    expect(contract!.short).toMatch(/^Environmental Protection Agency contract, US\$7\.0m so far, (signed|work from) \d{1,2} [A-Z][a-z]{2}/);
     expect(contract!.long).toMatch(/^Environmental Protection Agency contract, signed /);
   });
 });

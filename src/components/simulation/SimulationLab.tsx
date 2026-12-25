@@ -12,7 +12,7 @@ import {
   fullSimulationAnalysis,
   type TradeInputs,
 } from '@/lib/simulation';
-import { formatCurrency, formatNumber, formatPercent, formatWholeCurrency, toneClass } from '@/lib/format';
+import { currencySign, formatCurrency, formatNumber, formatPercent, formatWholeCurrency, toneClass } from '@/lib/format';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { EmptyState, ListCard, Notice, PlainRow, SourceLine, Tag, TextAction } from '@/components/ScreenKit';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
@@ -53,8 +53,6 @@ function priceIn(currency: string, symbol: string, signals: SignalRow[], holding
 const CURRENCY_NAMES: Record<string, string> = {
   USD: 'US dollars', AUD: 'Australian dollars', NZD: 'New Zealand dollars', GBP: 'British pounds', EUR: 'euros', CAD: 'Canadian dollars',
 };
-/** The currency as a reader writes it: A$, NZ$, US$, £. */
-const currencySign = (currency: string) => (currency === 'USD' ? 'US$' : formatCurrency(0, currency).replace(/[\d.,\s]/g, ''));
 
 /**
  * What the reader's win rate is set beside (row 433, V4-063): Track Record's own figure, that there is none yet, or

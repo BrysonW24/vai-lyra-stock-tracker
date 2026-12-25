@@ -1,7 +1,0 @@
-{
-  "title": "Holdings in two currencies are sized together",
-  "highlights": [
-    "If you hold both Australian and US shares, Lyra now checks how large each holding is across everything you own, using the day's exchange rate, and shows the day of that rate.",
-    "If the rate can't be read, it says \"Size not checked: two currencies\"."
-  ]
-}

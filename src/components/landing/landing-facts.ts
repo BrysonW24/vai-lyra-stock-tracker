@@ -436,7 +436,8 @@ const KEY_MAKERS: Record<string, SourceMark> = {
   anthropic: { name: 'Claude', logo: aiLogo('claude') },
   openai: { name: 'OpenAI', logo: aiLogo('openai') },
   google: { name: 'Gemini', logo: aiLogo('gemini') },
-  xai: { name: 'xAI', logo: aiLogo('xai') },
+  // No logo: the file once here drew SpaceX's X. The page prints the name on a plain tile.
+  xai: { name: 'xAI' },
   openrouter: { name: 'OpenRouter', logo: aiLogo('openrouter') },
 };
 

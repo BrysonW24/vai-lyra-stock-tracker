@@ -1,0 +1,10 @@
+{
+  "title": "A handful of results is said as its count",
+  "highlights": [
+    "Where Lyra has only a few results, it now says how many went well, such as \"4 of 6 rose\", where it used to say only \"too few to read yet\". It still shows no percentage until there are 20.",
+    "On Track Record, a few setups are said as their count. No average is worked out from fewer than 20.",
+    "Practice account: under 20 closed trades you see how many won. The win rate, the averages and expectancy wait for 20.",
+    "How you trade says how many things Lyra has to go on so far."
+  ],
+  "bump": "patch"
+}

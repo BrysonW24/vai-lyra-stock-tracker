@@ -12,6 +12,7 @@
  * date - never under the cash market's close.
  */
 import { dateWords } from '@/lib/date-words';
+import { fiveSessionsTo, pulseMoves } from '@/lib/world/pulse-days';
 import { sessionDayWords, withinTheWeek } from '@/lib/local-day';
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import { dayChangeSince, THRESHOLDS, type InstrumentMove, type MoveFlag, type RegionMoves, type TechPulse, type WorldSnapshot } from './compute';
@@ -240,8 +241,13 @@ export function worldFactsText(snapshot: WorldSnapshot): string {
     }
   }
   const pulse = snapshot.techPulse;
+  // The day, or days, those five sessions end on, from the names counted and written as the facts write a day.
+  // With none that can be read the line names no day, as before: a writer is never handed a made-up one.
+  const pulseOver = fiveSessionsTo(pulseMoves(snapshot), (session) => session);
   lines.push(
-    `TECH PULSE: ${PULSE_WORDS[pulse.level]} - average 5-session change ${formatChange(pulse.avg5d)} across ${pulse.count} technology names and gauges, ${pulse.down5d} of ${pulse.count} down.`,
+    pulseOver
+      ? `TECH PULSE: ${PULSE_WORDS[pulse.level]} - average change ${formatChange(pulse.avg5d)} over ${pulseOver} across ${pulse.count} technology names and gauges, ${pulse.down5d} of ${pulse.count} down.`
+      : `TECH PULSE: ${PULSE_WORDS[pulse.level]} - average 5-session change ${formatChange(pulse.avg5d)} across ${pulse.count} technology names and gauges, ${pulse.down5d} of ${pulse.count} down.`,
   );
   for (const entry of pulse.byRegion) lines.push(`- ${entry.label} tech average over 5 sessions: ${formatChange(entry.avg5d)} (${entry.count} names)`);
   if (snapshot.notable.length) {
@@ -350,12 +356,17 @@ export function regionHtml(region: RegionMoves): string {
   return lines.join('\n');
 }
 
-/** The tech pulse line: the description, then the biggest falls and rises behind it. */
-export function techPulseHtml(pulse: TechPulse): string {
+/**
+ * The tech pulse line: the description, then the biggest falls and rises behind it. `counted` is the names the
+ * pulse counts (pulse-days.ts `pulseMoves`), so the sentence can say which day its five sessions end on; without
+ * them, or with no session that can be read, it names no day.
+ */
+export function techPulseHtml(pulse: TechPulse, counted: readonly InstrumentMove[] = []): string {
   if (pulse.level === 'unknown') return '';
+  const over = fiveSessionsTo(counted, (session) => escapeHtml(sessionLabel(session))) ?? 'five sessions';
   const icon = pulse.level === 'selloff' ? '⚠️' : pulse.level === 'weak' ? '🔻' : pulse.level === 'rally' || pulse.level === 'firm' ? '🔺' : '➖';
   const lines = [
-    `${icon} <b>Tech pulse: ${escapeHtml(PULSE_WORDS[pulse.level])}</b> - ${pulse.down5d} of ${pulse.count} tech names and gauges are down over five sessions (average ${formatChange(pulse.avg5d)}).`,
+    `${icon} <b>Tech pulse: ${escapeHtml(PULSE_WORDS[pulse.level])}</b> - ${pulse.down5d} of ${pulse.count} tech names and gauges are down over ${over} (average ${formatChange(pulse.avg5d)}).`,
   ];
   if (pulse.worst.length) lines.push(`Biggest falls: ${pulse.worst.map((move) => chip(move, '5d', move.regionSession)).join(' · ')}`);
   if (pulse.best.length && (pulse.level === 'firm' || pulse.level === 'rally' || pulse.level === 'steady')) {

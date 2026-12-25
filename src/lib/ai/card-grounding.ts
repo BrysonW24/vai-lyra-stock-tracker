@@ -10,9 +10,11 @@
  * SERVER ONLY.
  */
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { buildContextCard, type CardHolding, type CardRule, type ContextCard } from '@/lib/ai/context-card';
+import { buildContextCard, defaultDeps, type CardHolding, type CardRule, type ContextCard } from '@/lib/ai/context-card';
 import { formatCurrency } from '@/lib/format';
+import { askRateWords, rateForAsk, type AskRate } from '@/lib/ai/total-rate';
 import { tradingCurrency } from '@/lib/fx';
+import type { FxRates } from '@/lib/portfolio-totals';
 import type { DashboardData } from '@/types/scanner';
 
 /** A card slower than this is left out rather than eating the model's share of the route. */
@@ -104,6 +106,8 @@ export function renderContextCard(card: ContextCard, timeZone: string = DEFAULT_
   if (card.holdings === null) lines.push('Holdings: could not be read just now. Do not say they have none.');
   else if (card.holdings.length) {
     lines.push(`Holdings (values in ${card.currency || 'a currency that is not set'}):`, ...card.holdings.slice(0, MAX_LINES).map((holding) => holdingLine(holding, card.currency, owns, timeZone)));
+    // Only where a value is given: with none, nothing on the card was converted.
+    if (owns && card.rates?.length) lines.push(`Converted at ${card.rates.map(askRateWords).join(' and ')}. Give the rate's day and source when you state a converted value.`);
   }
 
   const rules = (card.openRules ?? []).map(ruleLine).filter((line): line is string => line !== null);
@@ -124,15 +128,28 @@ export function renderContextCard(card: ContextCard, timeZone: string = DEFAULT_
   ].join('\n');
 }
 
-/** The signed-in reader's card, read under their own session. Null when there is none to give. */
-export async function loadReaderCard(): Promise<ContextCard | null> {
+/**
+ * The signed-in reader's card, read under their own session. Null when there is none to give.
+ * `fx` is the rate of the total on their pages (`data.fx`). Without it a holding in the other currency has no value here.
+ */
+export async function loadReaderCard(fx: FxRates | null = null): Promise<ContextCard | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const build = async () => {
       const client = await createSupabaseServerClient();
       if (!client) return null;
       const { data } = await client.auth.getUser();
-      return data.user ? buildContextCard(client, data.user.id) : null;
+      if (!data.user) return null;
+      const rates: AskRate[] = [];
+      const card = await buildContextCard(client, data.user.id, {
+        ...defaultDeps,
+        rate: async (from, to) => {
+          const found = await rateForAsk(from, to, fx);
+          if (found) rates.push(found);
+          return found?.rate ?? null;
+        },
+      });
+      return rates.length ? { ...card, rates } : card;
     };
     const late = new Promise<null>((resolve) => {
       timer = setTimeout(() => resolve(null), CARD_TIMEOUT_MS);

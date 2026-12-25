@@ -247,7 +247,7 @@ function ViewBody({ view, data, record }: { view: View; data: AiOpsData; record:
         <div className="space-y-2">
           <ListCard label={TITLES.model}>
             <PlainRow name="Method" value={data.model.algorithm} />
-            <PlainRow name="On unseen data" value={String(data.model.oosAuc)} second="0.5 is a coin toss, 1 is perfect (out-of-sample AUC)" />
+            <PlainRow name="Tells which fallen shares recover" value={String(data.model.oosAuc)} second="Tested on made-up examples · 0.5 is a coin toss, 1 is perfect (AUC)" />
             <PlainRow name="Error score" value={String(data.model.oosBrier)} second={`Lower is better · a guess scores ${data.model.baselineBrier} (Brier)`} />
             <PlainRow name="Trained" value={data.model.trainedAt} />
           </ListCard>
@@ -350,7 +350,7 @@ export function AiOpsDashboard({ data, record }: { data: AiOpsData; record: Reac
               <OpenRow name={TITLES.record} second="Your calls only" onOpen={() => openView('record')} />
               <OpenRow name={TITLES.exam} second={data.examLines[0]} onOpen={() => openView('exam')} />
               <OpenRow name={TITLES.providers} second={providersSummary(data.breakers)} onOpen={() => openView('providers')} />
-              <OpenRow name={TITLES.model} second="Checked on unseen data" onOpen={() => openView('model')} />
+              <OpenRow name={TITLES.model} second="Tested on made-up examples, not real prices" onOpen={() => openView('model')} />
               <PlainRow name="Pilot gates" second="Where each number stands" href="/ai-ops/pilot-gates" chevron />
             </ListCard>
           )}

@@ -10,6 +10,8 @@ export const RATES_CREDIT = {
   href: 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html',
   /** Said beside the name. */
   worked: 'Daily rates, worked out by Lyra from the euro rate of each dollar',
+  /** The same, for a line with room for about 40 letters. Still shown beside the name. */
+  workedShort: 'Worked out by Lyra from euro rates',
 };
 
 export interface DailyRates {

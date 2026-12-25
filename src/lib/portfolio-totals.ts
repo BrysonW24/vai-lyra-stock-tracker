@@ -159,6 +159,8 @@ export interface FxRates {
   /** The day the rates are from, as shown to the reader, e.g. "10 Dec", or "read 10 Dec" when only the read is known. */
   asOf: string;
   usdPer: Record<string, number>;
+  /** Who published the rates and what was done to them, said beside the day wherever a total uses one. */
+  source?: string;
 }
 
 /** An amount in another currency at the day's rate, or null when there is no rate for it. */
@@ -189,6 +191,8 @@ export interface Book extends CurrencyTotal {
   valued: Array<{ holding: PortfolioHolding; value: number }>;
   /** What the figures leave out, in plain words; null when they cover the whole book. */
   note: string | null;
+  /** Every holding is in the total and no share count is in doubt. A note that only names the rate a currency was converted at leaves it true. */
+  whole?: boolean;
   /** Worth of the holdings in `value` that have no cost saved, so are in no gain. */
   uncostedValue: number;
   /** What `pnl` leaves out or cannot vouch for; null when there is nothing to say. */
@@ -238,7 +242,7 @@ export function bookTotals(holdings: PortfolioHolding[], preferred: string | nul
   // is only meaningful in one currency. The notes and the doubt flag cover everything in the total.
   const own_ = covered.filter((holding) => currencyOf(holding) === currency);
   const uncosted = covered.filter((holding) => !hasGain(holding));
-  const inNote = usedRates.length > 0 ? `Includes ${converted.map((total) => formatCurrency(total.value, total.currency)).join(' and ')} converted at ${usedRates.join(', ')} (${(fx as FxRates).asOf}).` : null;
+  const inNote = usedRates.length > 0 ? `Includes ${converted.map((total) => formatCurrency(total.value, total.currency)).join(' and ')} converted at ${usedRates.join(', ')} (${[(fx as FxRates).asOf, (fx as FxRates).source].filter(Boolean).join(', ')}).` : null;
   return {
     ...own,
     pnlPct: own.cost > 0 ? (own.pnl / own.cost) * 100 : Number.NaN,
@@ -248,6 +252,7 @@ export function bookTotals(holdings: PortfolioHolding[], preferred: string | nul
     gainNote: gainNotes(covered),
     noGain: noGainWords(covered),
     doubted: covered.some((holding) => holding.splitCheck === 'failed' && hasCost(holding)),
+    whole: left.length === 0 && !unclear,
     note: [inNote, left.length > 0 ? `Not in this total: ${left.join('; ')}${unclear ? '.' : ''}` : null, unclear && `${unclear}.`].filter(Boolean).join(' ') || null,
   };
 }

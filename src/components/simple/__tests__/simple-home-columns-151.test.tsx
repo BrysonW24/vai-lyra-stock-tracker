@@ -30,10 +30,11 @@ const view = () =>
   );
 
 describe('Home columns', () => {
-  it('draws the tape, then the book and the names you watch, each in its own cell', () => {
+  it('draws the tape, then the book, what moved it and the names you watch, each in its own cell', () => {
     const { container } = view();
     const cells = [...container.querySelectorAll('[data-home-widgets] > [data-widget]')].map((cell) => cell.getAttribute('data-widget'));
-    expect(cells.slice(0, 3)).toEqual(['markets-tape', 'book', 'watching']);
+    // What moved your portfolio has its own cell after the book: empty, and so hidden, for someone who owns nothing.
+    expect(cells.slice(0, 4)).toEqual(['markets-tape', 'book', 'moved', 'watching']);
     expect(container.querySelector('[data-widget="book"]')?.textContent).toContain('Your portfolio');
     expect(container.querySelector('[data-widget="watching"]')?.textContent).toContain('Names you watch');
     expect(screen.getByText('Coming up')).toBeTruthy();

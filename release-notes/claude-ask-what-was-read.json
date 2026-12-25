@@ -1,0 +1,8 @@
+{
+  "title": "Ask says how each answer was made",
+  "highlights": [
+    "Under an answer in Ask, a new fold says what Lyra read for it, what the AI chose and what code filled in.",
+    "Each answer also says what was not checked, such as prices and news since the last scan."
+  ],
+  "bump": "patch"
+}

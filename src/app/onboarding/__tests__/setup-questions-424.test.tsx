@@ -81,22 +81,22 @@ describe('the whole setup still shows where you are', () => {
         <p>step</p>
       </OnboardingShell>,
     );
-    const stepLabel = screen.getByText('Setup · 1');
+    const stepLabel = screen.getByText('Step 1');
     expect(stepLabel.className).not.toContain('hidden');
-    expect(document.body.textContent).not.toContain('Setup · 1/7');
+    expect(document.body.textContent).not.toContain('Step 1 of');
     expect(screen.queryByTestId('setup-dots')).toBeNull();
     rerender(
       <OnboardingShell currentStep={2} stepNumber={1} totalSteps={5} totalKnown={false} canGoBack onBack={() => {}}>
         <p>step</p>
       </OnboardingShell>,
     );
-    expect(document.body.textContent).not.toContain('Setup · 1/5');
+    expect(document.body.textContent).not.toContain('Step 1 of');
     rerender(
       <OnboardingShell currentStep={3} stepNumber={2} totalSteps={5} canGoBack onBack={() => {}}>
         <p>step</p>
       </OnboardingShell>,
     );
-    expect(document.body.textContent).toContain('Setup · 2/5');
+    expect(document.body.textContent).toContain('Step 2 of 5');
     expect(screen.getByTestId('setup-dots').children).toHaveLength(5);
   });
 
@@ -158,9 +158,9 @@ describe('the risk question says what it changes', () => {
   });
 
   it.each([
-    ['Conservative', 'conservative', 'Conservative: Lyra flags a holding for review at a 6% fall or a 12% gain.'],
+    ['Conservative', 'conservative', 'Conservative: Lyra flags a holding for review at a 5% fall or a 12% gain.'],
     ['Aggressive', 'aggressive', 'Aggressive: Lyra flags a holding for review at a 12% fall or a 25% gain.'],
-    ['Experimental', 'experimental', 'Experimental: Lyra flags a holding for review at an 8% fall or an 18% gain (the same levels as Balanced).'],
+    ['Experimental', 'experimental', 'Experimental: Lyra flags a holding for review at a 12% fall or an 18% gain.'],
   ])('%s shows the levels the portfolio cards use', (label, value, line) => {
     render(<Form />);
     fireEvent.click(screen.getByText(label));

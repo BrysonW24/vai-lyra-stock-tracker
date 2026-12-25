@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { aggregateTrackRecord, formatPct, type OutcomeRow, WIN_THRESHOLD_PCT } from '../track-record';
+import { aggregateTrackRecord, formatPct, roseCount, type OutcomeRow, WIN_THRESHOLD_PCT } from '../track-record';
 
 /**
  * These lock the Track Record to HONEST measurement. The whole point of this surface is that
@@ -20,6 +20,16 @@ function row(status: string, r20: number | null, extra: Partial<OutcomeRow> = {}
     ...extra,
   };
 }
+
+describe('roseCount', () => {
+  it('gives back the count a rate was made of, at every size under the minimum', () => {
+    for (let n = 1; n < 20; n += 1) for (let rose = 0; rose <= n; rose += 1) expect(roseCount({ n, winRatePct: (100 * rose) / n })).toBe(rose);
+  });
+
+  it('is null with nothing measured, never nought', () => {
+    expect(roseCount({ n: 0, winRatePct: null })).toBeNull();
+  });
+});
 
 describe('aggregateTrackRecord', () => {
   it('is total on empty input - no decorative fallback', () => {

@@ -1,0 +1,8 @@
+{
+  "title": "Your trade plan only takes a stop you set yourself",
+  "highlights": [
+    "If you type an entry in the position size calculator and leave its example stop alone, your trade plan now opens with your entry and no stop.",
+    "A stop you type without an entry stays behind too, because it was set against the calculator's example entry.",
+    "Tapping Edit on a holding opens the holding you tapped last."
+  ]
+}

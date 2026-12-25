@@ -1,7 +1,0 @@
-{
-  "title": "A copied link opens at its section",
-  "highlights": [
-    "A link to one section of a page, such as Your rights on Privacy, now opens at that section every time. On a fast connection it sometimes opened at the top of the page instead."
-  ],
-  "bump": "patch"
-}

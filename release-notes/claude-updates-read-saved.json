@@ -1,7 +1,0 @@
-{
-  "title": "Updates keeps showing the last read",
-  "highlights": [
-    "When today's read cannot be loaded, Updates now shows the last read Lyra saved, with its date, in place of an empty page.",
-    "A line above it says it is the last saved read."
-  ]
-}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ListCard } from '@/components/ScreenKit';
 import { RoadFan } from '@/components/goal/RoadFan';
 import { AddingMore, DrawnFrom, EndedRows, NothingToDraw, RoadCredits, RoadLead, RoadSource, TooFew } from '@/components/goal/RoadViews';
@@ -6,9 +7,9 @@ import type { GoalRoad } from '@/lib/goal-road';
 const CARD = 'terminal-panel rounded-panel';
 
 /** chart-goal-fan-v3.html, frames 2 to 4: the picture and where the stretches ended first; two columns on a laptop. */
-export function RoadPage({ road, names }: { road: GoalRoad; names: number }) {
-  if (road.status === 'nothing') return <section className={CARD}><NothingToDraw lines={road.lines} button={road.button} /></section>;
-  if (road.status === 'too_few') return <><TooFew road={road} /><RoadSource road={road} /><div className="px-[4px]"><RoadCredits road={road} /></div></>;
+export function RoadPage({ road, names, beside = null }: { road: GoalRoad; names: number; /** Your months (goal-monthly-v3.html): under the road on a phone, in the second column on a laptop. */ beside?: ReactNode }) {
+  if (road.status === 'nothing') return <><section className={CARD}><NothingToDraw lines={road.lines} button={road.button} /></section>{beside}</>;
+  if (road.status === 'too_few') return <><TooFew road={road} /><RoadSource road={road} /><div className="px-[4px]"><RoadCredits road={road} /></div>{beside}</>;
   return (
     <div className="grid gap-[16px] lg:grid-cols-[3fr_2fr] lg:items-start">
       <div className="contents lg:grid lg:gap-[16px]">
@@ -31,6 +32,7 @@ export function RoadPage({ road, names }: { road: GoalRoad; names: number }) {
       <div className="contents lg:grid lg:gap-[16px]">
         <div className="order-2 min-w-0 empty:hidden lg:order-none"><AddingMore road={road} /></div>
         <div className="hidden lg:block"><ListCard label="Where those stretches ended"><EndedRows road={road} /></ListCard></div>
+        {beside ? <div className="order-5 min-w-0 lg:order-none">{beside}</div> : null}
       </div>
     </div>
   );

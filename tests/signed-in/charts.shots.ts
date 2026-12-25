@@ -8,10 +8,13 @@ import { reader, signIn } from './session';
  * beside their drawings. They come from the copy of the app that reaches nothing outside, so a picture is the same
  * every run. The folder:
  *   signed-in-pictures/charts/<frame>-<width>-<theme>-<engine>.png        the chart
- *   signed-in-pictures/charts/<frame>-<width>-<theme>-<engine>-page.png   the page it is on
+ *   signed-in-pictures/charts/<frame>-<width>-<theme>-<engine>-page.png   the page it is on; a page too tall for one
+ *                                                                         picture goes on in -page-2.png and so on
  * What a picture cannot be trusted for is checked here: a tile a finger can press with its words at the top, no word cut, no sideways scroll.
  */
 const WIDTHS = [320, 375, 430, 1280];
+/** Safari's engine takes no picture over 32,767px, and the visual library is longer than that on the narrowest phone. */
+const TALLEST = 30_000;
 const charts = reader('charts-reader@example.test');
 const MAP = '[data-heat-tile]';
 
@@ -33,6 +36,8 @@ const toDots = async (page: Page) => {
 };
 /** A press a finger's width off the dot, as a thumb lands. */
 const pressDot = async (page: Page, symbol: string) => {
+  // Brought to the middle of the screen first, as a reader scrolls to it. At once: the site scrolls smoothly, and a place read on the way is wrong.
+  await page.locator(`[data-dot="${symbol}"]`).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const dot = (await page.locator(`[data-dot="${symbol}"]`).boundingBox())!;
   await page.mouse.click(dot.x + dot.width / 2 + 3, dot.y + dot.height / 2 + 3);
   await expect(page.locator(`[data-picked="${symbol}"]`)).toBeVisible();
@@ -47,6 +52,12 @@ const FRAMES: Frame[] = [
   { name: 'dots-another', path: '/radar', chart: main, open: async (page) => { await toDots(page); await pressDot(page, 'NFLX'); }, noMap: true },
   { name: 'dots-off', path: '/radar', chart: main, open: async (page) => { await toDots(page); await pressChip(page, 'No profit', 'SNOW'); }, noMap: true },
   { name: 'dots-list', path: '/radar', chart: main, noMap: true },
+  { name: 'movers', path: '/radar', chart: (page) => page.locator('[data-movers]'), noMap: true },
+  {
+    name: 'movers-open', path: '/radar', chart: (page) => page.locator('[data-movers]'), noMap: true,
+    // A wide card shows it all and has no button.
+    open: async (page) => { if (page.viewportSize()!.width < 700) await page.getByRole('button', { name: 'More about the Movers strip' }).click(); },
+  },
   {
     name: 'dots-list-off', path: '/radar', chart: main, noMap: true,
     open: async (page) => {
@@ -55,6 +66,7 @@ const FRAMES: Frame[] = [
       await expect(page.locator('details[open]').first()).toBeVisible();
     },
   },
+  { name: 'up-the-list', path: '/visual-library', chart: (page) => page.locator('[data-up-the-list-states]'), noMap: true },
   { name: 'dots-states', path: '/visual-library', chart: (page) => page.locator('[data-dots-states]'), noMap: true },
 
   // A company with something stored for every card its page has.
@@ -78,6 +90,15 @@ const FRAMES: Frame[] = [
       });
       expect(read).toBe(reading);
     },
+  },
+  { name: 'holding-up', path: '/market', chart: (page) => page.locator('[data-holding-up]'), noMap: true },
+  {
+    name: 'holding-up-year', path: '/market', chart: (page) => page.locator('[data-holding-up]'), noMap: true,
+    open: (page) => page.locator('[data-holding-up]').getByRole('radio', { name: '1Y' }).click(),
+  },
+  {
+    name: 'themes-turning', path: '/themes', chart: (page) => page.locator('[data-turning]:visible'), noMap: true,
+    open: (page) => page.getByRole('radio', { name: 'Turning' }).click(),
   },
   { name: 'heat-sectors', path: '/market', chart: (page) => page.locator('main') },
   { name: 'heat-sector', path: '/market/technology', chart: (page) => page.locator('main') },
@@ -131,9 +152,50 @@ function faults(floor: number) {
       for (const other of labels.slice(index + 1)) if (box.left < other.box.right && other.box.left < box.right && box.top + 2 < other.box.bottom && other.box.top + 2 < box.bottom) found.push(`${name} sits on ${other.name}`);
     });
   }
+  // The Movers strip: every dot and word on its card, and no name on another.
+  for (const strip of document.querySelectorAll<HTMLElement>('[data-movers]')) {
+    const card = strip.getBoundingClientRect();
+    const words = [...strip.querySelectorAll<HTMLElement>('[data-own-label]')].filter((label) => label.getClientRects().length > 0).map((label) => ({ name: label.dataset.ownLabel, box: label.getBoundingClientRect() }));
+    for (const mark of strip.querySelectorAll<HTMLElement>('[data-mover], [data-own-label], [data-middle]')) {
+      if (mark.getClientRects().length === 0) continue;
+      const box = mark.getBoundingClientRect();
+      if (box.left < card.left || box.right > card.right || box.top < card.top) found.push(`${mark.dataset.mover ?? mark.textContent} runs off the Movers strip`);
+    }
+    words.forEach(({ name, box }, index) => {
+      for (const other of words.slice(index + 1)) if (box.left < other.box.right && other.box.left < box.right && box.top + 1 < other.box.bottom && other.box.top + 1 < box.bottom) found.push(`${name} sits on ${other.name} on the Movers strip`);
+    });
+  }
   const rows = [...document.querySelectorAll<HTMLElement>('[aria-label="Largest first"], [aria-label="Your largest names"]')].flatMap((card) => [...card.querySelectorAll<HTMLElement>('a .truncate')]);
   for (const ticker of rows) if (ticker.scrollWidth > ticker.clientWidth) found.push(`${ticker.textContent} is cut in its row`);
   return found;
+}
+
+// What the reader came to Radar for is on the first screen, clear of the bottom bar, with the strip above it.
+for (const [width, height] of [[375, 812], [320, 568]] as const) {
+  for (const view of ['List', 'Dots'] as const) {
+    test(`the Movers strip leaves the ${view} on the first screen at ${width} by ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.addInitScript(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
+      await signIn(page, charts);
+      await page.goto(`${CHARTS}/radar`);
+      const strip = page.locator('[data-movers]');
+      await expect(strip).toBeVisible({ timeout: 30_000 });
+      if (view === 'Dots') await toDots(page);
+      const first = view === 'Dots' ? page.locator('[data-dot-plot]').first() : page.locator('main li').filter({ has: page.locator('a[href^="/tickers/"]') }).first();
+      await expect(first).toBeVisible();
+      // At once: the site scrolls smoothly, and a place read on the way is wrong.
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      const bar = (await page.getByRole('navigation', { name: 'Primary' }).boundingBox())!;
+      const [card, top] = [(await strip.boundingBox())!, (await first.boundingBox())!];
+      expect.soft(card.height, 'the strip is slim').toBeLessThan(130);
+      // The closed strip says where its figures are from, on the counts' own line.
+      const [counts, source] = [(await strip.getByText(/\d+\sup\s· \d+\sdown/).boundingBox())!, (await strip.getByText('Yahoo', { exact: true }).boundingBox())!];
+      expect.soft(source.y + source.height, 'the source shares the line of the counts').toBeLessThanOrEqual(counts.y + counts.height + 2);
+      // The whole of the first row, or a clear part of the dots: 60px of them.
+      expect(top.y + (view === 'Dots' ? 60 : top.height), `the ${view} is on screen above the bottom bar at ${Math.round(bar.y)}`).toBeLessThan(bar.y);
+    });
+  }
 }
 
 for (const { name, path, chart, user = charts, open, noMap } of FRAMES) {
@@ -171,7 +233,13 @@ for (const { name, path, chart, user = charts, open, noMap } of FRAMES) {
         const length = await page.evaluate(() => document.documentElement.scrollHeight);
         if (length > height) await page.setViewportSize({ width, height: length });
         await chart(page).first().screenshot({ path: `${file}.png` });
-        await page.screenshot({ path: `${file}-page.png`, fullPage: true });
+        const whole = await page.evaluate(() => document.documentElement.scrollHeight);
+        if (whole <= TALLEST) await page.screenshot({ path: `${file}-page.png`, fullPage: true });
+        else
+          for (let part = 0; part * TALLEST < whole; part += 1) {
+            const y = part * TALLEST;
+            await page.screenshot({ path: `${file}-page${part ? `-${part + 1}` : ''}.png`, fullPage: true, clip: { x: 0, y, width, height: Math.min(TALLEST, whole - y) } });
+          }
       });
     }
   }

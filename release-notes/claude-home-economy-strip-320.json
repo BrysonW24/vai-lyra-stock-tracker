@@ -1,0 +1,9 @@
+{
+  "title": "Home and the bottom bar read whole on a small phone, and Home's columns line up on a laptop",
+  "highlights": [
+    "On the narrowest phones the Australia strip on Home now stands still, with each label above its figure, so nothing is cut off or hidden.",
+    "On the narrowest phones the words in the bottom bar no longer touch each other.",
+    "On a laptop, Home's two columns now end near each other: Lyra on Telegram sits in the left one."
+  ],
+  "bump": "patch"
+}

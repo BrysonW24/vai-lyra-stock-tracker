@@ -23,7 +23,32 @@ export interface TapeFigure {
 // Falls in the render's full --negative, not the soft red (Lyra-check-a, 21 Dec).
 const MOVE_TONE = { up: 'text-positive', down: 'text-negative', flat: 'text-ink-2' } as const;
 
-function Figure({ figure }: { figure: TapeFigure }) {
+/**
+ * On a tape that stacks below 366 (`Tape`'s `stack`), a figure is two lines there: its name, with the sample mark
+ * beside it, then the figure and its move. The same two lines in every state, so the tape is one height.
+ */
+const STACKED = {
+  item: 'max-[365px]:w-full max-[365px]:flex-wrap max-[365px]:content-center max-[365px]:gap-y-0',
+  name: 'max-[365px]:text-xs',
+  mark: 'inline-flex max-[365px]:order-1',
+  // Ends the first line: nothing to see, and nothing at all from 366 up.
+  turn: 'hidden max-[365px]:order-2 max-[365px]:block max-[365px]:h-0 max-[365px]:basis-full',
+  under: 'max-[365px]:order-3',
+} as const;
+
+function Figure({ figure, stack }: { figure: TapeFigure; stack?: boolean }) {
+  if (stack) {
+    return (
+      <>
+        <span className={STACKED.name}>{figure.name}</span>
+        <span aria-hidden className={STACKED.turn} />
+        <b className={`font-semibold text-ink ${STACKED.under}`}>{figure.value}</b>
+        {figure.sample ? <span className={STACKED.mark}><DataMark kind="sample" /></span> : null}
+        {typeof figure.move === 'number' && Number.isFinite(figure.move) ? <span className={`${MOVE_TONE[moveSide(figure.move)]} ${STACKED.under}`}>{formatMove(figure.move)}</span> : null}
+        {figure.when ? <span className={`text-ink-3 ${STACKED.under}`}>{figure.when}</span> : null}
+      </>
+    );
+  }
   return (
     <>
       <span>{figure.name}</span> <b className="font-semibold text-ink">{figure.value}</b>
@@ -49,10 +74,11 @@ const ITEM = 'inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap
 const FIGURE_ITEM = 'motion-reduce:shrink motion-reduce:flex-wrap motion-reduce:content-center';
 
 /** A figure opens its source in a new tab; a headline opens inside Lyra. */
-function Item({ href, label, copy, wraps, children }: { href: string; label: string; copy?: boolean; wraps?: boolean; children: ReactNode }) {
+function Item({ href, label, copy, wraps, stack, children }: { href: string; label: string; copy?: boolean; wraps?: boolean; stack?: boolean; children: ReactNode }) {
   const hidden = { 'aria-hidden': copy || undefined, tabIndex: copy ? -1 : undefined };
   // The loop's copy is only for the moving run: under reduced motion each entry shows once.
-  const look = copy ? `${ITEM} motion-reduce:hidden` : wraps ? `${ITEM} ${FIGURE_ITEM}` : ITEM;
+  const plain = copy ? `${ITEM} motion-reduce:hidden` : wraps ? `${ITEM} ${FIGURE_ITEM}` : ITEM;
+  const look = stack && !copy ? `${plain} ${STACKED.item}` : plain;
   return href.startsWith('/') ? (
     <Link href={href} className={look} {...hidden}>
       {children}
@@ -74,8 +100,8 @@ const entryWords = (entry: TapeEntry) =>
     ? [entry.figure.name, entry.figure.value, entry.figure.sample ? 'Sample' : '', typeof entry.figure.move === 'number' ? formatMove(entry.figure.move) : '', entry.figure.when ?? ''].filter(Boolean).join(' ')
     : entry.text;
 
-function EntryBody({ entry }: { entry: TapeEntry }) {
-  return entry.kind === 'figure' ? <Figure figure={entry.figure} /> : <b className="font-semibold text-ink">{entry.text}</b>;
+function EntryBody({ entry, stack }: { entry: TapeEntry; stack?: boolean }) {
+  return entry.kind === 'figure' ? <Figure figure={entry.figure} stack={stack} /> : <b className="font-semibold text-ink">{entry.text}</b>;
 }
 
 /**
@@ -89,6 +115,7 @@ export function HomeTape({
   entries,
   sample = false,
   still = 'wrap',
+  stack = false,
   read,
 }: {
   name: string;
@@ -99,6 +126,8 @@ export function HomeTape({
   sample?: boolean;
   /** How the still row sits under reduced motion: figures wrap, headlines scroll. Held, it is always one line. */
   still?: 'wrap' | 'scroll';
+  /** Two or three figures that do not fit a 320 phone's row: there the tape stands still, each name over its figure. */
+  stack?: boolean;
   /** Where the figures came from and when they were read, on a still line under the tape. Left out when that is not known. */
   read?: string | null;
 }) {
@@ -107,6 +136,7 @@ export function HomeTape({
       name={name}
       kind={entries.some((entry) => entry.kind === 'headline') ? 'headlines' : 'figures'}
       still={still}
+      stack={stack}
       lead={
         <>
           {href ? (
@@ -123,8 +153,8 @@ export function HomeTape({
         key: entryKey(entry),
         words: entryWords(entry),
         draw: (copy) => (
-          <Item href={entry.kind === 'figure' ? entry.figure.href : entry.href} label={entryLabel(entry)} copy={copy} wraps={entry.kind === 'figure'}>
-            <EntryBody entry={entry} />
+          <Item href={entry.kind === 'figure' ? entry.figure.href : entry.href} label={entryLabel(entry)} copy={copy} wraps={entry.kind === 'figure'} stack={stack}>
+            <EntryBody entry={entry} stack={stack} />
           </Item>
         ),
       }))}

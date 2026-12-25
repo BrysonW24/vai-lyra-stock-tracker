@@ -27,7 +27,9 @@ describe('the view the card opens on', () => {
     expect(firstView([held({}), held({ symbol: 'AMD', purchaseDate: undefined })])).toBe('you');
     // One line needs a purchase day, and one currency.
     expect(firstView([held({ purchaseDate: undefined })])).toBe('holdings');
-    expect(firstView([held({}), held({ symbol: 'CBA.AX', currency: 'AUD' })])).toBe('holdings');
+    // US and Australian shares have one line too, restated in Australian dollars; Australian shares alone do not.
+    expect(firstView([held({}), held({ symbol: 'CBA.AX', currency: 'AUD' })])).toBe('you');
+    expect(firstView([held({ symbol: 'CBA.AX', currency: 'AUD' })])).toBe('holdings');
   });
 });
 

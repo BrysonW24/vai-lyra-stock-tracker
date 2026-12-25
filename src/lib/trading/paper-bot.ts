@@ -12,6 +12,7 @@
 import { tradingCurrency } from '@/lib/fx';
 import { runTradeReadiness, type AiCreds } from '@/lib/ai/run-agent';
 import { getDashboardData } from '@/lib/data';
+import { orderPriceFrom } from '@/lib/mark-price';
 import { isKnown } from '@/lib/score-words';
 import { recordFlag } from './notifications-store';
 import { buildPaperOrderIntent } from './order-intent-builder';
@@ -68,11 +69,12 @@ export async function proposeBotRun(params: { symbol: string; quantity: number; 
     aiExplanation: (verdict.reasons ?? []).join(' '),
   });
 
+  const price = orderPriceFrom(data, signal.symbol);
   const fill = simulatePaperFill(intent, referencePrice, room.accountCurrency);
   const report = checkPracticeBuy(intent, fill, room);
   if (!report.passed) {
     recordFlag(params.owner, { kind: 'risk_blocked', symbol: params.symbol.toUpperCase(), message: `${params.symbol.toUpperCase()} blocked by the risk gate - not paper-eligible` });
-    return { status: 'blocked_by_risk', verdict, intent: { ...intent, status: 'blocked' }, report };
+    return { status: 'blocked_by_risk', verdict, intent: { ...intent, status: 'blocked' }, report, price };
   }
   recordFlag(params.owner, { kind: 'approval_pending', symbol: params.symbol.toUpperCase(), message: `${params.symbol.toUpperCase()} is paper-eligible - ${params.quantity} share order awaiting your approval` });
   return {
@@ -80,6 +82,7 @@ export async function proposeBotRun(params: { symbol: string; quantity: number; 
     verdict,
     intent: { ...intent, status: report.requiresApproval ? 'pending_approval' : 'approved' },
     report,
+    price,
     costs: { simulatedFee: fill.simulatedFee, currencyCost: fill.currencyCost, currency: fill.currency },
     requiresApproval: report.requiresApproval,
   };

@@ -1,0 +1,6 @@
+[
+  { "id": "rss-cisa-advisories", "name": "CISA" },
+  { "id": "rss-eia-today-in-energy", "name": "EIA" },
+  { "id": "rss-nasa-news-releases", "name": "NASA" },
+  { "id": "rss-robohub", "name": "Robohub" }
+]

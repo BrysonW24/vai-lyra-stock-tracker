@@ -38,9 +38,42 @@ describe('Home on a laptop', () => {
     expect(homeStacks(DEFAULT_ON)).toEqual({
       lead: ['book', 'needs-you'],
       top: ['markets-tape'],
-      left: ['setups', 'coming-up', 'alerts'],
-      right: ['watching', 'telegram', 'movers'],
+      left: ['telegram', 'setups', 'coming-up', 'alerts'],
+      right: ['watching', 'movers'],
       bottom: ['news-tape', 'au-tape'],
+    });
+  });
+
+  it('with Ones to watch third, ahead of the tapes: the first row is still the two, the tapes run across, and it heads the left stack', () => {
+    // Lyra's order since 25 Dec: your money, what needs you, the opportunities, then the market.
+    const ORDER = ['book', 'needs-you', 'setups', 'markets-tape', 'market-map', 'watching', 'telegram', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
+    expect(homeStacks(ORDER)).toEqual({
+      lead: ['book', 'needs-you'],
+      top: ['markets-tape', 'market-map'],
+      left: ['setups', 'telegram', 'coming-up', 'alerts'],
+      right: ['watching', 'movers'],
+      bottom: ['news-tape', 'au-tape'],
+    });
+    // The stacks hold for the whole of that order, so a laptop draws two level columns and no rows of two.
+    const wide = stacksThenRest(ORDER, ORDER)!;
+    expect(wide.pairs).toEqual([]);
+    expect(wide.rest).toEqual([]);
+    expect(wide.stacks.left[0]).toBe('setups');
+    // With the tapes off, three narrow cards open the page and nothing wide follows them at once: rows of two, the first still the two.
+    const off = stacksThenRest(ORDER.filter((id) => id !== 'markets-tape' && id !== 'market-map'), ORDER)!;
+    expect(off.pairs[0]).toEqual(['book', 'needs-you']);
+  });
+
+  it('a reader who saved the order of before 25 Dec keeps it: Ones to watch counts as theirs to place, so the columns give way to their own order', () => {
+    // What this reader gets today, written down so a change to it is seen. Their first row and tapes are as before. Ones to
+    // watch sits where they left it, which is no longer Lyra's place for it, so from that card on Home is in their order,
+    // and the two cards above it share a row in place of the two columns.
+    const ORDER = ['book', 'needs-you', 'setups', 'markets-tape', 'market-map', 'watching', 'telegram', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
+    const SAVED = ['book', 'needs-you', 'markets-tape', 'market-map', 'watching', 'telegram', 'setups', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
+    expect(stacksThenRest(SAVED, ORDER)).toEqual({
+      stacks: { lead: ['book', 'needs-you'], top: ['markets-tape', 'market-map'], left: [], right: [], bottom: [] },
+      pairs: [['watching', 'telegram']],
+      rest: ['setups', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'],
     });
   });
 
@@ -131,7 +164,7 @@ describe('Home on a laptop', () => {
     saveCommandLayout({ order: [...DEFAULT_ON, 'evening-briefing'], hidden: [] });
     render(<CommandLayout sections={[...sections, { id: 'evening-briefing', node: <p>widget evening-briefing</p> }]} />);
     await waitFor(() => expect(ids('[data-home-widgets] [data-widget]')).toContain('evening-briefing'));
-    expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['setups', 'coming-up', 'alerts']);
+    expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['telegram', 'setups', 'coming-up', 'alerts']);
     expect(ids('[data-home-wide] > [data-widget]')).toEqual(['markets-tape', 'news-tape', 'au-tape', 'evening-briefing']);
   });
 
@@ -152,8 +185,8 @@ describe('Home on a laptop', () => {
     // The reader's own money is the first row; the Markets tape runs across under it, not at the foot.
     expect(ids('[data-home-lead] > [data-widget]')).toEqual(['book', 'needs-you']);
     expect([...document.querySelector('[data-home-wide]')!.children].map((child) => child.getAttribute('data-widget') ?? (child.hasAttribute('data-home-lead') ? 'lead' : 'stack'))).toEqual(['lead', 'markets-tape', 'stack', 'stack', 'news-tape', 'au-tape']);
-    expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['setups', 'coming-up', 'alerts']);
-    expect(ids('[data-home-stack="right"] > [data-widget]')).toEqual(['watching', 'telegram', 'movers']);
+    expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['telegram', 'setups', 'coming-up', 'alerts']);
+    expect(ids('[data-home-stack="right"] > [data-widget]')).toEqual(['watching', 'movers']);
     // 12px between cards, down a stack and between rows; 16px between the two columns (Lyra-check-a, 21 Dec).
     const grid = document.querySelector('[data-home-widgets]')!.className.split(' ');
     expect(grid).toEqual(expect.arrayContaining(['gap-[12px]', 'min-[1100px]:gap-[16px]']));
@@ -203,7 +236,7 @@ describe('Home on a laptop', () => {
       render(<CommandLayout sections={sections} />);
       await waitFor(() => expect(document.querySelector('[data-home-wide]')).not.toBeNull());
       expect(ids('[data-home-lead] > [data-widget]')).toEqual(['book', 'needs-you']);
-      expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['setups', 'coming-up', 'alerts']);
+      expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['telegram', 'setups', 'coming-up', 'alerts']);
     });
 
     it('gives the new order on a phone too', async () => {

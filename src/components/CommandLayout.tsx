@@ -40,6 +40,8 @@ function Tile({ id }: { id: string }) {
   return <IconTile icon={icon} group={group} />;
 }
 
+const NONE_ALSO_ON: readonly string[] = [];
+
 interface CommandLayoutProps {
   sections: CommandSectionNode[];
   /** Rendered on the left of the top row (e.g. the local context bar). */
@@ -63,6 +65,11 @@ interface CommandLayoutProps {
    * columns and no card is rebuilt once the app starts. Only a start: the real width is still checked here.
    */
   startWide?: boolean;
+  /**
+   * Cards that are on by default for this reader: the goal card, for a reader with a goal (founder, 24 Dec 2026).
+   * A default only. A reader who has saved their own Home keeps it as they saved it.
+   */
+  alsoOn?: readonly string[];
 }
 
 /** A widget a link asked for, and what Home says when that widget has nothing to draw. */
@@ -86,12 +93,13 @@ const QUIET_ICON_BUTTON =
  * on this device. The first paint is the plain default (the same on the server), in two columns where `startWide` says so; the reader's own
  * choices, and the Australia tape for a reader in Australia, apply after mount.
  */
-export function CommandLayout({ sections, leading, afterHeader, afterBook, asked, gradientHolder, startWide = false }: CommandLayoutProps) {
+export function CommandLayout({ sections, leading, afterHeader, afterBook, asked, gradientHolder, startWide = false, alsoOn = NONE_ALSO_ON }: CommandLayoutProps) {
   const knownIds = useMemo(() => sections.map((s) => s.id), [sections]);
   const byId = useMemo(() => new Map(sections.map((s) => [s.id, s.node])), [sections]);
   const knownKey = knownIds.join(',');
 
-  const [state, setState] = useState<CommandLayoutState>(() => defaultLayout(knownIds));
+  const alsoOnKey = alsoOn.join(',');
+  const [state, setState] = useState<CommandLayoutState>(() => defaultLayout(knownIds, false, alsoOn));
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const router = useRouter();
@@ -116,9 +124,9 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
   };
 
   useEffect(() => {
-    setState(loadCommandLayout(knownIds, isAustralianReader()));
+    setState(loadCommandLayout(knownIds, isAustralianReader(), alsoOn));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [knownKey]);
+  }, [knownKey, alsoOnKey]);
 
   const persist = (next: CommandLayoutState) => {
     setState(next);
@@ -136,7 +144,7 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
   }, [focusAfter, state]);
   const reset = () => {
     clearCommandLayout();
-    setState(defaultLayout(knownIds, isAustralianReader()));
+    setState(defaultLayout(knownIds, isAustralianReader(), alsoOn));
   };
 
   const hiddenSet = new Set(state.hidden);

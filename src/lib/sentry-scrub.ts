@@ -18,7 +18,11 @@ type Fields = Record<string, unknown>;
 const SAFE_HEADERS = new Set(['user-agent', 'content-type']);
 
 /** The API route that takes a name, and the sign-in routes that are not pages. */
-const NAMED_API = [{ is: /^\/api\/signals\/[^/]+$/, route: '/api/signals/[symbol]' }];
+const NAMED_API = [
+  { is: /^\/api\/signals\/[^/]+$/, route: '/api/signals/[symbol]' },
+  { is: /^\/api\/trading\/pretend-trades\/[^/]+$/, route: '/api/trading/pretend-trades/[id]' },
+  { is: /^\/api\/trading\/pretend-trades\/[^/]+\/prices$/, route: '/api/trading/pretend-trades/[id]/prices' },
+];
 const SIGN_IN_ROUTES = new Set(['/auth/callback', '/auth/signout']);
 
 function routeOf(path: string): string {

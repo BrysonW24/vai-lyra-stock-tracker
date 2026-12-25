@@ -1,8 +1,0 @@
-{
-  "title": "A move with no day is not printed",
-  "highlights": [
-    "One phrase for one fact: Where a holding's move for the day came with no day, its row on Portfolio and Home, the map's list, its opened page and its small chart now show the price and \"Day not known\", in place of the move with \"last session\".",
-    "Clearer range on the small charts: When holdings end on three or more different days the card reads \"to a day between 22 Dec and 24 Dec\"."
-  ],
-  "bump": "minor"
-}

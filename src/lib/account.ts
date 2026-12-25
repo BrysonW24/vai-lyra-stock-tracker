@@ -230,6 +230,8 @@ const LOCAL_COPY_KEYS: Readonly<Record<string, 'all' | readonly string[]>> = {
   'lyra.recent.off': 'all',
   // Learn's lesson progress (src/lib/learn-progress.ts): lessons and the days they were finished.
   'lyra.learn.progress': 'all',
+  // The level chosen on Your learning path (src/lib/learn-level.ts): one of three words.
+  'lyra.learn.level': 'all',
   // Practice's reflections on logged trades (src/lib/trade-reflections.ts): the reader's own answers.
   'lyra.trade.reflections': 'all',
   // Your feedback (src/lib/feedback/device.ts): each public issue's number, link, kind and first words.

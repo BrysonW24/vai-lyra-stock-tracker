@@ -61,7 +61,7 @@ describe('Home, told the screen was laptop width', () => {
     const page = document.createElement('div');
     page.innerHTML = renderToString(<CommandLayout sections={sections} startWide />);
     expect(page.querySelector('[data-home-wide]')).not.toBeNull();
-    expect([...page.querySelectorAll('[data-home-stack="left"] > [data-widget]')].map((cell) => cell.getAttribute('data-widget'))).toEqual(['setups', 'coming-up', 'alerts']);
+    expect([...page.querySelectorAll('[data-home-stack="left"] > [data-widget]')].map((cell) => cell.getAttribute('data-widget'))).toEqual(['telegram', 'setups', 'coming-up', 'alerts']);
     // Told nothing, the server sends the one column every width can draw.
     page.innerHTML = renderToString(<CommandLayout sections={sections} />);
     expect(page.querySelector('[data-home-wide]')).toBeNull();

@@ -22,7 +22,7 @@ import { DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
 import { tradingCurrency } from '@/lib/fx';
 import { ideaForSave, noteIndexAtSale, noteLyrasReading, type PaperIdea } from './paper-idea';
 import { beforeCurrencyCost, currencyCostOn, isOverCash, paperRates, paysCurrencyCost, practiceRoom, ratesFrom, type BeforeCurrencyCost, type PaperRates } from './paper-money';
-import { getPaperAccountSummary as getInMemorySummary, emptyPaperAccountSummary, computeTradeAnalytics, type PaperAccountSummary } from './paper-account-store';
+import { getPaperAccountSummary as getInMemorySummary, emptyPaperAccountSummary, computeTradeAnalytics, withPriceSessions, type PaperAccountSummary } from './paper-account-store';
 import type { OrderIntent } from './types';
 import type { PaperFill } from './paper-bot';
 
@@ -201,6 +201,8 @@ export function rollupPersisted(input: {
     equityCurve: input.equityCurve.length >= 1 ? input.equityCurve : [input.startingCash, equity],
     realisedPnl: analytics.realisedPnl,
     closedTrades: analytics.closedTrades,
+    wins: analytics.wins,
+    losses: analytics.losses,
     winRate: analytics.winRate,
     avgWin: analytics.avgWin,
     avgLoss: analytics.avgLoss,
@@ -393,11 +395,16 @@ async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: 
     // One column holds every cost of the buy. The currency part is also noted beside it, which is how a trade
     // that pays it is told from one made before practice trades did.
     const fees = round2(fill.simulatedFee + (fill.currencyCost ?? 0));
-    const risk = { ...intent.riskSnapshot, currency_cost: fill.currencyCost };
+    let exchange: { rate: number; from: string; to: string; day: string } | undefined;
     if (fill.side === 'buy') {
       const refused = await refusedForCash(supabase, userId, account, fill, intent.id);
       if (refused) return refused;
+      // The rate this buy was worked out at, kept with the trade from 26 Dec 2026 so a later gain can be split into
+      // share price and currency. Only where money was changed. A trade from before has none, and nothing is back-filled.
+      const rate = account.currency ? (await paperRates([fill.symbol], account.currency)).used[0] : undefined;
+      if (rate) exchange = { rate: rate.rate, from: rate.from, to: rate.to, day: rate.session };
     }
+    const risk = { ...intent.riskSnapshot, currency_cost: fill.currencyCost, ...(exchange ? { exchange_rate: exchange } : {}) };
 
     // A buy is saved in one step: all of it or none, and the same order never twice (migration 134).
     if (fill.side === 'buy') {
@@ -656,7 +663,7 @@ export async function readPersistedSummary(
     return rate === null ? [] : [{ ...t, realised_pnl: Number(t.realised_pnl ?? 0) * rate }];
   });
 
-  return rollupPersisted({
+  return withPriceSessions(rollupPersisted({
     positions: ((posRows ?? []) as DbPosition[]).map((p) => ({ symbol: p.symbol, quantity: Number(p.quantity), average_price: Number(p.average_price) })),
     feesBySymbol,
     priceOf,
@@ -669,7 +676,7 @@ export async function readPersistedSummary(
     closedNotCounted: closed.filter((t) => rates.perUnit(t.symbol) === null).map((t) => t.symbol),
     rates,
     currency,
-  });
+  }), data);
 }
 
 /**

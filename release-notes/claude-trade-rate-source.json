@@ -1,0 +1,7 @@
+{
+  "title": "A logged trade keeps the source of its exchange rate",
+  "highlights": [
+    "A trade logged in another currency than your saved cash now keeps who published its exchange rate, and its line names that source."
+  ],
+  "bump": "patch"
+}

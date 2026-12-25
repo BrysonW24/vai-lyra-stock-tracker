@@ -11,8 +11,9 @@
  */
 
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, OctagonMinus, ShieldCheck } from 'lucide-react';
-import { Action, HeadlineFigure, ICON, IconTile, ListCard, Notice, Tag } from '@/components/ScreenKit';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { Action, HeadlineFigure, ICON, ListCard, Tag } from '@/components/ScreenKit';
+import { CheckDots } from '@/components/ScreenKitCharts';
 import { PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { LocalTime } from '@/components/LocalTime';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -44,8 +45,9 @@ export interface TradingReadinessProps {
   tradingMode: TradingMode;
 }
 
-/** Every gate that must pass before live execution is even considered. All honestly unchecked. */
-const REQUIRED_GATES: { label: string; summary: string; requirement: string }[] = [
+/** Every gate that must pass before live execution is even considered. None has a check behind it that could
+ *  meet it, so none is `met`: a gate is only ever marked here with its proof. */
+const REQUIRED_GATES: { label: string; summary: string; requirement: string; met?: true }[] = [
   {
     label: 'Back-tests hold up',
     summary: 'On data never seen',
@@ -88,6 +90,8 @@ const AI_BOUNDARY_POINTS: string[] = [
   'AI may only explain intents. It gets read-only access to a finished pre-trade report, nothing more.',
   'Deterministic code + your approval decide. The risk engine and explicit human sign-off gate everything.',
 ];
+
+const GATES_MET = REQUIRED_GATES.filter((gate) => gate.met).length;
 
 const panels = { switches: 'Safety switches', example: 'Example blocked order', why: 'Why it stays off' };
 // The render's rows (.rows li): 52px, the name 16px semibold (by pixels: on the 15px root, `text-base`
@@ -189,6 +193,7 @@ function ShowAllRow({ label, onPress }: { label: string; onPress: () => void }) 
 
 export function TradingReadiness({ report, killSwitches, demoIntent, unsetLimits = [], tradingMode }: TradingReadinessProps) {
   const [panel, setPanel] = useState<keyof typeof panels | null>(null);
+  const [gate, setGate] = useState<(typeof REQUIRED_GATES)[number] | null>(null);
   const [all, setAll] = useState(false);
   const blocked = report.blocking.length;
   const passed = report.checks.filter(c => c.passed).length;
@@ -196,47 +201,68 @@ export function TradingReadiness({ report, killSwitches, demoIntent, unsetLimits
   const rankSwitch = (id: string) => (SWITCH_ORDER.includes(id) ? SWITCH_ORDER.indexOf(id) : SWITCH_ORDER.length);
   const switches = killSwitches.map((sw, at) => ({ sw, at })).sort((a, b) => rankSwitch(a.sw.id) - rankSwitch(b.sw.id) || a.at - b.at).map(({ sw }) => sw);
 
+  // learn-live-trading-v3.html: Off and how far from on, the gates, then the two display-only rows and the
+  // Paper Bot, which a laptop puts beside them.
   return (
-    <div className="mx-auto max-w-xl space-y-3 pb-8">
-      <PageHeader title="Live trading" backHref="/education" />
-      <section className="terminal-panel rounded-panel p-4">
-        <HeadlineFigure label="Live trading" value="Off" sub={`0 of ${REQUIRED_GATES.length} gates met`} />
-      </section>
-      {/* The render's small capitals over the gates; each gate opens on its full requirement. */}
-      <ListCard title="Before it can turn on" titleLook="label">
-        {REQUIRED_GATES.map(gate => (
-          <li key={gate.label} className="border-b border-line last:border-0">
-            <details>
-              <summary className={`${ROW} cursor-pointer list-none justify-between [&::-webkit-details-marker]:hidden`}>
-                <span className="min-w-0 flex-1"><span className={NAME}>{gate.label}</span>
-                  <span className={UNDER}>{gate.summary}</span></span>
-                <Tag kind="muted">Not met</Tag>
-              </summary>
-              <p className="pb-3 text-sub text-ink-2">{gate.requirement}</p>
-            </details>
-          </li>
-        ))}
-      </ListCard>
-      <ListCard label="Trading safeguards">
-        {(['switches', 'example'] as const).map(key => (
-          <li key={key} className="border-b border-line last:border-0">
-            <button className={ROW} type="button" aria-haspopup="dialog"
-              onClick={() => { setAll(false); setPanel(key); }}>
-              {/* The render's icons: a stop sign for the switches, a shield with a tick for the example. */}
-              <IconTile icon={key === 'switches' ? OctagonMinus : ShieldCheck} group="learn" row />
-              <span className="min-w-0 flex-1"><span className={NAME}>{panels[key]}</span>
-                <span className={UNDER}>{key === 'switches' ? 'Display only' : 'Made-up ticker'}</span></span>
-              <span className="shrink-0 text-sub text-ink-2">{key === 'switches' ? `${killSwitches.length} ready` : `${blocked} blocks`}</span>
-              <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
-            </button>
-          </li>
-        ))}
-      </ListCard>
-      {/* The render's quiet white button: the one gradient on this screen is the Lyra mark. */}
-      <Action href="/paper-bot" quiet wide>Open the Paper Bot</Action>
-      <p className="text-center text-xs text-ink-3">Lyra does not place trades.{' '}
-        <button type="button" className="min-h-[44px] text-blue-info underline" onClick={() => setPanel('why')}>Why it stays off</button>
-      </p>
+    <div className="mx-auto max-w-xl space-y-[12px] pb-8 xl:max-w-[1160px]">
+      <PageHeader title="Live trading" sub="Switched off" backHref="/education" />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-[12px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start xl:gap-[16px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-[12px]">
+          <section aria-label="Live trading" className="terminal-panel grid gap-[12px] rounded-panel p-4">
+            <HeadlineFigure label="Live trading" value="Off" note={`${GATES_MET} of ${REQUIRED_GATES.length} gates met`} />
+            {/* One step a gate, empty until it is met. The line over it says the same count in words. */}
+            <span aria-hidden data-gate-steps className="flex gap-[8px]">
+              {REQUIRED_GATES.map((item, place) => (
+                <span key={item.label} className={`block h-[4px] flex-1 rounded-full ${place < GATES_MET ? 'bg-blue' : 'bg-line-strong'}`} />
+              ))}
+            </span>
+          </section>
+          <ListCard title="Before it can turn on">
+            {REQUIRED_GATES.map((item) => (
+              <li key={item.label} className="border-b border-line last:border-0">
+                <button type="button" aria-haspopup="dialog" className={ROW} onClick={() => setGate(item)}>
+                  <CheckDots passed={item.met ? 1 : 0} total={1} quiet />
+                  <span className={`min-w-0 flex-1 ${NAME}`}>
+                    {item.label}
+                    <span className="sr-only">{item.met ? ', met' : ', not met'}</span>
+                  </span>
+                  <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
+                </button>
+              </li>
+            ))}
+          </ListCard>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-[12px]">
+          <ListCard label="Trading safeguards">
+            {(['switches', 'example'] as const).map(key => (
+              <li key={key} className="border-b border-line last:border-0">
+                <button className={ROW} type="button" aria-haspopup="dialog"
+                  onClick={() => { setAll(false); setPanel(key); }}>
+                  <span className="min-w-0 flex-1"><span className={NAME}>{panels[key]}</span>{' '}
+                    <span className={UNDER}>{key === 'switches' ? 'Display only' : 'Not a real company'}</span></span>
+                  <span className="shrink-0 text-sub text-ink-2">{key === 'switches' ? `${killSwitches.length} ready` : `${blocked} ${blocked === 1 ? 'block' : 'blocks'}`}</span>
+                  <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
+                </button>
+              </li>
+            ))}
+          </ListCard>
+          {/* The one thing a reader can do from here, so it is the main button. */}
+          <Action href="/paper-bot" wide>Open the Paper Bot</Action>
+          <p className="text-center text-xs text-ink-3">Lyra does not place trades.{' '}
+            <button type="button" className="min-h-[44px] text-blue-info underline" onClick={() => setPanel('why')}>Why it stays off</button>
+          </p>
+        </div>
+      </div>
+      <Sheet open={!!gate} title={gate?.label ?? ''} onClose={() => setGate(null)}>
+        {gate && <div className="space-y-3">
+          <div className="flex items-center justify-between gap-[12px]">
+            <p className="min-w-0 text-body text-ink">{gate.summary}</p>
+            <Tag kind={gate.met ? 'good' : 'muted'}>{gate.met ? 'Met' : 'Not met'}</Tag>
+          </div>
+          <p className="text-sub text-ink-2">{gate.requirement}</p>
+          <p className="text-xs text-ink-3">Lyra never ticks a gate ahead of time.</p>
+        </div>}
+      </Sheet>
       <Sheet open={!!panel} title={panel ? panels[panel] : ''} onClose={() => setPanel(null)}>
         {panel === 'why' && <div className="space-y-3 text-sub">
           <p>Live broker execution is off. Lyra tests strategies on paper first, with simulated fills. Every gate must pass before live trading could even be considered.</p>
@@ -257,13 +283,24 @@ export function TradingReadiness({ report, killSwitches, demoIntent, unsetLimits
         {panel === 'example' && <div className="space-y-3 text-sub">
           {/* V4-046 (Lyra-comms ruling): the example is labelled before its first figure. */}
           <p role="note"><DataMark kind="example" /> Demo - not your account. The order and market figures are made up.</p>
-          <Notice kind="caution" headline={blocked ? `Blocked by ${blocked} checks` : 'Checks complete'} lines={[`${passed} passed, ${report.warnings.length} warnings`]} />
+          <HeadlineFigure label="Blocked by" value={blocked === 0 ? 'No checks' : `${blocked} ${blocked === 1 ? 'check' : 'checks'}`} note={`${passed} passed, ${report.warnings.length} warnings`} />
+          {/* What passed against what blocked: amber, never red, which the kit keeps for "down". */}
+          {passed + blocked > 0 && <div>
+            <span aria-hidden data-check-bar className="flex h-[8px] gap-[2px] overflow-hidden rounded-full">
+              {passed > 0 && <span className="block basis-0 bg-ink-3" style={{ flexGrow: passed }} />}
+              {blocked > 0 && <span className="block basis-0 bg-accent" style={{ flexGrow: blocked }} />}
+            </span>
+            <p className="mt-[4px] flex flex-wrap gap-x-[12px] text-xs text-ink-2">
+              <span className="inline-flex min-h-[24px] items-center gap-[6px]"><span aria-hidden className="block h-[10px] w-[10px] rounded-full bg-ink-3" />{passed} passed</span>{' '}
+              <span className="inline-flex min-h-[24px] items-center gap-[6px]"><span aria-hidden className="block h-[10px] w-[10px] rounded-full bg-accent" />{blocked} blocked</span>
+            </p>
+          </div>}
           {/* As the render's sheet: the order, then one line a check, an amber tag on a block (the kit
               keeps red for "down"). */}
           <ul>
             <li className={`${ROW} border-b border-line`}>
-              <span className="min-w-0 flex-1"><span className={NAME}>{demoIntent.symbol} · Example Co</span>
-                <span className={UNDER}>Made-up ticker · {demoIntent.side} {demoIntent.quantity}</span></span>
+              <span className="min-w-0 flex-1"><span className={NAME}>Example Co · {demoIntent.side} {demoIntent.quantity}</span>
+                <span className={UNDER}>{demoIntent.symbol}, a made-up company</span></span>
               <Tag kind="muted">Sample</Tag>
             </li>
             {checks.slice(0, all ? undefined : 2).map(c => (

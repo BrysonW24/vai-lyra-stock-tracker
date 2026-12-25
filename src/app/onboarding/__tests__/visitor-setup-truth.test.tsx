@@ -57,7 +57,7 @@ describe('"Set your goal and risk", with no account', () => {
     await answerAsNew();
     expect(screen.getByRole('button', { name: 'Answer 1 more to continue' })).toHaveProperty('disabled', true);
     press('Conservative');
-    expect(screen.getByText(/^Conservative: Lyra flags a holding for review at a 6% fall/)).toBeTruthy();
+    expect(screen.getByText(/^Conservative: Lyra flags a holding for review at a 5% fall/)).toBeTruthy();
     press('Save answers');
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
     expect(loadOnboardingSummary()).toMatchObject({ tradedBefore: 'no', riskComfort: 'conservative' });
@@ -127,7 +127,7 @@ describe('setup from start to end, with no account', () => {
     ['someone who has traded', /Intermediate/, 8],
   ])('%s sees one count that never changes its total and ends once', async (_, first, questions) => {
     const seen = await walk(first);
-    const counted = Array.from({ length: questions - 1 }, (_, i) => `${i + 2} of ${questions}`);
+    const counted = Array.from({ length: questions - 1 }, (_, i) => `Question ${i + 2} of ${questions}`);
     // The first answer settles how many follow, so the first screen gives its number and no total.
     expect(seen).toEqual(['Question 1', ...counted, 'Last step']);
   });

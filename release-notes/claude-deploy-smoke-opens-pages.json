@@ -1,0 +1,7 @@
+{
+  "title": "Each deploy is checked by opening Lyra's main pages",
+  "highlights": [
+    "After a deploy, Lyra's own check now opens Home, Updates, Portfolio and a stock page in a browser, signed out and in Look around, and fails if any of them shows an error."
+  ],
+  "bump": "patch"
+}

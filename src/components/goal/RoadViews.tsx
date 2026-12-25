@@ -37,7 +37,8 @@ export function RoadLead({ road }: { road: ReadyRoad }) {
 
 export const roadSource = (road: DrawnRoad): string => `US shares with dividends, ${monthWords(road.firstMonth)} to ${monthWords(road.lastMonth)}`;
 
-export function RoadSource({ road }: { road: DrawnRoad }) {
+export function RoadSource({ road, noWayOut }: { road: DrawnRoad; /** Setup says the same words with no link to another page. */ noWayOut?: boolean }) {
+  if (noWayOut) return <p className="text-xs leading-relaxed text-ink-3">{roadSource(road)} · {'Research,\u00a0not\u00a0advice'}</p>;
   return <SourceLine source={roadSource(road)} />;
 }
 
@@ -77,7 +78,7 @@ export function AddingMore({ road }: { road: ReadyRoad }) {
   );
 }
 
-const Credit = ({ name, href }: { name: string; href: string }) => (
+export const Credit = ({ name, href }: { name: string; href: string }) => (
   <a href={href} target="_blank" rel="noopener noreferrer" className={NOTICE_LINK}>{name}</a>
 );
 
@@ -163,12 +164,12 @@ export function NothingToDraw({ lines, button, href = '/goal/set' }: { lines: st
   );
 }
 
-export function RoadPicture({ road, tall }: { road: ReadyRoad; tall?: boolean }) {
+export function RoadPicture({ road, tall, noWayOut }: { road: ReadyRoad; tall?: boolean; /** Setup draws it with no button to another page. */ noWayOut?: boolean }) {
   return (
     <>
       <RoadLead road={road} />
       <RoadFan road={road} tall={tall} />
-      {road.monthlyAmount > 0 ? null : <div className="px-[16px] pb-[8px]"><Action quiet wide href="/goal/set">{ADD_MONTHLY}</Action></div>}
+      {road.monthlyAmount > 0 || noWayOut ? null : <div className="px-[16px] pb-[8px]"><Action quiet wide href="/goal/set">{ADD_MONTHLY}</Action></div>}
     </>
   );
 }

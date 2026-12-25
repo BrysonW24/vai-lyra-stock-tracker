@@ -1,8 +1,0 @@
-{
-  "title": "Two stock page rows that could go missing",
-  "highlights": [
-    "\"Everything older\" stays under What is new when a second read of the full list does not come back.",
-    "\"Who is buying and selling\" says when what big investors hold did not load, where the card used to be left out."
-  ],
-  "bump": "patch"
-}

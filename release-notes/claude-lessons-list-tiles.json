@@ -1,0 +1,9 @@
+{
+  "title": "Your lessons, as pictures",
+  "highlights": [
+    "Every lesson now sits on one page, each opening on a small version of its own picture.",
+    "A filled dot marks a lesson you have done and a ring one you have not, with a count for each track.",
+    "Open it from Guides with Lessons in pictures."
+  ],
+  "bump": "minor"
+}

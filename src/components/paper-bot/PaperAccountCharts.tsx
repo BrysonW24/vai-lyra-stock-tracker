@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { PieChart, BarChart2, TrendingUp, Globe } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
+import { formatSessionDay } from '@/lib/format';
 import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 
 const SECTOR_MAP: Record<string, string> = {
@@ -57,6 +58,8 @@ interface Position {
   currentPrice: number; marketValue: number;
   unrealisedPnl: number; unrealisedPnlPct: number;
   currency?: 'USD' | 'AUD' | null;
+  /** Lyra has no price for it now: its value, percent and profit are worked from the entry price and say nothing. */
+  priceMissing?: boolean;
 }
 
 /** A share's price in the currency it trades in; plain dollars when the account does not name one. */
@@ -68,7 +71,7 @@ const profitOf = (value: number, currency?: string) => {
   return `${value < 0 ? '-' : '+'}${currency === undefined ? `$${size.toFixed(0)}` : wholeMoneyNamed(size, currency)}`;
 };
 
-interface Benchmark { label: string; symbol: string; points: number[]; }
+interface Benchmark { label: string; symbol: string; points: number[]; /** The exchange day of the last point. */ to?: string; }
 
 // ─── SVG helpers ─────────────────────────────────────────────────────────────
 function pathFor(values: number[], w: number, h: number, min: number, max: number, pad = 8) {
@@ -172,12 +175,30 @@ function HorizBars({ bars }: { bars: { label: string; pct: number; color: string
 
 // ─── P&L per position ────────────────────────────────────────────────────────
 function PnlBars({ positions, colors, currency }: { positions: Position[]; colors: string[]; currency?: string }) {
-  const max = Math.max(...positions.map(p => Math.abs(p.unrealisedPnlPct)), 0.1);
+  const max = Math.max(...positions.filter(p => !p.priceMissing).map(p => Math.abs(p.unrealisedPnlPct)), 0.1);
   return (
     <ul className="space-y-3">
       {positions.map((p, i) => {
         const up = p.unrealisedPnl >= 0;
         const barPct = Math.min(100, (Math.abs(p.unrealisedPnlPct) / max) * 100);
+        // No price now: no percent, no profit, no bar and no "now" figure, the same as the list above says.
+        if (p.priceMissing) return (
+          <li key={p.symbol} data-no-price>
+            <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: colors[i % colors.length] }} />
+                <TickerLogo symbol={p.symbol} size={14} />
+                <span className="font-mono text-xs font-bold text-ink-title">{p.symbol}</span>
+              </div>
+              <span className="text-xs text-ink-3">No price yet</span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-panel" />
+            <div className="flex justify-between mt-0.5 tabular-nums">
+              <span className="text-xs text-ink-dim/80">entry {priceOf(p, p.avgEntryPrice)}</span>
+              <span className="text-xs text-ink-dim/80">{p.quantity} shares</span>
+            </div>
+          </li>
+        );
         return (
           <li key={p.symbol}>
             <div className="flex items-center justify-between mb-1">
@@ -229,7 +250,7 @@ function BenchmarkChart({
   ];
 
   if (allSeries.length === 0) {
-    return <p className="text-xs text-ink-dim/80 py-4 text-center">No benchmark data yet - execute a paper trade to start tracking</p>;
+    return <p className="text-xs text-ink-dim/80 py-4 text-center">No benchmark data yet - execute a practice trade to start tracking</p>;
   }
 
   const allValues = allSeries.flatMap(s => s.points);
@@ -353,10 +374,11 @@ function BenchmarkChart({
       </div>
 
       <p className="mt-2 text-xs text-ink-dim/80">
-        All series indexed to 100 at start. NASDAQ + ASX 200 are the last 30 days of live Yahoo Finance
-        data; Session is your live paper run, which spans a different (usually shorter) window - so the
-        lines share an index, not a calendar. Compare the shapes, not a head-to-head % return.
+        Every line starts at 100. Session is your practice run, which can cover fewer days, so compare the shapes and not the returns.
       </p>
+      {benchmarks.length > 0 && <p data-benchmark-source className="mt-1 text-xs text-ink-dim/80">
+        {`Daily prices over 30 days: Yahoo Finance, ${benchmarks.map(({ label, to }) => `${label} ${to ? `to ${formatSessionDay(to)}` : 'last day not read'}`).join(', ')}`}
+      </p>}
     </div>
   );
 }
@@ -458,7 +480,7 @@ export function PaperAccountCharts({ positions, totalMarketValue, equityCurve, s
             {benchmarkLoading
               ? <div className="flex items-center gap-2 py-6 justify-center text-ink-dim">
                   <div className="h-4 w-4 animate-spin rounded-full border-2 border-pending border-t-transparent" />
-                  <span className="text-xs">Fetching live market data…</span>
+                  <span className="text-xs">Fetching market data…</span>
                 </div>
               : <BenchmarkChart benchmarks={benchmarks} equityCurve={equityCurve} startingEquity={startingEquity} />
             }
