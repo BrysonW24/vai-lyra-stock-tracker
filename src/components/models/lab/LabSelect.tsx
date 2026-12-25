@@ -124,9 +124,9 @@ export function LabOptionList({
   const reasonPrefix = useId();
   return (
     <ul role="listbox" aria-label={ariaLabel} className={className}>
-      {options.map((o) => {
+      {options.map((o, place) => {
         const active = o.value === value;
-        const reasonId = `${reasonPrefix}-${o.value}-reason`;
+        const reasonId = `${reasonPrefix}-${place}-reason`;
         return (
           <li key={o.value}>
             <button

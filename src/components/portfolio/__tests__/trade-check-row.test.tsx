@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TradeCheckRow } from '@/components/portfolio/TradeCheckRow';
 import { oneNameLimit } from '@/lib/size-limit';
+import { handOver } from '@/lib/hand-over';
 import { plannedReason, savePlannedReason, tradeCheckHref } from '@/lib/trade-check';
 import type { PortfolioHolding } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -38,14 +39,38 @@ describe('Check a trade first', () => {
     type('Price per share', '100');
     const facts = (await screen.findByRole('region', { name: 'What this trade would do' })).textContent;
     expect(facts).toContain('You get');
-    expect(facts).toContain('Cost to buy and sell');
-    expect(facts).toContain('Gain before tax');
+    expect(facts).toContain('Cost to sellAbout A$7.56');
+    // $80 on the price of 4 shares, less US$5.04 to sell them.
+    expect(facts).toContain('Gain after costs, before taxUS$74.96');
     expect(facts).toMatch(/capital gains tax discount\.\s*You reach 12 months after \d+ \w{3} \d{4}, 26\d days away\./);
     expect(facts).not.toMatch(/should|recommend/i);
     // Breaking even is only a buyer's question.
     expect(facts).not.toContain('would have to rise');
     fireEvent.click(screen.getByRole('button', { name: 'Buying' }));
     expect(screen.getByRole('region', { name: 'What this trade would do' }).textContent).toContain('would have to rise');
+  });
+
+  it('names the rate, its source and its day once a figure is converted, and not for a book all in one currency', async () => {
+    const check = async (holdings: PortfolioHolding[], ticker: string) => {
+      render(<ul><TradeCheckRow holdings={holdings} base="AUD" limit={oneNameLimit()} /></ul>);
+      type('Ticker', ticker);
+      type('Shares', '1');
+      type('Price per share', '100');
+      return (await screen.findByRole('region', { name: 'What this trade would do' })).querySelector('[data-rate-from]')?.textContent ?? null;
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: 1.5, rateSession: '2026-12-23' }))));
+    expect(await check([], 'NVDA')).toBe('Converted at 1.5 AUD per USD (Yahoo Finance, Wed 23 Dec)');
+    cleanup();
+    // An Australian buy beside a US holding: the share is worked out through the rate.
+    expect(await check([nvda], 'CBA.AX')).toBe('Converted at 1.5 AUD per USD (Yahoo Finance, Wed 23 Dec)');
+    cleanup();
+    expect(await check([], 'CBA.AX')).toBeNull();
+    cleanup();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: 1.5 }))));
+    expect(await check([], 'NVDA')).toBe('Converted at 1.5 AUD per USD (Yahoo Finance)');
+    cleanup();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: null }))));
+    expect(await check([], 'NVDA')).toBeNull();
   });
 
   it('keeps the reason on this device under the ticker', () => {
@@ -82,13 +107,16 @@ describe('the size limit in its words', () => {
 
 describe('opened from a link for one name', () => {
   const box = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
-  const arrive = (href: string) => window.history.replaceState(null, '', href);
+  const arrive = (href: string, name?: string) => {
+    if (name) handOver('trade-check', name);
+    window.history.replaceState(null, '', href);
+  };
   const row = (holdings: PortfolioHolding[] = [{ ...nvda, currentPrice: 100.123456 }]) =>
     render(<ul><TradeCheckRow holdings={holdings} base="AUD" limit={oneNameLimit()} /></ul>).container.querySelector('details')!;
 
   it('opens on that name with its last price and any reason kept, and waits for the shares', () => {
     savePlannedReason('NVDA', 'Too big a part of it');
-    arrive(tradeCheckHref('NVDA', 'sell'));
+    arrive(tradeCheckHref('sell'), 'NVDA');
     expect(row().open).toBe(true);
     expect([box('Ticker').value, box('Price per share').value, box('Shares').value]).toEqual(['NVDA', '100.1235', '']);
     expect(screen.getByRole('button', { name: 'Selling' }).getAttribute('aria-pressed')).toBe('true');
@@ -98,7 +126,7 @@ describe('opened from a link for one name', () => {
   });
 
   it('is used once: the address goes back to the page, so a refresh opens it as usual', () => {
-    arrive('/portfolio?view=all#check-buy-NVDA');
+    arrive('/portfolio?view=all#check-buy', 'NVDA');
     row();
     expect(window.location.pathname + window.location.search + window.location.hash).toBe('/portfolio?view=all');
   });
@@ -106,7 +134,7 @@ describe('opened from a link for one name', () => {
   it('opens when the address changes while the page is showing', () => {
     const details = row();
     expect(details.open).toBe(false);
-    arrive('/portfolio#check-buy-CBA.AX');
+    arrive('/portfolio#check-buy', 'CBA.AX');
     fireEvent(window, new window.Event('hashchange'));
     expect(details.open).toBe(true);
     expect(box('Ticker').value).toBe('CBA.AX');
@@ -114,11 +142,18 @@ describe('opened from a link for one name', () => {
 
   it('leaves the price blank when Lyra has none it can stand behind', () => {
     for (const patch of [{ marketValue: Number.NaN }, { splitCheck: 'pending' as const }]) {
-      arrive(tradeCheckHref('NVDA'));
+      arrive(tradeCheckHref(), 'NVDA');
       row([{ ...nvda, currentPrice: 100, ...patch }]);
       expect(box('Price per share').value).toBe('');
       cleanup();
     }
+  });
+
+  it('opens empty, on the ticker box, when no name came with the link, as in a new tab', () => {
+    arrive('/portfolio#check-sell');
+    expect(row().open).toBe(true);
+    expect([box('Ticker').value, box('Price per share').value]).toEqual(['', '']);
+    expect(document.activeElement).toBe(box('Ticker'));
   });
 
   it('stays closed, and leaves the address alone, for any other link', () => {

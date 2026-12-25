@@ -299,7 +299,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filing
         ) : sameQuarter.length < 2 ? (
           <Notice headline="Not enough filings to compare" lines={[`Only ${sameQuarter.length} filing for the quarter to ${dayWritten(quarter as string)} has been read.`]} />
         ) : convergence.length > 0 ? (
-          <ListCard label="Held by several managers" foot={[`Counts each manager's ${HOLDINGS_READ} largest holdings only.`]}>
+          <ListCard label="Held by several managers" foot={[`Counts each manager's ${HOLDINGS_READ} largest holdings only${quarter ? `, for the quarter to ${dayWritten(quarter)}` : ''}.`]}>
             {convergence.map(({ symbol, count, name, did }) => (
               <TickerRow key={symbol} symbol={symbol} company={companyLine(name, groups[symbol])} value={`${count} of ${withPositions}`} sub={did} />
             ))}

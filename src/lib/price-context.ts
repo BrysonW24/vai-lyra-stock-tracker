@@ -6,6 +6,8 @@
  * is expected, so the words say where the price sits and never that it is wrong. It never changes the score.
  */
 
+import { dayLabel } from '@/lib/local-day';
+
 export interface PriceRow {
   symbol: string;
   /** Price over the last 12 months of earnings per share. Zero or less: no profit. */
@@ -71,4 +73,12 @@ export function priceLines({ measure, value, middle, others, place }: PriceConte
     place === 'dearer' ? 'So it is dearer than most of them.' : place === 'cheaper' ? 'So it is cheaper than most of them.' : 'So it is near the middle.',
     place === 'cheaper' ? 'A low figure can mean trouble is expected, not a bargain.' : 'A high figure can mean fast growth is expected, not that the price is wrong.',
   ];
+}
+
+/** Where this name's own figures came from and the day they were stored: "Finnhub, stored Sat 19 Dec". Null when neither was kept. */
+export function priceFrom({ source, asOf }: Pick<PriceContext, 'source' | 'asOf'>): string | null {
+  const name = source?.startsWith('Finnhub') ? 'Finnhub' : source;
+  const day = asOf && /^\d{4}-\d\d-\d\d$/.test(asOf) ? dayLabel(asOf) : null;
+  if (name && day) return `${name}, stored ${day}`;
+  return name ?? (day ? `Stored ${day}` : null);
 }

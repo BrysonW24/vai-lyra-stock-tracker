@@ -21,8 +21,8 @@ import { SKELETON } from '@/components/phone/Figure';
  * of what is done. Each row opens that one question and comes back home; every question also stays
  * in Change my setup.
  *
- * Truth comes from getSetupStatus() (real per-user DB state), with Solo's browser-local book layered
- * on top, and the setup summary's list of skipped questions. A setup finished before skipping
+ * Truth comes from getSetupStatus() (real per-user DB state), with what this browser keeps for a reader
+ * who is not signed in layered on top, and the setup summary's list of skipped questions. A setup finished before skipping
  * existed has no such list, so only the four questions this card always showed are listed for it.
  */
 
@@ -108,7 +108,7 @@ export function SimpleSetup({
       label: 'Set your goal and risk',
       unlocks: 'Tunes every read, the AI too, to your experience and the risk you can sit through.',
       href: beat('profile'),
-      done: !skippedHere('profile') && (status.profileComplete || (soloMode && Boolean(local?.profile))),
+      done: !skippedHere('profile') && (status.profileComplete || (!status.signedIn && Boolean(local?.profile))),
       always: true,
     },
     {
@@ -176,6 +176,8 @@ export function SimpleSetup({
 
   // Someone who has not been through setup yet starts it; everyone else changes it.
   const fresh = !status.signedIn && !local?.onboarded;
+  // Setup opens where its reader left off by itself. Only Solo needs the word, past its "already set up" cookie.
+  const start = soloMode ? '/onboarding?resume=1' : '/onboarding';
 
   // On a first day the open row ends in its next step as Home's one gradient button ("Add what you
   // own", the First day frame); Connect Telegram turns quiet beside it (src/lib/home-gradient.ts).
@@ -253,7 +255,7 @@ export function SimpleSetup({
       ) : null}
       <div className="flex items-center justify-between gap-3 border-t border-line/70 px-4">
         <Link
-          href={fresh ? '/onboarding?resume=1' : CHANGE_SETUP_HREF}
+          href={fresh ? start : CHANGE_SETUP_HREF}
           className="flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline"
         >
           {fresh ? 'Set up Lyra' : 'Change my setup'}

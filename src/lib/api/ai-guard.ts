@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { readTextCapped } from '@/lib/api/size-limit';
 import { getSessionUser } from '@/lib/supabase/server';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { resolveHostedEntitlement } from '@/lib/ai/entitlement';
@@ -133,8 +134,8 @@ export async function guardAiRoute<T>(
     };
   }
 
-  const raw = await request.text();
-  if (raw.length > maxBytes) {
+  const raw = await readTextCapped(request, maxBytes);
+  if (raw === null) {
     return {
       ok: false,
       response: NextResponse.json({ ok: false, reason: 'payload_too_large' }, { status: 413 }),

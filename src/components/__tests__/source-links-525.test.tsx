@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/' }));
 
 import { LiveWire } from '@/components/LiveWire';
-import { TickerDetail } from '@/components/TickerDetail';
+import { ScoreFiguresPanel } from '@/components/tickers/ScoreDetail';
 import { TickerMonthPrice } from '@/components/tickers/TickerMonthPrice';
 import { buildLiveWire } from '@/lib/feed';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -74,12 +74,12 @@ describe('the wire carries each row\'s stored source', () => {
   });
 });
 
+// The link sits beside the price in the figures behind the score, on More about, one tap from the ticker page.
 describe('the ticker page links its prices to the original', () => {
-  const INTEL = { news: [], newsSource: 'sample' as const, pageMode: 'solo' as const };
 
   it('links the price to the symbol\'s Yahoo Finance quote page with the read time', () => {
     const signal = { ...demoDashboardData.signals[0], symbol: 'BHP.AX', sample: false, lastUpdated: '2026-12-12T06:10:00Z' };
-    const html = renderToStaticMarkup(<TickerDetail signal={signal} intel={INTEL} />);
+    const html = renderToStaticMarkup(<ScoreFiguresPanel signal={signal} mode="solo" />);
     expect(html).toContain('href="https://finance.yahoo.com/quote/BHP.AX"');
     expect(html).toMatch(/Source: Yahoo Finance<\/span>/);
     expect(html).toContain('dateTime="2026-12-12T06:10:00Z"');
@@ -87,7 +87,7 @@ describe('the ticker page links its prices to the original', () => {
 
   it('gives a sample figure no source link, since it was not read from anywhere', () => {
     const signal = { ...demoDashboardData.signals[0], sample: true };
-    const html = renderToStaticMarkup(<TickerDetail signal={signal} intel={INTEL} />);
+    const html = renderToStaticMarkup(<ScoreFiguresPanel signal={signal} mode="solo" />);
     expect(html).not.toContain('finance.yahoo.com/quote/');
   });
 

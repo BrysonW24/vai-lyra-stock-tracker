@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { loadAi } from '@/lib/account';
 import { aiFailureMessage, normaliseAiFailureReason } from '@/lib/ai/failures';
 import { bumpAiUsage } from '@/lib/usage-store';
+import { LocalTime } from '@/components/LocalTime';
 
 interface Summary {
   summary: string;
@@ -28,6 +29,12 @@ const WHY: Record<string, string> = {
 };
 /** Where a written summary is kept for the visit, per name. */
 const KEPT = 'lyra.researchSummary.v1.';
+/** When a kept summary was written. One kept without a time gives null, never a guessed one. */
+function readWrittenAt(kept: unknown): string | null {
+  const at = kept && typeof kept === 'object' ? (kept as { writtenAt?: unknown }).writtenAt : null;
+  return typeof at === 'string' && Number.isFinite(Date.parse(at)) ? at : null;
+}
+
 const TRY_AGAIN = "Couldn't write a summary just now. Try again in a moment.";
 
 /**
@@ -48,15 +55,18 @@ export function summaryFailureText(code: string | undefined): string {
 export function ResearchSummary({ symbol }: { symbol: string }) {
   const [phase, setPhase] = useState<'idle' | 'loading' | 'done' | 'failed'>('idle');
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [writtenAt, setWrittenAt] = useState<string | null>(null);
   const [why, setWhy] = useState('');
 
   // Opening or shutting another row on the More about screen redraws the page, and shutting this row removes
   // it: a summary already written is kept for the visit, so it is neither lost nor paid for twice.
   useEffect(() => {
     try {
-      const kept = readSummary(JSON.parse(window.sessionStorage.getItem(KEPT + symbol) ?? 'null'));
+      const stored: unknown = JSON.parse(window.sessionStorage.getItem(KEPT + symbol) ?? 'null');
+      const kept = readSummary(stored);
       if (kept) {
         setSummary(kept);
+        setWrittenAt(readWrittenAt(stored));
         setPhase('done');
       }
     } catch {
@@ -76,10 +86,12 @@ export function ResearchSummary({ symbol }: { symbol: string }) {
       .then((data: { ok?: boolean; result?: unknown; reason?: string; error?: string }) => {
         const read = data?.ok ? readSummary(data.result) : null;
         if (read) {
+          const at = new Date().toISOString();
           setSummary(read);
+          setWrittenAt(at);
           setPhase('done');
           try {
-            window.sessionStorage.setItem(KEPT + symbol, JSON.stringify(read));
+            window.sessionStorage.setItem(KEPT + symbol, JSON.stringify({ ...read, writtenAt: at }));
           } catch {
             /* storage is off: the summary still shows */
           }
@@ -116,6 +128,8 @@ export function ResearchSummary({ symbol }: { symbol: string }) {
           )}
           {summary.citations.length > 0 && <p className="text-xs text-ink-3">Sources: {summary.citations.join(', ')}</p>}
           {summary.confidence && <p className="text-xs text-ink-3">Confidence: {summary.confidence}</p>}
+          {/* When the words were written, not the day of the figures in them. */}
+          {writtenAt && <p className="text-xs text-ink-3">Written at <LocalTime iso={writtenAt} /></p>}
         </div>
       )}
     </section>

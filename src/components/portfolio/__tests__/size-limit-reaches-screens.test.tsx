@@ -3,10 +3,11 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
-import { SimpleNeedsYou } from '@/components/simple/SimpleNeedsYou';
+import { NextForYou } from '@/components/simple/NextForYou';
 import { addLocalHolding } from '@/lib/local-portfolio';
 import { saveOnboardingSummary, type OnboardingSummary } from '@/lib/onboarding-summary';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
+import { handOver } from '@/lib/hand-over';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }));
@@ -51,7 +52,8 @@ const answered = (maxPositionSizePct: number) =>
 
 /** One share more of NVDA, checked from the link: still about 15% to 16% of the book. */
 async function checked(over: Partial<DashboardData>) {
-  window.history.replaceState(null, '', '/portfolio#check-buy-NVDA');
+  handOver('trade-check', 'NVDA');
+  window.history.replaceState(null, '', '/portfolio#check-buy');
   render(<PortfolioView data={data(over)} />);
   fireEvent.change(await screen.findByLabelText('Shares'), { target: { value: '1' } });
   return (await screen.findByRole('region', { name: 'What this trade would do' })).textContent;
@@ -80,18 +82,27 @@ describe('the trade check on Portfolio', () => {
   });
 });
 
-describe('Needs you on Home', () => {
+describe('Needs a look on Portfolio', () => {
+  it('checks two currencies at the rate the page has read', async () => {
+    const two = [holding('NVDA', 1500, Number.NaN), { ...holding('CBA.AX', 1500, Number.NaN), currency: 'AUD' }] as PortfolioHolding[];
+    render(<PortfolioView data={data({ portfolio: two, fx: { asOf: '24 Dec', usdPer: { AUD: 0.5 } } })} limits={{ riskComfort: null, maxPositionPct: 50 }} />);
+    expect(await screen.findByText('NVDA is 67% of your portfolio')).toBeTruthy();
+    expect(screen.queryByText('CBA.AX is 33% of your portfolio')).toBeNull();
+  });
+});
+
+describe('Next for you on Home', () => {
   const home = (mode: 'solo' | 'supabase', maxPositionPct: number | null) =>
-    render(<SimpleNeedsYou mode={mode} maxPositionPct={maxPositionPct} holdings={book} watchlist={[]} watchedSymbols={[]} signals={[]} nowIso="2026-12-24T03:00:00Z" />).container.textContent;
+    render(<NextForYou place={mode === 'solo' ? 'solo' : 'account'} reader="r" away={[]} events={[]} calendarSource="live" mode={mode} maxPositionPct={maxPositionPct} holdings={book} watchlist={[]} watchedSymbols={[]} signals={[]} nowIso="2026-12-24T03:00:00Z" />).container.textContent;
 
   it('holds the same holding to the number it is handed, on an account and in Solo', () => {
-    expect(home('supabase', 10)).toMatch(/NVDA is 15% of your holdings, above your 10% limit\./);
+    expect(home('supabase', 10)).toMatch(/AMD is 17% of your portfolioAbove your limit of 10% in one name/);
     cleanup();
-    expect(home('solo', 10)).toMatch(/NVDA is 15% of your holdings, above your 10% limit\./);
+    expect(home('solo', 10)).toMatch(/AMD is 17% of your portfolioAbove your limit of 10% in one name/);
   });
 
   it('says nothing about it when none was saved, whatever this device holds', () => {
     answered(10);
-    expect(home('supabase', null)).not.toContain('10% limit');
+    expect(home('supabase', null)).not.toContain('limit of 10%');
   });
 });

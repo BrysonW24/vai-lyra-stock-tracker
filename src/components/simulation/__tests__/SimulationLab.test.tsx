@@ -24,7 +24,7 @@ const type = (label: string, next: string) => {
 };
 
 describe('SimulationLab', () => {
-  it('sizes $1,000 at $50 with a 10% stop and 20% target as 20 shares, $100 risk for $200', () => {
+  it('sizes $1,000 at $50 with a 10% stop and 20% target as 20 shares, risking $111.20 for $188.80 once the $11.20 to buy and sell is counted', () => {
     render(<SimulationLab portfolio={portfolio} signals={signals} />);
     type('Trade amount', '1000');
     type('Entry price', '50');
@@ -34,9 +34,10 @@ describe('SimulationLab', () => {
     expect(value('Shares')).toBe('20.00');
     expect(value('Stop price')).toBe('$45.00');
     expect(value('Target price')).toBe('$60.00');
-    expect(value('Risk (USD)')).toBe('$100.00');
-    expect(value('Reward (USD)')).toBe('$200.00');
-    expect(value('R:R ratio')).toBe('2.00');
+    expect(value('Risk (USD)')).toBe('$111.20');
+    expect(value('Reward (USD)')).toBe('$188.80');
+    expect(value('R:R ratio')).toBe('1.70');
+    expect(screen.getByText('Every result counts about $11.20 to buy and sell.')).toBeTruthy();
   });
 
   it('keeps invalid numeric drafts visible and uses only accepted values', () => {

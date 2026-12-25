@@ -1,8 +1,13 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { DRAWN, FEW, LOST, serveFlags } from './flags-sample';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
+import { FALL_STATES } from './fall-states';
+import { LINE_STATES } from './line-states';
+import { TILE_STATES } from './tile-states';
+import { reader, signIn, type SampleUser } from './session';
 import { smallTargets } from './tap-sizes';
+import { BODY_FLOOR_PX, CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX, TEXT_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
 
 /**
  * Pictures of signed-in screens on made-up rows, for a person to set beside the mockups.
@@ -11,21 +16,27 @@ import { smallTargets } from './tap-sizes';
  * an error, sends the reader away to sign in, shows the crash page, or a sheet will not open. CI keeps the folder:
  *   signed-in-pictures/<account state>/<screen>-<width>-<theme>.png        the screen as it first shows
  *   signed-in-pictures/<account state>/<screen>-<width>-<theme>-full.png   its whole length
- *   signed-in-pictures/tap-sizes/<account state>-<screen>-<width>.txt      anything tappable under 44px, as a list,
- *                                                                          measured as a touch phone at 375
- * The tap-size list is a report for a person to read. It fails nothing.
+ *   signed-in-pictures/tap-sizes/<account state>-<screen>-<width>.txt      anything pressable under the floor, as a list:
+ *                                                                          44px as a touch phone, 24px with a mouse
+ *                                                                          at 1280
+ *   signed-in-pictures/sideways/<account state>-<screen>-<width>.txt       made only when the page scrolls sideways:
+ *                                                                          how far, and what sticks out
+ * Safari's engine (the project `iphone`) keeps the same folders under signed-in-pictures/safari, phone widths only.
+ * The two lists are reports for a person to read. They fail nothing.
  */
-type SampleUser = { id: string; email: string };
-const ROWS = JSON.parse(readFileSync(join(__dirname, 'rows.json'), 'utf8')) as { users: SampleUser[] };
-const reader = (email: string) => ROWS.users.find((user) => user.email === email)!;
 
 /** The two account states every screen is pictured in. */
 const STATES = [
   { name: 'alerts-on', user: reader('alerts-reader@example.test') },
   { name: 'briefs-only', user: reader('briefs-reader@example.test') },
 ];
-const WIDTHS = [375, 1280];
-const THEMES = ['light', 'dark'] as const;
+/** The three phone widths the founder has every screen checked at, and a laptop. */
+const WIDTHS = [320, 375, 430, 1280];
+/** Dark changes colours and not layout, so the narrowest and widest phones are pictured in light alone. */
+const themesAt = (width: number) => (width === 320 || width === 430 ? (['light'] as const) : (['light', 'dark'] as const));
+const safari = (page: Page) => page.context().browser()?.browserType().name() === 'webkit';
+/** Where this engine's pictures go. */
+const folderFor = (page: Page) => (safari(page) ? 'signed-in-pictures/safari' : 'signed-in-pictures');
 
 const dialog = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name });
 
@@ -53,12 +64,27 @@ const SCREENS: Screen[] = [
   {
     name: 'alerts-sheet-list', path: '/watchlist',
     open: async (page) => {
-      await page.getByRole('button', { name: /Alerts on for \d+ of \d+|Connect alerts|Alerts paused|Choose your alerts/ }).first().click();
+      await page.getByRole('button', { name: /Alerts on for \d+ of \d+|Connect alerts|Alerts paused|Briefs only|Choose your alerts/ }).first().click();
       await expect(dialog(page, /^Alerts$/)).toBeVisible();
     },
   },
+  { name: 'watchlist', path: '/watchlist' },
   { name: 'home', path: '/' },
+  // Home's card with made-up names, a contract and insider purchases: on Home itself they depend on the day.
+  { name: 'ones-to-watch', path: '/visual-library/ones-to-watch', only: ['alerts-on'] },
   { name: 'portfolio', path: '/portfolio' },
+  { name: 'updates', path: '/updates' },
+  // Only its bell differs between the two account states, so it is pictured once.
+  { name: 'stock-page', path: '/tickers/NVDA', only: ['alerts-on'] },
+  {
+    // One reader has kept four pretend trades, the other none.
+    name: 'track-record-pretend-trades', path: '/track-record',
+    open: async (page) => {
+      // The row takes the tap. On a touch phone its press area lies over the name, which Playwright reads as covered.
+      await page.locator('summary').filter({ hasText: 'Your pretend trades' }).click();
+      await expect(page.getByText(/^(Against the .+, same days|No pretend trades yet)$/)).toBeVisible();
+    },
+  },
 ];
 
 /**
@@ -69,6 +95,12 @@ const pairing = (lastsMs: number) => async (page: Page) => {
   await page.route('**/api/notifications/telegram/pair', (route) =>
     route.fulfill({ json: { ok: true, url: 'https://t.me/sample_lyra_bot?start=sample-token', expiresAt: new Date(Date.now() + lastsMs).toISOString() } }));
   await page.addInitScript(() => { window.open = () => null; });
+};
+/** The road is drawn from a library's own file, read by the build under test. When that is down the card says so, which is a screen too. */
+const ROAD_OR_FAILED = /^(Would have reached |Where those stretches ended$|The market history did not load)/;
+const toTheGoal = async (page: Page) => {
+  await page.getByRole('radio', { name: /^To 20\d\d$/ }).click();
+  await expect(page.getByText(ROAD_OR_FAILED).first()).toBeVisible({ timeout: 30_000 });
 };
 const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promise<void> })[] = [
   { name: 'telegram-not-connected', path: '/telegram', user: reader('new-reader@example.test') },
@@ -86,45 +118,134 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
       await expect(page.getByText('That 10-minute link has run out.')).toBeVisible({ timeout: 30_000 });
     },
   },
+  {
+    // The one reader with a scanned stock and a practice account, so the plan has a size and the sheet a price.
+    name: 'pretend-trade-sheet', path: '/plan', user: reader('trying-reader@example.test'),
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Try it with pretend money' }).click();
+      await expect(dialog(page, 'Try it with pretend money').getByText('Practice cash left')).toBeVisible({ timeout: 45_000 });
+    },
+  },
+  // The goal's three readers: set today, behind its path, ahead of it. A reader with no goal is in every Home above.
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-set-reader@example.test'), open: toTheGoal },
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-behind-reader@example.test'), open: toTheGoal },
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-ahead-reader@example.test'), open: toTheGoal },
+  { name: 'goal', path: '/goal', user: reader('goal-behind-reader@example.test'), open: async (page) => { await expect(page.getByText(ROAD_OR_FAILED).first()).toBeAttached({ timeout: 30_000 }); } },
+  { name: 'goal-set', path: '/goal/set', user: reader('goal-behind-reader@example.test') },
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },
+  // Did stronger flags pay, from made-up flags: the chart, a bar pressed, how sure it is, and a band too small to draw.
+  { name: 'stronger-flags', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN) },
+  {
+    name: 'stronger-flags-band', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN),
+    open: async (page) => {
+      await page.getByRole('button', { name: /^90 and over/ }).click();
+      await expect(dialog(page, 'Scored 90 and over, after 20 days').getByText('92 more')).toBeVisible();
+    },
+  },
+  {
+    name: 'stronger-flags-how-sure', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN),
+    open: async (page) => {
+      // The row itself, as the pretend trades row above: in Safari's engine it takes the press for its words.
+      await page.locator('summary').filter({ hasText: 'How sure is this?' }).click();
+      // The list, not its words: the closed row's small line says the same.
+      await expect(page.getByRole('list', { name: 'The likely range for each count' })).toBeVisible();
+    },
+  },
+  { name: 'stronger-flags-few', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, FEW) },
+  {
+    name: 'stronger-flags-lost', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, LOST, { falling: true }),
+    open: async (page) => expect(page.getByText(/but still lost \d+\.\d% on average/)).toBeVisible(),
+  },
+  {
+    name: 'stronger-flags-band-waiting', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { band: 'waits' }),
+    open: async (page) => {
+      await page.getByRole('button', { name: /^90 and over/ }).click();
+      await expect(dialog(page, 'Scored 90 and over, after 20 days').getByText('Loading the flags...')).toBeVisible();
+    },
+  },
+  {
+    name: 'stronger-flags-band-failed', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { band: 'fails' }),
+    open: async (page) => {
+      await page.getByRole('button', { name: /^90 and over/ }).click();
+      await expect(dialog(page, 'Scored 90 and over, after 20 days').getByText('These flags did not load.')).toBeVisible();
+    },
+  },
+  {
+    name: 'track-record-failed', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { page: 'fails-then-waits' }),
+    open: async (page) => expect(page.getByText('Could not load the track record.')).toBeVisible(),
+  },
+  {
+    // Its first read fails and the second never ends, so the wait is pictured without holding up the page's first load.
+    name: 'track-record-waiting', path: '/track-record', user: reader('missed-reader@example.test'), before: (page) => serveFlags(page, DRAWN, { page: 'fails-then-waits' }),
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await expect(page.getByText('Measuring the record...')).toBeVisible();
+    },
+  },
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
+  // How far down from the top, on Portfolio and the stock page.
+  ...FALL_STATES,
+  // The marks on your line and the list under it.
+  ...LINE_STATES,
+  // A small chart for each holding.
+  ...TILE_STATES,
 ];
 
+/** A finger needs 44px. */
+const FINGER_FLOOR = 44;
 /**
- * The made-up session, in the shape the stand-in reads it back (tests/signed-in/stand-in.mjs, tokenFor and
- * sessionFor): a token of three parts that nothing can verify, naming the sample reader.
+ * A mouse needs less, and at laptop width the app keeps its controls compact on purpose (header-touch-490.e2e.ts
+ * holds it to that). 24px is the smallest target WCAG 2.2 allows any pointer (2.5.8), so that is the floor there:
+ * against 44 every laptop list carried the same by-design lines, which hid anything truly small.
  */
-function sessionFor(user: SampleUser) {
-  const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
-  const access_token = `${part({ alg: 'none', typ: 'JWT' })}.${part({ sub: user.id, role: 'authenticated', aud: 'authenticated', exp: 4102444800 })}.sample`;
-  return { access_token, token_type: 'bearer', expires_in: 31536000, expires_at: 4102444800, refresh_token: `refresh-${user.id}`, user };
-}
-
-/** The cookie the app reads its session from. Its name comes from the stand-in's address (127.0.0.1). */
-async function signIn(page: Page, user: SampleUser) {
-  const value = `base64-${Buffer.from(JSON.stringify(sessionFor(user))).toString('base64url')}`;
-  await page.context().addCookies([{ name: 'sb-127-auth-token', value, domain: 'localhost', path: '/' }]);
-}
+const MOUSE_FLOOR = 24;
 
 /**
  * The tap-size list for one screen (see tap-sizes.ts). At phone width it is measured as a touch phone: the app
  * gives many controls their 44px floor only where the pointer is a finger, so a mouse-sized reading lists
- * controls that are fine on a phone. Touch is on for the measuring only, so the pictures are unchanged.
+ * controls that are fine on a phone. Chromium is given a finger for the measuring only, so its pictures are
+ * unchanged. The Safari project is a touch phone already.
  */
 async function listSmallTargets(page: Page, name: string, width: number) {
   const phone = width < 700;
-  const touch = phone ? await page.context().newCDPSession(page) : null;
+  const floor = phone ? FINGER_FLOOR : MOUSE_FLOOR;
+  const chromium = page.context().browser()?.browserType().name() === 'chromium';
+  const touch = phone && chromium ? await page.context().newCDPSession(page) : null;
   await touch?.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-  const small = await page.evaluate(smallTargets);
+  const finger = await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches);
+  const small = await page.evaluate(smallTargets, floor);
   await touch?.send('Emulation.setTouchEmulationEnabled', { enabled: false });
   await touch?.detach();
-  mkdirSync('signed-in-pictures/tap-sizes', { recursive: true });
-  writeFileSync(`signed-in-pictures/tap-sizes/${name}.txt`, small.length ? `${small.join('\n')}\n` : 'Nothing tappable is under 44px.\n');
+  const folder = `${folderFor(page)}/tap-sizes`;
+  mkdirSync(folder, { recursive: true });
+  const how = finger ? 'as a touch phone' : 'with a mouse';
+  writeFileSync(`${folder}/${name}.txt`, small.length ? `${small.join('\n')}\n` : `Nothing pressable is under ${floor}px, measured ${how}.\n`);
 }
+
+/** How far the page itself scrolls sideways, by the measure every other phone check uses. A row made to scroll inside its own box does not count. */
+async function listSideways(page: Page, name: string) {
+  const { overflow, wide } = await page.evaluate(measureMobile, { textFloor: TEXT_FLOOR_PX, tapFloor: TAP_FLOOR_PX, controlFloor: CONTROL_FLOOR_PX, bodyFloor: BODY_FLOOR_PX });
+  if (overflow <= 0) return;
+  const folder = `${folderFor(page)}/sideways`;
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(`${folder}/${name}.txt`, `${name} scrolls sideways by ${overflow}px. Past the edge: ${wide.join(' | ') || 'nothing that shows'}\n`);
+}
+
+/** A page with nothing on it answers 200 and shows no crash words, so it is asked for its own words. The frame round it does not count. */
+async function expectAScreen(page: Page, wait = 10_000) {
+  await expect.poll(async () => (await page.locator('main').first().innerText({ timeout: 1_000 }).catch(() => '')).trim().length, { message: 'the page has no words of its own', timeout: wait }).toBeGreaterThan(40);
+}
+
+test('a blank page is not passed as a picture of a screen', async ({ page }) => {
+  await page.setContent('<header>Lyra Home Watchlist Portfolio Updates Ask Explore</header><main></main>');
+  await expect(expectAScreen(page, 1_000)).rejects.toThrow('the page has no words of its own');
+  await page.setContent('<main><h1>Watchlist</h1><p>No names yet. Add one and Lyra tells you when it sets up.</p></main>');
+  await expectAScreen(page, 1_000);
+});
 
 function picture(folder: string, user: SampleUser, screen: Screen, before?: (page: Page) => Promise<void>) {
   for (const width of WIDTHS) {
-    for (const theme of THEMES) {
+    for (const theme of themesAt(width)) {
       test(`${folder}: ${screen.name} at ${width} in ${theme}`, async ({ page }) => {
         const height = width < 700 ? 812 : 900;
         await page.setViewportSize({ width, height });
@@ -138,15 +259,21 @@ function picture(folder: string, user: SampleUser, screen: Screen, before?: (pag
 
         const response = await page.goto(screen.path);
         expect(response?.status(), `${screen.path} answered with an error`).toBeLessThan(400);
-        expect(new URL(page.url()).pathname, `${screen.path} sent the signed-in reader somewhere else`).toBe(screen.path);
+        expect(new URL(page.url()).pathname, `${screen.path} sent the signed-in reader somewhere else`).toBe(screen.path.split('?')[0]);
         // Let the screen's own reads settle. A screen that keeps polling is pictured as it stands.
         await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => undefined);
         await expectNoCrash(page);
+        // An iPhone lays its scroll bars over the page. Safari's engine on Linux draws ours instead, as bars that cover the edge.
+        if (safari(page)) await page.addStyleTag({ content: '::-webkit-scrollbar { display: none; }' });
         await screen.open?.(page);
+        await expectAScreen(page);
 
-        const file = `signed-in-pictures/${folder}/${screen.name}-${width}-${theme}`;
+        const file = `${folderFor(page)}/${folder}/${screen.name}-${width}-${theme}`;
         await page.screenshot({ path: `${file}.png` });
-        if (theme === 'light') await listSmallTargets(page, `${folder}-${screen.name}-${width}`, width);
+        if (theme === 'light') {
+          await listSmallTargets(page, `${folder}-${screen.name}-${width}`, width);
+          await listSideways(page, `${folder}-${screen.name}-${width}`);
+        }
         // The whole length. The window is made as tall as the page first, so a bar fixed to the bottom of the
         // screen is drawn at the bottom of the picture and not across the middle of it.
         const length = await page.evaluate(() => document.documentElement.scrollHeight);

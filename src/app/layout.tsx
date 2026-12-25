@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { Analytics } from '@vercel/analytics/next';
-import { SpeedInsights } from '@vercel/speed-insights/next';
 import './globals.css';
 import { BRAND_NAME } from '@/lib/brand';
+import { PageOwnerGuard } from '@/components/PageOwnerGuard';
 import { PinGate } from '@/components/PinGate';
 import { UsageTracker } from '@/components/UsageTracker';
+import { VisitorCounts } from '@/components/VisitorCounts';
 import { ChunkReloadReset } from '@/components/ChunkReloadReset';
+import { HashLinkHistory } from '@/components/HashLinkHistory';
 import { NotificationEngagementBeacon } from '@/components/NotificationEngagementBeacon';
 import ExternalLinkBoundary from '@/components/native/ExternalLinkBoundary';
 import { THEME_INIT_SCRIPT, THEME_COLOR } from '@/lib/theme';
@@ -66,7 +67,7 @@ export const viewport: Viewport = {
 // Per-visitor state belongs in the component that needs it (see components/AppShell.tsx).
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-theme="light" suppressHydrationWarning>
+    <html lang="en" data-theme="light" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         {/* No-FOUC theme: light is served; this takes it off before paint for someone who chose
             dark. Runs synchronously in <head>. */}
@@ -76,13 +77,14 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body>
         <PinGate />
+        <PageOwnerGuard />
         {children}
         <NotificationEngagementBeacon />
         <UsageTracker />
         <ExternalLinkBoundary />
         <ChunkReloadReset />
-        <Analytics />
-        <SpeedInsights />
+        <HashLinkHistory />
+        <VisitorCounts />
       </body>
     </html>
   );

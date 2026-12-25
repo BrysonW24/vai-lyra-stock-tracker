@@ -8,6 +8,7 @@
  * shows on /ai-ops). Counting never fails or delays an answer on its own account: every error is
  * swallowed. Counts only - no question, no reader.
  */
+import { dateWords } from '@/lib/date-words';
 import { sharedStoreConfigured, upstashCommand } from '@/lib/cache';
 
 export type PoolCount = 'answered' | 'could_not_answer' | 'over_daily_ceiling' | 'house_fallback';
@@ -39,7 +40,8 @@ const tallyKey = (date: string) => `pool:day:${date}`;
 
 /** When it happened, in the operator's own zone (Sydney). */
 export function sydneyTime(nowMs: number): string {
-  return `${new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(nowMs))} Sydney time`;
+  const at = dateWords(new Date(nowMs), 'Australia/Sydney');
+  return at ? `${at.weekday}, ${at.day} ${at.month}, ${at.clock} Sydney time` : 'time unknown';
 }
 
 async function raiseTripwire(date: string, what: PoolCount, nowMs: number): Promise<void> {

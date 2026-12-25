@@ -6,6 +6,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { TickerDetail } from '@/components/TickerDetail';
+import { ScoreFiguresPanel } from '@/components/tickers/ScoreDetail';
 import { demoDashboardData } from '@/lib/demo-data';
 import { scoreDrivers, scoreRead } from '@/lib/ticker-screen';
 import type { SignalRow } from '@/types/scanner';
@@ -31,6 +32,8 @@ const nvda: SignalRow = {
   lastUpdated: '2026-12-14T10:41:00Z',
 };
 const intel = { news: [], newsSource: 'live' as const, pageMode: 'supabase' as const };
+/** The figures behind the score, as More about draws them once their row is open. */
+const figures = (signal: SignalRow) => renderToStaticMarkup(<ScoreFiguresPanel signal={signal} mode="supabase" />).replace(/<!-- -->/g, '');
 const page = (signal: SignalRow) =>
   renderToStaticMarkup(<TickerDetail signal={signal} intel={intel} now={NOW} book={<div data-testid="book-slot" />} />)
     .replace(/<!-- -->/g, '')
@@ -105,13 +108,13 @@ describe('What moves the score', () => {
     expect(scoreRead({ ...nvda, macdState: state })).toEqual(['Beaten down and starting to turn.', 'It sits 6% above its 60-day low.']);
   });
 
-  it('sits after your book and before the source line, with the read inside the score card', () => {
+  it('opens inside the score row with the read, before your book (ticker-v3.html frame 2)', () => {
     const html = page(nvda);
     const at = (needle: string) => html.indexOf(needle);
     expect(at('data-testid="ticker-score-read"')).toBeGreaterThan(at('data-testid="ticker-score"'));
-    expect(at('data-testid="ticker-score-read"')).toBeLessThan(at('book-slot'));
-    expect(at('book-slot')).toBeLessThan(at('What moves the score'));
-    expect(at('What moves the score')).toBeLessThan(at('data-testid="ticker-source"'));
+    expect(at('data-testid="ticker-score-read"')).toBeLessThan(at('What moves the score'));
+    expect(at('What moves the score')).toBeLessThan(at('book-slot'));
+    expect(at('book-slot')).toBeLessThan(at('data-testid="ticker-source"'));
     expect(html).toContain('It sits 6% above its 60-day low.');
   });
 
@@ -121,14 +124,12 @@ describe('What moves the score', () => {
     expect(html).not.toContain('ticker-score-read');
   });
 
-  it('gives each More detail row 44px, so a source mark stays inside its own row', () => {
-    const html = page(nvda);
-    const more = html.slice(html.indexOf('data-testid="ticker-more"'));
-    expect(more).toContain('[&amp;&gt;*]:min-h-[44px]');
+  it('gives each row of the figures behind the score 44px, so a source mark stays inside its own row', () => {
+    expect(figures(nvda)).toContain('[&amp;&gt;*]:min-h-[44px]');
   });
 
-  it('marks every value in More detail as right-aligned, so alignment never depends on position', () => {
-    const html = page(nvda);
+  it('marks every value in the figures behind the score as right-aligned, so alignment never depends on position', () => {
+    const html = figures(nvda);
     const start = html.indexOf('[&amp;&gt;.text-right]:justify-end');
     expect(start).toBeGreaterThan(-1);
     const grid = new DOMParser().parseFromString(html, 'text/html').querySelector('[class*="text-right]:justify-end"]')!;
@@ -138,8 +139,8 @@ describe('What moves the score', () => {
   });
 
   it('keeps the moving averages "?" and its source mark 28px apart, so their 44px taps do not overlap', () => {
-    const doc = new DOMParser().parseFromString(page(nvda), 'text/html');
-    const help = doc.querySelector('[data-testid="ticker-more"] button[aria-label^="What is Moving Averages"]')!;
+    const doc = new DOMParser().parseFromString(figures(nvda), 'text/html');
+    const help = doc.querySelector('[data-testid="more-score-figures"] button[aria-label^="What is Moving Averages"]')!;
     // The "?" sits inside its own help wrapper, so climb to the element that holds both marks.
     let pair: Element | null = help.parentElement;
     while (pair && !pair.querySelector('button[aria-label^="Where "]')) pair = pair.parentElement;
@@ -152,9 +153,9 @@ describe('What moves the score', () => {
     ['Not scanned', '-'],
     ['Tracked', '-'],
     ['bearish_but_improving', 'Improving'],
-  ])('shows the More detail MACD state %s as %s, the same word as the score card', (state, shown) => {
-    const doc = new DOMParser().parseFromString(page({ ...nvda, macdState: state }), 'text/html');
-    const grid = doc.querySelector('[data-testid="ticker-more"] [class*="text-right]:justify-end"]')!;
+  ])('shows the MACD state %s as %s in the figures behind the score, the same word as the score card', (state, shown) => {
+    const doc = new DOMParser().parseFromString(figures({ ...nvda, macdState: state }), 'text/html');
+    const grid = doc.querySelector('[data-testid="more-score-figures"] [class*="text-right]:justify-end"]')!;
     const cells = [...grid.children];
     const label = cells.findIndex((cell) => cell.textContent?.trim().startsWith('MACD state'));
     expect(cells[label + 1]!.textContent?.trim()).toBe(shown);

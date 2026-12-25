@@ -52,6 +52,8 @@ function made(h: PortfolioHolding, call: Call, kind: PortfolioActionKind): CallM
       score: h.scanned === false ? null : h.signalScore,
       scoreDelta: h.scanned === false ? null : h.scoreDelta,
       priceAsOf: h.priceAsOf ?? null,
+      // The exchange day the price is from: on a daily read the stamp above is when Lyra read it.
+      priceDay: h.priceBarDay ?? h.priceSessionDate ?? null,
     },
   };
 }
@@ -99,7 +101,7 @@ export async function loadCalls(client: SupabaseClient | null, userId: string): 
   while (rows.length < 10 * PAGE) {
     const { data, error } = await client
       .from('call_records')
-      .select('id,symbol,call,called_on,price,currency,return_5d,return_20d,return_60d')
+      .select('id,symbol,call,called_on,price,price_day:context->>priceDay,currency,return_5d,return_20d,return_60d')
       .eq('user_id', userId)
       .order('called_at', { ascending: false })
       .order('id')

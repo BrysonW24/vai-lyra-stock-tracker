@@ -41,9 +41,11 @@ describe('profit target with no stop', () => {
     expect(r.targetPrice).toBe(110);
   });
 
-  it('keeps the normal case: 10% target, 5% stop is 1:2 and needs 33.3%', () => {
+  it('keeps the normal case: 10% target, 5% stop is 1:1.62 after costs and needs 38.1%', () => {
     const r = calculateProfitTarget(100, 10, 5, 100);
-    expect(r.riskRewardRatio).toBe(2);
-    expect(r.winRateRequired).toBeCloseTo(33.33, 2);
+    // $72 to buy and sell $10,000 ($20 brokerage, $52 slip): $1,000 - $72 = $928, and $500 + $72 = $572.
+    expect(r.profitAtTarget).toBe(928);
+    expect(r.riskRewardRatio).toBe(1.62);
+    expect(r.winRateRequired).toBeCloseTo(38.13, 2);
   });
 });

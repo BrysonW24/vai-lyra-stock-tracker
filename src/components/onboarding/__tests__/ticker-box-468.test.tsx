@@ -86,9 +86,16 @@ describe('the setup ticker box (V5B-013)', () => {
   });
 
   it('shows no date when the lookup sent none or sent nonsense', () => {
-    expect(priceAsOfLabel(null)).toBe('');
-    expect(priceAsOfLabel('not a time')).toBe('');
-    expect(priceAsOfLabel('2026-12-09T05:00:00.000Z')).toBe('as of 9 Dec');
+    expect(priceAsOfLabel(null, 'CBA.AX')).toBe('');
+    expect(priceAsOfLabel('not a time', 'CBA.AX')).toBe('');
+    expect(priceAsOfLabel('2026-12-09T05:00:00.000Z', 'CBA.AX')).toBe('as of 9 Dec');
+  });
+
+  it("gives a price its exchange's own day, whatever the reader's clock says", () => {
+    // 4pm on Wednesday 9 December in New York is 8am on Thursday 10 December in Sydney.
+    expect(priceAsOfLabel('2026-12-09T21:00:00Z', 'AMD')).toBe('as of 9 Dec');
+    // 10:30am on Thursday 10 December in Sydney is still Wednesday 9 December in New York.
+    expect(priceAsOfLabel('2026-12-09T23:30:00Z', 'BHP.AX')).toBe('as of 10 Dec');
   });
 
   it('labels the lookup, announces a duplicate, and clears its draft', async () => {

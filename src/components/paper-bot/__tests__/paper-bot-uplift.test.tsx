@@ -4,7 +4,7 @@
  * the drawn empty card, the command line is a plain row like Position alerts, and nothing on the page
  * is under the 12px text floor or 44px taps.
  */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -64,7 +64,7 @@ describe('Paper Bot uplift', () => {
     await screen.findByText('$5,199');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Practice account');
     expect(screen.getByText('Paper account')).toBeTruthy();
-    expect(screen.getByText(/^Fake money, real prices\./)).toBeTruthy();
+    expect(screen.getByText(/^Pretend money, real prices\./)).toBeTruthy();
     // Two closed trades are too few for a rate: the count, and no win rate, averages or expectancy.
     expect(screen.getByText('2 closed · too few to read yet')).toBeTruthy();
     expect(screen.getByText('Lyra shows a win rate, averages and expectancy after 20 closed trades.')).toBeTruthy();
@@ -102,6 +102,37 @@ describe('Paper Bot uplift', () => {
     expect(row.textContent).not.toMatch(/\bshow\b|\bhide\b/);
   });
 
+  it('keeps Run command off until something is typed, then sends what was typed', async () => {
+    const sent: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/trading/paper-account') return Response.json(account);
+      if (url === '/api/trading/notifications') return Response.json({ flags: [], channels: [] });
+      if (url !== '/api/trading/paper-bot/command') return new Response(null, { status: 404 });
+      sent.push((JSON.parse(String(init?.body)) as { line: string }).line);
+      return Response.json({ ok: true, lines: ['Nothing held.'] });
+    }));
+    render(<PaperBotView />);
+    await screen.findByText('$5,199');
+    const inside = within(screen.getByText('Command line').closest('details') as HTMLDetailsElement);
+    const run = inside.getByRole('button', { name: 'Run command' }) as HTMLButtonElement;
+    const box = inside.getByRole('textbox', { name: 'Command' });
+    expect(run.disabled).toBe(true);
+    fireEvent.change(box, { target: { value: '   ' } });
+    expect(run.disabled).toBe(true);
+    fireEvent.click(run);
+    expect(sent).toEqual([]);
+
+    fireEvent.change(box, { target: { value: 'positions' } });
+    expect(run.disabled).toBe(false);
+    fireEvent.click(run);
+    expect(await inside.findByText('Nothing held.')).toBeTruthy();
+    expect(sent).toEqual(['positions']);
+    // The line is empty again, so the button is off again; the ready-made commands stay on.
+    expect(run.disabled).toBe(true);
+    await waitFor(() => expect((inside.getByRole('button', { name: 'status' }) as HTMLButtonElement).disabled).toBe(false));
+  });
+
   it('keeps every word on the page at 12px or more, and no tap that shrinks on a wide screen', async () => {
     serve(account);
     const { container } = render(<PaperBotView />);
@@ -116,7 +147,7 @@ describe('Practice account, with no trades yet', () => {
     serve(empty);
     render(<PaperBotView />);
     expect(await screen.findByText('$5,000')).toBeTruthy();
-    expect(screen.getByText('Fake money to practise with.')).toBeTruthy();
+    expect(screen.getByText('Pretend money to practise with.')).toBeTruthy();
     expect(screen.getByText('No paper trades yet.')).toBeTruthy();
     expect(screen.getByText('Propose one and approve it yourself.')).toBeTruthy();
     const propose = screen.getAllByRole('button', { name: 'Propose a paper trade' });

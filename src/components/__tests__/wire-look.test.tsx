@@ -54,13 +54,13 @@ describe('a daily score', () => {
     const { container } = render(<LiveWire items={[daily('NVDA', '2026-12-11'), news]} {...TODAY} />);
     expect(words(within(screen.getByRole('region', { name: 'Fri 11 Dec' })).getByRole('button'))).toBe('NVDA moved to Strong, score 88 Nvidia · Semiconductors · Signal close');
     expect(within(screen.getByRole('region', { name: 'Today, 13 Dec' })).queryByText(/NVDA/)).toBeNull();
-    expect(words(container)).toMatch(/Scores at the Fri 11 Dec close, prices read 1:41pm · Headlines: Finnhub · How it works$/);
+    expect(words(container)).toMatch(/Scores at the Fri 11 Dec close, Yahoo Finance prices read 1:41pm · Headlines: Finnhub · How it works$/);
     expect(words(container)).not.toContain('Scan ');
   });
 
   it('names each close when exchanges closed on different days', () => {
     const { container } = render(<LiveWire items={[daily('NVDA', '2026-12-10'), daily('BHP.AX', '2026-12-11')]} {...TODAY} />);
-    expect(words(container)).toContain('Scores at the Thu 10 Dec and Fri 11 Dec closes, prices read 1:41pm');
+    expect(words(container)).toContain('Scores at the Thu 10 Dec and Fri 11 Dec closes, Yahoo Finance prices read 1:41pm');
   });
 
   it('gives no time at all when the read does not know its day', () => {

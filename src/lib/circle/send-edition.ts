@@ -9,7 +9,8 @@ import type { EconomyIndicator } from '@/lib/economy/types';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import type { InstrumentMove } from '@/lib/world/compute';
 import { currentEdition } from './briefing-edition';
-import { composeRead, READ_CHARS, visibleLength } from './daily-read';
+import { visibleLength } from './daily-read';
+import { composeDay } from './day-note';
 import { composeMorning, NOTE_CHARS } from './morning-note';
 import { companyInputs, marketInputs, ownNames, rows, scanInputs, type LiveSources } from './read-sources';
 
@@ -42,10 +43,10 @@ interface IO extends LiveSources {
   app: string;
   /** Daily closes for the reader's own names, one by one. Without it a name shows the scan's close. */
   prices?: (symbols: string[]) => Promise<Array<InstrumentMove | null>>;
-  /** The Australian figures. Without it the morning read has no economy section. */
+  /** The Australian figures, for the morning. Without it the read has no economy section. */
   economy?: () => Promise<readonly EconomyIndicator[]>;
 }
-/** How long the morning waits for the prices of the reader's names, and for the economy, before it goes without. */
+/** How long a read waits for the prices of the reader's names, and for the economy, before it goes without. */
 const EXTRAS_MS = 12_000;
 const within = <T>(work: Promise<T>, otherwise: T): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -55,7 +56,7 @@ const within = <T>(work: Promise<T>, otherwise: T): Promise<T> => {
   return Promise.race([work.catch(() => otherwise), late]).finally(() => clearTimeout(timer));
 };
 
-/** The morning lists every holding. This many fill about four messages. */
+/** Each read lists every holding. This many fill about four messages. */
 const HOLDINGS_LISTED = 200;
 
 /** One read as it goes out: its messages in order, and what each of them shows. */
@@ -158,6 +159,22 @@ export const recentReads = (client: SupabaseLike, user: string, ms: number) =>
   );
 
 /**
+ * The company the reader's goal message showed today, as a list of none or one, so that the reads after it leave it
+ * out. A failed lookup is none: the read still goes.
+ */
+export async function goalCompanyToday(client: SupabaseLike, user: string, ms: number): Promise<string[]> {
+  try {
+    const day = (at: number) => new Date(at).toLocaleDateString('en-CA', { timeZone: SYDNEY });
+    const sent = await rows<{ symbol: string | null; created_at: string }>(
+      client.from('notification_events').select('symbol,created_at').eq('user_id', user).eq('type', 'goal_message').gte('created_at', new Date(ms - 86_400_000).toISOString()).limit(5),
+    );
+    return sent.flatMap((r) => (r.symbol && day(Date.parse(r.created_at)) === day(ms) ? [r.symbol] : []));
+  } catch {
+    return [];
+  }
+}
+
+/**
  * The chat that already has today's Sydney read for this slot, or null. The friends read leaves that
  * chat out, so nobody gets a morning or an evening twice. A Sydney read that failed to send does not
  * count, so the friends read still reaches them. Any failed lookup is "nobody".
@@ -206,15 +223,16 @@ export async function sendEdition(io: IO) {
   if (claimed && !(recovery && (await refusedOnce(client, claimed.id)))) return 'already_claimed';
   const previous = new Set((await delivered(client, recent)).flatMap((r) => r.payload?.editionKeys ?? []));
   // Only the morning has room for company moves and contracts, and they are its slowest read.
-  const [market, scan, company, own] = await Promise.all([
+  const [market, scan, company, own, goalCompany] = await Promise.all([
     marketInputs(window.slot === 'morning' ? io : { ...io, pulse: undefined }, ms),
     scanInputs(client, ms),
     companyInputs(client, ms),
-    ownNames(client, user, window.slot === 'morning' ? HOLDINGS_LISTED : undefined),
+    ownNames(client, user, HOLDINGS_LISTED),
+    goalCompanyToday(client, user, ms),
   ]);
   const data = { ...market, ...scan, ...company, ...own };
   const morning = window.slot === 'morning';
-  const symbols = morning ? [...new Set([...own.holdings, ...own.watched.map((w) => w.symbol)])] : [];
+  const symbols = [...new Set([...own.holdings, ...own.watched.map((w) => w.symbol)])];
   const [priced, economy] = await Promise.all([
     symbols.length && io.prices ? within(io.prices(symbols), []) : [],
     morning && io.economy ? within(io.economy(), []) : [],
@@ -228,16 +246,12 @@ export async function sendEdition(io: IO) {
     currentEdition(io.now())?.slot !== window.slot
   )
     return 'paused';
-  const personal = { ...data, previous, mutedSymbols: confirmed.pref.muted_symbols ?? [], mutedThemes: confirmed.pref.muted_themes ?? [] };
-  let edition: Edition | null;
-  if (morning) {
-    edition = composeMorning(window.date, ms, { ...personal, prices, economy }, io.app);
-  } else {
-    const read = composeRead(window, ms, personal, io.app);
-    edition = read && { label: read.label, messages: [read.html], keys: [read.keys] };
-  }
-  const limit = morning ? NOTE_CHARS : READ_CHARS[window.slot];
-  if (!edition || edition.messages.some((html) => visibleLength(html) > limit)) return 'unavailable';
+  // Shown to them once today already. A name they have since bought or started to watch is theirs, and stays.
+  const shownToday = goalCompany.filter((symbol) => !symbols.includes(symbol));
+  const personal = { ...data, previous, mutedSymbols: [...(confirmed.pref.muted_symbols ?? []), ...shownToday], mutedThemes: confirmed.pref.muted_themes ?? [] };
+  const edition: Edition | null =
+    window.slot === 'morning' ? composeMorning(window.date, ms, { ...personal, prices, economy }, io.app) : composeDay(window.slot, window.date, ms, { ...personal, prices }, io.app);
+  if (!edition || edition.messages.some((html) => visibleLength(html) > NOTE_CHARS)) return 'unavailable';
 
   // The unique (user_id, dedupe_key) index is the cross-instance claim. Never
   // release it on a timeout: Telegram may already have delivered the message.

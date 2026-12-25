@@ -12,14 +12,25 @@ vi.mock('@/lib/ingestion/usaspending', () => ({
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <>{children}</> }));
 
 import AwardsPage, { metadata } from '@/app/awards/page';
+import { GovAwardsRead } from '@/components/gov/GovAwardsRead';
+import { getDashboardData } from '@/lib/data';
 
 afterEach(cleanup);
 
 describe('/awards', () => {
   const menuName = NAV_ITEMS.find((item) => item.href === '/awards')!.label;
 
-  it('is titled by its menu name, over what the page lists', async () => {
+  it('opens under its menu name before the awards are read, with grey bars and no word of there being none', async () => {
     render(await AwardsPage());
+    expect(screen.getAllByRole('heading', { level: 1 }).map((heading) => heading.textContent)).toEqual([menuName]);
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('status').textContent).toBe('Reading USAspending');
+    expect(document.querySelectorAll('[data-skeleton]').length).toBeGreaterThan(8);
+    expect(screen.queryByText('No live awards yet')).toBeNull();
+  });
+
+  it('is titled by its menu name, over what the page lists', async () => {
+    render(await GovAwardsRead({ title: menuName, data: await getDashboardData() }));
     expect(menuName).toBe('Government contracts');
     expect(screen.getAllByRole('heading', { level: 1 }).map((heading) => heading.textContent)).toEqual([menuName]);
     expect(screen.getByText('Contracts that name scanned companies')).toBeTruthy();

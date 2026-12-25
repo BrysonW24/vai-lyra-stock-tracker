@@ -55,7 +55,7 @@ describe('the broker import screen', () => {
     render(<ImportHoldings held={[]} />);
     const note = (kind: string) => document.querySelector(`[data-import-note="${kind}"]`)!.textContent!;
     expect(note('privacy')).toMatch(/read on this device/i);
-    expect(note('privacy')).toMatch(/only the rows you tick are sent/i);
+    expect(note('privacy')).toMatch(/^.*When you press Save in an account, the names you tick are sent, with their sales in this file\.$/);
     expect(note('tax')).toMatch(/not tax advice/i);
     expect(note('tax')).toMatch(/broker's own statements/);
     expect(note('pilot')).toMatch(/in pilot/i);

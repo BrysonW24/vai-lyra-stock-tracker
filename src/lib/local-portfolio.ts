@@ -17,6 +17,11 @@ export interface LocalHolding {
   brokerageFee?: number;
   purchaseDate?: string;
   notes?: string;
+  /**
+   * The day the shares and price were last known to be in that day's shares, YYYY-MM-DD. Set by a trade that met a
+   * share split: its average then mixes old and new prices, so the price no longer says which shares it is in.
+   */
+  countedOn?: string;
 }
 
 const KEY = 'lyra.portfolio.holdings';
@@ -61,6 +66,7 @@ function normaliseHolding(input: unknown): LocalHolding | null {
     ...(Number.isFinite(brokerageFee) && brokerageFee > 0 ? { brokerageFee } : {}),
     ...(typeof raw.purchaseDate === 'string' ? { purchaseDate: raw.purchaseDate.slice(0, 32) } : {}),
     ...(typeof raw.notes === 'string' ? { notes: raw.notes.slice(0, 500) } : {}),
+    ...(typeof raw.countedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.countedOn) ? { countedOn: raw.countedOn } : {}),
   };
 }
 
@@ -101,7 +107,9 @@ function persist(holdings: LocalHolding[]): boolean {
     const before = loadLocalHoldings().length;
     window.localStorage.setItem(KEY, JSON.stringify(holdings));
     // A holding just kept here is what the visitor came to see: an earlier tap on Sample no longer hides it.
-    if (holdings.length > before) window.localStorage.removeItem(TOUR_BOOK_KEY);
+    // Kept as a choice of Mine, so it stays Mine when the last holding is removed (look-around-v3.html:
+    // "it stays where the visitor left it"), and frame 3 shows, not the sample.
+    if (holdings.length > before) window.localStorage.setItem(TOUR_BOOK_KEY, 'mine');
     window.dispatchEvent(new Event(PORTFOLIO_CHANGED_EVENT));
     return true;
   } catch {
@@ -119,6 +127,9 @@ export function addLocalHolding(holding: LocalHolding): boolean {
   const cleaned = normaliseHolding(holding);
   if (!cleaned) return false;
   const all = loadLocalHoldings();
+  const old = all.find((h) => h.symbol === cleaned.symbol);
+  // A form that changed only the note, the fee or the day leaves the shares as they were counted.
+  if (old?.countedOn && !cleaned.countedOn && old.quantity === cleaned.quantity && old.averageBuyPrice === cleaned.averageBuyPrice) cleaned.countedOn = old.countedOn;
   const next = all.filter((h) => h.symbol !== cleaned.symbol);
   next.push(cleaned);
   return persist(next);

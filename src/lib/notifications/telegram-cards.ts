@@ -9,6 +9,7 @@
  */
 import { exchangeOf } from '@/lib/market-calendar';
 import { moneyNamed } from '@/lib/money-named';
+import { STRONG_LIST_UNTESTED } from '@/lib/score-words';
 import { tradeCurrency } from '@/lib/symbols';
 import { tickerWords } from '@/lib/ticker-words';
 import { RESEARCH_SUFFIX } from './templates';
@@ -91,6 +92,8 @@ function companyLine(symbol: string, figures: Figures): string {
 }
 
 const RESEARCH = `<i>${RESEARCH_SUFFIX}</i>`;
+/** Said in every card that shows a score, a strong setup or how one went, as its last line before the closing one. */
+const UNTESTED = escape(STRONG_LIST_UNTESTED);
 /** A closing line that says where or when first: "Source: RBA · Research, not advice." */
 const closing = (lead: string): string => `<i>${escape(lead)} · ${RESEARCH_SUFFIX}</i>`;
 
@@ -162,21 +165,37 @@ function watchedCard(event: NotificationEvent, symbol: string, figures: Figures)
   );
 }
 
+/** Under this many setups a percentage says more than the count can carry. */
+const PERCENT_FROM = 20;
+
+/**
+ * How similar setups went, in the words of cohort_line (workers/stock_scanner/outcome_job.py): the real count at
+ * any size, with the small bar a rise has to clear. An older event holds a rate with no count, so it says nothing.
+ */
+function similarSetups(figures: Figures): string[] {
+  const [of, rose, bar] = [number(figures.cohort_setups), number(figures.cohort_rose), number(figures.cohort_win_threshold_pct)];
+  if (of === null || rose === null || bar === null || of < 1 || rose < 0 || rose > of) return [];
+  const cleared = `more than ${bar}% in 5 trading days.`;
+  if (of === 1) return [`The one similar setup ${rose ? 'rose' : 'did not rise'} ${cleared}`];
+  const count = `${rose.toLocaleString('en-AU')} of ${of.toLocaleString('en-AU')} similar setups`;
+  if (of < PERCENT_FROM) return [`${count} rose ${cleared}`];
+  const middle = number(figures.cohort_median_pct);
+  return [`${count} (${Math.round((100 * rose) / of)}%) rose ${cleared}`, ...(middle === null ? [] : [`The middle one moved ${signed(Number(middle.toFixed(1)))}.`])];
+}
+
 /** How a setup went over the five trading days after it, beside how similar setups went. */
 function followupCard(event: NotificationEvent, symbol: string, figures: Figures): TelegramCard | null {
   const move = number(figures.return_5d);
   if (move === null) return null;
   const shown = Number(move.toFixed(1));
-  const rate = number(figures.cohort_win_rate);
-  const bar = number(figures.cohort_win_threshold_pct);
   const setOn = shortDay(figures.signal_candle_time, event.createdAt, marketZone(symbol));
   return card(
     `${shown > 0 ? 'Rose' : shown < 0 ? 'Fell' : 'Flat'} in the 5 days after its setup`,
     companyLine(symbol, figures),
     [
       `${shown === 0 ? '' : `${arrow(shown > 0)} `}<b>${signed(shown)}</b> in 5 trading days`,
-      // A rise is counted only past a small bar, so the line says the bar and never rounds it away.
-      ...(rate === null ? [] : [`Similar setups: ${Math.round(rate)} in 100 rose${bar !== null && bar > 0 ? ` more than ${bar}%` : ''}.`]),
+      ...similarSetups(figures),
+      UNTESTED,
     ],
     setOn ? closing(`Setup of ${setOn}`) : RESEARCH,
     { label: 'See the record', path: '/track-record' },
@@ -204,9 +223,10 @@ function setupCard(event: NotificationEvent, symbol: string, figures: Figures): 
     [
       ...(price === null || price <= 0 ? [] : [`${move === null || move === 0 ? '' : `${arrow(move > 0)} `}<b>${escape(money(price, symbol))}${move === null ? '' : `, ${signed(move)} on the day`}</b>`]),
       `Setup score ${Math.round(score)} out of 100${by === 0 ? '' : `, ${change! > 0 ? 'up' : 'down'} ${by}`}.`,
+      UNTESTED,
     ],
     read ? closing(figures.session_closed === true ? `${read} close` : `Reading of ${read}`) : RESEARCH,
-    { label: 'Why it qualified', path: `/tickers/${encodeURIComponent(symbol)}` },
+    { label: 'What Lyra read', path: `/tickers/${encodeURIComponent(symbol)}` },
   );
 }
 
@@ -379,7 +399,7 @@ function weeklyCard(figures: Figures): TelegramCard | null {
     return card(
       strong > 0 ? `${lookedLikeTurningUp(strong)} this week` : 'A quiet week: no names were turning up',
       null,
-      leftOut ? [`No return to show, ${escape(leftOut)}.`] : [],
+      [...(leftOut ? [`No return to show, ${escape(leftOut)}.`] : []), ...(strong > 0 ? [UNTESTED] : [])],
       footer,
       { label: 'See all setups', path: '/radar' },
     );
@@ -395,6 +415,7 @@ function weeklyCard(figures: Figures): TelegramCard | null {
       `${lookedLikeTurningUp(strong)}.`,
       ...(skipped > 0 ? [`${skipped} left out with no stored prices.`] : []),
       ...(leftOut ? [`${escape(leftOut)}.`] : []),
+      ...(strong > 0 ? [UNTESTED] : []),
     ],
     footer,
     { label: 'See your portfolio', path: '/portfolio' },
@@ -430,7 +451,7 @@ function digestCard(figures: Figures): TelegramCard | null {
     return card(
       strong === 1 ? '1 name looks like it is turning up' : `${strong} names look like they are turning up`,
       null,
-      [...rows, ...(rest ? [rest] : [])],
+      [...rows, ...(rest ? [rest] : []), UNTESTED],
       footer,
       { label: 'See all setups', path: '/radar' },
     );

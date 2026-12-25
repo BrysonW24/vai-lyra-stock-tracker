@@ -1,8 +1,0 @@
-{
-  "title": "moomoo and Webull order files load",
-  "highlights": [
-    "A moomoo or Webull order history can be chosen in the import. Only what filled is counted: a cancelled order is left out, and an order that filled in parts is counted once.",
-    "Webull's file does not list brokerage, and the review says so before you save."
-  ],
-  "bump": "patch"
-}

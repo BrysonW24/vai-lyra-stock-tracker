@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
-import { barPriceAsOf, closeDayOf, lastCloseWords, priceAsOf, sharedCloseDay, watchPriceAsOf } from '@/lib/price-as-of';
+import { barPriceAsOf, closeDayOf, lastCloseWords, priceSources, priceAsOf, sharedCloseDay, watchPriceAsOf } from '@/lib/price-as-of';
 
 // Thursday 10 Dec 2026, 15:45 in New York (20:45Z).
 const NOW = new Date('2026-12-10T20:45:00Z');
@@ -104,5 +104,9 @@ describe('the close a list of prices shares', () => {
     expect(sharedCloseDay([wed, { stamp: '2026-12-10T20:42:00Z', symbol: 'AMD' }], NOW)).toBeNull();
     expect(sharedCloseDay([], NOW)).toBeNull();
     expect(lastCloseWords('Wed 9 Dec')).toBe('Prices at the last close, Wed 9 Dec');
+    expect(lastCloseWords('Wed 9 Dec', priceSources([{}, {}]))).toBe('Prices at the last close, Wed 9 Dec, Yahoo Finance');
+    // An Australian close can come from another source, so it is named and never passed off as Yahoo's.
+    expect(priceSources([{ priceSource: 'EODHD' }, {}, { priceSource: 'EODHD' }])).toBe('Yahoo Finance and EODHD');
+    expect(priceSources([{ priceSource: 'EODHD' }])).toBe('EODHD');
   });
 });

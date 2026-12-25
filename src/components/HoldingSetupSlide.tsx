@@ -5,6 +5,7 @@ import type { ActionState, PortfolioHolding, SignalRow, TickerSetting } from '@/
 import { toneClass } from '@/lib/format';
 import { useDirectCalls } from '@/components/DirectCalls';
 import { changeText, FIRST_SCAN, isKnown, NO_CHANGE, NO_SCORE_YET } from '@/lib/score-words';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** Human label + tone for the backend-owned action state. */
 const ACTION_META: Record<ActionState, { label: string; tone: 'good' | 'warn' | 'bad' | 'neutral' }> = {
@@ -41,6 +42,8 @@ interface HoldingSetupSlideProps {
   signal: SignalRow;
   holding?: PortfolioHolding;
   ticker?: TickerSetting;
+  /** False where the row that opens this slide already carries the label. */
+  scoreLabel?: boolean;
 }
 
 /** "at 72/100, with a +3 point change since the previous read." - or its first scan, no change, or no score yet. */
@@ -51,7 +54,7 @@ function readWords(signal: Pick<SignalRow, 'score' | 'scoreDelta'>): string {
   return `at ${signal.score}/100, with a ${changeText(signal.scoreDelta, signal.score)} point change since the previous read.`;
 }
 
-export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
+export function HoldingSetupSlide({ signal, ticker, scoreLabel = true }: HoldingSetupSlideProps) {
   const direct = useDirectCalls();
   const action = ACTION_META[signal.actionState] ?? ACTION_META.watch;
   // The step-to-take words only where a direct call is allowed (row 609, check 8); a measured reading otherwise.
@@ -92,6 +95,7 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
           )}
         </span>
       </div>
+      {scoreLabel && isKnown(signal.score) ? <ScoreLabel /> : null}
 
       {showsRuleView && (
         <div className="space-y-0.5 text-xs text-ink-3">

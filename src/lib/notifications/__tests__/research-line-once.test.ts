@@ -67,7 +67,8 @@ const followup = (body: string): NotificationEvent => ({
 });
 const figures =
   'NWCH strong setup from 2026-12-10 (score 82): +7.0% after 5 trading days (1d +1.2%, max upside +9.1%, max drawdown -2.4%).'
-  + ' Cohort baseline for strong setup (n=41): median 5d +3.2%, win rate 63%.';
+  + ' 26 of 41 similar setups (63%) rose more than 0.3% in 5 trading days. The middle one moved +3.2%.'
+  + ' A reading list: not yet shown to beat the average stock.';
 
 describe('the 5-day follow-up says the research line once', () => {
   const renderers: Array<[string, (event: NotificationEvent) => string]> = [
@@ -82,7 +83,7 @@ describe('the 5-day follow-up says the research line once', () => {
     expect(times(text)).toBe(1);
     expect(text.trim().split('\n').at(-1)).toMatch(/^(<i>|_)?Research, not advice\.(<\/i>|_)?$/);
     expect(text).toContain('+7.0% after 5 trading days');
-    expect(text).toContain('median 5d +3.2%, win rate 63%.');
+    expect(text).toContain('26 of 41 similar setups (63%) rose more than 0.3% in 5 trading days. The middle one moved +3.2%.');
   });
 });
 

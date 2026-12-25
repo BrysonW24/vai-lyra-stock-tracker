@@ -7,6 +7,10 @@ import { doingViews, type Closes } from '../how-it-is-doing';
 
 const mocks = vi.hoisted(() => ({ closes: vi.fn() }));
 vi.mock('@/lib/market/daily-closes', () => ({ readDailyCloses: mocks.closes }));
+// The candles have their own tests, in candles-card.test.tsx: here their read did not come back, so nothing leaves the machine.
+vi.mock('@/lib/market/day-bars', () => ({ readDayBars: async () => ({ status: 'unread' }) }));
+// Nothing new is stored for these names: the dots are tested with the rows, in what-is-new-card.test.tsx.
+vi.mock('@/components/tickers/read-new', () => ({ readNewRows: async () => [] }));
 
 function weekdays(first: string, last: string): string[] {
   const days: string[] = [];
@@ -36,6 +40,8 @@ describe('the How it is doing card', () => {
     const card = screen.getByRole('region', { name: 'How it is doing' });
     expect(within(card).getByText('Past year')).toBeTruthy();
     expect(within(card).getByText('+38%')).toBeTruthy();
+    // Whose closes, and the last day of them in full, so an old read cannot pass for a new one.
+    expect(within(card).getByText('Yahoo Finance daily closes, to 23 Dec 2026')).toBeTruthy();
     expect(within(card).getByText('S&P 500 +11%, so 27 points ahead')).toBeTruthy();
     expect(within(card).getByRole('img', { name: 'NWR +38% over the past year, S&P 500 +11%.' })).toBeTruthy();
     const names = within(within(card).getByRole('list', { name: 'Lines in the chart' })).getAllByRole('listitem').map((item) => item.textContent);

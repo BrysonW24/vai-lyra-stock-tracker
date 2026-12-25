@@ -1,0 +1,7 @@
+{
+  "title": "A pretend trade's result is always for the right day",
+  "highlights": [
+    "The 5, 20 and 60 day results on Track Record are now counted on the share's own exchange calendar, holidays included. If a price is missing on the way, the result is still for the right day.",
+    "If the share's own price for that day could not be read, Track Record says the result is not read yet. If only the index's is missing, it shows the share's result with No index price."
+  ]
+}

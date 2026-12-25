@@ -1,13 +1,16 @@
+import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
  * Pictures of signed-in screens (tests/signed-in). Not the smoke suite and not a gate: it asserts nothing
  * about looks and fails only when a screen will not load. It runs against a build whose Supabase address
  * is the stand-in in tests/signed-in/stand-in.mjs, so no real account, secret or database is involved.
- * CI builds first and starts the stand-in; see the signed-in-pictures job in .github/workflows/e2e-smoke.yml.
+ * CI builds first and starts the stand-in; see .github/workflows/signed-in-pictures.yml.
  */
 const PORT = 3044;
-export const STAND_IN = 'http://127.0.0.1:54399';
+export const STAND_IN = 'http://127.0.0.1:24399';
+/** A second copy of the same build that reaches nothing outside this machine, so a chart's made-up figures are its own on every run. */
+export const CHARTS = 'http://localhost:3046';
 
 export default defineConfig({
   testDir: './tests/signed-in',
@@ -21,10 +24,25 @@ export default defineConfig({
   reporter: 'list',
   use: {
     ...devices['Desktop Chrome'],
+    // One press that cannot land fails in 20 seconds and not in the whole two minutes. The reasons are printed once the
+    // run ends, and a few such presses used to outlast the job, so it was stopped with nothing said.
+    actionTimeout: 20_000,
     baseURL: `http://localhost:${PORT}`,
     timezoneId: 'Australia/Sydney',
     locale: 'en-AU',
   },
+  projects: [
+    { name: 'chromium', testIgnore: '**/charts.shots.ts' },
+    // What two people on one browser see, a visitor's setup and look around, the phone faults, The world today and setting a goal are checked in WebKit, Safari's engine, as well.
+    // Each engine has a job of its own that installs only that engine, so no file may choose its own browser.
+    { name: 'webkit', testMatch: ['**/two-accounts.shots.ts', '**/visitor-setup.shots.ts', '**/look-around.shots.ts', '**/phone-faults.shots.ts', '**/world.shots.ts', '**/goal-setup.shots.ts'], use: { ...devices['Desktop Safari'] } },
+    // The same pictures on an iPhone, at the phone widths. One pixel per pixel, so they sit beside Chromium's.
+    { name: 'iphone', testMatch: '**/pictures.shots.ts', grepInvert: / at 1280 /, use: { ...devices['iPhone 15'], deviceScaleFactor: 1 } },
+    // The charts, every width in both colours. A job of their own, so they take no time from the screens above.
+    { name: 'charts', testMatch: '**/charts.shots.ts' },
+    { name: 'charts-iphone', testMatch: '**/charts.shots.ts', grepInvert: / at 1280 /, use: { ...devices['iPhone 15'], deviceScaleFactor: 1 } },
+    { name: 'charts-safari', testMatch: '**/charts.shots.ts', grep: / at 1280 /, use: { ...devices['Desktop Safari'], deviceScaleFactor: 1 } },
+  ],
   webServer: [
     {
       command: 'node tests/signed-in/stand-in.mjs',
@@ -38,6 +56,18 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       env: {
+        NEXT_PUBLIC_SUPABASE_URL: STAND_IN,
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sample-anon-key',
+        SUPABASE_SERVICE_ROLE_KEY: 'sample-service-key',
+      },
+    },
+    {
+      command: 'npx next start -p 3046',
+      url: `${CHARTS}/api/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: {
+        NODE_OPTIONS: `--require "${path.resolve('tests/signed-in/nothing-outside.cjs')}"`,
         NEXT_PUBLIC_SUPABASE_URL: STAND_IN,
         NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sample-anon-key',
         SUPABASE_SERVICE_ROLE_KEY: 'sample-service-key',

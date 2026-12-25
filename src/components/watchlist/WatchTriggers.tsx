@@ -28,14 +28,18 @@ import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables
 import { FIXED_ACTION_CELL, FIXED_ACTION_HEAD, FIXED_KEY_CELL, FIXED_KEY_HEAD } from '@/components/tables/fit';
 import { useWatchFormMore, WatchlistSource } from '@/components/watchlist/WatchlistIntro';
 import { companyLine } from '@/lib/group-names';
-import { scanTimeWords, sharedCloseDay } from '@/lib/price-as-of';
+import { dayLabel } from '@/lib/local-day';
+import { scanTimeWords, priceSources, sharedCloseDay, sourceTimeWords } from '@/lib/price-as-of';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 interface Props {
   /** Account rows from the server; ignored in Solo, where the rules live in this browser. */
   rows: WatchlistRow[];
   signals: SignalRow[];
   soloMode: boolean;
+  /** The names are this device's, but the scores are the scan's: a visitor on Look around. */
+  hostedScores?: boolean;
   simple?: boolean;
   /** Each scanned name's industry group, where the worker has one (src/lib/group-names.ts). */
   groups?: Readonly<Record<string, string>>;
@@ -46,12 +50,13 @@ interface Props {
  * the add form's More is open the render's "Adding" frame draws the form and the line, with no
  * "Not watching anything yet." between them.
  */
-function Card({ children, closeDay, soloMode, awayWhileAdding = false }: { children: ReactNode; closeDay: string | null; soloMode: boolean; awayWhileAdding?: boolean }) {
+function Card({ children, closeDay, from, soloMode, awayWhileAdding = false }: { children: ReactNode; closeDay: string | null; from?: string; soloMode: boolean; awayWhileAdding?: boolean }) {
   const adding = useWatchFormMore();
   return (
     <>
       {awayWhileAdding && adding ? null : <section className="overflow-hidden rounded-panel border border-line bg-panel">{children}</section>}
-      <WatchlistSource closeDay={closeDay} soloMode={soloMode} />
+      <ScoreLabel />
+      <WatchlistSource closeDay={closeDay} from={from} soloMode={soloMode} />
     </>
   );
 }
@@ -228,6 +233,15 @@ function levelGapText(item: WatchlistRow): string {
   return `${gap > 0 ? '+' : '-'}${formatPercent(Math.abs(gap))} ${direction}`;
 }
 
+/**
+ * Where an opened row's RSI, MACD and volume come from and the last day they count, from the name's own scan row. No
+ * row for the name, or an example one, gives no line; a row with no day gives the source alone.
+ */
+function readingsFrom(signal: SignalRow | undefined): string | null {
+  if (!signal || signal.sample) return null;
+  return signal.scoredDay ? `Worked out by Lyra from Yahoo Finance prices to ${dayLabel(signal.scoredDay)}` : 'Worked out by Lyra from Yahoo Finance prices';
+}
+
 /** Volume against its usual level, "2.64x"; a missing reading is a dash with no unit. */
 const volumeText = (ratio: number) => (Number.isFinite(ratio) ? `${formatNumber(ratio, 2)}x` : '-');
 
@@ -244,12 +258,20 @@ function Detail({ label, title, children }: { label: string; title?: string; chi
 }
 
 export function WatchTriggers(props: Props) {
+  const soloScores = props.soloMode && !props.hostedScores;
   const bell = useBookBell();
   const { rows: watchlist, items, loading } = useTriggerRows(props);
-  const dayWords = (item: Row) => moveDayWords([{
+  const dayWords = (item: Row) => moveDayWords([item.moveDay ? { symbol: item.symbol, ...item.moveDay } : {
     symbol: item.symbol, priceDay: item.priceBarDay, priceFinal: item.priceFinal,
     sessionDate: item.priceSessionDate, asOf: item.priceAsOf,
   }]);
+  const signalOf = new Map(props.signals.map((signal) => [signal.symbol, signal]));
+  /** Under the opened row's readings, on the phone and in the table alike. */
+  const readingsLine = (item: Row, className: string) => {
+    const read = item.scanned !== false && [item.rsi, item.macdHistogram, item.volumeRatio].some(Number.isFinite);
+    const words = read ? readingsFrom(signalOf.get(item.symbol)) : null;
+    return words ? <p className={`text-xs text-ink-3 ${className}`.trim()} data-readings-from>{words}</p> : null;
+  };
   /** The row's Edit level and Remove: a device name in Solo, an account row with an id. */
   function actionsFor(item: Row) {
     const local = items.find((saved) => saved.symbol === item.symbol);
@@ -281,7 +303,7 @@ export function WatchTriggers(props: Props) {
 
   if (watchlist.length === 0) {
     return (
-      <Card closeDay={null} soloMode={props.soloMode} awayWhileAdding>
+      <Card closeDay={null} soloMode={soloScores} awayWhileAdding>
         <div data-watchlist-empty>
           <EmptyState line="Not watching anything yet." second="Add a ticker above." />
         </div>
@@ -299,7 +321,7 @@ export function WatchTriggers(props: Props) {
     ) : null;
 
   return (
-    <Card closeDay={closeDay} soloMode={props.soloMode}>
+    <Card closeDay={closeDay} from={priced.length > 0 ? priceSources(priced) : undefined} soloMode={soloScores}>
       {/* Row 615: the table fits its box at laptop and tablet widths. It used to be 14 columns and at least
           1120px, so at 1280 (797px beside the watch rule form) and 768 (721px) the last columns sat behind a
           sideways scroll. The columns that judge a trigger stay; Category, the three technicals, the level
@@ -327,9 +349,10 @@ export function WatchTriggers(props: Props) {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {tableRows.map((item) => {
+            {tableRows.map((item, place) => {
               const isOpen = open.includes(item.symbol);
-              const detailId = `watch-detail-${item.symbol.replace(/[^A-Za-z0-9-]/g, '-')}`;
+              // Its place, not its name: Vercel's page speeds send an element's id.
+              const detailId = `watch-detail-${place}`;
               return (
                 <Fragment key={item.symbol}>
                   <tr className="font-mono text-ink-title hover:bg-line/30">
@@ -379,6 +402,7 @@ export function WatchTriggers(props: Props) {
                         <Detail label="MACD trend" title="The MACD histogram. Above 0 the short-term trend is rising, below 0 it is falling.">{formatNumber(item.macdHistogram, 2)}</Detail>
                         <Detail label="Volume vs normal, x" title="Volume against its usual level. 1.0x is a normal day.">{volumeText(item.volumeRatio)}</Detail>
                       </dl>
+                      {readingsLine(item, 'mt-2 whitespace-normal font-sans')}
                       {item.levelNote && <p className="mt-2 whitespace-normal font-sans text-xs leading-5 text-accent">{item.levelNote}</p>}
                       {!item.levelNote && <div className="mt-2"><Reason item={item} /></div>}
                       {item.notes && !item.watchOnly && <p className="mt-1 whitespace-normal break-words font-sans text-xs leading-5 text-ink-3">{item.notes}</p>}
@@ -428,7 +452,7 @@ export function WatchTriggers(props: Props) {
                         level={item.targetBuyZone}
                         distance={item.distanceToTarget}
                         currency={currency}
-                        asOf={item.priceFinal === false ? 'price in the session now' : 'last close'}
+                        asOf={sourceTimeWords({ stamp: item.priceAsOf, symbol: item.symbol, priceDay: item.priceBarDay ?? item.priceSessionDate, priceFinal: item.priceFinal }) ?? 'latest price'}
                       />
                     </div>
                   )}
@@ -440,6 +464,7 @@ export function WatchTriggers(props: Props) {
                   <KeyValueLine label="RSI" value={formatNumber(item.rsi)} />
                   <KeyValueLine label="MACD Histogram" value={formatNumber(item.macdHistogram, 2)} />
                   <KeyValueLine label="Volume vs normal" value={volumeText(item.volumeRatio)} />
+                  {readingsLine(item, '')}
                   {scanned && (
                     <p className="font-mono text-xs text-ink-2">
                       <span className={toneClass(item.scoreDelta)}>{isKnown(item.signalScore) && isKnown(item.scoreDelta) ? `Score change ${changeText(item.scoreDelta, item.signalScore)}` : `Score: ${changeText(item.scoreDelta, item.signalScore)}`}</span>

@@ -1,5 +1,5 @@
 {
-  "$comment": "Which models Lyra uses, in one place. Open models first. `freePool` is the order the app tries when LYRA_FREE_POOL is unset (Cloudflare leads: its limit is a daily allowance, Groq's free plan is 8,000 tokens a minute per model; on Groq, Qwen goes before gpt-oss-120b because it got more of the Ask questions right, 30 of 37 against 27, in the runs of 24 Dec 2026). `candidates` are the hosted open models the bake-off scores. `judges` grade the bake-off's answers, strongest first; an answer is never graded by the model that wrote it. Paid keys are used only by the features named in `paid`.",
+  "$comment": "The open models the app uses and the bake-off compares. The scheduled writers read their own list, the repository variable OPEN_MODEL_CHAIN, and each workflow holds its default. `freePool` is the order the app tries when LYRA_FREE_POOL is unset (Cloudflare leads: its limit is a daily allowance, Groq's free plan is 8,000 tokens a minute per model; on Groq, Qwen goes before gpt-oss-120b because it got more of the Ask questions right, 30 of 37 against 27, in the runs of 24 Dec 2026). `candidates` are the hosted open models the bake-off scores. `judges` grade the bake-off's answers, strongest first; an answer is never graded by the model that wrote it. Who may answer each feature is set in ai-components.json, not here: every feature is on open models today. `paid` is a note for people, read by no code: which features could be switched to a key Lyra pays for, and which never can.",
   "freePool": [
     "cloudflare:@cf/google/gemma-4-26b-a4b-it",
     "groq:qwen/qwen3.8-27b",
@@ -21,6 +21,7 @@
     "cloudflare:@cf/openai/gpt-oss-120b"
   ],
   "paid": {
-    "chat, daily_brief, explain_signal, scout_brief, findings_view, research_analyst, trade_readiness": "only the reader's own key, or a hosted key for a signed-in reader whose plan includes AI"
+    "chat, daily_brief, explain_signal": "could be: ai-components.json allows `paid`, and then a signed-in reader may be answered with a key Lyra pays for. All three are set to `open` today",
+    "findings_view, research_analyst, scout_brief, trade_readiness": "never: open models, or the reader's own key"
   }
 }
