@@ -25,7 +25,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DashboardData } from '@/types/scanner';
 import { LegalLinks } from '@/components/LegalLinks';
 import { useRelativeTime } from '@/lib/use-relative-time';
-import { scanFreshness, STALE_AFTER_HOURS } from '@/lib/scan-freshness';
+import { scanFreshness, STALE_AFTER_HOURS, type ScanAge } from '@/lib/scan-freshness';
 import { ScanAgeStrip } from '@/components/ScanAgeStrip';
 import { APP_VERSION } from '@/lib/version';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -115,13 +115,15 @@ export interface AppShellProps {
   pageFigures?: boolean;
   /** Whether this request is a visitor looking around, from the server, so the note is in the first HTML. */
   lookingAround?: LookingAround;
+  /** What to say about the scan behind the page, from the server, so a phone's strip is in the first HTML. */
+  scanAgeAtStart?: ScanAge | null;
 }
 
 /**
  * The interactive shell. Render it through `AppShell` (the server wrapper in ./AppShell), which
  * resolves the view mode; import this directly only where there is no request to read (tests).
  */
-export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true, showYourFeedback = false, pageFigures = false, lookingAround = null }: AppShellProps) {
+export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true, showYourFeedback = false, pageFigures = false, lookingAround = null, scanAgeAtStart = null }: AppShellProps) {
   const ago = useRelativeTime();
   const pathname = usePathname();
   const isSimple = viewMode === 'simple';
@@ -554,7 +556,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         )}
 
         {/* The header's scan mark is hidden under 640px: there the same thing is said in words. */}
-        {!signedOut && data.generatedFrom !== 'demo' && !data.unavailable ? <ScanAgeStrip run={data.latestRun} /> : null}
+        {!signedOut && data.generatedFrom !== 'demo' && !data.unavailable ? <ScanAgeStrip run={data.latestRun} start={scanAgeAtStart} /> : null}
 
         <OfflineBanner />
 
