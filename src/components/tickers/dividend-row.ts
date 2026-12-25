@@ -8,7 +8,7 @@
  */
 import { paidWords } from '@/components/tickers/share-words';
 import { localDayIso, dayLabel, writtenDay } from '@/lib/local-day';
-import { readActions, type CorporateActions } from '@/lib/market/corporate-actions';
+import { readActions, type CorporateActions, type Dividend } from '@/lib/market/corporate-actions';
 import { yearOfDividends } from '@/lib/portfolio-figures';
 import { barPriceAsOf, type PriceStamp } from '@/lib/price-as-of';
 import { isRetired } from '@/lib/retired-symbols';
@@ -31,16 +31,33 @@ const DAY_MS = 86_400_000;
 const LATE_DAYS = 45;
 
 /** True when the next dividend is well overdue by the company's own last few waits. One dividend alone sets no wait. */
-function overdue(paid: string[], now: Date): boolean {
+function overdue(paid: string[], asOf: Date): boolean {
   const days = paid.slice(-5).map((day) => Date.parse(day) / DAY_MS);
   const waits = days.slice(1).map((day, i) => day - days[i]!);
-  return waits.length > 0 && now.getTime() / DAY_MS - days.at(-1)! > Math.max(...waits) + LATE_DAYS;
+  return waits.length > 0 && asOf.getTime() / DAY_MS - days.at(-1)! > Math.max(...waits) + LATE_DAYS;
+}
+
+/** How far from a year before the newest dividend its fellow may fall: the same quarter's, half's or year's. */
+const FELLOW_DAYS = 45;
+
+/**
+ * The amount the newest dividend is down from, or null when it is not down. It is set beside the one paid about a year
+ * before, so a special, or a final beside an interim, is not taken for a cut. With none about a year back it is set
+ * beside the most paid in the last 12 months. Yahoo restates old amounts after a split, so a hair's difference is rounding.
+ */
+function downFrom(newest: Dividend, all: Dividend[], recent: Dividend[]): { amount: number; when: string } | null {
+  const off = (dividend: Dividend) => Math.abs((Date.parse(newest.exDate) - Date.parse(dividend.exDate)) / DAY_MS - 365);
+  const fellow = all.filter((dividend) => off(dividend) <= FELLOW_DAYS).sort((a, b) => off(a) - off(b))[0];
+  const amount = fellow?.amount ?? Math.max(0, ...recent.map((dividend) => dividend.amount));
+  return newest.amount < amount * 0.995 ? { amount, when: fellow ? 'a year before' : 'in the last 12 months' } : null;
 }
 
 /** The row for a read that has already happened. `read` is null when no source answered. */
 export function dividendRow(read: CorporateActions | null, price: PagePrice | null, now: Date = new Date()): DividendRow {
   if (!read) return NOT_READ;
-  const { recent, upcoming } = yearOfDividends({ ...read, closes: {} }, price?.symbol ?? '', now);
+  // Every wait and window ends on the day Yahoo was read: an old record says nothing about the days since.
+  const asOf = new Date(read.readAt);
+  const { recent, upcoming } = yearOfDividends({ ...read, closes: {} }, price?.symbol ?? '', asOf);
   const from = `Dividends: Yahoo Finance, read ${dayLabel(localDayIso(new Date(read.readAt), 'Australia/Sydney'))}`;
   const newest = upcoming[0] ?? recent[0];
   if (!newest) return { second: 'None in the last 12 months', source: `${from}.` };
@@ -48,11 +65,9 @@ export function dividendRow(read: CorporateActions | null, price: PagePrice | nu
   // No money named is not the same as another money: Yahoo's own currency lookup can fail for a US company.
   if (read.currency !== 'USD') return { second: `Ex-date ${writtenDay(newest.exDate)}, ${read.currency ? 'amount not in US dollars' : 'currency not known'}`, source: `${from}.` };
   const said = `${paidWords(newest.amount)} a share, ex-date ${writtenDay(newest.exDate)}`;
-  const most = Math.max(newest.amount, ...recent.map((dividend) => dividend.amount));
-  // Yahoo restates old amounts after a split, so a hair's difference is rounding and not a cut.
-  const cut = newest.amount < most * 0.995;
-  const stopped = !upcoming.length && overdue(read.dividends.map((dividend) => dividend.exDate).sort(), now);
-  const second = `${said}${cut ? `, down from ${paidWords(most)} in the last 12 months` : ''}${stopped ? ', none since' : ''}`;
+  const cut = downFrom(newest, read.dividends, recent);
+  const stopped = !upcoming.length && overdue(read.dividends.map((dividend) => dividend.exDate).sort(), asOf);
+  const second = `${said}${cut ? `, down from ${paidWords(cut.amount)} ${cut.when}` : ''}${stopped ? ', none since' : ''}`;
   const at = price && price.price > 0 ? barPriceAsOf(price, now)?.label.replace(/^close, (.+)$/, '$1 close') : null;
   if (!recent.length || !at || cut || stopped) return { second, source: `${from}.` };
   const share = (100 * recent.reduce((sum, dividend) => sum + dividend.amount, 0)) / price!.price;

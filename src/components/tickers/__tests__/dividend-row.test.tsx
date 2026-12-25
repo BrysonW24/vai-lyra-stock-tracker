@@ -46,9 +46,32 @@ describe('the Dividend row', () => {
     }
   });
 
+  it('does not take a special, or a final beside an interim, for a cut', () => {
+    const special = [{ exDate: '2025-11-14', amount: 0.25 }, ...QUARTERS.map((paid) => ({ ...paid, amount: 0.25 })), { exDate: '2026-06-10', amount: 4 }];
+    const raised = [['2025-04-28', 3], ['2025-10-29', 1.6], ['2026-04-27', 3.4], ['2026-10-27', 1.8]].map(([exDate, amount]) => ({ exDate: String(exDate), amount: Number(amount) }));
+    const byDay = (list: typeof special) => [...list].sort((a, b) => a.exDate.localeCompare(b.exDate));
+    expect(dividendRow(read(byDay(special)), price(), NOW)).toMatchObject({ second: 'US$0.25 a share, ex-date 13 Nov 2026', yearly: '6.3%' });
+    expect(dividendRow(read(byDay(raised)), price(), NOW)).toMatchObject({ second: 'US$1.80 a share, ex-date 27 Oct 2026', yearly: '6.5%' });
+  });
+
+  it('sets a cut beside the dividend of a year before', () => {
+    const row = dividendRow(read([{ exDate: '2025-11-14', amount: 0.25 }, ...QUARTERS]), price(), NOW);
+    expect(row.second).toBe('US$0.12 a share, ex-date 13 Nov 2026, down from US$0.25 a year before');
+    expect(row.yearly).toBeUndefined();
+  });
+
+  it('says nothing of the days since an old read', () => {
+    const quarters = ['2025-08-15', '2025-11-14', '2026-02-13', '2026-05-15'].map((exDate) => ({ exDate, amount: 0.12 }));
+    const quarterly = dividendRow(read(quarters, { readAt: '2026-05-20T22:18:00Z' }), price(), NOW);
+    expect(quarterly.second).toBe('US$0.12 a share, ex-date 15 May 2026');
+    expect(quarterly.source).toContain('read Thu 21 May');
+    const yearly = dividendRow(read([{ exDate: '2025-12-10', amount: 0.8 }], { readAt: '2026-11-20T22:18:00Z' }), price(), NOW);
+    expect(yearly.second).toBe('US$0.80 a share, ex-date 10 Dec 2025');
+  });
+
   it('counts a cut from the day it is announced, before the smaller one is paid', () => {
     const row = dividendRow(read([...QUARTERS, { exDate: '2027-02-12', amount: 0.03 }]), price(), NOW);
-    expect(row.second).toBe('US$0.03 a share, ex-date 12 Feb 2027, down from US$0.12 in the last 12 months');
+    expect(row.second).toBe('US$0.03 a share, ex-date 12 Feb 2027, down from US$0.12 a year before');
     expect(row.yearly).toBeUndefined();
   });
 
@@ -103,7 +126,7 @@ describe('on the stock page', () => {
   beforeEach(() => {
     const fortyDaysAgo = new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 10);
     mocks.money.mockReset().mockResolvedValue(OK);
-    mocks.actions.mockReset().mockResolvedValue(read([{ exDate: fortyDaysAgo, amount: 0.12 }]));
+    mocks.actions.mockReset().mockResolvedValue(read([{ exDate: fortyDaysAgo, amount: 0.12 }], { readAt: new Date().toISOString() }));
     mocks.retired.mockReset().mockResolvedValue(false);
   });
   afterEach(cleanup);
