@@ -22,6 +22,7 @@ import {
   dayWords,
   daysSince,
   MIN_SAMPLE_FOR_CONFIDENCE,
+  roseCount,
 } from '@/lib/track-record';
 
 interface TrackRecordResponse extends TrackRecord {
@@ -89,7 +90,7 @@ function HorizonRow({ stat, full = false }: { stat: HorizonStat; full?: boolean 
   const name = `${days} day${days === 1 ? '' : 's'}`;
   if (stat.n === 0) return <PlainRow name={name} second="Not measured yet" />;
   if (stat.n < MIN_SAMPLE_FOR_CONFIDENCE || stat.winRatePct === null) {
-    return <PlainRow name={name} second={`${setups(stat.n)}, too few to read yet`} />;
+    return <PlainRow name={name} second={`${roseOf(stat)} rose above costs`} />;
   }
   const second = full
     ? `${setups(stat.n)} · average ${formatPct(stat.avgReturnPct)} · middle ${formatPct(stat.medianReturnPct)}`
@@ -99,10 +100,15 @@ function HorizonRow({ stat, full = false }: { stat: HorizonStat; full?: boolean 
   return <PlainRow name={name} value={`${stat.winRatePct.toFixed(0)}%`} second={second} progress={stat.winRatePct / 100} />;
 }
 
+/** A handful as its count, "4 of 6": how many rose above costs, of how many measured. No rate is made of it. */
+function roseOf(stat: HorizonStat): string {
+  return `${withCommas(roseCount(stat) ?? 0)} of ${withCommas(stat.n)}`;
+}
+
 /** The win rate in a line, for the closed row: the figure itself is one tap down. */
 function roseWords(month: HorizonStat | undefined): string {
   if (!month || month.n === 0) return 'Not measured yet';
-  if (month.n < MIN_SAMPLE_FOR_CONFIDENCE || month.winRatePct === null) return `${setups(month.n)}, too few to read yet`;
+  if (month.n < MIN_SAMPLE_FOR_CONFIDENCE || month.winRatePct === null) return `${roseOf(month)} after 20 days`;
   return `${month.winRatePct.toFixed(0)}% after 20 days`;
 }
 
@@ -113,7 +119,8 @@ function roseWords(month: HorizonStat | undefined): string {
  */
 function YardstickRow({ name, result }: { name: string; result: YardstickComparison | null }) {
   if (!result) return <PlainRow name={name} second="Not measured yet" />;
-  if (result.n < MIN_SAMPLE_FOR_CONFIDENCE) return <PlainRow name={name} second={`${withCommas(result.n)} setup${result.n === 1 ? '' : 's'}, too few to read yet`} />;
+  // An average from a handful is shown with its count and the words that it proves nothing yet.
+  if (result.n < MIN_SAMPLE_FOR_CONFIDENCE) return <PlainRow name={name} value={pct(result.differencePct)} second={`${setups(result.n)}, not proven yet`} />;
   // No colour on the gap: whether it is more than luck is the verdict's to say.
   return (
     <PlainRow
@@ -439,6 +446,7 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
                     {data.groups.map((group) => {
                       const label = statusLabel(group.signalStatus);
                       const thin = group.totalRows < MIN_SAMPLE_FOR_CONFIDENCE;
+                      const month = group.horizons.find((row) => row.horizon === '20d');
                       return (
                         <section key={group.signalStatus} aria-label={label}>
                           <h3 className="flex items-baseline justify-between gap-3 text-sub font-semibold text-ink">
@@ -451,8 +459,8 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
                           {group.newest ? <p className="mt-0.5 text-xs text-ink-3">Newest signal here: {dateWithAge(group.newest)}.</p> : null}
                           {thin ? (
                             <div className="mt-1 text-sub text-ink-2">
-                              <p>Below {MIN_SAMPLE_FOR_CONFIDENCE} setups, too few to read as a rate yet.</p>
-                              <p>Lyra shows the count and no rate.</p>
+                              <p>{month && month.n > 0 ? `After 20 days, ${roseOf(month)} rose above costs.` : 'None has a 20-day result yet.'}</p>
+                              <p>Under {MIN_SAMPLE_FOR_CONFIDENCE} setups, Lyra shows the count and no rate.</p>
                             </div>
                           ) : (
                             <ul aria-label={`${label} by how long you wait`}>

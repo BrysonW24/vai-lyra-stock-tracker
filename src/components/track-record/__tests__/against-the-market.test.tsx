@@ -190,9 +190,12 @@ describe('The score verdict', () => {
     expect(said()).not.toMatch(/first counted|four-week stretch/);
   });
 
-  it('gives no figure on a handful of setups', () => {
+  it('gives a handful its average with its count and "not proven yet", and no verdict', () => {
     show(testScore(setups(1, 3, 5, 0)));
-    expect(within(card()).getAllByText('3 setups, too few to read yet')).toHaveLength(2);
+    // The average is never shown without how few it rests on, and the words that it proves nothing.
+    const few = within(card()).getAllByText('3 setups, not proven yet');
+    expect(few).toHaveLength(2);
+    for (const second of few) expect(second.closest('li')?.textContent).toMatch(/[+-]\d+\.\d%3 setups, not proven yet$/);
     expect(answer()).toContain('Too early to say');
     // Nor in the line about the first counting, which rests on the same few.
     expect(said()).not.toContain('the gap was');

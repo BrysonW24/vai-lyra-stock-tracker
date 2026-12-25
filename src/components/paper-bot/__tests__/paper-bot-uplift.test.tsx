@@ -39,6 +39,8 @@ const account: Account = {
   closedTrades: 2,
   winRate: 50,
   avgWin: 60,
+  wins: 1,
+  losses: 1,
   avgLoss: 20,
   expectancy: 20,
   dataSource: 'persisted',
@@ -65,11 +67,29 @@ describe('Paper Bot uplift', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Practice account');
     expect(screen.getByText('Paper account')).toBeTruthy();
     expect(screen.getByText(/^Pretend money, real prices\./)).toBeTruthy();
-    // Two closed trades are too few for a rate: the count, and no win rate, averages or expectancy.
-    expect(screen.getByText('2 closed · too few to read yet')).toBeTruthy();
-    expect(screen.getByText('Lyra shows a win rate, averages and expectancy after 20 closed trades.')).toBeTruthy();
+    // Two closed trades are too few for a rate: how many won, each average with its own count, and no win rate or expectancy.
+    expect(screen.getByText('2 closed · 1 won')).toBeTruthy();
+    expect(screen.getByText('Average win, 1 trade').closest('div')?.textContent).toContain('+$60.00');
+    expect(screen.getByText('Average loss, 1 trade').closest('div')?.textContent).toContain('-$20.00');
+    expect(screen.getByText('Lyra shows a win rate and expectancy after 20 closed trades.')).toBeTruthy();
     expect(screen.queryByText(/50% won/)).toBeNull();
     expect(screen.queryByText('Expectancy')).toBeNull();
+  });
+
+  it('counts a trade that came out even as neither a win nor a loss', async () => {
+    serve({ ...account, closedTrades: 3, winRate: 33.33, wins: 1, losses: 1 });
+    render(<PaperBotView />);
+    expect(await screen.findByText('3 closed · 1 won')).toBeTruthy();
+    expect(screen.getByText('Average loss, 1 trade')).toBeTruthy();
+  });
+
+  it('still says how many won from a reply kept before the counts were, and shows no average loss without its count', async () => {
+    const { wins: _wins, losses: _losses, ...older } = account;
+    serve({ ...older, closedTrades: 3, winRate: 66.67 });
+    render(<PaperBotView />);
+    expect(await screen.findByText('3 closed · 2 won')).toBeTruthy();
+    expect(screen.getByText('Average win, 2 trades')).toBeTruthy();
+    expect(screen.queryByText(/Average loss/)).toBeNull();
   });
 
   it('shows the closed-trade rate once 20 trades have closed', async () => {
@@ -77,7 +97,9 @@ describe('Paper Bot uplift', () => {
     render(<PaperBotView />);
     expect(await screen.findByText('25 closed · 56% won')).toBeTruthy();
     expect(screen.getByText('Expectancy')).toBeTruthy();
-    expect(screen.queryByText(/too few to read yet/)).toBeNull();
+    // A loss is shown as a loss.
+    expect(screen.getByText('Average loss').closest('div')?.textContent).toContain('-$20.00');
+    expect(screen.queryByText(/Average (win|loss), \d/)).toBeNull();
   });
 
   it('shows three dots, never a dash, while the account is read', () => {

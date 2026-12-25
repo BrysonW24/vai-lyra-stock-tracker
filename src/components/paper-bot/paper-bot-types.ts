@@ -118,6 +118,9 @@ export interface Account {
   equityCurve: number[];
   realisedPnl: number;
   closedTrades: number;
+  /** How many of them made money, and how many lost it: one that came out even is neither. Absent in an older reply. */
+  wins?: number;
+  losses?: number;
   winRate: number;
   avgWin: number;
   avgLoss: number;
