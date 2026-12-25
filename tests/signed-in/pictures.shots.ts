@@ -198,6 +198,7 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
     },
   },
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
+  { name: 'all-six-measures', path: '/transparency/measures', user: reader('alerts-reader@example.test'), darkToo: true },
   // How far down from the top, on Portfolio and the stock page.
   ...FALL_STATES,
   // The marks on your line and the list under it.
