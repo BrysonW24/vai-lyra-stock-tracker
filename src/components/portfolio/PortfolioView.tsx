@@ -704,7 +704,12 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       {/* The first card of portfolio-v3.html: the holdings against the S&P 500 as a picture. A sample book gets its own later. */}
       {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && (
         <>
-          <AgainstIndexCard holdings={holdings} account={data.mode === 'supabase'} />
+          <AgainstIndexCard
+            holdings={holdings}
+            account={data.mode === 'supabase'}
+            onOpen={phone ? (symbol) => openHolding(keyOf(holdings.find((holding) => holding.symbol === symbol)!)) : undefined}
+            hrefOf={(symbol) => (holdings.some((holding) => holding.symbol === symbol && openState(holding) === 'scanned') ? `/tickers/${symbol}` : undefined)}
+          />
           <FallCards
             holdings={holdings}
             account={data.mode === 'supabase'}

@@ -769,7 +769,7 @@ const PIN_WORD: Record<PinKind, string> = { buy: 'Bought', sell: 'Sold', dividen
  * dividend, a diamond for results day and a ring for insider buying. The panel-coloured edge keeps it clear of
  * the line it sits on.
  */
-function PinShape({ kind }: { kind: PinKind }) {
+export function PinShape({ kind }: { kind: PinKind }) {
   const edge = 'stroke-panel';
   return (
     <svg aria-hidden data-shape={kind} viewBox="0 0 16 16" className="h-[14px] w-[14px] shrink-0 overflow-visible">
