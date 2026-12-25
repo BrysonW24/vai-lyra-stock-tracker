@@ -23,6 +23,7 @@ import type { CloseSetups } from '@/lib/updates/solo-read';
 import { sessionLabel } from '@/lib/updates/view';
 import { derivePrimeSetups } from '@/lib/prime-setups';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
+import { coveredNameLines } from '@/lib/ai/covered-names';
 import { NEAR_LOW_PCT, RSI_BAND, VOLUME_CONFIRMS, rsiBandWord } from '@/lib/reading-words';
 import { formatCurrency, formatNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 import { notedRisk, riskLine } from '@/lib/ai/small-company-risk';
@@ -400,6 +401,7 @@ export function buildGrounding(
     asked = [],
     signedOut = false,
     shortlist = true,
+    typed = '',
   }: {
     cardOwnsBook?: boolean;
     screen?: string | null;
@@ -422,6 +424,8 @@ export function buildGrounding(
     signedOut?: boolean;
     /** False leaves the small-company shortlist out, for a question that has no use for it (shortlistNeeded). */
     shortlist?: boolean;
+    /** What the reader asked, so the names in it are looked up among every name covered (covered-names.ts). */
+    typed?: string;
     /** Positions from stored SEC filings. Without them the grounding makes no claim about fund backing. */
     fundMoves?: StoredFundMove[];
     /** Whether those filings could be read: 'failed' and 'not-connected' mean fund backing is unknown, not absent. */
@@ -529,9 +533,8 @@ export function buildGrounding(
     );
   }
 
-  // Every scanned name, so "is NVDA covered?" is answered from the list and never from what fell outside the top eight.
-  const scannedSymbols = [...new Set([...data.signals.map((s) => s.symbol), ...(closeSetups?.covered ?? [])])].sort().slice(0, 200);
-  if (scannedSymbols.length > 0) lines.push(`SCANNED SYMBOLS (${scannedSymbols.length}): ${scannedSymbols.join(', ')}. A name on this list IS on the scan; only a name missing from it is not covered.`);
+  // Whether a name is covered is answered from this, never from what fell outside the top eight.
+  lines.push(...coveredNameLines(data, { closed: closeSetups?.covered, device: deviceNames, asked, typed }));
 
   const prime = derivePrimeSetups(data.signals).prime;
   if (prime.length > 0) {
