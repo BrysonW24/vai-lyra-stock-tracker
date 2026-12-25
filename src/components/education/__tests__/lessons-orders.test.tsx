@@ -85,7 +85,7 @@ describe('Orders and instruments', () => {
 
   it('shows its place in its own track, not a number that runs through every lesson', () => {
     play(3);
-    expect(screen.getByText('Lesson 3 · Orders and instruments')).toBeTruthy();
+    expect(screen.getByText('Lesson 3 of 10 · Orders and instruments')).toBeTruthy();
   });
 
   it.each(track.lessons.map((lesson, index) => ({ n: index + 1, title: lesson.title, lesson })))('$title leads with its picture and names its risk in the words', ({ n, lesson }) => {
