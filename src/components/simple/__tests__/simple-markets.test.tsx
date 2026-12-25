@@ -264,7 +264,13 @@ describe('the Markets card', () => {
   it('writes no index name longer than the hidden tiles hold, and says the whole name aloud', () => {
     const names = BOARD_INSTRUMENTS.filter((instrument) => instrument.kind === 'index').map((instrument) => instrument.label);
     expect(names.length).toBeGreaterThan(20);
-    for (const name of names) expect(shortIndex(name).length, name).toBeLessThanOrEqual('Nikkei 225'.length);
+    for (const { label, symbol } of BOARD_INSTRUMENTS.filter((instrument) => instrument.kind === 'index')) {
+      expect(shortIndex(label, symbol).length, label).toBeLessThanOrEqual('Nikkei 225'.length);
+      // A row stored before it carried its symbol is cut short the same way.
+      expect(shortIndex(label), label).toBe(shortIndex(label, symbol));
+    }
+    // The names the Telegram pulse uses for the same indexes.
+    expect(['^STI', '^SOX', '^STOXX50E'].map((symbol) => shortIndex('', symbol))).toEqual(['Singapore', 'US chips', 'Euro Stoxx']);
     draw([{ ...ROWS[0]!, index: 'Shanghai Composite', symbol: '000001.SS' }, ...ROWS.slice(1)], {});
     expect(tiles()[1]?.textContent).toBe('AsiaShanghai-3.8%');
     expect(screen.getByRole('link', { name: 'Asia, Shanghai Composite -3.8%, open Updates' })).toBeTruthy();

@@ -6,6 +6,7 @@ import { Notice, TextAction } from '@/components/ScreenKit';
 import { MarketTiles, type MarketTile } from '@/components/ScreenKitCharts';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { dayLabel, withinTheWeek } from '@/lib/local-day';
+import { shortIndexName } from '@/lib/world/short-names';
 import { closeDayWords, REGION_LABEL, REGION_LINE_SESSIONS, sharedCloseDay, type RecordedWorldCard, type RegionLine, type WorldCard, type WorldCardRow } from '@/lib/world/text';
 
 /**
@@ -49,18 +50,13 @@ const WAITING_TILES: MarketTile[] = REGIONS.map((region) => ({
   name: REGION_LABEL[region], sub: 'Reading', move: '', tone: 'flat', said: `${REGION_LABEL[region]}, reading, open Updates`, href: TO,
 }));
 
-/** The few index names too long for a tile on a phone, as the tile writes them. A screen reader hears the whole name. */
-const SHORT_INDEX: Record<string, string> = {
-  'Shanghai Composite': 'Shanghai',
-  'Straits Times': 'Straits',
-  'STOXX Europe 600': 'STOXX 600',
-  'Euro Stoxx 50': 'Stoxx 50',
-  'Russell 2000': 'Russell',
-  'US semiconductors (SOX)': 'SOX',
-  'ASX 200 tech': 'ASX tech',
-};
-/** An index's name as a tile writes it: never longer than "Nikkei 225", so it never takes a second line the hidden tiles lack. */
-export const shortIndex = (name: string): string => SHORT_INDEX[name] ?? name;
+/** The one index the shared list leaves whole (it fits the Telegram table) that is still too long for a tile. */
+const TILE_ONLY: Record<string, string> = { '^RUT': 'Russell', 'Russell 2000': 'Russell' };
+/**
+ * An index's name as a tile writes it: never longer than "Nikkei 225", so it never takes a second line the hidden
+ * tiles lack. The names are the shared ones (`short-names.ts`), so a tile and the Telegram pulse call an index the same.
+ */
+export const shortIndex = (name: string, symbol?: string | null): string => TILE_ONLY[symbol ?? name] ?? shortIndexName(symbol, name);
 
 function isCard(value: unknown): value is WorldCard {
   if (!value || typeof value !== 'object') return false;
@@ -202,7 +198,7 @@ export function marketTiles(rows: readonly WorldCardRow[], lines: RegionLines, f
     if (own) days.push(`${row.label}: ${own}`);
     return {
       name: row.label,
-      sub: shortIndex(row.index!),
+      sub: shortIndex(row.index!, row.symbol),
       move: row.change!,
       // Where the tile goes is said, and it is Updates: the region's own part comes later.
       said: `${row.label}, ${row.index} ${row.change}, open Updates`,
