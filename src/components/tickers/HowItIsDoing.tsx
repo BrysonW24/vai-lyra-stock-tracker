@@ -1,4 +1,6 @@
 import { ChartOutline } from '@/components/ScreenKitCharts';
+import { readDayBars } from '@/lib/market/day-bars';
+import { candlesFrom } from './candles';
 import { HowItIsDoingCard } from './HowItIsDoingCard';
 import { pinsOn } from './numbered-dots';
 import { dotsFor, readDoing } from './read-doing';
@@ -20,11 +22,12 @@ export function HowItIsDoingLoading() {
 
 /**
  * One stock's past year against its market's index, read from the public daily closes when the page is opened.
- * Nothing is stored. The numbered dots are the rows under What is new that have a day on the line. A stock with under a month of closes has nothing to draw, so the card is left out; a read that
- * did not come back says so, because that is missing and not empty.
+ * Nothing is stored. The numbered dots are the rows under What is new that have a day on the line. The candles come
+ * from a second read, of each day's open, high, low and shares traded. A stock with under a month of closes shows its few
+ * bars, and with none the card is left out; a read that did not come back says so, because that is missing and not empty.
  */
 export async function HowItIsDoing({ symbol }: { symbol: string }) {
-  const [doing, items] = await Promise.all([readDoing(symbol), readNewRows(symbol).catch(() => [])]);
+  const [doing, items, days] = await Promise.all([readDoing(symbol), readNewRows(symbol).catch(() => []), readDayBars(symbol, '1y').catch(() => ({ status: 'unread' as const }))]);
   if (!doing) {
     return (
       <section aria-label="How it is doing" data-testid="ticker-doing-unread" className={CARD}>
@@ -34,7 +37,9 @@ export async function HowItIsDoing({ symbol }: { symbol: string }) {
     );
   }
   const { views, indexName, own } = doing;
-  if (views.length === 0) return null;
   const { dots } = dotsFor(symbol, doing, items);
-  return <HowItIsDoingCard symbol={symbol} indexName={indexName} views={views} pins={views.map((view) => pinsOn(view, dots, own.dates))} />;
+  const candles = candlesFrom(days, dots);
+  // Under a month of closes there is no line yet, only the bars of the days so far.
+  if (views.length === 0 && (candles.status === 'unread' || candles.views.length === 0)) return null;
+  return <HowItIsDoingCard symbol={symbol} indexName={indexName} views={views} pins={views.map((view) => pinsOn(view, dots, own.dates))} candles={candles} />;
 }

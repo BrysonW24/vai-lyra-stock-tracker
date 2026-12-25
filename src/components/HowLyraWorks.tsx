@@ -261,6 +261,8 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
               </p>
               <p>It uses prices only, with no dividends.</p>
               <p>Setups come in bunches, so each four weeks counts as one stretch, and Lyra gives no verdict on fewer than {MIN_SPELLS}.</p>
+              <p>The bars by score count how many Strong setups beat that average stock after 20 trading days and 0.3% in costs.</p>
+              <p>Setups on one day move together, so the true range around each count is wider than the one drawn.</p>
             </>
           }
         >

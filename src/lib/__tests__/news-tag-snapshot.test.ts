@@ -16,7 +16,7 @@ const mapped = [
   { ...news[1], tickers: ['BHP.AX'] },
 ];
 
-function setup(snapshot: unknown, mapError = false) {
+function setup(snapshot: unknown, mapError = false, counts: unknown[] = []) {
   from.mockReset();
   const range = vi.fn(async (offset: number) => offset === 0
     ? { data: firstPage, error: null }
@@ -27,7 +27,7 @@ function setup(snapshot: unknown, mapError = false) {
       in: () => chain,
       order: () => chain,
       range,
-      limit: async () => ({ data: table === 'news_items' ? news : [], error: null }),
+      limit: async () => ({ data: table === 'news_items' ? news : table === 'hype_scores' ? counts : [], error: null }),
       maybeSingle: async () => snapshot,
     };
     return chain;
@@ -62,6 +62,18 @@ describe('shared intelligence transition', () => {
     const feed = (await getIntelligenceLive()).feed;
     expect(feed.map((item) => item.headline)).toEqual([rise.headline, fall.headline]);
     expect(new Set(feed.map((item) => item.id)).size).toBe(2);
+  });
+
+  it('dates the news by when it was read, never by a newer talk count', async () => {
+    const read = (at?: string) => ({ data: { articles: mapped.map((row, i) => ({ ...row, ...(at && i === 0 ? { updated_at: at } : {}) })) }, error: null });
+    const counts = [{ ticker: 'ZZZ', recent_count: 4, computed_at: '2026-12-14T20:00:00Z' }];
+    setup(read('2026-12-12T12:00:00Z'), false, counts);
+    const live = await getIntelligenceLive();
+    expect(live.updatedAt).toBe('2026-12-12T12:00:00Z');
+    expect(live.hypeMap.ZZZ?.computedAt).toBe('2026-12-14T20:00:00Z');
+    // No read time stored with the news: none is given, and the count's is not lent to it.
+    setup(read(), false, counts);
+    expect((await getIntelligenceLive()).updatedAt).toBeNull();
   });
 
   it('reports a failed second legacy page as unavailable', async () => {

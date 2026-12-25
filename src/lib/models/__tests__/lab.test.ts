@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildRun, verticalOptions, getModel, RECOMMENDED_CONFIG, LAB_MODELS, type LabConfig, type RunData } from '../lab';
+import { buildRun, modelOn, verticalOptions, getModel, RECOMMENDED_CONFIG, LAB_MODELS, type LabConfig, type RunData } from '../lab';
 import type { SignalRow } from '@/types/scanner';
 import type { EmergingWinnerResult, EmergingWinnerQueue } from '@/lib/emerging-winner/types';
 
@@ -138,7 +138,33 @@ describe('buildRun - radar family (Oversold Recovery)', () => {
 describe('buildRun - EW family (Emerging Winner)', () => {
   const cfg: LabConfig = { modelKey: 'emerging', outcomeKey: 'composite', verticals: [], universeKey: 'tracked', ticker: '' };
 
-  it('ranks by resemblance and is always flagged illustrative', () => {
+  it('drops the sample label only for a finished stored run, and gives that run its day', () => {
+    const names = [ewr('AIX', 88, 'AI Infrastructure Enabler')];
+    const stored = { ...queue(names, false), generated_at: '2026-12-18T20:00:00Z' };
+    for (const modelKey of ['emerging', 'analogue', 'risk-gate']) {
+      const { summary } = buildRun({ ...cfg, modelKey }, data({ ew: stored }));
+      expect(summary).toMatchObject({ illustrative: false, ranOn: '19 Dec' });
+      expect(summary.universeLabel).toContain('Companies in the latest finished run');
+    }
+    // The example library stays named as one, on a real run too.
+    expect(modelOn(getModel('analogue'), stored).universeNote).toContain('illustrative library');
+    const samples = [
+      { ...stored, demo: true },
+      { ...stored, demo: undefined as unknown as boolean },
+      { ...stored, unavailable: true },
+      { ...stored, empty: { reason: 'no_run' as const } },
+      { ...stored, generated_at: null },
+      { ...stored, generated_at: 'soon' },
+    ];
+    for (const ew of samples) {
+      const { summary } = buildRun(cfg, data({ ew }));
+      expect(summary.illustrative).toBe(true);
+      expect(summary.ranOn).toBeUndefined();
+      expect(modelOn(getModel('emerging'), ew)).toBe(getModel('emerging'));
+    }
+  });
+
+  it('ranks by resemblance and flags the bundled set illustrative', () => {
     const d = data({ ew: queue([ewr('QBIT', 55, 'Quantum Infrastructure'), ewr('AIX', 88, 'AI Infrastructure Enabler')]) });
     const run = buildRun(cfg, d);
     expect(run.results.map((r) => r.symbol)).toEqual(['AIX', 'QBIT']);

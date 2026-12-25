@@ -12,7 +12,7 @@ import { STORED_HOURLY_RSI_SOURCE } from '@/lib/figures/sources';
 import { MacdFigureSource } from '@/components/MacdFigureSource';
 import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
-import { figuresShown, macdWord, priceText, scoreText } from '@/lib/ticker-screen';
+import { figuresShown, macdWord, priceText, scoreText, priceTime } from '@/lib/ticker-screen';
 import { changeText, isKnown } from '@/lib/score-words';
 import { Sentences } from '@/components/Sentences';
 
@@ -82,7 +82,7 @@ export function SetupReadPanel({ signal, solo }: { signal: SignalRow; solo: bool
       <div className="max-w-xl text-[13px] leading-5 text-ink-2" data-testid="ticker-plain-read">
         <Sentences
           plain
-          headline={isKnown(signal.score) ? `Score ${signal.score} out of 100, ${SCORE_BAND_CLAUSE[signal.status]}.` : 'No score yet.'}
+          headline={isKnown(signal.score) ? `${signal.sample === true ? 'Sample score' : 'Score'} ${signal.score} out of 100, ${SCORE_BAND_CLAUSE[signal.status]}.` : 'No score yet.'}
           lines={[
             signal.lifecycleState !== 'unchanged' && `Signal state: ${signal.lifecycleState === 'new_signal' ? 'new signal' : signal.lifecycleState}.`,
             'This is the oversold-recovery score: higher means a more beaten-down stock that has started to turn up.',
@@ -110,10 +110,11 @@ export function ScoreFiguresPanel({ signal, mode }: { signal: SignalRow; mode: T
   const hasHourlyMove = !solo && signal.scoredOn !== 'daily' && Number.isFinite(signal.priceChange1h);
   const shown = figuresShown(signal, mode);
   const score = scoreText(signal, mode);
+  const time = priceTime(signal, mode);
   return (
     <div className="space-y-3" data-testid="more-score-figures">
       {/* Row 525's link to the original quote page, beside the price it is the source of. */}
-      {signal.sample !== true && <SourceLink name="Yahoo Finance" href={yahooQuoteUrl(signal.symbol)} readAt={signal.lastUpdated} />}
+      {signal.sample !== true && <SourceLink name={time.at ? `Yahoo Finance, ${time.at}` : time.scored ? `Yahoo Finance, readings to ${time.scored}` : 'Yahoo Finance'} href={yahooQuoteUrl(signal.symbol)} readAt={time.readAt} />}
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
             <ScanDeltaPanel signal={signal} solo={solo} />
     

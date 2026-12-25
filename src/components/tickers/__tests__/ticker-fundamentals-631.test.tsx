@@ -74,12 +74,12 @@ describe('fundamentalsLines', () => {
 });
 
 describe('FundamentalsPanel', () => {
-  it('shows the figures, the source link and the snapshot day', () => {
+  it('shows the figures, the source link and the day Lyra stored them', () => {
     const html = renderToStaticMarkup(<FundamentalsPanel symbol="NVDA" read={{ status: 'ok', fundamentals: mapFundamentalsRow(ROW)! }} />);
     expect(html).toContain('Company figures');
     expect(html).toContain('71.2%');
     expect(html).toContain('href="https://finnhub.io/docs/api/company-basic-financials"');
-    expect(html).toContain('snapshot for Thu 10 Dec');
+    expect(html).toMatch(/<\/a>, stored Thu 10 Dec/);
     expect(html).not.toMatch(/\bbuy\b|\bsell\b/i);
     expect(html).not.toContain('—');
   });

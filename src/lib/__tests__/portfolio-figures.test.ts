@@ -187,7 +187,9 @@ describe('when the worth is from', () => {
     expect(worthWhen([nvda], OPEN)).toBe('now');
     expect(worthWhen([nvda, bhp], OPEN)).toBe('Each at its latest price');
     // Read an hour ago: the session is still open, but that is not the price now.
-    expect(worthWhen([{ ...nvda, stamp: '2026-12-23T15:00:00Z' }], OPEN)).toBe('At 10:00 New York');
+    expect(worthWhen([{ ...nvda, stamp: '2026-12-23T15:00:00Z' }], OPEN)).toBe('Read at 10:00 New York');
+    // A quote brings its own time.
+    expect(worthWhen([{ symbol: 'NVDA', stamp: '2026-12-23T15:00:00Z' }], OPEN)).toBe('At 10:00 New York');
   });
 
   it("names the close every price shares, whenever Lyra read it", () => {

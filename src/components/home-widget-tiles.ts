@@ -11,6 +11,7 @@ import {
   Globe,
   Landmark,
   Layers,
+  LayoutGrid,
   Lightbulb,
   ListChecks,
   Newspaper,
@@ -28,6 +29,7 @@ type TileGroup = 'desk' | 'discover' | 'research' | 'practice' | 'learn';
 /** The icon tile each widget carries in Customise. Its colour is the widget's Explore group. */
 export const HOME_WIDGET_TILES: Record<string, [LucideIcon, TileGroup]> = {
   'markets-tape': [TrendingUp, 'discover'],
+  'market-map': [LayoutGrid, 'discover'],
   'news-tape': [Newspaper, 'discover'],
   'au-tape': [Landmark, 'discover'],
   movers: [ArrowUpDown, 'discover'],

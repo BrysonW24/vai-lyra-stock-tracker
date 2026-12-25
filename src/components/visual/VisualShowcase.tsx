@@ -1,7 +1,7 @@
 'use client';
 
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { BookOpen, Briefcase, Compass, Eye, GraduationCap, Link2, PenLine, Smartphone, Sparkles, Star, TrendingUp } from 'lucide-react';
 import { openLauncher } from '@/lib/launcher-events';
 import { Action, AlertBell, AlertsLine, AppHeader, AskRow, CompareTable, EmptyState, EndsLine, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, KeyValueRow, ListCard, Notice, PlainRow, ReasonTags, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
@@ -9,6 +9,13 @@ import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop
 import { BrandLogo } from '@/components/BrandLogo';
 import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
+import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
+import { MarketMapFailed, MarketMapPending } from '@/components/market/MarketMapCard';
+import { ScanCard, ScanCardPending, type ScanGroup, type ScanView } from '@/components/radar/ScanDots';
+import type { StockDots } from '@/lib/market/dot-plot';
+import { shadeOf } from '@/lib/market/heat-words';
+import { treeMap } from '@/lib/tree-map';
+import { formatMove } from '@/lib/updates/flat-band';
 import { StepBars } from '@/components/charts/StepBars';
 import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
 import { GitHubMark } from '@/components/GitHubMark';
@@ -34,6 +41,42 @@ const states = ['ready', 'example', 'sample', 'stale', 'loading', 'empty', 'unav
 const LONG_WORDS = Array.from({ length: 24 }, (_, i) => `Example line ${i + 1} of a long post.`).join('\n');
 
 /** A fixture gallery, not a market page. Every value below is visibly marked as an example. */
+const exampleHeat = treeMap(
+  [['EXA', 40, 1.8], ['EXB', 24, -0.4], ['EXC', 16, 0.3], ['EXD', 12, -2.1], ['EXE', 8, null]].map(([name, weight, move]) => ({ key: String(name), name: String(name), weight: Number(weight), move: move as number | null })),
+  { width: 254, height: 220 },
+).map(({ items, name, place, tooSmall }): HeatTile => {
+  const move = items[0]!.move;
+  return { key: name, name, text: move === null ? 'No price' : formatMove(move), shade: shadeOf(move), place, tooSmall, picked: name === 'EXA' ? true : undefined };
+});
+
+const NO_NAMES: ReadonlySet<string> = new Set();
+const fewDots = Promise.resolve<StockDots>({
+  total: 7, middle: null, corner: [], above: 0, off: [], loss: [],
+  missing: ['EXD', 'EXE', 'EXF', 'EXG'].map((symbol) => ({ symbol, move: null, cost: null, why: 'Example: not read yet' })),
+  cost: { start: 5, end: 70, ticks: [10, 20, 30, 40, 50, 60] },
+  move: { start: -30, end: 50, ticks: [-20, 0, 20, 40] },
+  dots: [
+    { symbol: 'EXA', move: 26, cost: 13, left: 12.3, top: 30 },
+    { symbol: 'EXB', move: 7, cost: 16, left: 16.9, top: 53.8 },
+    // In the middle of the chart, so a press there has a name to choose.
+    { symbol: 'EXC', move: 10, cost: 37, left: 49.2, top: 50 },
+  ],
+});
+const noDots = Promise.resolve(null);
+
+/** One scan card that works as Radar's does: its switch, its dots and its counts. */
+function ExampleScan({ scan }: { scan: Promise<StockDots | null> }) {
+  const [view, setView] = useState<ScanView>('dots');
+  const [group, setGroup] = useState<ScanGroup | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const show = (next: ScanView, at: ScanGroup | null) => { setGroup(at); setView(next); };
+  return (
+    <Suspense fallback={null}>
+      <ScanCard scan={scan} view={view} onView={(next) => show(next, null)} group={group} onGroup={(next) => show('list', next)} picked={picked} onPick={setPicked} held={NO_NAMES} short={false} source="Example prices" signals={[]} mode="demo" />
+    </Suspense>
+  );
+}
+
 export function VisualShowcase() {
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [kind, setKind] = useState<typeof states[number]>('ready');
@@ -136,6 +179,20 @@ export function VisualShowcase() {
           <ThemeMap label="Example themes" blocks={[{ name: 'Example one', weight: 8, move: 3.1, text: '+3.1%' }, { name: 'Example two', weight: 5, move: 0.6, text: '+0.6%' }, { name: 'Example three', weight: 3, move: 1.2, text: '+1.2%' }, { name: 'Example four', weight: 4, move: -0.3, text: '-0.3%' }, { name: 'Example five', weight: 4, move: -2.4, text: '-2.4%' }]} />
           <ChartOutline />
           <TilesOutline count={2} />
+        </div>
+      ))}
+      {frame('Heat map, being read, and not read', (
+        <div data-heat-states className="grid gap-3">
+          <div className="h-[220px]"><HeatTiles label="Example heat map" tiles={exampleHeat} /></div>
+          <HeatKeys />
+          <MarketMapPending />
+          <MarketMapFailed lastRead="at 9:41 pm (example)" />
+        </div>
+      ))}
+      {frame('Every stock as a dot: too few names, being read, and not read', (
+        <div data-dots-states className="grid gap-3">
+          {[fewDots, noDots].map((scan, index) => <ExampleScan key={index} scan={scan} />)}
+          <ScanCardPending view="dots" />
         </div>
       ))}
       {frame('Marks on your line, a tile a holding, dates along a line, a dot a check', (

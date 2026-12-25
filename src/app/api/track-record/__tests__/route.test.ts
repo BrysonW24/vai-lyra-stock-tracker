@@ -324,4 +324,38 @@ describe('GET /api/track-record', () => {
     expect(data.ok).toBe(false);
     expect(data.totalOutcomes).toBeUndefined();
   });
+
+  describe('?band=, the flags behind one bar', () => {
+    const row = (symbol: string, signal_score: number, more = {}) => ({
+      symbol, signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', signal_score, return_20d: 4, scan_return_20d: 1, entry_price: 12.5, signal_candle_time: '2026-09-10T14:30:00+00:00', ...more,
+    });
+    const band = async (label: string) => {
+      const response = await GET(new NextRequest(`http://localhost/api/track-record?band=${encodeURIComponent(label)}`));
+      return { status: response.status, body: (await response.json()) as { ok: boolean; flags?: { symbol: string }[]; totalOutcomes?: number } };
+    };
+
+    it('gives that band only, and serves it from the record already measured', async () => {
+      hoisted.client = clientWithRows([row('AAA', 92), row('BBB', 77, { entry_price: null })]);
+      const record = (await (await GET(request())).json()) as Record<string, unknown>;
+      // The record every signal list reads does not carry the flags.
+      expect(record).not.toHaveProperty('flags');
+      hoisted.client = { from: () => { throw new Error('read again'); } };
+      expect((await band('90 and over')).body).toEqual({ ok: true, flags: [{ symbol: 'AAA', day: '2026-09-10', price: 12.5, returnPct: 4, averagePct: 1 }] });
+      expect((await band('75 to 79')).body.flags).toEqual([{ symbol: 'BBB', day: '2026-09-10', price: null, returnPct: 4, averagePct: 1 }]);
+      expect((await band('85 to 89')).body.flags).toEqual([]);
+    });
+
+    it('measures when nothing is kept, and says so when it cannot', async () => {
+      hoisted.client = clientWithRows([row('AAA', 92)]);
+      expect((await band('90 and over')).body.flags).toHaveLength(1);
+      resetCacheForTests();
+      hoisted.client = { from: () => { throw new Error('down'); } };
+      expect((await band('90 and over')).status).toBe(500);
+    });
+
+    it('turns away a band it does not have, and has no flags in Solo', async () => {
+      expect((await band('everything')).status).toBe(400);
+      expect((await band('90 and over')).body).toEqual({ ok: true, demo: true, flags: [] });
+    });
+  });
 });

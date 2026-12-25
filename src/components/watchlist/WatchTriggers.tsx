@@ -29,7 +29,7 @@ import { FIXED_ACTION_CELL, FIXED_ACTION_HEAD, FIXED_KEY_CELL, FIXED_KEY_HEAD } 
 import { useWatchFormMore, WatchlistSource } from '@/components/watchlist/WatchlistIntro';
 import { companyLine } from '@/lib/group-names';
 import { dayLabel } from '@/lib/local-day';
-import { scanTimeWords, sharedCloseDay } from '@/lib/price-as-of';
+import { scanTimeWords, priceSources, sharedCloseDay, sourceTimeWords } from '@/lib/price-as-of';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 
 interface Props {
@@ -47,12 +47,12 @@ interface Props {
  * the add form's More is open the render's "Adding" frame draws the form and the line, with no
  * "Not watching anything yet." between them.
  */
-function Card({ children, closeDay, soloMode, awayWhileAdding = false }: { children: ReactNode; closeDay: string | null; soloMode: boolean; awayWhileAdding?: boolean }) {
+function Card({ children, closeDay, from, soloMode, awayWhileAdding = false }: { children: ReactNode; closeDay: string | null; from?: string; soloMode: boolean; awayWhileAdding?: boolean }) {
   const adding = useWatchFormMore();
   return (
     <>
       {awayWhileAdding && adding ? null : <section className="overflow-hidden rounded-panel border border-line bg-panel">{children}</section>}
-      <WatchlistSource closeDay={closeDay} soloMode={soloMode} />
+      <WatchlistSource closeDay={closeDay} from={from} soloMode={soloMode} />
     </>
   );
 }
@@ -256,7 +256,7 @@ function Detail({ label, title, children }: { label: string; title?: string; chi
 export function WatchTriggers(props: Props) {
   const bell = useBookBell();
   const { rows: watchlist, items, loading } = useTriggerRows(props);
-  const dayWords = (item: Row) => moveDayWords([{
+  const dayWords = (item: Row) => moveDayWords([item.moveDay ? { symbol: item.symbol, ...item.moveDay } : {
     symbol: item.symbol, priceDay: item.priceBarDay, priceFinal: item.priceFinal,
     sessionDate: item.priceSessionDate, asOf: item.priceAsOf,
   }]);
@@ -316,7 +316,7 @@ export function WatchTriggers(props: Props) {
     ) : null;
 
   return (
-    <Card closeDay={closeDay} soloMode={props.soloMode}>
+    <Card closeDay={closeDay} from={priced.length > 0 ? priceSources(priced) : undefined} soloMode={props.soloMode}>
       {/* Row 615: the table fits its box at laptop and tablet widths. It used to be 14 columns and at least
           1120px, so at 1280 (797px beside the watch rule form) and 768 (721px) the last columns sat behind a
           sideways scroll. The columns that judge a trigger stay; Category, the three technicals, the level
@@ -447,7 +447,7 @@ export function WatchTriggers(props: Props) {
                         level={item.targetBuyZone}
                         distance={item.distanceToTarget}
                         currency={currency}
-                        asOf={item.priceFinal === false ? 'price in the session now' : 'last close'}
+                        asOf={sourceTimeWords({ stamp: item.priceAsOf, symbol: item.symbol, priceDay: item.priceBarDay ?? item.priceSessionDate, priceFinal: item.priceFinal }) ?? 'latest price'}
                       />
                     </div>
                   )}

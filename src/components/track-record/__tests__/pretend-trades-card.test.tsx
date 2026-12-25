@@ -53,6 +53,13 @@ afterEach(() => {
 });
 
 describe('the ideas kept', () => {
+  it("counts a result's days from the day the price was from, and dates the buy on its own day", () => {
+    // Bought before the open on Monday 7 December, at Friday's close.
+    show(ready([row('AMD', '2026-12-07T14:00:00Z', 120, { return_5d: 1, index_return_5d: 0.5, paper_trades: { entry_price: 120, price_day: '2026-12-04', exit_time: null, exit_price: null } })]));
+    expect(plain(tradeRow('AMD'))).toContain('5 days from 4 Dec');
+    expect(lines('AMD')[0]).toContain('Bought Mon 7 Dec');
+  });
+
   it('counts them against the index, with no rate and no average', () => {
     show(ready(SIX));
     const card = plain(screen.getByRole('region', { name: 'Your pretend trades' }));

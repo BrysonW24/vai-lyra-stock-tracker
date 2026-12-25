@@ -114,6 +114,8 @@ export interface EvidenceItem {
   sourceUrl?: string;
   /** YYYY-MM-DD; empty when no usable time was stored. */
   eventDate: string;
+  /** True when that is the day Lyra wrote its note, the only time stored with it, and not the day the thing happened. */
+  writtenDay?: boolean;
   freshness: Freshness;
   confidence: Confidence;
   summary: string;
