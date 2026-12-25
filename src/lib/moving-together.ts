@@ -319,6 +319,9 @@ const openDays = (sides: Priced[], traded: Record<Exchange, string[]>, market: E
  * days rest on the same money (Lyra-comms's ruling, 26 December 2026). `own` is how many each name has by itself.
  */
 function daysOf(sides: Priced[], traded: Record<Exchange, string[]>): { days: BookDay[]; daysLeftOut: DaysLeftOut; own: number[] } {
+  const daysLeftOut: DaysLeftOut = { shut: 0, two: 0, price: 0 };
+  // The index has days of its own, and with no name to count none of them is a day of this book.
+  if (sides.length === 0) return { days: [], daysLeftOut, own: [] };
   const lead: Exchange = sides.some(({ market }) => market === 'ASX') ? 'ASX' : 'US';
   const open = openDays(sides, traded, lead);
   // The index may already have a day that is still trading. Its last day is used only when a share held has closed on it.
@@ -338,7 +341,6 @@ function daysOf(sides: Priced[], traded: Record<Exchange, string[]>): { days: Bo
   const counted = sides.reduce((sum, { aud }) => sum + aud, 0);
   const own = sides.map(() => 0);
   const days: BookDay[] = [];
-  const daysLeftOut: DaysLeftOut = { shut: 0, two: 0, price: 0 };
   calendar.forEach((day, at) => {
     if (at === 0) return;
     const [before, now] = [morning[at - 1]!, morning[at]!];

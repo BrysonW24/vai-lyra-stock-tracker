@@ -309,6 +309,14 @@ describe('the worst days', () => {
       { status: 'not_enough', count: 69, coveredPct: 25, short: [], daysLeftOut: none, leftOut: [{ symbol: 'AAA', reason: 'read' }] });
   });
 
+  it('counts no day at all when no share is left to count', () => {
+    const nothing = { status: 'not_enough', count: 0, coveredPct: 0, short: [], daysLeftOut: none };
+    const why = (reason: string) => ['AAA', 'BBB.AX'].map((symbol) => ({ symbol, reason }));
+    expect(worstDays(book, { AAA: null, 'BBB.AX': null }, 1.5, open)).toEqual({ ...nothing, leftOut: why('read') });
+    const stopped = flat({}, days.filter((day) => day <= '2026-10-01'));
+    expect(worstDays(book, { AAA: stopped, 'BBB.AX': stopped }, 1.5, open)).toEqual({ ...nothing, leftOut: why('then') });
+  });
+
   it('uses a one-market book\'s own days', () => {
     expect(rounded(read({ AAA: flat({ '2026-11-10': -10 }) }, [held('AAA', 1000)]))).toEqual([['2026-11-10', -10, -10]]);
     expect(rounded(read({ 'BBB.AX': flat({ '2026-11-10': -10 }) }, [held('BBB.AX', 500)]))).toEqual([['2026-11-10', -10, -10]]);
