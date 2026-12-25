@@ -10,6 +10,7 @@ import { WhatIsNew } from '@/components/tickers/WhatIsNew';
 import { WhatItDoes, WhatItDoesLoading } from '@/components/tickers/WhatItDoes';
 import { WhoRunsIt, WhoRunsItLoading } from '@/components/tickers/WhoRunsIt';
 import { MoneyLoading, MoneyOnPage } from '@/components/tickers/MoneyOnPage';
+import { priceTime } from '@/lib/ticker-screen';
 import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { SourcedSourceLine } from '@/components/tickers/SourcedSourceLine';
 import { SourcedWatchTags } from '@/components/tickers/SourcedWatchTags';
@@ -162,8 +163,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           // The same read again: the prices' source shows at once, and the rows' own sources join it.
           sourceLine={
             data.mode === 'supabase' && signal.sample !== true ? (
-              <Suspense fallback={<PriceSourceLine readAt={signal.lastUpdated} />}>
-                <SourcedSourceLine symbol={signal.symbol} readAt={signal.lastUpdated} />
+              <Suspense fallback={<PriceSourceLine {...priceTime(signal, data.mode)} />}>
+                <SourcedSourceLine symbol={signal.symbol} {...priceTime(signal, data.mode)} />
               </Suspense>
             ) : undefined
           }

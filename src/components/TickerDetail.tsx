@@ -16,7 +16,7 @@ import { HeadlineFigure, ICON, ListCard, Notice, PlainRow } from '@/components/S
 import { tradingCurrency } from '@/lib/fx';
 import { markPrice } from '@/lib/mark-price';
 import { isKnown } from '@/lib/score-words';
-import { dayChangeLine, priceNote, priceText, readNotice, unreadPrice } from '@/lib/ticker-screen';
+import { dayChangeLine, priceNote, priceText, readNotice, unreadPrice, priceTime } from '@/lib/ticker-screen';
 
 /**
  * The ticker page: who, the price, the two buttons with the pretend trade under them, why it is one to watch with
@@ -125,7 +125,7 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
             </ListCard>
           </div>
           <div data-testid="ticker-source" className="min-w-0">
-            {sourceLine ?? <PriceSourceLine readAt={signal.sample === true ? null : signal.lastUpdated} now={now} />}
+            {sourceLine ?? <PriceSourceLine {...priceTime(signal, mode, now)} now={now} />}
           </div>
         </div>
       </div>
