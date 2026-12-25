@@ -3,8 +3,10 @@ import { getDashboardData } from '@/lib/data';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import type { SupabaseLike } from '@/lib/subscribe-store';
 import type { NewsNote } from './build-facts';
-import { fetchNewsByDay, headlinesForStory, newsSince, payloadForStory, type NewsRow } from './load';
+import { newsOfDay } from './day-news';
+import { fetchNewsByDay, headlinesForStory, newsSince, payloadForStory } from './load';
 import { readCrossovers } from './crossovers';
 import { readWorldEventCandidates } from './world-event-cache';
 
@@ -25,17 +27,7 @@ export async function loadStoryPayload() {
     const supabase = await createSupabaseServerClient();
     if (supabase) {
       const since = newsSince(now);
-      const fetched = await fetchNewsByDay(async (from, to, limit) => {
-        const { data: found, error } = await supabase
-          .from('news_items')
-          .select('title, source, url, published_at')
-          .gte('published_at', from)
-          .lt('published_at', to)
-          .order('published_at', { ascending: false })
-          .limit(limit);
-        if (error) throw new Error('stored news read failed');
-        return (found ?? []) as NewsRow[];
-      }, since, now);
+      const fetched = await fetchNewsByDay((from, to, limit) => newsOfDay(supabase as unknown as SupabaseLike, from, to, limit), since, now);
       news = headlinesForStory(fetched.rows);
       newsNotes = fetched.notes;
     } else {

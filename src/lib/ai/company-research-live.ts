@@ -5,6 +5,7 @@ import { asksSinceResults, sinceResultsLine } from '@/lib/ai/since-results';
 import { getTickerFundamentals, type FundamentalsRead } from '@/lib/fundamentals-live';
 import { readNewContracts, type NewContractList } from '@/lib/ingestion/new-contracts';
 import { getIntelligenceLive, type IntelligenceDataset } from '@/lib/intelligence-live';
+import { readCompanyNews, withCompanyNews } from '@/lib/news/company-news';
 import { getInsiderFilingsKept, type InsiderFilingsRead } from '@/lib/emerging-winner/insider-filings';
 import { getPriceContext } from '@/lib/price-context-live';
 import { priceLines, type PriceContext } from '@/lib/price-context';
@@ -95,7 +96,7 @@ export function companyLines(symbol: string, now: number, { accounts, price, ins
   return lines;
 }
 
-export function storedLines(symbol: string, now: number, news?: IntelligenceDataset, company?: FundamentalsRead, awards?: NewContractList): ResearchLine[] {
+export function storedLines(symbol: string, now: number, news?: Pick<IntelligenceDataset, 'source' | 'feed'>, company?: FundamentalsRead, awards?: NewContractList): ResearchLine[] {
   const lines: ResearchLine[] = [];
   if (company?.status === 'ok' && company.fundamentals.symbol === symbol) {
     const f = company.fundamentals;
@@ -140,8 +141,10 @@ async function bounded<T, L = undefined>(read: () => Promise<T>, late?: L): Prom
 export async function addStoredResearch(entries: CompanyResearch[], now: Date, question = ''): Promise<CompanyResearch[]> {
   if (!entries.length) return [];
   const sinceResults = asksSinceResults(question);
-  const [news, contracts, companies, facts, dated] = await Promise.all([
+  const [shared, own, contracts, companies, facts, dated] = await Promise.all([
     bounded(getIntelligenceLive),
+    // The shared read holds only the newest stories of every company, so a quieter one is read by its own name too.
+    Promise.all(entries.map(({ symbol }) => bounded(() => readCompanyNews(symbol)))),
     bounded(async () => {
       const db = await createSupabaseServerClient();
       return db ? readNewContracts(db, now, 50) : undefined;
@@ -160,7 +163,11 @@ export async function addStoredResearch(entries: CompanyResearch[], now: Date, q
     // The rows its page shows under What is new, read only when the question is about them.
     Promise.all(entries.map(({ symbol }) => (sinceResults ? bounded(() => readNewRows(symbol)) : undefined))),
   ]);
+  const newsOf = (symbol: string, index: number) => {
+    const { news: feed, newsSource: source } = withCompanyNews(symbol, shared ?? null, own[index] ?? null);
+    return { feed, source };
+  };
   return entries.map(({ symbol, lines }, index) => ({
-    symbol, lines: [...(sinceResults ? [sinceResultsLine(dated[index])] : []), ...lines, ...companyLines(symbol, now.getTime(), facts[index]!), ...storedLines(symbol, now.getTime(), news, companies[index], contracts)],
+    symbol, lines: [...(sinceResults ? [sinceResultsLine(dated[index])] : []), ...lines, ...companyLines(symbol, now.getTime(), facts[index]!), ...storedLines(symbol, now.getTime(), newsOf(symbol, index), companies[index], contracts)],
   }));
 }
