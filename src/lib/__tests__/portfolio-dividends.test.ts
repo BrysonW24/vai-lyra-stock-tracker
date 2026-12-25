@@ -71,4 +71,62 @@ describe('dividends coming', () => {
     expect(unread.words).toEqual(['None found in the next three months.']);
     expect(unread.notes).toEqual(['BHP.AX: dividends not read.']);
   });
+
+  const values = (dividends: Array<[string, number]>, quantity = 100) => {
+    const card = coming({ holdings: [held('EXA', quantity)], actions: { EXA: paid('USD', dividends) }, currencies: ['USD'] });
+    return { keys: card.keys.map((key) => key.value), words: card.words, notes: card.notes, dots: card.dots.length };
+  };
+  /** A quarterly payer from February 2024 to November 2026. */
+  const quarterly = (amount = 0.25): Array<[string, number]> =>
+    [2024, 2025, 2026].flatMap((year) => ['02-09', '05-11', '08-10', '11-09'].map((day): [string, number] => [`${year}-${day}`, amount]));
+
+  it('expects a steady quarterly payer again', () => {
+    expect(values(quarterly())).toMatchObject({ keys: ['8 Feb, about $25'], notes: [] });
+  });
+
+  it('expects nothing of a dividend that stopped, says why, and keeps a date the source carries', () => {
+    const stopped = quarterly().filter(([day]) => day <= '2026-02-09');
+    expect(values(stopped)).toMatchObject({ keys: [], words: ['None found in the next three months.'], notes: ['EXA: no dividend when one was last due, so none is estimated.'] });
+    expect(values([...stopped, ['2027-01-20', 0.1]]).keys).toEqual(['20 Jan, $10']);
+  });
+
+  it('leaves out a one-off, even on the same day as a usual payment, and says so', () => {
+    expect(values([...quarterly(), ['2026-02-20', 15]])).toMatchObject({ keys: ['8 Feb, about $25'], notes: ['EXA: a one-off dividend last year is left out.'] });
+    expect(values([...quarterly(), ['2026-02-09', 15]]).keys).toEqual(['8 Feb, about $25']);
+    // A date already set 10 days late takes the place of its estimate, special or no.
+    expect(values([...quarterly(), ['2026-02-20', 15], ['2027-02-18', 0.3]]).keys).toEqual(['18 Feb, $30']);
+    // Paid two years running, it is part of the pattern.
+    expect(values([...quarterly(), ['2025-02-20', 15], ['2026-02-20', 15]])).toMatchObject({ keys: ['8 Feb and 19 Feb, about $1,525 in all'], notes: [] });
+  });
+
+  it('does not call a new payer stopped, nor one whose date moved by a month', () => {
+    expect(values([['2026-03-09', 0.25], ['2026-06-08', 0.25], ['2026-09-07', 0.25], ['2026-12-07', 0.25]])).toMatchObject({ keys: ['8 Mar, about $25'], notes: [] });
+    expect(values(quarterly().map(([day, amount]): [string, number] => (day === '2026-11-09' ? ['2026-12-09', amount] : [day, amount])))).toMatchObject({ keys: ['8 Feb, about $25'], notes: [] });
+  });
+
+  it('never rounds a small dividend to nothing, in its line or in the total', () => {
+    const small = values(quarterly(0.004));
+    expect(small.keys).toEqual(['8 Feb, under $1']);
+    expect(small.words[0]).toBe("Under $1 in the next three months, from last year's dates and amounts.");
+    const both = coming({
+      holdings: [held('EXA', 100), held('CBA.AX', 50)],
+      actions: { EXA: paid('USD', quarterly(0.004)), 'CBA.AX': paid('AUD', [['2026-02-19', 2]]) },
+      currencies: ['USD', 'AUD'],
+      into: (amount, from, to) => (from === to ? amount : null),
+    });
+    expect(both.words[0]).toContain('About A$100 and under $1 in');
+  });
+
+  it('says the amounts are before tax', () => {
+    expect(values(quarterly()).words).toContain('Amounts are before tax.');
+  });
+
+  it('joins two payments of one date, and counts the dates past three', () => {
+    expect(values([...quarterly(), ...[2024, 2025, 2026].map((year): [string, number] => [`${year}-02-09`, 0.1])])).toMatchObject({ keys: ['8 Feb, about $35'], dots: 1 });
+    const weekly = Array.from({ length: 104 }, (_, week): [string, number] => [new Date(Date.UTC(2026, 11, 21) - week * 7 * 86_400_000).toISOString().slice(0, 10), 0.1]);
+    const { keys, dots } = values(weekly);
+    // Every Monday from 28 December to 22 March.
+    expect(keys).toEqual(['13 dates from 28 Dec, about $130 in all']);
+    expect(dots).toBe(13);
+  });
 });

@@ -20,9 +20,10 @@ const Words = ({ words }: { words: string[] }) => <Sentences plain headline={wor
  * the dividends the figures above already asked for. What it says is worked out in `@/lib/portfolio-dividends`.
  */
 export function DividendsComingCard({ holdings, account, currencies, into }: Pick<DividendsComingInput, 'holdings' | 'currencies' | 'into'> & { account: boolean }) {
-  // Lyra no longer follows a retired name, so nothing is expected of it.
+  // Lyra no longer follows a retired name, so nothing is expected of it. The read is for every holding, as the figures
+  // above ask for it, so the two share one.
   const held = useMemo(() => holdings.filter((holding) => !holding.retired), [holdings]);
-  const actions = useHoldingActions(held, account);
+  const actions = useHoldingActions(holdings, account);
   const [market, setMarket] = useState<{ rate: number | null } | null>(null);
   const [all, setAll] = useState(false);
   useEffect(() => {
@@ -52,7 +53,7 @@ export function DividendsComingCard({ holdings, account, currencies, into }: Pic
     body = <p className="mt-[2px] text-xs text-ink-3">Dividends could not be read just now.</p>;
   } else {
     const { words, dots, ticks, keys, label, notes } = dividendsComing({ holdings: held, actions, currencies, into, slotOf: (symbol) => slots.get(symbol) ?? 'other' });
-    const source = dividendSource(actions);
+    const source = dividendSource(Object.fromEntries(held.map(({ symbol }) => [symbol, actions[symbol] ?? null])));
     body = (
       <>
         <p className="mt-[2px] text-xs text-ink-3"><Words words={words} /></p>

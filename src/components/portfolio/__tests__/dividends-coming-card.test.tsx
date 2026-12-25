@@ -35,6 +35,7 @@ describe('Dividends coming on Portfolio', () => {
     expect(card().querySelectorAll('[data-date-dot]')).toHaveLength(2);
     expect(card().textContent).toContain("from last year's dates and amounts");
     expect(card().textContent).toContain('the ex-dividend date, and the money comes later');
+    expect(card().textContent).toContain('Amounts are before tax.');
     expect(within(card()).getByRole('img').getAttribute('aria-label')).toMatch(/^Dividends in the next three months: EXA .*about \$10; EXB /);
   });
 
@@ -63,11 +64,12 @@ describe('Dividends coming on Portfolio', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(7);
   });
 
-  it('expects nothing of a retired holding, and is not there for a book of only those', async () => {
-    request.mockResolvedValue({ EXA: paid(-334) });
+  it('expects nothing of a retired holding, shares the figures’ own read, and is not there for a book of only those', async () => {
+    request.mockResolvedValue({ EXA: paid(-334), OLD: paid(-324) });
     const { unmount } = draw([held('EXA'), held('OLD', { retired: true })]);
-    await within(card()).findByRole('list', { name: 'Dividends by holding' });
-    expect(request).toHaveBeenLastCalledWith('EXA', true);
+    const list = await within(card()).findByRole('list', { name: 'Dividends by holding' });
+    expect(list.textContent).not.toContain('OLD');
+    expect(request).toHaveBeenLastCalledWith('EXA,OLD', true);
     unmount();
     expect(draw([held('OLD', { retired: true })]).container.innerHTML).toBe('');
   });
