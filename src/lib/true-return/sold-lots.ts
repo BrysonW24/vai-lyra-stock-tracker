@@ -88,7 +88,7 @@ function alike(one: string, other: string): boolean {
 const costed = (lot: SoldLot) => lot.boughtOn !== null && lot.cost !== null;
 
 /** The rows of each sale together. A broker's number says which sale it is; the fingerprint does where there is none. */
-function bySale<T extends SoldLot>(lots: T[]): T[][] {
+export function bySale<T extends SoldLot>(lots: T[]): T[][] {
   const sales = new Map<string, T[]>();
   for (const lot of lots) {
     const sale = lot.tradeNumber === null ? `f ${lot.fingerprint}` : `n ${lot.tradeNumber}`;
@@ -197,6 +197,8 @@ export function planSales(sent: SoldLot[], kept: StoredLot[]): SalesPlan {
  * Kept sales as the return counts them, beside the account's own lots, which are saved purchase by purchase and so
  * need nothing in `kept`. `splits` and `today` are as in `soldShares`. The rows are in the shares of the day of the
  * sale, so only a split since then changes the count, unless the broker had already restated the trade.
+ * Nothing calls this yet, and SoldSharesView tells the reader so before they remove a sale. Change those words with
+ * whatever calls it first.
  */
 export function soldFromLots(lots: SoldLot[], splits: Record<string, SplitActions | null> | null, today: string): SoldShares {
   const out: SoldShares = { parcels: [], leftOut: [], kept: {} };
