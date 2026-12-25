@@ -27,10 +27,15 @@ export default async function SmallCapNamePage({ params }: { params: Promise<{ s
   const inScan = tickerPageState(detail.symbol, data);
   // Stored insider purchases and contracts: contracts are read for all 30 names, scanned or not.
   const news = whatIsNew(await readNew(detail.symbol));
-  const tickerPage = inScan === 'scanned' && (await isRetired(detail.symbol)) ? 'not-scanned' : inScan;
+  // With no database there is no once-a-day read to speak of, and a company in the scan keeps the scan's own price.
+  const read = daily?.find((row) => row.symbol === detail.symbol);
+  const latest = data.mode !== 'supabase' || inScan === 'scanned' ? undefined : daily === null ? 'unavailable' : (read ?? (daily.length ? 'not lately' : 'not yet'));
+  // The ticker page opens on the once-a-day score too, unless the scan could not be read: it is not asked for then.
+  const opens = inScan === 'scanned' || (inScan === 'not-scanned' && read !== undefined && !data.retiredSymbols?.includes(detail.symbol));
+  const tickerPage = !opens ? inScan : (await isRetired(detail.symbol)) ? 'not-scanned' : 'scanned';
   return (
     <AppShell data={data}>
-      <SmallCapName detail={detail} tickerPage={tickerPage} news={news} />
+      <SmallCapName detail={detail} tickerPage={tickerPage} news={news} latest={latest} />
     </AppShell>
   );
 }

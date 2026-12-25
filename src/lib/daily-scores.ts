@@ -14,6 +14,9 @@ export interface DailyScore {
   status: SignalStatus;
   /** The exchange's own day the reading is from, "2026-12-24". */
   day: string;
+  /** The last price of that day, in the listing's own currency. Missing when the row carries none. */
+  close?: number;
+  currency?: string;
 }
 
 /** What the price part of a research score needs from a row, whichever read it came from. */
@@ -22,7 +25,7 @@ export type MomentumRow = Pick<SignalRow, 'symbol' | 'score' | 'sample' | 'score
 /** A long weekend and a day's miss. Older than this it is no longer called a score. */
 export const DAILY_SCORE_DAYS = 6;
 
-const COLUMNS = 'symbol, company_name, score, signal_status, session_day';
+const COLUMNS = 'symbol, company_name, score, signal_status, session_day, close, currency';
 /** PostgREST's word for a table that is not there: the migration is applied by hand, so that is "none yet". */
 const NO_TABLE = 'PGRST205';
 
@@ -43,7 +46,9 @@ export async function readDailyScores(now = new Date()): Promise<DailyScore[] | 
         .range(rows.length, rows.length + 999);
       if (error) return error.code === NO_TABLE ? [] : null;
       for (const row of data ?? []) {
-        rows.push({ symbol: row.symbol, companyName: row.company_name, score: Number(row.score), status: row.signal_status as SignalStatus, day: row.session_day });
+        const close = Number(row.close);
+        const price = row.close != null && close > 0 && row.currency ? { close, currency: row.currency } : {};
+        rows.push({ symbol: row.symbol, companyName: row.company_name, score: Number(row.score), status: row.signal_status as SignalStatus, day: row.session_day, ...price });
       }
       if ((data ?? []).length < 1000) return rows;
     }

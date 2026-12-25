@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
+import { SmallCapName, type LatestRead } from '@/components/smallcaps/SmallCapName';
 import { readDailyScores, withDailyScores, type DailyScore } from '@/lib/daily-scores';
 import { buildSmallCapDetail, buildSmallCapsView } from '@/lib/small-caps-view';
 import type { SignalRow } from '@/types/scanner';
@@ -33,6 +34,13 @@ describe('reading the daily scores', () => {
     expect(db.asked).toContainEqual(['gte', 'session_day', '2026-12-22']);
   });
 
+  it('keeps the close with its currency, and has no price when the row has none', async () => {
+    db.rows = [{ ...stored('POWL'), close: '4.21', currency: 'USD' }, { ...stored('LUNR'), close: null, currency: 'USD' }];
+    const rows = await readDailyScores();
+    expect(rows![0]).toEqual({ ...daily('POWL'), close: 4.21, currency: 'USD' });
+    expect(rows![1]).toEqual(daily('LUNR'));
+  });
+
   it('is empty before the table exists or with no database, and null when the read failed', async () => {
     db.error = { code: 'PGRST205' };
     expect(await readDailyScores()).toEqual([]);
@@ -60,6 +68,35 @@ describe('Small companies', () => {
   it('is unchanged while there are no daily scores', () => {
     expect(buildSmallCapDetail('POWL', withDailyScores([], []))).toEqual(buildSmallCapDetail('POWL', []));
     expect(buildSmallCapsView(withDailyScores([], null))).toEqual(buildSmallCapsView([]));
+  });
+});
+
+describe('a small company read once a day', () => {
+  const page = (latest?: LatestRead) =>
+    renderToStaticMarkup(<SmallCapName detail={buildSmallCapDetail('POWL', typeof latest === 'object' ? withDailyScores([], [latest]) : [])!} tickerPage="not-scanned" latest={latest} />);
+  const RISK = /easy to push up or down, and can be hard to sell[\s\S]*may also issue more shares/;
+
+  it('shows the close with its day and the risk beside it', () => {
+    const html = page({ ...daily('POWL'), close: 4.21, currency: 'USD' });
+    expect(html).toContain('US$4.21');
+    expect(html).toContain('Thu 24 Dec');
+    expect(html).toContain('Watchlist Setup');
+    expect(html).toContain('price read once a day');
+    expect(html).toMatch(RISK);
+  });
+
+  it('shows no price when there is none, and says why', () => {
+    expect(page('not yet')).toContain('Not read yet');
+    expect(page('not lately')).toContain('No read in the last 6 days');
+    expect(page('unavailable')).toContain('Data unavailable');
+    const scoreOnly = page(daily('POWL'));
+    expect(scoreOnly).toContain('Watchlist Setup');
+    expect(scoreOnly).not.toContain('Latest close');
+    for (const html of [page('not yet'), scoreOnly]) expect(html).not.toContain('US$');
+  });
+
+  it('has no such card for a company in the scan', () => {
+    expect(page()).not.toContain('Latest close');
   });
 });
 
