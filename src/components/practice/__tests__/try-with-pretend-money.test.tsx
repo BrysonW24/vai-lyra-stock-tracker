@@ -123,7 +123,7 @@ describe('the first tap', () => {
   it.each([
     ['too little practice cash', { ...OFFER, cash: 312.4, sizes: [] }, 200, 'You have A$312.40 of practice cash left.'],
     ['a price too old to use', { ok: false, reason: "The latest price Lyra has for this is from 26 Oct, so it can't be tried yet." }, 200, "The latest price Lyra has for this is from 26 Oct, so it can't be tried yet."],
-    ['no exchange rate', { ok: false, reason: 'Lyra has no exchange rate for NWR right now, so try again.' }, 200, 'Lyra has no exchange rate for NWR right now, so try again.'],
+    ['no exchange rate', { ok: false, reason: 'Lyra has no exchange rate from the last 7 days, so it cannot work this out.' }, 200, 'Lyra has no exchange rate from the last 7 days, so it cannot work this out.'],
     ['nobody signed in', { ok: false, signIn: true, reason: 'Sign in to keep a pretend trade.' }, 401, 'Sign in to keep a pretend trade.'],
   ])('offers nothing to buy with %s, and says why', async (what, answer, status, words) => {
     const sheet = await open(answer, undefined, status);
@@ -381,5 +381,63 @@ describe('from a plan', () => {
     expect(sheet.getByText(refused.headline)).toBeTruthy();
     expect(sheet.getByText(refused.line)).toBeTruthy();
     expect(buyButton(sheet)).toBeNull();
+  });
+});
+
+describe('the exchange rate on the sheet (practice-trade-currency-v3.html)', () => {
+  const LINE = { ok: true, days: ['2026-09-23', '2026-10-15', '2026-11-06', '2026-12-23'], audPerUsd: [1.52, 1.48, 1.56, 1.5385], source: 'European Central Bank', worked: 'Worked out by Lyra from euro rates' };
+  const toTheDollar = async (answer: unknown) => {
+    const sheet = await open();
+    answers.push({ body: answer });
+    fireEvent.click(sheet.getByRole('button', { name: 'How the dollar changes this' }));
+    await screen.findByRole('dialog', { name: 'The dollar and this trade' });
+    return sheet;
+  };
+
+  it('says the shares in their own currency and the rate with its day, under what it costs', async () => {
+    const sheet = await open();
+    expect(sheet.getByText('US$588.70 of shares.')).toBeTruthy();
+    expect(sheet.getByText('US$1 = A$1.5385, the rate from Wed 23 Dec.')).toBeTruthy();
+    // Nothing more is asked for until the second view is opened.
+    expect(sent).toHaveLength(1);
+  });
+
+  it("says there is no exchange for a share priced in the account's own currency, and offers no second view", async () => {
+    const sheet = await open({ ...OFFER, currency: 'AUD', rate: null });
+    expect(sheet.getByText('Priced in Australian dollars, so there is no exchange.')).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: 'How the dollar changes this' })).toBeNull();
+  });
+
+  it("one tap down: the sum at the rate the buy uses, three months of the rate named as the bank's, and the way back", async () => {
+    const sheet = await toTheDollar(LINE);
+    expect(sent.at(-1)).toEqual({ address: '/api/trading/paper-try', body: { action: 'dollar' } });
+    // 7 at US$84.10 is US$588.70, A$905.71 at 1.5385. The rest of the A$911.19 is the costs, so the rows add up.
+    for (const text of ['US$588.70 at A$1.5385', 'A$905.71', 'A$5.48', 'A$911.19', 'Fee', "Rate used: US$1 = A$1.5385, Yahoo Finance's rate for Wed 23 Dec.", 'If the Australian dollar rises 5%', 'These shares are worth A$863, with no change in the share price.', 'No real money and no real order.']) {
+      expect(sheet.getByText(text)).toBeTruthy();
+    }
+    expect((await sheet.findByRole('img')).getAttribute('aria-label')).toBe('From 23 Sep to 23 Dec: A$1.52 at the start and A$1.54 at the end, between A$1.48 and A$1.56.');
+    expect(sheet.getByText('European Central Bank daily rates to Wed 23 Dec.')).toBeTruthy();
+    expect(sheet.getByText('Worked out by Lyra from euro rates.')).toBeTruthy();
+    // Nothing in this view buys.
+    expect(buyButton(sheet)).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Back to the trade' }));
+    await screen.findByRole('dialog', { name: 'Try it with pretend money' });
+    expect(buyButton(sheet)?.textContent).toBe('Buy 7 with pretend money');
+    expect(sent.filter(({ body }) => body.action === 'buy')).toEqual([]);
+  });
+
+  it('keeps the sum, and draws no line, when the three months cannot be read', async () => {
+    const sheet = await toTheDollar({ ok: false });
+    expect(await sheet.findByText('The three-month line could not be read just now.')).toBeTruthy();
+    expect(sheet.getByText('The sum below does not need it.')).toBeTruthy();
+    expect(sheet.queryByRole('img')).toBeNull();
+    expect(sheet.getByText('A$911.19')).toBeTruthy();
+  });
+
+  it('names the exchange in the costs when the buy paid a currency cost', async () => {
+    const sheet = await open({ ...OFFER, sizes: [size(1000, 7, 911.19, { currencyCost: 1.82 })] });
+    answers.push({ body: LINE });
+    fireEvent.click(sheet.getByRole('button', { name: 'How the dollar changes this' }));
+    expect(await sheet.findByText('Fee and exchange')).toBeTruthy();
   });
 });

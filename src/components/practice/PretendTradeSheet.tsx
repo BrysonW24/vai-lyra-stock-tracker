@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Action, KeyValueLine, KeyValueRow, ListCard, Notice, ReasonTags, TickerRow } from '@/components/ScreenKit';
+import { Action, KeyValueLine, KeyValueRow, ListCard, Notice, ReasonTags, TextAction, TickerRow } from '@/components/ScreenKit';
 import { DoneLine, Segmented, Sheet, TextField } from '@/components/ScreenKitForms';
 import { levelOf, levelWrong, moreCouldFix, type LevelSide } from '@/components/practice/level';
 import { PinnedFoot } from '@/components/practice/PinnedFoot';
 import type { PlanToTry } from '@/components/practice/TryWithPretendMoney';
 import { dayInWords } from '@/lib/local-day';
 import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
+import type { DollarLine } from '@/lib/trading/paper-dollar';
 import { PAPER_BOT_MAX_SHARES } from '@/lib/trading/paper-bot-link';
 import type { PaperIdea } from '@/lib/trading/paper-idea';
 import type { PaperTryChecks, PaperTryFill, PaperTryOffer, PaperTrySize } from '@/lib/trading/paper-try';
@@ -23,6 +24,8 @@ import type { PaperTryChecks, PaperTryFill, PaperTryOffer, PaperTrySize } from '
  */
 
 const TITLE = 'Try it with pretend money';
+/** The second view, one tap down: the exchange rate over three months, and the sum (practice-trade-currency-v3.html). */
+const DOLLAR_TITLE = 'The dollar and this trade';
 const ADDRESS = '/api/trading/paper-try';
 /** Where these trades are shown with their results. */
 const RESULTS = '/track-record#pretend-trades';
@@ -80,6 +83,8 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
   const [stop, setStop] = useState(priceText(plan?.stop));
   const [target, setTarget] = useState(priceText(plan?.target));
   const [buying, setBuying] = useState(false);
+  /** The second view is showing: the rate and the sum. Nothing in it buys or changes the order. */
+  const [dollar, setDollar] = useState(false);
   /** What the last press of buy came to, when it bought nothing. `look`: it may have, so buying again is not offered. */
   const [trouble, setTrouble] = useState<{ said: Said; look?: boolean } | null>(null);
   const asked = useRef(0);
@@ -164,7 +169,7 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
   };
 
   return (
-    <Sheet open title={TITLE} onClose={close}>
+    <Sheet open title={dollar && step.at === 'ready' ? DOLLAR_TITLE : TITLE} onClose={close}>
       {step.at === 'reading' ? (
         <p role="status" className="py-3 text-sub text-ink-3">Reading the price and your practice cash...</p>
       ) : step.at === 'stopped' ? (
@@ -178,6 +183,8 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
           <Bought shares={step.shares} symbol={step.symbol} checks={step.checks} />
           <Action block quiet onClick={onClose}>Done</Action>
         </div>
+      ) : dollar && step.offer.rate && sizeShown(step.offer, picked)?.shares ? (
+        <DollarView offer={step.offer} rate={step.offer.rate} size={sizeShown(step.offer, picked)!} onBack={() => setDollar(false)} />
       ) : (
         <Ready
           offer={step.offer}
@@ -189,6 +196,9 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
           trouble={trouble}
           troubleRef={said}
           onBuy={(size) => void buy(step.offer, size)}
+          onDollar={() => {
+            if (!buying) setDollar(true);
+          }}
         />
       )}
     </Sheet>
@@ -236,7 +246,7 @@ function sizeShown(offer: PaperTryOffer, picked: number | null): PaperTrySize | 
   return offer.sizes.find((size) => size.amount === picked) ?? offer.sizes[Math.min(1, offer.sizes.length - 1)];
 }
 
-function Ready({ offer, picked, onPick, shares, levels, buying, trouble, troubleRef, onBuy }: {
+function Ready({ offer, picked, onPick, shares, levels, buying, trouble, troubleRef, onBuy, onDollar }: {
   offer: PaperTryOffer;
   picked: number | null;
   onPick: (amount: number) => void;
@@ -247,6 +257,8 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
   trouble: { said: Said; look?: boolean } | null;
   troubleRef: RefObject<HTMLDivElement | null>;
   onBuy: (size: PaperTrySize) => void;
+  /** Opens the second view. */
+  onDollar: () => void;
 }) {
   const { account, currency } = offer;
   const whole = (amount: number) => wholeMoneyNamed(amount, account);
@@ -292,6 +304,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
             <KeyValueRow label="Practice cash left" value={pricing ? '...' : whole(size.cashLeft)} second={offer.rate ? undefined : 'After the price and its costs'} />
           </ListCard>
         </div>
+        <ExchangeNote offer={offer} size={size} pricing={pricing} onOpen={onDollar} />
         <div>
           <div className="grid grid-cols-2 items-start gap-3">
             <LevelField label={`Stop (${unit})`} side="stop" typed={levels.stop} onType={levels.setStop} price={offer.price} />
@@ -419,4 +432,147 @@ function TooDear({ offer, amount, whole }: { offer: PaperTryOffer; amount: numbe
   // To the cent when whole dollars would read as the same figure twice.
   const one = Math.round(offer.oneCosts) > amount ? whole(offer.oneCosts) : moneyNamed(offer.oneCosts, offer.account);
   return <Notice kind="caution" headline={`One share costs ${one}.`} lines={[`That is more than ${whole(amount)}, so this buys nothing.`]} />;
+}
+
+const CURRENCY_NAMES: Record<string, { one: string; many: string }> = {
+  AUD: { one: 'Australian dollar', many: 'Australian dollars' },
+  USD: { one: 'US dollar', many: 'US dollars' },
+};
+/** "Australian dollars", or the code for a currency Lyra has no words for. */
+const currencyNamed = (currency: string, count: 'one' | 'many' = 'many') => CURRENCY_NAMES[currency]?.[count] ?? currency;
+/** What goes in front of an amount in this currency: "A$", "US$". */
+const signOf = (currency: string) => moneyNamed(0, currency).replace(/0.*$/, '');
+/** The rate to the four places the buy uses, so the figure shown is the figure used: "US$1 = A$1.5385". */
+const rateWords = (offer: PaperTryOffer, rate: number) => `${signOf(offer.currency)}1 = ${signOf(offer.account)}${rate.toFixed(4)}`;
+/** To the cent, with a half always up: 876.945 is 876.95, though a computer holds it a hair under. */
+const toCent = (value: number) => Math.round(value * 100 + 1e-6) / 100;
+
+/**
+ * Under what it costs: the shares in their own currency, the rate with its day, and the way to the second view. A share
+ * priced in the account's own currency says there is no exchange. A rate's day is always said, so one from before today
+ * is never read as today's.
+ */
+function ExchangeNote({ offer, size, pricing, onOpen }: { offer: PaperTryOffer; size: PaperTrySize; pricing: boolean; onOpen: () => void }) {
+  if (!offer.rate) {
+    return offer.currency === offer.account ? <p data-rate-line className="text-xs text-ink-3">Priced in {currencyNamed(offer.currency)}, so there is no exchange.</p> : null;
+  }
+  return (
+    <div data-rate-line>
+      <p className="text-xs text-ink-3">{pricing ? '...' : moneyNamed(toCent(size.shares * offer.price), offer.currency)} of shares.</p>
+      <p className="text-xs text-ink-3">{rateWords(offer, offer.rate.rate)}, the rate from {dayInWords(offer.rate.day)}.</p>
+      <TextAction label="How the dollar changes this" onClick={onOpen} />
+    </div>
+  );
+}
+
+type DollarLineRead = Extract<DollarLine, { ok: true }>;
+
+/**
+ * "The dollar and this trade": the rate over three months, the sum in three rows, and what a 5% rise in the account's
+ * currency would do. The line is the European Central Bank's daily rates and is named as theirs. The sum uses the buy's
+ * own rate, named with its source and day, so the figure shown is the figure used. Nothing here buys.
+ */
+function DollarView({ offer, rate, size, onBack }: { offer: PaperTryOffer; rate: { rate: number; day: string }; size: PaperTrySize; onBack: () => void }) {
+  const { account, currency } = offer;
+  // The bank's line is one US dollar in Australian dollars, so it is drawn for that pair and no other.
+  const hasLine = currency === 'USD' && account === 'AUD';
+  const [line, setLine] = useState<DollarLineRead | 'reading' | 'not read'>(hasLine ? 'reading' : 'not read');
+  useEffect(() => {
+    if (!hasLine) return;
+    let showing = true;
+    void post<DollarLineRead>({ action: 'dollar' }).then((reply) => {
+      const answer = reply?.answer;
+      if (showing) setLine(answer && answer.ok ? answer : 'not read');
+    });
+    return () => {
+      showing = false;
+    };
+  }, [hasLine]);
+
+  // Each row to the cent, so the three add up as they are read.
+  const own = toCent(size.shares * offer.price);
+  const shares = toCent(own * rate.rate);
+  const costs = Math.max(0, toCent(size.cost - shares));
+  // The view takes the place of the trade, so the reader's place goes to its top.
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => top.current?.focus(), []);
+  return (
+    <div ref={top} tabIndex={-1} className="space-y-3 outline-none">
+      {hasLine ? (
+        <section aria-label={`One ${currencyNamed(currency, 'one')}, in ${currencyNamed(account)}`}>
+          <h3 className="text-sub font-semibold text-ink">One {currencyNamed(currency, 'one')}, in {currencyNamed(account)}</h3>
+          {line === 'reading' ? (
+            <p role="status" className="py-3 text-sub text-ink-3">Reading three months of the rate...</p>
+          ) : line === 'not read' ? (
+            <div className="py-1 text-xs text-ink-3">
+              <p>The three-month line could not be read just now.</p>
+              <p>The sum below does not need it.</p>
+            </div>
+          ) : (
+            <RateLine line={line} sign={signOf(account)} />
+          )}
+        </section>
+      ) : null}
+      <div className={WHOLE_FIGURES}>
+        <ListCard label="The sum">
+          <KeyValueRow label="Shares" value={moneyNamed(shares, account)} second={`${moneyNamed(own, currency)} at ${signOf(account)}${rate.rate.toFixed(4)}`} />
+          <KeyValueRow label="Costs" value={moneyNamed(costs, account)} second={size.currencyCost ? 'Fee and exchange' : 'Fee'} />
+          <KeyValueRow label="You pay" value={moneyNamed(size.cost, account)} />
+        </ListCard>
+      </div>
+      <p data-rate-used className="text-xs text-ink-3">
+        Rate used: {rateWords(offer, rate.rate)}, Yahoo Finance&apos;s rate for {dayInWords(rate.day)}.
+      </p>
+      <Notice
+        headline={`If the ${currencyNamed(account, 'one')} rises 5%`}
+        lines={[`These shares are worth ${wholeMoneyNamed(shares / 1.05, account)}, with no change in the share price.`]}
+      />
+      <Action block quiet onClick={onBack}>Back to the trade</Action>
+      <Small>No real money and no real order.</Small>
+    </div>
+  );
+}
+
+/**
+ * The rate, a point for each day the bank published, between its own lowest and highest so a small move can be seen.
+ * Three figures down the right edge, the first, middle and last day under it, and the source with its last day below.
+ */
+function RateLine({ line, sign }: { line: DollarLineRead; sign: string }) {
+  const { days, audPerUsd: rates } = line;
+  const [low, high] = [Math.min(...rates), Math.max(...rates)];
+  const span = high - low || 1;
+  const x = (place: number) => (place / (rates.length - 1)) * 100;
+  const y = (value: number) => ((high - value) / span) * 100;
+  const path = rates.map((value, place) => `${place === 0 ? 'M' : 'L'}${x(place).toFixed(1)} ${y(value).toFixed(1)}`).join(' ');
+  const figure = (value: number) => `${sign}${value.toFixed(2)}`;
+  const [first, middle, last] = [days[0]!, days[Math.floor((days.length - 1) / 2)]!, days[days.length - 1]!];
+  const said = `From ${dayAndMonth(first)} to ${dayAndMonth(last)}: ${figure(rates[0]!)} at the start and ${figure(rates[rates.length - 1]!)} at the end, between ${figure(low)} and ${figure(high)}.`;
+  return (
+    <div data-rate-chart>
+      <div className="mt-2 pr-[64px]">
+        <div className="relative h-[112px]">
+          <svg role="img" aria-label={said} viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
+            {[0, 50, 100].map((at) => (
+              <line key={at} x1="0" x2="100" y1={at} y2={at} className="stroke-line" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            ))}
+            <path d={path} fill="none" className="stroke-series-1" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          </svg>
+          {[high, (high + low) / 2, low].map((value, place) => (
+            <span key={place} aria-hidden className="absolute left-full -translate-y-1/2 whitespace-nowrap pl-[8px] text-small tabular-nums text-ink-3" style={{ top: `${place * 50}%` }}>
+              {figure(value)}
+            </span>
+          ))}
+        </div>
+        <p aria-hidden className="mt-[6px] flex justify-between gap-[6px] text-small tabular-nums text-ink-3">
+          <span>{dayAndMonth(first)}</span>
+          <span>{dayAndMonth(middle)}</span>
+          <span>{dayAndMonth(last)}</span>
+        </p>
+      </div>
+      <div className="mt-2 text-xs text-ink-3">
+        <p>{line.source} daily rates to {dayInWords(last)}.</p>
+        <p>{line.worked}.</p>
+      </div>
+    </div>
+  );
 }

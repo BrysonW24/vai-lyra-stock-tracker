@@ -162,12 +162,15 @@ export function requiresApproval(intent: OrderIntent, settings: TradingSettings 
   return intent.notionalValue > settings.maxOrderNotional * 0.5;
 }
 
+/** A rate older than a week is not used (src/lib/fx.ts), so this is said only when there is none newer. */
+export const NO_RATE = 'Lyra has no exchange rate from the last 7 days, so it cannot work this out.';
+
 /** What the reader's practice account has for this share, or why it cannot be told. */
 export async function readRoom(symbol: string): Promise<PracticeRoom | string> {
   const account = await getPaperAccountSummaryAuthAware();
   if (!account) return 'Lyra could not read your practice account, so try again.';
   if (account.needsCurrency) return "Your currency isn't set, so set it in Your money first.";
-  return (await practiceRoom(account, symbol)) ?? `Lyra has no exchange rate for ${symbol} right now, so try again.`;
+  return (await practiceRoom(account, symbol)) ?? NO_RATE;
 }
 
 const recount = (report: PreTradeReport, checks: PreTradeCheck[]): PreTradeReport => {

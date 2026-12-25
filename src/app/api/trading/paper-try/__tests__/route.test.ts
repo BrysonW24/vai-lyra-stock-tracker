@@ -87,6 +87,8 @@ vi.mock('@/lib/world/fetch', async (original) => ({ ...(await original<typeof im
   return { closes: Object.values(db.indexCloses), times: Object.keys(db.indexCloses).map((day) => Date.parse(`${day}T${hour}:00:00Z`) / 1000), timezone, period: null };
 } }));
 vi.mock('@/lib/ai/run-agent', () => ({ runTradeReadiness: model }));
+const bank = vi.hoisted(() => ({ rates: null as null | { dates: string[]; audPerUsd: number[]; source: string; readOn: string } }));
+vi.mock('@/lib/market/aud-per-usd-read', async (original) => ({ ...(await original<typeof import('@/lib/market/aud-per-usd-read')>()), readAudPerUsd: async () => bank.rates }));
 
 import { NextRequest } from 'next/server';
 import { listFlags } from '@/lib/trading/notifications-store';
@@ -394,7 +396,7 @@ describe('what each amount buys', () => {
       expect(size.currencyCost).toBeGreaterThan(0);
     }
     db.rate = null;
-    expect(await offer()).toMatchObject({ ok: false, reason: `Lyra has no exchange rate for ${NAME} right now, so try again.` });
+    expect(await offer()).toMatchObject({ ok: false, reason: 'Lyra has no exchange rate from the last 7 days, so it cannot work this out.' });
   });
 
   it('is nothing, with no way to buy, when one share costs more than the amount', async () => {
@@ -453,6 +455,30 @@ describe('the second tap', () => {
   it('names the days Lyra looks again, from the day of the price, and the fund it is set against', async () => {
     // Thursday 24 December. Christmas Day, New Year's Day and Martin Luther King Day are not counted.
     expect(await buy()).toMatchObject({ checks: { index: 'QQQ', days: [{ days: 5, on: '2027-01-04' }, { days: 20, on: '2027-01-26' }, { days: 60, on: '2027-03-24' }] } });
+  });
+});
+
+describe('three months of the dollar, for the second view', () => {
+  const RATES = { dates: ['2026-06-01', '2026-09-23', '2026-11-06', '2026-12-23'], audPerUsd: [1.61, 1.52, 1.56, 1.5385], source: 'European Central Bank', readOn: '2026-12-24' };
+  afterEach(() => void (bank.rates = null));
+
+  it("gives the bank's days from three months back, names the bank, and saves nothing", async () => {
+    bank.rates = RATES;
+    const answer = await ask({ action: 'dollar' });
+    expect(answer).toMatchObject({ ok: true, status: 200, days: ['2026-09-23', '2026-11-06', '2026-12-23'], audPerUsd: [1.52, 1.56, 1.5385], source: 'European Central Bank', worked: 'Worked out by Lyra from euro rates' });
+    expect(db.saves).toEqual([]);
+    expect(model).not.toHaveBeenCalled();
+  });
+
+  it('says there is no line when the bank cannot be read, and makes none up', async () => {
+    expect(await ask({ action: 'dollar' })).toEqual({ ok: false, status: 200 });
+  });
+
+  it('asks a visitor to sign in, and takes nothing with the action', async () => {
+    bank.rates = RATES;
+    expect(await ask({ action: 'dollar', symbol: NAME })).toMatchObject({ ok: false, status: 400 });
+    db.user = null;
+    expect(await ask({ action: 'dollar' })).toMatchObject({ ok: false, status: 401, signIn: true });
   });
 });
 
