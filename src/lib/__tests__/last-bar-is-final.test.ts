@@ -27,6 +27,19 @@ describe('an ASX session, by Sydney days', () => {
     expect(lastBarIsFinal(closed, Date.parse(s.at9pm))).toBe(true);
   });
 
+  // CSL on Thu 24 Dec 2026 as Yahoo sent it (market/__tests__/day-bars.test.ts): a half day, its bar stamped 2:16pm Sydney
+  // with the last trade, and the session's end still given as 4:12pm.
+  it('takes the end of the session from the source, half an hour on, as a saved reply gives it', () => {
+    const csl = { time: [1_798_082_182], period: { start: 1_798_066_800, end: 1_798_089_120 }, zone: 'Australia/Sydney' };
+    expect(lastBarIsFinal(csl, Date.parse('2026-12-24T05:41:00Z'))).toBe(false); // 4:41pm
+    expect(lastBarIsFinal(csl, Date.parse('2026-12-24T05:42:00Z'))).toBe(true); // 4:42pm
+  });
+
+  it("does not take yesterday's close for today's open session", () => {
+    // Thursday's bar, stamped at its close, while Friday 11 December trades: the two share a New York day.
+    expect(lastBarIsFinal(bar('2026-12-10T05:10:00Z', '2026-12-10T23:00:00Z', '2026-12-11T05:00:00Z', 'Australia/Sydney'), Date.parse('2026-12-11T00:00:00Z'))).toBe(true);
+  });
+
   it('knows by evening that a finished day came without its close', () => {
     const [s] = SEASONS;
     const unread = { period: { start: at(s.open), end: at(s.bell) }, unreadStamp: at(s.auction), zone: 'Australia/Sydney' };

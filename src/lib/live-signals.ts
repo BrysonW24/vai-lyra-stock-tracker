@@ -548,7 +548,7 @@ export async function buildLiveSignal(symbol: string, receiveHistory?: Dashboard
 const SESSION_SECONDS = 6.5 * 3600;
 /** How long after the close a session's bar is trusted as final. */
 const SETTLE_SECONDS = 600;
-/** The ASX's closing auction prints about ten minutes after the 4pm bell, so its day needs longer (as in market/daily-closes.ts). */
+/** The ASX's closing auction prints about ten minutes after trading stops at 4pm, so its day is given longer, as in market/daily-closes.ts. */
 const ASX_SETTLE_SECONDS = 1800;
 
 export interface LiveSessionBar {
