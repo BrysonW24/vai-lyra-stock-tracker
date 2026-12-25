@@ -139,7 +139,7 @@ describe('two taps, one holdings page', () => {
     handOver('purchase-date', 'AMD');
     follow('/holdings', book([holding, undated]));
     expect(await screen.findByRole('heading', { name: 'Edit AMD' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'More' }).getAttribute('aria-expanded')).toBe('true');
+    expect(box(/purchase date/i).value).toBe('');
   });
 });
 
