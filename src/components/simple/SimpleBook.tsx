@@ -1,5 +1,6 @@
 'use client';
 
+import { endedListing } from '@/lib/ended-listings';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { moveSide } from '@/lib/updates/flat-band';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -271,7 +272,7 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
           <p>No total until every holding can be valued.</p>
           {reading.length > 0 && <p role="status">Reading {priceOf(reading)}.</p>}
           {failed.length > 0 && <p>Could not read {priceOf(failed)} just now.</p>}
-          {retired.length > 0 && <p>No longer covered, so not priced: {retired.map((h) => h.symbol).join(', ')}.</p>}
+          {retired.length > 0 && <p>No longer covered, so not priced: {retired.map((h) => { const ended = endedListing(h.symbol); return ended ? `${h.symbol} (${ended.short})` : h.symbol; }).join(', ')}.</p>}
           {unclear && <p>{unclear}.</p>}
           {splitUnclearFix(unresolved, holdings).lines.map((line) => <p key={line}>{line}</p>)}
           {splitUnclearFix(unresolved, holdings).needDate.map((symbol) => (

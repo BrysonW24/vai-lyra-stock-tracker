@@ -95,7 +95,7 @@ describe('paper-bot spine - deterministic order + fill', () => {
 
   it('paper fill applies slippage and a realistic floored commission, never touches a broker', () => {
     const intent = sampleIntent();
-    const fill = simulatePaperFill(intent, 200);
+    const fill = simulatePaperFill(intent, 200, 'USD');
     expect(fill.fillPrice).toBeCloseTo(200 * (1 + PAPER_SLIPPAGE_RATE), 2);
     // Commission uses the fixed-floor model, not a flat percentage: on a ~$2k fill the $3 floor binds.
     expect(fill.simulatedFee).toBeCloseTo(commissionFor(fill.notional), 2);

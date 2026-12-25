@@ -118,3 +118,12 @@ it('says in red that the alert could not be set, with one plain Try again and no
   await screen.findByText('Price alert set on NVDA at US$150.00.');
   expect(saves).toHaveLength(2);
 });
+
+it('calls it a level, never an alert, when the settings send none', async () => {
+  action = { silent: true };
+  const confirm = await ask();
+  expect(screen.getByText('Save a price level · US$150.00')).toBeTruthy();
+  fireEvent.click(confirm);
+  await screen.findByText('Price level saved on NVDA at US$150.00.');
+  expect(screen.queryByText(/Price alert set/)).toBeNull();
+});

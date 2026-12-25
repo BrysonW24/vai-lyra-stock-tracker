@@ -7,6 +7,8 @@ import { doingViews, type Closes } from '../how-it-is-doing';
 
 const mocks = vi.hoisted(() => ({ closes: vi.fn() }));
 vi.mock('@/lib/market/daily-closes', () => ({ readDailyCloses: mocks.closes }));
+// Nothing new is stored for these names: the dots are tested with the rows, in what-is-new-card.test.tsx.
+vi.mock('@/components/tickers/read-new', () => ({ readNewRows: async () => [] }));
 
 function weekdays(first: string, last: string): string[] {
   const days: string[] = [];

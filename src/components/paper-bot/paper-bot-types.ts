@@ -3,6 +3,7 @@
  * render. Extracted from PaperBotView.tsx when the 970-line component was split into panels;
  * these mirror (a subset of) the server types in src/lib/trading/types.ts + paper-bot.ts.
  */
+import type { BeforeCurrencyCost } from '@/lib/trading/paper-money';
 import { aiFailureMessage, normaliseAiFailureReason } from '@/lib/ai/failures';
 
 export interface MarketQuote {
@@ -63,6 +64,8 @@ export interface Fill {
   fillPrice: number;
   notional: number;
   simulatedFee: number;
+  /** 0: the share is in the account's currency. Null or absent: none was counted. */
+  currencyCost?: number | null;
   simulatedSlippage: number;
   currency?: 'USD' | 'AUD' | null;
 }
@@ -75,6 +78,8 @@ export interface BotRun {
   intent?: Intent;
   report?: Report;
   fill?: Fill;
+  /** What a proposed order would cost on top of the shares, in the share's own currency. */
+  costs?: Pick<Fill, 'simulatedFee' | 'currencyCost' | 'currency'>;
   requiresApproval?: boolean;
   /** Server-signed capability carried across propose -> approve -> execute (the approval gate). */
   token?: string;
@@ -94,6 +99,10 @@ export interface AccountPosition {
   currency?: 'USD' | 'AUD' | null;
   /** No rate into the account's currency: listed in its own, and in none of the totals. */
   notCounted?: boolean;
+  /** Bought before practice trades paid the currency cost: that part of its result has none in it. */
+  beforeCurrencyCost?: BeforeCurrencyCost;
+  /** What selling it all would cost in changing money, in the share's own currency. */
+  saleCurrencyCost?: number;
 }
 
 export interface Account {
@@ -113,6 +122,8 @@ export interface Account {
   avgWin: number;
   avgLoss: number;
   expectancy: number;
+  /** How many closed trades hold shares bought before practice trades paid the currency cost. */
+  closedBeforeCurrencyCost?: number;
   dataSource: 'persisted' | 'demo';
   /** The currency the totals are in. Absent for a session with no account of its own. */
   currency?: string;
