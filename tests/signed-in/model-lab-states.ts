@@ -6,8 +6,9 @@ import { reader } from './session';
  * The Model Lab, to set beside learn-model-lab-v3.html: the question, its data sources, a run that has finished,
  * one name opened, and Previous runs with none and with one. The engine has no stored run in the made-up rows, so
  * every name is from the bundled example set. A run is worked out in the page: nothing is started anywhere else.
- * Two failures: a run that cannot be worked out (the page's own sums are made to throw), and a read that fails
- * (tests/signed-in/stand-in.mjs refuses one reader's engine runs).
+ * Two failures: a run that stops at step 3 (the page is handed companies whose past look-alikes were not stored),
+ * beside learn-model-lab-failed-run-v3.html, and a read that fails (tests/signed-in/stand-in.mjs refuses one
+ * reader's engine runs).
  */
 const run = async (page: Page) => {
   await page.getByRole('button', { name: 'Run Emerging Winner' }).click();
@@ -17,6 +18,16 @@ const run = async (page: Page) => {
 const back = async (page: Page) => {
   await page.getByRole('button', { name: 'Back' }).first().click();
   await expect(page.getByRole('region', { name: 'The question' })).toBeVisible();
+};
+/** Hands the page companies with no past look-alikes, as a half-stored run would, then runs it. The name keeps its length. */
+const stopped = async (page: Page) => {
+  await page.route((url) => url.pathname === '/models', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replaceAll('nearest_winners', 'nearest_missing') });
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Run Emerging Winner' }).click();
+  await expect(page.getByText('The run stopped at step 3 of 6')).toBeVisible();
 };
 const previous = async (page: Page) => {
   await page.getByRole('button', { name: 'Previous runs' }).click();
@@ -45,9 +56,8 @@ const STATES: { name: string; open?: (page: Page) => Promise<void> }[] = [
   {
     name: 'model-lab-run-stopped',
     open: async (page) => {
-      await page.evaluate(() => { Number.prototype.toLocaleString = () => { throw new Error('made-up failure'); }; });
-      await page.getByRole('button', { name: 'Run Emerging Winner' }).click();
-      await expect(page.getByRole('button', { name: 'Run again' })).toBeVisible();
+      await stopped(page);
+      await expect(page.getByRole('button', { name: 'Run again' })).toHaveCount(2);
     },
   },
   { name: 'model-lab-previous-none', open: previous },
@@ -57,7 +67,16 @@ const STATES: { name: string; open?: (page: Page) => Promise<void> }[] = [
       await run(page);
       await back(page);
       await previous(page);
-      await expect(page.getByRole('button', { name: /^Open Emerging Winner/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Emerging Winner/ })).toBeVisible();
+    },
+  },
+  {
+    name: 'model-lab-previous-stopped',
+    open: async (page) => {
+      await stopped(page);
+      await back(page);
+      await previous(page);
+      await expect(page.getByText('Stopped at 3')).toBeVisible();
     },
   },
 ];
