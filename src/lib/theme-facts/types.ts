@@ -24,7 +24,7 @@ export type From<K extends string> = readonly [K, ...K[]];
 export type Slot = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 'quiet';
 
 export type FactIcon =
-  | 'atom' | 'backup' | 'box' | 'broken-lock' | 'bulb' | 'chip' | 'cloud' | 'cog' | 'cross' | 'down' | 'eye' | 'factory' | 'landmark' | 'laptop' | 'link' | 'lock' | 'mail' | 'page' | 'people' | 'spark';
+  | 'atom' | 'backup' | 'box' | 'broken-lock' | 'bulb' | 'calendar' | 'chip' | 'clock' | 'cloud' | 'cog' | 'cross' | 'disc' | 'down' | 'eye' | 'factory' | 'globe' | 'landmark' | 'laptop' | 'link' | 'lock' | 'mail' | 'memory' | 'page' | 'pen' | 'people' | 'spark' | 'switch' | 'up' | 'warning' | 'wave';
 
 export type Chart =
   | { kind: 'split'; parts: readonly { name: string; share: number; icon: FactIcon; slot: Slot }[] }
@@ -45,7 +45,8 @@ export type Chart =
     }
   /** Two figures for one company: its full accounts, and its own figure, which is drawn as an outline. */
   | { kind: 'pair'; full: { value: number; name: string }; own: { value: number; name: string } }
-  | { kind: 'bubbles'; groups: readonly { name: string; finished: boolean; items: readonly { value: number; text: string; name: string }[] }[] }
+  /** A group with its own colour is neither: a licence paid for, say, which is not a purchase. */
+  | { kind: 'bubbles'; groups: readonly { name: string; finished: boolean; slot?: Slot; items: readonly { value: number; text: string; name: string }[] }[] }
   | { kind: 'squares'; count: number; across: number; each: string }
   /** Two amounts as two areas on one scale, for when one is hundreds of times the other. */
   | { kind: 'areas'; big: { value: number; name: string }; small: { value: number; name: string } }
@@ -62,6 +63,27 @@ export type Chart =
   /** How far prices fell, hanging from a line, in per cent. */
   | { kind: 'falls'; rows: readonly { name: string; when: string; pct: number }[] }
   | { kind: 'drawing'; drawing: 'rented-machine' }
+  /** Shares of a whole as blocks: each inner list is one column, as wide as its shares add to. The names are in the rows under it. */
+  | { kind: 'shares'; columns: readonly (readonly { name: string; share: number; icon: FactIcon; slot: Slot }[])[] }
+  /** One figure a year. A year below the one before is orange. `soFar` is an unfinished year, drawn as an outline. */
+  | { kind: 'years'; unit: string; steps: readonly number[]; rows: readonly (readonly [number, number])[]; soFar?: { year: number; value: number; note: string } }
+  /** What was sold, what is forecast next, and several guesses for one later year. `older` is a firm's earlier guess, a ring. */
+  | {
+      kind: 'guesses';
+      years: readonly [number, number];
+      at: number;
+      top: number;
+      unit: string;
+      sold: readonly (readonly [number, number])[];
+      ahead: readonly (readonly [number, number])[];
+      guesses: readonly { name: string; value: number; older?: true }[];
+    }
+  /** One company's same figure in two years, per $100 of sales. */
+  | { kind: 'swing'; rows: readonly [{ name: string; value: number }, { name: string; value: number }] }
+  /** Each year's change on the year before, in per cent, worked out from the yearly figures. */
+  | { kind: 'changes'; rows: readonly (readonly [number, number])[] }
+  /** Out of the same number each time: in the top five of how many funds. */
+  | { kind: 'counts'; of: number; rows: readonly { name: string; count: number; slot: Slot }[] }
   | { kind: 'beats'; count: number; words: string };
 
 export interface Measure { value: number; text: string }
@@ -70,6 +92,8 @@ export interface FactRow<K extends string> {
   title: string;
   second?: Said;
   icon?: FactIcon;
+  /** The colour this row's thing has in the picture above it. */
+  slot?: Slot;
   /** A day tile before the name. Not `sure`: expected by then, so its edge is dashed. */
   when?: { top: string; bottom: string; sure: boolean };
   value?: string;
@@ -99,7 +123,8 @@ export interface FactFund<K extends string> {
   name: string;
   /** What the manager charges a year, in per cent. The page writes it as a cost on each $1,000. */
   costPct: number;
-  companies: number;
+  /** Null where the manager's page does not say. */
+  companies: number | null;
   topFivePct?: number;
   /** The day the holdings are for: "23 Dec". */
   holdingsOn: string;
@@ -111,8 +136,10 @@ export interface FactFund<K extends string> {
   from: From<K>;
 }
 
+export interface SpreadDot<K extends string> { company: string; kept: number; was?: string; text?: string; from: From<K> }
+
 export type Block<K extends string = string> =
-  | { kind: 'picture'; picture: 'shield' | 'bits'; keys: readonly { name: string; tone: 'bad' | Slot }[]; sentence: Said; from: From<K> }
+  | { kind: 'picture'; picture: 'shield' | 'bits' | 'chip'; keys: readonly { name: string; tone: 'bad' | Slot }[]; sentence: Said; from: From<K> }
   /** The two ways on from What it is: who supplies whom, and the longer idea. */
   | { kind: 'ways' }
   | { kind: 'sentence'; text: Said; from: From<K> }
@@ -124,7 +151,8 @@ export type Block<K extends string = string> =
       title: string;
       /** The scale runs this far either side of nought. */
       reach: number;
-      rows: readonly { name: string; icon: FactIcon; dots: readonly { company: string; kept: number; from: From<K> }[] }[];
+      /** `was` is an earlier year of a company already on the line, drawn as a ring. `text` is said in place of a figure too small to give. */
+      rows: readonly { name: string; icon: FactIcon; slot?: Slot; dots: readonly SpreadDot<K>[] }[];
     }
   | { kind: 'companies'; title: string; companies: readonly FactCompany<K>[]; more?: true }
   /** What a claim means beside what it does not, as two small pictures. */
@@ -156,6 +184,8 @@ export interface Part<K extends string = string> {
   tile?: string;
   /** The tile's picture is the first chart on the part's longer list, not one on the part itself. */
   tileFromAll?: true;
+  /** The tile's picture is the part's first chart, where the tile's line is about that and not the fuller picture under it. */
+  tileFromFirst?: true;
   blocks: readonly Block<K>[];
   /** Small print under the part. */
   notes?: readonly string[];

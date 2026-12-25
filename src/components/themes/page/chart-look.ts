@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { Slot } from '@/lib/theme-facts';
 
 /** A colour that names a thing, by its place in the kit's series. Written whole so the stylesheet keeps them. */
@@ -12,3 +13,8 @@ export const FILL: Record<Slot, string> = {
 };
 /** A picture on a tile: 52px on a phone, taller on a laptop, as drawn. */
 export const TILE = 'h-[52px] lg:h-[118px]';
+
+/** The years nobody credible draws, and a year that is not finished. */
+export const HATCH: CSSProperties = { backgroundImage: 'repeating-linear-gradient(135deg, rgb(var(--lyra-line-strong-rgb)) 0 1px, transparent 1px 8px)' };
+/** A figure per $100 of sales, in words the page and a screen reader share: "$31", "−$6". */
+export const perHundred = (value: number) => `${value < 0 ? '\u2212' : ''}$${Math.abs(value)}`;

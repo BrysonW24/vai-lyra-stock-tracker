@@ -9,8 +9,8 @@ const everyBlock = (slug: string): Block[] => {
 const block = <K extends Block['kind']>(kind: K, slug = 'cybersecurity') => everyBlock(slug).filter((item): item is Extract<Block, { kind: K }> => item.kind === kind);
 
 describe('the themes with approved facts', () => {
-  it('is cybersecurity and quantum: robotics and semiconductors are not in yet', () => {
-    expect(themesWithFacts()).toEqual(['cybersecurity', 'quantum-computing']);
+  it('is cybersecurity, quantum and semiconductors: robotics is not in yet', () => {
+    expect(themesWithFacts()).toEqual(['cybersecurity', 'quantum-computing', 'semiconductors']);
     expect(getThemeFacts('robotics-automation')).toBeUndefined();
   });
 
@@ -122,5 +122,60 @@ describe('what quantum says matches its own figures', () => {
     expect(forecast!.range!.high).toBeLessThanOrEqual(forecast!.top);
     expect(cards.filter((card) => /trillion/i.test(JSON.stringify(card)))).toEqual([]);
     expect(block('notice', 'quantum-computing').some(({ title }) => title === '“Trillions” are not sales')).toBe(true);
+  });
+});
+
+describe('what semiconductors says matches its own figures', () => {
+  const slug = 'semiconductors';
+  const facts = getThemeFacts(slug)!;
+  const chart = <K extends Chart['kind']>(kind: K) => block('card', slug).flatMap((card) => (card.chart?.kind === kind ? [card.chart as Extract<Chart, { kind: K }>] : []));
+  const allFunds = (facts.parts.funds.all!.blocks[0] as Extract<Block, { kind: 'funds' }>).funds;
+
+  it("gives every company on Lyra's list a reason and a source, and the two ASX names are still not on it", () => {
+    const listed = getThemeCompanies(slug).map(({ symbol }) => symbol);
+    const [list] = block('app-list', slug);
+    expect(Object.keys(list!.reasons!).sort()).toEqual([...listed].sort());
+    expect(Object.values(list!.reasons!).every(({ why, from }) => why.length > 0 && from.length > 0)).toBe(true);
+    expect(listed.filter((symbol) => ['WBT.AX', 'BRN.AX'].includes(symbol))).toEqual([]);
+  });
+
+  it('works out each yearly rise and fall from the yearly sales it draws', () => {
+    const [years] = chart('years');
+    const [changes] = chart('changes');
+    const worked = years!.rows.slice(1).map(([year, value], at) => [year, Math.round((value / years!.rows[at]![1] - 1) * 100)]);
+    expect(changes!.rows).toEqual(worked);
+    expect(changes!.rows.filter(([, pct]) => pct < 0).map(([year]) => year)).toEqual([2019, 2023]);
+    // Sales of an unfinished year are never counted as a year.
+    expect(years!.rows.some(([year]) => year === years!.soFar!.year)).toBe(false);
+  });
+
+  it('draws the same shares in the picture as in the rows, in the same colours', () => {
+    const [shares] = chart('shares');
+    const [rows] = facts.parts['what-they-sell'].blocks.filter((item): item is Extract<Block, { kind: 'rows' }> => item.kind === 'rows');
+    expect(rows!.rows.map(({ title, value, slot, icon }) => [title, value, slot, icon])).toEqual(shares!.columns.flat().map(({ name, share, slot, icon }) => [name, `${share}%`, slot, icon]));
+  });
+
+  it('counts the funds each company is in the top five of, and their top fives, from the funds themselves', () => {
+    const [counts] = chart('counts');
+    expect([allFunds.length, fundCount(facts)]).toEqual([counts!.of, 12]);
+    for (const { name, count } of counts!.rows) expect(allFunds.filter(({ largest }) => largest.some((held) => held.name === name)), name).toHaveLength(count);
+    for (const fund of allFunds) expect(Math.abs(fund.largest.reduce((sum, { pct }) => sum + pct, 0) - fund.topFivePct!), fund.code).toBeLessThanOrEqual(1);
+    const memory = allFunds.find(({ code }) => code === 'DRAM')!.largest.slice(0, 3).reduce((sum, { pct }) => sum + pct, 0);
+    expect(Math.round(memory)).toBe(75);
+  });
+
+  it("keeps a bad year beside memory's good one, on the tile too", () => {
+    const [swing] = chart('swing');
+    const memory = block('spread', slug)[0]!.rows.find(({ name }) => name === 'Memory')!;
+    expect(memory.dots.filter(({ company }) => company === 'SK hynix').map(({ kept }) => kept).sort((a, b) => a - b)).toEqual(swing!.rows.map(({ value }) => value));
+    const tile = tileBlock(facts.parts['where-the-money-is']);
+    expect(tile?.kind === 'card' && tile.chart).toBe(swing);
+  });
+
+  it('never calls an agreed deal finished, or a licence a purchase, and draws no won as dollars', () => {
+    const [bubbles] = chart('bubbles');
+    expect(bubbles!.groups.map(({ name, finished, slot, items }) => [name, finished, slot, items.length])).toEqual([['Agreed, not finished', false, undefined, 3], ['Finished', true, undefined, 3], ['A licence, not the company', true, 7, 1]]);
+    const spent = chart('bars').find(({ rows }) => rows.some(({ name }) => name === 'TSMC') && rows.some(({ name }) => name === 'Intel'))!;
+    expect(spent.rows.every(({ text }) => text.startsWith('US$'))).toBe(true);
   });
 });

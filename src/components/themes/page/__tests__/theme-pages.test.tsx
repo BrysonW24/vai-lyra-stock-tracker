@@ -172,3 +172,37 @@ describe('quantum, on the same page', () => {
     for (const stage of ['Part set', 'Announced', 'A pledge', 'Not law yet']) expect(screen.getByText(stage)).toBeTruthy();
   });
 });
+
+describe('semiconductors, on the same page', () => {
+  const slug = 'semiconductors';
+  it("counts the app's own companies and says why each is there", async () => {
+    render(await ThemeDetailPage({ params: Promise.resolve({ slug }) }));
+    expect(screen.getByText(`${getThemeCompanies(slug).length} companies · 12 funds`)).toBeTruthy();
+    cleanup();
+    await openAll('companies', slug);
+    expect(screen.getByText(/ONTO · Machines that check chips/)).toBeTruthy();
+  });
+
+  it('names the best company on a line, never an earlier year, and reads the rest out', async () => {
+    const { container } = await openPart('where-the-money-is', slug);
+    const line = (name: string) => [...container.querySelectorAll('li')].find((item) => item.textContent?.startsWith(name))!;
+    expect(line('Memory').textContent).toBe('MemoryMicron $75SK hynix $49, Samsung $19, SK hynix in 2023 \u2212$24');
+    expect(line('Materials').textContent).toContain('SUMCO less than $1');
+    expect(line('Making for others').querySelectorAll('[data-dot="lost"]')).toHaveLength(1);
+  });
+
+  it('writes a company count nobody gives as "Not stated"', async () => {
+    const { container } = await openAll('funds', slug);
+    const cards = [...container.querySelectorAll('li')].map((item) => item.textContent ?? '');
+    expect(cards.find((words) => words.startsWith('SHOC'))).toContain('CompaniesNot stated');
+    expect(cards.find((words) => words.startsWith('SEMI'))).toBe('SEMIASXCostA$4.50Companies30Top 5, 24 Dec52%');
+  });
+
+  it('reads out the unfinished year as unfinished, and every guess for 2030', async () => {
+    await openPart('market-now', slug);
+    expect(screen.getByRole('img', { name: /2023: 526\.9B, down\..*2026, ten months: 1\.4T\./ })).toBeTruthy();
+    cleanup();
+    await openPart('where-it-could-go', slug);
+    expect(screen.getByRole('img', { name: /Guesses for 2030: PwC 2\.7T, McKinsey 2\.3T, McKinsey, Jan 1\.6T, PwC, last year 1\.0T\. No line after 2030\./ })).toBeTruthy();
+  });
+});

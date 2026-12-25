@@ -1,4 +1,4 @@
-/** Lyra's own small drawings for the quantum theme (quantum-second-2026-12-25.html). Nothing here is a figure. */
+/** Lyra's own small drawings, one for what each theme is. Nothing here is a figure. */
 import { TILE } from './chart-look';
 
 /** Two bits, each one thing or the other, beside two linked qubits that are a mix. */
@@ -47,3 +47,54 @@ export function MeansDots({ good }: { good: boolean }) {
     </span>
   );
 }
+
+/** Attacks stopped at a shield, with a computer and its cloud behind it. Lyra's own drawing. */
+export function Shield({ small = false }: { small?: boolean }) {
+  const hits = [[14, 40, 6, 52], [34, 70, 7, 71], [10, 100, 5, 91], [58, 46, 5, 55], [62, 98, 6, 89]] as const;
+  return (
+    <svg viewBox="0 0 300 142" aria-hidden className={`block w-full ${small ? TILE : 'h-[180px]'}`}>
+      <g transform={small ? undefined : 'translate(0 10)'}>
+        {hits.map(([cx, cy, r, end]) => (
+          <g key={`${cx}-${cy}`}>
+            <path d={`M${cx + 9} ${cy} L104 ${end}`} className="stroke-negative" strokeWidth={1.6} strokeDasharray="3 5" strokeLinecap="round" fill="none" opacity={0.7} />
+            <circle cx={cx} cy={cy} r={r} className="fill-negative" />
+            <path d={`M${cx - r * 0.4} ${cy - r * 0.4} L${cx + r * 0.4} ${cy + r * 0.4} M${cx + r * 0.4} ${cy - r * 0.4} L${cx - r * 0.4} ${cy + r * 0.4}`} className="stroke-panel" strokeWidth={1.6} strokeLinecap="round" />
+          </g>
+        ))}
+        <path d="M142 16 L106 30 V72 C106 104 124 120 142 129 C160 120 178 104 178 72 V30 Z" className="fill-series-1" />
+        <rect x={126} y={66} width={32} height={27} rx={5} className="fill-panel" />
+        <path d="M132 66 V57 a10 10 0 0 1 20 0 V66" className="stroke-panel" strokeWidth={5} strokeLinecap="round" fill="none" />
+        <circle cx={142} cy={78} r={3.5} className="fill-series-1" />
+        <rect x={140.6} y={79} width={2.8} height={8} rx={1} className="fill-series-1" />
+        <rect x={206} y={62} width={72} height={46} rx={5} className="fill-ink" />
+        <rect x={210} y={66} width={64} height={38} rx={2} className="fill-series-3" />
+        <rect x={198} y={110} width={88} height={6} rx={3} className="fill-line-strong" />
+        {[[72, 34], [80, 48], [88, 26], [96, 42]].map(([top, width]) => <rect key={top} x={216} y={top} width={width} height={4} rx={2} className="fill-panel" opacity={0.85} />)}
+        <path d="M222 48 a11 11 0 0 1 2 -21.5 a15 15 0 0 1 28.5 3 a9.5 9.5 0 0 1 1.5 18.5 Z" className="fill-series-7" />
+      </g>
+    </svg>
+  );
+}
+
+/** A silicon disc, one chip cut from it, and one of that chip's switches: each a closer look at the one before. */
+export function ChipDisc({ small = false }: { small?: boolean }) {
+  const cells = [-4, -3, -2, -1, 0, 1, 2, 3, 4].flatMap((row) => [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((column) => [column, row] as const)).filter(([column, row]) => Math.hypot(column, row) < 4.4);
+  return (
+    <svg viewBox="0 0 300 120" aria-hidden className={`block w-full ${small ? TILE : 'h-[140px] lg:h-[200px]'}`}>
+      <circle cx={62} cy={60} r={56} className="fill-well stroke-line-strong" strokeWidth={2.5} />
+      {cells.map(([column, row]) => <rect key={`${column} ${row}`} x={62 + column * 11 - 4.5} y={60 + row * 11 - 4.5} width={9} height={9} rx={1} className={column === 3 && row === 0 ? 'fill-series-2' : 'fill-series-1'} opacity={column === 3 && row === 0 ? 1 : 0.5} />)}
+      <path d="M100 55 L138 24 M100 65 L138 96" className="stroke-series-2" strokeWidth={1.5} strokeDasharray="3 4" />
+      {[30, 42, 54, 66, 78, 90].map((at) => <path key={at} d={`M130 ${at} H206 M${138 + ((at - 30) / 12) * 12} 18 V102`} className="stroke-line-strong" strokeWidth={4} />)}
+      <rect x={136} y={24} width={64} height={72} rx={5} className="fill-ink" />
+      <rect x={142} y={31} width={22} height={20} rx={2} className="fill-series-1" /><rect x={168} y={31} width={26} height={10} rx={2} className="fill-series-3" /><rect x={168} y={44} width={26} height={9} rx={2} className="fill-series-4" />
+      <rect x={142} y={56} width={36} height={15} rx={2} className="fill-series-7" /><rect x={142} y={75} width={16} height={14} rx={2} className="fill-series-3" /><rect x={162} y={75} width={32} height={14} rx={2} className="fill-series-1" />
+      <path d="M178 58 L226 34 M178 69 L226 86" className="stroke-series-7" strokeWidth={1.5} strokeDasharray="3 4" />
+      <circle cx={254} cy={60} r={38} className="fill-panel stroke-series-7" strokeWidth={2.5} />
+      <rect x={243} y={42} width={22} height={10} rx={2} className="fill-series-7" /><rect x={226} y={61} width={20} height={15} rx={2} className="fill-series-1" /><rect x={262} y={61} width={20} height={15} rx={2} className="fill-series-1" />
+      <path d="M236 68.5 H270 M265 63.5 L271 68.5 L265 73.5" className="stroke-series-2" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </svg>
+  );
+}
+
+/** The picture a facts file names for what its theme is. */
+export const PICTURES = { shield: Shield, bits: Bits, chip: ChipDisc };

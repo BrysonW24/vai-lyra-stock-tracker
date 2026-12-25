@@ -8,10 +8,11 @@ import { ArrowUpRight, Check, ChevronRight, FileText, Link2, X } from 'lucide-re
 import { loadsAhead } from '@/components/kitLink';
 import { HeadlineFigure, ICON, IconTile, Notice, Tag, type TileGroup } from '@/components/ScreenKit';
 import { LogoTile } from '@/components/LogoTile';
-import { linesOf, type Block, type FactFund, type FactPerson, type FactRow, type Said } from '@/lib/theme-facts';
+import { linesOf, type Block, type FactFund, type FactIcon, type FactPerson, type FactRow, type Said, type Slot } from '@/lib/theme-facts';
 import { FACT_ICONS } from './fact-icons';
-import { FactChart, KeyDot, perHundred, Shield, SpreadLine } from './FactCharts';
-import { Bits, MeansDots } from './pictures';
+import { BG, perHundred } from './chart-look';
+import { FactChart, KeyDot, SpreadLine } from './FactCharts';
+import { MeansDots, PICTURES } from './pictures';
 import { PartTabs } from './PartTabs';
 
 export interface FactContext {
@@ -83,11 +84,17 @@ export function Face({ name, at, small = false }: { name: string; at: number; sm
   return <span aria-hidden className={`grid shrink-0 place-items-center rounded-full font-semibold text-ink ${small ? 'h-[34px] w-[34px] text-small ring-2 ring-panel' : 'h-[48px] w-[48px] text-body'} ${FACES[at % FACES.length]}`}>{initials(name)}</span>;
 }
 
+/** The row's own colour, the same as its block in the picture above. */
+function ColourTile({ icon, slot }: { icon: FactIcon; slot: Slot }) {
+  const Icon = FACT_ICONS[icon];
+  return <span aria-hidden className={`grid h-[36px] w-[36px] shrink-0 place-items-center rounded-cell text-panel ${BG[slot]}`}><Icon size={ICON.body} strokeWidth={ICON.stroke} /></span>;
+}
+
 function FactRowLine({ row, group }: { row: FactRow<string>; group: TileGroup }) {
   return (
     <li className="border-b border-line last:border-b-0">
       <MaybeLink href={row.url} external>
-        {row.icon ? <IconTile icon={FACT_ICONS[row.icon]} group={group} row /> : null}
+        {row.icon ? row.slot ? <ColourTile icon={row.icon} slot={row.slot} /> : <IconTile icon={FACT_ICONS[row.icon]} group={group} row /> : null}
         {row.when ? (
           <span className={`grid h-[44px] w-[44px] shrink-0 content-center rounded-cell text-center text-small leading-[1.1] text-ink ${row.when.sure ? 'bg-blue-tint' : 'border-2 border-dashed border-line-strong'}`}>
             <b className="text-sub">{row.when.top}</b>
@@ -124,7 +131,7 @@ export const costOnAThousand = (fund: Pick<FactFund<string>, 'costPct' | 'exchan
 function FundCard({ fund }: { fund: FactFund<string> }) {
   const { mainly, size, topFivePct } = fund;
   const measured = mainly ? { name: mainly.name, pct: mainly.pct } : topFivePct === undefined ? undefined : { name: `Top 5, ${fund.holdingsOn}`, pct: topFivePct };
-  const lines = [['Cost', costOnAThousand(fund)], ...(size ? [['Size', size]] : []), [mainly ? 'Holds' : 'Companies', String(fund.companies)], ...(measured ? [[measured.name, `${measured.pct}%`]] : [])];
+  const lines = [['Cost', costOnAThousand(fund)], ...(size ? [['Size', size]] : []), [mainly ? 'Holds' : 'Companies', fund.companies === null ? 'Not stated' : String(fund.companies)], ...(measured ? [[measured.name, `${measured.pct}%`]] : [])];
   return (
     <li className={`${CARD} rounded-card p-[10px]`} title={fund.name}>
       <p className="flex items-center justify-between gap-[8px]"><b className="text-body text-ink">{fund.code}</b><Tag kind="plain">{fund.exchange}</Tag></p>
@@ -138,16 +145,18 @@ function FundCard({ fund }: { fund: FactFund<string> }) {
 
 export function FactBlock({ block, context }: { block: Block; context: FactContext }) {
   switch (block.kind) {
-    case 'picture':
+    case 'picture': {
+      const Picture = PICTURES[block.picture];
       return (
         <section className={`${CARD} p-[16px]`}>
           <ul className="mb-[4px] flex flex-wrap justify-around gap-[4px]">
             {block.keys.map(({ name, tone }) => <li key={name} className="inline-flex items-center gap-[6px] rounded-full border border-line-strong px-[8px] py-[2px] text-small font-semibold text-ink"><KeyDot slot={tone} />{name}</li>)}
           </ul>
-          {block.picture === 'bits' ? <Bits /> : <Shield />}
+          <Picture />
           <p className="mt-[12px] text-title font-semibold leading-[1.3] text-ink"><Lines said={block.sentence} /></p>
         </section>
       );
+    }
     case 'ways':
       return (
         <section className={CARD}>
@@ -178,7 +187,7 @@ export function FactBlock({ block, context }: { block: Block; context: FactConte
     case 'sentence':
       return <section className={`${CARD} p-[16px]`}><p className="text-title font-bold leading-tight text-ink"><Lines said={block.text} /></p></section>;
     case 'card': {
-      const beside = block.chart?.kind === 'pair';
+      const beside = block.chart?.kind === 'pair' || block.chart?.kind === 'swing';
       return (
         <section className={CARD}>
           {block.title ? <h2 className={TITLE}>{block.title}</h2> : null}
@@ -219,19 +228,19 @@ export function FactBlock({ block, context }: { block: Block; context: FactConte
         <section className={CARD}>
           <h2 className={TITLE}>{block.title}</h2>
           <ul className="grid gap-[8px] px-[16px] pb-[4px]">
-            {block.rows.map(({ name, icon, dots }) => {
-              const best = [...dots].sort((a, b) => b.kept - a.kept)[0]!;
+            {block.rows.map(({ name, icon, slot, dots }) => {
+              const best = dots.filter(({ was }) => !was).sort((a, b) => b.kept - a.kept)[0]!;
               const Icon = FACT_ICONS[icon];
               return (
                 <li key={name} className="flex items-center gap-[12px]">
-                  <span aria-hidden className="grid h-[36px] w-[36px] shrink-0 place-items-center rounded-cell bg-well text-ink-2"><Icon size={ICON.body} strokeWidth={ICON.stroke} /></span>
+                  <span aria-hidden className={`grid h-[36px] w-[36px] shrink-0 place-items-center rounded-cell ${slot ? `${BG[slot]} text-panel` : 'bg-well text-ink-2'}`}><Icon size={ICON.body} strokeWidth={ICON.stroke} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-baseline justify-between gap-x-[8px]">
                       <span className="text-sub font-semibold text-ink">{name}</span>
                       <span className="whitespace-nowrap text-small text-ink-3">{best.company} <b className={`text-body tabular-nums ${best.kept < 0 ? 'text-negative-soft' : 'text-ink-2'}`}>{perHundred(best.kept)}</b></span>
                     </span>
-                    <SpreadLine dots={dots} reach={block.reach} />
-                    {dots.length > 1 ? <span className="sr-only">{dots.filter((dot) => dot !== best).map((dot) => `${dot.company} ${perHundred(dot.kept)}`).join(', ')}</span> : null}
+                    <SpreadLine dots={dots} reach={block.reach} slot={slot} />
+                    {dots.length > 1 ? <span className="sr-only">{dots.filter((dot) => dot !== best).map((dot) => `${dot.company}${dot.was ? ` in ${dot.was}` : ''} ${dot.text ?? perHundred(dot.kept)}`).join(', ')}</span> : null}
                   </span>
                 </li>
               );
