@@ -114,7 +114,7 @@ export function ScoreFiguresPanel({ signal, mode }: { signal: SignalRow; mode: T
   return (
     <div className="space-y-3" data-testid="more-score-figures">
       {/* Row 525's link to the original quote page, beside the price it is the source of. */}
-      {signal.sample !== true && <SourceLink name={time.at ? `Yahoo Finance, ${time.at}` : 'Yahoo Finance'} href={yahooQuoteUrl(signal.symbol)} readAt={time.readAt} />}
+      {signal.sample !== true && <SourceLink name={time.at ? `Yahoo Finance, ${time.at}` : time.scored ? `Yahoo Finance, readings to ${time.scored}` : 'Yahoo Finance'} href={yahooQuoteUrl(signal.symbol)} readAt={time.readAt} />}
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
             <ScanDeltaPanel signal={signal} solo={solo} />
     

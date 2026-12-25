@@ -73,12 +73,14 @@ export interface PriceTime {
   readAt: string | null;
   /** "Fri close" or "15:42 New York", for a stored scan: it keeps its bar's time, which is not when anything was read. */
   at?: string;
+  /** The close the score counts to, "Thu 24 Dec". Left out with no score, or no day kept for it. */
+  scored?: string;
 }
 
-export function priceTime(signal: Pick<SignalRow, 'symbol' | 'sample' | 'scoredOn' | 'lastUpdated'>, mode: TickerPageMode, now: Date = new Date()): PriceTime {
+export function priceTime(signal: Pick<SignalRow, 'symbol' | 'sample' | 'score' | 'scoredOn' | 'scoredDay' | 'lastUpdated'>, mode: TickerPageMode, now: Date = new Date()): PriceTime {
   if (signal.sample === true) return { readAt: null };
   // Solo reads daily closes only.
-  if (mode === 'solo' || signal.scoredOn === 'daily') return { readAt: signal.lastUpdated };
+  if (mode === 'solo' || signal.scoredOn === 'daily') return { readAt: signal.lastUpdated, ...(isKnown(signal.score) && signal.scoredDay ? { scored: dayInWords(signal.scoredDay) } : {}) };
   return { readAt: null, at: sourceTimeWords({ stamp: signal.lastUpdated, symbol: signal.symbol }, now) ?? undefined };
 }
 
