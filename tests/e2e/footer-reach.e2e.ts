@@ -15,8 +15,17 @@ for (const path of ['/', '/account', '/radar']) {
     await expect(bar).toBeVisible();
     const footer = page.locator('footer').last();
     await expect(footer).toBeAttached();
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await page.waitForFunction(() => Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 1);
+    // Home's lower cards arrive after the page opens, so one scroll can land short of an end that then moves away, and
+    // waiting for it never ends. Scroll again at each look, and go on once the page is the same length twice running
+    // and the screen is at its end.
+    await page.waitForFunction(() => {
+      const kept = window as Window & { lengthLastSeen?: number };
+      const length = document.documentElement.scrollHeight;
+      const settled = kept.lengthLastSeen === length;
+      kept.lengthLastSeen = length;
+      window.scrollTo(0, length);
+      return settled && Math.ceil(window.scrollY + window.innerHeight) >= length - 1;
+    }, undefined, { polling: 250 });
     const gap = await page.evaluate(() => {
       const nav = document.querySelector('nav[aria-label="Primary"]')!.getBoundingClientRect();
       const foot = Array.from(document.querySelectorAll('footer')).pop()!.getBoundingClientRect();
