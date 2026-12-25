@@ -102,7 +102,7 @@ export function ForgotPinForm() {
             </li>
             <li className="flex min-h-11 items-center gap-3">
               <Search aria-hidden size={ICON.body} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
-              Not there? Look in junk
+              If it is not there, look in junk
             </li>
           </ul>
           {failed && <Notice kind="caution" headline={failed} />}
