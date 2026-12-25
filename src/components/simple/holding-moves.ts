@@ -69,8 +69,8 @@ export function barsThatFit(moves: HoldingMoves['moves'], room: number): { own: 
 const WHY: Record<NoMove, string> = { move: 'no move read', price: 'no price', rate: 'no exchange rate', currency: 'in another currency', split: 'split unclear' };
 /** The same reasons, short enough to sit two to a line at 320 beside their counts. */
 const WHY_SHORT: Record<NoMove, string> = { move: 'no move', price: 'no price', rate: 'no rate', currency: 'other currency', split: 'split unclear' };
-/** The most letters a counted line may have and still fit one line of the card at 320 (measured: 43 fit, 49 do not). */
-const ONE_LINE = 44;
+/** The most letters a counted line may have and still fit one line of the card at 320 (measured: 43 fit, 44 fill the line to the pixel). */
+const ONE_LINE = 43;
 
 /**
  * Who has no bar, in words that fit one line at 320: "BHP.AX, TSLA: no move read" for one reason and at most two

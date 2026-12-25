@@ -80,9 +80,18 @@ describe('what moved your portfolio, on Home', () => {
     expect(bars()).toEqual(['NVDA+$20', 'CBA.AX+$5', 'BHP.AX-$15']);
   });
 
-  it('says where the prices are from, and the day of the exchange rate when one was used', () => {
+  it('says where the prices are from and, when a rate was used, its day, the bank and that Lyra worked it out', () => {
     render(<SimpleMoved data={account(book())} />);
-    expect(foot()).toEqual(['Prices: Yahoo Finance', 'At the exchange rate of 23 Dec']);
+    expect(foot()).toEqual(['Prices: Yahoo Finance', 'Rate of 23 Dec: European Central Bank', 'Worked out by Lyra from euro rates']);
+    // With someone left out too, all four lines are there: the foot has room for four.
+    cleanup();
+    render(<SimpleMoved data={account([...book(), holding('TSLA', 500, null)])} />);
+    expect(foot()).toEqual(['Prices: Yahoo Finance', 'Rate of 23 Dec: European Central Bank', 'Worked out by Lyra from euro rates', 'TSLA: no move read']);
+    expect(document.querySelector('[data-moved-foot]')?.className).toContain('h-[64px]');
+    // Only the day the rate was read is known: the line says so.
+    cleanup();
+    render(<SimpleMoved data={account(book(), { fx: { asOf: 'read 10 Dec', usdPer: { AUD: 0.5 } } })} />);
+    expect(foot()[1]).toBe('Rate read 10 Dec: European Central Bank');
     cleanup();
     // Every holding in the total's own currency: no rate was used, so none is named.
     render(<SimpleMoved data={account([holding('BHP.AX', 970, -3), holding('CBA.AX', 1010, 1)])} />);
@@ -245,6 +254,8 @@ describe('who has no bar, on one line', () => {
     const many = (reason: 'split' | 'currency' | 'move', count: number) => Array.from({ length: count }, (_, place) => ({ symbol: `${reason}${place}`, reason }));
     expect(leftOutLine([...many('split', 14), ...many('currency', 14)])).toBe('No bar for 28: Portfolio names each');
     expect(leftOutLine([...many('move', 14), ...many('split', 14)])).toBe('No bar for 28: 14 no move, 14 split unclear');
+    // 44 letters fill the line to the pixel at 320, so they fall back too.
+    expect(leftOutLine([...many('move', 14), ...many('currency', 14)])).toBe('No bar for 28: Portfolio names each');
     expect(leftOutLine([{ symbol: 'TSLA', reason: 'price' }], ['NVDA'])).toBe('No bar or a grey bar: Portfolio names each');
   });
 });

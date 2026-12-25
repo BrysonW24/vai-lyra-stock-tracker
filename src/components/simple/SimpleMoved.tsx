@@ -10,13 +10,14 @@ import { barsThatFit, holdingMoves, leftOutLine } from '@/components/simple/hold
 import { useHomeBook } from '@/components/simple/use-home-book';
 import { formatWholeCurrency } from '@/lib/format';
 import { moveDayWords } from '@/lib/home-words';
-import { bookOf, currencyOf, rateInWords, splitUnresolved } from '@/lib/portfolio-totals';
+import { RATES_CREDIT } from '@/lib/market/aud-per-usd';
+import { bookOf, currencyOf, splitUnresolved } from '@/lib/portfolio-totals';
 import { priceSources } from '@/lib/price-as-of';
 import type { DashboardData } from '@/types/scanner';
 
 /**
  * The card's room, the same in every state so nothing under it moves: five rows of bars (28px each, 4px between), then
- * three short lines for where the figures are from. A book of more than five names has its four largest moves and one
+ * four short lines for where the figures are from. A book of more than five names has its four largest moves and one
  * bar for the rest.
  */
 export const MOVED_ROWS = 5;
@@ -27,13 +28,22 @@ function signedMoney(value: number, currency: string): string {
   return `${whole > 0 ? '+' : whole < 0 ? '-' : ''}${formatWholeCurrency(Math.abs(value), currency)}`;
 }
 
+/**
+ * The two lines the European Central Bank's terms ask for beside a figure that uses its rate: the bank named as the
+ * source, with the rate's day, and that Lyra worked the rate out. "Rate of 24 Dec", or "Rate read 10 Dec" when only
+ * the day it was read is known.
+ */
+export function rateCredit(asOf: string): string[] {
+  return [`Rate ${asOf.startsWith('read ') ? asOf : `of ${asOf}`}: ${RATES_CREDIT.name}`, RATES_CREDIT.workedShort];
+}
+
 /** The card with its fixed room: one line under the name, the rows, the lines at the foot. */
 function MovedCard({ day, foot, children }: { day: string; foot?: Array<string | null>; children: ReactNode }) {
   return (
     <SimpleSection title="What moved your portfolio" icon={BarChart3} sub={<span data-moved-day className="block truncate">{day}</span>}>
       <div className="grid gap-[8px] py-1">
         <div data-moved-rows className="h-[156px] overflow-hidden">{children}</div>
-        <div data-moved-foot className="h-[48px] overflow-hidden text-xs leading-[16px] text-ink-3">
+        <div data-moved-foot className="h-[64px] overflow-hidden text-xs leading-[16px] text-ink-3">
           {(foot ?? []).filter(Boolean).map((line) => <p key={line} className="truncate">{line}</p>)}
         </div>
       </div>
@@ -60,8 +70,8 @@ function Reading({ words }: { words: string }) {
  *
  * The day is on the line under the name, not in it: it is not known until the prices are, and a name that changed
  * would move the card. That line says "Today", the session's day, or that each holding's own latest session is used
- * when they differ (Sydney and New York). The foot says where the prices are from, the day of the exchange rate when
- * one was used, and who has no bar and why. A holding with no move is never drawn as unmoved. A bar is grey when its
+ * when they differ (Sydney and New York). The foot says where the prices are from; when an exchange rate was used, its
+ * day, the bank it is from and that Lyra worked it out; and who has no bar and why. A holding with no move is never drawn as unmoved. A bar is grey when its
  * figure prints as nought, or when the holding's share count could not be checked against splits, which the foot says.
  *
  * Drawn for anyone who owns something, at one height. For someone who owns nothing there is no card. Where only this
@@ -109,7 +119,7 @@ export function SimpleMoved({ data, now }: { data: DashboardData; /** The moment
   const converted = own.fx && read.some((holding) => currencyOf(holding) !== book.currency);
 
   return (
-    <MovedCard day={day} foot={[`Prices: ${priceSources(read)}`, converted ? `At ${rateInWords(own.fx!.asOf)}` : null, missing]}>
+    <MovedCard day={day} foot={[`Prices: ${priceSources(read)}`, ...(converted ? rateCredit(own.fx!.asOf) : []), missing]}>
       <MoveBars rows={rows} label="What each holding added or took, in money" />
     </MovedCard>
   );
