@@ -10,6 +10,7 @@ import { SCORE_TAG, STRONG_LINE, figuresShown, scoreDrivers, scoreRead, type Tic
 import { isKnown } from '@/lib/score-words';
 import type { WatchReason } from '@/lib/watch-reasons';
 import type { SignalRow } from '@/types/scanner';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 const TITLE = 'Why it is one to watch';
 const SCORE = "Lyra's score";
@@ -57,6 +58,12 @@ export function WhyOneToWatch({ signal, mode, tags, ask }: { signal: SignalRow; 
           ) : null}
         </div>
       </OpeningRow>
+      {/* Beside the score and its Strong tag, on the first view: what the score has shown so far. */}
+      {shown ? (
+        <li>
+          <ScoreLabel />
+        </li>
+      ) : null}
       {/* The row above already draws the line between them. */}
       {ask ? <li className="empty:hidden [&>ul]:border-t-0">{ask}</li> : null}
     </ListCard>

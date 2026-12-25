@@ -119,14 +119,14 @@ describe('Every sector', () => {
 
 describe("Portfolio's map", () => {
   const held = (symbol: string, marketValue: number) => ({ symbol, quantity: 1, averagePrice: 1, currentPrice: 158.2, marketValue, currency: 'AUD' }) as PortfolioHolding;
-  const draw = (book: PortfolioHolding[], onOpen?: (holding: PortfolioHolding) => void) => {
+  const draw = (book: PortfolioHolding[], onOpen?: (holding: PortfolioHolding) => void, whenOf: () => string | null = () => 'on Wednesday') => {
     const holdings = withPortfolioWeights(book);
     render(
       <HoldingsMapCard
         holdings={holdings}
         read={holdingsMap({ holdings, currencies: ['AUD'], into: (amount) => amount, moveOf: (holding) => (holding.symbol === 'CSL.AX' ? null : 0.8) })}
         day="Wed 23 Dec"
-        whenOf={() => 'on Wednesday'}
+        whenOf={whenOf}
         hrefOf={(holding) => `/tickers/${holding.symbol}`}
         onOpen={onOpen}
         onRest={() => {}}
@@ -143,6 +143,21 @@ describe("Portfolio's map", () => {
     expect(card.textContent).toContain('1 name has no price yet');
     expect(phoneMap().getByRole('link', { name: 'CSL.AX No price' }).closest('[data-shade]')!.getAttribute('data-shade')).toBe('flat');
     expect(text()).toContain('60% of yours');
+  });
+
+  it('gives a named row its move with its day, and no move when the day is not known', () => {
+    const book = [held('CBA.AX', 600), held('CSL.AX', 300), held('BHP.AX', 100)];
+    // The list beside the map on a wide screen: each row has the name's price, which a map tile does not.
+    const rows = () => [...document.querySelectorAll('li')].map((row) => row.textContent ?? '').filter((row) => row.includes('A$158.20'));
+    draw(book);
+    expect(rows().find((row) => row.startsWith('CBA.AX'))).toContain('+0.8% Wed');
+    cleanup();
+    draw(book, undefined, () => null);
+    const cba = rows().find((row) => row.startsWith('CBA.AX'))!;
+    expect(cba).toContain('Day not known');
+    expect(cba).not.toContain('0.8%');
+    // A name with no price still says so.
+    expect(rows().find((row) => row.startsWith('CSL.AX'))).toContain('No price yet');
   });
 
   it('is taller on a phone past five names, so more of them have a tile of their own', () => {

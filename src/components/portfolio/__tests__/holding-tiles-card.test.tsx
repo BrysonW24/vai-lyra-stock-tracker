@@ -45,6 +45,7 @@ function Page({ holdings, onOpen }: { holdings: PortfolioHolding[]; onOpen?: (ho
         span={span}
         moveOf={() => 0.8}
         whenOf={() => 'today'}
+        pricedOn={() => ({ day: '2026-12-01', open: false })}
         companyOf={() => undefined}
         hrefOf={(holding) => (holding.symbol === 'NVDA' ? '/tickers/NVDA' : undefined)}
         onOpen={onOpen}
@@ -60,11 +61,11 @@ describe('a small chart for each holding', () => {
     const card = screen.getByRole('region', { name: 'Your holdings' });
     // From the price paid, 100, to the last close.
     expect((await tiles()).map((tile) => tile.textContent)).toEqual([expect.stringContaining('NVDA+50.0%'), expect.stringContaining('CBA.AX+8.0%')]);
-    expect(card.textContent).toContain('Since you bought.');
+    expect(card.textContent).toContain('Since you bought, to Fri 4 Dec.');
     expect(card.textContent).toContain('The dashed line is the price you paid.');
 
     fireEvent.click(screen.getByRole('radio', { name: '1W' }));
-    await vi.waitFor(() => expect(card.textContent).toContain('Over 1 week.'));
+    await vi.waitFor(() => expect(card.textContent).toContain('Over 1 week, to Fri 4 Dec.'));
     // From the close of 27 November: 144 to 150, and 105 to 108.
     expect((await tiles()).map((tile) => tile.textContent)).toEqual([expect.stringContaining('NVDA+4.2%'), expect.stringContaining('CBA.AX+2.9%')]);
   });

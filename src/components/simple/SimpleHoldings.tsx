@@ -1,6 +1,6 @@
 'use client';
 
-import { moveDayWords } from '@/lib/home-words';
+import { dayOfMove, moveWithDay } from '@/lib/home-words';
 import { dayMove } from '@/lib/day-move';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -18,6 +18,7 @@ import { sinceRead } from '@/components/tickers/ScanDeltaPanel';
 import { formatCurrency, formatSignedPercent } from '@/lib/format';
 import { NO_COST, currencyOf, hasCost, onePerName, rowWeightText, splitCaveat } from '@/lib/portfolio-totals';
 import { changeText, isKnown, NO_SCORE_YET, scoreText } from '@/lib/score-words';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** Rows on Home: three at most (home-widgets-money.html). The rest are a tap away on Portfolio. */
 export const HOLDINGS_ON_HOME = 3;
@@ -125,6 +126,7 @@ function Opened({
         label="Setup score"
         value={signal && isKnown(signal.score) ? `${scoreText(signal.score)} ${changeText(signal.scoreDelta, signal.score)}`.trim() : NO_SCORE_YET}
       />
+      {signal && isKnown(signal.score) ? <ScoreLabel /> : null}
       <KeyValueLine label="Risk" value={holding.riskState.replaceAll('_', ' ')} />
       <KeyValueLine label="Read" value={holding.suggestedAction} />
       {signal ? (
@@ -151,7 +153,7 @@ function Opened({
                       />
                     ),
                   },
-                  { key: 'setup', label: 'Setup', color: 'amber', node: <HoldingSetupSlide signal={signal} holding={holding} ticker={ticker} /> },
+                  { key: 'setup', label: 'Setup', color: 'amber', node: <HoldingSetupSlide signal={signal} holding={holding} ticker={ticker} scoreLabel={false} /> },
                   { key: 'intel', label: 'News', color: 'green', node: <HoldingIntelSlide symbol={signal.symbol} intel={intel} pageMode={pageMode} /> },
                 ]}
               />
@@ -232,14 +234,16 @@ export function SimpleHoldings({
           const signal = signalBySymbol.get(holding.symbol);
           // On the sample book the sample's own move is shown, under the card's sample mark.
           const move = dayMove(holding.symbol, { signal: signal && sample ? { ...signal, sample: false } : signal, holding });
+          // A move with no day is not printed, and its line is not coloured.
+          const placed = move ? moveWithDay(formatSignedPercent(move.pct), dayOfMove(move.day)) : null;
           return (
             <TickerRow
               key={holding.symbol}
               symbol={holding.symbol}
               company={signal?.companyName || undefined}
               value={rowWeightText(holding)}
-              sub={move ? `${formatSignedPercent(move.pct)} ${moveDayWords([move.day])}` : 'Move not read'}
-              subTone={move && move.pct > 0 ? 'up' : move && move.pct < 0 ? 'down' : 'flat'}
+              sub={placed ? placed.text : 'Move not read'}
+              subTone={move && placed?.known ? (move.pct > 0 ? 'up' : move.pct < 0 ? 'down' : 'flat') : 'flat'}
               href={`/tickers/${holding.symbol}`}
               prefetch={false}
               openLabel={`${holding.symbol} details`}

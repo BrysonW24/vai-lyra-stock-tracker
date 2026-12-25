@@ -7,6 +7,7 @@ import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
 import { ScoreBar } from '@/components/visual/SharedVisuals';
 import { isKnown } from '@/lib/score-words';
 import { dayLabel } from '@/lib/local-day';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /**
  * Setup read - the decision panel that replaced the fabricated 7-bar "score history"
@@ -66,6 +67,8 @@ export function SetupScorecard({ signal, solo = false }: { signal: SignalRow; so
       <div className="space-y-1">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Setup read · oversold-recovery</p>
         <p className="text-sm leading-snug text-ink-2">{verdict.line}</p>
+        {/* "Valid" is the engine's word for the setup, not a result: the label says what the score has shown. */}
+        <ScoreLabel />
         <p className="text-xs text-ink-3">{inBand} of {factors.length} factors in band</p>
       </div>
       <ScoreBar

@@ -7,6 +7,7 @@
  */
 import type { HoldingTile, SeriesSlot } from '@/components/ScreenKitCharts';
 import { formatCurrency } from '@/lib/format';
+import { DAY_NOT_KNOWN, moveWithDay } from '@/lib/home-words';
 import { dayOfWeekWords, signedPct, WHY } from '@/lib/portfolio-first-card';
 import { holdingLines, type ClosesBySymbol, type HoldingLine, type LineSpan, type NotInLine } from '@/lib/portfolio-lines';
 import { currencyOf, uniqueNames } from '@/lib/portfolio-totals';
@@ -18,13 +19,39 @@ import type { PortfolioHolding } from '@/types/scanner';
  */
 const LEAST: Record<LineSpan, number> = { '1W': 3, '1M': 5, '1Y': 5, Bought: 5 };
 
-const OVER: Record<LineSpan, string> = { '1W': 'Over 1 week.', '1M': 'Over 1 month.', '1Y': 'Over 1 year.', Bought: 'Since you bought.' };
+const OVER: Record<LineSpan, string> = { '1W': 'Over 1 week', '1M': 'Over 1 month', '1Y': 'Over 1 year', Bought: 'Since you bought' };
 const START: Partial<Record<LineSpan, string>> = { '1W': 'The dashed line is the price a week ago.', '1M': 'The dashed line is the price a month ago.', Bought: 'The dashed line is the price you paid.' };
 
 const tone = (value: number): HoldingTile['sinceTone'] => (Math.abs(value) < 0.05 ? 'flat' : value > 0 ? 'up' : 'down');
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 /** "Fri 18 Dec" without its weekday: a tile has room for the date alone. */
 const shortDay = (day: string) => dayOfWeekWords(day).split(' ').slice(1).join(' ');
+
+/**
+ * The card's first sentence: the period, and the day its percents run to. Two markets can end a day apart, so
+ * both days are given when the holdings do not share one. With no line at all there is no percent to date.
+ */
+function over(span: LineSpan, lines: HoldingLine[]): string {
+  const ends = [...new Set(lines.map((line) => line.to))].sort();
+  if (ends.length === 0) return `${OVER[span]}.`;
+  const open = lines.filter((line) => line.lastDayOpen).length;
+  if (ends.length === 1) return `${OVER[span]}, to ${dayOfWeekWords(ends[0]!)}${open === 0 ? '' : open === lines.length ? ' so far' : ', some still trading'}.`;
+  // A day still trading has a price, not yet a close.
+  const each = `each holding's last ${open > 0 ? 'price' : 'close'}`;
+  const [first, last] = [shortDay(ends[0]!), shortDay(ends[ends.length - 1]!)];
+  return `${OVER[span]}, ${ends.length === 2 ? `to ${first} or ${last}` : `to a day between ${first} and ${last}`}, ${each}.`;
+}
+
+/**
+ * The line under a tile's price. A tile is about 15 letters wide on a small phone, so the words are short:
+ * the move with its day (an older day is its date alone, "14 Dec"); a move or a price with no day says so in the same words; and with no move the price still gets its day.
+ */
+function dayLine(move: number | null, when: string | null, priced: { day: string; open: boolean } | null): string {
+  // A percent with no day is a figure nobody can place, and both do not fit, so the tile says which is missing.
+  if (move !== null) return moveWithDay(signedPct(move), when === null ? null : when.replace(/^on (\w{3})\w*$/, 'on $1').replace(/^on (?:\w+ )?(\d{1,2} \w{3})$/, '$1')).text;
+  if (!priced) return DAY_NOT_KNOWN;
+  return priced.open ? 'Price today' : `Price ${shortDay(priced.day)}`;
+}
 
 export interface TilesInput {
   holdings: PortfolioHolding[];
@@ -36,8 +63,10 @@ export interface TilesInput {
   slotOf: (symbol: string) => SeriesSlot;
   /** The day's percent the holding's own row shows, or null when it was not read. */
   moveOf: (holding: PortfolioHolding) => number | null;
-  /** When that move is from: "today", "on Thursday", "last session". */
-  whenOf: (holding: PortfolioHolding) => string;
+  /** When that move is from: "today", "on Thursday"; null when no day came with it. */
+  whenOf: (holding: PortfolioHolding) => string | null;
+  /** The session the holding's price is from, and whether it is still trading; null when no day was read. */
+  pricedOn: (holding: PortfolioHolding) => { day: string; open: boolean } | null;
   companyOf: (symbol: string) => string | undefined;
   hrefOf?: (holding: PortfolioHolding) => string | undefined;
   /** Opens a holding in place, as a phone does. */
@@ -59,10 +88,11 @@ function under(line: HoldingLine, short: boolean): string | undefined {
 }
 
 /** The card's two sentences and a tile for each name. */
-export function tilesCard({ holdings, order, closes, span, slotOf, moveOf, whenOf, companyOf, hrefOf, onOpen, keyOf }: TilesInput): { words: string[]; tiles: HoldingTile[] } {
+export function tilesCard({ holdings, order, closes, span, slotOf, moveOf, whenOf, pricedOn, companyOf, hrefOf, onOpen, keyOf }: TilesInput): { words: string[]; tiles: HoldingTile[] } {
   const names = [...new Set([...order, ...uniqueNames(holdings)])].filter((name) => holdings.some((holding) => holding.symbol === name));
   let drawn = 0;
   let late = false;
+  const measured: HoldingLine[] = [];
   const tiles = names.map((symbol): HoldingTile => {
     const lots = holdings.filter((holding) => holding.symbol === symbol);
     const first = lots[0]!;
@@ -73,6 +103,8 @@ export function tilesCard({ holdings, order, closes, span, slotOf, moveOf, whenO
     const short = held < LEAST[span];
     const priced = lots.find((lot) => Number.isFinite(lot.currentPrice));
     const move = lots.map(moveOf).find((value) => value !== null) ?? null;
+    const dayWords = priced ? dayLine(move, whenOf(first), pricedOn(priced)) : 'Move not read';
+    if (line) measured.push(line);
     if (line && !short) drawn += 1;
     if (line?.late && !short) late = true;
     return {
@@ -83,8 +115,9 @@ export function tilesCard({ holdings, order, closes, span, slotOf, moveOf, whenO
       sinceTone: line ? tone(line.changePct) : 'flat',
       price: priced ? formatCurrency(priced.currentPrice, currencyOf(priced)) : 'Not priced',
       // The day's name is cut to three letters so the move and its day stay on one line.
-      day: move === null ? 'Move not read' : `${signedPct(move)} ${whenOf(first).replace(/^on (\w{3})\w*$/, 'on $1')}`,
-      dayTone: move === null ? 'flat' : tone(move),
+      day: dayWords,
+      // Green or red only where the move itself is printed.
+      dayTone: move === null || !dayWords.includes('%') ? 'flat' : tone(move),
       values: line && !short ? line.points : undefined,
       // Since bought, 0% is the price paid, which is seldom the first close.
       start: span === 'Bought' ? 0 : undefined,
@@ -95,5 +128,5 @@ export function tilesCard({ holdings, order, closes, span, slotOf, moveOf, whenO
     };
   });
   // Nothing is said of a dashed line that is not on the card.
-  return { words: drawn > 0 ? [OVER[span], (late ? undefined : START[span]) ?? 'The dashed line is where each line starts.'] : [OVER[span]], tiles };
+  return { words: drawn > 0 ? [over(span, measured), (late ? undefined : START[span]) ?? 'The dashed line is where each line starts.'] : [over(span, measured)], tiles };
 }
