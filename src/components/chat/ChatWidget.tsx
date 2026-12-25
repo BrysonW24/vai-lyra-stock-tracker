@@ -1306,12 +1306,13 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                         </p>
                       )}
                     </AnswerCard>
+                    {m.action && m.actionStatus !== 'dismissed' && actionBlock(m, i, m.action)}
+                    {/* Under the confirm card, never above it: the links load a moment after the answer, and Confirm must not move. */}
                     {!m.feedback && !m.commandGuide && (
                       <Suspense fallback={null}>
                         <LearnLinks question={[...shown.slice(0, i)].reverse().find((q) => q.role === 'user')?.content} />
                       </Suspense>
                     )}
-                    {m.action && m.actionStatus !== 'dismissed' && actionBlock(m, i, m.action)}
                     {m.feedback && (
                       <AskFeedback
                         draft={m.feedback}
