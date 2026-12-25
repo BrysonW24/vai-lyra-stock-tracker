@@ -44,12 +44,22 @@ export function moveSession(source: MoveSource) {
   return { day, open: source.priceFinal === false };
 }
 
-/** A book headline may name a day only when every included price agrees, including the year and week. */
-export function moveDayWords(sources: readonly MoveSource[], now?: Date): string {
+/**
+ * The one session every figure here is from, or null when they are from different days or one has no day. A card
+ * may name a day over its rows only when this has one: New York and Sydney can close on different days.
+ */
+export function sharedSession(sources: readonly MoveSource[], now?: Date): { open: boolean; day: string } | null {
   const sessions = sources.filter((source) => !source.sample).map(moveSession);
   const first = sessions[0];
-  if (!first || !sessions.every((session) => session?.day === first.day && session.open === first.open)) return 'last session';
-  return first.open ? 'today' : `on ${sessionDayWords(first.day, now)}`;
+  if (!first || !sessions.every((session) => session?.day === first.day && session.open === first.open)) return null;
+  return { open: first.open, day: first.open ? 'today' : sessionDayWords(first.day, now) };
+}
+
+/** A book headline may name a day only when every included price agrees, including the year and week. */
+export function moveDayWords(sources: readonly MoveSource[], now?: Date): string {
+  const session = sharedSession(sources, now);
+  if (!session) return 'last session';
+  return session.open ? 'today' : `on ${session.day}`;
 }
 
 /** The name's group as the worker files it, or undefined when it is not one of the worker's groups. */

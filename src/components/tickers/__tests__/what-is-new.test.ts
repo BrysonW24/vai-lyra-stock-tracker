@@ -65,16 +65,13 @@ describe('the rows', () => {
     expect(whatIsNew([awarded({ purpose: '  ' })])[0]).not.toHaveProperty('purpose');
   });
 
-  it('a contract says who bought, then what, as drawn', () => {
-    const title = (purpose?: string) => whatIsNew([awarded({ agency: 'US Army', ...(purpose === undefined ? {} : { purpose }) })])[0]!.title;
-    expect(title('Warehouse robots')).toBe('US Army, warehouse robots');
-    // A code, a short form or a name keeps its capitals.
-    expect(title('MH-60T spare parts')).toBe('US Army, MH-60T spare parts');
-    expect(title('IT support')).toBe('US Army, IT support');
-    expect(title('Red Hat licences')).toBe('US Army, Red Hat licences');
-    // With no words of its own the row says who bought and nothing more.
-    expect(title()).toBe('US Army');
-    expect(title('  ')).toBe('US Army');
+  it('a contract leads with what was bought, and names the buyer on the small line', () => {
+    const words = (over: Partial<AwardReason>) => { const [row] = whatIsNew([awarded({ agency: 'US Army', ...over })]); return [row!.title, row!.meta]; };
+    expect(words({ purpose: 'Warehouse robots' })).toEqual(['Warehouse robots', 'Contract · US Army · 11\u00a0Sep']);
+    expect(words({ purpose: 'Warehouse robots', dateIs: 'started' })).toEqual(['Warehouse robots', 'Contract · US Army · work from 11\u00a0Sep']);
+    // With no words of its own the buyer leads, and is not said twice.
+    expect(words({})).toEqual(['US Army', 'Contract · 11 Sep']);
+    expect(words({ purpose: '  ' })).toEqual(['US Army', 'Contract · 11 Sep']);
   });
 
   it('a contract dated by the day its work starts is never worded as signed, and has no dot', () => {

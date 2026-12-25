@@ -2,6 +2,7 @@
 
 import type { OperatorProfile } from '@/lib/onboarding';
 import { Check } from 'lucide-react';
+import { useState } from 'react';
 import { LyraIdle } from '@/components/onboarding/LyraIdle';
 import { thresholdsForRisk } from '@/lib/portfolio-actions';
 
@@ -154,6 +155,8 @@ const BEGINNER_QUESTIONS: Question[] = [
       { value: 'unsure', label: 'Not sure yet' },
     ],
   },
+  // The first run asks everyone this (onboarding.html, screen 5), so the form does too.
+  EXPERIENCED_QUESTIONS.find((question) => question.key === 'riskComfort')!,
 ];
 
 /** "an 8%", "an 18%", "a 6%": the article follows how the number is said. */
@@ -179,8 +182,12 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Co
     profile.tradedBefore === 'yes' ? EXPERIENCED_QUESTIONS : profile.tradedBefore === 'no' ? BEGINNER_QUESTIONS : [];
   const activeQuestions: Question[] = [GATE_QUESTION, ...branchQuestions];
 
-  const answeredCount = activeQuestions.filter((q) => Boolean(profile[q.key])).length;
-  const allAnswered = Boolean(profile.tradedBefore) && answeredCount === activeQuestions.length;
+  // Someone new who answered before risk was asked here is asked it now, and can still save without it.
+  const [savedWithoutRisk] = useState(
+    () => profile.tradedBefore === 'no' && !profile.riskComfort && BEGINNER_QUESTIONS.every((q) => q.key === 'riskComfort' || Boolean(profile[q.key])),
+  );
+  const left = activeQuestions.filter((q) => !profile[q.key] && !(q.key === 'riskComfort' && savedWithoutRisk && profile.tradedBefore === 'no')).length;
+  const allAnswered = Boolean(profile.tradedBefore) && left === 0;
 
   const beginnerMode = profile.tradedBefore === 'no';
   const subtitle = beginnerMode
@@ -269,7 +276,7 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Co
           ? nextLabel
           : !profile.tradedBefore
             ? 'Choose an answer to continue'
-            : `Answer ${activeQuestions.length - answeredCount} more to continue`}
+            : `Answer ${left} more to continue`}
       </button>
     </div>
   );
