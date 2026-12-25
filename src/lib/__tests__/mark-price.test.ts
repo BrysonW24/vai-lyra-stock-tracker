@@ -6,6 +6,7 @@ const dashboard = vi.hoisted(() => ({ signals: [{ symbol: 'NVDA', close: 180, sa
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => dashboard }));
 
 import { getPaperAccountSummary, recordPaperFill } from '@/lib/trading/paper-account-store';
+import { orderPriceFrom, orderPriceWords, rateSourceWords } from '@/lib/mark-price';
 
 describe('markPrice', () => {
   it('is not a sample close, or a missing or bad one', () => {
@@ -35,6 +36,20 @@ describe('where a marked price is from', () => {
   const now = new Date('2026-12-25T10:00:00Z');
   const us = { market: 'US', open: false, day: '2026-12-24' };
   const asx = { market: 'ASX', open: false, day: '2026-12-25' };
+
+  it('gives a practice order the source and day of its own name, a sample as a sample, and no day it does not have', () => {
+    const row = (extra: object) => ({ symbol: 'NWRB', close: 20, priceDay: '2026-12-24', priceFinal: true, ...extra });
+    const words = (...signals: object[]) => orderPriceWords(orderPriceFrom({ signals } as unknown as Parameters<typeof orderPriceFrom>[0], 'NWRB'), now);
+    expect(words(row({}), row({ symbol: 'HLBN', priceDay: '2026-12-21' }))).toBe("Prices: Yahoo Finance, Thursday's close");
+    expect(words(row({ sample: true }))).toBe('Price: sample figures');
+    expect(words(row({ priceDay: null }))).not.toMatch(/Thursday|Dec/);
+    expect(words()).toBe('The day of this price was not read');
+  });
+
+  it('names each rate with the day it is from', () => {
+    expect(rateSourceWords([{ from: 'USD', session: '2026-12-24' }])).toEqual(['Exchange rate for USD: Yahoo Finance, 24 Dec']);
+    expect(rateSourceWords(undefined)).toEqual([]);
+  });
 
   it('names Yahoo Finance and the one close every name shares', () => {
     expect(markSourceWords([us], now)).toBe("Prices: Yahoo Finance, Thursday's close");

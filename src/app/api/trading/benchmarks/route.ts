@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { cacheGet, cacheSet } from '@/lib/cache';
+import { localDayIso } from '@/lib/local-day';
 
 /**
  * Fetches 30-day daily closing prices for NASDAQ (^IXIC) and ASX200 (^AXJO)
@@ -13,13 +14,13 @@ interface YahooResult {
   indicators: { quote: [{ close: (number | null)[] }] };
 }
 
-type Indexed = { label: string; symbol: string; points: number[]; fetchedAt: string };
+type Indexed = { label: string; symbol: string; points: number[]; /** The exchange day of the last point (YYYY-MM-DD), when the source stamped it. */ to?: string; fetchedAt: string };
 
 /** A month of daily closes changes once a day, so an answer is kept an hour: by its own clock, then asked again. */
 const KEEP_SECONDS = 3600;
 
 async function fetchIndexed(symbol: string): Promise<Indexed | null> {
-  const key = `benchmarks:${symbol}`;
+  const key = `benchmarks:dated:${symbol}`;
   const kept = await cacheGet<Indexed>(key);
   if (kept) return kept;
   try {
@@ -40,12 +41,17 @@ async function fetchIndexed(symbol: string): Promise<Indexed | null> {
     const clean = closes.filter((c): c is number => c !== null && !isNaN(c));
     if (clean.length < 2) return null;
 
+    // The day the line ends on, on the exchange's own calendar: the last point that has a price.
+    const last = closes.reduce((found, c, index) => (c !== null && !isNaN(c) ? index : found), -1);
+    const stamp = result.timestamp?.[last];
+    const to = Number.isFinite(stamp) ? localDayIso(new Date(stamp * 1000), symbol === '^AXJO' ? 'Australia/Sydney' : 'America/New_York') : undefined;
+
     // Index: first day = 100, every subsequent day = relative performance %
     const base = clean[0];
     const indexed = clean.map(c => parseFloat(((c / base) * 100).toFixed(3)));
 
     const label = symbol === '^IXIC' ? 'NASDAQ' : symbol === '^AXJO' ? 'ASX 200' : symbol;
-    const answer: Indexed = { label, symbol, points: indexed, fetchedAt: new Date().toISOString() };
+    const answer: Indexed = { label, symbol, points: indexed, to, fetchedAt: new Date().toISOString() };
     // Only a real answer is kept: a failed read must not be pinned for an hour.
     await cacheSet(key, answer, KEEP_SECONDS);
     return answer;
@@ -65,5 +71,5 @@ export async function GET(_req: NextRequest) {
   const benchmarks = [nasdaq, asx].filter((b): b is Indexed => Boolean(b));
   // When the oldest series shown was read from the source, not when this reply was written.
   const generatedAt = benchmarks.map((b) => b.fetchedAt).sort()[0] ?? new Date().toISOString();
-  return NextResponse.json({ benchmarks: benchmarks.map(({ label, symbol, points }) => ({ label, symbol, points })), generatedAt });
+  return NextResponse.json({ benchmarks: benchmarks.map(({ label, symbol, points, to }) => ({ label, symbol, points, to })), generatedAt });
 }

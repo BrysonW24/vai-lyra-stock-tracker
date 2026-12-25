@@ -152,6 +152,21 @@ describe('Practice trading', () => {
     expect(shown('AUD')).toContain('A$101,240.00');
   });
 
+  it('names the rate its total was worked out with, and the day of it', () => {
+    const { container } = render(<SimplePractice account={{ ...traded(), currency: 'AUD', rates: [{ rate: 1.5, from: 'USD', to: 'AUD', session: '2026-12-24' }] }} />);
+    expect(container.textContent).toContain('Exchange rate for USD: Yahoo Finance, 24 Dec');
+    cleanup();
+    expect(render(<SimplePractice account={traded()} />).container.textContent).not.toContain('Exchange rate');
+  });
+
+  it('says when a share with no price is counted at its entry price, and gives no change for it', () => {
+    const held = { symbol: 'NWRB', quantity: 2, avgEntryPrice: 10, currentPrice: 10, marketValue: 20, unrealisedPnl: 0, unrealisedPnlPct: 0, priceMissing: true };
+    const { container } = render(<SimplePractice account={{ ...traded(), positions: [held as PaperAccountSummary['positions'][number]] }} />);
+    expect(container.textContent).toContain('A price is missing, so that position is valued at entry');
+    expect(container.textContent).toContain('US$101,240.00');
+    expect(container.textContent).not.toContain('since you started');
+  });
+
   it('names a loss with a minus and no invented figure for an empty account', () => {
     expect(practiceChange({ equity: 99_000, startingEquity: 100_000 })?.text).toBe('-US$1,000.00 (-1.0%) since you started');
     expect(practiceChange({ equity: 0, startingEquity: 0 })).toBeNull();

@@ -159,6 +159,10 @@ describe('a pretend buy by a signed-in reader', () => {
     expect(flags()).toHaveLength(1);
   });
 
+  it('says which session its price is from, read from the scan it was filled on', async () => {
+    expect((await executeBotRun(order(2), owner)).price?.sessions).toMatchObject([{ market: 'US', day: '2026-06-02' }]);
+  });
+
   it('counts both buys of one name on the same day', async () => {
     await executeBotRun(order(2), owner);
     expect((await executeBotRun(order(3), owner)).status).toBe('paper_executed');

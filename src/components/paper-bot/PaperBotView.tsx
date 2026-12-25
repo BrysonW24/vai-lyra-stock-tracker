@@ -7,6 +7,7 @@ import { Action, KeyValueLine, ListCard, Notice } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { formatSignedPercent } from '@/lib/format';
+import { orderPriceWords, type OrderPriceFrom } from '@/lib/mark-price';
 import { wholeMoneyNamed } from '@/lib/money-named';
 import { PaperAccountPanel, cashText, hasPaperTrades, sharePrice } from './PaperAccountPanel';
 import { loadAi } from '@/lib/account';
@@ -38,6 +39,16 @@ const NOT_SAVED = {
 /** The same, where a fill is typed and not tapped. */
 const CLI_NOT_SAVED = 'You are not signed in, so a fill made here is not saved.';
 
+/** Where a practice order's price is from and whose rates its costs are: on the page from the review until the fill is closed. */
+function OrderSource({ from }: { from: OrderPriceFrom | null }) {
+  return (
+    <div data-order-source className="text-xs text-ink-3">
+      {from && <p>{orderPriceWords(from)}</p>}
+      <p>Fee and costs: Lyra&apos;s own practice rates</p>
+    </div>
+  );
+}
+
 export function PaperBotView({ isTour, guest = false, start }: {
   isTour?: boolean;
   /**
@@ -56,6 +67,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
     ? parsedQuantity
     : null;
   const quantityError = quantity === null ? 'Enter a whole number of shares greater than zero.' : undefined;
+  const [reviewedPrice, setReviewedPrice] = useState<OrderPriceFrom | null>(null);
   const [liveQuote, setLiveQuote] = useState<MarketQuote | null>(null);
   const [alertsOn, setAlertsOn] = useState(true);
   const [tour, setTour] = useState(false);
@@ -209,6 +221,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
 
   function resetProposal() {
     setRun(null);
+    setReviewedPrice(null);
     setToken(null);
     setIntent(null);
     setAttempt(false);
@@ -229,6 +242,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
     const r = await call('propose', { symbol: symbol.trim().toUpperCase(), quantity,
       ai: tour ? undefined : { provider: ai.provider, apiKey: ai.apiKey, model: ai.model } });
     setRun(r);
+    setReviewedPrice(r.price ?? null);
     setIntent(r.intent ?? null);
     setToken(r.token ?? null);
   }
@@ -263,6 +277,8 @@ export function PaperBotView({ isTour, guest = false, start }: {
   const orderCurrency = liveQuote?.currency ?? undefined;
   const sameCurrency = account?.currency ? orderCurrency === account.currency : !orderCurrency || orderCurrency === 'USD';
   const quoted = (amount: number) => (orderCurrency ? wholeMoneyNamed(amount, orderCurrency) : cashText(amount));
+  // The fill reads the scan again, so its own price is named; without one it was filled at the price that was reviewed.
+  const priceFrom = run?.price ?? reviewedPrice;
   const filled = run?.status === 'paper_executed' && !!run.fill;
   const error = run && (!run.ok || run.status === 'error');
   const verdict = run?.verdict;
@@ -292,6 +308,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
           <h2 className="text-title font-bold">{tour ? 'Example fill' : 'Practice trade filled'}</h2>
           <p>{run.fill.side} {run.fill.quantity} {run.fill.symbol} at {sharePrice(run.fill.fillPrice, run.fill.currency)}</p>
           <p className="text-sub text-ink-3">Fee {sharePrice(run.fill.simulatedFee, run.fill.currency)}{run.fill.currencyCost ? ` · Currency cost ${sharePrice(run.fill.currencyCost, run.fill.currency)}` : ''} · Slippage {sharePrice(run.fill.simulatedSlippage, run.fill.currency)}</p>
+          {!tour && <OrderSource from={priceFrom} />}
           {tour && <p>This fill is only a walkthrough. Your practice account has not changed.</p>}
           {unsaved && <p>This fill was not saved, and the practice account has not changed.</p>}
         </section>}
@@ -306,6 +323,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
             </div>}
             {run.costs?.currencyCost ? <p className="text-sub text-ink-3">This share is in another currency than your account, so you pay to change money.</p>
               : run.costs?.currencyCost === null && <p className="text-sub text-ink-3">This practice account has no currency set, so Lyra can&apos;t tell if money is changed.</p>}
+            {!tour && intent && <OrderSource from={priceFrom} />}
           </section>
           <ListCard label="Practice trade checks">
             <OpeningRow name="1 · Lyra’s read" second={verdict?.readiness?.replaceAll('_', ' ') ?? 'Evidence missing'}>

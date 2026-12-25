@@ -1,0 +1,10 @@
+{
+  "title": "More figures say where they came from and which day",
+  "highlights": [
+    "A practice trade keeps its price's source and day on screen from the review until it is filled.",
+    "The scan list names its prices' source and day while you search, and each exchange's day when they differ.",
+    "Home's practice total names its exchange rate, and says when a share is counted at the price you paid.",
+    "Learn's past charts, the market comparison and Ask's facts now name where their prices came from."
+  ],
+  "bump": "patch"
+}

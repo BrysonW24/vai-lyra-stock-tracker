@@ -29,8 +29,8 @@ export async function readWatchLines(data: DashboardData, nowMs: number = Date.n
   return readLines(symbols, nowMs);
 }
 
-/** The closes alone, in day order, by symbol: what a small line is drawn from. A day with no close is null. */
-export type ScanLines = Record<string, Array<number | null>>;
+/** The closes in day order, by symbol, and the day of the last one: what a small line is drawn from. A day with no close is null. */
+export type ScanLines = Record<string, { closes: Array<number | null>; to: string | null }>;
 
 /** How many names' prices are asked for at once for the scan list. */
 const AT_ONCE = 12;
@@ -45,7 +45,7 @@ export async function readScanLines(data: DashboardData, nowMs: number = Date.no
   const lines: ScanLines = {};
   for (let at = 0; at < symbols.length; at += AT_ONCE) {
     const read = await readLines(symbols.slice(at, at + AT_ONCE), nowMs);
-    for (const [symbol, closes] of Object.entries(read)) lines[symbol] = closes.map(({ close }) => close);
+    for (const [symbol, closes] of Object.entries(read)) lines[symbol] = { closes: closes.map(({ close }) => close), to: [...closes].reverse().find(({ close }) => close !== null)?.day ?? null };
   }
   return lines;
 }

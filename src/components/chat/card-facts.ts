@@ -14,7 +14,7 @@ function risk(closes: readonly Close[]): { fact: string; source: string } {
   const days = first && last ? Math.round((Date.parse(last.day) - Date.parse(first.day)) / 86_400_000) : 0;
   if (!first || !last || days < 1) return { fact: 'Not checked', source: 'Its past closes were not read' };
   const moved = (last.close / first.close - 1) * 100;
-  const source = `Daily closes to ${formatSessionDay(last.day)}`;
+  const source = `Yahoo Finance daily closes to ${formatSessionDay(last.day)}`;
   if (Math.abs(moved) < 0.05) return { fact: `Flat in ${days} days, which does not mean there is no risk`, source };
   return { fact: moved > 0 ? `Already up ${percent(moved)} in ${days} days` : `Down ${percent(moved)} in ${days} days, and it can keep falling`, source };
 }
@@ -29,7 +29,7 @@ function risk(closes: readonly Close[]): { fact: string; source: string } {
 export function watchFacts(symbol: string, reasons: readonly WatchReason[], scoredDay: string | null | undefined, closes: readonly Close[] = []): CardFacts | undefined {
   if (reasons.length === 0) return undefined;
   const day = formatSessionDay(scoredDay);
-  const rows = reasons.map(({ short, long, from }) => (from ? { fact: short, source: from } : { fact: long, source: day ? `Daily prices · ${day}` : 'Daily prices' }));
+  const rows = reasons.map(({ short, long, from }) => (from ? { fact: short, source: from } : { fact: long, source: day ? `Yahoo Finance daily prices · ${day}` : "Lyra's scan, day not read" }));
   const wrong = risk(closes);
   const pulse = `Pulse: ${symbol} scans as a strong setup, with ${rows.length} ${rows.length === 1 ? 'fact' : 'facts'} on record`;
   return {
