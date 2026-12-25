@@ -247,7 +247,13 @@ function OnlyFunds({ page }: { page: PageOf<'funds'> }) {
         ) : null}
         <p className="mt-[8px] text-small text-ink-3">{nameList(page.names)}</p>
       </section>
-      <Notice headline="Nothing to compare yet" lines={['You hold no companies.', 'If you ever do, they show here beside the same money in the fund.']} />
+      {/* A code that was not read, or is not known, may be a company: the page never says there are none. */}
+      <Notice
+        headline="Nothing to compare yet"
+        lines={page.unsure
+          ? ['No company Lyra could compare.', 'The reason for each name is under Not counted.']
+          : ['You hold no companies.', 'If you ever do, they show here beside the same money in the fund.']}
+      />
     </>
   );
 }

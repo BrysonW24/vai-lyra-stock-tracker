@@ -83,7 +83,8 @@ export type IndexOrStocksPage =
   | (Seen & { kind: 'wait'; names: string[]; day: string | null })
   /** Nothing to compare. `companies`: some are held or were sold, and none could be counted. */
   | (Seen & { kind: 'none'; companies: boolean })
-  | (Seen & { kind: 'funds'; names: string[]; worth: number; gain: number | null; cost: number; line: MoneyLine | null })
+  /** `unsure`: a code is held or was sold that could be a company. */
+  | (Seen & { kind: 'funds'; unsure: boolean; names: string[]; worth: number; gain: number | null; cost: number; line: MoneyLine | null })
   | (Seen & {
       kind: 'compared';
       row: TrueReturn;
@@ -101,9 +102,14 @@ export type IndexOrStocksPage =
 const ratesInto = ({ currency, audPerUsd }: Terms): IndexSeries | null =>
   audPerUsd && currency === 'USD' ? { dates: audPerUsd.dates, closes: audPerUsd.closes.map((rate) => 1 / rate) } : audPerUsd;
 
-/** The sum on some of the row's purchases, with dividends as the whole row has them. */
-const partOf = (parcels: Parcel[], row: TrueReturn, { currency, market, actions, audPerUsd }: Terms) =>
-  trueReturnIn({ parcels, leftOut: [] }, currency, market, row.withDividends ? actions : null, audPerUsd);
+/**
+ * The sum on some of the row's purchases, with dividends as the whole row has them. Null when it can only be done the
+ * other way: the index can start before the fund, and a purchase from between the two is not in a row set on the fund.
+ */
+function partOf(parcels: Parcel[], row: TrueReturn, { currency, market, actions, audPerUsd }: Terms): TrueReturn | null {
+  const part = trueReturnIn({ parcels, leftOut: [] }, currency, market, row.withDividends ? actions : null, audPerUsd);
+  return part?.withDividends === row.withDividends ? part : null;
+}
 
 /** Whole numbers for the screen that add to the whole number of their sum, each within one of its own figure. */
 export function wholesThatAdd(values: number[]): number[] {
@@ -349,6 +355,7 @@ export function indexOrStocksPage({ holdings, sold, market, actions, closes, bas
     return {
       ...seenBy(row, bought),
       kind: 'funds',
+      unsure: unknown.length > 0,
       names: [...new Set(funds.map(({ symbol }) => symbol))].sort(),
       worth: worths.reduce<number>((sum, worth) => sum + worth!, 0),
       gain: whole ? whole.held.price + whole.held.currency : null,

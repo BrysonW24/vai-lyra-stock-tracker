@@ -56,6 +56,31 @@ describe('company by company', () => {
   });
 });
 
+describe('an index that starts before the fund', () => {
+  // UPPP was bought on the one day the index has and the fund does not.
+  const page = compared(ask({
+    holdings: [held('UPPP'), held('DOWN', { purchaseDate: '2026-03-02', marketValue: 900 }), held('SPY', { marketValue: 3600 })],
+    market: { indices: market.indices, funds: { USD: series([['2026-01-06', 100], ['2026-03-02', 112], ['2026-12-23', 160]]) } },
+  }));
+
+  it('leaves the purchase out of the rows as it is out of the total', () => {
+    expect(page.row.withDividends).toBe(true);
+    // 1000 in the fund at 112 is worth 160/112 of it.
+    expect(page.companies).toEqual([{ symbol: 'DOWN', cost: 1000, gain: -100, indexGain: expect.closeTo(428.571, 2), sold: false }]);
+    expect(page.row.total).toMatchObject({ gain: -100, indexGain: expect.closeTo(428.571, 2) });
+    expect(page.notCounted.map(({ symbol }) => symbol)).toEqual(['UPPP']);
+    expect(page.part).toBe(true);
+  });
+
+  it('leaves it out of the line, the days held and the split too', () => {
+    expect(page.line!.days).toEqual(['2026-03-02', '2026-12-23']);
+    expect(page.line!.yours).toEqual([310, -100].map((value) => expect.closeTo(value, 6)));
+    expect(page.line!.fund).toEqual([0, 428.571].map((value) => expect.closeTo(value, 2)));
+    expect(page.heldDays).toBeCloseTo(296, 6);
+    expect(page.split).toMatchObject({ indexFunds: 60, companies: 15, notCounted: 25 });
+  });
+});
+
 describe('the figures as printed', () => {
   it('are whole numbers that add to the whole total', () => {
     expect(wholesThatAdd([33.4, 33.3, 33.3])).toEqual([34, 33, 33]);
@@ -163,6 +188,12 @@ describe('which page it is', () => {
   it('says there is no company to compare when only other funds, or companies it cannot count, are held', () => {
     expect(ask({ holdings: [held('GLDX')] })).toMatchObject({ kind: 'none', notCounted: [{ symbol: 'GLDX' }] });
     expect(ask({ holdings: [held('UPPP', { purchaseDate: '2020-01-06' })] })).toMatchObject({ kind: 'none', notCounted: [{ symbol: 'UPPP', why: 'Bought before the index figures start' }] });
+  });
+
+  it('is unsure there is no company when a name was not read or is not known', () => {
+    expect(ask({ holdings: [held('SPY'), held('LOST')] })).toMatchObject({ kind: 'funds', unsure: true, notCounted: [{ symbol: 'LOST' }] });
+    expect(ask({ holdings: [held('SPY'), held('ODDD')] })).toMatchObject({ kind: 'funds', unsure: true });
+    expect(ask({ holdings: [held('SPY'), held('GLDX')] })).toMatchObject({ kind: 'funds', unsure: false });
   });
 
   it('shows index funds alone against the money put in, with no comparison', () => {

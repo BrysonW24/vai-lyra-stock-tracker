@@ -128,6 +128,16 @@ describe('every other state', () => {
     expect(words(container)).toContain('Nothing to compare yet');
   });
 
+  it('says there are no companies only when it is sure', () => {
+    const sure = show(work([held('SPY'), held('GLDX')]));
+    expect(words(sure.container)).toContain('You hold no companies.');
+    sure.unmount();
+    const { container } = show(work([held('SPY'), held('LOST')], { actions: { ...actions, LOST: null } }));
+    expect(words(container)).not.toContain('You hold no companies');
+    expect(words(container)).toContain('No company Lyra could compare.');
+    expect(container.querySelector('[data-not-counted="LOST"]')?.textContent).toBe('LOSTCould not be read just now');
+  });
+
   it('tells no company apart from none that could be counted', () => {
     const none = show(work([held('GLDX')]));
     expect(words(none.container)).toContain('No companies to compare');
@@ -142,9 +152,12 @@ describe('the page', () => {
     expect(ACTIVE_OR_INDEX_HREF).toBe(lessonLink('how-markets-behave', 'active-or-index'));
   });
 
-  it('never shows the sample to a visitor with nothing of their own', async () => {
+  it.each([
+    ['without an account', { generatedFrom: 'demo', mode: 'demo' }],
+    ['on Look around', { generatedFrom: 'supabase', mode: 'supabase', lookAround: true }],
+  ])('never shows the sample to a visitor %s with nothing of their own', async (_who, seen) => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
-    const data = { generatedFrom: 'demo', mode: 'demo', portfolio: [held('UPPP')], signals: [] } as unknown as DashboardData;
+    const data = { ...seen, portfolio: [held('UPPP')], signals: [] } as unknown as DashboardData;
     const { container } = render(<IndexOrStocksView data={data} />);
     await waitFor(() => expect(container.querySelector('[data-index-or-stocks-page="nothing"]')).toBeTruthy());
     expect(words(container)).not.toContain('UPPP');
