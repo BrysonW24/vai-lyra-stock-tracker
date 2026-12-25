@@ -170,17 +170,41 @@ describe('One topic', () => {
     expect(screen.queryByText('Sample')).toBeNull();
   });
 
-  it("says which close a live example's score is from, and names no source for a sample or a score with no day", () => {
-    const low = { ...signal('LOW', 30), scoredDay: '2026-12-11' };
+  it('gives each figure of a live example its own time and source, and names no source for a sample', () => {
+    const low = { ...signal('LOW', 30), scoredDay: '2026-12-11', priceDay: '2026-12-14', priceFinal: false };
     const shown = (example: typeof low, sample = false) => {
       const { unmount } = render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [example])} sample={sample} />);
       const words = screen.getByRole('region', { name: 'Live example' }).textContent!.replace(/\u00a0/g, ' ');
       unmount();
       return words;
     };
-    expect(shown(low)).toContain('At the Fri 11 Dec close, on Yahoo Finance prices.');
+    // The RSI is the scored close's; the price is a newer, still moving bar, and says so.
+    expect(shown(low)).toContain('RSI at the Fri 11 Dec close.');
+    expect(shown(low)).toContain('Price during the Mon 14 Dec session.');
+    expect(shown(low)).toContain('Source: Yahoo Finance prices.');
+    expect(shown({ ...low, priceFinal: true })).toContain('Price at the Mon 14 Dec close.');
+    expect(shown({ ...low, priceDay: undefined } as unknown as typeof low)).toContain('Price day not known.');
     expect(shown(low, true)).not.toContain('Yahoo');
-    expect(shown({ ...low, scoredDay: undefined } as unknown as typeof low)).not.toContain('Yahoo');
+    expect(shown(low, true)).not.toContain('close');
+  });
+
+  it('leaves the RSI figure out when the row has no scored day to name, and still names the price source', () => {
+    const { container } = render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [{ ...signal('LOW', 32.4), priceDay: '2026-12-11', priceFinal: true }])} />);
+    const card = screen.getByRole('region', { name: 'Live example' });
+    expect(within(card).queryByRole('img', { name: /RSI/ })).toBeNull();
+    expect(card.textContent).not.toContain('RSI 32');
+    expect(card.textContent).not.toContain('at the last scan');
+    expect(card.textContent).toContain('Source: Yahoo Finance prices.');
+    expect(container.textContent).not.toContain('undefined');
+  });
+
+  it('marks a row that is itself a sample as one, whatever the scan is, and gives it no day or source', () => {
+    render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [{ ...signal('LOW', 30), sample: true, scoredDay: '2026-12-11' }])} />);
+    const card = screen.getByRole('region', { name: 'Live example' });
+    expect(within(card).getByText('Sample')).toBeTruthy();
+    expect(within(card).getByText('RSI of LOW, a sample reading')).toBeTruthy();
+    expect(card.textContent).not.toContain('Yahoo');
+    expect(card.textContent).not.toContain('close');
   });
 
   it('marks an example from the built-in sample scan as a sample', () => {
@@ -195,7 +219,7 @@ describe('One topic', () => {
   });
 
   it('leads a live example with its price and the move, and draws no score', () => {
-    const low = { ...signal('LOW', 32.4), close: 412.3, priceChange1d: -1.4, score: 81 };
+    const low = { ...signal('LOW', 32.4), close: 412.3, priceChange1d: -1.4, score: 81, scoredDay: '2026-12-11' };
     render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [low])} />);
     const card = screen.getByRole('region', { name: 'Live example' });
     const row = within(card).getByRole('link', { name: /LOW/ });
@@ -205,13 +229,22 @@ describe('One topic', () => {
   });
 
   it('draws the RSI reading where it sits between 0 and 100, with both levels, and says whose it is', () => {
-    const low = { ...signal('LOW', 32.4), rsiDelta: -2 };
+    const low = { ...signal('LOW', 32.4), rsiDelta: -2, scoredDay: '2026-12-11' };
     render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [low])} />);
     const card = screen.getByRole('region', { name: 'Live example' });
     const picture = within(card).getByRole('img', { name: /^RSI of LOW: 32 on a line from 0 to 100, between the two levels/ });
     expect(picture.querySelector<HTMLElement>('[data-reading]')!.style.left).toBe('32.4%');
     expect([...picture.querySelectorAll<HTMLElement>('[data-level]')].map((level) => level.style.left)).toEqual(['30%', '70%']);
-    expect(within(card).getByText('RSI of LOW at the last scan · weakening')).toBeTruthy();
+    expect(within(card).getByText('RSI of LOW at the Fri 11 Dec close · weakening')).toBeTruthy();
+  });
+
+  it('heads the candle closes example as made up, with no ticker, date or clock time in it', () => {
+    render(<TopicView module={getModule('candle-closes')!} example={null} />);
+    expect(screen.getByText('A made-up example')).toBeTruthy();
+    expect(screen.getByText('No real share, day or price: the figures are invented to show the idea.')).toBeTruthy();
+    const words = document.body.textContent!;
+    for (const gone of ['SPCX', 'Real Chart', '17 Jun 2026', '00:20:14', '195.13', '204.79']) expect(words).not.toContain(gone);
+    expect(words).toContain('The $204 level is made up');
   });
 
   it('draws a made-up reading, said to be one, when no scanned name fits RSI', () => {

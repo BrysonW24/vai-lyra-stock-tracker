@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Coins, LineChart, Search, Shield, X, type LucideIcon } from 'lucide-react';
-import { scoredAtWords } from '@/lib/score-words';
+import { dayLabel } from '@/lib/local-day';
 import type { SignalRow } from '@/types/scanner';
 import { Action, ListCard, PlainRow, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 import { Chips, OpeningRow, PageHeader } from '@/components/ScreenKitForms';
@@ -111,10 +111,18 @@ function useTopicBack() {
 export function TopicView({ module, example, sample = false }: { module: EducationModule; example: SignalRow | null; /** The scan is the built-in sample (Solo with no data yet): the example says so. */ sample?: boolean }) {
   const back = useTopicBack();
   const { short, long } = topicNames(module.title);
-  const mode = sample ? 'demo' : 'supabase';
+  // A row is a sample when the whole scan is, or when the row itself says so (Solo, when its price read failed).
+  const made = sample || example?.sample === true;
+  const mode = made ? 'demo' : 'supabase';
   const move = example ? rowMove(example, mode) : null;
   const isRsi = module.id === 'rsi';
-  const rsi = example && Number.isFinite(example.rsi) ? example.rsi : null;
+  const isDay = (day: string | null | undefined): day is string => typeof day === 'string' && /^\d{4}-\d\d-\d\d$/.test(day);
+  // A real reading is shown only with the close it was read at: with no day to name, the figure comes out.
+  const rsiDay = example && !made && isDay(example.scoredDay) ? dayLabel(example.scoredDay) : null;
+  const rsi = example && Number.isFinite(example.rsi) && (made || rsiDay) ? example.rsi : null;
+  // The price is the latest bar's, which can be newer than the scored one: it says its own time.
+  const priceWhen = !example || made ? null : isDay(example.priceDay) ? (example.priceFinal ? `at the ${dayLabel(example.priceDay)} close` : `during the ${dayLabel(example.priceDay)} session`) : 'day not known';
+  const foot = example && !made ? [...(isRsi && rsiDay ? [`RSI at the ${rsiDay} close.`] : []), `Price ${priceWhen}.`, 'Source: Yahoo Finance prices.'] : undefined;
   const turn = example && Number.isFinite(example.rsiDelta) && example.rsiDelta !== 0 ? (example.rsiDelta > 0 ? ' · strengthening' : ' · weakening') : '';
   return (
     <div className="space-y-3">
@@ -122,11 +130,11 @@ export function TopicView({ module, example, sample = false }: { module: Educati
       <p className="text-title font-bold leading-tight text-ink">{module.plain}</p>
 
       {hasLiveExample(module.id) ? (
-        <ListCard title="Live example" foot={example && !sample && example.scoredDay ? [`${scoredAtWords(example.scoredDay)}, on Yahoo Finance prices.`] : undefined}>
+        <ListCard title="Live example" foot={foot}>
           {isRsi && (rsi !== null || !example) ? (
             <li>
               <RsiReading reading={rsi ?? SAMPLE_RSI} name={example ? `RSI of ${example.symbol}` : 'A made-up RSI reading'} />
-              <p className="pb-[8px] text-small text-ink-2">{example ? `RSI of ${example.symbol} at the last scan${turn}` : 'RSI, a made-up reading'}</p>
+              <p className="pb-[8px] text-small text-ink-2">{example ? (made ? `RSI of ${example.symbol}, a sample reading` : `RSI of ${example.symbol} at the ${rsiDay} close${turn}`) : 'RSI, a made-up reading'}</p>
             </li>
           ) : null}
           {example ? (
@@ -137,7 +145,7 @@ export function TopicView({ module, example, sample = false }: { module: Educati
               sub={move?.text}
               subTone={move?.tone}
               href={`/tickers/${example.symbol}`}
-              note={sample ? <Tag kind="caution">Sample</Tag> : undefined}
+              note={made ? <Tag kind="caution">Sample</Tag> : undefined}
             />
           ) : (
             <PlainRow name="No live example right now" second={isRsi ? 'The reading above is a sample.' : 'No scanned name fits this topic in the latest scan.'} />
