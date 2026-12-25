@@ -1,115 +1,132 @@
 /**
- * "Did it pay?": one pretend trade's share and the index fund kept with it, day by day from the price paid.
+ * "Did it pay?": one pretend trade as its own page (practice-track-record-did-it-pay-v3.html). Everything here
+ * is worked out from what Lyra already keeps for the trade (pretend-trades.ts) and the daily closes the server
+ * read for the share and its index fund. Pure: no clock, no network.
  *
- * The closes are the ones Portfolio's lines already read (daily-closes.ts), so nothing new is asked for and nothing is
- * stored. Each day is measured as the nightly job measures it (paper_idea_outcomes.py): from the price kept at the
- * buy, with any share split since taken out, so a line agrees with the 5, 20 and 60 day results beside it.
- *
- * A price nobody could read is never nought and never guessed: the whole line is 'no_price', with why.
+ * One trade is one trade: no average, no win rate and no verdict on the reason, at any number of trades.
  */
-import { tradingCurrency } from '@/lib/fx';
-import type { Split } from '@/lib/holding-splits';
-import { readActions } from '@/lib/market/corporate-actions';
-import { readDailyCloses, type ClosesRange, type DailyCloses } from '@/lib/market/daily-closes';
-import { isRetired } from '@/lib/retired-symbols';
-import { splitFactorSince } from '@/lib/saved-price-since';
-import type { IdeaRow, PretendTrade } from './pretend-trades';
+import { exchangeOf, isTradingDayOn } from '@/lib/market-calendar';
+import type { TradePrices } from './did-it-pay-prices';
+import type { Move, PretendTrade, ResultStep } from './pretend-trades';
 
-export interface PricePoint {
-  /** The exchange's own day. */
-  on: string;
-  /** In today's shares, so a split does not read as a fall. */
-  price: number;
-  /** Percent from the first point: 4.2 is up 4.2%. */
-  pct: number;
+/** One decimal, as the list rounds, so the page and the list never disagree. Never -0. */
+export const onePlace = (value: number): number => Number(value.toFixed(1)) || 0;
+
+/** The share and the fund as the picture draws them: percent from the price paid, one place for each trading day. */
+export interface DrawnLines {
+  /** Oldest first; the first is the day the price paid is from. */
+  days: string[];
+  /** Null on a trading day with no close, where the line breaks. */
+  share: Array<number | null>;
+  /** The whole list is null when there is no line for the fund. */
+  fund: Array<number | null> | null;
+  /** The last day drawn. Every line drawn has a figure on it. */
+  lastDay: string;
+  /** False when that day's session was still open, so its figure is a price and not yet the close. */
+  finished: boolean;
+  source: string;
 }
 
-export type PriceLine =
-  | {
-      state: 'ready';
-      symbol: string;
-      source: 'Yahoo Finance';
-      /** The price measured from, and the day it is from. The first of `points`. */
-      from: { on: string; price: number };
-      /** Oldest first, to the latest day there is, also after a sale: the page cuts it at the day sold. */
-      points: PricePoint[];
-      /** The day of the last point. */
-      to: string;
-      /** False when the last point is a price from a session still open, and not yet that day's close. */
-      lastDayFinished: boolean;
-    }
-  | {
-      state: 'no_price';
-      symbol: string | null;
-      /** 'no_start': no price was kept at the buy. 'no_fund': Lyra has no index fund for this currency. 'not_read': the source gave no closes that reach back to the buy. */
-      why: 'no_start' | 'no_fund' | 'not_read';
-    };
+const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
-/** What the page is given. A visitor has no pretend trades, and somebody else's trade is simply not found. */
-export type DidItPayReply =
-  | { state: 'signed_out' }
-  | { state: 'not_found' }
-  | { state: 'failed' }
-  | { state: 'ready'; trade: PretendTrade; share: PriceLine; index: PriceLine };
+/**
+ * Both lines from the price paid, up to `until` (null: as far as they go). They end together, on the last day both
+ * have, so the two figures beside the picture are over the same days. A trading day with no close leaves its place
+ * empty. With no line for the fund the share is drawn alone. Null when the share has no line, or none past its first day.
+ */
+export function drawnLines({ share, index }: TradePrices, until: string | null): DrawnLines | null {
+  if (share.state !== 'ready') return null;
+  const own = new Map(share.points.map((point) => [point.on, point.pct]));
+  const fund = index.state === 'ready' && index.points.length > 1 ? index : null;
+  const theirs = fund ? new Map(fund.points.map((point) => [point.on, point.pct])) : null;
+  const lastDay = [...own.keys()].filter((day) => (until === null || day <= until) && (!theirs || theirs.has(day))).at(-1);
+  if (lastDay === undefined || lastDay <= share.from.on) return null;
 
-/** A line from the price kept at the buy. Pure. `splits` null: not known, and a fall that may be a split is not shown. */
-export function priceLine(symbol: string, from: { on: string; price: number }, closes: DailyCloses | null, splits: readonly Split[] | null): PriceLine {
-  const notRead: PriceLine = { state: 'no_price', symbol, why: 'not_read' };
-  const last = closes?.dates.at(-1);
-  // A history that starts after the buy would leave out its first days without saying so.
-  if (!closes || !splits || !last || closes.dates[0]! > from.on) return notRead;
-  const factor = splitFactorSince(splits, from.on, last);
-  const base = from.price / factor;
-  if (!(base > 0) || !Number.isFinite(base)) return notRead;
-
-  const after = new Map<string, number>();
-  closes.dates.forEach((day, place) => {
-    const close = closes.closes[place];
-    if (day > from.on && close !== undefined && close > 0) after.set(day, close);
-  });
-  const points: PricePoint[] = [
-    { on: from.on, price: base, pct: 0 },
-    ...[...after].map(([on, price]) => ({ on, price, pct: Number(((price / base - 1) * 100).toFixed(4)) })),
-  ];
+  const exchange = exchangeOf(share.symbol);
+  const days: string[] = [];
+  for (let day = share.from.on; day <= lastDay; day = nextDay(day)) {
+    if (own.has(day) || theirs?.has(day) || isTradingDayOn(day, exchange)) days.push(day);
+  }
+  const closed = (line: { to: string; lastDayFinished: boolean }) => line.lastDayFinished || line.to !== lastDay;
   return {
-    state: 'ready',
-    symbol,
-    source: 'Yahoo Finance',
-    from: { on: from.on, price: base },
-    points,
-    to: points.at(-1)!.on,
-    lastDayFinished: points.length === 1 || closes.lastDayFinished,
+    days,
+    share: days.map((day) => own.get(day) ?? null),
+    fund: theirs ? days.map((day) => theirs.get(day) ?? null) : null,
+    lastDay,
+    finished: closed(share) && (!fund || closed(fund)),
+    source: share.source,
   };
 }
 
-/** A year of closes is what the app reads most and so has to hand. Five years only for a buy a year does not reach. */
-const YEAR_REACHES_DAYS = 360;
-export function rangeFor(from: string, now: Date): ClosesRange {
-  return now.getTime() - Date.parse(`${from}T00:00:00Z`) > YEAR_REACHES_DAYS * 86_400_000 ? '5y' : '1y';
+/** One small figure under the picture: the share's move less the fund's, in points, or the words that stand in for it. */
+export interface PointsAgainst {
+  /** "Day 5", "Sold", "If held". */
+  name: string;
+  /** Points to one decimal. Null: `step` says why. */
+  points: number | null;
+  /** The check this stands for, when it has no figure yet, so the page can say when it is due. */
+  step: ResultStep | null;
 }
 
-async function readLine(symbol: string, on: string, price: number, now: Date): Promise<PriceLine> {
-  // A retired ticker can now be another company, so its closes are never asked for.
-  if (await isRetired(symbol)) return { state: 'no_price', symbol, why: 'not_read' };
-  const [closes, actions] = await Promise.all([
-    readDailyCloses(symbol, rangeFor(on, now)),
-    readActions(symbol, now.getTime()).catch(() => null),
-  ]);
-  return priceLine(symbol, { on, price }, closes, actions && actions.splitsKnown !== false ? actions.splits : null);
+export interface DidItPay {
+  /**
+   * What leads the page. 'result': a kept result, or the sale's. 'waiting': no result yet, so the page shows
+   * when each check is due and no answer.
+   */
+  state: 'result' | 'waiting';
+  /** Null while waiting. 'level' is a move that rounds to nought: neither a yes nor a no. */
+  answer: 'yes' | 'no' | 'level' | null;
+  /** The move the answer is from: the sale's once sold with a price, else the latest kept result. */
+  move: Move | null;
+  /** "in 60 trading days", or "when you sold". */
+  over: string | null;
+  /** The pretend money put in: the shares times the price paid. Null when either is missing. */
+  put: number | null;
+  /** What that money became at `move`. */
+  became: number | null;
+  /** What the same money would have become in the index fund over the same days. Null with no index price. */
+  inFund: number | null;
+  /** After a sale: what the share went on to by Lyra's latest check, which is not the reader's result. */
+  after: number | null;
+  points: PointsAgainst[];
 }
 
-const positive = (value: number | null): number | null => {
-  const read = value === null ? Number.NaN : Number(value);
-  return Number.isFinite(read) && read > 0 ? read : null;
-};
+const against = (move: Move | null): number | null => (move && move.indexPct !== null ? onePlace(onePlace(move.pct) - onePlace(move.indexPct)) : null);
 
-/** Both lines for one trade. Each is read apart, so one that cannot be read never takes the other with it. */
-export async function readDidItPay(row: IdeaRow, trade: PretendTrade, now: Date): Promise<{ share: PriceLine; index: PriceLine }> {
-  const indexStart = positive(row.index_entry_price);
-  const share = trade.boughtPrice === null ? null : readLine(trade.symbol, trade.countedFrom, trade.boughtPrice, now);
-  const index = trade.indexSymbol && indexStart !== null ? readLine(trade.indexSymbol, trade.countedFrom, indexStart, now) : null;
+/** The page's answer and figures for one trade. `shares` is how many were bought, or null when it is not known. */
+export function didItPay(trade: PretendTrade, shares: number | null): DidItPay {
+  const sale = trade.sold?.move ?? null;
+  const move: Move | null = trade.sold ? sale : trade.latest;
+  const put = shares !== null && shares > 0 && trade.boughtPrice !== null ? shares * trade.boughtPrice : null;
+  const grown = (pct: number | null | undefined) => (put !== null && typeof pct === 'number' ? put * (1 + pct / 100) : null);
+  const steps = trade.steps;
+  let points: PointsAgainst[];
+  if (trade.sold) {
+    const soldOn = trade.sold.on;
+    // The checks that came before the sale are still theirs; the later ones are what holding on would have given.
+    const before = steps.filter((step) => step.state === 'in' && step.dueOn !== null && step.dueOn <= soldOn);
+    const later = trade.latest && !before.some((step) => step.days === trade.latest?.days) ? trade.latest : null;
+    points = [
+      ...before.map((step) => ({ name: `Day ${step.days}`, points: against(step.move), step: null })),
+      { name: 'Sold', points: against(sale), step: null },
+      ...(later ? [{ name: 'If held', points: against(later), step: null }] : []),
+    ];
+  } else {
+    points = steps.map((step) => ({ name: `Day ${step.days}`, points: step.state === 'in' ? against(step.move) : null, step: step.state === 'in' ? null : step }));
+  }
+  if (!move) {
+    return { state: 'waiting', answer: null, move: null, over: null, put, became: null, inFund: null, after: null, points };
+  }
+  const rounded = onePlace(move.pct);
   return {
-    share: (await share) ?? { state: 'no_price', symbol: trade.symbol, why: 'no_start' },
-    index: (await index) ?? { state: 'no_price', symbol: trade.indexSymbol, why: tradingCurrency(trade.symbol) === null ? 'no_fund' : 'no_start' },
+    state: 'result',
+    answer: rounded > 0 ? 'yes' : rounded < 0 ? 'no' : 'level',
+    move,
+    over: trade.sold ? 'when you sold' : `in ${trade.latest?.days} trading days`,
+    put,
+    became: grown(move.pct),
+    inFund: grown(move.indexPct),
+    after: trade.sold && trade.latest ? onePlace(trade.latest.pct) : null,
+    points,
   };
 }

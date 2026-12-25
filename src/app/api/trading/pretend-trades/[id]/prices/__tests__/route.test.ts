@@ -27,7 +27,7 @@ vi.mock('@/lib/supabase/server', () => ({
             held = held.filter((row) => row[column] === value);
             return query;
           },
-          maybeSingle: async () => (db.readError ? { data: null, error: db.readError } : { data: held[0] ?? null, error: null }),
+          limit: async (n: number) => (db.readError ? { data: null, error: db.readError } : { data: held.slice(0, n), error: null }),
         };
         return query;
       },
@@ -63,13 +63,12 @@ beforeEach(() => {
 });
 
 describe('GET /api/trading/pretend-trades/<id>/prices', () => {
-  it('gives the trade with its share and the fund over the same days, each with its source and dates, and no cache keeps it', async () => {
+  it('gives the share and the fund over the same days, each with its source and dates, and no cache keeps it', async () => {
     const { status, cache, body } = await ask();
     expect(status).toBe(200);
     expect(cache).toBe('private, no-store');
     expect(body).toMatchObject({
       state: 'ready',
-      trade: { id: MINE, symbol: 'TXN', countedFrom: '2026-12-15' },
       share: { state: 'ready', symbol: 'TXN', source: 'Yahoo Finance', from: { on: '2026-12-15', price: 200 }, to: '2026-12-17' },
       index: { state: 'ready', symbol: 'QQQ', source: 'Yahoo Finance', from: { on: '2026-12-15', price: 600 }, to: '2026-12-17' },
     });
@@ -80,14 +79,12 @@ describe('GET /api/trading/pretend-trades/<id>/prices', () => {
   it('measures from the day the price paid is from, as the nightly results are', async () => {
     db.rows = [idea({ bought_at: '2026-12-16T13:00:00+00:00' })];
     const { body } = await ask();
-    expect(body.trade.boughtOn).toBe('2026-12-16');
     expect(body.share.points.map((point: { on: string }) => point.on)).toEqual(['2026-12-15', '2026-12-16', '2026-12-17']);
   });
 
   it('keeps going after a sale, for what the share did next', async () => {
     db.rows = [idea({ paper_trades: { entry_price: 200, price_day: '2026-12-15', exit_time: '2026-12-16T19:00:00+00:00', exit_price: 209 } })];
     const { body } = await ask();
-    expect(body.trade.sold.on).toBe('2026-12-16');
     expect(body.share.to).toBe('2026-12-17');
   });
 
@@ -126,7 +123,7 @@ describe('GET /api/trading/pretend-trades/<id>/prices', () => {
 
   it("answers not found for somebody else's trade, one that is not there and an id that is not one, and reads no prices", async () => {
     for (const id of [THEIRS, '3f6f2a51-6a0e-4a4f-9f6d-0d1c6c1f0a99', 'NVDA']) {
-      expect(await ask(id)).toMatchObject({ status: 404, body: { state: 'not_found' } });
+      expect(await ask(id)).toMatchObject({ status: 200, body: { state: 'not_found' } });
     }
     expect(market.closes).not.toHaveBeenCalled();
   });
@@ -135,7 +132,7 @@ describe('GET /api/trading/pretend-trades/<id>/prices', () => {
     db.readError = { code: '57014', message: 'timeout' };
     expect(await ask()).toMatchObject({ status: 503, body: { state: 'failed' } });
     db.readError = { code: 'PGRST205', message: 'no table' };
-    expect(await ask()).toMatchObject({ status: 404, body: { state: 'not_found' } });
+    expect(await ask()).toMatchObject({ status: 200, body: { state: 'not_found' } });
     Object.assign(db, { user: null, signInError: { name: 'AuthRetryableFetchError' } });
     expect(await ask()).toMatchObject({ status: 503, body: { state: 'failed' } });
     db.signInError = { name: 'AuthSessionMissingError' };

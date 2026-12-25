@@ -1,20 +1,21 @@
 import { NextResponse } from 'next/server';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { readDidItPay, type DidItPayReply } from '@/lib/trading/did-it-pay';
+import { readTradePrices, type TradePricesReply } from '@/lib/trading/did-it-pay-prices';
 import { readPretendTrade } from '@/lib/trading/pretend-trades';
 
 export const dynamic = 'force-dynamic';
 
 const TRADE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const answer = (body: DidItPayReply, status = body.state === 'failed' ? 503 : body.state === 'not_found' ? 404 : 200) =>
+const answer = (body: TradePricesReply, status = body.state === 'failed' ? 503 : 200) =>
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 
 /**
- * One of a signed-in person's own pretend trades, with its share and its index fund day by day since the buy, for
- * "Did it pay?". The address holds the trade's id and never the name. Somebody else's trade is not found, the same
- * as one that does not exist. A sign-in that could not be checked is a failed read, never "nobody is signed in".
+ * The daily prices of one signed-in person's own pretend trade, its share and its index fund since the buy, for the
+ * picture on "Did it pay?". The address holds the trade's id and never the name. Somebody else's trade is not found,
+ * the same as one that does not exist, and no price is read for it. Not found answers 200, as the trade's own route
+ * does. A sign-in that could not be checked is a failed read, never "nobody is signed in".
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -29,8 +30,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
     const now = new Date();
     const read = await readPretendTrade(client, data.user.id, id, now);
-    if (read.state !== 'ready') return answer({ state: read.state === 'none' ? 'not_found' : 'failed' });
-    return answer({ state: 'ready', trade: read.trade, ...(await readDidItPay(read.row, read.trade, now)) });
+    if (read.state !== 'ready') return answer({ state: read.state });
+    return answer({ state: 'ready', ...(await readTradePrices(read.trade, read.indexPrice, now)) });
   } catch {
     return answer({ state: 'failed' });
   }
