@@ -8,7 +8,7 @@ import { OpeningRow, PageHeader, SelectField, Sheet, SwitchRow, TextField } from
 import { SKELETON } from '@/components/phone/Figure';
 import { DEFAULT_AI, loadAgent, loadAi, saveAgent, saveAi, withoutAiKey, type AiSettings as Choice } from '@/lib/account';
 import { aiHostingCopy } from '@/lib/ai/hosted-copy';
-import { OWN_KEY_ID, whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
+import { OWN_KEY_ID, usesOwnKey, whoAnswersReader, type AiStatusFacts, type Answerer } from '@/lib/ai/who-answers';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
 /** What each company's models are called here, which kind it is, and where a reader gets a key for it. */
@@ -20,6 +20,9 @@ const PROVIDERS: Record<Choice['provider'], { label?: string; example: string; g
   xai: { label: 'Grok (xAI)', example: 'grok-2-latest', group: 'byo', keyUrl: 'https://console.x.ai', keyHost: 'console.x.ai' },
 };
 const ORDER: Choice['provider'][] = ['openai', 'google', 'openrouter', 'anthropic', 'xai'];
+
+/** A saved key is there to be used, so it is `byo` for every company: in `free` mode Ask would leave it out. */
+const withMode = (choice: Choice): Choice => ({ ...choice, mode: choice.apiKey.trim() ? 'byo' : PROVIDERS[choice.provider].group });
 
 const CARD = 'terminal-panel rounded-panel';
 const CLIPBOARD_EMPTY = 'There is no text on your clipboard, so copy the key first or type it in the box.';
@@ -51,7 +54,7 @@ const Foot = () => <SourceLine words={['Lyra explains.', 'It never decides or tr
 /**
  * Account, AI, as account-ai-v3.html draws it: whether AI is on for this reader, what it does as three
  * pictures, then the one switch and the reader's own key, each a tap deep. The big word is worked out from
- * the same check Ask uses to say who answers (whoAnswers), with the reader's saved key ahead of it, so it can
+ * the same rule Ask uses, on the same saved choice (whoAnswersReader), so it can
  * never say On where a question would get no answer.
  */
 export function AiSettings() {
@@ -126,18 +129,24 @@ function Controls({ accounts }: { accounts: boolean }) {
     };
   }, []);
 
-  const ownKey = Boolean(saved.apiKey?.trim());
-  const who = typeof status === 'string' ? 'none' : whoAnswers(status, saved.provider);
+  const facts = typeof status === 'string' ? null : status;
+  const answerer = whoAnswersReader(facts, saved);
+  const ownKey = answerer === 'own';
+  // Keys for Gemini and Llama used to be saved in a mode where Ask leaves them out. Those readers are told so,
+  // and saving again turns the key on: where their questions go does not change without them.
+  const idleKey = Boolean(saved.apiKey?.trim()) && !usesOwnKey(saved);
   // A key of the reader's own answers whatever the site can say about its own.
   const unknown = status === 'failed' && !ownKey;
-  const on = ownKey || who !== 'none';
+  const on = answerer !== 'none';
   const how = ownKey
     ? 'Your own key answers.'
-    : who === 'free'
-      ? 'A key of your own is optional.'
-      : who === 'hosted'
-        ? 'No key needed.'
-        : 'Add your own key below to turn it on.';
+    : idleKey
+      ? 'Ask is not using your saved key.'
+      : answerer === 'free'
+        ? 'A key of your own is optional.'
+        : answerer === 'hosted'
+          ? 'No key needed.'
+          : 'Add your own key below to turn it on.';
 
   const openKey = () => {
     setDone(null);
@@ -184,9 +193,9 @@ function Controls({ accounts }: { accounts: boolean }) {
               <FlowSteps short label="What AI does in Lyra" steps={STEPS} />
             </section>
           )}
-          {status !== 'reading' && !unknown && !on ? (
+          {idleKey || (status !== 'reading' && !unknown && !on) ? (
             <Action wide onClick={openKey}>
-              Add your key
+              {idleKey ? 'Use your key' : 'Add your key'}
             </Action>
           ) : null}
         </div>
@@ -204,7 +213,7 @@ function Controls({ accounts }: { accounts: boolean }) {
             <PlainRow name="How suggested actions work" onClick={() => setSheet('actions')} chevron />
           </ListCard>
           <ListCard label="More AI settings">
-            <PlainRow name="Choose a different AI" second="Or use your own key" value={ownKey ? 'Your key' : 'Off'} icon={KeyRound} onClick={openKey} chevron />
+            <PlainRow name="Choose a different AI" second="Or use your own key" value={ownKey ? 'Your key' : idleKey ? 'Not in use' : 'Off'} icon={KeyRound} onClick={openKey} chevron />
             {/* The practice account already exists, so this row goes to it (Lyra-comms, 17 Dec). */}
             <PlainRow name="Practice account" href="/paper-bot" icon={Bot} group="practice" chevron />
           </ListCard>
@@ -214,7 +223,7 @@ function Controls({ accounts }: { accounts: boolean }) {
       </div>
 
       <Sheet open={sheet === 'key'} title="Use your own key" onClose={close}>
-        {sheet === 'key' ? <OwnKey saved={saved} accounts={accounts} who={typeof status === 'string' ? null : who} onKept={kept} /> : null}
+        {sheet === 'key' ? <OwnKey saved={saved} accounts={accounts} who={facts ? whoWithoutKey(facts, saved) : null} onKept={kept} /> : null}
       </Sheet>
       <Sheet open={sheet === 'actions'} title="How suggested actions work" onClose={close}>
         <ol className="grid gap-[12px]">
@@ -242,18 +251,25 @@ function Controls({ accounts }: { accounts: boolean }) {
   );
 }
 
+/** Who would answer if the key were taken away: the same rule, on the choice Remove key would leave. */
+const whoWithoutKey = (facts: AiStatusFacts, saved: Choice): Answerer => {
+  const answerer = whoAnswersReader(facts, withMode(withoutAiKey(saved)));
+  return answerer === 'own' ? 'none' : answerer;
+};
+
 /**
  * The reader's own model and key. Nothing here is kept until Save: closing the sheet leaves the saved choice as
  * it was. The key is saved in this browser only, never shown back in words, and never sent anywhere from here.
  */
-function OwnKey({ saved, accounts, who, onKept }: { saved: Choice; accounts: boolean; who: ReturnType<typeof whoAnswers> | null; onKept: (next: Choice, words: string) => void }) {
+function OwnKey({ saved, accounts, who, onKept }: { saved: Choice; accounts: boolean; who: Answerer | null; onKept: (next: Choice, words: string) => void }) {
   const [draft, setDraft] = useState(saved);
   const [failed, setFailed] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const provider = PROVIDERS[draft.provider];
   const copy = aiHostingCopy(who === 'hosted', who === 'free');
 
-  const keep = (next: Choice, words: string) => {
+  const keep = (choice: Choice, words: string) => {
+    const next = withMode(choice);
     if (saveAi(next)) onKept(next, words);
     else setFailed(true);
   };
@@ -276,7 +292,7 @@ function OwnKey({ saved, accounts, who, onKept }: { saved: Choice; accounts: boo
         value={draft.provider}
         options={ORDER.map((value) => ({ value, label: PROVIDERS[value].label ?? (who ? copy.openaiOptionLabel : 'OpenAI') }))}
         // Another company's model takes neither the last one's key nor its version.
-        onChange={(next) => setDraft((now) => (next === now.provider ? now : { ...now, provider: next, mode: PROVIDERS[next].group, apiKey: '', model: '' }))}
+        onChange={(next) => setDraft((now) => (next === now.provider ? now : { ...now, provider: next, apiKey: '', model: '' }))}
       />
       <TextField
         label="Version (optional)"

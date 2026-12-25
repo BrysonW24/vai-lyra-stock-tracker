@@ -63,6 +63,13 @@ describe('AI, On or Off', () => {
     expect(answer().textContent).not.toContain('No key needed');
   });
 
+  it('is Off for Gemini with no key when only the house Google key is there, since Ask leaves that one out', async () => {
+    saveAi({ ...DEFAULT_AI, provider: 'google', mode: 'free', apiKey: '' });
+    await page({ ...HOUSE, sharedGoogle: true });
+    expect(within(answer()).getByText('Off')).toBeTruthy();
+    expect(answer().textContent).not.toContain('No key needed');
+  });
+
   it('is Off when nothing answers, with adding a key as the one main button', async () => {
     await page(NONE);
     expect(within(answer()).getByText('Off')).toBeTruthy();
