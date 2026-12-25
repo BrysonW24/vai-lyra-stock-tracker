@@ -1,6 +1,8 @@
 import { ArrowUpDown } from 'lucide-react';
+import { AskAbout } from '@/components/chat/AskAbout';
 import { MoveBars } from '@/components/ScreenKitCharts';
 import { SimpleSection } from '@/components/simple/SimpleSection';
+import type { CardAsk } from '@/lib/launcher-events';
 import { moveSession, sharedSession } from '@/lib/home-words';
 import { listingOf } from '@/lib/price-as-of';
 import { formatMove, moveSide } from '@/lib/updates/flat-band';
@@ -44,13 +46,14 @@ export function moveDays(moves: readonly SignalRow[], now?: Date): string {
 }
 
 /** "Biggest moves in what Lyra scans" on Home (home-v3.html, frame 1c). Null when no real move was read. */
-export function SimpleBiggestMoves({ moves }: { moves: readonly SignalRow[] }) {
+export function SimpleBiggestMoves({ moves, ask = null }: { moves: readonly SignalRow[]; ask?: CardAsk | null }) {
   if (moves.length === 0) return null;
   return (
-    <SimpleSection title="Biggest moves in what Lyra scans" icon={ArrowUpDown} group="discover" sub={moveDays(moves)} href="/radar" linkLabel="Open radar">
-      <div data-movers>
+    <SimpleSection title="Biggest moves in what Lyra scans" icon={ArrowUpDown} group="discover" sub={moveDays(moves)} href="/radar" linkLabel="Open radar" rows>
+      <div data-movers className="py-2">
         <MoveBars label="Biggest moves" rows={moves.map((signal) => ({ name: signal.symbol, value: signal.priceChange1d, text: formatMove(signal.priceChange1d) }))} />
       </div>
+      <AskAbout ask={ask} />
     </SimpleSection>
   );
 }

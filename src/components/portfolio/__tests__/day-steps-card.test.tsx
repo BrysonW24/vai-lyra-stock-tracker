@@ -32,6 +32,11 @@ describe("what moved your day, on Portfolio", () => {
     expect(screen.queryByText(/No price yet/)).toBeNull();
   });
 
+  it('ends with a question about the holding that moved the day most', () => {
+    show([holding('NVDA'), holding('MSFT')], { NVDA: 5, MSFT: -20 });
+    expect(screen.getByRole('button', { name: /Ask about this.*Why did MSFT move/ })).toBeTruthy();
+  });
+
   it("counts each currency's own holdings, by name, when there is no rate to put them together", () => {
     show([holding('BHP.AX', { currency: 'AUD' }), holding('NVDA'), holding('MSFT'), holding('KO')], { 'BHP.AX': 20, NVDA: 20, MSFT: -10, KO: -20 });
     expect(screen.getByText('You hold 1 name in Australian dollars, so it is the whole day')).toBeTruthy();
