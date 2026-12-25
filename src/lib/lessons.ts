@@ -42,14 +42,13 @@ export const TRY_SCREENS = {
   calculators: { name: 'Calculators', href: '/calculators' },
   radar: { name: 'Radar', href: '/radar' },
   apple: { name: 'Any share', href: '/tickers/AAPL' },
-  nvidia: { name: 'Any share', href: '/tickers/NVDA' },
-  'apple-page': { name: "A share's page", href: '/tickers/AAPL' },
-  'apple-events': { name: "A share's page", href: '/tickers/AAPL/events' },
+  /** The Dividend row is read only for a share that trades in US dollars. */
+  'us-share': { name: "A US share's page", href: '/tickers/AAPL' },
+  'apple-more': { name: "A share's page, More", href: '/tickers/AAPL/more' },
   'nvidia-page': { name: "A share's page", href: '/tickers/NVDA' },
   'nvidia-more': { name: "A share's page, More", href: '/tickers/NVDA/more' },
   charts: { name: 'Charts', href: '/charts' },
   calendar: { name: 'Calendar', href: '/calendar' },
-  plan: { name: 'Plan', href: '/plan' },
   'plan-a-trade': { name: 'Plan a trade', href: '/plan' },
   'position-size': { name: 'Calculators, Position size', href: '/calculators' },
   dividends: { name: 'Calculators, Dividends', href: '/calculators' },
@@ -936,7 +935,7 @@ export const TRACKS: Track[] = [
               'Below a falling average, the trend is down.',
               'An average looks backwards, so it turns late.',
             ],
-            tryIt: { screen: 'radar', does: 'find the 200-day average on a row' },
+            tryIt: { screen: 'radar', does: 'filter to Above its 200-day average' },
           },
           {
             kind: 'question',
@@ -1070,7 +1069,7 @@ export const TRACKS: Track[] = [
               'Lyra compares it with a normal day.',
               'Volume backs a move, but it does not choose the direction.',
             ],
-            tryIt: { screen: 'nvidia', does: 'its score shows volume, like 2.0x' },
+            tryIt: { screen: 'nvidia-more', does: 'Volume ratio, in the figures behind the score', group: 'research' },
           },
           {
             kind: 'question',
@@ -1122,7 +1121,7 @@ export const TRACKS: Track[] = [
               'The turn says more than the number.',
               'Read it beside the trend, never on its own.',
             ],
-            tryIt: { screen: 'nvidia-page', does: 'RSI, under its score', group: 'research' },
+            tryIt: { screen: 'nvidia-page', does: 'RSI, in its score', group: 'research' },
           },
           {
             kind: 'question',
@@ -1227,7 +1226,7 @@ export const TRACKS: Track[] = [
               'A daily chart is about months.',
               'The shorter the chart, the more of it is noise.',
             ],
-            tryIt: { screen: 'charts', does: 'change the time span', group: 'research' },
+            tryIt: { screen: 'charts', does: 'change the period', group: 'research' },
           },
           {
             kind: 'question',
@@ -1388,7 +1387,7 @@ export const TRACKS: Track[] = [
               'Get it on or after that date and you wait for the next one.',
               'The cash is on its way out of the company, so the share is worth about that much less.',
             ],
-            tryIt: { screen: 'apple-page', does: 'the Dividend row', group: 'research' },
+            tryIt: { screen: 'us-share', does: 'the Dividend row, if it pays one', group: 'research' },
           },
           {
             kind: 'question',
@@ -1434,7 +1433,7 @@ export const TRACKS: Track[] = [
               'After it, the news replaces the guess.',
               'These results were good, but no better than the guess, so the price slipped even though nothing went wrong.',
             ],
-            tryIt: { screen: 'apple-events', does: 'Events', group: 'research' },
+            tryIt: { screen: 'apple-more', does: 'Next earnings, under Coming up', group: 'research' },
           },
           {
             kind: 'question',
@@ -1490,7 +1489,7 @@ export const TRACKS: Track[] = [
               'A plan is four written lines: why, entry, size and exit.',
               'No score can know what happens next.',
             ],
-            tryIt: { screen: 'plan', does: 'check a trade before it' },
+            tryIt: { screen: 'plan-a-trade', does: 'pick a share, read its plan' },
           },
           {
             kind: 'question',
@@ -1645,7 +1644,7 @@ export const TRACKS: Track[] = [
               'The picture shows $2 of possible gain for each $1 at risk.',
               'The ratio says nothing about how likely either one is.',
             ],
-            tryIt: { screen: 'plan-a-trade', does: 'type a stop, read Reward to risk', group: 'desk' },
+            tryIt: { screen: 'plan-a-trade', does: 'type a stop and a target, read Reward to risk', group: 'desk' },
           },
           {
             kind: 'question',
@@ -1702,7 +1701,7 @@ export const TRACKS: Track[] = [
               'What would I repeat?',
               'Answer the first before looking at the money.',
             ],
-            tryIt: { screen: 'trades', does: 'open a trade, write your reason', group: 'desk' },
+            tryIt: { screen: 'trades', does: 'open a trade, add your reason', group: 'desk' },
           },
           {
             kind: 'question',
