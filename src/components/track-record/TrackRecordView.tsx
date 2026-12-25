@@ -119,8 +119,8 @@ function roseWords(month: HorizonStat | undefined): string {
  */
 function YardstickRow({ name, result }: { name: string; result: YardstickComparison | null }) {
   if (!result) return <PlainRow name={name} second="Not measured yet" />;
-  // An average from a handful is shown with its count and the words that it proves nothing yet.
-  if (result.n < MIN_SAMPLE_FOR_CONFIDENCE) return <PlainRow name={name} value={pct(result.differencePct)} second={`${setups(result.n)}, not proven yet`} />;
+  // Nothing is averaged from a handful: its count is said, and when the average starts.
+  if (result.n < MIN_SAMPLE_FOR_CONFIDENCE) return <PlainRow name={name} second={`${setups(result.n)}, no average until ${MIN_SAMPLE_FOR_CONFIDENCE}`} />;
   // No colour on the gap: whether it is more than luck is the verdict's to say.
   return (
     <PlainRow

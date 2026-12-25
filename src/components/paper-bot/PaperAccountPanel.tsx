@@ -52,8 +52,6 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
   // exactly, as its rate is made of fewer than 20 trades; it gives no count of losses, so no average loss is shown.
   const few = !!account && account.closedTrades > 0 && account.closedTrades < MIN_SAMPLE_FOR_CONFIDENCE;
   const won = account ? account.wins ?? Math.round((account.closedTrades * account.winRate) / 100) : 0;
-  const lost = account?.losses ?? 0;
-  const trades = (count: number) => `${count} trade${count === 1 ? '' : 's'}`;
   const gain = account ? account.equity - account.startingEquity : 0;
   const pct = account && account.startingEquity > 0 ? ` (${gain > 0 ? '+' : ''}${(gain / account.startingEquity * 100).toFixed(1)}%)` : '';
   const propose = <Action wide onClick={onPropose}><Plus aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />Propose a paper trade</Action>;
@@ -112,17 +110,13 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
           <PaperAccountCharts positions={account.positions.filter(p => !p.notCounted)} totalMarketValue={account.marketValue} equityCurve={account.equityCurve} startingEquity={account.startingEquity} currency={account.currency} />
         </OpeningRow>
         {/* The same minimum as the track record: a rate or expectancy from a handful of closed trades would read as
-            a result (2 wins of 2 is not 100%). Under it the count is said, "2 of 3 won", and each average has its
-            own count beside it. Realised is a sum, not a rate. */}
+            a result (2 wins of 2 is not 100%). Under it the count is said, "3 closed · 2 won", and nothing is
+            averaged. Realised is a sum, not a rate. */}
         <OpeningRow name="Closed trades" icon={History} second={!account.closedTrades ? 'None yet'
           : account.closedTrades >= MIN_SAMPLE_FOR_CONFIDENCE ? `${account.closedTrades} closed · ${account.winRate}% won` : `${account.closedTrades} closed · ${won} won`}>
           <KeyValueLine label="Realised" value={left ? 'No total' : signed(account.realisedPnl, 2)} />
           {!!account.closedBeforeCurrencyCost && <p className="text-sub text-ink-3">{closedBeforeCurrencyCostWords(account.closedBeforeCurrencyCost, account.closedTrades)}</p>}
-          {few && <>
-            {!left && won > 0 && <KeyValueLine label={`Average win, ${trades(won)}`} value={signed(account.avgWin, 2)} />}
-            {!left && lost > 0 && <KeyValueLine label={`Average loss, ${trades(lost)}`} value={signed(-account.avgLoss, 2)} />}
-            <p className="text-sub text-ink-3">Lyra shows a win rate and expectancy after {MIN_SAMPLE_FOR_CONFIDENCE} closed trades.</p>
-          </>}
+          {few && <p className="text-sub text-ink-3">Lyra shows a win rate, averages and expectancy after {MIN_SAMPLE_FOR_CONFIDENCE} closed trades.</p>}
           {!left && account.closedTrades >= MIN_SAMPLE_FOR_CONFIDENCE && <>
             <KeyValueLine label="Average win" value={signed(account.avgWin, 2)} />
             <KeyValueLine label="Average loss" value={signed(-account.avgLoss, 2)} />
