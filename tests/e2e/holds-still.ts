@@ -10,7 +10,8 @@ import { expect, expectNoCrash } from './support';
  * With accounts, the server knows every card, so everything on a visitor's phone screen is watched once the whole page has
  * been sent, and the row and what is beside and above it from the first frame. Without them the book and the
  * watchlist are read in the browser and still change height as they arrive, which moves what is under them: there, the top
- * of Home as far as Your book is watched, and that the row itself is right in the first drawing. For someone signed in,
+ * of Home as far as Your book is watched, and that the row itself is right in the first drawing. For someone with a book
+ * saved, Your book itself is among what is read, so for them it is what is above it. For someone signed in,
  * the Telegram card still arrives after the start, so the row, Your book, Needs you and everything above are watched.
  */
 export type Build = 'accounts' | 'solo';
@@ -50,7 +51,7 @@ declare global {
   interface Window { holdsStill: { first: Seen; moved: string[]; now: () => Seen } }
 }
 
-type Watched = 'screen' | 'beside the row' | 'above the row';
+type Watched = 'screen' | 'beside the row' | 'above the row' | 'above the book';
 /** Runs in the page before anything else: notes where each thing that can be pressed first was, and every move after. */
 function watch(part: Watched) {
   const now = () => {
@@ -64,8 +65,10 @@ function watch(part: Watched) {
       // A laptop sets its lower cards in two columns once the app starts. That is not the setup row's doing, so there
       // the row, the cards beside it and everything above are watched.
       const card = thing.closest('[data-widget]')?.getAttribute('data-widget');
-      const lower = Boolean(card) && card !== 'book' && card !== 'needs-you';
+      // The foot of the page is under every card, so it is one of them.
+      const lower = card ? card !== 'book' && card !== 'needs-you' : Boolean(thing.closest('[data-home-widgets] ~ *'));
       if (part !== 'screen' && lower) continue;
+      if (part === 'above the book' && card) continue;
       if (part === 'above the row' && (card === 'needs-you' || thing.closest('[data-after-book]'))) continue;
       const name = `${thing.tagName.toLowerCase()} ${thing.getAttribute('href') ?? thing.getAttribute('aria-label') ?? (thing.tagName === 'SUMMARY' ? 'row' : thing.textContent)}`;
       times[name] = (times[name] ?? 0) + 1;
@@ -112,7 +115,8 @@ export async function openHome(browser: Browser, reader: Reader, width: number, 
       Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
     } else for (const [name, value] of Object.entries(kept)) window.localStorage.setItem(name, value);
   }, reader.kept);
-  const watched: Watched = build === 'solo' ? 'above the row' : laptop || reader.signIn ? 'beside the row' : 'screen';
+  const saved = reader.kept !== 'blocked' && 'lyra.portfolio.holdings' in reader.kept;
+  const watched: Watched = build === 'solo' ? (saved ? 'above the book' : 'above the row') : laptop || reader.signIn ? 'beside the row' : 'screen';
   await page.addInitScript(watch, watched);
 
   let start = () => {};

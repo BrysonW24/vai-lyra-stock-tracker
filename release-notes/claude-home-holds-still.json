@@ -3,7 +3,8 @@
   "highlights": [
     "Finish setting up is in its place from the start, so it no longer pushes Home down as you tap.",
     "Closing the quick tour leaves it where it was.",
-    "If you put it away, it stays away, with no gap and no flash."
+    "If you put it away, it stays away, with no gap and no flash.",
+    "Opening or closing the quick tour no longer moves the page behind it."
   ],
   "bump": "patch"
 }
