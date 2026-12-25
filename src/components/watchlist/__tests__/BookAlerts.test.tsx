@@ -9,6 +9,8 @@ import { WATCHLIST_EDIT_EVENT } from '@/lib/local-watchlist';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => true }));
+// The sheet's chart reads prices of its own (AlertChart.test.tsx). These tests count the account's reads and saves.
+vi.mock('@/lib/request-holding-closes', () => ({ requestHoldingCloses: async () => null }));
 
 const names = [
   { id: 'a', symbol: 'NVDA', companyName: 'NVIDIA', targetBuyZone: 140, targetSignalScore: 68, notes: 'chips' },

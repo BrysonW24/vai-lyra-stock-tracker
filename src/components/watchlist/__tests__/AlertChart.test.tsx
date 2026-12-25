@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+/** The chart on the alerts sheet shades only alerts that are really sent. */
+import type { ReactElement } from 'react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useBookAlerts } from '@/components/watchlist/BookAlerts';
+import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
+
+const asked = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/request-holding-closes', () => ({ requestHoldingCloses: asked }));
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => true }));
+
+const HEARS = 'You hear when the line enters a shaded part';
+const series = { dates: ['2026-10-01', '2026-11-24', '2026-12-10', '2026-12-23'], closes: [60, 98, 101, 102], lastDayFinished: true };
+const on = { ...DEFAULT_NOTIFICATION_PREFERENCES, pushEnabled: true, portfolioMovementAlerts: true, watchlistMovementAlerts: true, levelAlerts: true, mutedSymbols: [] as string[] };
+
+function Book({ kind, level, startPrice = 100 }: { kind: 'portfolio' | 'watchlist'; level?: number; startPrice?: number | null }) {
+  const names = [{ id: 'a', symbol: 'NVDA', companyName: 'NVIDIA', targetBuyZone: level, movementAlertPcts: [-5, 5], startPrice: startPrice ?? undefined }];
+  const { bell, sheet } = useBookAlerts({ names, kind, solo: false });
+  return <>{bell('NVDA')}{sheet}</>;
+}
+
+async function open(book: ReactElement, preferences: object = {}) {
+  vi.stubGlobal('fetch', async () => Response.json({ ok: true, preferences: { ...on, ...preferences } }));
+  render(book);
+  fireEvent.click(await screen.findByRole('button', { name: 'Alerts for NVDA' }));
+}
+const areas = () => [...document.querySelectorAll('[data-alert-area]')].map((area) => area.getAttribute('data-alert-area'));
+const names = () => [...document.querySelectorAll('[data-level-name]')].map((name) => name.textContent);
+
+beforeEach(() => {
+  asked.mockReset().mockResolvedValue({ NVDA: series });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('the chart on the alerts sheet', () => {
+  it('shades a holding past its next move each way, over the last 30 days, and asks by ticker alone', async () => {
+    await open(<Book kind="portfolio" />);
+    expect(await screen.findByText(HEARS)).toBeTruthy();
+    expect(areas()).toEqual(['above', 'below']);
+    expect(names()).toEqual(['+5%', 'Bought', '-5%']);
+    expect(screen.getByRole('img', { name: /^NVDA daily closes, 24 Nov to 23 Dec, .*Shaded: from \$105\.00 up and from \$95\.00 down$/ })).toBeTruthy();
+    expect(screen.getByText('Yahoo Finance daily closes, to 23 Dec')).toBeTruthy();
+    expect(asked).toHaveBeenCalledWith('NVDA', '1y');
+  });
+
+  it('shades only the level on a watched name, whose moves are not sent yet', async () => {
+    await open(<Book kind="watchlist" level={97} />);
+    expect(await screen.findByText(HEARS)).toBeTruthy();
+    expect(areas()).toEqual(['below']);
+    expect(names()).toEqual(['Added', '$97']);
+    expect(screen.getByText('These are not sent yet.')).toBeTruthy();
+  });
+
+  it.each([
+    ['alerts are paused', { muteAll: true }],
+    ['the name is off', { mutedSymbols: ['NVDA'] }],
+    ['its alerts are switched off', { portfolioMovementAlerts: false, levelAlerts: false }],
+  ])('promises nothing when %s', async (_why, preferences) => {
+    await open(<Book kind="portfolio" level={97} />, preferences);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByText(HEARS)).toBeNull();
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it('says so when prices could not be read', async () => {
+    asked.mockResolvedValue(null);
+    await open(<Book kind="portfolio" />);
+    expect(await screen.findByText('Prices could not be read just now, so no chart is drawn.')).toBeTruthy();
+    expect(screen.queryByText(HEARS)).toBeNull();
+  });
+
+  it('says so when what was paid is not known', async () => {
+    await open(<Book kind="portfolio" startPrice={null} />);
+    expect(await screen.findByText('What you paid is not known, so its moves are not drawn.')).toBeTruthy();
+    expect(asked).not.toHaveBeenCalled();
+  });
+});

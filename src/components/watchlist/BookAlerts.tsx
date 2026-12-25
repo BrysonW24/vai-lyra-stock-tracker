@@ -9,6 +9,7 @@ import { Sheet, StaticChips, SwitchRow } from '@/components/ScreenKitForms';
 import { PhoneRow, TelegramConnect, usePhonePush, verifiedDestination, type NotificationApiState } from '@/components/notifications/DeliveryChannels';
 import { TickerLogo } from '@/components/TickerLogo';
 import { Toggle } from '@/components/Toggle';
+import { AlertChart } from '@/components/watchlist/AlertChart';
 import { accountSave } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { WATCHLIST_EDIT_EVENT } from '@/lib/local-watchlist';
@@ -20,7 +21,7 @@ import { tradeCurrency } from '@/lib/symbols';
 import type { NotificationPreferences } from '@/lib/notifications/types';
 import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 
-type Name = { movementAlertPcts?: number[]; id?: string; symbol: string; targetSignalScore?: number; notes?: string; companyName?: string; targetBuyZone?: number | null; levelUnchecked?: boolean };
+type Name = { movementAlertPcts?: number[]; id?: string; symbol: string; targetSignalScore?: number; notes?: string; companyName?: string; targetBuyZone?: number | null; levelUnchecked?: boolean; /** What its moves are measured from: the price when it was added, or what was paid a share. */ startPrice?: number };
 type Book = { kind: 'portfolio' | 'watchlist'; names: Name[]; solo: boolean };
 type Setting = Pick<NotificationPreferences, 'mutedSymbols' | 'watchlistMovementAlerts' | 'portfolioMovementAlerts' | 'strongSetupAlerts' | 'levelAlerts'>;
 const settings = '/account/notifications';
@@ -185,6 +186,11 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   const levelText = selected?.levelUnchecked ? 'Level not checked' : level && Number.isFinite(level)
     ? formatCurrency(level, tradeCurrency(selected!.symbol)) : 'No level set';
   const hasLevel = !!level && Number.isFinite(level) && !selected?.levelUnchecked;
+  // Only what would really be sent is shaded: never an alert that is off, held back, or not sent yet.
+  const nameOn = !!selected && !muted.has(selected.symbol);
+  const movesSent = nameOn && !setup && (portfolio || WATCHLIST_ALERTS_SENT) && prefs[movement] === true;
+  const sentSteps = movesSent ? (portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : selected.movementAlertPcts ?? []) : [];
+  const sentLevel = nameOn && hasLevel && prefs.levelAlerts !== false && (!setup || levelsOnly) ? level : null;
   const levelOf = (name: Name) => !!name.targetBuyZone && Number.isFinite(name.targetBuyZone) && !name.levelUnchecked;
   function description(name: Name) {
     if (muted.has(name.symbol)) return 'Off';
@@ -234,6 +240,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
             {muted.has(selected.symbol) && (
               <p className="text-sm text-ink-2">Alerts are off for {selected.symbol}. <TextAction label="Turn on" disabled={busy} onClick={() => setEnabled([selected.symbol], true)} /></p>
             )}
+            <AlertChart key={selected.symbol} symbol={selected.symbol} startName={portfolio ? 'Bought' : 'Added'} startPrice={selected.startPrice} steps={sentSteps} level={sentLevel} />
             {/* The moves switch is one setting for every name, so it lives in Notifications; here it is a label. */}
             <GroupLabel>{portfolio ? 'Moves since you bought' : 'Moves since you added it'}</GroupLabel>
             {chips.length > 0 ? (
