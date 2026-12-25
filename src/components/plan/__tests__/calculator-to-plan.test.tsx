@@ -35,8 +35,9 @@ const names: PlanSymbolContext[] = [
   { symbol: 'ADBE', name: 'Adobe', close: 420, status: 'watchlist_setup', outcome, provenance: 'illustrative' },
   { symbol: 'AMD', name: 'Advanced Micro Devices', close: 160, status: 'strong_setup', outcome, provenance: 'illustrative' },
 ];
-const plan = (symbols = names) =>
-  render(<TradePlanCard symbols={symbols} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} hasCapitalOnFile />);
+type Reader = Partial<React.ComponentProps<typeof TradePlanCard>>;
+const plan = (reader: Reader = {}) =>
+  render(<TradePlanCard symbols={names} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} hasCapitalOnFile {...reader} />);
 const pick = (symbol: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp('^' + symbol) }));
 const box = (label: string | RegExp) => (screen.getByLabelText(label) as HTMLInputElement).value;
 /** The plan's limits, as its button says them: the account and the risk are behind it. */
@@ -44,13 +45,13 @@ const limits = () => screen.getByLabelText(/^Your limits/).textContent ?? '';
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 /** Work out a size on the calculator, then go where its button goes. */
-function takeToPlan(figures: { account: string; risk: string; entry: string; stop: string }, symbols = names) {
+function takeToPlan(figures: { account?: string; risk?: string; entry?: string; stop?: string }, reader: Reader = {}) {
   render(<CalculatorsView />);
   fireEvent.click(screen.getByRole('button', { name: /^Position\ssize/ }));
-  type('Account', figures.account);
-  type('Risk % a trade', figures.risk);
-  type('Entry price', figures.entry);
-  type('Stop price', figures.stop);
+  if (figures.account) type('Account', figures.account);
+  if (figures.risk) type('Risk % a trade', figures.risk);
+  if (figures.entry) type('Entry price', figures.entry);
+  if (figures.stop) type('Stop price', figures.stop);
   const link = screen.getByRole('link', { name: 'Take this to a trade plan' });
   fireEvent.click(link);
   const address = link.getAttribute('href')!;
@@ -58,7 +59,7 @@ function takeToPlan(figures: { account: string; risk: string; entry: string; sto
   expect(address).toBe('/plan');
   cleanup();
   window.history.replaceState(null, '', address);
-  plan(symbols);
+  plan(reader);
 }
 
 describe('Take this to a trade plan', () => {
@@ -80,7 +81,7 @@ describe('Take this to a trade plan', () => {
   });
 
   it('fills the boxes at once when the plan is for one company', () => {
-    takeToPlan({ account: '80000', risk: '2', entry: '40', stop: '36' }, [names[1]!]);
+    takeToPlan({ account: '80000', risk: '2', entry: '40', stop: '36' }, { symbols: [names[1]!] });
     expect(limits()).toContain('$80,000 account');
     expect(box('Price you would buy at')).toBe('40');
     expect(box(/^Get out at/)).toBe('36');
@@ -108,16 +109,91 @@ describe('Take this to a trade plan', () => {
   });
 });
 
+describe("the calculator's own example figures", () => {
+  /** Everything the plan says for AMD, for a reader. */
+  const says = () => document.body.textContent;
+  const onMain = (reader: Reader) => {
+    window.history.replaceState(null, '', '/plan');
+    plan(reader);
+    pick('AMD');
+    const words = says();
+    cleanup();
+    return words;
+  };
+
+  it.each<[string, Reader]>([
+    ['with cash on file', {}],
+    ['with no cash on file, where the plan says it is an example', { hasCapitalOnFile: false }],
+    ['holding more than the example account', { defaultAccountSize: 90000, heldValue: 70000 }],
+  ])('are never taken for the reader\'s: untouched, the plan is as it opens from the menu, %s', (_, reader) => {
+    const asItOpens = onMain(reader);
+    takeToPlan({}, reader);
+    pick('AMD');
+    expect(says()).toBe(asItOpens);
+    expect(box('Price you would buy at')).toBe('160');
+    expect(box(/^Get out at/)).toBe('');
+  });
+
+  it('stay behind when only one figure was typed', () => {
+    takeToPlan({ risk: '2' }, { hasCapitalOnFile: false });
+    pick('AMD');
+    expect(limits()).toContain('$10,000 example account · 2% at risk');
+    expect(box('Price you would buy at')).toBe('160');
+    expect(box(/^Get out at/)).toBe('');
+  });
+
+  it('go with the price that was typed beside them, since the two were worked out as a pair', () => {
+    takeToPlan({ entry: '120' });
+    pick('AMD');
+    expect(box('Price you would buy at')).toBe('120');
+    expect(box(/^Get out at/)).toBe('95');
+    expect(limits()).toContain('$10,000 account · 1% at risk');
+  });
+});
+
+describe('a company priced in another currency than the account', () => {
+  const now = new Date();
+  const session = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10);
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      Response.json(String(url) === '/api/portfolio/fx' ? { audPerUsd: 1.5, rateSession: session } : {})));
+  });
+
+  it("keeps the plan's own converted price: 160 typed for a US share is not A$160", async () => {
+    takeToPlan({ account: '80000', risk: '2', entry: '160', stop: '150' }, { baseCurrency: 'AUD' });
+    pick('AMD');
+    // US$160 at 1.5.
+    await vi.waitFor(() => expect(box('Price you would buy at')).toBe('240'));
+    expect(box(/^Get out at/)).toBe('');
+    expect(limits()).toContain('A$80,000 account · 2% at risk');
+  });
+
+  it('takes the prices for an Australian share in the same account', async () => {
+    const cba: PlanSymbolContext = { ...names[1]!, symbol: 'CBA.AX', name: 'Commonwealth Bank', close: 170 };
+    takeToPlan({ entry: '165', stop: '150' }, { baseCurrency: 'AUD', symbols: [...names, cba] });
+    pick('CBA.AX');
+    await vi.waitFor(() => expect(box('Price you would buy at')).toBe('165'));
+    expect(box(/^Get out at/)).toBe('150');
+  });
+});
+
 describe('figures that do not hold up', () => {
-  const good = { account: 80000, riskPct: 2, entry: 40, stop: 36 };
+  const good = { account: 80000, riskPct: 2, prices: { entry: 40, stop: 36 } };
+  const none = { account: undefined, riskPct: undefined, prices: undefined };
   it.each([
-    ['an account of zero', { ...good, account: 0 }],
-    ['an account that is not a number', { ...good, account: '80000' }],
-    ['a risk over 100%', { ...good, riskPct: 250 }],
-    ['no entry', { ...good, entry: undefined }],
-    ['a stop above the entry', { ...good, stop: 44 }],
-  ])('leave the plan on its own blanks: %s', (_, figures) => {
+    ['an account of zero', { ...good, account: 0 }, { ...good, account: undefined }],
+    ['an account that is not a number', { ...good, account: '80000' }, { ...good, account: undefined }],
+    ['a risk over 100%', { ...good, riskPct: 250 }, { ...good, riskPct: undefined }],
+    ['no entry', { ...good, prices: { stop: 36 } }, { ...good, prices: undefined }],
+    ['a stop above the entry', { ...good, prices: { entry: 40, stop: 44 } }, { ...good, prices: undefined }],
+    ['prices that are not a pair', { ...good, prices: 40 }, { ...good, prices: undefined }],
+  ])('are left out: %s', (_, figures, kept) => {
     handOverPlan(figures as typeof good);
+    expect(takePlanFigures()).toEqual(kept);
+  });
+
+  it('leave the plan on its own blanks', () => {
+    handOverPlan({ account: -5, riskPct: 0, prices: { entry: 40, stop: 40 } });
     plan();
     pick('AMD');
     expect(limits()).toContain('$10,000 account · 1% at risk');
@@ -127,13 +203,13 @@ describe('figures that do not hold up', () => {
 
   it('are dropped when the plan is opened more than two minutes later', () => {
     handOverPlan(good, 1_000);
-    expect(takePlanFigures(1_000 + 121_000)).toBeNull();
+    expect(takePlanFigures(1_000 + 121_000)).toEqual(none);
     handOverPlan(good, 1_000);
     expect(takePlanFigures(1_000 + 60_000)).toEqual(good);
   });
 
   it('are dropped when they cannot be read', () => {
     window.sessionStorage.setItem('lyra.hand-over.plan', '{"account":');
-    expect(takePlanFigures()).toBeNull();
+    expect(takePlanFigures()).toEqual(none);
   });
 });

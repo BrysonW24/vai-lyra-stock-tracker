@@ -40,26 +40,27 @@ export function takeHandOver(to: HandOver, now: number = Date.now()): string | n
   return typeof symbol === 'string' && symbol ? symbol : null;
 }
 
-/** What the position size calculator hands the trade plan: the reader's own figures. It has no company. */
+/** What the position size calculator hands the trade plan: only the figures the reader typed. It has no company. */
 export interface PlanFigures {
-  account: number;
+  account?: number;
   /** Percent of the account at risk on the trade. */
-  riskPct: number;
-  entry: number;
-  /** Below the entry. */
-  stop: number;
+  riskPct?: number;
+  /** The entry, and the stop below it. They were worked out as a pair. */
+  prices?: { entry: number; stop: number };
 }
 
 export function handOverPlan(figures: PlanFigures, now: number = Date.now()): void {
   keep('plan', figures, now);
 }
 
-/** The figures handed over, once. Null unless every one is a figure the calculator could have worked with. */
-export function takePlanFigures(now: number = Date.now()): PlanFigures | null {
+/** The figures handed over, once. One that is missing, or that the calculator could not have worked with, is left out. */
+export function takePlanFigures(now: number = Date.now()): PlanFigures {
   const what = take('plan', now);
   const upTo = (value: unknown, max: number): value is number => typeof value === 'number' && value > 0 && value <= max;
-  if (!what) return null;
-  const { account, riskPct, entry, stop } = what;
-  if (!upTo(account, 100_000_000) || !upTo(riskPct, 100) || !upTo(entry, 1_000_000) || !upTo(stop, 1_000_000) || stop >= entry) return null;
-  return { account, riskPct, entry, stop };
+  const { entry, stop } = (what?.prices ?? {}) as { entry?: unknown; stop?: unknown };
+  return {
+    account: upTo(what?.account, 100_000_000) ? what.account : undefined,
+    riskPct: upTo(what?.riskPct, 100) ? what.riskPct : undefined,
+    prices: upTo(entry, 1_000_000) && upTo(stop, 1_000_000) && stop < entry ? { entry, stop } : undefined,
+  };
 }

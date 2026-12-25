@@ -353,32 +353,35 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const accountSize: number | string = typedAccount ?? autoAccount;
   const exampleInUse = !capitalOnFile && typedAccount === null;
 
-  // "Take this to a trade plan" on the position size calculator hands over its figures. The account and risk fill
-  // their boxes now. The entry and stop wait for the first company chosen, since the calculator has none.
-  const handed = useRef<{ entry: string; stop: string } | null>(null);
+  // "Take this to a trade plan" on the position size calculator hands over the figures typed there. The account and
+  // risk fill their boxes now. The entry and stop wait for the first company chosen, since the calculator has none.
+  const [handedPrices, setHandedPrices] = useState<{ entry: number; stop: number } | null>(null);
   const askedFigures = useRef(false);
-  const oneName = symbols.length === 1;
   useEffect(() => {
     if (askedFigures.current) return;
     askedFigures.current = true;
-    const figures = takePlanFigures();
-    if (!figures) return;
-    setTypedAccount(String(figures.account));
-    setRiskPct(figures.riskPct);
-    const prices = { entry: String(figures.entry), stop: String(figures.stop) };
-    if (oneName) {
-      setManualPrice(prices.entry);
-      setStopPrice(prices.stop);
-    } else handed.current = prices;
-  }, [oneName]);
+    const { account, riskPct: risk, prices } = takePlanFigures();
+    if (account) setTypedAccount(String(account));
+    if (risk) setRiskPct(risk);
+    if (prices) setHandedPrices(prices);
+  }, []);
+  // A name outside the scan has no known currency until its price is read.
+  const companyKnown = picked !== '' && !reading;
+  useEffect(() => {
+    if (!handedPrices || !companyKnown) return;
+    setHandedPrices(null);
+    // The calculator's prices have no currency and these boxes are in the account's. For a share priced in another
+    // one, 160 could mean either, so the plan keeps its own converted price.
+    if (!sameCurrency) return;
+    setManualPrice((typedPrice) => typedPrice ?? String(handedPrices.entry));
+    setStopPrice((typedStop) => (typedStop === '' ? String(handedPrices.stop) : typedStop));
+  }, [handedPrices, companyKnown, sameCurrency]);
 
   const onPickSymbol = (next: string) => {
     if (next !== symbol) {
-      const prices = handed.current;
-      handed.current = null;
       setPicked(next);
-      setManualPrice(prices?.entry ?? null);
-      setStopPrice(prices?.stop ?? '');
+      setManualPrice(null);
+      setStopPrice('');
       setTargetPrice('');
       setCopied(false);
     } else if (lastPrice === null) {
