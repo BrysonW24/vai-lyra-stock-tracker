@@ -182,7 +182,9 @@ describe('/goal/pictures, what each limit means', () => {
     cleanup();
     at.data = { mode: 'supabase', portfolio: [{ ...held, symbol: 'CBA.AX', marketValue: 5_000 }, unpriced] };
     render(await open({ limit: 'one-share' }));
-    expect(text()).toContain('CBA is 100% today');
+    expect(text()).toContain('CBA is 100%');
+    expect(text()).not.toContain('100% today');
+    expect(text()).toContain('Prices: ');
     expect(text()).toMatch(/Not counted: XRO\s+Each part is of the rest/);
     cleanup();
     render(await open({ card: '4' }));
@@ -194,7 +196,9 @@ describe('/goal/pictures, what each limit means', () => {
     // No rate is read here, so the US share cannot be brought into an Australian-dollar total.
     at.data = { mode: 'supabase', portfolio: [held, { ...held, symbol: 'NVDA', currency: 'USD', marketValue: 5_000 }] };
     render(await open({ limit: 'one-share' }));
-    expect(text()).toContain('CBA is 100% today');
+    expect(text()).toContain('CBA is 100%');
+    expect(text()).not.toContain('100% today');
+    expect(text()).toContain('Prices: ');
     expect(text()).toMatch(/Not counted: NVDA\s+Each part is of the rest/);
     expect(text()).not.toContain('no price');
     cleanup();

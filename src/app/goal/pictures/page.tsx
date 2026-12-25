@@ -8,7 +8,7 @@ import { Credit } from '@/components/goal/RoadViews';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getDashboardData } from '@/lib/data';
 import { readGoal } from '@/lib/goal';
-import { PICTURE_COUNT, PICTURE_TITLES, addingCard, fallLimitCard, fallsCard, feesCard, growthCard, longRunCard, marketSource, oneShareCard, spreadCard } from '@/lib/goal-picture-cards';
+import { PICTURE_COUNT, PICTURE_TITLES, addingCard, fallLimitCard, fallsCard, feesCard, growthCard, longRunCard, marketSource, holdingsPriceLines, oneShareCard, spreadCard } from '@/lib/goal-picture-cards';
 import { nameShares, picturePlan, type PicturePlan } from '@/lib/goal-pictures';
 import { readFallLimit, readMarketPictures } from '@/lib/goal-pictures-read';
 import { HISTORY_CREDIT } from '@/lib/goal-range';
@@ -95,6 +95,9 @@ export default async function GoalPicturesPage({ searchParams }: { searchParams?
   const counted = new Set(shares.map(({ symbol }) => symbol));
   const leftOut = book ? [...new Set(data.portfolio.map(({ symbol }) => symbol))].filter((symbol) => !counted.has(symbol)) : [];
 
+  // The parts are prices times share counts: the cards name the prices' source and day, and the rate's where one was used.
+  const priced = book ? holdingsPriceLines(book.valued.map(({ holding }) => holding), data.fx ?? null) : [];
+
   const limit = one(params?.limit);
   const whichLimit = limit === 'one-share' || limit === 'fall' ? limit : null;
   const card = cardFrom(one(params?.card));
@@ -122,7 +125,7 @@ export default async function GoalPicturesPage({ searchParams }: { searchParams?
               constraints === null || !book ? (
                 <GoalPictureFailed title={title} lines={[constraints === null ? 'Your limit could not be read.' : 'Your holdings could not be read.', NOT_SHOWN]}><TryAgain /></GoalPictureFailed>
               ) : (
-                <GoalPictureCard card={oneShareCard(oneNameLimit(constraints.maxPositionSizePct), shares, leftOut)}>
+                <GoalPictureCard card={oneShareCard(oneNameLimit(constraints.maxPositionSizePct), shares, leftOut, priced)}>
                   <Action quiet wide href={ONE_SHARE_HREF}>Change my limit</Action>
                 </GoalPictureCard>
               )
@@ -141,7 +144,7 @@ export default async function GoalPicturesPage({ searchParams }: { searchParams?
                 {next}
               </GoalPictureFailed>
             ) : (
-              <GoalPictureCard card={card === 1 ? growthCard(plan) : card === 2 ? addingCard(plan) : card === 3 ? feesCard(plan) : spreadCard(shares[0] ?? null, leftOut, own && shares.length === 0 && (!book || leftOut.length > 0))}>{next}</GoalPictureCard>
+              <GoalPictureCard card={card === 1 ? growthCard(plan) : card === 2 ? addingCard(plan) : card === 3 ? feesCard(plan) : spreadCard(shares[0] ?? null, leftOut, own && shares.length === 0 && (!book || leftOut.length > 0), priced)}>{next}</GoalPictureCard>
             )}
           </div>
           <div className="hidden xl:block">

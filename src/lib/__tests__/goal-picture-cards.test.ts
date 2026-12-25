@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addingCard, arithmeticFoot, fallLimitCard, fallsCard, feesCard, growthCard, longRunCard, marketSource, oneShareCard, spreadCard, type CardPicture } from '@/lib/goal-picture-cards';
+import { addingCard, arithmeticFoot, fallLimitCard, fallsCard, feesCard, growthCard, holdingsPriceLines, longRunCard, marketSource, oneShareCard, spreadCard, type CardPicture } from '@/lib/goal-picture-cards';
 import { EXAMPLE_PLAN, marketPictures, type PicturePlan } from '@/lib/goal-pictures';
 
 const example: PicturePlan = { ...EXAMPLE_PLAN, currency: 'AUD', example: true, shortened: false };
@@ -128,7 +128,12 @@ describe('the first limit, most in one share', () => {
 
   it('draws the four largest against the reader’s own limit and prints the figure of each one past it', () => {
     const card = oneShareCard({ pct: 20, own: true }, shares);
-    expect(card).toMatchObject({ label: 'Your limit', figure: '20%', note: 'CBA is 38% today' });
+    expect(card).toMatchObject({ label: 'Your limit', figure: '20%', note: 'CBA is 38%' });
+    // The part is a price times a share count, so it is never called today's: the price's source and day lead the small print.
+    expect(oneShareCard({ pct: 20, own: true }, shares, ['XRO.AX'], ['Prices: Yahoo Finance, at the Thu 24 Dec close']).foot.slice(0, 2)).toEqual(['Prices: Yahoo Finance, at the Thu 24 Dec close', 'Not counted: XRO']);
+    expect(spreadCard({ symbol: 'CBA.AX', pct: 38 }, [], false, ['Prices: Yahoo Finance, at the Thu 24 Dec close']).foot[0]).toBe('Prices: Yahoo Finance, at the Thu 24 Dec close');
+    // No holding counted, no price line.
+    expect(spreadCard(null, [], false, ['Prices: Yahoo Finance, at the Thu 24 Dec close']).foot[0]).toMatch(/^Arithmetic: /);
     expect(columns(card.picture).map(({ name, value, text }) => [name, value, text])).toEqual([['CBA', 38, '38%'], ['NVDA', 27, '27%'], ['CSL', 20, undefined], ['BHP', 10, undefined]]);
     expect(card.picture).toMatchObject({ level: { value: 20, name: 'Your limit' } });
     expect(card.said).toContain('2 are past it.');
@@ -165,5 +170,34 @@ describe('the second limit, the deepest fall', () => {
     const card = fallLimitCard(null);
     expect(card).toMatchObject({ figure: 'Not set', picture: null });
     expect(JSON.stringify(card)).not.toMatch(/\d%/);
+  });
+});
+
+describe('where the prices behind the reader\'s parts came from, and their day', () => {
+  // Monday 28 Dec 2026, 02:00 UTC: both exchanges are shut, and Thursday 24 Dec was the last US close.
+  const now = new Date('2026-12-28T02:00:00Z');
+  const held = (symbol: string, currency: string, extra: object = {}) => ({ symbol, currency, quantity: 1, averagePrice: 1, currentPrice: 1, marketValue: 1, unrealisedPnl: 0, priceBarDay: '2026-12-24', priceFinal: true, ...extra }) as never;
+
+  it('names the source and the close the prices share, never today', () => {
+    const [line, ...more] = holdingsPriceLines([held('NVDA', 'USD'), held('MSFT', 'USD')], null, now);
+    expect(line).toMatch(/^Prices: Yahoo Finance, at the .*24 Dec close$/);
+    expect(line).not.toMatch(/today/i);
+    expect(more).toEqual([]);
+  });
+
+  it('prices from different days are said to be, and a price with no day says the day is not known', () => {
+    expect(holdingsPriceLines([held('NVDA', 'USD'), held('MSFT', 'USD', { priceBarDay: '2026-12-23' })], null, now)).toEqual(['Prices: Yahoo Finance, each at its latest price']);
+    expect(holdingsPriceLines([held('NVDA', 'USD', { priceBarDay: null, priceFinal: undefined })], null, now)).toEqual(['Prices: Yahoo Finance, day not known']);
+  });
+
+  it('two currencies put together carry the exchange rate\'s day and who published it', () => {
+    const fx = { asOf: '24 Dec', usdPer: { AUD: 0.65 }, source: 'Reserve Bank of Australia, turned over' };
+    expect(holdingsPriceLines([held('NVDA', 'USD'), held('CBA.AX', 'AUD')], fx, now)[1]).toBe('Exchange rate: 24 Dec, Reserve Bank of Australia, turned over');
+    // One currency used no rate, so none is named.
+    expect(holdingsPriceLines([held('NVDA', 'USD')], fx, now)).toHaveLength(1);
+  });
+
+  it('says nothing for no holdings', () => {
+    expect(holdingsPriceLines([], null, now)).toEqual([]);
   });
 });
