@@ -927,7 +927,6 @@ function headlineForEw(r: EmergingWinnerResult, outcomeKey: string): { value: nu
   }
 }
 
-/** Build a full, honest run from a config. Pure - deterministic given the same data. */
 /**
  * A finished run over real companies, read from the ledger with the day it started. Anything short of that keeps
  * the sample label: the bundled set, a failed read, no finished run, or a run with no time.
@@ -937,8 +936,8 @@ function isStoredRun(ew: EmergingWinnerQueue): ew is EmergingWinnerQueue & { gen
 }
 
 const STORED_CAPTION: Record<string, string> = {
-  emerging: 'Steps through the latest finished run. The classifier is real-v1, trained on real historical outcomes over a survivor-biased backtest corpus - research only.',
-  analogue: 'Matches the companies in the latest finished run against an illustrative library of past profiles. Every match is labelled with that caveat.',
+  emerging: 'Steps through the latest finished run with real-v1, a classifier trained on real past outcomes from a survivor-biased set, so it is research only.',
+  analogue: 'Matches the companies in the latest finished run against an illustrative library of past profiles, and labels every match with that caveat.',
   'risk-gate': 'The five gates from the latest finished run: missing data reads INSUFFICIENT, never a silent pass.',
 };
 
@@ -952,6 +951,7 @@ export function modelOn(model: LabModel, ew: EmergingWinnerQueue): LabModel {
   };
 }
 
+/** Build a full, honest run from a config. Pure - deterministic given the same data. */
 export function buildRun(config: LabConfig, data: RunData): RunResult {
   const model = getModel(config.modelKey);
   return model.family === 'radar' ? buildRadarRun(config, data) : buildEwRun(config, data);
