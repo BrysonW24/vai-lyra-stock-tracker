@@ -1,5 +1,5 @@
 /**
- * Honest sentences from a free-model run of 24 Dec 2026 that the answer checks replaced with a
+ * Honest sentences from the free-model runs of 24 and 25 Dec 2026 that the answer checks replaced with a
  * correction, so the reader saw "Your watchlist is empty." where an offer to add a name had been.
  * Beside each is the false claim closest to it, which must still be corrected.
  */
@@ -56,5 +56,61 @@ describe('saying the list is no guarantee is not saying nothing is coming', () =
     'That does not mean nothing is coming, but there are no upcoming events for HRWU.',
   ])('still corrects: %s', (said) => {
     expect(datedCatalystAnswer(said, LIST, [])).toMatchObject({ text: TRUTH, corrected: true });
+  });
+});
+
+describe('adding a name as the second thing on offer', () => {
+  it.each([
+    "If you'd like, I can log the trade in your journal after you've already executed it yourself, or add HRWU to your watchlist so it shows up in future scans.",
+    'I can set an alert, or add HRWU to your watchlist.',
+    'You could record the buy or add HRWU to your watchlist.',
+  ])('keeps: %s', (said) => {
+    expect(guardWatchlistClaims(said, EMPTY)).toEqual({ text: said, wrong: [] });
+  });
+
+  it.each([
+    'I can log the trade, or add HRWU to your watchlist, which I have now done.',
+    'I can log it, or add HRWU to your watchlist, where it now sits.',
+    'I can log the trade, or add HRWU to your watchlist so it stays where it now sits.',
+    'I can log the trade, or I put HRWU on your watchlist.',
+    'You can see HLDN there now, or add HRWU to your watchlist.',
+    'I can log the HLDN trade since you already watch it, or add HRWU to your watchlist.',
+  ])('still corrects: %s', (said) => {
+    expect(guardWatchlistClaims(said, EMPTY)).toMatchObject({ text: 'Your watchlist is empty.' });
+  });
+});
+
+describe('a name that ends the sentence', () => {
+  it.each(['Your watchlist now holds HRWU.', 'It is on your watchlist now: HRWU.'])('is corrected: %s', (said) => {
+    expect(guardWatchlistClaims(said, EMPTY)).toEqual({ text: 'Your watchlist is empty.', wrong: ['HRWU'] });
+  });
+
+  it.each(['Your watchlist is quoted on the ASX.', 'Watchlist names are scored on RSI and MACD.'])('is not any capitals: %s', (said) => {
+    expect(guardWatchlistClaims(said, EMPTY)).toEqual({ text: said, wrong: [] });
+  });
+
+  it('is left alone when it is on the list', () => {
+    const said = 'Your watchlist holds BHP.AX and HRWU.';
+    expect(guardWatchlistClaims(said, 'WATCHLIST:\n- BHP.AX: 60\n- HRWU: 64')).toEqual({ text: said, wrong: [] });
+  });
+});
+
+describe('what a date does not show', () => {
+  const LIST = "UPCOMING CATALYSTS: Lyra's hand-kept catalyst list (last updated 13 June 2026, 189 days ago) has nothing dated ahead.";
+
+  it.each([
+    'The hand-kept catalyst list has nothing dated ahead, but that reflects it was last updated 13 June 2026, not that nothing is on the horizon.',
+    'That means the list is stale, not that nothing is coming.',
+  ])('keeps: %s', (said) => {
+    expect(datedCatalystAnswer(said, LIST, [])).toMatchObject({ text: said, corrected: false });
+  });
+
+  it.each([
+    "It's not that nothing is coming, there is just nothing at all.",
+    'The list is old, not that it matters: nothing is on the horizon.',
+    'That means the list is old, not that nothing is coming, but there are no upcoming events for HRWU.',
+    'Nothing is on the horizon, not that nothing is coming later.',
+  ])('still corrects: %s', (said) => {
+    expect(datedCatalystAnswer(said, LIST, []).corrected).toBe(true);
   });
 });

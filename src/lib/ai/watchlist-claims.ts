@@ -51,6 +51,9 @@ const OFFER = new RegExp([
   String.raw`\bcan be (?:added|saved|put) ${LIST}\b`,
   // What would follow if the reader did it: "If you add NFGR to your watchlist, the next scan picks it up".
   String.raw`\bif you(?: (?:want|like|choose|decide) to|['\u2019]d like to| would like to)? (?:add|put|save) ${NAME} ${LIST}\b`,
+  // The second thing on offer: "I can log the trade, or add CNDL to your watchlist so you see it". The first has to be a trade to log
+  // or an alert to set, with nothing said to be there already, and the sentence ends on the offer. Never "put", which is also the past.
+  String.raw`(?<=\b(?:I|you) (?:can|could)(?: also)? (?:log|record|set(?: up)?) (?:(?!\b(?:there|now|watch ?list|added|saved|tracked)\b)[^;:.!?\n]){1,120})\bor (?:also )?(?:add|save) ${NAME} ${LIST}\b(?=(?: so (?:that )?(?:you|it) (?:(?!\b(?:there|now|already|still|stays?|remains?|did|done)\b)[^,;:.!?\n])+)?\s*(?:[.!?]|$))`,
   // The reader is asked to look, not told what is there: "please check if it is included in your personal watchlist".
   String.raw`\b(?:please|you (?:can|could|may want to|might want to)) (?:check|see|confirm) (?:if|whether) [^,;:.!?]{1,40}? (?:is|are)(?: (?:already|included|listed|saved))? (?:in|on) your (?:own |personal )?watch ?list\b`,
 ].join('|'), 'gi');
@@ -131,6 +134,8 @@ export function guardWatchlistClaims(text: string, system: string): { text: stri
     if (!/watch ?list/i.test(claim) || NEGATION.test(claim)) return sentence;
     const named = [...claim.matchAll(/(?<![A-Z0-9.])([A-Z][A-Z0-9]{0,4}(?:\.[A-Z]{1,2})?)(?![A-Z0-9.])/g)]
       .map((m) => m[1])
+      // A name that ends the sentence, "Your watchlist now holds CNDL.": only one the model was shown, so "RSI and MACD." is not read as a name.
+      .concat([...claim.matchAll(/(?<![A-Z0-9.])([A-Z][A-Z0-9]{0,4})(?=\.(?![A-Z0-9]))/g)].map((m) => m[1]).filter((s) => known.has(s)))
       .filter((s) => (known.has(s) || (/^[A-Z]{2,5}(?:\.[A-Z]{1,2})?$/.test(s) && !['THE', 'ONLY', 'YOUR', 'RSI', 'USD', 'AUD'].includes(s))) && !symbols.has(s));
     if (named.length === 0) return sentence;
     wrong.push(...named);

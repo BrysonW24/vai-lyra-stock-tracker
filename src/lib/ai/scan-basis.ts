@@ -250,7 +250,9 @@ const NOT_SAYING_SO = new RegExp(
   String.raw`\b(?:not|never|cannot|no|\w+n['\u2019]t)\s+(?:(?:a|an|any|necessarily|actually|by itself)\s+)*(?:guarantee|promise|proof|prove|sign|mean|show|say)(?:s|ing)?\s+(?:that\s+)?(?:there\s+(?:(?:is|are)\s+)?)?${NOTHING_COMING.source}`,
   'gi',
 );
-const saysNothingComing = (sentence: string) => NOTHING_COMING.test(sentence.replace(NOT_SAYING_SO, ' '));
+/** What a date does not show, as the end of its sentence: "it was last updated 13 June, not that nothing is on the horizon." */
+const NOT_THAT = new RegExp(String.raw`,\s+not that\s+(?:there\s+(?:is|are)\s+)?${NOTHING_COMING.source}(?:\s+up)?\s*[.!?]*\s*$`, 'i');
+const saysNothingComing = (sentence: string) => NOTHING_COMING.test(sentence.replace(NOT_SAYING_SO, ' ').replace(NOT_THAT, ' '));
 
 /** The words that tie an answer to one item on the list: its leading name, and what kind of moment it is. */
 const MOMENT: Record<Catalyst['category'], RegExp> = {
