@@ -2,8 +2,6 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { demoDashboardData } from '@/lib/demo-data';
 import { byScoreDesc, isKnown } from '@/lib/score-words';
-import { cached } from '@/lib/cache';
-import { fxRate } from '@/lib/fx';
 import type { FxRates } from '@/lib/portfolio-totals';
 import { applyLiveSignals, type DashboardPriceHistory } from '@/lib/live-signals';
 import { isTrendState } from '@/lib/engine-read';
@@ -38,7 +36,6 @@ import type {
   TickerSetting,
   WatchlistRow,
 } from '@/types/scanner';
-import { getFxRatesLive } from '@/lib/market-context-live';
 import { getUserConstraints } from '@/lib/ai/user-context';
 
 export type SignalRecord = {
@@ -778,9 +775,13 @@ function unavailableDashboard(): DashboardData {
   };
 }
 
-/** The same USD/AUD close the portfolio frame converts at; null (no total across currencies) when unreadable. */
-async function soloFxRates(): Promise<FxRates | null> {
-  const rate = await cached('fx:usd-aud', 3600, () => fxRate('USD', 'AUD')).catch(() => null);
+/**
+ * The day's rate for a total across the two currencies: the European Central Bank's, the same one the portfolio frame
+ * and every other total use. Null (the currencies stay apart) when it could not be read.
+ */
+async function bookFxRates(): Promise<FxRates | null> {
+  // Asked for here and not at the top: the reader is marked server-only, and this file is also read by code tests.
+  const rate = await import('@/lib/market/aud-per-usd-read').then(({ latestAudPerUsd }) => latestAudPerUsd({ forPage: true })).catch(() => null);
   if (!rate) return null;
   const asOf = new Date(`${rate.session}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   return { asOf, usdPer: { AUD: 1 / rate.rate } };
@@ -833,7 +834,7 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
     const read = await applyLiveSignals(withListings([...demoDashboardData.signals, ...shell], demoDashboardData.tickers), 'demo', history);
     const signals = read.filter((row) => !(shell.length > 0 && row.symbol === shell[0]!.symbol && row.sample));
     // The day's rate, so a book in two currencies has one total on every screen, not just /portfolio.
-    return { ...buildSoloMarketDashboard(demoDashboardData, signals), fx: await soloFxRates() };
+    return { ...buildSoloMarketDashboard(demoDashboardData, signals), fx: await bookFxRates() };
   }
 
   try {
@@ -955,7 +956,7 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
     );
 
     // What every surface needs to draw the same book total: the day's rate and the account's own currency and cash.
-    const [fx, constraints] = await Promise.all([getFxRatesLive().catch(() => null), getUserConstraints().catch(() => null)]);
+    const [fx, constraints] = await Promise.all([bookFxRates(), getUserConstraints().catch(() => null)]);
     return {
       generatedFrom: 'supabase',
       mode: 'supabase',
