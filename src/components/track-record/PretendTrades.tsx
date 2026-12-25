@@ -107,6 +107,8 @@ export function countWords(counts: PretendCounts): { lead: string; note: string 
 function waitingWords(steps: ResultStep[], now: Date): string {
   const [first] = steps;
   if (first.state === 'not_read') return `${first.days}-day result not read yet`;
+  // Its day has come and the nightly read has not: that day is not named as still ahead.
+  if (first.late && first.dueOn) return `${first.days}-day result due since ${dayOf(first.dueOn, now)}`;
   return first.dueOn ? `First result due ${dayOf(first.dueOn, now)}` : `First result after ${first.days} trading days`;
 }
 
@@ -143,6 +145,7 @@ function LevelLine({ name, level, money, now }: { name: string; level: Level | n
 
 function stepWords(step: ResultStep, now: Date): string {
   if (step.state === 'not_read') return 'Not read yet';
+  if (step.late && step.dueOn) return `Due since ${dayOf(step.dueOn, now)}`;
   return step.dueOn ? `Due ${dayOf(step.dueOn, now)}` : 'Not due yet';
 }
 
@@ -157,19 +160,29 @@ function IdeaRow({ trade, now }: { trade: PretendTrade; now: Date }) {
       company={latest ? `${latest.days} days from ${dayOf(trade.countedFrom, now)}` : waitingWords(trade.steps, now)}
       value={result ? result.text : paid}
       tone={result?.tone}
-      sub={latest ? indexWords(latest) : `Bought ${dayOf(trade.boughtOn, now)}`}
+      // Once sold, the figure above is the share's since the buy and no longer theirs to gain, so the row says it was sold.
+      sub={latest ? (trade.sold ? `Sold ${dayOf(trade.sold.on, now)}` : indexWords(latest)) : `Bought ${dayOf(trade.boughtOn, now)}`}
       opened={
         <ul aria-label={`${trade.symbol} pretend trade`}>
           <Line name={`Bought ${dayOf(trade.boughtOn, now, true)}`} words={paid} />
+          {/* A buy before the open is at the last close, so the price can be from the session before. */}
+          {trade.countedFrom !== trade.boughtOn ? <Line name="Price from" words={dayOf(trade.countedFrom, now, true)} /> : null}
+          <li className="border-b border-line py-[10px]">
+            {/* An empty kept list says only that no tags were shown: the sheet shows none for a name that is not a strong setup, or a row read on hourly bars. */}
+            <span className="block text-xs text-ink-3">{trade.lyraReasons?.tags.length ? `Lyra's scan showed, ${dayOf(trade.lyraReasons.day, now, true)}` : "Lyra's reasons"}</span>
+            <span className="block break-words text-ink-2">
+              {trade.lyraReasons ? trade.lyraReasons.tags.join(', ') || 'No tags were shown' : 'No reason kept'}
+            </span>
+          </li>
           {trade.reason ? (
             <li className="border-b border-line py-[10px]">
               <span className="block text-xs text-ink-3">Your reason</span>
               <span className="block break-words text-ink-2">{trade.reason}</span>
             </li>
           ) : null}
-          {/* The result in the row above is not said twice. */}
+          {/* The result in the row above is not said twice. A sold trade's row gives its sale, so its index is here. */}
           {trade.steps
-            .filter((step) => step.days !== latest?.days)
+            .filter((step) => trade.sold || step.days !== latest?.days)
             .map((step) => (
               <Line key={step.days} name={`After ${step.days} days`} move={step.move} words={stepWords(step, now)} />
             ))}
