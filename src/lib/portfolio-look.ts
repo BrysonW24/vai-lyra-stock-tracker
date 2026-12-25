@@ -9,7 +9,7 @@ import { holdingRows, largestFirst, rateDay, type NextInput, type NextRow } from
 import { dayOfWeekWords, signedPct } from '@/lib/portfolio-first-card';
 import type { IndexSeries } from '@/lib/portfolio-frame';
 import { holdingLines, indexLine, type ClosesBySymbol } from '@/lib/portfolio-lines';
-import { convert, currencyOf, sharesOfAll, uniqueNames, type FxRates } from '@/lib/portfolio-totals';
+import { convert, currencyOf, rateInWords, shareRateDay, sharesOfAll, uniqueNames, type FxRates } from '@/lib/portfolio-totals';
 import { oneNameLimit } from '@/lib/size-limit';
 import { buildNeedsYou, TWO_CURRENCIES } from '@/lib/today';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -78,6 +78,7 @@ export function needsALook({ holdings, closes, indices, calendar, reader, now = 
   const fx = reader.fx ?? null;
   const largest = largestFirst(sharesOfAll(holdings, fx) ?? holdings);
   const sizedAt = rateDay({ holdings, fx });
+  const sizedDay = shareRateDay(holdings, fx);
   /** What a difference between two holdings is said in: their own currency, or the total's where they have two. */
   const saidIn = sizedAt && reader.baseCurrency ? reader.baseCurrency : currencyOf(largest[0] ?? holdings[0]!);
   const sizeWords = () => {
@@ -137,7 +138,7 @@ export function needsALook({ holdings, closes, indices, calendar, reader, now = 
   const all = !unread && !reader.limitsUnread && !limitsLeftOut && monthLeftOut.length === 0 && !reader.unavailable && (calendar === undefined || calendarRead);
   const quiet = rows.length === 0 && all;
   if (sizeUnchecked) notes.push(`${TWO_CURRENCIES}.`);
-  else if (quiet && sizedAt) notes.push(`Size checked at the exchange${sizedAt.replace(' ·', '')}.`);
+  else if (quiet && sizedDay) notes.push(`Size checked at ${rateInWords(sizedDay)}.`);
   return {
     rows: rows.slice(0, LOOK_ROWS),
     quiet: quiet ? `No holding is past ${sizeUnchecked ? 'the loss line' : 'a limit'}${calendarRead ? `, down ${MONTH_FALL_PCT}% over a month or reporting this week` : ` or down ${MONTH_FALL_PCT}% over a month`}.` : null,
