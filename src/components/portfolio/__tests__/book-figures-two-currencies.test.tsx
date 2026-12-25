@@ -50,3 +50,20 @@ it('does not say a currency is left out of the total when it has a total of its 
   expect(total).toContain('Worth now, USD');
   expect(total).not.toContain('Not in this total');
 });
+
+it("says each move on the map is from its own day, and calls no session open, when only one market's is", () => {
+  read.actions = null;
+  const both = [{ symbol: 'CBA.AX', priceChange1d: 1, priceDay: '2026-12-24', priceFinal: true }, { symbol: 'NVDA', priceChange1d: 2, priceDay: '2026-12-23', priceFinal: false }];
+  const draw = (nvda: object) => {
+    render(<PortfolioView data={{ ...data, signals: [both[0], { ...both[1], ...nvda }], fx: { asOf: '23 Dec', usdPer: { AUD: 0.5 } }, baseCurrency: 'AUD' } as unknown as DashboardData} firstView />);
+    return document.querySelector('[data-holdings-map]')!.textContent!;
+  };
+  const mixed = draw({});
+  expect(mixed).toContain('Each move is from its own latest day');
+  expect(mixed).not.toContain('session open');
+  cleanup();
+  const same = draw({ priceDay: '2026-12-24', priceFinal: true });
+  expect(same).toContain('Thu 24 Dec');
+  expect(same).toContain('Thu close');
+  expect(same).not.toContain('Each move is from its own latest day');
+});

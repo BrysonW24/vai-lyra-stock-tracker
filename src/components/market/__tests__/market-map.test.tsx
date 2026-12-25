@@ -87,6 +87,13 @@ describe('A sector opened', () => {
     expect(phoneMap().queryByRole('button', { name: /^SNOW/ })).toBeNull();
   });
 
+  it('says a sector is not sized, not that it has no price, when no name in it has a company value', () => {
+    const none = heatMarket([{ symbol: 'SNOW', companyName: 'Snow Inc', price: 100, dayMove: 3, companyValue: { value: null, reason: 'not_read_yet' } }, ...rows.slice(8)] as unknown as ScanListRow[], [], NOW);
+    render(<SectorPage sector="technology" read={none} data={data} />);
+    expect(text()).toContain('Not sized');
+    expect(text()).not.toContain('No price');
+  });
+
   it('draws no map for one name', () => {
     render(<SectorPage sector="energy" read={market} data={data} />);
     expect(document.querySelector('[data-map]')).toBeNull();
