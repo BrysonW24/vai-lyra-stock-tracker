@@ -51,32 +51,28 @@ export function marketsOf(charts: ChartEntry[] = CHARTS, classes: string[] = reg
   }).filter((market) => market.groups.length > 0);
 }
 
-/** Each source's own name, as it asks to be named and as a sentence says it. The job's list is workers/indicators/sources.py. */
+/** Each source's own name, as it asks to be named. The job's list is workers/indicators/sources.py. */
 const PUBLISHERS: Record<string, string> = {
   yahoo: 'Yahoo',
   ratio: 'Yahoo',
   breadth: 'Yahoo',
-  treasury: 'the US Treasury',
-  treasury_real: 'the US Treasury',
-  rba: 'the RBA',
-  ecb_fx: 'the European Central Bank',
-  ecb_yc: 'the European Central Bank',
-  mof: 'the Ministry of Finance Japan',
-  boc: 'the Bank of Canada',
+  treasury: 'US Treasury',
+  treasury_real: 'US Treasury',
+  rba: 'RBA',
+  ecb_fx: 'European Central Bank',
+  ecb_yc: 'European Central Bank',
+  mof: 'Ministry of Finance Japan',
+  boc: 'The Bank of Canada',
   norges: 'Norges Bank',
-  ofr: 'the Office of Financial Research',
+  ofr: 'Office of Financial Research',
 };
 
-/** Who publishes the figures behind a chart, as a sentence says it: both, for one yield less another. Empty for a source with no name here yet, never a guess. */
-export function sourcesOf(chart: Pick<ChartEntry, 'source' | 'series'>, charts: ChartEntry[] = CHARTS): string[] {
+/** Who publishes the figures behind a chart: both, for one yield less another. Empty for a source with no name here yet, never a guess. */
+export function publishersOf(chart: Pick<ChartEntry, 'source' | 'series'>, charts: ChartEntry[] = CHARTS): string[] {
   if (chart.source !== 'derived') return PUBLISHERS[chart.source] ? [PUBLISHERS[chart.source]!] : [];
   const parts = chart.series.split('-').map((id) => charts.find((other) => other.id === id));
-  return [...new Set(parts.flatMap((part) => (part ? sourcesOf(part, charts) : [])))];
+  return [...new Set(parts.flatMap((part) => (part ? publishersOf(part, charts) : [])))];
 }
-
-/** The same names as a source line lists them, without "the". */
-export const publishersOf = (chart: Pick<ChartEntry, 'source' | 'series'>, charts: ChartEntry[] = CHARTS) =>
-  sourcesOf(chart, charts).map((name) => name.replace(/^the /, ''));
 
 export const madeByLyra = (source: string) => source === 'derived' || source === 'ratio' || source === 'breadth';
 

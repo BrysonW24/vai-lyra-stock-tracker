@@ -79,6 +79,13 @@ describe('one chart', () => {
     expect(view.container.textContent).toContain('Wed 16 Dec');
     expect(view.container.textContent).not.toMatch(/rising|falling|flat/);
   });
+
+  it('names the Bank of Canada in full, as a sentence says it and as a source', () => {
+    const canada = factsOf('BD21', null)!;
+    expect(canada.source).toBe('The Bank of Canada');
+    render(<ChartPage facts={canada} />);
+    expect(screen.getByRole('status').textContent).toContain('Waiting on the Bank of Canada');
+  });
 });
 
 describe('the page', () => {
