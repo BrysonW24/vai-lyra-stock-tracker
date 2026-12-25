@@ -130,7 +130,7 @@ describe('big investors', () => {
     await show({ runs, insiders });
     const names = screen.getAllByRole('listitem').map((item) => item.textContent);
     expect(names.slice(-2)).toEqual(['Harbourline Capital addedBig investor · quarter to 30 Sep1.2m shares', 'Kestrel Partners heldBig investor · on 30 Sep42.6m shares']);
-    expect(names).toHaveLength(4);
+    expect(within(screen.getByRole('list', { name: 'Big investors' })).getAllByRole('listitem')).toHaveLength(2);
     expect(link(/Harbourline Capital added/)).toBe(`${SEC}h-index.htm`);
   });
 
