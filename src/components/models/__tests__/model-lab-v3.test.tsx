@@ -20,6 +20,7 @@ const DATA = { generatedFrom: 'demo', mode: 'demo', signals: [], alerts: [], tic
 const plain = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const question = () => screen.queryByRole('region', { name: 'The question' });
 const pressRun = () => fireEvent.click(screen.getByRole('button', { name: 'Run Emerging Winner' }));
+const changeQuestion = () => fireEvent.click(screen.getByRole('button', { name: /^Change the question/ }));
 const asked = vi.fn();
 
 beforeEach(() => {
@@ -35,9 +36,70 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('the way in', () => {
+  /** Found by its words, since an open sheet covers it. */
+  const leaves = () => plain(screen.getByText(/^What this question leaves/).closest('section'));
+  const [first] = DEMO_QUEUE.queue;
+  const stored = { ...DEMO_QUEUE, demo: false, generated_at: '2026-12-19T10:00:00Z' } as EmergingWinnerQueue;
+
+  it('opens on what the question leaves and one button, with no setting on show', () => {
+    render(<ModelLab data={DATA} ew={DEMO_QUEUE} />);
+    const { passed, surfaced } = buildRun(RECOMMENDED_CONFIG, { signals: [], tickers: [], ew: DEMO_QUEUE, watchlist: [], portfolio: [], generatedFrom: 'demo' } as unknown as RunData).summary;
+    expect(leaves()).toBe(`What this question leaves · sample setCompanies considered3Scores worked out3Passing the risk gates${passed}Surfaced${surfaced}`);
+    expect(screen.getByRole('button', { name: 'Run Emerging Winner' })).toBeTruthy();
+    for (const name of ['Model', 'Outcome', 'Theme', 'Universe', 'Data sources']) expect(screen.queryByRole('button', { name: new RegExp(`^${name},`) })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change the question, Under $2B' }).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('names whose figures a stored run’s counts are and their day, and calls them no sample', () => {
+    render(<ModelLab data={DATA} ew={stored} />);
+    expect(leaves()).toContain('Run on 19 Dec · Prices and market value: Yahoo Finance');
+    expect(leaves()).not.toContain('sample');
+  });
+
+  it('counts again when the question changes, and draws nothing for one no company fits', () => {
+    render(<ModelLab data={DATA} ew={DEMO_QUEUE} />);
+    changeQuestion();
+    fireEvent.click(screen.getByRole('button', { name: /^Universe,/ }));
+    const ticker = screen.getByLabelText('Ticker symbol (optional)');
+    fireEvent.change(ticker, { target: { value: first!.symbol } });
+    expect(leaves()).toContain('Companies considered1');
+    fireEvent.change(ticker, { target: { value: 'ZZZZ' } });
+    expect(leaves()).toBe('What this question leaves · sample setNo company fits this question.');
+    expect(plain(screen.getByText('Change the question').closest('button'))).toBe('Change the questionZZZZ');
+  });
+
+  it('says so when it cannot be counted, and still lets the run say where it stops', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const half = { ...DEMO_QUEUE, queue: DEMO_QUEUE.queue.map((r) => ({ ...r, analogues: undefined })) } as unknown as EmergingWinnerQueue;
+    render(<ModelLab data={DATA} ew={half} />);
+    expect(leaves()).toBe('What this question leavesThis could not be counted.');
+    pressRun();
+    expect(plain(screen.getByRole('alert'))).toContain('The run stopped at step 3 of 6');
+  });
+
+  it('keeps the rows as they were left after a run, and opens them on a run brought back', async () => {
+    vi.useFakeTimers();
+    render(<ModelLab data={DATA} ew={DEMO_QUEUE} />);
+    const expanded = () => screen.getByRole('button', { name: /^Change the question/ }).getAttribute('aria-expanded');
+    pressRun();
+    act(() => { vi.advanceTimersByTime(10_000); });
+    vi.useRealTimers();
+    act(() => window.history.back());
+    await waitFor(() => expect(question()).not.toBeNull());
+    expect(expanded()).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Previous runs' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Emerging Winner · sample set/ }));
+    await waitFor(() => expect(question()).not.toBeNull());
+    expect(expanded()).toBe('true');
+    expect(screen.getByRole('button', { name: 'Model, Emerging Winner' })).toBeTruthy();
+  });
+});
+
 describe('the question', () => {
   it('counts the data sources in words and in one bar that says the same', () => {
     render(<ModelLab data={DATA} ew={DEMO_QUEUE} />);
+    changeQuestion();
     const said = '4 on, 2 limited, 1 not connected';
     expect(plain(screen.getByRole('button', { name: 'Data sources, 7' }))).toContain(said);
     expect(screen.getByRole('img', { name: `Data sources: ${said}` })).toBeTruthy();
@@ -45,6 +107,7 @@ describe('the question', () => {
 
   it('says On aloud for each source that is on, where the eye sees a dot', () => {
     render(<ModelLab data={DATA} ew={DEMO_QUEUE} />);
+    changeQuestion();
     fireEvent.click(screen.getByRole('button', { name: 'Data sources, 7' }));
     const rows = within(screen.getByRole('dialog', { name: 'Data sources' })).getAllByRole('listitem');
     expect(rows.filter((row) => within(row).queryByText('On'))).toHaveLength(4);

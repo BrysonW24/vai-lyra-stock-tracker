@@ -3,7 +3,7 @@ import { expect } from '../e2e/support';
 import { reader } from './session';
 
 /**
- * The Model Lab, to set beside learn-model-lab-v3.html: the question, its data sources, a run that has finished,
+ * The Model Lab, to set beside learn-model-lab-v3.html: the way in, the question opened, its data sources, a run that has finished,
  * one name opened, and Previous runs with none and with one. The engine has no stored run in the made-up rows, so
  * every name is from the bundled example set. A run is worked out in the page: nothing is started anywhere else.
  * Two failures: a run that stops at step 3 (the page is handed companies whose past look-alikes were not stored),
@@ -34,11 +34,18 @@ const previous = async (page: Page) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Previous runs' })).toBeVisible();
 };
 
+const change = async (page: Page) => {
+  await page.getByRole('button', { name: /^Change the question/ }).click();
+  await expect(page.getByRole('button', { name: /^Data sources,/ })).toBeVisible();
+};
+
 const STATES: { name: string; open?: (page: Page) => Promise<void> }[] = [
   { name: 'model-lab' },
+  { name: 'model-lab-question', open: change },
   {
     name: 'model-lab-sources',
     open: async (page) => {
+      await change(page);
       await page.getByRole('button', { name: /^Data sources,/ }).click();
       await expect(page.getByRole('dialog', { name: 'Data sources' })).toBeVisible();
     },

@@ -53,6 +53,7 @@ export const AI_LOGO_STATES = [
   {
     ...base, name: 'ai-logos-lab-sources', path: '/models',
     open: async (page: Page) => {
+      await page.getByRole('button', { name: /^Change the question/ }).click();
       await page.getByRole('button', { name: /^Data sources/ }).click();
       await expect(page.getByRole('dialog', { name: 'Data sources' }).getByText('SEC filings')).toBeVisible();
     },

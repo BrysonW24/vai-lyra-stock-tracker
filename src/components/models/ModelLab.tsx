@@ -30,7 +30,7 @@ import { sydneyDay, sydneyDayTime } from '@/lib/models/lab-time';
 
 /**
  * Model Lab - the /models experience, as learn-model-lab-v3.html draws it: the engine's state first,
- * then the question as five rows and one Run button, then rows for previous runs, the catalogue and
+ * then the funnel, the question behind "Change the question" and one Run button, then rows for previous runs, the catalogue and
  * why this model. Pressing Run opens the run in the question's place, and Back returns to the question.
  * All the honesty lives one layer down in lab.ts - every number rendered on this surface is
  * read from the run that lab.ts built over real loaded data; this component just orchestrates state.
@@ -110,6 +110,7 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
       toTop();
     }
   };
+  const [changing, setChanging] = useState(false);
   const [whyOpen, setWhyOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>('running');
@@ -232,6 +233,8 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
 
   function onReplay(cfg: LabConfig) {
     setConfig(cfg);
+    // The settings brought back are what the reader came to see.
+    setChanging(true);
     setRun(null);
     setRunMeta(null);
     setStopped(null);
@@ -416,7 +419,7 @@ export function ModelLab({ data, ew, readAt }: { data: DashboardData; ew: Emergi
         <div className="grid gap-3">
           {notice}
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
-            <ConfigurePanel config={config} data={runData} onChange={onChange} onRun={onRun} engineRan={engineRan} />
+            <ConfigurePanel config={config} data={runData} onChange={onChange} onRun={onRun} changing={changing} onChanging={setChanging} engineRan={engineRan} />
             <div className="grid min-w-0 gap-3">
               {more}
               {foot('Research only. Models inform; the fixed rules decide.')}
