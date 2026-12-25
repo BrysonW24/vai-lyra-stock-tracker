@@ -1,6 +1,6 @@
 /** Ask's three starters come from what it can read for the reader, and none is about the score (ask-next-steps-v3.html, C1 and C2). */
 import { describe, expect, it } from 'vitest';
-import { pageStarters, starterQuestions } from '@/components/chat/starters';
+import { figureStarters, pageStarters, starterQuestions } from '@/components/chat/starters';
 import { asksForIdeas } from '@/lib/ai/idea-question';
 import { lookupPlan } from '@/lib/ai/small-company-lookups';
 
@@ -31,5 +31,13 @@ describe('the five on the Ask page', () => {
       expect(page(watches).filter((q) => asksForIdeas(q))).toEqual(['What is new on the radar today?']);
       expect(page(watches).join(' ')).not.toMatch(/portfolio|score|\bwhy\b/i);
     }
+  });
+});
+
+describe('what is left to ask once the free answers are spent', () => {
+  it('is a named stock, and the holdings only of someone who holds', () => {
+    expect(figureStarters({ symbol: 'MSFT', holds: true }).map((starter) => starter.q)).toEqual(['How is MSFT doing?', 'How are my holdings doing?']);
+    expect(figureStarters({ symbol: 'MSFT', holds: false }).map((starter) => starter.q)).toEqual(['How is MSFT doing?']);
+    expect(figureStarters({ symbol: null, holds: false })).toEqual([]);
   });
 });

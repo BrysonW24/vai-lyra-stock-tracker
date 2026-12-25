@@ -12,6 +12,8 @@ const hoisted = vi.hoisted(() => ({
     from?: (table: string) => unknown;
   },
   freePool: false,
+  daySpent: false,
+  dashboard: async (): Promise<unknown> => null,
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -28,10 +30,15 @@ vi.mock('@/lib/ai/credentials', () => ({
   }),
 }));
 
+vi.mock('@/lib/ai/free-pool', () => ({ freeDaySpent: async () => hoisted.daySpent }));
+
+vi.mock('@/lib/data', () => ({ getDashboardData: () => hoisted.dashboard() }));
+
 vi.mock('@/lib/ai/gateway', () => ({
   providerBreakerStatus: () => ({ openai: { open: false, consecutiveFailures: 0 } }),
 }));
 
+import { smallCompanies } from '@/lib/ai/small-company-risk';
 import { GET } from '../route';
 
 /** Build a mock Supabase client for a signed-in user with a given profiles.ai_included grant. */
@@ -61,6 +68,8 @@ describe('GET /api/ai/status', () => {
   afterEach(() => {
     hoisted.client = null;
     hoisted.freePool = false;
+    hoisted.daySpent = false;
+    hoisted.dashboard = async () => null;
     vi.unstubAllEnvs();
   });
 
@@ -129,6 +138,64 @@ describe('GET /api/ai/status', () => {
 
     hoisted.client = signedInClient({ id: 'u2' }, false);
     expect(await (await GET()).json()).toMatchObject({ freeAvailable: true, hostedOpenAi: true, sharedGoogle: false, aiIncluded: true, authenticated: true });
+  });
+
+  describe('once the day\'s free answers are spent', () => {
+    const small = smallCompanies()[0]!.symbol;
+    const rows = (...symbols: string[]) => symbols.map((symbol) => ({ symbol }));
+    /** The dashboard read, in Production's shape: AMD and MSFT have figures, a small company and a sample row do not. */
+    const read = (more: object = {}) => async () => ({
+      mode: 'supabase', unavailable: false, portfolio: [], watchlist: [],
+      signals: [{ symbol: 'AMD', close: 216 }, { symbol: 'MSFT', close: 480 }, { symbol: 'NVDA', close: 182, sample: true }], ...more,
+    });
+    const body = async () => (await GET()).json();
+
+    it('says so to anyone, with the names that have figures, and nothing before then', async () => {
+      hoisted.freePool = true;
+      hoisted.dashboard = vi.fn(read({ portfolio: rows('AMD'), watchlist: rows('MSFT') }));
+      expect(await body()).toEqual({ hostedAvailable: true, freeAvailable: true, authenticated: false });
+      expect(hoisted.dashboard).not.toHaveBeenCalled();
+      hoisted.daySpent = true;
+      // A caller who is not signed in is told nothing of a book.
+      expect(await body()).toEqual({ hostedAvailable: true, freeAvailable: true, freeUsedUp: true, scanned: ['AMD', 'MSFT'], authenticated: false });
+    });
+
+    it('says nothing of it where there are no free answers to spend', async () => {
+      hoisted.daySpent = true;
+      expect(await body()).not.toHaveProperty('freeUsedUp');
+    });
+
+    it('names a watched stock that has figures, never a small company, and whether they hold one that has', async () => {
+      hoisted.freePool = true;
+      hoisted.daySpent = true;
+      hoisted.client = signedInClient({ id: 'u6' }, null);
+      hoisted.dashboard = read({ watchlist: rows(small, 'MSFT'), portfolio: rows(small, 'AMD') });
+      expect(await body()).toMatchObject({ freeUsedUp: true, watched: 'MSFT', holds: true });
+      hoisted.dashboard = read({ watchlist: rows(small), portfolio: rows(small) });
+      const onlySmall = await body();
+      expect(onlySmall).toMatchObject({ freeUsedUp: true, holds: false });
+      expect(onlySmall).not.toHaveProperty('watched');
+    });
+
+    it('never takes the example book for the reader\'s own', async () => {
+      hoisted.freePool = true;
+      hoisted.daySpent = true;
+      hoisted.client = signedInClient({ id: 'u6' }, null);
+      hoisted.dashboard = read({ lookAround: true, watchlist: rows('MSFT'), portfolio: rows('AMD') });
+      const found = await body();
+      expect(found).toMatchObject({ freeUsedUp: true, scanned: ['AMD', 'MSFT'] });
+      expect(found).not.toHaveProperty('watched');
+      expect(found).not.toHaveProperty('holds');
+    });
+
+    it('leaves the names out when the scan could not be read, or is only an example', async () => {
+      hoisted.freePool = true;
+      hoisted.daySpent = true;
+      for (const dashboard of [read({ unavailable: true }), read({ mode: 'demo' }), async () => { throw new Error('timeout'); }]) {
+        hoisted.dashboard = dashboard;
+        expect(await body()).toEqual({ hostedAvailable: true, freeAvailable: true, freeUsedUp: true, authenticated: false });
+      }
+    });
   });
 
   describe('whether the reader watches anything, for the questions Ask opens on', () => {

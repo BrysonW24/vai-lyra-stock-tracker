@@ -1,0 +1,8 @@
+{
+  "title": "Ask says when the free answers are used up",
+  "highlights": [
+    "When the day's free answers are gone, the Ask page says so before you type, with the hour they come back where you are.",
+    "It then offers what still works: the figures on a stock, or on your holdings if you have any."
+  ],
+  "bump": "patch"
+}

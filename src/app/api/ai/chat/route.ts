@@ -34,6 +34,7 @@ import { buildScoreHistory, type ScoreDay } from '@/lib/live-signals';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import { researchFor, researchText } from '@/lib/ai/company-research';
 import { addStoredResearch, NO_ACCOUNTS } from '@/lib/ai/company-research-live';
+import { freeDaySpent } from '@/lib/ai/free-pool';
 import { lookupPlan, LOOKUPS_UNREAD, shortlistNeeded } from '@/lib/ai/small-company-lookups';
 import { readLookups } from '@/lib/ai/small-company-lookups-live';
 import { askedNames } from '@/lib/ai/asked-names';
@@ -53,6 +54,7 @@ import { parseTradeLogIntent, parseSellLogIntent, detectSellLogIntent, detectPri
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { loadRecentChatTurns, appendChatTurns } from '@/lib/twin/chat-memory';
 import { soloCloseSetups } from '@/lib/updates/solo-read';
+import { nextUtcMidnightClock, zonePlace } from '@/lib/timezone';
 import { SEED_ASX_TICKERS, UNIVERSE_TICKERS } from '@/lib/universe';
 import { CHAT_READ_MS, getFundMovesRead } from '@/lib/investor-filings';
 
@@ -418,6 +420,8 @@ export async function POST(request: NextRequest) {
         market?.source === 'live' ? buildDailyBrief(data, market) : null,
         ownSymbols,
         usedUp ? 'used_up' : creds.source === 'none' ? 'not_configured' : 'unavailable',
+        // The pool also says it is out after a short stumble, so the count itself is asked.
+        usedUp && (await freeDaySpent()) ? `${nextUtcMidnightClock(new Date(), readerZone)} ${zonePlace(readerZone)} time` : null,
       );
       const named = answerRows(text, data);
       const research = researchFor(data, askedNames(data.signals, question, null)).filter((entry) => entry.lines.length);
