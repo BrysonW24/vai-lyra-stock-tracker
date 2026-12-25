@@ -4,7 +4,7 @@
  * address is kept in history, in logs and in anything it is pasted into. It is read once, so going back to the page
  * later, or reloading it, starts clean.
  */
-export type HandOver = 'trade' | 'holding' | 'purchase-date' | 'trade-check';
+export type HandOver = 'trade' | 'holding' | 'purchase-date' | 'edit-holding' | 'trade-check';
 
 const KEY = 'lyra.hand-over.';
 /** A link that was never followed through must not open a form on some later visit. */

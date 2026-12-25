@@ -837,7 +837,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                 // A holding can be changed or taken off with no price, so one name never leaves the reader stuck here.
                 opened={
                   <RowActions>
-                    <TextAction href="/holdings" label="Edit" ariaLabel={`Edit ${holding.symbol}`} />
+                    <HandsOver to="edit-holding" symbol={holding.symbol} className="inline-flex">
+                      <TextAction href="/holdings" label="Edit" ariaLabel={`Edit ${holding.symbol}`} />
+                    </HandsOver>
                     <TextAction label="Remove" ariaLabel={`Remove ${holding.symbol}`} danger disabled={removing === holding.symbol} onClick={() => handleRemove(holding)} />
                   </RowActions>
                 }
@@ -1205,7 +1207,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                           {!readOnly && <RowActions>
                             <TextAction ariaLabel={`${planLabel} for ${holding.symbol}`} label={planLabel} onClick={() => openPlan(holding.symbol)} />
                             {soloMode && <TextAction ariaLabel={`Log a trade in ${holding.symbol}`} label="Log a trade" onClick={() => setLogFor(holding.symbol)} />}
-                            <TextAction href="/holdings" label="Edit" />
+                            <HandsOver to="edit-holding" symbol={holding.symbol} className="inline-flex">
+                              <TextAction href="/holdings" label="Edit" />
+                            </HandsOver>
                             <TextAction label="Remove" ariaLabel={`Remove ${holding.symbol}`} danger disabled={removing === holding.symbol} onClick={() => handleRemove(holding)} />
                           </RowActions>}
                         </>
