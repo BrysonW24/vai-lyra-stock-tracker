@@ -8,17 +8,14 @@ import { SPANS, spanDay, spanFigure, spanRows, spanWords, type SpanRow } from '@
 import type { ClosesBySymbol } from '@/lib/portfolio-lines';
 import { requestHoldingCloses } from '@/lib/request-holding-closes';
 import { holdingsKey } from '@/lib/request-holding-actions';
-import { moveSide } from '@/lib/updates/flat-band';
 
 /** A broker file can bring thirty names: these are drawn, and the rest are one tap away. */
 const SHOWN = 10;
-/** The tint says which way it moved and nothing else. */
-const TINT = { up: 'bg-positive-tint', down: 'bg-negative-tint', flat: 'bg-panel-deep/40' } as const;
 
 function Cell({ move, waits }: { move: number | null; waits: boolean }) {
   return (
-    <td className="h-[40px] p-[1px]">
-      <span className={`grid h-full place-items-center rounded-cell px-[2px] tabular-nums ${waits || move === null ? 'text-ink-3' : `text-ink ${TINT[moveSide(move)]}`}`}>
+    <td className="h-[40px] border-t border-line px-[2px]">
+      <span className={`flex items-center justify-end tabular-nums ${waits || move === null ? 'text-ink-3' : 'text-ink'}`}>
         {waits ? <span aria-hidden className="h-[10px] w-[32px] rounded-full bg-line" /> : move === null ? <><span aria-hidden>-</span><span className="sr-only">not known</span></> : spanFigure(move)}
       </span>
     </td>
@@ -38,13 +35,13 @@ function Grid({ symbols, rows }: { symbols: string[]; rows: SpanRow[] | null }) 
         <thead>
           <tr className="text-small text-ink-3">
             <th scope="col" className="w-[24%] text-left font-normal"><span className="sr-only">Name</span></th>
-            {SPANS.map(({ id, words }) => <th key={id} scope="col" className="pb-[4px] text-center font-normal"><abbr title={words} className="no-underline">{id}</abbr></th>)}
+            {SPANS.map(({ id, words }) => <th key={id} scope="col" className="px-[2px] pb-[4px] text-right font-normal"><abbr title={words} className="no-underline">{id}</abbr></th>)}
           </tr>
         </thead>
         <tbody>
           {shown.map((symbol) => (
             <tr key={symbol} data-span-row={symbol}>
-              <th scope="row" className="break-words pr-[4px] text-left font-semibold text-ink">{symbol}</th>
+              <th scope="row" className="break-words border-t border-line pr-[4px] text-left font-semibold text-ink">{symbol}</th>
               {SPANS.map(({ id }, place) => <Cell key={id} waits={rows === null} move={of.get(symbol)?.moves[place] ?? null} />)}
             </tr>
           ))}
@@ -54,7 +51,7 @@ function Grid({ symbols, rows }: { symbols: string[]; rows: SpanRow[] | null }) 
       {rows ? (
         <>
           {spanWords(rows).map((words) => <p key={words} className="mt-[8px] text-sub text-ink-2">{words}</p>)}
-          <p className="mt-[8px] text-small text-ink-3">{`Green rose, red fell.${unread ? ' A dash means no daily price for that span.' : ''} Dividends are not counted.`}</p>
+          <p className="mt-[8px] text-small text-ink-3">{`${unread ? 'A dash means no daily price for that span. ' : ''}Dividends are not counted.`}</p>
           <p className="text-small text-ink-3">Daily closes: Yahoo Finance</p>
         </>
       ) : null}
@@ -90,14 +87,15 @@ export function NewOrLasting({ symbols }: { symbols: readonly string[] }) {
   const lost = ready !== null && !rows?.some((row) => row.to !== null);
   return (
     <OpeningRow name="New or lasting" second="Each name over a day, a week, a month and 3 months" icon={CalendarRange} chevron="right" onOpen={() => setOpen(true)}>
-      <div data-new-or-lasting>
+      {/* Not on the page until it is asked for: a closed row holds no second table. */}
+      {open ? <div data-new-or-lasting>
         {lost ? (
           <div role="status">
             <p className="text-sub text-ink-2">The daily prices could not be read.</p>
             <TextAction label="Try again" onClick={() => { setRead(null); setTries(tries + 1); }} />
           </div>
         ) : <Grid symbols={names} rows={rows} />}
-      </div>
+      </div> : null}
     </OpeningRow>
   );
 }

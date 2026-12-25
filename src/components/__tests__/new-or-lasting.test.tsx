@@ -92,6 +92,7 @@ describe('the row', () => {
     render(<ul><NewOrLasting symbols={['ONEB', 'ONEA', 'ONEB']} /></ul>);
     await act(async () => {});
     expect(asked).toEqual([]);
+    expect(document.querySelector('table')).toBeNull();
     open();
     await screen.findByText('Daily closes: Yahoo Finance');
     expect(asked).toEqual([{ url: '/api/holdings/closes', body: { symbols: ['ONEA', 'ONEB'], range: '1y' } }]);

@@ -33,7 +33,8 @@ const answers = (how: 'read' | 'lost' | 'waits') => async (page: Page) => {
 };
 
 const show = (how: 'read' | 'lost' | 'waits') => async (page: Page) => {
-  await page.getByText('New or lasting', { exact: true }).click({ timeout: 45_000 });
+  // The row itself is pressed, as every other opening row is in these tests.
+  await page.locator('summary').filter({ hasText: 'New or lasting' }).click({ timeout: 20_000 });
   const grid = page.locator('[data-new-or-lasting]');
   if (how === 'read') await expect(grid.getByText('Daily closes: Yahoo Finance')).toBeVisible();
   else if (how === 'lost') await expect(grid.getByRole('button', { name: 'Try again' })).toBeVisible();
