@@ -160,7 +160,7 @@ export function RunTimeline({
       </ListCard>
 
       <div className="grid min-w-0 gap-3">
-        <Funnel title={finished ? 'What is left' : 'So far'} counts={counts} />
+        <Funnel title={finished ? 'What is left' : 'So far'} counts={counts} source={run.summary.source} />
         {children}
       </div>
     </div>
@@ -190,10 +190,10 @@ export function funnelCounts(
  * What is left at each point of the run, each bar as wide as its share of the companies it began with. `missing` is
  * what a count that will never come says ("Not reached"); without it a dash means not yet.
  */
-export function Funnel({ title, counts, missing }: { title: string; counts: FunnelCount[]; missing?: string }) {
+export function Funnel({ title, counts, missing, source }: { title: string; counts: FunnelCount[]; missing?: string; /** Whose figures the counts are, and their day. */ source?: string }) {
   const from = counts[0]?.value ?? 0;
   return (
-    <ListCard title={title} titleLook="label">
+    <ListCard title={title} titleLook="label" foot={source ? [source] : undefined}>
       {counts.map(({ name, value, last }) => (
         <li key={name} className="grid gap-[6px] pb-[12px] text-sub text-ink-2">
           <span className="flex justify-between gap-[8px]">
