@@ -11,7 +11,7 @@ import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard
 import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
 import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
 import { MarketMapFailed, MarketMapPending } from '@/components/market/MarketMapCard';
-import { ScanCard, ScanCardPending } from '@/components/radar/ScanDots';
+import { ScanCard, ScanCardPending, type ScanGroup, type ScanView } from '@/components/radar/ScanDots';
 import type { StockDots } from '@/lib/market/dot-plot';
 import { shadeOf } from '@/lib/market/heat-words';
 import { treeMap } from '@/lib/tree-map';
@@ -58,10 +58,24 @@ const fewDots = Promise.resolve<StockDots>({
   dots: [
     { symbol: 'EXA', move: 26, cost: 13, left: 12.3, top: 30 },
     { symbol: 'EXB', move: 7, cost: 16, left: 16.9, top: 53.8 },
-    { symbol: 'EXC', move: 23, cost: 29, left: 36.9, top: 33.8 },
+    // In the middle of the chart, so a press there has a name to choose.
+    { symbol: 'EXC', move: 10, cost: 37, left: 49.2, top: 50 },
   ],
 });
 const noDots = Promise.resolve(null);
+
+/** One scan card that works as Radar's does: its switch, its dots and its counts. */
+function ExampleScan({ scan }: { scan: Promise<StockDots | null> }) {
+  const [view, setView] = useState<ScanView>('dots');
+  const [group, setGroup] = useState<ScanGroup | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const show = (next: ScanView, at: ScanGroup | null) => { setGroup(at); setView(next); };
+  return (
+    <Suspense fallback={null}>
+      <ScanCard scan={scan} view={view} onView={(next) => show(next, null)} group={group} onGroup={(next) => show('list', next)} picked={picked} onPick={setPicked} held={NO_NAMES} short={false} source="Example prices" signals={[]} mode="demo" />
+    </Suspense>
+  );
+}
 
 export function VisualShowcase() {
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
@@ -177,11 +191,7 @@ export function VisualShowcase() {
       ))}
       {frame('Every stock as a dot: too few names, being read, and not read', (
         <div data-dots-states className="grid gap-3">
-          {[fewDots, noDots].map((scan, index) => (
-            <Suspense key={index} fallback={null}>
-              <ScanCard scan={scan} view="dots" onView={() => {}} group={null} onGroup={() => {}} picked={null} onPick={() => {}} held={NO_NAMES} short={false} source="Example prices" signals={[]} mode="demo" />
-            </Suspense>
-          ))}
+          {[fewDots, noDots].map((scan, index) => <ExampleScan key={index} scan={scan} />)}
           <ScanCardPending view="dots" />
         </div>
       ))}
