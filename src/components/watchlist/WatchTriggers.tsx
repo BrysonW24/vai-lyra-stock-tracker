@@ -7,7 +7,8 @@ import { TapTip } from '@/components/TapTip';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
-import { EmptyState, KeyValueLine, RowActions as OpenActions, TextAction, Tag, TickerRow, type Fact } from '@/components/ScreenKit';
+import { Action, EmptyState, KeyValueLine, RowActions as OpenActions, TextAction, Tag, TickerRow, type Fact } from '@/components/ScreenKit';
+import { OpeningRow } from '@/components/ScreenKitForms';
 import { useBookBell } from '@/components/watchlist/BookAlerts';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -139,14 +140,24 @@ function editItem(item: LocalWatchItem & { id?: string }) {
   document.getElementById('watch-rule')?.scrollIntoView?.({ block: 'nearest' });
 }
 
-/** Change or remove a watched name. */
+/**
+ * An opened name's actions (review fix list, row 21): one main button, to the name's own page, and the rest one tap
+ * down in a "More" row. Remove takes the name off at once, so it no longer sits beside the first thing pressed.
+ */
 function RowActions({ item, onRemove, busy, error }: { item: LocalWatchItem & { id?: string }; onRemove: () => void; busy?: boolean; error?: string }) {
   return (
     <>
-      <OpenActions>
-        <TextAction label="Edit level" onClick={() => editItem(item)} ariaLabel={`Edit watch rule for ${item.symbol}`} />
-        <TextAction label="Remove" danger onClick={onRemove} disabled={busy} ariaLabel={`Stop watching ${item.symbol}`} />
-      </OpenActions>
+      <div className="mt-[8px]">
+        <Action wide href={`/tickers/${item.symbol}`} prefetch={false}>Open {item.symbol}</Action>
+      </div>
+      <ul data-row-more>
+        <OpeningRow name="More" second="Edit level, Remove">
+          <OpenActions>
+            <TextAction label="Edit level" onClick={() => editItem(item)} ariaLabel={`Edit watch rule for ${item.symbol}`} />
+            <TextAction label="Remove" danger onClick={onRemove} disabled={busy} ariaLabel={`Stop watching ${item.symbol}`} />
+          </OpenActions>
+        </OpeningRow>
+      </ul>
       {error && <p role="alert" className="text-xs text-negative">{error}</p>}
     </>
   );
@@ -273,7 +284,7 @@ export function WatchTriggers(props: Props) {
     const words = read ? readingsFrom(signalOf.get(item.symbol)) : null;
     return words ? <p className={`text-xs text-ink-3 ${className}`.trim()} data-readings-from>{words}</p> : null;
   };
-  /** The row's Edit level and Remove: a device name in Solo, an account row with an id. */
+  /** The row's Open button, and Edit level and Remove behind More: a device name in Solo, an account row with an id. */
   function actionsFor(item: Row) {
     const local = items.find((saved) => saved.symbol === item.symbol);
     if (local) return <RowActions item={local} onRemove={() => removeLocalWatchItem(local.symbol)} />;

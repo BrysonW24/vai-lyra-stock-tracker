@@ -70,6 +70,16 @@ const SCREENS: Screen[] = [
     },
   },
   { name: 'watchlist', path: '/watchlist' },
+  {
+    // A watched name opened, then its More row: one main button, with Edit level and Remove one tap down.
+    name: 'watchlist-name-opened', path: '/watchlist',
+    open: async (page) => {
+      await page.getByRole('button', { name: /^(NVDA details|Show .* for NVDA)$/ }).first().click();
+      const more = page.locator('[data-row-more] summary:visible');
+      // A name with no row of its own to edit has no More row: then the picture is of the opened name alone.
+      if (await more.count()) await more.first().click();
+    },
+  },
   { name: 'home', path: '/' },
   // Home's card with made-up names, a contract and insider purchases: on Home itself they depend on the day.
   { name: 'ones-to-watch', path: '/visual-library/ones-to-watch', only: ['alerts-on'] },
