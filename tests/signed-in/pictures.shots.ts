@@ -174,6 +174,24 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
       await line.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     },
   },
+  {
+    // A share over US$1,000 in a six-figure account: the longest figures the plan's line and its rows hold.
+    name: 'plan-dear-share', path: '/plan', user: reader('trying-reader@example.test'),
+    open: async (page) => {
+      const buyAt = page.getByLabel('Price you would buy at');
+      await expect(buyAt).toHaveValue(/\d/, { timeout: 45_000 });
+      await page.getByRole('button', { name: /^Your limits/ }).click();
+      await dialog(page, 'Your limits').getByLabel('Account size').fill('250000');
+      await page.keyboard.press('Escape');
+      await expect(dialog(page, 'Your limits')).toBeHidden();
+      await buyAt.fill('1234.50');
+      await page.getByLabel('Get out at (stop)').fill('1150.25');
+      await page.getByLabel('Hope to sell at').fill('1420.75');
+      const line = page.getByRole('region', { name: 'Plan figures' });
+      await expect(line.getByText(/1,234\.50/).first()).toBeVisible();
+      await line.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    },
+  },
   // The goal's three readers: set today, behind its path, ahead of it. A reader with no goal is in every Home above.
   { name: 'home-goal', path: '/?goal=1', user: reader('goal-set-reader@example.test'), open: toTheGoal },
   { name: 'home-goal', path: '/?goal=1', user: reader('goal-behind-reader@example.test'), open: toTheGoal },
