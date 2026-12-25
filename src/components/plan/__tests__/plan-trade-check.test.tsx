@@ -44,7 +44,7 @@ const size = (label: string) => [check().getByText(label).nextElementSibling?.te
 const fills = () => Object.fromEntries(Array.from(document.querySelectorAll<HTMLElement>('[data-range-fill]'), (fill) => [fill.dataset.rangeFill, fill.style.width]));
 /** The words under the size bar: the key, or why there is no bar. */
 const underBar = () => Array.from(document.querySelectorAll('[data-range-bar] p span.inline-flex, [data-range-bar] + p'), (part) => part.textContent);
-const taxLine = () => check().getByRole('img', { name: /^The 12-month tax discount/ }).getAttribute('aria-label');
+const taxLine = () => check().getByRole('img', { name: /you reach 12 months held on/ }).getAttribute('aria-label');
 const planLine = () => document.querySelector('[data-plan-line]');
 /** All a screen reader hears of the plan's picture. The keys under it are plain text. */
 const planHeard = () => planLine()?.querySelector('[role="img"]')?.getAttribute('aria-label');
@@ -67,8 +67,12 @@ describe('the check before a planned trade', () => {
     expect(document.querySelector<HTMLElement>('[data-range-mark]')?.style.left).toBe('50%');
     // One fill needs no key: only the mark is named.
     expect(underBar()).toEqual(['Limit 10%']);
-    expect(check().getByText('12-month tax discount')).toBeTruthy();
-    expect(taxLine()).toBe('The 12-month tax discount starts 24 Dec 2027');
+    expect(check().getByText('12 months held')).toBeTruthy();
+    expect(taxLine()).toBe('Bought today, you reach 12 months held on 24 Dec 2027');
+    // Bought before the rule changes on 1 July 2027: the discount is promised only for gain made before it.
+    expect(check().getByText('After 12 months, the 50% capital gains tax discount can apply to gain made before 1 July 2027. Gain made from 1 July 2027 gets no discount: the cost is adjusted for inflation instead.')).toBeTruthy();
+    expect(check().getByText(/Australian Taxation Office.*Lyra is not a tax adviser\.$/)).toBeTruthy();
+    expect(check().queryByText(/discount starts/)).toBeNull();
     expect(check().getByText('24 Dec 2027')).toBeTruthy();
     // Nothing of this name is held, so there is no sale to check and no warning about what is held.
     expect(screen.queryByRole('link', { name: /Selling instead\?/ })).toBeNull();
@@ -80,7 +84,17 @@ describe('the check before a planned trade', () => {
     at('2026-12-24T14:30:00Z');
     card();
     pick();
-    expect(taxLine()).toBe('The 12-month tax discount starts 25 Dec 2027');
+    expect(taxLine()).toBe('Bought today, you reach 12 months held on 25 Dec 2027');
+  });
+
+  it('promises no discount for a buy on or after 1 July 2027, when the rule has changed', () => {
+    // 10am on 1 July 2027 in Sydney.
+    at('2027-07-01T00:00:00Z');
+    card();
+    pick();
+    expect(taxLine()).toBe('Bought today, you reach 12 months held on 1 Jul 2028');
+    expect(check().getByText('Shares bought from 1 July 2027 get no 50% capital gains tax discount. After 12 months, their cost is adjusted for inflation instead.')).toBeTruthy();
+    expect(check().queryByText(/can apply/)).toBeNull();
   });
 
   it('counts shares of the name already held, and says when that takes it over the limit', () => {
