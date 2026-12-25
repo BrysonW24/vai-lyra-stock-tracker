@@ -62,9 +62,12 @@ export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
   /** This device would not keep the change: nothing was changed, and the button tries again. */
   const [notSaved, setNotSaved] = useState(false);
   const [said, setSaid] = useState<keyof typeof LOCK_SAID | null>(null);
+  /** False until this device's lock has been read: the row says neither On nor Off before then. */
+  const [lockRead, setLockRead] = useState(false);
 
   useEffect(() => {
     setLock(loadLock());
+    setLockRead(true);
   }, []);
 
   function close() {
@@ -127,7 +130,7 @@ export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
         <ActRow
           icon={Lock}
           name="Device lock"
-          value={lock.enabled ? 'On' : 'Off'}
+          value={lockRead ? (lock.enabled ? 'On' : 'Off') : undefined}
           expanded={open}
           chevron
           onClick={() => {
