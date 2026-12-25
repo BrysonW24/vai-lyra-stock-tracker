@@ -7,7 +7,7 @@ import { MARKET_DAY_ZONE } from '@/lib/calendar';
 import { localDayIso } from '@/lib/local-day';
 import { exchangeOf } from '@/lib/market-calendar';
 import { didItPay } from '@/lib/trading/did-it-pay';
-import type { PretendCounts, PretendTrade } from '@/lib/trading/pretend-trades';
+import { sideOfIndex, type PretendCounts, type PretendTrade } from '@/lib/trading/pretend-trades';
 
 /** The fund a share is measured against, by the symbol the trade kept. */
 export const FUND_NAMES: Record<string, string> = { QQQ: 'Nasdaq-100 fund', 'STW.AX': 'ASX 200 fund' };
@@ -120,9 +120,16 @@ export function latestResult(trades: readonly PretendTrade[]): PaidResult | null
   };
 }
 
-/** The day of the newest check that is in, across every trade: the day the count ahead and behind is counted to. Null before the first. */
+/**
+ * The day the count ahead and behind is counted to: the newest check among the trades that are in the count. A
+ * trade with no result, or whose fund was not read, is in neither side, so its checks never date it. Null with none.
+ */
 export function checkedTo(trades: readonly PretendTrade[]): string | null {
-  const days = trades.flatMap((trade) => trade.steps.flatMap((step) => (step.move !== null && step.dueOn ? [step.dueOn] : [])));
+  const days = trades.flatMap((trade) => {
+    const side = sideOfIndex(trade);
+    if (side === 'no_result' || side === 'no_index') return [];
+    return trade.steps.find((step) => step.days === trade.latest?.days)?.dueOn ?? [];
+  });
   return days.length ? days.sort()[days.length - 1] : null;
 }
 

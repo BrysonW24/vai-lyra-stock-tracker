@@ -41,21 +41,34 @@ export interface GoalSource {
   to?: string;
 }
 
+/** What of a holding says where its price is from and the day it is for. */
+export interface PricedHolding {
+  symbol: string;
+  currentPrice?: number | null;
+  /** The day of the bar the price is from, or of its session: the price's own day, read before its stamp. */
+  priceBarDay?: string | null;
+  priceSessionDate?: string | null;
+  priceAsOf?: string | null;
+  priceSource?: string | null;
+}
+
 /**
- * Where the holdings' prices are from and the days they are for. 'unknown' when no holding says its price's day;
- * null with no holdings. `symbol` and the price's stamp are all it reads.
+ * Where the holdings' prices are from and the days they are for, over the holdings that have a price: one with none
+ * is in no total, so it adds no source. 'unknown' when no price says its day; null when no holding has a price. The
+ * day is the price's own, which may be a session still open: the card says "prices", never "closes".
  */
 export type HoldingsPriced = { source: string; from: string; to: string } | 'unknown' | null;
-export function holdingsPriced(holdings: ReadonlyArray<{ symbol: string; priceAsOf?: string | null; priceSource?: string | null }>): HoldingsPriced {
-  if (!holdings.length) return null;
-  const days = holdings.flatMap((holding) => priceDayOf({ symbol: holding.symbol, lastUpdated: holding.priceAsOf }) ?? []).sort();
-  return days.length ? { source: priceSources(holdings), from: days[0], to: days[days.length - 1] } : 'unknown';
+export function holdingsPriced(holdings: readonly PricedHolding[]): HoldingsPriced {
+  const priced = holdings.filter((holding) => typeof holding.currentPrice === 'number' && Number.isFinite(holding.currentPrice));
+  if (!priced.length) return null;
+  const days = priced.flatMap((holding) => priceDayOf({ symbol: holding.symbol, priceDay: holding.priceBarDay ?? holding.priceSessionDate, lastUpdated: holding.priceAsOf }) ?? []).sort();
+  return days.length ? { source: priceSources(priced), from: days[0], to: days[days.length - 1] } : 'unknown';
 }
 
 const signed = (value: number, currency: string) => `${value < 0 ? '-' : ''}${wholeMoneyNamed(Math.abs(value), currency)}`;
 
 /** `saved` is the read of the goal, `unread` is `moneyUnread`, `now` the reader's own total, `today` their day. */
-export function loopGoal({ saved, live, unread, now, today, priced = null }: { saved: SavedGoalRead; live: boolean; unread: boolean; now: GoalNow; today: string; /** `holdingsPriced` of the reader's holdings. */ priced?: HoldingsPriced }): LoopGoal {
+export function loopGoal({ saved, live, unread, now, today, priced = null, cash = false }: { saved: SavedGoalRead; live: boolean; unread: boolean; now: GoalNow; today: string; /** `holdingsPriced` of the reader's holdings. */ priced?: HoldingsPriced; /** They have cash saved, so it is in the amount. */ cash?: boolean }): LoopGoal {
   if (saved.state === 'signed_out' || !live) return { state: 'signed_out' };
   if (saved.state === 'none') return { state: 'none' };
   if (saved.state !== 'saved' || unread) return { state: 'unread' };
@@ -88,8 +101,8 @@ export function loopGoal({ saved, live, unread, now, today, priced = null }: { s
     sources: start.given
       ? [{ text: 'What you have: the amount you gave with your goal' }]
       : [
-          ...(priced === 'unknown' ? [{ text: 'Holdings: the day of their prices is not known' }] : priced ? [{ text: `Holdings: ${priced.source} closes`, from: priced.from, to: priced.to }] : []),
-          { text: 'Cash: the amount you saved' },
+          ...(priced === 'unknown' ? [{ text: 'Holdings: the day of their prices is not known' }] : priced ? [{ text: `Holdings: ${priced.source} prices`, from: priced.from, to: priced.to }] : []),
+          ...(cash ? [{ text: 'Cash: the amount you saved' }] : []),
           ...(now.note ? [{ text: now.note }] : []),
         ],
   };

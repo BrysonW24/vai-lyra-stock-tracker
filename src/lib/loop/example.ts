@@ -6,7 +6,7 @@ import type { LoopGoal } from './goal';
 import type { TodaysIdea } from './idea';
 import type { PaidResult, TryingRow } from './trades';
 
-const SAMPLE_SOURCES = [{ text: 'Holdings: Yahoo Finance closes', from: '2026-12-22', to: '2026-12-22' }, { text: 'Cash: the amount you saved' }];
+const SAMPLE_SOURCES = [{ text: 'Holdings: Yahoo Finance prices', from: '2026-12-22', to: '2026-12-22' }, { text: 'Cash: the amount you saved' }];
 
 export const LOOP_EXAMPLE_GOAL: Record<'ahead' | 'behind', LoopGoal> = {
   ahead: { state: 'standing', label: 'Ahead of your path', figure: 'A$2,300', since: { day: '2026-06-23', change: 'A$9,400' }, bar: { have: 0.8, path: 0.69 }, says: 'You have A$41,800: your path says A$39,500 by now', sources: SAMPLE_SOURCES },

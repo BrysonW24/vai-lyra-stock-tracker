@@ -140,9 +140,14 @@ describe('one rule and one day for did it pay', () => {
 
   it('dates the count ahead and behind by the newest check that is in, across every trade', () => {
     const kept = trades(rows);
-    const days = kept.flatMap((trade) => trade.steps.flatMap((step) => (step.move !== null && step.dueOn ? [step.dueOn] : [])));
-    expect(checkedTo(kept)).toBe([...days].sort().at(-1));
+    const [txn, msft, amd] = kept;
+    const lastCheck = (trade: (typeof kept)[number]) => trade.steps.find((step) => step.days === trade.latest?.days)?.dueOn as string;
+    // TXN and AMD have their fund's result, so they are in the count; the newer of their last checks dates it.
+    expect(checkedTo(kept)).toBe([lastCheck(txn), lastCheck(amd)].sort().at(-1));
     expect(checkedTo(kept)).toMatch(/^2026-12-\d\d$/);
+    // MSFT's fund was not read, so it is in neither side and its checks never date the count.
+    expect(checkedTo([msft])).toBeNull();
+    expect(checkedTo([msft, amd])).toBe(lastCheck(amd));
     expect(checkedTo(trades([row('AAPL', '2026-12-21T15:00:00Z', 198.4)]))).toBeNull();
     expect(checkedTo([])).toBeNull();
   });

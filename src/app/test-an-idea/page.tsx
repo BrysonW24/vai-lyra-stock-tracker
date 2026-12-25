@@ -44,6 +44,7 @@ export default async function TestAnIdeaPage() {
     now: goalNow(data.portfolio, constraints, data.fx ?? null),
     today: localDayIso(now),
     priced: holdingsPriced(data.portfolio),
+    cash: (constraints?.cashAvailable ?? 0) > 0,
   });
   const kept = trades.state === 'ready' ? trades.trades : [];
   const trying = tryingNow(kept, now);

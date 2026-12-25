@@ -223,8 +223,8 @@ describe('every figure has its source and its day, on its own card', () => {
   });
 
   it('says where what you have comes from, with the day of the prices', () => {
-    render(<LoopGoalCard goal={{ ...LOOP_EXAMPLE_GOAL.ahead, sources: [{ text: 'Holdings: Yahoo Finance closes', from: '2026-12-18', to: '2026-12-22' }, { text: 'Cash: the amount you saved' }] } as typeof LOOP_EXAMPLE_GOAL.ahead} />);
-    expect(sources('goal')).toEqual(['Holdings: Yahoo Finance closes, 18 Dec to 22 Dec', 'Cash: the amount you saved']);
+    render(<LoopGoalCard goal={{ ...LOOP_EXAMPLE_GOAL.ahead, sources: [{ text: 'Holdings: Yahoo Finance prices', from: '2026-12-18', to: '2026-12-22' }, { text: 'Cash: the amount you saved' }] } as typeof LOOP_EXAMPLE_GOAL.ahead} />);
+    expect(sources('goal')).toEqual(['Holdings: Yahoo Finance prices, 18 Dec to 22 Dec', 'Cash: the amount you saved']);
   });
 
   it('says where a result comes from, the day of its last check, and the day the count is counted to', () => {
