@@ -1,14 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { Check } from 'lucide-react';
+import { Calculator, ChartLine, Check, FlaskConical, History, Radar, ReceiptText, Star, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Action, EmptyState, NOTICE_LINK, Notice, PlainRow } from '@/components/ScreenKit';
-import { SplitBar } from '@/components/ScreenKitCharts';
+import { CheckDots, SplitBar } from '@/components/ScreenKitCharts';
 import { LessonAnswers, PageHeader } from '@/components/ScreenKitForms';
 import { LessonFigure } from '@/components/education/LessonFigure';
 import { getModule, getModuleHref, topicNames } from '@/lib/education';
-import { getTrack, lessonHref, trackHref, type Lesson } from '@/lib/lessons';
+import { TRY_SCREENS, getTrack, lessonHref, shownNumber, trackHref, type Lesson, type LessonCardData, type TryScreen } from '@/lib/lessons';
 import { doneInTrack, lessonKey, loadLearnProgress, markLessonDone } from '@/lib/learn-progress';
 
 const BIG = 'text-title font-bold leading-[1.25] tracking-[-0.01em] text-ink';
@@ -23,6 +23,47 @@ function Steps({ label, done, of, named = false }: { label: string; done: number
       </div>
       <span aria-hidden className="text-small text-ink-3">{named ? `${label} · ${words}` : words}</span>
     </div>
+  );
+}
+
+/** Each screen's icon on the Try it row, as the app draws it elsewhere. */
+const TRY_ICON: Record<TryScreen, LucideIcon> = {
+  practice: History,
+  watchlist: Star,
+  trades: ReceiptText,
+  'paper-bot': FlaskConical,
+  calculators: Calculator,
+  radar: Radar,
+  apple: ChartLine,
+  nvidia: ChartLine,
+};
+
+/** A whole lesson on one card (learn-lesson-visuals-1-9-b-v3.html): its picture, what it shows, what it cannot say, and a screen to try it on. */
+function PictureCard({ card }: { card: Extract<LessonCardData, { kind: 'picture' }> }) {
+  const { picture, tryIt } = card;
+  const screen = TRY_SCREENS[tryIt.screen];
+  const signs = picture.kind === 'marked' ? picture.signs : undefined;
+  return (
+    <>
+      <section className="terminal-panel rounded-card">
+        <div className="px-[16px] pt-[16px]">
+          <LessonFigure picture={picture} bare />
+        </div>
+        {signs ? (
+          <ul aria-label="The signs" className="px-[16px]">
+            {signs.map(({ name, second }) => <PlainRow key={name} name={name} second={second} lead={<CheckDots quiet passed={1} total={1} />} />)}
+          </ul>
+        ) : null}
+        <div className="p-[16px]">
+          <h2 className={BIG}>{card.line}</h2>
+          {card.lines.map((text) => <p key={text} className="mt-[8px] text-body text-ink-2">{text}</p>)}
+        </div>
+        <ul className="border-t border-line px-[16px]">
+          <PlainRow tall name="Try it" second={`${screen.name}: ${tryIt.does}`} icon={TRY_ICON[tryIt.screen]} group="practice" href={screen.href} chevron />
+        </ul>
+      </section>
+      <p className="text-xs text-ink-3">{picture.caption}</p>
+    </>
   );
 }
 
@@ -72,7 +113,7 @@ export function LessonPlayer({
     toTop();
   };
 
-  const sub = won ? 'Lesson done' : at === 0 ? `${trackTitle} · lesson ${n}` : card!.kind === 'question' ? 'Check yourself' : card!.label;
+  const sub = !card ? 'Lesson done' : card.kind === 'question' ? 'Check yourself' : card.kind === 'picture' ? `Lesson ${shownNumber(getTrack(trackId), n)} · ${trackTitle}` : at === 0 ? `${trackTitle} · lesson ${n}` : card.label;
   return (
     <div className="grid gap-[12px]">
       {at === 0 ? <PageHeader title={lesson.title} sub={sub} backHref={trackHref(trackId)} /> : <PageHeader title={lesson.title} sub={sub} onBack={() => go(at - 1)} />}
@@ -92,6 +133,8 @@ export function LessonPlayer({
             </div>
           </section>
         </>
+      ) : card.kind === 'picture' ? (
+        <PictureCard card={card} />
       ) : card.kind === 'question' ? (
         <>
           <h2 className={BIG}>{card.line}</h2>

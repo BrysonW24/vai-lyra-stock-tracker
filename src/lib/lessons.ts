@@ -1,10 +1,13 @@
+import type { ComponentProps } from 'react';
+import type { MarkedChart } from '@/components/ScreenKitMarked';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 
 /**
  * Learn's lessons (learn-lesson.html): short cards a thumb can tap through, one idea per card, one
  * question, then a win. Lessons are written here as data, in plain words, and served as they are: no
- * model writes or serves one. Every example is a made-up name or a made-up shape and says so; no lesson
- * is about a named share, and none says to buy or sell.
+ * model writes or serves one. Every figure is made up and says so. A well-known ticker may stand over made-up
+ * figures in a picture's `caption` ("MSFT · made-up figures") and nowhere else: no lesson says anything about a
+ * real company, and none says to buy or sell.
  *
  * Only tracks with written lessons are listed. More tracks join this list as their lessons are written
  * and approved (the proposed list is in learn-home.html).
@@ -21,11 +24,32 @@ export type LessonPicture = { label: string; caption: string } & (
   | { kind: 'lines'; lines: Array<{ name: string; points: number[] }>; unit?: '%'; days: string[]; level?: { at: number; name: string } }
   /** A bar each way from nought, one row a name. */
   | { kind: 'moves'; rows: Array<{ name: string; value: number }>; unit?: '%' }
-  /** Amounts side by side, each a share of `of`. */
-  | { kind: 'amounts'; rows: Array<{ name: string; value: number; text: string }>; of: number }
+  /** Amounts side by side, each a share of `of`. Rows with no `tone` are grey, the last in the accent. `mark` is one height to read them all against. */
+  | { kind: 'amounts'; rows: Array<{ name: string; value: number; text: string; tone?: 'quiet' | 'accent' | 'positive' | 'negative' }>; of: number; mark?: { at: number; name: string } }
+  /** A shape with its parts named on it (`MarkedChart`), and signs to tick off under it. */
+  | ({ kind: 'marked'; /** What its marks are, for the key under it. */ markName?: string; signs?: Array<{ name: string; second?: string }> } & Omit<ComponentProps<typeof MarkedChart>, 'label'>)
 );
 
+/** The screens a lesson's "Try it" row can open. Add one here only when its page exists. */
+export const TRY_SCREENS = {
+  practice: { name: 'Practice', href: '/education/practice' },
+  watchlist: { name: 'Watchlist', href: '/watchlist' },
+  trades: { name: 'Trade log', href: '/trades' },
+  'paper-bot': { name: 'Paper Bot', href: '/paper-bot' },
+  calculators: { name: 'Calculators', href: '/calculators' },
+  radar: { name: 'Radar', href: '/radar' },
+  apple: { name: 'Any share', href: '/tickers/AAPL' },
+  nvidia: { name: 'Any share', href: '/tickers/NVDA' },
+} as const;
+export type TryScreen = keyof typeof TRY_SCREENS;
+
 export type LessonCardData =
+  /**
+   * A whole lesson on one card, picture first (learn-lesson-visuals-1-9-c-v3.html): the picture, one headline that says
+   * what it shows, only what the picture cannot say, and a screen to try it on. Its question follows. The picture's
+   * `caption` is the line under the card. A new lesson of this kind needs its entry here and nothing else.
+   */
+  | { kind: 'picture'; picture: LessonPicture; line: string; lines: string[]; tryIt: { screen: TryScreen; does: string } }
   /** One idea: a small label, the big line, up to three short lines, and the picture it leads with. */
   | { kind: 'idea'; label: string; line: string; lines: string[]; picture?: LessonPicture }
   /** A short list under the big line: each row a name and one line, as the map of markets is drawn. */
@@ -55,6 +79,8 @@ export interface Track {
   title: string;
   /** One line on what the track is for. */
   about: string;
+  /** The number its first lesson shows, when it carries on from the track before (learn-lesson-words-v3.html counts 1 to 26). Addresses and progress still count from 1. */
+  startsAt?: number;
   lessons: Lesson[];
 }
 
@@ -625,6 +651,428 @@ export const TRACKS: Track[] = [
       },
     ],
   },
+  {
+    id: 'managing-emotions',
+    title: 'Managing emotions',
+    about: 'Trade with a calm head.',
+    lessons: [
+      {
+        id: 'fear',
+        title: 'Fear',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'marked',
+              lines: [{ look: 'own', end: true, points: [100, 97, 92, 88, 80, 70, 60, 63, 68, 72, 75, 78] }],
+              top: 106,
+              bottom: 50,
+              grid: [100, 80, 60],
+              shade: { from: 6, to: 11, tone: 'positive', level: 60 },
+              marks: [{ at: 6, kind: 'sell' }],
+              labels: [
+                { says: 'Sold here, $60', look: 'tip', side: 'under', at: 6, value: 60 },
+                { says: 'Five weeks on, $78', look: 'plain', at: 11, value: 78 },
+              ],
+              days: ['Week 1', 'Week 12'],
+              label: 'A made-up share falls from $100 to $60 by week 7, is sold there, then rises to $78 by week 12',
+              caption: 'A made-up share over 12 weeks',
+            },
+            line: 'Fear is loudest near the low.',
+            lines: [
+              'A loss tends to hurt more than a gain of the same size feels good.',
+              'So the wish to get out is often strongest after most of the fall has happened.',
+              'Not every fall recovers, which is why an exit is chosen early.',
+            ],
+            tryIt: { screen: 'practice', does: 'study a past setup' },
+          },
+          {
+            kind: 'question',
+            line: 'A share you hold falls 10% in a day and you feel sick: what helps most?',
+            answers: [
+              { value: 'plan', label: 'Read the exit you wrote before you went in', why: 'It was chosen while you were calm.' },
+              { value: 'new', label: 'Make a new plan right now', why: 'The middle of a fall is the hardest moment to plan well.' },
+              { value: 'away', label: 'Stop looking at it for good', why: 'Looking away changes neither the loss nor the plan.' },
+            ],
+            right: 'plan',
+          },
+        ],
+        learned: 'You can tell fear from a plan.',
+      },
+      {
+        id: 'greed',
+        title: 'Greed',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'marked',
+              lines: [{ look: 'own', end: true, points: [80, 86, 95, 104, 118, 132, 146, 160, 150, 138, 128, 120] }],
+              top: 178,
+              bottom: 70,
+              grid: [160, 120, 80],
+              shade: { from: 7, to: 11, tone: 'negative', level: 160 },
+              marks: [{ at: 7, kind: 'buy' }],
+              labels: [
+                { says: 'Felt safest, $160', look: 'tip', side: 'over', at: 7, value: 160 },
+                { says: 'Then $120', look: 'plain', side: 'under', at: 11, value: 120 },
+              ],
+              days: ['Week 1', 'Week 12'],
+              label: 'A made-up share rises from $80 to $160 by week 8, is bought there, then falls back to $120 by week 12',
+              caption: 'A made-up share over 12 weeks',
+            },
+            line: 'The longer it rises, the safer it feels.',
+            lines: [
+              'By the time it feels certain, much of the rise has happened.',
+              'That pull has a name: fear of missing out.',
+              'Some rises do keep going, so this is a reason to slow down, not a forecast.',
+            ],
+            tryIt: { screen: 'watchlist', does: 'open a name and look at its chart first' },
+          },
+          {
+            kind: 'question',
+            line: 'A share is up 60% this month and friends keep talking about it: what do you know?',
+            answers: [
+              { value: 'risen', label: 'It has already risen 60%', why: 'That part is a fact, and it says nothing about next month.' },
+              { value: 'rising', label: 'It will keep rising', why: 'A past rise is not a promise of the next one.' },
+              { value: 'chance', label: 'This is the only chance', why: 'Other setups will come, so nothing has to be decided today.' },
+            ],
+            right: 'risen',
+          },
+        ],
+        learned: 'You can spot the pull to chase.',
+      },
+      {
+        id: 'revenge-trades',
+        title: 'Revenge trades',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'marked',
+              lines: [{ look: 'own', steps: true, points: [500, 1000, 2000, 2000] }],
+              top: 2600,
+              bottom: 0,
+              grid: [500, 1000, 2000],
+              marks: [{ at: 1, value: 500, kind: 'results' }, { at: 2, value: 1000, kind: 'results' }],
+              markName: 'A loss',
+              labels: [
+                { says: '$500', look: 'tip', side: 'over', at: 0.5, value: 500 },
+                { says: '$1,000', look: 'tip', side: 'over', at: 1.5, value: 1000 },
+                { says: '$2,000', look: 'tip', side: 'over', at: 2.5, value: 2000 },
+              ],
+              days: ['Morning', 'Close'],
+              label: 'Trade size through one made-up day: $500, then $1,000 after a loss, then $2,000 after another loss',
+              caption: 'A made-up day',
+            },
+            line: 'Each trade gets bigger.',
+            lines: [
+              'A loss stings, and the urge is to win it back, fast.',
+              'That urge has a name: a revenge trade.',
+              'Bigger size, less thought.',
+              'One bad day becomes a bad month.',
+            ],
+            tryIt: { screen: 'trades', does: "compare a trade's amount with the one under it" },
+          },
+          {
+            kind: 'question',
+            line: 'You just took a loss: what helps most?',
+            answers: [
+              { value: 'pause', label: 'Step away for an hour', why: 'A pause breaks the urge, and the market will be there later.' },
+              { value: 'double', label: 'Double the next trade', why: 'A bigger trade right after a loss is the revenge trade itself.' },
+              { value: 'faster', label: 'Find a faster-moving share', why: 'A faster share can lose faster too, and the urge is still there.' },
+            ],
+            right: 'pause',
+          },
+        ],
+        learned: 'You can spot a revenge trade before you make it.',
+      },
+      {
+        id: 'sitting-on-your-hands',
+        title: 'Sitting on your hands',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'marked',
+              lines: [
+                { look: 'up', points: [10000, 10150, 10050, 10300, 10250, 10450, 10400, 10600, 10700, 10650, 10850, 11000] },
+                // The same share, less $2,000 of fees spread evenly over the year.
+                { look: 'own', points: [10000, 9968, 9686, 9755, 9523, 9541, 9309, 9327, 9245, 9014, 9032, 9000] },
+              ],
+              top: 11600,
+              bottom: 7600,
+              grid: [11000, 10000, 9000],
+              shade: { from: 0, to: 11, tone: 'negative', line: 1 },
+              labels: [
+                { says: 'Left alone, $11,000', look: 'plain', at: 11, value: 11000 },
+                { says: 'Fees, $2,000', look: 'tip', side: 'over', at: 10, value: 9240 },
+                { says: 'Traded 200 times, $9,000', look: 'plain', side: 'under', at: 11, value: 9000 },
+              ],
+              days: ['Jan', 'Dec'],
+              label: 'One made-up share over a year, from $10,000: left alone it ends at $11,000, and traded 200 times it ends at $9,000, with $2,000 gone in fees',
+              caption: 'A made-up year, $10,000 put in',
+            },
+            line: 'More trades, more fees.',
+            lines: [
+              'Doing nothing is a choice, and often a good one.',
+              'Many days have no setup that fits your plan.',
+              'Say each trade costs $10, a made-up fee, and the trades neither win nor lose.',
+              'Two hundred trades cost $2,000.',
+            ],
+            tryIt: { screen: 'paper-bot', does: 'read its fees line' },
+          },
+          {
+            kind: 'question',
+            line: 'Nothing on your list fits your plan today: what is the move?',
+            answers: [
+              { value: 'wait', label: 'Wait', why: 'No setup means no trade, and waiting costs no fee.' },
+              { value: 'closest', label: 'Pick the closest one', why: 'Close to the plan is not the plan.' },
+              { value: 'loosen', label: 'Loosen the plan', why: 'A plan changed to fit the day is not a plan.' },
+            ],
+            right: 'wait',
+          },
+        ],
+        learned: 'You can count waiting as a decision.',
+      },
+      {
+        id: 'size-so-you-can-sleep',
+        title: 'Size so you can sleep',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'amounts',
+              rows: [
+                { name: '$1,000 put in', value: 100, text: 'down $100', tone: 'negative' },
+                { name: '$5,000 put in', value: 500, text: 'down $500', tone: 'negative' },
+                { name: '$20,000 put in', value: 2000, text: 'down $2,000', tone: 'negative' },
+              ],
+              of: 2000,
+              label: 'What the same 10% fall takes from three made-up amounts',
+              caption: 'Made-up amounts',
+            },
+            line: 'The same 10% fall, three amounts.',
+            lines: [
+              'The share did the same thing each time.',
+              'Only the amount put in changed the loss.',
+              'If it keeps you awake, it may be too big.',
+              'An amount you can live with makes it easier to keep to your plan.',
+            ],
+            tryIt: { screen: 'calculators', does: 'position size' },
+          },
+          {
+            kind: 'question',
+            line: 'You check one holding ten times a day and cannot relax: what might that be telling you?',
+            answers: [
+              { value: 'amount', label: 'The amount is too big for you', why: 'Worry is often about the size, not about the share.' },
+              { value: 'fall', label: 'The share is about to fall', why: 'Your mood cannot see what a price will do next.' },
+              { value: 'prices', label: 'You need faster prices', why: 'Looking more often tends to feed the worry.' },
+            ],
+            right: 'amount',
+          },
+        ],
+        learned: 'You can judge an amount by how calmly you can hold it.',
+        topic: 'position-sizing',
+      },
+    ],
+  },
+  {
+    id: 'reading-patterns',
+    title: 'Reading patterns',
+    about: 'See what a chart is showing, and what it is not.',
+    startsAt: 6,
+    lessons: [
+      {
+        id: 'trend',
+        title: 'Trend',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'marked',
+              lines: [
+                { look: 'up', points: [42, 45, 44, 47, 50, 48, 46, 49, 53, 56, 54, 52, 55, 59, 62, 60, 58, 61, 65, 68] },
+                { look: 'dashed', points: [40.5, 42, 42.2, 43, 44.1, 44.5, 45.2, 45.8, 47.3, 48.8, 49.5, 50.2, 51.7, 53.3, 54.8, 55.5, 56.2, 57.7, 59.3, 60.9] },
+              ],
+              top: 74,
+              bottom: 36,
+              grid: [70, 55, 40],
+              marks: [{ at: 11, kind: 'dividend' }],
+              labels: [
+                { says: 'Back near its average', look: 'tip', side: 'over', at: 11, value: 52 },
+                { says: 'Price', look: 'plain', at: 19, value: 68 },
+                { says: 'Average', look: 'plain', side: 'under', at: 2, value: 42.2 },
+              ],
+              days: ['Jan', 'Mar', 'May'],
+              label: 'A made-up price rises from January to May, staying above its dashed average and coming back near it in March',
+              caption: 'MSFT · made-up figures',
+            },
+            line: 'Above a rising average, the trend is up.',
+            lines: [
+              'A moving average is the average price over recent days.',
+              'Common lengths are 20, 50 and 200 days.',
+              'Below a falling average, the trend is down.',
+              'An average looks backwards, so it turns late.',
+            ],
+            tryIt: { screen: 'radar', does: 'find the 200-day average on a row' },
+          },
+          {
+            kind: 'question',
+            line: 'The price is above its 200-day average and that average is rising: what does that say?',
+            answers: [
+              { value: 'up', label: 'The long-term trend has been up', why: 'The price and its average agree on the direction so far.' },
+              { value: 'tomorrow', label: 'The price will rise tomorrow', why: 'An average describes the past, not tomorrow.' },
+              { value: 'cheap', label: 'The share is cheap', why: 'A trend says which way, not whether the price is low.' },
+            ],
+            right: 'up',
+          },
+        ],
+        learned: 'You can read a trend from an average.',
+        topic: 'moving-averages',
+      },
+      {
+        id: 'support-and-resistance',
+        title: 'Support and resistance',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'marked',
+              lines: [{ look: 'own', points: [50, 56, 60, 57, 50, 44, 40, 45, 52, 58, 60, 55, 47, 40, 44, 51, 57, 60, 54, 46, 40, 45, 51] }],
+              top: 68,
+              bottom: 32,
+              levels: [60, 40],
+              marks: [{ at: 6, kind: 'dividend' }, { at: 13, kind: 'dividend' }, { at: 20, kind: 'dividend' }],
+              labels: [
+                { says: 'Resistance, $60', look: 'plain', at: 0, value: 60 },
+                { says: 'Support, $40', look: 'plain', side: 'under', at: 0, value: 40 },
+              ],
+              days: ['Jan', 'Feb', 'Mar'],
+              label: 'A made-up price moves between a floor at $40, which it touches three times, and a ceiling at $60',
+              caption: 'AAPL · made-up figures',
+            },
+            line: 'Price keeps turning at the same levels.',
+            lines: [
+              'A floor is called support: falls have tended to stop there.',
+              'A ceiling is called resistance: rises have tended to stall there.',
+              'Three touches make it worth watching.',
+              'A level can break, so it is a place to look, not a promise.',
+            ],
+            tryIt: { screen: 'apple', does: 'look for a level its chart has turned at' },
+          },
+          {
+            kind: 'question',
+            line: 'Price fell to the same level three times and turned up: what is that level called?',
+            answers: [
+              { value: 'support', label: 'Support', why: 'Support sits under the price, and resistance sits above it.' },
+              { value: 'resistance', label: 'Resistance', why: 'Resistance is the ceiling, where rises have stalled.' },
+            ],
+            right: 'support',
+          },
+        ],
+        learned: 'You can spot a level worth watching.',
+        topic: 'support-resistance',
+      },
+      {
+        id: 'the-setup-lyra-scores',
+        title: 'The setup Lyra scores',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'marked',
+              lines: [{ look: 'own', end: true, points: [60, 58, 55, 51, 46, 42, 38, 35, 33, 32, 33, 35] }],
+              top: 64,
+              bottom: 26,
+              grid: [60, 45, 30],
+              shade: { from: 8, to: 11, tone: 'positive' },
+              labels: [
+                { says: 'Starting to turn', look: 'tip', side: 'over', at: 11, value: 48 },
+                { says: 'Sold hard', look: 'plain', at: 0, value: 40 },
+              ],
+              days: ['Week 1', 'Week 12'],
+              signs: [
+                { name: 'RSI 42, and rising', second: 'Between 35 and 50' },
+                { name: 'MACD bars shrinking', second: 'Still below zero' },
+                { name: 'Price close to its low' },
+              ],
+              label: 'A made-up share falls hard from $60 to $32, then steadies and starts to turn in the last three weeks',
+              caption: 'ADBE · made-up figures',
+            },
+            line: 'Lyra looks for a fall that is starting to turn.',
+            lines: [
+              'It is not looking for the strongest share of the day.',
+              'Three things, best seen together.',
+              'Most of the recovery has not happened yet, if it comes.',
+            ],
+            tryIt: { screen: 'radar', does: 'open a strong setup' },
+          },
+          {
+            kind: 'question',
+            line: 'A share has hit a new high every day this month: why might its Lyra score be low?',
+            answers: [
+              { value: 'running', label: 'It is not recovering from a fall', why: 'Lyra scores early turns, so a share already running does not fit.' },
+              { value: 'fall', label: 'Lyra thinks it will fall', why: 'A low score says the setup is missing, not that a fall is coming.' },
+              { value: 'bad', label: 'It is a bad company', why: 'The score reads price and trading, not how good the business is.' },
+            ],
+            right: 'running',
+          },
+        ],
+        learned: 'You know the shape Lyra scores, and the shapes it does not.',
+        topic: 'momentum-recovery',
+      },
+      {
+        id: 'volume',
+        title: 'Volume',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'amounts',
+              rows: [
+                { name: 'Quiet day, up 3%', value: 0.6, text: '0.6x', tone: 'quiet' },
+                { name: 'Normal day, up 3%', value: 1, text: '1.0x', tone: 'accent' },
+                { name: 'Busy day, up 3%', value: 2, text: '2.0x', tone: 'positive' },
+              ],
+              of: 2,
+              mark: { at: 1, name: 'A normal day, 1.0x' },
+              label: 'How busy three made-up days were, each with the same 3% rise',
+              caption: 'NVDA · three made-up days',
+            },
+            line: 'The same rise means more on a busy day.',
+            lines: [
+              'Volume is how many shares changed hands.',
+              'Lyra compares it with a normal day.',
+              'Volume backs a move, but it does not choose the direction.',
+            ],
+            tryIt: { screen: 'nvidia', does: 'its score shows volume, like 2.0x' },
+          },
+          {
+            kind: 'question',
+            line: 'A share rises 4% on half its usual volume: what is the fair read?',
+            answers: [
+              { value: 'little', label: 'The move has little behind it so far', why: 'Half the usual trading is thin support for a move.' },
+              { value: 'confirmed', label: 'The move is confirmed', why: 'Confirmation would need a busier day than normal.' },
+              { value: 'back', label: 'The share will fall back', why: 'A quiet rise is weaker evidence, not a forecast.' },
+            ],
+            right: 'little',
+          },
+        ],
+        learned: 'You can check whether a move had trading behind it.',
+        topic: 'volume-confirmation',
+      },
+    ],
+  },
 ];
 
 export function getTrack(id: string): Track | undefined {
@@ -641,6 +1089,19 @@ export function getLesson(trackId: string, n: number): Lesson | undefined {
 export function lessonNumber(trackId: string, id: string): number | undefined {
   const index = getTrack(trackId)?.lessons.findIndex((lesson) => lesson.id === id) ?? -1;
   return index >= 0 ? index + 1 : undefined;
+}
+
+/** The number a reader sees on a lesson: its place in the track, carried on from the track before when `startsAt` says so. */
+export function shownNumber(track: Pick<Track, 'startsAt'> | undefined, n: number): number {
+  return (track?.startsAt ?? 1) + n - 1;
+}
+
+/** The lesson an address names, by its place in the track or its stable id, or null when there is none. */
+export function namedLesson(trackId: string, raw: string): { track: Track; lesson: Lesson; n: number } | null {
+  const n = /^\d+$/.test(raw) ? Number(raw) : (lessonNumber(trackId, raw) ?? NaN);
+  const track = getTrack(trackId);
+  const lesson = getLesson(trackId, n);
+  return track && lesson ? { track, lesson, n } : null;
 }
 
 /** A lesson's lasting address, by its stable id: what a link from outside the app uses. */
@@ -660,7 +1121,7 @@ export function trackHref(trackId: string): string {
 
 /** The picture to show for a lesson: the first its cards draw, else none. */
 export function lessonPicture(lesson: Lesson): LessonPicture | undefined {
-  for (const card of lesson.cards) if (card.kind === 'idea' && card.picture) return card.picture;
+  for (const card of lesson.cards) if ((card.kind === 'idea' || card.kind === 'picture') && card.picture) return card.picture;
   return undefined;
 }
 

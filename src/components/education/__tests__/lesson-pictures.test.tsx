@@ -1,0 +1,141 @@
+// @vitest-environment jsdom
+/**
+ * The picture-first lessons (learn-lesson-visuals-1-9-c-v3.html): the picture leads, one headline says what it shows, a
+ * Try it row opens a screen that exists, then the question. And the lesson's own loading and failed screens.
+ */
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const where = vi.hoisted(() => ({ params: {} as { track?: string; n?: string } }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  usePathname: () => '/education',
+  useSearchParams: () => new URLSearchParams(),
+  useParams: () => where.params,
+}));
+
+import LessonError from '@/app/education/lesson/[track]/[n]/error';
+import LessonLoading from '@/app/education/lesson/[track]/[n]/loading';
+import { TrackLessons } from '@/components/education/LearnProgressViews';
+import { LessonPlayer } from '@/components/education/LessonPlayer';
+import { TRY_SCREENS, getLesson, getTrack } from '@/lib/lessons';
+import { loadLearnProgress } from '@/lib/learn-progress';
+import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+
+beforeEach(installMemoryStorage);
+afterEach(cleanup);
+
+const play = (trackId: string, n: number) => {
+  const track = getTrack(trackId)!;
+  return render(<LessonPlayer trackId={trackId} trackTitle={track.title} trackLength={track.lessons.length} n={n} lesson={getLesson(trackId, n)!} next={null} />);
+};
+const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+describe('a picture-first lesson', () => {
+  it('leads with its picture, then the headline, the reading and a screen to try', () => {
+    play('managing-emotions', 1);
+    const picture = screen.getByRole('img', { name: /falls from \$100 to \$60 by week 7/ });
+    const headline = screen.getByRole('heading', { level: 2, name: 'Fear is loudest near the low.' });
+    const reading = screen.getByText('Not every fall recovers, which is why an exit is chosen early.');
+    const row = screen.getByRole('link', { name: /Try it/ });
+    expect(before(picture, headline) && before(headline, reading) && before(reading, row)).toBe(true);
+    expect(row.textContent).toContain('Practice: study a past setup');
+    expect(row.getAttribute('href')).toBe('/education/practice');
+    expect(screen.getByText('Lesson 1 · Managing emotions')).toBeTruthy();
+    expect(screen.getByText('A made-up share over 12 weeks')).toBeTruthy();
+  });
+
+  it('names the parts on the picture, and says them once to a screen reader', () => {
+    const { container } = play('managing-emotions', 1);
+    const labels = [...container.querySelectorAll('[data-marked-label]')];
+    expect(labels.map((label) => label.textContent)).toEqual(['Sold here, $60', 'Five weeks on, $78']);
+    for (const label of labels) expect(label.getAttribute('aria-hidden')).toBe('true');
+    expect(container.querySelector('[data-shade="positive"]')).toBeTruthy();
+    expect(container.querySelector('[data-shape="sell"]')).toBeTruthy();
+  });
+
+  it('steps up after each loss, with one key that says what the marks are', () => {
+    const { container } = play('managing-emotions', 3);
+    // Flat, then straight up: the size holds until the next trade.
+    expect(container.querySelector('[data-line="own"]')!.getAttribute('d')).toMatch(/^M0 80\.77 H33\.33 V61\.54 H66\.67 V23\.08 H100\.00 V23\.08$/);
+    expect(container.querySelectorAll('[data-marked-chart] [data-shape="results"]')).toHaveLength(2);
+    expect(screen.getAllByText('A loss')).toHaveLength(1);
+  });
+
+  it('shades the fees as the gap between the two lines', () => {
+    const { container } = play('managing-emotions', 4);
+    const gap = container.querySelector('[data-shade="negative"]')!.getAttribute('d')!;
+    expect(gap.startsWith('M0.00 40.00')).toBe(true);
+    expect(gap).toContain('L100.00 15.00 L100.00 65.00');
+    expect(screen.getByText('A made-up year, $10,000 put in')).toBeTruthy();
+  });
+
+  it('asks its question next, then keeps the lesson as done', () => {
+    play('managing-emotions', 1);
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Read the exit you wrote before you went in' }));
+    expect(screen.getByText('It was chosen while you were calm.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('You can tell fear from a plan.')).toBeTruthy();
+    expect(loadLearnProgress().done['managing-emotions/1']).toBeTruthy();
+  });
+
+  it('draws amounts as bars with one shared key for the mark', () => {
+    play('reading-patterns', 4);
+    const rows = within(screen.getByRole('list', { name: /How busy three made-up days were/ })).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining('0.6x'), expect.stringContaining('1.0x'), expect.stringContaining('2.0x')]);
+    expect(screen.getAllByText('A normal day, 1.0x')).toHaveLength(1);
+  });
+
+  it('lists the three signs of the setup under its picture', () => {
+    play('reading-patterns', 3);
+    const signs = within(screen.getByRole('list', { name: 'The signs' })).getAllByRole('listitem');
+    expect(signs.map((sign) => sign.textContent)).toEqual(['RSI 42, and risingBetween 35 and 50', 'MACD bars shrinkingStill below zero', 'Price close to its low']);
+  });
+
+  it('counts on from the track before: Reading patterns starts at lesson 6', async () => {
+    play('reading-patterns', 1);
+    expect(screen.getByText('Lesson 6 · Reading patterns')).toBeTruthy();
+    cleanup();
+    render(<TrackLessons track={getTrack('reading-patterns')!} />);
+    // The number is what is shown; the address still counts from 1.
+    expect((await screen.findByRole('link', { name: 'Start lesson 6' })).getAttribute('href')).toBe('/education/lesson/reading-patterns/1');
+    expect(screen.getByRole('link', { name: /Volume/ }).textContent).toContain('9');
+  });
+
+  it.each(Object.entries(TRY_SCREENS))('Try it opens a screen that exists: %s', (_, { href }) => {
+    const path = href.replace(/^\/tickers\/.+/, '/tickers/[symbol]');
+    expect(existsSync(join(process.cwd(), 'src/app', path, 'page.tsx')), href).toBe(true);
+  });
+});
+
+describe('a lesson that is not there yet', () => {
+  it('names the lesson while it loads', () => {
+    where.params = { track: 'reading-patterns', n: 'volume' };
+    render(<LessonLoading />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Volume' })).toBeTruthy();
+    expect(screen.getByText('Lesson 9 · Reading patterns')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Loading the lesson');
+  });
+
+  it('says it did not load and tries again', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    where.params = { track: 'managing-emotions', n: '2' };
+    const reset = vi.fn();
+    render(<LessonError error={new Error('no data')} reset={reset} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Greed' })).toBeTruthy();
+    expect(screen.getByText('This lesson did not load.')).toBeTruthy();
+    expect(screen.getByText('Your place is kept.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reset).toHaveBeenCalledOnce();
+    quiet.mockRestore();
+  });
+
+  it('still has a head and a way back when the address names no lesson', () => {
+    where.params = { track: 'nope', n: '1' };
+    render(<LessonLoading />);
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/education');
+  });
+});
