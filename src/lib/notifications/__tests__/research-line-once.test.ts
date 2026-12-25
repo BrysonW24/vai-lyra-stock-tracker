@@ -67,7 +67,8 @@ const followup = (body: string): NotificationEvent => ({
 });
 const figures =
   'NWCH strong setup from 2026-12-10 (score 82): +7.0% after 5 trading days (1d +1.2%, max upside +9.1%, max drawdown -2.4%).'
-  + ' 26 of 41 similar setups (63%) rose more than 0.3% in 5 trading days. The middle one moved +3.2%.';
+  + ' 26 of 41 similar setups (63%) rose more than 0.3% in 5 trading days. The middle one moved +3.2%.'
+  + ' A reading list: not yet shown to beat the average stock.';
 
 describe('the 5-day follow-up says the research line once', () => {
   const renderers: Array<[string, (event: NotificationEvent) => string]> = [

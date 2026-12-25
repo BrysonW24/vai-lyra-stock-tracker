@@ -4,6 +4,7 @@ import { HeadlineFigure, Tag } from '@/components/ScreenKit';
 import { STRONG_SCORE } from '@/lib/score-bands';
 import { APPROACHING_RULE, nearPriceLevel } from '@/lib/watchlist-rule';
 import { isKnown } from '@/lib/score-words';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 interface Row {
   triggerState?: string | null;
@@ -38,27 +39,30 @@ export function strongCount(rows: ReadonlyArray<{ scanned?: boolean; signalScore
  */
 export function CountLine({ watching, near, strong = 0, counts }: { watching: number; near: number; strong?: number; counts: Count[] }) {
   return (
-    <details className="group" data-watch-counts aria-label="Your watchlist in numbers">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden">
-        <HeadlineFigure value={String(watching)} unit="watching" tags={
-          <>
-            {near > 0 ? <Tag kind="caution">{`${near} near your level`}</Tag> : null}
-            {strong > 0 ? <Tag kind="good">{`${strong} strong`}</Tag> : null}
-          </>
-        } />
-      </summary>
-      <dl className="mt-2 space-y-2 text-sm">
-        {counts.map((count) => (
-          <div key={count.label}>
-            <dt className="flex justify-between gap-3 font-semibold text-ink">
-              <span data-count-label>{count.label}</span>
-              <span className="font-mono tabular-nums">{count.value}</span>
-            </dt>
-            <dd className="text-xs text-ink-3">{count.rule}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
+    <>
+      <details className="group" data-watch-counts aria-label="Your watchlist in numbers">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden">
+          <HeadlineFigure value={String(watching)} unit="watching" tags={
+            <>
+              {near > 0 ? <Tag kind="caution">{`${near} near your level`}</Tag> : null}
+              {strong > 0 ? <Tag kind="good">{`${strong} strong`}</Tag> : null}
+            </>
+          } />
+        </summary>
+        <dl className="mt-2 space-y-2 text-sm">
+          {counts.map((count) => (
+            <div key={count.label}>
+              <dt className="flex justify-between gap-3 font-semibold text-ink">
+                <span data-count-label>{count.label}</span>
+                <span className="font-mono tabular-nums">{count.value}</span>
+              </dt>
+              <dd className="text-xs text-ink-3">{count.rule}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+      <ScoreLabel />
+    </>
   );
 }
 
