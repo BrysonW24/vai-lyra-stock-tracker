@@ -31,7 +31,7 @@ export function pageGuide(path: string, reader: PageReader): [label: string, fac
         ? ['Notification limits', 'Solo shows changes while Lyra is open. There is no notification delivery in Solo. The free account link is optional. Never suggest connecting a delivery channel or sending a test from Solo.']
         : ['Notifications', [
             ...(visitor ? ['The reader is looking around without an account, so these settings are switched off until they sign in or create an account.'] : []),
-            'Send to lists delivery channels and Tell me about selects alerts. How many chooses more or fewer alerts by setup score. Quiet hours opens the schedule. Save keeps the settings and is separate from Send a test, which needs push enabled on that device. An account set to briefings only shows fewer of these. Never assume a channel is connected or claim a message was delivered.',
+            'Send to lists delivery channels and Tell me about selects alerts. How many chooses more or fewer alerts by score. Quiet hours opens the schedule. Save keeps the settings and is separate from Send a test, which needs push enabled on that device. An account set to briefings only shows fewer of these. Never assume a channel is connected or claim a message was delivered.',
           ].join(' ')];
     case '/themes':
       return ['World Radar', 'Dated written research on themes and their companies. Highest score ranks confidence in the written case, Most capital ranks capital going in, and Least crowded puts lower crowding first. The scores run from 0 to 100. They are neither live scan scores nor probabilities. Open a theme for its companies.'];

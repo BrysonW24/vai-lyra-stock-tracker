@@ -18,7 +18,7 @@ import { VoicePreview } from './VoicePreview';
 import { DEFAULT_NOTIFICATION_PREFERENCES, type NotificationPreferences, type VoiceId } from '@/lib/notifications/types';
 import { VOICE_PRESETS, voicePreset } from '@/lib/notifications/voice';
 import { HowManyAlerts } from '@/components/notifications/HowManyAlerts';
-import { howMany, howManySends, HOW_MANY_NAME } from '@/components/notifications/how-many';
+import { ALWAYS_COME, howMany, howManySends, HOW_MANY_NAME } from '@/components/notifications/how-many';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 import { deviceTimezone } from '@/lib/timezone';
 import { AlertModeChoice, ImportantAlerts } from './AlertModeChoice';
@@ -427,6 +427,7 @@ export function PushNotificationSetup() {
             <>
               <HowManyAlerts floor={prefs.minRelevanceScore} savedFloor={savedPrefs.current.minRelevanceScore}
                 onChange={(minRelevanceScore) => updatePrefs({ minRelevanceScore })} />
+              <p className="text-sub text-ink-2">{ALWAYS_COME}</p>
               {scoreHelp}
               <p className="text-xs text-ink-3">Nothing changes until you press Save.</p>
             </>

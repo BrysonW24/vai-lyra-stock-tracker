@@ -4,7 +4,8 @@ import { ChoiceList } from '@/components/ScreenKitForms';
 import { floorFor, howMany, howManySends, HOW_MANY_NAME, type HowMany } from '@/components/notifications/how-many';
 
 /**
- * The choice inside the "How many" sheet: More or Fewer, each saying what it sends. A reader whose saved number is
+ * The choice inside the "How many" sheet: More or Fewer, each saying what it sends. The names are the bare words:
+ * the page has a "More alerts" row of its own, which opens other kinds of alert. A reader whose saved number is
  * neither also sees Your own, chosen until they pick another; it stays listed so they can go back to it before saving.
  */
 export function HowManyAlerts({ floor, savedFloor, onChange }: {
@@ -20,7 +21,7 @@ export function HowManyAlerts({ floor, savedFloor, onChange }: {
       mark="check"
       label="How many alerts"
       value={howMany(floor)}
-      choices={choices.map((choice) => ({ value: choice, label: `${HOW_MANY_NAME[choice]}${choice === 'own' ? '' : ' alerts'}`, second: howManySends(choice, savedFloor) }))}
+      choices={choices.map((choice) => ({ value: choice, label: HOW_MANY_NAME[choice], second: howManySends(choice, savedFloor) }))}
       onChange={(choice) => onChange(floorFor(choice, savedFloor))}
     />
   );

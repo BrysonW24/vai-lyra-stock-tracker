@@ -35,7 +35,7 @@ describe('V4-072: what the score levels mean', () => {
     const help = document.getElementById('score-floor-help');
     expect(help?.textContent).toMatch(/60 and above is a setup that is forming/);
     expect(help?.textContent).toMatch(/75 and above is a strong one/);
-    expect(screen.getByRole('radio', { name: 'More alerts' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'More' })).toBeTruthy();
   });
 });
 
