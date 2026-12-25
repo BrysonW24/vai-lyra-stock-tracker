@@ -102,7 +102,7 @@ const weekday = (day: string) => {
   return WEEKDAYS[new Date(Date.UTC(year, month - 1, date)).getUTCDay()]!;
 };
 /** "Wed 23 Dec" */
-const dayOfWeekWords = (day: string) => `${weekday(day)} ${parts(day)[2]} ${MONTHS[parts(day)[1] - 1]}`;
+export const dayOfWeekWords = (day: string) => `${weekday(day)} ${parts(day)[2]} ${MONTHS[parts(day)[1] - 1]}`;
 /** More names than this and the sentence gives the first three and counts the rest: a broker file can bring thirty with no date. */
 const NAMED = 4;
 const list = (names: string[]) => {
@@ -165,7 +165,7 @@ export function canDrawYou(holdings: PortfolioHolding[]): boolean {
   return holdings.length > 0 && holdings.every((holding) => currencyOf(holding) === 'USD');
 }
 
-const WHY: Record<NotInLine, string> = {
+export const WHY: Record<NotInLine, string> = {
   price: 'no price',
   rate: 'no exchange rate',
   closes: 'no daily prices read',
