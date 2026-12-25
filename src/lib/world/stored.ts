@@ -7,6 +7,7 @@
  * the board is read live, exactly as before.
  */
 import { env } from '@/lib/env';
+import { keptRead, type KeptAnswer } from '@/lib/reads/kept-read';
 import type { DailyBars } from './compute';
 import contract from '../../../contracts/world/instruments.json';
 import type { WorldInstrument } from './instruments';
@@ -44,8 +45,13 @@ const MEMO_MS = 15 * 60_000;
 
 let memo: { at: number; series: Map<string, StoredSeries> } | null = null;
 
+/** Thirty calendar days: the eleven sessions a theme's two weeks need, long holidays included, in a third of the pages. */
+const THEME_WINDOW_DAYS = 30;
+const themeSessions = keptRead<Map<string, StoredSeries>>({ freshMs: MEMO_MS });
+
 export function resetStoredSessionsForTests(): void {
   memo = null;
+  themeSessions.forget();
 }
 
 export function toSeries(rows: readonly Row[]): Map<string, StoredSeries> {
@@ -76,30 +82,54 @@ export async function readStoredSessions(
 ): Promise<Map<string, StoredSeries>> {
   if (!url || !key) return new Map();
   if (memo && nowMs - memo.at >= 0 && nowMs - memo.at < MEMO_MS) return memo.series;
-  const since = new Date(nowMs - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const rows: Row[] = [];
   try {
-    const signal = AbortSignal.timeout(TIMEOUT_MS);
-    const page = async (index: number): Promise<Row[]> => {
-      const query = `select=symbol,session_date,close&session_date=gte.${since}&order=symbol,session_date&limit=${PAGE}&offset=${index * PAGE}`;
-      const res = await fetchImpl(`${url}/rest/v1/world_sessions?${query}`, { headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: 'no-store', signal });
-      if (!res.ok) throw new Error('world_sessions not readable');
-      return (await res.json()) as Row[];
-    };
-    // The first page alone: a missing table or a short one costs a single request.
-    const first = await page(0);
-    rows.push(...first);
-    for (let from = 1, more = first.length === PAGE; more && from < MAX_PAGES; from += PARALLEL) {
-      const batch = await Promise.all(Array.from({ length: PARALLEL }, (_, i) => page(from + i)));
-      for (const part of batch) rows.push(...part);
-      more = batch.every((part) => part.length === PAGE);
-    }
+    const series = toSeries(await readRows(nowMs, WINDOW_DAYS, fetchImpl, url, key));
+    memo = { at: nowMs, series };
+    return series;
   } catch {
     return new Map();
   }
-  const series = toSeries(rows);
-  memo = { at: nowMs, series };
-  return series;
+}
+
+/**
+ * The recorded closes the themes are worked from: fewer days, a second try, and the last good answer when neither is
+ * answered (lib/reads/kept-read.ts). Home's two cards ask at the same moment and share the one read. A table with no
+ * rows is not an answer here: the job writes it every market day.
+ */
+export async function readThemeSessions(
+  nowMs: number = Date.now(),
+  fetchImpl: typeof fetch = fetch,
+  url: string | undefined = env.NEXT_PUBLIC_SUPABASE_URL,
+  key: string | undefined = env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+): Promise<KeptAnswer<Map<string, StoredSeries>>> {
+  if (!url || !key) return { status: 'failed' };
+  return themeSessions.ask(async () => {
+    const series = toSeries(await readRows(nowMs, THEME_WINDOW_DAYS, fetchImpl, url, key));
+    if (!series.size) throw new Error('world_sessions is empty');
+    return series;
+  }, { now: nowMs });
+}
+
+/** Every recorded close of the last `windowDays`, a page at a time inside one time limit. Throws when any page is not answered. */
+async function readRows(nowMs: number, windowDays: number, fetchImpl: typeof fetch, url: string, key: string): Promise<Row[]> {
+  const since = new Date(nowMs - windowDays * 86_400_000).toISOString().slice(0, 10);
+  const rows: Row[] = [];
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  const page = async (index: number): Promise<Row[]> => {
+    const query = `select=symbol,session_date,close&session_date=gte.${since}&order=symbol,session_date&limit=${PAGE}&offset=${index * PAGE}`;
+    const res = await fetchImpl(`${url}/rest/v1/world_sessions?${query}`, { headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: 'no-store', signal });
+    if (!res.ok) throw new Error('world_sessions not readable');
+    return (await res.json()) as Row[];
+  };
+  // The first page alone: a missing table or a short one costs a single request.
+  const first = await page(0);
+  rows.push(...first);
+  for (let from = 1, more = first.length === PAGE; more && from < MAX_PAGES; from += PARALLEL) {
+    const batch = await Promise.all(Array.from({ length: PARALLEL }, (_, i) => page(from + i)));
+    for (const part of batch) rows.push(...part);
+    more = batch.every((part) => part.length === PAGE);
+  }
+  return rows;
 }
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];

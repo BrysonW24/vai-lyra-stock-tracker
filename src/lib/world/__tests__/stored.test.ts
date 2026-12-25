@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readWorldSnapshot } from '../fetch';
 import { WORLD_INSTRUMENTS } from '../instruments';
-import { isCurrent, readStoredSessions, resetStoredSessionsForTests, toSeries } from '../stored';
+import { isCurrent, readStoredSessions, readThemeSessions, resetStoredSessionsForTests, toSeries } from '../stored';
 
 const nikkei = WORLD_INSTRUMENTS.find((i) => i.symbol === '^N225')!;
 const yen = WORLD_INSTRUMENTS.find((i) => i.symbol === 'JPY=X')!;
@@ -45,6 +45,34 @@ describe('readStoredSessions', () => {
     const missing = vi.fn(async () => new Response('{}', { status: 404 }));
     expect((await readStoredSessions(0, missing as typeof fetch, undefined, undefined)).size).toBe(0);
     expect((await readStoredSessions(0, missing as typeof fetch, 'https://db.test', 'anon')).size).toBe(0);
+  });
+});
+
+describe('readThemeSessions', () => {
+  const now = at('2026-12-07T00:00:00Z');
+  const ask = (impl: unknown, when = now) => readThemeSessions(when, impl as typeof fetch, 'https://db.test', 'anon');
+  const down = () => vi.fn(async () => new Response('{}', { status: 503 }));
+  const up = () => vi.fn(async (_address: string) => Response.json([row('NVDA', '2026-12-03', 100), row('NVDA', '2026-12-04', 90)]));
+
+  it('asks for thirty days, and Home\'s two cards share the one read', async () => {
+    const impl = up();
+    const both = await Promise.all([ask(impl), ask(impl)]);
+    expect(both.map(({ status }) => status)).toEqual(['new', 'new']);
+    expect(impl).toHaveBeenCalledTimes(1);
+    expect(new URL(impl.mock.calls[0]![0]).searchParams.get('session_date')).toBe('gte.2026-11-07');
+  });
+
+  it('gives the last good closes marked old when two tries are not answered, and failed with none', async () => {
+    const impl = down();
+    expect(await ask(impl)).toEqual({ status: 'failed' });
+    expect(impl).toHaveBeenCalledTimes(2);
+    await ask(up());
+    const later = await ask(down(), now + 16 * 60_000);
+    expect(later.status === 'old' && later.value.get('NVDA')?.latest).toBe('2026-12-04');
+  });
+
+  it('never takes an empty table for closes', async () => {
+    expect(await ask(vi.fn(async () => Response.json([])))).toEqual({ status: 'failed' });
   });
 });
 

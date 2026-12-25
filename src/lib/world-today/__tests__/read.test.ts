@@ -61,4 +61,23 @@ describe('the stored market charts', () => {
     await ask(up, ['A', 'B'], NOW + 11 * 60_000);
     expect(up.mock.calls.length).toBeGreaterThan(asked);
   });
+
+  it('asks a second time by itself when the first is not answered', async () => {
+    const up = database([summary()], [row('A'), row('B')]);
+    let first = true;
+    const once = vi.fn(async (address: string) => {
+      if (!first) return up(address);
+      first = false;
+      throw new Error('timeout');
+    });
+    const read = await ask(once);
+    expect(read).toMatchObject({ status: 'ok' });
+    expect(read).not.toHaveProperty('old');
+  });
+
+  it('gives the last good read marked old when a later one fails', async () => {
+    await ask(database([summary()], [row('A'), row('B')]));
+    const down = vi.fn(async () => new Response('', { status: 500 }));
+    expect(await ask(down, ['A', 'B'], NOW + 11 * 60_000)).toMatchObject({ status: 'ok', old: true, latest: { summary: { as_of: '2026-12-24' } } });
+  });
 });

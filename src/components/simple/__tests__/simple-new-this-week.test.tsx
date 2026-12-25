@@ -32,6 +32,18 @@ it('says a figure did not load, and never gives it as nought', () => {
   expect(names()).toEqual(['Small caps did not load', 'Government contracts did not load', 'Themes did not load']);
 });
 
+it('offers Try again only when something did not load, or the themes are from an earlier read, said with their day', () => {
+  const week = { since: '2026-12-11', smallCaps: [], contracts: 0, themes: ['Quantum'] };
+  const { rerender } = render(<SimpleNewThisWeek week={week} />);
+  const again = () => screen.queryByRole('button', { name: 'Try again' });
+  expect(again()).toBeNull();
+  rerender(<SimpleNewThisWeek week={{ ...week, contracts: null }} />);
+  expect(again()).toBeTruthy();
+  rerender(<SimpleNewThisWeek week={{ ...week, themesTo: '2026-12-17' }} />);
+  expect(again()).toBeTruthy();
+  expect(tiles()[2]).toEqual(['1', 'New themes to Thu 17 Dec', '/themes']);
+});
+
 it('holds the same three tiles while it waits, with no figure', () => {
   const { container } = render(<SimpleNewThisWeek />);
   expect(tiles().map(([figure]) => figure)).toEqual([undefined, undefined, undefined]);
