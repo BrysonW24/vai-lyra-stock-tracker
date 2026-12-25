@@ -52,7 +52,7 @@ const LOCK_SAID = {
  * line and More. What a reset clears stays in sight above the button, never behind More, since on Solo
  * this device holds the only copy of the book.
  */
-export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
+export function AdvancedSettings({ scanCount }: { /** null: the names could not be read. */ scanCount?: number | null }) {
   const soloMode = !isSupabaseConfigured();
   const [lock, setLock] = useState<LockSettings>(DEFAULT_LOCK);
   const [open, setOpen] = useState(false);
@@ -135,7 +135,7 @@ export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
             setOpen(true);
           }}
         />
-        <PlainRow name="Scan list" value={scanCount ? `${scanCount} ${scanCount === 1 ? 'name' : 'names'}` : undefined} href="/settings" icon={List} chevron />
+        <PlainRow name="Scan list" value={scanCount === null ? 'Could not be read' : scanCount ? `${scanCount} ${scanCount === 1 ? 'name' : 'names'}` : undefined} href="/settings" icon={List} chevron />
         <PlainRow name="Strategy rules" href="/settings/rules" icon={Target} chevron />
       </ListCard>
 
