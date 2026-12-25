@@ -114,6 +114,17 @@ describe('GET /api/trading/pretend-trades/<id>/prices', () => {
     expect((await ask()).body.share).toEqual({ state: 'no_price', symbol: 'TXN', why: 'not_read' });
   });
 
+  it('gives no line that disagrees with the result Lyra kept, and leaves the other alone', async () => {
+    // The fifth trading day after 15 December is the 22nd. TXN's closes are restated for a 5-for-4 split not listed yet.
+    const days = [...DAYS, '2026-12-22'];
+    const restated: Record<string, number[]> = { TXN: [156, 158.4, 168, 166.72, 166.72], QQQ: [...PRICES.QQQ!, 606] };
+    market.closes.mockImplementation(async (symbol: string) => ({ dates: days, closes: restated[symbol], lastDayFinished: true }));
+    db.rows = [idea({ return_5d: 4.2, index_return_5d: 1 })];
+    const { body } = await ask();
+    expect(body.share).toEqual({ state: 'no_price', symbol: 'TXN', why: 'no_match' });
+    expect(body.index).toMatchObject({ state: 'ready', to: '2026-12-22' });
+  });
+
   it('never asks for the prices of a retired name', async () => {
     // ANSS is retired by hand, so this holds with no database.
     db.rows = [idea({ symbol: 'ANSS' })];

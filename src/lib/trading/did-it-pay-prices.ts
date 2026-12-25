@@ -48,7 +48,8 @@ export type PriceLine =
       /**
        * 'no_start': no price was kept at the buy. 'no_fund': Lyra has no index fund for this currency. 'not_read': the
        * source gave no closes that reach back to the buy. 'no_match': its close on the day of the buy is nowhere near
-       * the price paid, as when it has restated its closes for a split its list of splits does not have yet.
+       * the price paid, or a later one disagrees with the result Lyra kept for that day, as when it has restated its
+       * closes for a split its list of splits does not have yet.
        */
       why: 'no_start' | 'no_fund' | 'not_read' | 'no_match';
     };
@@ -96,26 +97,48 @@ export function priceLine(symbol: string, from: { on: string; price: number }, c
   };
 }
 
+/** A result Lyra kept: the day it was checked at the close, and the change from the price paid, in percent. */
+export type KeptResult = { on: string; pct: number };
+
+/** The source corrects a close by a hair now and then. The smallest split anyone makes moves a price by more than this. */
+const SAME_RESULT = 0.02;
+
+/**
+ * The line, unless it disagrees with a kept result. The nightly job measures each one from the same day, the same
+ * price and the same day's close, so the two are the same sum. This is what stops a small split, such as 5-for-4,
+ * which a hard day's trading could pass for on the day of the buy. A checked day the line has no close for says nothing.
+ */
+export function unlessItDisagrees(line: PriceLine, kept: readonly KeptResult[]): PriceLine {
+  if (line.state !== 'ready') return line;
+  const agrees = kept.every(({ on, pct }) => {
+    const point = line.points.find((each) => each.on === on);
+    return !point || Math.abs((100 + point.pct) / (100 + pct) - 1) <= SAME_RESULT;
+  });
+  return agrees ? line : { state: 'no_price', symbol: line.symbol, why: 'no_match' };
+}
+
 /** A year of closes is what the app reads most and so has to hand. Five years only for a buy a year does not reach. */
 const YEAR_REACHES_DAYS = 360;
 export function rangeFor(from: string, now: Date): ClosesRange {
   return now.getTime() - Date.parse(`${from}T00:00:00Z`) > YEAR_REACHES_DAYS * 86_400_000 ? '5y' : '1y';
 }
 
-async function readLine(symbol: string, on: string, price: number, now: Date): Promise<PriceLine> {
+async function readLine(symbol: string, on: string, price: number, kept: readonly KeptResult[], now: Date): Promise<PriceLine> {
   // A retired ticker can now be another company, so its closes are never asked for.
   if (await isRetired(symbol)) return { state: 'no_price', symbol, why: 'not_read' };
   const [closes, actions] = await Promise.all([
     readDailyCloses(symbol, rangeFor(on, now)),
     readActions(symbol, now.getTime()).catch(() => null),
   ]);
-  return priceLine(symbol, { on, price }, closes, actions && actions.splitsKnown !== false ? actions.splits : null);
+  return unlessItDisagrees(priceLine(symbol, { on, price }, closes, actions && actions.splitsKnown !== false ? actions.splits : null), kept);
 }
 
 /** Both lines for one trade. Each is read apart, so one that cannot be read never takes the other with it. */
 export async function readTradePrices(trade: PretendTrade, fundPaid: number | null, now: Date): Promise<TradePrices> {
-  const share = trade.boughtPrice === null ? null : readLine(trade.symbol, trade.countedFrom, trade.boughtPrice, now);
-  const index = trade.indexSymbol && fundPaid !== null ? readLine(trade.indexSymbol, trade.countedFrom, fundPaid, now) : null;
+  const kept = (which: 'pct' | 'indexPct'): KeptResult[] =>
+    trade.steps.flatMap(({ dueOn, move }) => (dueOn !== null && move !== null && move[which] !== null ? [{ on: dueOn, pct: move[which] }] : []));
+  const share = trade.boughtPrice === null ? null : readLine(trade.symbol, trade.countedFrom, trade.boughtPrice, kept('pct'), now);
+  const index = trade.indexSymbol && fundPaid !== null ? readLine(trade.indexSymbol, trade.countedFrom, fundPaid, kept('indexPct'), now) : null;
   return {
     share: (await share) ?? { state: 'no_price', symbol: trade.symbol, why: 'no_start' },
     index: (await index) ?? { state: 'no_price', symbol: trade.indexSymbol, why: tradingCurrency(trade.symbol) === null ? 'no_fund' : 'no_start' },

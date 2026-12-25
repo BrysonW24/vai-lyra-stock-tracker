@@ -1,7 +1,7 @@
 /** The two lines behind "Did it pay?": measured from the price kept at the buy, and never made up. */
 import { describe, expect, it } from 'vitest';
 import type { DailyCloses } from '@/lib/market/daily-closes';
-import { priceLine, rangeFor } from '../did-it-pay-prices';
+import { priceLine, rangeFor, unlessItDisagrees } from '../did-it-pay-prices';
 
 const closes = (days: Record<string, number>, lastDayFinished = true): DailyCloses => ({ dates: Object.keys(days), closes: Object.values(days), lastDayFinished });
 const BOUGHT = { on: '2026-12-15', price: 200 };
@@ -57,6 +57,36 @@ describe('one line from the price paid', () => {
 
   it('says when the last point is from a session still open', () => {
     expect(priceLine('TXN', BOUGHT, { ...WEEK, lastDayFinished: false }, [])).toMatchObject({ to: '2026-12-18', lastDayFinished: false });
+  });
+});
+
+describe('beside the results Lyra kept', () => {
+  const noMatch = { state: 'no_price', symbol: 'TXN', why: 'no_match' };
+  // The same week after a 5-for-4 split nobody has listed yet: every close four fifths of what it was.
+  const restated = closes(Object.fromEntries(WEEK.dates.map((day, at) => [day, WEEK.closes[at]! / 1.25])));
+
+  it('draws the line when it agrees, a corrected close and a day with no close included', () => {
+    const line = priceLine('TXN', BOUGHT, WEEK, []);
+    expect(unlessItDisagrees(line, [])).toBe(line);
+    expect(unlessItDisagrees(line, [{ on: '2026-12-18', pct: 4.2 }])).toBe(line);
+    expect(unlessItDisagrees(line, [{ on: '2026-12-18', pct: 3.1 }])).toBe(line);
+    expect(unlessItDisagrees(line, [{ on: '2026-12-22', pct: 40 }])).toBe(line);
+  });
+
+  it('shows no line for a small split the day of the buy cannot tell from a hard day', () => {
+    const line = priceLine('TXN', BOUGHT, restated, []);
+    expect(line.state).toBe('ready');
+    expect(unlessItDisagrees(line, [{ on: '2026-12-18', pct: 4.2 }])).toEqual(noMatch);
+  });
+
+  it('asks every kept result, not only the last', () => {
+    const line = priceLine('TXN', BOUGHT, WEEK, []);
+    expect(unlessItDisagrees(line, [{ on: '2026-12-17', pct: 20 }, { on: '2026-12-18', pct: 4.2 }])).toEqual(noMatch);
+  });
+
+  it('passes on a line that could not be read as it is', () => {
+    const none = priceLine('TXN', BOUGHT, null, []);
+    expect(unlessItDisagrees(none, [{ on: '2026-12-18', pct: 4.2 }])).toBe(none);
   });
 });
 
