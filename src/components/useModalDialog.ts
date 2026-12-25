@@ -40,7 +40,12 @@ export function useModalDialog({ open, container, initialFocus, onEscape }: Moda
     const shown = document.documentElement.clientWidth;
     const bar = shown > 0 ? window.innerWidth - shown : 0;
     document.body.style.overflow = 'hidden';
-    if (bar > 0) document.body.style.paddingRight = `${parseFloat(getComputedStyle(document.body).paddingRight || '0') + bar}px`;
+    // The page is laid out with the bar gone before the room is added. Done in one go, the page's own width never changes
+    // and Safari's engine leaves the panel's cover at the size it had beside the bar, with a strip undimmed.
+    if (bar > 0) {
+      document.body.getBoundingClientRect();
+      document.body.style.paddingRight = `${parseFloat(getComputedStyle(document.body).paddingRight || '0') + bar}px`;
+    }
 
     const onKey = (event: KeyboardEvent) => {
       const current = container.current;
@@ -53,6 +58,8 @@ export function useModalDialog({ open, container, initialFocus, onEscape }: Moda
       document.removeEventListener('keydown', onKey);
       unregister?.();
       document.body.style.overflow = previousOverflow;
+      // The same the other way, for what is fixed to the page's edges.
+      if (bar > 0) document.body.getBoundingClientRect();
       document.body.style.paddingRight = previousPadding;
       opener?.focus?.();
     };

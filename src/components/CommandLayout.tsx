@@ -191,7 +191,9 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
   return (
     <HomeGradientProvider taken={gradientTaken(gradientHolder, shown)}>
     <HomeCardsProvider value={cards}>
-      <div className="flex items-center justify-end gap-2 min-[375px]:gap-3">
+      {/* The wider gap is for 375 and up. Safari's engine leaves a scroll bar out of that width, so it is asked for from 366:
+          else the gap would change, and Refresh move, as a panel hides the bar. */}
+      <div className="flex items-center justify-end gap-2 min-[366px]:gap-3">
         {/* Keep the page heading inside the row so it doesn't add an extra stack gap. */}
         <h1 className="sr-only">Home</h1>
         <div className="min-w-0 flex-1">{leading}</div>
