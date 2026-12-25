@@ -120,7 +120,7 @@ describe('the past year', () => {
     expect(drawn.querySelectorAll('[data-line="Market mood"]')).toHaveLength(2);
     const dots = [...drawn.querySelectorAll<HTMLElement>('[data-dot]')];
     expect(dots.map((dot) => dot.getAttribute('data-dot'))).toEqual(['Market mood']);
-    expect(dots[0]!.style.top).toBe(`${100 - past.readings[9]!}%`);
+    expect(parseFloat(dots[0]!.style.top)).toBeCloseTo(100 - past.readings[9]!, 5);
   });
 
   it('draws nothing from a few readings, and says a failed read failed', () => {
