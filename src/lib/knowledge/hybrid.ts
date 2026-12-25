@@ -10,7 +10,7 @@
  * the vector rerank evolve independently. buildHybridKnowledgeBlock is a drop-in for the chat route.
  */
 import knowledgeData from '@/lib/generated/knowledge.json';
-import { guideTitle, retrieveKnowledge, type KnowledgeChunk, type KnowledgeHit } from './retrieve';
+import { guideLabel, retrieveKnowledge, type KnowledgeChunk, type KnowledgeHit } from './retrieve';
 import { buildVectorIndex, vectorizeQuery, cosine, type VectorIndex } from './vectorize';
 
 const CHUNKS: KnowledgeChunk[] = (knowledgeData as { chunks: KnowledgeChunk[] }).chunks;
@@ -92,7 +92,7 @@ export function buildHybridKnowledgeBlock(query: string): string {
       const cut = text.lastIndexOf(' ', MAX_CHUNK_CHARS);
       text = `${text.slice(0, cut > 0 ? cut : MAX_CHUNK_CHARS)} ...`;
     }
-    const entry = `[${guideTitle(hit)} - ${hit.heading}] ${text}`;
+    const entry = `${guideLabel(hit)} ${text}`;
     if (used + entry.length > MAX_BLOCK_CHARS) break;
     lines.push(entry);
     used += entry.length;
