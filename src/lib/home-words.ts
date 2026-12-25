@@ -1,4 +1,4 @@
-import { listingOf } from '@/lib/price-as-of';
+import { listingOf, priceDayOf, scanPriceReach } from '@/lib/price-as-of';
 import { localDayIso, sessionDayWords } from '@/lib/local-day';
 import { knownGroupName } from '@/lib/group-names';
 import type { DashboardData } from '@/types/scanner';
@@ -10,14 +10,27 @@ export interface MarketSession {
   open: boolean;
   /** The session's day on that exchange's own clock, as the cards date a row. */
   day: string;
+  /** The session is over, and a price in it is from before its close. */
+  early?: boolean;
 }
 
 /**
- * The session each exchange's scanned rows are from, read from the rows themselves and never from the clock. A row is
- * dated on its own exchange (`moveSession`): New York and Sydney close on different days for most of Sydney's day. An
- * exchange is open while any of its rows still moves; otherwise its day is its newest row's.
+ * What a stored scan row's price is, when the live read did not answer for it. The scan runs through the session and its
+ * row does not say whether the day had ended, so its own stamp does. Null for any other row: a live one says so itself.
  */
-export function marketSessions(data: { signals: readonly MoveSource[]; unavailable?: boolean }): MarketSession[] {
+function storedReach(signal: MoveSource, now: Date): 'open' | 'early' | 'close' | null {
+  if (signal.priceFinal !== undefined || signal.sessionDate || signal.priceDay || signal.asOf || !listingOf(signal.symbol).sessions) return null;
+  const day = priceDayOf({ symbol: signal.symbol, lastUpdated: signal.lastUpdated });
+  return day ? scanPriceReach(signal.symbol, signal.lastUpdated, day, now) : null;
+}
+
+/**
+ * The session each exchange's scanned rows are from, read from the rows themselves. Only a stored row needs the clock,
+ * to tell a session still open. A row is dated on its own exchange (`moveSession`): New York and Sydney close on
+ * different days for most of Sydney's day. An exchange is open while any of its rows still moves; otherwise its day is
+ * its newest row's.
+ */
+export function marketSessions(data: { signals: readonly MoveSource[]; unavailable?: boolean }, now: Date = new Date()): MarketSession[] {
   if (data.unavailable) return [];
   const byMarket = new Map<string, MarketSession>();
   for (const signal of data.signals) {
@@ -27,7 +40,11 @@ export function marketSessions(data: { signals: readonly MoveSource[]; unavailab
     const listing = listingOf(signal.symbol);
     const market = listing.sessions ?? listing.place;
     const known = byMarket.get(market);
-    byMarket.set(market, { market, open: Boolean(known?.open) || session.open, day: known && known.day > session.day ? known.day : session.day });
+    const reach = storedReach(signal, now);
+    const open = Boolean(known?.open) || session.open || reach === 'open';
+    // Only the newest day is named, so only a price from that day can be from before its close.
+    const early = (reach === 'early' && !(known && known.day > session.day)) || Boolean(known?.early && known.day >= session.day);
+    byMarket.set(market, { market, open, day: known && known.day > session.day ? known.day : session.day, ...(early ? { early: true } : {}) });
   }
   // The earlier close first, as the day went: New York's, then Sydney's.
   return [...byMarket.values()].sort((a, b) => a.day.localeCompare(b.day) || a.market.localeCompare(b.market));
@@ -35,14 +52,19 @@ export function marketSessions(data: { signals: readonly MoveSource[]; unavailab
 
 /**
  * Which close Home's scanned rows are from, in one short line: "Friday's close" or "Session open" when every exchange
- * agrees, else each exchange once: "Closes: US Thursday, ASX Friday", "US session open, ASX Friday's close". Null when
- * no real row carries a day.
+ * agrees, else each exchange once: "Closes: US Thursday, ASX Friday", "US session open, ASX Friday's close". A price
+ * from before the close is never called it: "Some from before Friday's close". Null when no real row carries a day.
  */
 export function sessionWords(sessions: readonly MarketSession[], now?: Date): string | null {
   const [first] = sessions;
   if (!first) return null;
   const words = (session: MarketSession) => sessionDayWords(session.day, now);
   if (sessions.every((session) => session.open)) return 'Session open';
+  if (sessions.some((session) => session.early && !session.open)) {
+    const alike = sessions.every((session) => session.early && !session.open && session.day === first.day);
+    if (alike) return `Some from before ${words(first)}'s close`;
+    return sessions.map((session) => `${session.market} ${session.open ? 'session open' : `${session.early ? 'some from before ' : ''}${words(session)}'s close`}`).join(', ');
+  }
   if (sessions.every((session) => !session.open && session.day === first.day)) return `${words(first)}'s close`;
   if (sessions.every((session) => !session.open)) return `Closes: ${sessions.map((session) => `${session.market} ${words(session)}`).join(', ')}`;
   const open = sessions.filter((session) => session.open).map((session) => `${session.market} session open`);

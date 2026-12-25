@@ -61,7 +61,7 @@ export interface HomeSourceOptions {
  * Nothing at all over samples or a failed read: no source is claimed for figures that are not there.
  */
 export function homeSourceLines(data: DashboardData, { now, shown = [], onDevice = data.mode === 'solo' }: HomeSourceOptions = {}): string[] {
-  const sessions = marketSessions(data);
+  const sessions = marketSessions(data, now);
   const closes = sessionWords(sessions, now);
   if (!closes) return [];
   const real = data.signals.filter((signal) => !signal.sample);

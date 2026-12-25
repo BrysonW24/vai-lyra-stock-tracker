@@ -41,6 +41,21 @@ describe('the lines under Home', () => {
     expect(lines([row(noDay)])[1]).toBe("Thursday's close");
   });
 
+  // The live read failed, so the row is the scan's own: an hourly bar's stamp, and no word on whether its day had ended.
+  it("calls a stored price the day's close only when its bar reached the close", () => {
+    const stored = (lastUpdated: string, extra: Partial<SignalRow> = {}) => row({ priceDay: undefined, priceFinal: undefined, scoredDay: undefined, lastUpdated, ...extra });
+    const midday = stored('2026-12-11T17:30:00Z');
+    expect(lines([midday])[1]).toBe("Some from before Friday's close");
+    expect(lines([stored('2026-12-11T20:30:00Z')])[1]).toBe("Friday's close");
+    expect(lines([midday], {}, { now: new Date('2026-12-11T18:00:00Z') })[1]).toBe('Session open');
+    expect(lines([midday, asx()])[1]).toBe("ASX Friday's close, US some from before Friday's close");
+    // Noon in Sydney on Friday, read on Saturday.
+    expect(lines([stored('2026-12-11T01:00:00Z', { symbol: 'BHP.AX' })])[1]).toBe("Some from before Friday's close");
+    // Only the newest day is named, so an older row says nothing about it.
+    expect(lines([stored('2026-12-10T17:30:00Z'), row()])[1]).toBe("Friday's close");
+    expect(lines([row(), stored('2026-12-10T17:30:00Z')])[1]).toBe("Friday's close");
+  });
+
   it('always names the scores, with their own close when it is not the prices', () => {
     expect(lines([row(), row({ scoredDay: '2026-12-10' })])[2]).toBe('Scores: Lyra, not all from one close');
     expect(lines([row({ scoredDay: '2026-12-10' }), row({ scoredDay: '2026-12-10' })])[2]).toBe('Scores: Lyra, Thu 10 Dec close');

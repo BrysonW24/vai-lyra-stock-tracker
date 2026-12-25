@@ -203,6 +203,25 @@ export function lastFinishedSession(symbol: string, now: Date): string {
   return tradingDayAtOrBefore(closed ? today : dayBefore(today), symbol);
 }
 
+/** The day a price stamped at `stamp` is from, on its listing's own clock. Null for a stamp that cannot be read. */
+export function listingDay(symbol: string, stamp: string | null | undefined): string | null {
+  const at = stamp ? new Date(stamp) : null;
+  return at && Number.isFinite(at.getTime()) ? dayIn(at, zoneOf(symbol)) : null;
+}
+
+/** The scan stamps an hourly bar with the time it opened, so the bar that ends at the close is stamped up to an hour before. */
+const BAR_MS = 3_600_000;
+
+/**
+ * What a scan's price from `day` is: from a session still `open`, from before that session's close (`early`), or its
+ * `close`. Told from the bar's own stamp and the exchange's hours. US and ASX listings only.
+ */
+export function scanPriceReach(symbol: string, stamp: string | null | undefined, day: string, now: Date): 'open' | 'early' | 'close' {
+  if (lastFinishedSession(symbol, now) < day) return 'open';
+  const at = stamp ? Date.parse(stamp) : Number.NaN;
+  return Number.isFinite(at) && lastFinishedSession(symbol, new Date(at + BAR_MS)) >= day ? 'close' : 'early';
+}
+
 /**
  * Where a screen's prices came from: "Yahoo Finance", or every source when a price names another. A price names its
  * source only when that is not Yahoo's own chart, as an Australian close can.
