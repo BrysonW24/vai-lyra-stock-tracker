@@ -105,6 +105,19 @@ describe('the sales in an Interactive Brokers statement', () => {
   const position = (code: string, quantity: number) => `Open Positions,Data,Summary,Stocks,AUD,${code},${quantity},1,100,0,0,0,0,`;
   const kept = ({ sales, unkeptSales }: ReturnType<typeof statement>) => [sales.map(({ symbol }) => symbol).sort(), unkeptSales];
 
+  it('gives a share it holds and sells with no purchase shown both a row and its sale with no purchase', () => {
+    const result = read(parseBrokerCsv([
+      'Statement,Header,Field Name,Field Value',
+      'Statement,Data,Period,"January 1, 2025 - December 31, 2025"',
+      'Open Positions,Header,DataDiscriminator,Asset Category,Currency,Symbol,Quantity,Mult,Cost Price,Cost Basis,Close Price,Value,Unrealized P/L,Code',
+      position('ZZA', 6), position('ZZB', 1),
+      'Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,Quantity,T. Price,C. Price,Proceeds,Comm/Fee,Basis,Realized P/L,MTM P/L,Code',
+      trade('ZZA', '2025-05-05', -4, 150),
+    ].join('\n')));
+    expect(result.rows.map(({ symbol }) => symbol).sort()).toEqual(['ZZA.AX', 'ZZB.AX']);
+    expect(result.salesWithNoPurchase).toMatchObject([{ symbol: 'ZZA.AX', soldOn: '2025-05-05', shares: 4, pieces: [] }]);
+  });
+
   it('gives them where the trades come to what is held, sold out of included', () => {
     expect(kept(statement(position('ZZA', 6)))).toEqual([['ZZA.AX', 'ZZC.AX'], []]);
   });

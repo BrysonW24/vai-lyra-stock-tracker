@@ -95,13 +95,23 @@ describe('planSales', () => {
   it('keeps a sale with no purchase once, replaces it when a longer file shows the purchase, and not the other way', () => {
     const bare = soldLots([], [sale({ pieces: [] })]);
     const first = planSales(bare, []);
-    expect(first).toMatchObject({ insert: bare, undo: [], added: 1, already: 0 });
+    expect(first).toEqual({ insert: bare, undo: [], added: 1, already: 0, noPurchase: ['CBA.AX'] });
     const stored = bare.map((lot, i) => ({ ...lot, id: `bare-${i}` }));
-    expect(planSales(bare, stored)).toEqual({ insert: [], undo: [], added: 0, already: 1 });
+    expect(planSales(bare, stored)).toEqual({ insert: [], undo: [], added: 0, already: 1, noPurchase: ['CBA.AX'] });
     const fuller = planSales(soldLots([sale()]), stored);
     expect(fuller.undo).toEqual(['bare-0']);
     expect(fuller.insert).toMatchObject([{ boughtOn: '2025-02-03', cost: 1010 }]);
+    expect(fuller.noPurchase).toBeUndefined();
+    // The full history first, then a short file: the purchase stays, and nothing is said to have none.
     expect(planSales(bare, kept(sale()))).toEqual({ insert: [], undo: [], added: 0, already: 1 });
+  });
+
+  it('never puts a sale with no purchase in the place of a row kept with a cost and no purchase day', () => {
+    const undated = kept(sale()).map((lot) => ({ ...lot, boughtOn: null }));
+    const later = sale({ soldOn: '2026-06-09', shares: 3, pieces: [] });
+    const { insert, undo } = planSales(soldLots([], [sale({ pieces: [] }), later]), undated);
+    expect(undo).toEqual([]);
+    expect(insert.map(({ soldOn }) => soldOn)).toEqual(['2026-06-09']);
   });
 
   it('adds a later sale with no purchase beside the costed ones a longer file left, and moves none of them', () => {
@@ -110,6 +120,7 @@ describe('planSales', () => {
     const { insert, undo, added, already } = planSales(soldLots([], [sale({ pieces: [] }), later]), stored);
     expect({ undo, added, already }).toEqual({ undo: [], added: 1, already: 1 });
     expect(insert).toMatchObject([{ soldOn: '2026-06-09', quantity: 3, boughtOn: null, cost: null }]);
+    expect(planSales(soldLots([], [sale({ pieces: [] }), later]), stored).noPurchase).toEqual(['CBA.AX']);
   });
 
   it('replaces a sale with no purchase day once a file shows it, and not the other way', () => {

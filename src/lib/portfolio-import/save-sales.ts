@@ -64,7 +64,7 @@ async function markUndone(supabase: Client, userId: string, ids: string[], at: s
 }
 
 /** Null when they could not be saved. */
-export async function saveSales(supabase: Client, userId: string, lots: SoldLot[]): Promise<Pick<SalesPlan, 'added' | 'already'> | null> {
+export async function saveSales(supabase: Client, userId: string, lots: SoldLot[]): Promise<Pick<SalesPlan, 'added' | 'already' | 'noPurchase'> | null> {
   try {
     // Every kept row is read and the names picked out here: a name in the request would be in its address.
     const symbols = new Set(lots.map(({ symbol }) => symbol));
@@ -77,7 +77,7 @@ export async function saveSales(supabase: Client, userId: string, lots: SoldLot[
         .order('id')
         .range(from, to));
     if (!complete) return null;
-    const { insert, undo, added, already } = planSales(lots, rows.filter(({ symbol }) => symbols.has(symbol)).map(fromRow));
+    const { insert, undo, added, already, noPurchase } = planSales(lots, rows.filter(({ symbol }) => symbols.has(symbol)).map(fromRow));
     if (insert.length) {
       // The database refuses a second row for a sale, so the rows a fuller file replaces are undone first, and put
       // back if the new ones do not save. All the new rows go in one request, so a sale is never kept in part.
@@ -88,7 +88,7 @@ export async function saveSales(supabase: Client, userId: string, lots: SoldLot[
         return null;
       }
     }
-    return { added, already };
+    return { added, already, ...(noPurchase ? { noPurchase } : {}) };
   } catch {
     return null;
   }

@@ -94,6 +94,8 @@ interface KeptSales {
   already: number;
   /** Names whose sales were not saved. */
   lost: string[];
+  /** Names that have a sale kept with no purchase, now that this file is saved. */
+  noPurchase?: string[];
 }
 
 const money = (value: number) => value.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 10 });
@@ -245,7 +247,9 @@ export function ImportHoldings({ held, onView, onSaving }: {
   // A share the file sells more of than it shows bought: its sales are saved whole, with no purchase.
   const noPurchase = new Map<string, FileSale[]>();
   if (savesSales) for (const sale of parsed?.salesWithNoPurchase ?? []) noPurchase.set(sale.symbol, [...(noPurchase.get(sale.symbol) ?? []), sale]);
-  const offered = [...byName.keys(), ...soldOut.keys(), ...noPurchase.keys()];
+  // One the file also shows held is already listed, and its sales go with that tick.
+  const soldBare = [...noPurchase].filter(([symbol]) => !byName.has(symbol));
+  const offered = [...byName.keys(), ...soldOut.keys(), ...soldBare.map(([symbol]) => symbol)];
   const ticked = offered.filter((symbol) => !unticked.includes(symbol));
   const heldNow = new Map<string, number>();
   for (const lot of held) heldNow.set(normaliseSymbol(lot.symbol), (heldNow.get(normaliseSymbol(lot.symbol)) ?? 0) + lot.quantity);
@@ -270,7 +274,8 @@ export function ImportHoldings({ held, onView, onSaving }: {
       rows: mergeLots([...others(parsed.rows.slice(0, at)), ...lots, ...others(parsed.rows.slice(at))]),
       // Its sales were matched to the purchases as the file had them, under the file's code.
       sales: parsed.sales.filter((sale) => sale.symbol !== symbol),
-      unkeptSales: parsed.sales.some((sale) => sale.symbol === symbol) ? [...new Set([...parsed.unkeptSales, symbol])] : parsed.unkeptSales,
+      salesWithNoPurchase: parsed.salesWithNoPurchase.filter((sale) => sale.symbol !== symbol),
+      unkeptSales: [...parsed.sales, ...parsed.salesWithNoPurchase].some((sale) => sale.symbol === symbol) ? [...new Set([...parsed.unkeptSales, symbol])] : parsed.unkeptSales,
     });
     setCorrected((current) => [...current.filter((name) => name !== symbol && name !== code), code]);
     // What was agreed for the old code or quantity is asked again.
@@ -326,7 +331,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
       const skipped = inBook.filter((symbol) => !replacing.includes(symbol));
       // An answer that says nothing of the sales it was sent did not save them.
       const got = result.sales ?? { added: 0, already: 0, lost: sales.map(({ symbol }) => symbol) };
-      const keptSales = { ...got, lost: [...new Set([...got.lost, ...unsent])], unmatched: unmatched.filter((symbol) => !got.lost.includes(symbol)) };
+      const keptSales = { ...got, lost: [...new Set([...got.lost, ...unsent])], unmatched: unmatched.filter((symbol) => got.noPurchase?.includes(symbol)) };
       const missed = new Set([...skipped, ...failed.map((f) => f.symbol)]);
       setOutcome({ holdings: chosenNames.length, withSold: ticked.length > chosenNames.length, stillHeld: ticked.filter((symbol) => soldOut.has(symbol) && heldNow.has(symbol)), saved: chosenNames.filter((symbol) => !missed.has(symbol)).length, skipped, failed, checkLevels: result.checkLevels ?? [], checkHoldings: result.checkHoldings ?? [], undated: undated.filter((symbol) => !missed.has(symbol)), sales: result.demo ? null : keptSales, salesNeedAccount: Boolean(result.demo) && inFile.length + (parsed?.unmatchedSales ?? []).filter(wanted).length + unsent.length > 0 });
       setParsed(null);
@@ -580,7 +585,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
                     </label>
                   </li>
                 ))}
-                {[...noPurchase].map(([symbol, sales]) => (
+                {soldBare.map(([symbol, sales]) => (
                   <li key={symbol}>
                     <label className="flex min-h-11 cursor-pointer items-start gap-3 py-3">
                       <input

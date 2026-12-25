@@ -109,9 +109,9 @@ describe('POST /api/portfolio/import with sales', () => {
 
   it('keeps a sale with no purchase as one whole row, once, and a piece of one not at all', async () => {
     const bare = soldLots([], [sale({ pieces: [] })]);
-    expect((await send(bare)).sales).toEqual({ added: 1, already: 0, lost: [] });
+    expect((await send(bare)).sales).toEqual({ added: 1, already: 0, noPurchase: ['ZZA.AX'], lost: [] });
     expect(db.sold).toMatchObject([{ user_id: 'u1', symbol: 'ZZA.AX', quantity: 10, bought_on: null, cost: null, sold_on: '2026-05-04', proceeds: 1490, source: 'import', piece: 1 }]);
-    expect((await send(bare)).sales).toEqual({ added: 0, already: 1, lost: [] });
+    expect((await send(bare)).sales).toEqual({ added: 0, already: 1, noPurchase: ['ZZA.AX'], lost: [] });
     expect(db.sold).toHaveLength(1);
     const [row] = soldLots([sale({ symbol: 'ZZB.AX' })]);
     expect((await send([{ ...row, cost: null }, { ...row, boughtOn: null, cost: null, piece: 2 }])).sales).toEqual({ added: 0, already: 0, lost: ['ZZB.AX'] });
@@ -123,6 +123,9 @@ describe('POST /api/portfolio/import with sales', () => {
     expect((await send(soldLots([sale()]))).sales).toEqual({ added: 0, already: 1, lost: [] });
     expect(db.sold).toHaveLength(2);
     expect(db.sold.filter((row) => !row.undone_at)).toMatchObject([{ bought_on: '2025-02-03', cost: 1010 }]);
+    // The short file again: the purchase stays, and the answer names no sale as having none.
+    expect((await send(soldLots([], [sale({ pieces: [] })]))).sales).toEqual({ added: 0, already: 1, lost: [] });
+    expect(db.sold).toHaveLength(2);
   });
 
   it('never asks the database by a share name, which would be in the address of the request', async () => {

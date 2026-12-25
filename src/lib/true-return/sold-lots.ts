@@ -162,6 +162,8 @@ export interface SalesPlan {
   /** Sales, not rows. */
   added: number;
   already: number;
+  /** The names sent that have a sale kept with no purchase once the plan is carried out. Left out when there is none. */
+  noPurchase?: string[];
 }
 
 /** What to save so that each sale counts once. `kept` is every row of these names that has not been undone. */
@@ -191,6 +193,7 @@ export function planSales(sent: SoldLot[], kept: StoredLot[]): SalesPlan {
   pair(false, (_sale, _stored, _factsAgree, close) => close);
 
   const plan: SalesPlan = { insert: [], undo: [], added: 0, already: 0 };
+  const bare = (lot: SoldLot) => lot.boughtOn === null && lot.cost === null;
   const shares = new Map<string, SoldLot[][]>();
   for (const sale of incoming) shares.set(sale[0].symbol, [...(shares.get(sale[0].symbol) ?? []), sale]);
   for (const [symbol, sales] of shares) {
@@ -199,12 +202,16 @@ export function planSales(sent: SoldLot[], kept: StoredLot[]): SalesPlan {
       const match = matches.get(sale);
       if (match) plan.already += 1;
       else plan.added += 1;
-      if (match && (!replace || samePurchases(sale, match))) continue;
+      // A sale with no purchase knows no more than any row kept for it, a row with a cost and no day included.
+      if (match && (!replace || samePurchases(sale, match) || sale.every(bare))) continue;
       plan.insert.push(...sale.map((lot) => ({ ...lot, tradeNumber: lot.tradeNumber ?? match?.[0].tradeNumber ?? null })));
       plan.undo.push(...(match ?? []).map(({ id }) => id));
     }
   }
-  return plan;
+  const gone = new Set(plan.undo);
+  const names = new Set(sent.map(({ symbol }) => symbol));
+  const noPurchase = [...new Set([...kept.filter(({ id }) => !gone.has(id)), ...plan.insert].filter((lot) => bare(lot) && names.has(lot.symbol)).map(({ symbol }) => symbol))];
+  return noPurchase.length ? { ...plan, noPurchase } : plan;
 }
 
 /** A kept row as it is read back. `savedAt` is the same for every row saved with one press of Save. */
