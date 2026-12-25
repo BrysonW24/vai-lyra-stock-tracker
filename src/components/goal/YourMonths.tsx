@@ -10,7 +10,7 @@ import { Sentences } from '@/components/Sentences';
 import { formatWholeCurrency } from '@/lib/format';
 import { MAX_REASON, type DepositAnswer, type DepositDue, type DepositMonth } from '@/lib/goal-deposits';
 import { monthSettledHere } from '@/components/goal/MonthlyQuestion';
-import { MONTHS_NOT_LOADED, amountSaid, answerChoices, askedMonth, canClear, clearWords, dueLine, latestMonth, monthName, nothingAsked, saidTotal, saidWords, shortDay, usualLine, type MonthlyNow } from '@/lib/goal-monthly';
+import { MONTHS_NOT_LOADED, amountSaid, answerChoices, askedMonth, canClear, clearWords, dueLine, latestMonth, monthName, nothingAsked, pathBeforeLines, saidTotal, saidWords, shortDay, usualLine, type MonthlyNow } from '@/lib/goal-monthly';
 
 const ROUTE = '/api/account/goal/deposits';
 const CARD = 'terminal-panel rounded-panel px-4';
@@ -151,6 +151,7 @@ export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; mo
         {open ? (
           <div className="grid gap-[12px]">
             <p className="text-sub text-ink-2"><Sentences plain headline={dueLine(open)} lines={open.answer ? [] : ['Not answered yet.']} /></p>
+            {pathBeforeLines(open).length ? <p data-months="path-before" className="text-small text-ink-3"><Sentences plain headline={pathBeforeLines(open)[0]!} lines={pathBeforeLines(open).slice(1)} /></p> : null}
             <div className="-mx-4"><ChoiceList label={`What you did in ${monthName(open.month)}`} mark="pick" value={picked} onChange={setPicked} choices={answerChoices(open, monthly)} /></div>
             {picked === 'skipped' ? (
               <TextField label={<Sentences plain headline="What got in the way?" lines={['Only if you want to say']} />} value={reason} onChange={(typed) => setReason(typed.slice(0, MAX_REASON))} placeholder="e.g. car repairs" input={{ maxLength: MAX_REASON }} />

@@ -18,7 +18,7 @@ const goal: SavedGoal = { kind: 'amount', targetValue: 250_000, targetDate: '203
 const kept = (month: string, answer: DepositMonth['answer'], over: Partial<DepositMonth> = {}): DepositMonth => ({ month, agreedAmount: 500, currency: 'AUD', dueOn: `${month.slice(0, 8)}23`, askedOn: `${month.slice(0, 8)}24`, answer, reason: null, answeredOn: answer ? `${month.slice(0, 8)}24` : null, ...over });
 const SIX = [kept('2026-12-01', 'skipped', { reason: 'car repairs' }), kept('2026-11-01', 'added', { agreedAmount: 1000 }), kept('2026-10-01', 'double_next'), kept('2026-09-01', null), kept('2026-08-01', 'added'), kept('2026-07-01', 'added')];
 const TODAY = '2026-12-24';
-const asking = () => monthlyNow(goal, SIX.slice(1), TODAY)!;
+const asking = (with_: Parameters<typeof monthlyNow>[3] = {}) => monthlyNow(goal, SIX.slice(1), TODAY, with_)!;
 const settled = () => monthlyNow(goal, SIX, TODAY)!;
 
 type Call = { method: string; url: string; body: Record<string, unknown> | null };
@@ -43,6 +43,7 @@ beforeEach(() => {
   onScreen = null;
   window.sessionStorage.clear();
   calls.length = 0;
+  refresh.mockClear();
   answerWith = () => ({ body: { ok: true } });
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const call = { method: init?.method ?? 'GET', url, body: init?.body ? JSON.parse(String(init.body)) : null };
@@ -124,6 +125,112 @@ describe('the question in the goal card', () => {
     expect(refresh).not.toHaveBeenCalled();
     expect(buttons()).toHaveLength(3);
     expect(text()).not.toContain('added for December');
+  });
+});
+
+describe('the path starting again', () => {
+  const NOW = { keeps: true, amountNow: 91_400 };
+  const LINES = ['The path starts again today.', 'It needs 9.5% a year.'];
+
+  it('says before an answer, in one line, that a skipped or doubled month starts the path again', () => {
+    render(<MonthlyQuestion monthly={asking(NOW)} />);
+    expect(text()).toContain('After a skipped or doubled month, your path starts again from today’s amount.');
+    fireEvent.click(screen.getByRole('button', { name: 'Had to skip the month' }));
+    // Still said where the reason is asked for, before the answer is saved.
+    expect(text()).toContain('your path starts again from today’s amount.');
+    expect(sent('PUT')).toEqual([]);
+  });
+
+  it.each([['Had to skip the month', 'December skipped', 'skipped'], ['We’ll double it next month', 'Double next month', 'double_next']])('after "%s" the route is given what they have today, and the note says what the route did', async (answer, headline, kept) => {
+    answerWith = (call) => ({ body: call.method === 'PUT' ? { ok: true, restarted: LINES } : { ok: true } });
+    render(<MonthlyQuestion monthly={asking(NOW)} />);
+    fireEvent.click(screen.getByRole('button', { name: answer }));
+    if (answer.startsWith('Had')) fireEvent.click(screen.getByRole('button', { name: 'No reason' }));
+    await waitFor(() => expect(text()).toContain(headline));
+    // One save, to the months: the goal itself is never sent from the page, so nothing drawn earlier can be put back.
+    expect(sent('PUT')).toEqual([{ method: 'PUT', url: '/api/account/goal/deposits', body: { today: TODAY, month: '2026-12-01', answer: kept, amountNow: 91_400 } }]);
+    expect(text()).toContain('The path starts again today.');
+    expect(text()).toContain('It needs 9.5% a year.');
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the path alone after "I did add it"', async () => {
+    render(<MonthlyQuestion monthly={asking(NOW)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'I did add it' }));
+    await waitFor(() => expect(text()).toContain('A$500 added for December'));
+    expect(sent('PUT').map((call) => call.body)).toEqual([{ today: TODAY, month: '2026-12-01', answer: 'added' }]);
+    expect(text()).not.toContain('starts again');
+  });
+
+  it('does not say the path moved when the route did not move it', async () => {
+    render(<MonthlyQuestion monthly={asking(NOW)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'We’ll double it next month' }));
+    await waitFor(() => expect(text()).toContain('Double next month'));
+    expect(text()).not.toContain('starts again');
+  });
+
+  it.each([
+    ['what they have is not known', { keeps: true }],
+    ['the earlier start has nowhere to be kept', { amountNow: 91_400 }],
+  ])('promises nothing and sends no amount when %s', async (_why, now) => {
+    render(<MonthlyQuestion monthly={asking(now)} />);
+    expect(text()).not.toContain('starts again');
+    fireEvent.click(screen.getByRole('button', { name: 'We’ll double it next month' }));
+    await waitFor(() => expect(text()).toContain('Double next month'));
+    expect(sent('PUT').map((call) => call.body)).toEqual([{ today: TODAY, month: '2026-12-01', answer: 'double_next' }]);
+    expect(text()).not.toContain('starts again');
+  });
+});
+
+describe('a different amount', () => {
+  const added = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'I did add it' }));
+    await waitFor(() => expect(text()).toContain('A$500 added for December'));
+  };
+
+  it('is offered after "I did add it", and the note then says the amount given', async () => {
+    render(<MonthlyQuestion monthly={asking({ differs: true })} />);
+    await added();
+    expect(screen.getByRole('link', { name: 'See your months' }).getAttribute('href')).toBe('/goal#months');
+    fireEvent.click(screen.getByRole('button', { name: 'Different amount' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'What you added for December' }), { target: { value: '350' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(text()).toContain('A$350 added for December'));
+    expect(sent('PUT').at(-1)!.body).toEqual({ today: TODAY, month: '2026-12-01', answer: 'added', amount: 350 });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Different amount' })).toBeTruthy();
+    // The page is read again after the answer and again after the amount, so Your months lists the amount and the total as they now are.
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends nothing for an amount that is not one, and says what to enter', async () => {
+    render(<MonthlyQuestion monthly={asking({ differs: true })} />);
+    await added();
+    fireEvent.click(screen.getByRole('button', { name: 'Different amount' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'lots' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Enter an amount above zero.')).toBeTruthy();
+    expect(sent('PUT')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(text()).toContain('A$500 added for December');
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('says so and keeps the agreed amount when the amount was not kept', async () => {
+    answerWith = (call) => (call.body?.amount ? { status: 500, body: { ok: false } } : { body: { ok: true } });
+    render(<MonthlyQuestion monthly={asking({ differs: true })} />);
+    await added();
+    fireEvent.click(screen.getByRole('button', { name: 'Different amount' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '350' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Lyra could not keep that amount.');
+    expect(text()).toContain('A$500 added for December');
+  });
+
+  it('is not offered where there is nowhere to keep it yet', async () => {
+    render(<MonthlyQuestion monthly={asking()} />);
+    await added();
+    expect(screen.queryByRole('button', { name: 'Different amount' })).toBeNull();
   });
 });
 

@@ -110,7 +110,7 @@ describe('/goal, the monthly amount', () => {
   });
 
   it('asks the monthly question at the top, the same piece as in the goal card on Home', async () => {
-    at.months = [];
+    at.months = { months: [], differs: true, keeps: true };
     render(await GoalPage({}));
     for (const words of ['Your A$500 for December', 'The 24th has passed.', 'Did you add it?']) expect(text()).toContain(words);
     // The month being asked about is listed under it as not answered: the page never says nothing was asked.
@@ -123,7 +123,7 @@ describe('/goal, the monthly amount', () => {
   });
 
   it('does not ask again about a month already asked about on Home, and lists it to answer late', async () => {
-    at.months = [december];
+    at.months = { months: [december], differs: true, keeps: true };
     render(await GoalPage({}));
     expect(text()).not.toContain('Did you add it?');
     expect(text()).toContain('Not answered');

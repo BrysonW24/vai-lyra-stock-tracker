@@ -2,11 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Action, Notice, kitLabelClass } from '@/components/ScreenKit';
+import { Action, Notice, TextAction, kitLabelClass } from '@/components/ScreenKit';
 import { TextField } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { DEPOSIT_ANSWERS, MAX_REASON, type DepositAnswer } from '@/lib/goal-deposits';
-import { ANSWER_NOT_SAVED, answeredNote, askLabel, type MonthlyNow } from '@/lib/goal-monthly';
+import { ANSWER_NOT_SAVED, RESTART_AHEAD, answeredNote, askLabel, monthName, typedAmount, type MonthlyNow } from '@/lib/goal-monthly';
 
 const ROUTE = '/api/account/goal/deposits';
 const JSON_HEAD = { 'content-type': 'application/json' };
@@ -50,6 +50,10 @@ export function monthSettledHere(month: string): void {
  * not ask again. A question further down a page the reader never scrolled to has not been asked. An answer is kept,
  * the page is read again so no other place still asks, and one note takes the question's place until the reader
  * leaves. The question is in the page as it is first drawn, so nothing under it moves until the reader presses.
+ *
+ * After a skipped or doubled month the path starts again from what the reader has today. The question says so before
+ * an answer is given. The route does it, from the goal as it is saved at that moment, and keeps the earlier start on
+ * the month; the note then says the path started again. After "I did add it" a different amount can be given.
  */
 export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: MonthlyNow; /** A card of its own, not a part of one. */ card?: boolean }) {
   // As first drawn: the page is read again once an answer is kept, and the note stays where the question was.
@@ -62,6 +66,13 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** What the route said when it started the path again: the lines for the note. */
+  const [restarted, setRestarted] = useState<string[]>([]);
+  /** The amount given in place of the agreed one, and the box it is typed in. */
+  const [given, setGiven] = useState<number | null>(null);
+  const [differing, setDiffering] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [badAmount, setBadAmount] = useState(false);
   const note = useRef<HTMLDivElement>(null);
   const month = ask?.month;
 
@@ -106,16 +117,23 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
   if (!ask || gone) return null;
   const part = card ? CARD_PART : PART;
 
+  /** Sends an answer. What the route kept, or null when it kept nothing. */
+  const put = async (body: unknown): Promise<{ restarted?: unknown } | null> => {
+    const sent = await fetch(ROUTE, { method: 'PUT', headers: JSON_HEAD, body: JSON.stringify(body) });
+    const kept = (await sent.json().catch(() => null)) as { ok?: boolean; restarted?: unknown } | null;
+    return sent.ok && kept?.ok === true ? kept : null;
+  };
   async function keep(answer: DepositAnswer, why = '') {
     setBusy(true);
     setFailed(false);
     try {
-      const sent = await fetch(ROUTE, { method: 'PUT', headers: JSON_HEAD, body: JSON.stringify({ today, month, answer, ...(why.trim() ? { reason: why.trim() } : {}) }) });
-      const kept = (await sent.json().catch(() => null)) as { ok?: boolean } | null;
-      if (!sent.ok || !kept?.ok) throw new Error('not kept');
+      // With a skipped or doubled month goes what the reader has today: the route starts the path again from it.
+      const kept = await put({ today, month, answer, ...(why.trim() ? { reason: why.trim() } : {}), ...(answer !== 'added' && monthly.restart ? { amountNow: monthly.restart.amountNow } : {}) });
+      if (!kept) throw new Error('not kept');
+      if (Array.isArray(kept.restarted)) setRestarted(kept.restarted.filter((line): line is string => typeof line === 'string'));
       if (month) rememberAnswered(month);
       setStep(answer);
-      // The other place that asks, and any copy of this page the browser keeps, are read again with the answer in them.
+      // The other place that asks, the path line, and any copy of this page the browser keeps are read again.
       router.refresh();
     } catch {
       setFailed(true);
@@ -124,14 +142,62 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
     }
   }
   const trouble = failed ? <Notice kind="trouble" headline={ANSWER_NOT_SAVED.headline} lines={[...ANSWER_NOT_SAVED.lines]} /> : null;
+  // Said before an answer is given, wherever a skipped or doubled month would move the path.
+  const ahead = monthly.restart ? <p className="text-small text-ink-3">{RESTART_AHEAD}</p> : null;
 
   if (step !== 'ask' && step !== 'why') {
     // "We'll double it next month" is twice the usual amount for the next one to come, and never more.
     const next = monthly.next && step === 'double_next' ? { ...monthly.next, amount: monthly.usual * 2, doubled: true } : monthly.next;
-    const said = answeredNote(step, ask, next);
+    const said = answeredNote(step, given === null ? ask : { ...ask, amount: given }, next, restarted);
+    if (step !== 'added' || !monthly.differs) {
+      return (
+        <div ref={note} tabIndex={-1} data-monthly="kept" className={`${part} outline-none`}>
+          <Notice headline={said.headline} lines={said.lines} link={{ label: 'See your months', href: MONTHS_HREF }} />
+        </div>
+      );
+    }
+    const saveAmount = async () => {
+      const amount = typedAmount(typed);
+      setBadAmount(amount === null);
+      if (amount === null) return;
+      setBusy(true);
+      setFailed(false);
+      try {
+        if (!(await put({ today, month, answer: 'added', amount }))) throw new Error('not kept');
+        setGiven(amount);
+        setDiffering(false);
+        // Your months, on this page or a kept copy, list the amount and the total as they now are.
+        router.refresh();
+      } catch {
+        setFailed(true);
+      } finally {
+        setBusy(false);
+      }
+    };
     return (
       <div ref={note} tabIndex={-1} data-monthly="kept" className={`${part} outline-none`}>
-        <Notice headline={said.headline} lines={said.lines} link={{ label: 'See your months', href: MONTHS_HREF }} />
+        <Notice headline={said.headline} lines={said.lines} />
+        {differing ? (
+          <form
+            className="grid gap-[12px]"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveAmount();
+            }}
+          >
+            <TextField label={`What you added for ${monthName(ask.month)}`} value={typed} onChange={setTyped} inputMode="decimal" placeholder="e.g. 350" error={badAmount ? 'Enter an amount above zero.' : undefined} input={{ enterKeyHint: 'done', maxLength: 16 }} />
+            {failed ? <p role="alert" className="text-sub text-ink-2">Lyra could not keep that amount.</p> : null}
+            <div className="grid grid-cols-2 gap-[8px]">
+              <Action type="submit" quiet wide disabled={busy}>Save</Action>
+              <Action quiet wide disabled={busy} onClick={() => { setDiffering(false); setFailed(false); setBadAmount(false); }}>Cancel</Action>
+            </div>
+          </form>
+        ) : (
+          <p className="flex flex-wrap gap-x-[16px]">
+            <TextAction label="Different amount" onClick={() => setDiffering(true)} />
+            <TextAction label="See your months" href={MONTHS_HREF} />
+          </p>
+        )}
       </div>
     );
   }
@@ -162,6 +228,7 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
           <Action type="submit" quiet wide disabled={busy}>Save</Action>
           <Action quiet wide disabled={busy} onClick={() => void keep('skipped')}>No reason</Action>
         </div>
+        {ahead}
       </form>
     );
   }
@@ -180,6 +247,7 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
       <Action quiet wide disabled={busy} onClick={() => void keep('double_next')}>{DEPOSIT_ANSWERS.double_next}</Action>
       <Action quiet wide disabled={busy} onClick={() => setStep('why')}>{DEPOSIT_ANSWERS.skipped}</Action>
       <p className="text-small text-ink-3">Lyra cannot see your bank, so it asks once.</p>
+      {ahead}
     </div>
   );
 }

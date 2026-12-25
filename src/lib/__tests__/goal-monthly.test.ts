@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DepositMonth } from '@/lib/goal-deposits';
 import type { SavedGoal } from '@/lib/goal-input';
-import { amountSaid, answerChoices, answeredNote, askedMonth, canClear, clearWords, latestMonth, nothingAsked, askLabel, dueLine, monthlyNow, nextLine, saidTotal, saidWords, usualLine } from '@/lib/goal-monthly';
+import { RESTART_AHEAD, amountSaid, answerChoices, answeredNote, askLabel, askedMonth, canClear, clearWords, dueLine, latestMonth, monthlyNow, nextLine, nothingAsked, pathBeforeLines, pathRestart, restartDay, saidTotal, saidWords, typedAmount, usualLine } from '@/lib/goal-monthly';
+import { readGoal, standingOn } from '@/lib/goal';
 import { goalCardPlan } from '@/lib/goal-now';
 
 const goal: SavedGoal = { kind: 'amount', targetValue: 250_000, targetDate: '2034-06-30', startAmount: 82_000, startDate: '2026-06-23', monthlyAddition: 500, additionDay: 23, currency: 'AUD' };
@@ -36,7 +37,17 @@ describe('what the goal card asks', () => {
     const at = { saved: { state: 'saved' as const, goal }, live: true, baseCurrency: 'AUD', bookCurrency: 'AUD', equity: 91_400, note: null, uncounted: false, today: '2026-12-24' };
     expect(goalCardPlan(at)).not.toHaveProperty('monthly');
     expect(goalCardPlan({ ...at, months: null })).not.toHaveProperty('monthly');
-    expect(goalCardPlan({ ...at, months: SIX.slice(1) })).toMatchObject({ monthly: { today: '2026-12-24', ask: { month: '2026-12-01' } } });
+    expect(goalCardPlan({ ...at, months: { months: SIX.slice(1), differs: true, keeps: true } })).toMatchObject({ monthly: { today: '2026-12-24', ask: { month: '2026-12-01' }, differs: true, restart: { amountNow: 91_400 } } });
+    // A holding with no price is left out of the total, so the path would start too low: it is not moved.
+    expect(goalCardPlan({ ...at, note: 'Not in this total: Kestrel Mining.', months: { months: SIX.slice(1), differs: true, keeps: true } })).toMatchObject({ monthly: { ask: { month: '2026-12-01' }, restart: null } });
+    // A total that only names the rate it converted another currency at has everything in it: the path can start again.
+    const rate = 'Includes US$1,388.10 converted at 1.5385 AUD per USD (10 Dec).';
+    expect(goalCardPlan({ ...at, note: rate, whole: true, months: { months: SIX.slice(1), differs: true, keeps: true } })).toMatchObject({ monthly: { restart: { amountNow: 91_400 } } });
+    expect(goalCardPlan({ ...at, note: `${rate} Not in this total: Kestrel Mining.`, whole: false, months: { months: SIX.slice(1), differs: true, keeps: true } })).toMatchObject({ monthly: { restart: null } });
+    // Nowhere to keep where the path started before: it is not moved.
+    expect(goalCardPlan({ ...at, months: { months: SIX.slice(1), differs: true, keeps: false } })).toMatchObject({ monthly: { restart: null } });
+    // What they have is not known in the goal's currency: the question is still asked, and no path is moved.
+    expect(goalCardPlan({ ...at, bookCurrency: 'USD', months: { months: SIX.slice(1), differs: false, keeps: true } })).toMatchObject({ monthly: { ask: { month: '2026-12-01' }, differs: false, restart: null } });
   });
 });
 
@@ -92,6 +103,8 @@ describe('your months', () => {
     expect(latestMonth([])).toBeNull();
     expect(clearWords(SIX, 'A$500')).toEqual({ headline: 'Your answers for all 6 months and your reasons go for good.', lines: ['December stays as Not answered, so Lyra does not ask again.', 'Your goal and your A$500 a month stay.'] });
     expect(clearWords(SIX.slice(0, 1), 'A$500').headline).toBe('Your answer and your reason go for good.');
+    // A month that keeps where the path started before: said before the press, since it goes too.
+    expect(clearWords([{ ...SIX[0]!, pathStartAmount: 82_000, pathStartOn: '2026-06-23' }, ...SIX.slice(1)], 'A$500').lines).toEqual(['December stays as Not answered, so Lyra does not ask again.', 'Where your path started before goes too.', 'Your goal and your A$500 a month stay.']);
     // With December being asked about and not kept yet, December is the month that stays, and five answers go.
     expect(clearWords(SIX.slice(1), 'A$500', askedMonth(ask, '2026-12-24'))).toEqual({ headline: 'Your answers for all 5 months and your reasons go for good.', lines: ['December stays as Not answered, so Lyra does not ask again.', 'Your goal and your A$500 a month stay.'] });
     expect(clearWords(SIX.slice(1), 'A$500').lines[0]).toBe('November stays as Not answered, so Lyra does not ask again.');
@@ -100,5 +113,69 @@ describe('your months', () => {
     expect(canClear([{ ...SIX[0]!, answer: null, reason: null, answeredOn: null }])).toBe(false);
     expect(canClear(SIX.slice(0, 1))).toBe(true);
     expect(canClear([])).toBe(false);
+  });
+});
+
+describe('the path starting again after a skipped or doubled month', () => {
+  it('starts today from what the reader has, towards the same goal, and says what that needs', () => {
+    const restart = pathRestart(goal, 91_400.004, '2026-12-24')!;
+    expect(restart.plan).toEqual({ kind: 'amount', targetValue: 250_000, targetDate: '2034-06-30', startAmount: 91_400, startDate: '2026-12-24', monthlyAddition: 500, additionDay: 23 });
+    const needs = readGoal({ ...restart.plan, currency: 'AUD' }).yearlyPct!;
+    expect(restart.lines).toEqual(['The path starts again today.', `It needs ${needs.toFixed(1).replace(/\.0$/, '')}% a year.`]);
+    // On the new path the reader is on it today, whatever they were before: a month with nothing added is not "behind" for ever.
+    expect(standingOn(goal, '2026-12-24', 80_000).status).toBe('behind');
+    expect(standingOn({ ...pathRestart(goal, 80_000, '2026-12-24')!.plan, currency: 'AUD' }, '2026-12-24', 80_000).status).toBe('on_path');
+    expect(JSON.stringify(restart.lines)).not.toMatch(/will|expect|return/i);
+  });
+
+  it('says only that it starts again for a yearly rate, which needs nothing worked out', () => {
+    expect(pathRestart({ ...goal, kind: 'yearly_rate', targetValue: 8 }, 91_400, '2026-12-24')!.lines).toEqual(['The path starts again today.']);
+  });
+
+  it('starts from the day before on the reader’s own day, so that day’s amount is still asked about', () => {
+    // The 23rd, with December not asked about yet: a path starting on the 23rd would never ask about it.
+    expect(restartDay(goal, SIX.slice(1), '2026-12-23')).toBe('2026-12-22');
+    expect(pathRestart(goal, 91_400, '2026-12-23', SIX.slice(1))!.plan.startDate).toBe('2026-12-22');
+    // December already asked about, or any other day: today.
+    expect(restartDay(goal, SIX, '2026-12-23')).toBe('2026-12-23');
+    expect(restartDay(goal, SIX.slice(1), '2026-12-24')).toBe('2026-12-24');
+    // The 31st in a 30-day month is its last day.
+    expect(restartDay({ additionDay: 31 }, [], '2026-11-30')).toBe('2026-11-29');
+  });
+
+  it('says so in one line before an answer, and keeps where the path started before', () => {
+    expect(RESTART_AHEAD).toBe('After a skipped or doubled month, your path starts again from today’s amount.');
+    const december = SIX[0]!;
+    expect(pathBeforeLines(december)).toEqual([]);
+    expect(pathBeforeLines({ ...december, pathStartAmount: 82_000, pathStartOn: '2026-06-23' })).toEqual(['Your path started again after this answer.', 'Before that it started from A$82,000 on 23 Jun 2026.', 'Changing this answer does not move it back.']);
+  });
+
+  it('moves nothing when there is no path, no figure, or a goal the save would refuse', () => {
+    expect(pathRestart({ ...goal, targetDate: null }, 91_400, '2026-12-24')).toBeNull(); // an amount with no date has no path
+    expect(pathRestart(goal, null, '2026-12-24')).toBeNull();
+    expect(pathRestart(goal, Number.NaN, '2026-12-24')).toBeNull();
+    expect(pathRestart(goal, 91_400, '2034-07-01')).toBeNull(); // the date has passed
+  });
+
+  it('puts the lines after what is next in the note', () => {
+    const ask = { month: '2026-12-01', amount: 500, currency: 'AUD' };
+    const next = { month: '2027-01-01', dueOn: '2027-01-23', amount: 500, currency: 'AUD', doubled: false };
+    expect(answeredNote('skipped', ask, next, ['The path starts again today.', 'It needs 9.9% a year.']).lines).toEqual(['Next: A$500 on 23 Jan.', 'The path starts again today.', 'It needs 9.9% a year.']);
+  });
+});
+
+describe('a different amount', () => {
+  it('counts the amount the reader gave in place of the agreed one', () => {
+    const months = [kept('2026-12-01', 'added', { addedAmount: 350 }), kept('2026-11-01', 'added'), kept('2026-10-01', 'skipped')];
+    expect(months.map(amountSaid)).toEqual([350, 500, 0]);
+    expect(saidTotal(months)).toBe('You added A$850, in 2 of 3 months.');
+    expect(answerChoices(months[0]!, { usual: 500, currency: 'AUD', additionDay: 23, today: '2026-12-24' })[0]!.second).toBe('A$350 for December');
+  });
+
+  it('reads what is typed as an amount above zero in whole cents, or not at all', () => {
+    expect(['350', ' 1,250.50 ', '$350', 'A$350', '0.01'].map(typedAmount)).toEqual([350, 1250.5, 350, 350, 0.01]);
+    expect(['', '0', '-5', '3.505', 'abc', '1e3', '9999999999999'].map(typedAmount)).toEqual([null, null, null, null, null, null, null]);
+    // A comma that does not group thousands is refused: 350,50 is not A$35,050.
+    expect(['350,50', '1,2', '1,350', '12,345,678'].map(typedAmount)).toEqual([null, null, 1350, 12_345_678]);
   });
 });
