@@ -36,7 +36,7 @@ const STEP_LIMIT_MS = 1_500;
 
 const TABLE = 'read_claims';
 /** Two rows for good: a hash of each name, with no reader in it. */
-const rowOf = (name: string): string => createHash('sha256').update(name).digest('hex');
+export const rowOf = (name: string): string => createHash('sha256').update(name).digest('hex');
 export const TOLD_ROW = rowOf('scan-late:owner-told');
 export const SENDING_ROW = rowOf('scan-late:sending');
 /** Longer than one whole check can take (under 15 seconds), and shorter than the ten minutes between starts. */
@@ -44,7 +44,7 @@ export const SENDING_MS = 2 * 60_000;
 
 export type ScanCheck = 'off' | 'unknown' | 'current' | 'closed_day' | 'already_told' | 'told_late' | 'told_back' | 'not_sent';
 
-const step = async (work: PromiseLike<unknown>): Promise<Answer> => (await within(STEP_LIMIT_MS, work)) as Answer;
+export const step = async (work: PromiseLike<unknown>): Promise<Answer> => (await within(STEP_LIMIT_MS, work)) as Answer;
 
 /** When the newest finished run ended, or null when there is none. Throws when the database cannot say. */
 async function newestFinish(client: SupabaseLike): Promise<number | null> {
@@ -69,14 +69,14 @@ async function ownerTold(client: SupabaseLike): Promise<boolean> {
   return (data[0] as { state?: string } | undefined)?.state === 'held';
 }
 
-/** True for the one start that may send now. */
-async function takeSending(client: SupabaseLike, nowMs: number): Promise<boolean> {
+/** True for the one start that may send now. `row` is the message's own hold, so one kind never holds up another. */
+export async function takeSending(client: SupabaseLike, nowMs: number, row: string = SENDING_ROW): Promise<boolean> {
   const claimed_at = new Date(nowMs).toISOString();
-  const made = await step(client.from(TABLE).insert({ claim_hash: SENDING_ROW, state: 'held', claimed_at }));
+  const made = await step(client.from(TABLE).insert({ claim_hash: row, state: 'held', claimed_at }));
   if (!made.error) return true;
   if (made.error.code !== '23505') return false;
   const lapsed = new Date(nowMs - SENDING_MS).toISOString();
-  const taken = await step(client.from(TABLE).update({ claimed_at }).eq('claim_hash', SENDING_ROW).lt('claimed_at', lapsed).select('claim_hash'));
+  const taken = await step(client.from(TABLE).update({ claimed_at }).eq('claim_hash', row).lt('claimed_at', lapsed).select('claim_hash'));
   return !taken.error && Array.isArray(taken.data) && taken.data.length > 0;
 }
 

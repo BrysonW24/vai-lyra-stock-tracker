@@ -1,0 +1,7 @@
+{
+  "title": "The owner hears when a company name needs checking",
+  "bump": "patch",
+  "highlights": [
+    "When the price source gives a ticker another company's name, Lyra's owner is told once for that ticker. Nothing is renamed by itself."
+  ]
+}
