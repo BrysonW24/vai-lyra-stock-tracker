@@ -148,6 +148,7 @@ export function sourcedWatchReasons(reasons: readonly NewReason[] | null | undef
       short: `${award.agency} contract${amount ? `, ${amount} so far` : ''}`,
       // No "A" before the agency: some need "An".
       long: `${award.agency} contract, ${award.dateIs === 'started' ? 'work from' : 'signed'} ${dayWords(award.date)}${amount ? `, ${amount} committed so far` : ''}`,
+      from: `Award record · ${award.dateIs === 'started' ? 'work from ' : ''}${dayWords(award.date)}`,
     });
   }
   if (buy) {
@@ -156,6 +157,7 @@ export function sourcedWatchReasons(reasons: readonly NewReason[] | null | undef
     out.push({
       short: amount ? `${BUYER[buy.role]} bought ${amount}` : `${BUYER[buy.role]} bought shares`,
       long: amount ? `${BUYER[buy.role]} bought ${amount} of shares ${when}` : `${BUYER[buy.role]} bought shares ${when}`,
+      from: `SEC filing · ${buy.dateIs === 'traded' ? 'bought' : 'filed'} ${dayWords(buy.date)}`,
     });
   }
   return out;

@@ -62,7 +62,7 @@ export function pageGuide(path: string, reader: PageReader): [label: string, fac
       return ['the Trade log', [
         'The Trade log is the reader’s own record of buys and sells, newest first by default. An empty log says no trades have been logged yet. Explain "fill price" as the price recorded for each share. Cash shows money in or out including any fee. Open an applied entry to record a reason. Undo reverses the log entry after confirmation and cannot reverse a broker trade.',
         reader === 'account'
-          ? 'The reader is signed in. This page has no form to log a trade. They log a buy by telling Lyra in chat, then confirming the card, and it then appears here. A sale cannot be logged yet, here or in chat: they can change or remove the holding in Portfolio instead.'
+          ? 'The reader is signed in. This page has no form to log a trade. They log a buy or a sale they made by telling Lyra in chat, then confirming the card, and it then appears here. A sale needs the shares sold and the price of each, typed like "I sold 10 shares of NVDA at $180". Logging records what they did and places no order.'
           : 'Log a trade opens Bought or Sold, Ticker, Shares and Price per share. Logging updates the device portfolio. The log is kept on this device, with no sign-in needed.',
         'Do not claim to see their entries unless trade history is present in the context.',
       ].join(' ')];
@@ -72,7 +72,7 @@ export function pageGuide(path: string, reader: PageReader): [label: string, fac
       return ['Live trading', 'Live trading is off. The example blocked order uses a made-up ticker. Safety switches are display only. There is no activation control and no broker execution. Open the Paper Bot leads to simulated practice only. Never offer to enable trading or place an order.'];
     case '/paper-bot':
       return ['Paper Bot', [
-        'Simulated practice with pretend money, on a page headed Practice account. Propose a paper trade starts a draft. Review paper trade shows the evidence, code-built order and risk checks. A blocked order cannot be approved. An eligible draft still needs the reader to tap Approve paper fill. Tour fills are examples and leave the practice account unchanged. There are no real orders.',
+        'Simulated practice with pretend money, on a page headed Practice account. Propose a practice trade starts a draft. Review practice trade shows the evidence, code-built order and risk checks. A blocked order cannot be approved. An eligible draft still needs the reader to tap Approve practice fill. Tour fills are examples and leave the practice account unchanged. There are no real orders.',
         ...(visitor ? ['A visitor is not signed in, so a fill made now is not saved. Saving one needs an account.'] : []),
         ...(solo ? ['Solo keeps practice fills only while its server is running, so they can disappear.'] : []),
       ].join(' ')];

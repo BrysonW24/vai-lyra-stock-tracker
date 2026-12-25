@@ -1,0 +1,7 @@
+{
+  "title": "Ask points you to the lesson behind your question",
+  "highlights": [
+    "Ask a question about something Learn teaches, such as RSI, a moving average or position size, and the answer now carries a link to that lesson or topic.",
+    "At most two links, and none when no lesson fits. Lyra picks them from a fixed list of words, not from the model."
+  ]
+}

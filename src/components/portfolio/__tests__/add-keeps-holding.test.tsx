@@ -129,3 +129,33 @@ it('Replace still puts what was typed in place of the whole record', async () =>
   const now = await answer(HELD, { averageBuyPrice: '200' }, 'Replace with 3');
   expect(now).toEqual({ symbol: 'NVDA', quantity: 3, averageBuyPrice: 200 });
 });
+
+describe('a note longer than a note holds', () => {
+  const LONG = 'a'.repeat(501);
+  const said = async () => {
+    const words = await waitFor(() => {
+      const line = screen.queryByRole('alert') ?? screen.queryByRole('status');
+      if (!line?.textContent) throw new Error('nothing said yet');
+      return line.textContent;
+    });
+    return words;
+  };
+
+  it('is not cut and saved: nothing is added, and the reader is told how long it is', async () => {
+    const { container } = render(<AddHoldingForm />);
+    for (const [name, value] of Object.entries({ symbol: 'NVDA', quantity: '3', averageBuyPrice: '120', notes: LONG })) fireEvent.change(container.querySelector(`input[name="${name}"]`)!, { target: { value } });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(await said()).toBe('Your note is 501 letters and a note holds 500, so nothing was added: shorten it and add again.');
+    expect(loadLocalHoldings()).toEqual([]);
+    // What was typed is still in the box, whole, to shorten.
+    expect((container.querySelector('input[name="notes"]') as HTMLInputElement).value).toBe(LONG);
+  });
+
+  it('is saved whole once it is 500 letters', async () => {
+    const { container } = render(<AddHoldingForm />);
+    const fits = 'a'.repeat(500);
+    for (const [name, value] of Object.entries({ symbol: 'NVDA', quantity: '3', averageBuyPrice: '120', notes: fits })) fireEvent.change(container.querySelector(`input[name="${name}"]`)!, { target: { value } });
+    fireEvent.submit(container.querySelector('form')!);
+    await waitFor(() => expect(loadLocalHoldings()[0]?.notes).toBe(fits));
+  });
+});

@@ -33,7 +33,9 @@ export function usePretendTrades(mine: boolean): { read: PretendTradesState; ret
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`pretend trades ${response.status}`))))
       .then((reply: PretendTradesReply) => {
         if (!alive) return;
-        const known = reply?.state === 'none' || reply?.state === 'signed_out' || (reply?.state === 'ready' && Array.isArray(reply.trades));
+        // A ready reply is drawn only whole: its trades and the count of them. Part of one is a failed read.
+        const whole = reply?.state === 'ready' && Array.isArray(reply.trades) && typeof reply.counts?.kept === 'number' && reply.counts.kept === reply.trades.length;
+        const known = reply?.state === 'none' || reply?.state === 'signed_out' || whole;
         setRead(known ? reply : { state: 'failed' });
       })
       .catch(() => alive && setRead({ state: 'failed' }));

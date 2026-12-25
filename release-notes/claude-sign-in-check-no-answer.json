@@ -1,0 +1,5 @@
+{
+  "title": "Account says when your sign-in could not be checked",
+  "highlights": ["If Account cannot check your sign-in, it now says so and offers Try again. It no longer shows you as not signed in."],
+  "bump": "patch"
+}

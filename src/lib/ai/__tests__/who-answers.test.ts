@@ -9,7 +9,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveAiCredentials, getAiRuntimeStatus, openFirstEnabled } from '../credentials';
-import { whoAnswers, type AiStatusFacts } from '../who-answers';
+import { whoAnswers, whoAnswersReader, type AiStatusFacts } from '../who-answers';
 
 const PROVIDERS = ['openai', 'google', 'anthropic', 'openrouter', 'xai'] as const;
 const BOOL = [false, true];
@@ -65,6 +65,23 @@ describe('whoAnswers', () => {
     expect(whoAnswers({ authenticated: false, freeAvailable: true, hostedOpenAi: true, aiIncluded: true }, 'openai')).toBe('free');
     expect(whoAnswers({ freeAvailable: false }, 'openai')).toBe('none');
     expect(whoAnswers(null, 'openai')).toBe('none');
+  });
+});
+
+describe('whoAnswersReader, with the saved choice', () => {
+  const house: AiStatusFacts = { authenticated: true, aiIncluded: true, hostedOpenAi: true, sharedGoogle: true, freeAvailable: false };
+
+  it('says the house never answers in free mode, even when it holds a key for that model', () => {
+    expect(whoAnswersReader(house, { mode: 'free', provider: 'google', apiKey: '' })).toBe('none');
+    expect(whoAnswersReader({ ...house, freeAvailable: true }, { mode: 'free', provider: 'google', apiKey: '' })).toBe('free');
+    expect(whoAnswersReader(house, { mode: 'hosted', provider: 'google', apiKey: '' })).toBe('hosted');
+  });
+
+  it('counts a saved key only where Ask sends it, and needs no status to know', () => {
+    expect(whoAnswersReader(null, { mode: 'byo', provider: 'google', apiKey: 'made-up-key' })).toBe('own');
+    expect(whoAnswersReader(null, { mode: 'hosted', provider: 'openai', apiKey: 'made-up-key' })).toBe('own');
+    expect(whoAnswersReader(house, { mode: 'free', provider: 'google', apiKey: 'made-up-key' })).toBe('none');
+    expect(whoAnswersReader(house, { mode: 'byo', provider: 'anthropic', apiKey: '   ' })).toBe('none');
   });
 });
 

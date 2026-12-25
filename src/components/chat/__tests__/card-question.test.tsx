@@ -97,6 +97,38 @@ describe('a tap on a card', () => {
     expect(asked).toHaveLength(1);
   });
 
+  it('draws the card\'s own answer as rows, each with its source, and asks no model', async () => {
+    const asked = boot([{ ok: true, text: 'It pays for radios.' }]);
+    render(<DualLauncher />);
+    tap({
+      ...WATCH,
+      facts: {
+        pulse: 'Pulse: NWR scans as a strong setup, with 1 fact on record',
+        rows: [{ fact: 'US Army contract, US$48m so far', source: 'Award record · 15 Dec' }],
+        risk: { fact: 'Already up 11% in 30 days', source: 'Daily closes to Wed 23 Dec' },
+        asks: ["What is NWR's contract for?"],
+        open: { label: 'Open NWR', href: '/tickers/NWR' },
+      },
+    });
+    expect(await screen.findByText(/NWR scans as a strong setup/)).toBeTruthy();
+    expect(screen.getByText('US Army contract, US$48m so far').closest('li')?.textContent).toContain('Award record · 15 Dec');
+    expect(screen.getByText('What could go wrong').closest('li')?.textContent).toContain('Already up 11% in 30 days · Daily closes to Wed 23 Dec');
+    expect(screen.getByRole('link', { name: /Open NWR/ }).getAttribute('href')).toBe('/tickers/NWR');
+    await settle();
+    expect(asked).toEqual([]);
+    // A follow-up does go to the model, with everything the reader was shown.
+    fireEvent.click(screen.getByRole('button', { name: /What is NWR's contract for\?/ }));
+    expect(await screen.findByText('It pays for radios.')).toBeTruthy();
+    expect(asked).toHaveLength(1);
+    expect(asked[0]![1]).toContain('- US Army contract, US$48m so far (Award record · 15 Dec)');
+    // The rows stay above the new answer, and the same card again asks nothing.
+    expect(screen.getByText('US Army contract, US$48m so far')).toBeTruthy();
+    close();
+    tap(WATCH);
+    expect(await screen.findByText('It pays for radios.')).toBeTruthy();
+    expect(asked).toHaveLength(1);
+  });
+
   it('leaves what the reader was typing in the box', async () => {
     boot();
     render(<DualLauncher />);

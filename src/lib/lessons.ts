@@ -77,6 +77,7 @@ export interface Lesson {
   /**
    * A stable id, never reused or renamed: links from outside the app (the weekly note's "Worth exploring"
    * buttons) open a lesson by it, as /education/lesson/<track>/<id>, whatever its place in the track.
+   * A finished lesson is saved on the device by it too (learn-progress.ts), so no two lessons in any track share one.
    */
   id: string;
   title: string;

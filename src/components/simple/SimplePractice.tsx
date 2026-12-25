@@ -23,7 +23,7 @@ export function SimplePractice({ account }: { account: PaperAccountSummary | nul
   if (!account) return <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="Could not be read just now" href="/paper-bot" linkLabel="Open practice trading" />;
   const hasTraded = account.fillCount > 0 || account.openPositions > 0;
   if (!hasTraded) {
-    return <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="No paper trades yet" href="/paper-bot?tour=true" linkLabel="Start your first paper trade" />;
+    return <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="No practice trades yet" href="/paper-bot?tour=true" linkLabel="Start your first practice trade" />;
   }
   // Money in two currencies with no rate between them has no total, so none is drawn.
   if (account.notCounted) {
