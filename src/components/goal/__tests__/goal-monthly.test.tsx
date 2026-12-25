@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh, 
 const { MonthlyQuestion } = await import('../MonthlyQuestion');
 const { MonthsNotLoaded, YourMonths } = await import('../YourMonths');
 const { SimpleGoal } = await import('@/components/simple/SimpleGoal');
-const { GoalColourNote } = await import('../GoalColourNote');
+const { GoalColourNote, forgetGoalColourOpen } = await import('../GoalColourNote');
 
 const goal: SavedGoal = { kind: 'amount', targetValue: 250_000, targetDate: '2034-06-30', startAmount: 82_000, startDate: '2026-06-23', monthlyAddition: 500, additionDay: 23, currency: 'AUD' };
 const kept = (month: string, answer: DepositMonth['answer'], over: Partial<DepositMonth> = {}): DepositMonth => ({ month, agreedAmount: 500, currency: 'AUD', dueOn: `${month.slice(0, 8)}23`, askedOn: `${month.slice(0, 8)}24`, answer, reason: null, answeredOn: answer ? `${month.slice(0, 8)}24` : null, ...over });
@@ -41,6 +41,7 @@ class Watch {
 }
 
 beforeEach(() => {
+  forgetGoalColourOpen();
   refresh.mockClear();
   onScreen = null;
   window.sessionStorage.clear();
@@ -341,6 +342,26 @@ describe('the colour in the goal card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(text()).not.toContain('Amber starts when');
     expect(screen.getByRole('button', { name: 'What amber means' })).toBeTruthy();
+  });
+
+  it('what the reader opened is still open when the card is drawn afresh, as when Home changes layout', () => {
+    const first = render(<GoalColourNote note={amber} />);
+    fireEvent.click(screen.getByRole('button', { name: 'What amber means' }));
+    first.unmount();
+    // Home at another width draws a new card in place of the old one.
+    render(<GoalColourNote note={amber} />);
+    expect(screen.getByRole('button', { name: 'Close' }).getAttribute('aria-expanded')).toBe('true');
+    expect(text()).toContain('Amber starts when your shares lose more than 1% in a month');
+    // Red was never opened, so it is closed.
+    cleanup();
+    render(<GoalColourNote note={red} />);
+    expect(screen.getByRole('button', { name: 'What red means' }).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('the server draws it closed, whatever was opened in the visit', () => {
+    render(<GoalColourNote note={amber} />);
+    fireEvent.click(screen.getByRole('button', { name: 'What amber means' }));
+    expect(renderToStaticMarkup(<GoalColourNote note={amber} />)).not.toContain('Amber starts when');
   });
 
   it('red says whose fall it is and that it is the third month in a row, and opens what red means', () => {
