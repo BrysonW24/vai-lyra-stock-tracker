@@ -18,7 +18,11 @@
 --   * The same currency rule as a buy (116): the share's currency must be known, the person's own currency must
 --     be saved, and the two must match. Nothing is read as US dollars.
 --   * Available cash must be set, as for a buy.
---   * The day cannot be in the future, nor before the holding's own purchase day when it has one.
+--   * The day cannot be in the future, nor before the holding's own purchase day when it has one. With no day
+--     given the database's own date is used and checked the same way; the app always sends the person's own day.
+--   * SHARE SPLITS ARE NOT HANDLED HERE. A holding stays in the shares it was bought in, and this function
+--     compares the count it is given with the stored one. The app refuses a sale before calling this when a split
+--     may sit between the two (POST /api/trades, splitInTheWay). A caller that skips the app gets no such check.
 --   * A name held in more than one open lot is refused: Lyra cannot tell which lot was sold.
 --   * The average cost, the fees and the purchase day of the shares still held do not move: a sale says nothing
 --     about what the rest cost. Selling everything closes the holding (is_active = false) and keeps its row and
@@ -27,8 +31,12 @@
 -- WHAT THE ROW HOLDS, for the trade log, the goal card and broker-file work to read
 --   side 'sell'; quantity_delta is MINUS the shares sold; notional_value is shares x price; cash_delta is PLUS
 --   the money received (notional less fee); fee; traded_on; fill_price; previous_quantity and
---   previous_average_buy_price are the holding just before the sale. So the result of a sale is
---   (fill_price - previous_average_buy_price) x shares sold - fee, and is not known when the average is empty.
+--   previous_average_buy_price are the holding just before the sale, and previous_brokerage_fee its buying fees.
+--   The result of a sale before buying fees is (fill_price - previous_average_buy_price) x shares sold - fee, and
+--   is not known when the average is empty. Lyra's cost of a holding also counts its buying fees (costOf in
+--   src/lib/portfolio-totals.ts), so a reader of this row must take the sold shares' part of
+--   previous_brokerage_fee off as well, or it overstates the result. NOTE: after a part sale the whole buying
+--   fee stays on the shares still held; the broker-file import shares it out instead.
 --   The four after_ columns (115) are left EMPTY on a sale, on purpose: undo_trade_log refuses a row with no
 --   after copy and changes nothing, so the buy undo can never be run on a sale. undo_sell_trade needs no copy:
 --   a sale moves only the share count, so the holding it left is worked from previous_quantity and quantity_delta.
@@ -154,7 +162,7 @@ begin
   if v_quantity > v_position.quantity then
     raise exception 'You hold % %, so you cannot sell %.', trim_scale(v_position.quantity), v_symbol, trim_scale(v_quantity);
   end if;
-  if v_position.purchase_date is not null and p_traded_on is not null and p_traded_on < v_position.purchase_date then
+  if v_position.purchase_date is not null and v_day < v_position.purchase_date then
     raise exception 'Your % was bought on %, so a sale cannot be dated before that.', v_symbol, v_position.purchase_date;
   end if;
 
@@ -279,7 +287,7 @@ begin
         and user_id = v_user;
   else
     if not found or not v_pos.is_active or v_pos.quantity is null then
-      raise exception 'You removed % after this sale, so Lyra can''t put the shares back. Nothing was changed.', v_log.symbol;
+      raise exception 'Your % holding was removed or replaced since this sale, so Lyra can''t put the shares back. Nothing was changed.', v_log.symbol;
     end if;
     if v_pos.quantity is distinct from round(v_log.previous_quantity - v_sold, 6) then
       v_note := format('You changed %s after this sale, so Lyra only added the sale''s shares back. Check its share count.', v_log.symbol);

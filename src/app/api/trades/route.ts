@@ -4,6 +4,9 @@ import { validTimezone } from '@/lib/timezone';
 import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 import { isTypedPair } from '@/lib/trading/trade-intent';
 import { NextRequest, NextResponse } from 'next/server';
+import { holdingSplit, knownSplits, longDate } from '@/lib/holding-splits';
+import { readHoldingActions } from '@/lib/market/corporate-actions';
+import { sessionDay } from '@/lib/saved-price-since';
 import { saveRefused } from '@/lib/api/save-refused';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 import { lookupMarketQuote, lookupMarketQuoteUncached } from '@/lib/market/quote';
@@ -163,7 +166,12 @@ export async function POST(request: NextRequest) {
     if (quote.sessionDate && !typed) return NextResponse.json({ ok: false, error: 'Only an ASX closing price is available. Enter the actual share count and fill price to log this trade.' }, { status: 400 });
     const symbol = quote.symbol.toUpperCase();
 
-    if (selling && typed) return await logSale(supabase, user.id, { symbol, shares: round6(typed.shares), price: round4(typed.price), fee: round4(fee), tradedOn, currency, source: body.source, rawText: body.rawText });
+    if (selling && typed) {
+      // A sale always carries its day: the reader's own today when none was typed, never the database's UTC date.
+      if (body.dayUnknown === true) return NextResponse.json({ ok: false, error: 'A sale needs its day, so nothing was logged. Leave the day out if you sold today.' }, { status: 400 });
+      const day = tradedOn ?? (validTimezone(body.timezone) ? localDayIso(new Date(), body.timezone) : new Date().toISOString().slice(0, 10));
+      return await logSale(supabase, user.id, { symbol, shares: round6(typed.shares), price: round4(typed.price), fee: round4(fee), tradedOn: day, currency, quotePrice: quote.price, source: body.source, rawText: body.rawText });
+    }
 
     const ticker = await ensureTicker(symbol, quote, currency, supabase);
     if (!ticker.ok) return NextResponse.json({ ok: false, error: ticker.error }, { status: 400 });
@@ -208,12 +216,36 @@ export async function POST(request: NextRequest) {
   }
 }
 
+/**
+ * Why a sale cannot be taken off this holding, or null. An account's holding stays in the shares it was bought in and
+ * is only shown in today's (holding-splits-server.ts), while the database compares the typed count with the stored
+ * one. So a sale is refused, saving nothing, when a share split may sit between the two counts: the holding is from
+ * before a split, that cannot be told, the sale is dated before a split, or the split history could not be read.
+ * A holding the database will refuse anyway (none, or more than one open lot) is left to it.
+ */
+async function splitInTheWay(supabase: SupabaseServerClient, symbol: string, saleDay: string, quotePrice: number): Promise<string | null> {
+  const unread = `Lyra could not check ${symbol} for share splits right now, so this sale was not logged: try again in a minute.`;
+  const { data: lots, error } = await supabase.from('portfolio_positions').select('quantity, average_buy_price, purchase_date').eq('symbol', symbol).eq('is_active', true);
+  if (error) return unread;
+  if (!lots || lots.length !== 1) return null;
+  const history = knownSplits((await readHoldingActions([symbol]).catch(() => ({}) as Awaited<ReturnType<typeof readHoldingActions>>))[symbol]);
+  if (!history) return unread;
+  const today = sessionDay(new Date().toISOString(), symbol) ?? new Date().toISOString().slice(0, 10);
+  const lot = lots[0] as { average_buy_price: number | null; purchase_date: string | null };
+  const found = holdingSplit({ purchaseDate: lot.purchase_date, averagePrice: Number(lot.average_buy_price ?? 0) }, history, today, quotePrice);
+  const since = found && found.state !== 'after' ? found.splits.at(-1) : history.splits.filter((each) => each.date <= today && each.date > saleDay).at(-1);
+  if (!since) return null;
+  return `${symbol} had a ${since.label} share split on ${longDate(since.date)}, and Lyra can't yet take a sale off shares counted from before a split, so nothing was logged. Change the holding in Portfolio.`;
+}
+
 /** A sale the reader says they made (migration 149): shares off the holding, the money into cash, one log row. */
 async function logSale(
   supabase: SupabaseServerClient,
   userId: string,
-  sale: { symbol: string; shares: number; price: number; fee: number; tradedOn: string | null; currency: string; source?: string; rawText?: string },
+  sale: { symbol: string; shares: number; price: number; fee: number; tradedOn: string; currency: string; quotePrice: number; source?: string; rawText?: string },
 ) {
+  const split = await splitInTheWay(supabase, sale.symbol, sale.tradedOn, sale.quotePrice);
+  if (split) return NextResponse.json({ ok: false, code: 'sale_across_split', error: split }, { status: 400 });
   const { data, error } = await supabase.rpc('log_sell_trade', {
     p_symbol: sale.symbol,
     p_quantity: sale.shares,
@@ -222,7 +254,7 @@ async function logSale(
     p_raw_text: sale.rawText || null,
     p_currency: sale.currency,
     ...(sale.fee > 0 ? { p_fee: sale.fee } : {}),
-    ...(sale.tradedOn ? { p_traded_on: sale.tradedOn } : {}),
+    p_traded_on: sale.tradedOn,
   });
   // A refusal by the database has a code. With none, its answer was lost on the way back, so the sale may be saved.
   if (error && !error.code) return NextResponse.json({ ok: false, error: 'Lyra could not confirm this was logged, so check your trade log before you try again.' }, { status: 503 });

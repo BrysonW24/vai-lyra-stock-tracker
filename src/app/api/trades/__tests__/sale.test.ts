@@ -6,12 +6,23 @@ type Answer = { data: Record<string, unknown> | null; error: { message: string; 
 const rpc = vi.hoisted(() => vi.fn(async (_name: string, _args: Record<string, unknown>): Promise<Answer> => ({ data: { id: 'log-9', side: 'sell' }, error: null })));
 /** The row DELETE reads to tell a sale from a buy. */
 const stored = vi.hoisted(() => ({ side: 'sell' as string | undefined }));
+/** The reader's open holdings of the name, and the name's split history as Lyra read it (null: it could not be read). */
+const book = vi.hoisted(() => ({
+  lots: [{ quantity: 10, average_buy_price: 150, purchase_date: '2026-06-01' }] as Array<{ quantity: number; average_buy_price: number | null; purchase_date: string | null }>,
+  history: { splits: [], dividends: [], closes: {} } as { splits: Array<{ date: string; factor: number; label: string }>; dividends: never[]; closes: Record<string, number>; splitsKnown?: boolean } | null,
+}));
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'user-1' } } }) },
     from: (table: string) => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: table === 'user_trade_logs' ? (stored.side ? { side: stored.side } : null) : { symbol: 'NVDA', base_currency: 'USD' } }) }) }),
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({ data: table === 'user_trade_logs' ? (stored.side ? { side: stored.side } : null) : { symbol: 'NVDA', base_currency: 'USD' } }),
+          // portfolio_positions: the open lots of one name.
+          eq: async () => ({ data: book.lots, error: null }),
+        }),
+      }),
     }),
     rpc,
   }),
@@ -22,6 +33,7 @@ vi.mock('@/lib/market/quote', () => {
   return { lookupMarketQuote: quote, lookupMarketQuoteUncached: quote };
 });
 vi.mock('@/lib/messaging/next-step', () => ({ countTradeAfterMessage: async () => {} }));
+vi.mock('@/lib/market/corporate-actions', () => ({ readHoldingActions: async () => ({ NVDA: book.history }) }));
 
 import { DELETE, POST } from '../route';
 
@@ -35,6 +47,8 @@ const sell = (body: Record<string, unknown> = {}) => send(POST, { side: 'sell', 
 beforeEach(() => {
   rpc.mockClear();
   stored.side = 'sell';
+  book.lots = [{ quantity: 10, average_buy_price: 150, purchase_date: '2026-06-01' }];
+  book.history = { splits: [], dividends: [], closes: {} };
 });
 
 describe('POST /api/trades with a sale', () => {
@@ -45,9 +59,19 @@ describe('POST /api/trades with a sale', () => {
     expect(rpc.mock.calls[0]).toEqual(['log_sell_trade', { p_symbol: 'NVDA', p_quantity: 4, p_fill_price: 180.5, p_source: 'chat', p_raw_text: null, p_currency: 'USD', p_fee: 9.5, p_traded_on: '2026-12-01' }]);
   });
 
-  it('leaves out a fee and a day that were not typed', async () => {
-    await sell();
-    expect(rpc.mock.calls[0][1]).toEqual({ p_symbol: 'NVDA', p_quantity: 4, p_fill_price: 180.5, p_source: 'chat', p_raw_text: null, p_currency: 'USD' });
+  it("leaves out a fee that was not typed, and sends the reader's own today when no day was", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 21 Dec 22:30 UTC is already 22 Dec in Sydney: the day saved is the reader's, never the database's UTC date.
+    vi.setSystemTime(new Date('2026-12-21T22:30:00Z'));
+    await sell({ timezone: 'Australia/Sydney' });
+    vi.useRealTimers();
+    expect(rpc.mock.calls[0][1]).toEqual({ p_symbol: 'NVDA', p_quantity: 4, p_fill_price: 180.5, p_source: 'chat', p_raw_text: null, p_currency: 'USD', p_traded_on: '2026-12-22' });
+  });
+
+  it('refuses a sale whose day is not known, saving nothing: it is never saved as today', async () => {
+    const res = await sell({ dayUnknown: true });
+    expect(res).toMatchObject({ ok: false, status: 400, error: 'A sale needs its day, so nothing was logged. Leave the day out if you sold today.' });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it('refuses a sale with no share count and price, saving nothing: it is never worked out from an amount and a quote', async () => {
@@ -90,6 +114,60 @@ describe('POST /api/trades with a sale', () => {
     rpc.mockResolvedValueOnce({ data: null, error: { code: '23514', message: 'new row violates check constraint "user_trade_logs_side_check"' } });
     expect((await sell()).error).toBe('Lyra could not log this sale, so nothing was saved and your holding and cash are as they were.');
     logged.mockRestore();
+  });
+});
+
+describe('a sale and a share split', () => {
+  const SPLIT = { date: '2026-09-10', factor: 10, label: '10-for-1' };
+  const refused = async (body: Record<string, unknown> = {}) => {
+    const res = await sell({ tradedOn: '2026-12-01', timezone: 'UTC', ...body });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(res).toMatchObject({ ok: false, status: 400 });
+    return res;
+  };
+
+  it('refuses a sale off a holding saved from before a split, where the stored count is not the one on screen', async () => {
+    // Bought in June at 1,500 a share, split 10-for-1 in September: 10 stored, 100 shown.
+    book.lots = [{ quantity: 10, average_buy_price: 1500, purchase_date: '2026-06-01' }];
+    book.history = { splits: [SPLIT], dividends: [], closes: { '2026-06-01': 150 } };
+    const res = await refused({ shares: 50 });
+    expect(res.code).toBe('sale_across_split');
+    expect(res.error).toContain("NVDA had a 10-for-1 share split on");
+    expect(res.error).toContain("so nothing was logged. Change the holding in Portfolio.");
+  });
+
+  it('refuses when Lyra cannot tell which side of the split the holding is on', async () => {
+    book.lots = [{ quantity: 10, average_buy_price: 700, purchase_date: '2026-06-01' }];
+    book.history = { splits: [SPLIT], dividends: [], closes: { '2026-06-01': 150 } };
+    expect((await refused()).code).toBe('sale_across_split');
+  });
+
+  it('refuses a sale dated before a split, though the holding itself is in today\'s shares', async () => {
+    book.lots = [{ quantity: 100, average_buy_price: 150, purchase_date: '2026-06-01' }];
+    book.history = { splits: [SPLIT], dividends: [], closes: { '2026-06-01': 150 } };
+    expect((await refused({ tradedOn: '2026-08-01' })).code).toBe('sale_across_split');
+  });
+
+  it('refuses, and says to try again, when the split history could not be read', async () => {
+    book.history = null;
+    expect((await refused()).error).toBe('Lyra could not check NVDA for share splits right now, so this sale was not logged: try again in a minute.');
+    book.history = { splits: [], dividends: [], closes: {}, splitsKnown: false };
+    expect((await refused()).error).toContain('could not check NVDA for share splits');
+  });
+
+  it('lets a sale through when the holding is already in today\'s shares and the sale is after the split', async () => {
+    book.lots = [{ quantity: 100, average_buy_price: 150, purchase_date: '2026-06-01' }];
+    book.history = { splits: [SPLIT], dividends: [], closes: { '2026-06-01': 150 } };
+    expect((await sell({ tradedOn: '2026-12-01', timezone: 'UTC' })).ok).toBe(true);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a name not held, or held in two lots, to the database, which refuses it in its own words', async () => {
+    book.lots = [];
+    await sell();
+    book.lots = [{ quantity: 1, average_buy_price: 10, purchase_date: null }, { quantity: 2, average_buy_price: 11, purchase_date: null }];
+    await sell();
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(['log_sell_trade', 'log_sell_trade']);
   });
 });
 
