@@ -67,7 +67,7 @@ export function LowerIt({ ways, onPick }: { ways: LowerWay[]; onPick: (way: Lowe
 }
 
 /** Set a goal, as goal-setup-v3.html draws it: the answer and its picture over the four boxes; beside them on a laptop. */
-export function GoalSetup({ initial, currency, today, additionDay, saved, haveNowNote = null }: { initial: GoalDraft; currency: string; /** The reader's day, for the picture. */ today: string; /** The day of the month they add to it, if one is saved. */ additionDay: number | null; /** They already have a goal. */ saved: boolean; /** What the filled "Have now" leaves out, such as a holding with no price. */ haveNowNote?: string | null }) {
+export function GoalSetup({ initial, currency, today, additionDay, saved, haveNowNote = null, haveNowFrom = null }: { initial: GoalDraft; currency: string; /** The reader's day, for the picture. */ today: string; /** The day of the month they add to it, if one is saved. */ additionDay: number | null; /** They already have a goal. */ saved: boolean; /** What the filled "Have now" leaves out, such as a holding with no price. */ haveNowNote?: string | null; /** Where the prices in the filled "Have now" are from, and which close. */ haveNowFrom?: string | null }) {
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
   // A box says what is wrong once the reader leaves it, never halfway through a word.
@@ -165,6 +165,7 @@ export function GoalSetup({ initial, currency, today, additionDay, saved, haveNo
             <TextField label="Add each month" placeholder="e.g. 500" inputMode="decimal" {...box('addMonthly')} />
           </div>
           {haveNowNote && draft.haveNow === initial.haveNow ? <p className="text-small text-ink-3">{haveNowNote}</p> : null}
+          {haveNowFrom && draft.haveNow === initial.haveNow ? <p data-have-now-from className="text-small text-ink-3">{haveNowFrom}</p> : null}
         </div>
         <Action type="submit" wide disabled={busy}>{busy ? 'Saving' : failed ? 'Try again' : 'Save goal'}</Action>
         {saved ? <RowActions><TextAction label="Clear goal" disabled={busy} onClick={() => void send({ method: 'DELETE' }, HOME_CARD)} /></RowActions> : null}

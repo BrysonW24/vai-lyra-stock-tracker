@@ -77,7 +77,7 @@ afterEach(() => {
 describe('More about a name', () => {
   it('names what each company row holds while it is shut, and never asks SEC for a shut row', async () => {
     await open();
-    expect(row('figures').textContent).toContain('Market cap $4.45T · P/E 52.3x');
+    expect(row('figures').textContent).toContain('Market cap $4.45T · P/E 52.3x · stored 11 Dec 2026');
     expect(row('insider').textContent).toContain('2 sales in the last 90 days');
     expect(mocks.figures).toHaveBeenCalledOnce();
     expect(mocks.insiderKept).toHaveBeenCalledWith('AMD');
