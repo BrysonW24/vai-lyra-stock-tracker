@@ -54,16 +54,25 @@ describe('what could go wrong with one share', () => {
     expect(facts({ limits: null, unavailable: true })).toEqual([FALL]);
   });
 
-  it('says that Lyra could not check when no closes were read, and never that there is no risk', () => {
-    const [only, ...more] = risks({ symbol: 'NVDA', prices: null });
-    expect(only).toEqual({ fact: 'Lyra could not check what could go wrong', from: 'Its past prices could not be read just now, which does not mean there is no risk.' });
-    expect(more).toEqual([]);
+  it('says whose loss line it is: the reader’s own, or Lyra’s', () => {
+    const lost = [held('CBA.AX', 10, { marketValue: 1000, unrealisedPnl: -1000, unrealisedPnlPercent: -50 }), held('BHP.AX', 90)];
+    const from = (riskComfort: string | null) => risks({ holdings: lost, limits: { maxPositionPct: null, riskComfort } })[0]!.from;
+    expect(from(null)).toContain("Past the 8% loss line, by Lyra's default");
+    expect(from('conservative')).toContain('Past the 5% loss line, from your own risk setting');
   });
 
-  it('says that other risks can exist when it never closed lower', () => {
+  // Each stands alone for a name that is not held, and under a passed limit, which it must not contradict.
+  const PASSED = 'CBA.AX is 38% of your portfolio';
+  it('says only that the prices were not read, and never that nothing was checked or that there is no risk', () => {
+    const unread = { fact: 'Its past prices could not be read just now', from: 'That does not mean there is no risk.' };
+    expect(risks({ symbol: 'NVDA', prices: null })).toEqual([unread]);
+    expect(risks({ prices: null })).toEqual([expect.objectContaining({ fact: PASSED }), unread]);
+  });
+
+  it('says only that it never closed lower, and never that no risk was found', () => {
     const rising: DailyPriceSeries = { currency: 'AUD', points: [{ date: '2026-11-02', value: 10 }, { date: '2026-12-23', value: 12 }] };
-    expect(risks({ symbol: 'NVDA', prices: rising })).toEqual([
-      { fact: 'No risk found in what Lyra reads', from: 'It has not closed lower since 2 Nov, but other risks can exist.' },
-    ]);
+    const higher = { fact: 'It has not closed lower since 2 Nov', from: "By Yahoo's closes, but other risks can exist." };
+    expect(risks({ symbol: 'NVDA', prices: rising })).toEqual([higher]);
+    expect(risks({ prices: rising })).toEqual([expect.objectContaining({ fact: PASSED }), higher]);
   });
 });
