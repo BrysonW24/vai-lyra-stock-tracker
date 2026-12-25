@@ -12,9 +12,18 @@ const HOME = '/walk-check';
 const page = (body: string, script = '') => `<!doctype html><title>Made up</title><main>${body}</main><script>${script}</script>`;
 const back = `<a href="${HOME}">Back to the start</a>`;
 
+// As the app draws its own "Skip to content": clipped away until it has the keyboard. The padding matters. It gives the link
+// a box and no room for its words, and then Safari's innerText says it has none.
+const skips = `<style>.skip{box-sizing:border-box;position:absolute;width:1px;height:1px;padding:12px 16px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .skip.shows:focus{position:fixed;left:12px;top:12px;width:auto;height:auto;overflow:visible;clip:auto;background:#fff}</style>
+  <a class="skip shows" href="#content">Skip to the content</a>
+  <a class="skip" href="#unseen">Skip to it with a link that never shows</a>
+  <a class="skip shows" href="#still">Skip to where the keyboard cannot go</a>
+  <p id="content" tabindex="-1">Content</p><p id="unseen" tabindex="-1">Unseen</p><p id="still">Still</p>`;
+
 const PAGES: Record<string, string> = {
   [HOME]: page(
-    `<h1>Start</h1>
+    `${skips}<h1>Start</h1>
      <button onclick="document.querySelector('#out').textContent='Pressed'">Works</button><p id="out"></p>
      <button>Dead button</button>
      <button>Sample button</button>
@@ -85,6 +94,8 @@ test('the walk names every kind of fault on a made-up page, and nothing that is 
   const found = report.faults.map((one) => `${one.what}: ${one.path.slice(1).join(' > ')}`).sort();
   expect(found).toEqual([
     'cannot be pressed: Covered button',
+    'cannot be pressed: Skip to it with a link that never shows',
+    'does nothing: Skip to where the keyboard cannot go',
     'does nothing: Dead button',
     'does nothing: Dead list',
     'does nothing: Dead tick',
@@ -100,6 +111,9 @@ test('the walk names every kind of fault on a made-up page, and nothing that is 
     'value ignored: A place that is not on the page',
     'value ignored: A value that is ignored',
   ].sort());
+  // It says what was in the way, so a red can be placed without running the walk again.
+  expect(report.faults.find((one) => one.path.at(-1) === 'Covered button')?.waiting).toContain('intercepts pointer events');
+  expect(report.followed).toContain(`${HOME}#content`);
   expect(report.samples).toEqual(['Sample button']);
   expect(writes).toEqual(['POST /api/walk-check']);
   expect(report.skipped).toEqual(expect.arrayContaining([
