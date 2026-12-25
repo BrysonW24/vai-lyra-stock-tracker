@@ -34,6 +34,7 @@ import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { computeGoalProgress } from '@/lib/goal';
 import { goalCardPlan, leftOutNote, noneCounted } from '@/lib/goal-now';
 import { readSavedGoal } from '@/lib/goal-saved';
+import { readGoalMonths } from '@/lib/goal-months-read';
 import { localDayIso } from '@/lib/local-day';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { directCallsAllowed } from '@/lib/ai/recommend/levels';
@@ -97,7 +98,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // These reads are independent - fetch them concurrently instead of one-after-another
   // so the server render waits on the slowest, not the sum.
   const dashboard = getDashboardData();
-  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, fx, account, savedGoal, next, watchReasons] = await Promise.all([
+  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, fx, account, savedGoal, next, watchReasons, goalMonths] = await Promise.all([
     dashboard,
     getMarketContextLive(),
     getMacroContextLive(),
@@ -118,6 +119,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     getNextReader(),
     // The contracts and insider purchases behind Ones to watch. Read before the page is drawn, so no row grows later.
     dashboard.then((read) => readHomeWatchReasons(read)),
+    // What the reader said about their monthly amount, so the goal card's one question is in the page as drawn.
+    readGoalMonths(),
   ]);
   // Only a visitor on Look around has these: their Home opens on the sample.
   const [sampleBook, sampleNames] = data.lookAround ? await Promise.all([getSampleBook().catch(() => null), getSampleWatchlist().catch(() => null)]) : [null, null];
@@ -177,7 +180,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const uncounted = noneCounted(data.portfolio, book);
   const cockpitEmpty = data.portfolio.length === 0 && cashAvailable <= 0;
   // The reader's own plan. A goal that could not be read leaves the card as it was, never "no goal".
-  const goalPlan = goalCardPlan({ saved: savedGoal, live: data.mode === 'supabase' && !data.unavailable, baseCurrency, bookCurrency: book.currency, equity: cockpitEmpty ? null : equity, note: book.note, uncounted, today: localDayIso(new Date()) });
+  const goalPlan = goalCardPlan({ saved: savedGoal, live: data.mode === 'supabase' && !data.unavailable, baseCurrency, bookCurrency: book.currency, equity: cockpitEmpty ? null : equity, note: book.note, uncounted, today: localDayIso(new Date()), months: goalMonths });
   // The same rule for the calendar: stored dates, or sample ones on the marked demo only. Null means it was not
   // read or holds no dates, and then no card says who reports today or that nobody does.
   const reportDates = calendar && !calendar.unavailable && calendar.events.length > 0 && (calendar.source === 'live' || data.mode === 'demo') ? calendar.events : null;

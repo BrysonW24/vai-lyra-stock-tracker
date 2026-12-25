@@ -109,6 +109,27 @@ describe('the monthly amount', () => {
     expect(db.tables.account_deposits).toEqual([others]);
   });
 
+  it('clears every answer and reason, and does not ask again about a month it has already asked about', async () => {
+    await put({ ...asked, answer: 'skipped', reason: 'Car repairs' });
+    expect((await DELETE(new NextRequest(`${url}?today=2027-01-02`, { method: 'DELETE' }))).status).toBe(200);
+    expect(mine()).toMatchObject([{ month: '2027-01-01', answer: null, reason: null, answered_on: null }]);
+    expect(await (await get()).json()).toMatchObject({ ask: null, history: [{ month: '2027-01-01', answer: null, reason: null }] });
+  });
+
+  it('clears to nothing when the latest month was never asked about, so that one is still asked', async () => {
+    db.tables.account_deposits.push({ user_id: 'owner', month: '2026-12-01', agreed_amount: 500, currency: 'AUD', due_on: '2026-12-01', asked_on: '2026-12-02', answer: 'added', reason: null, answered_on: '2026-12-02' });
+    expect((await DELETE(new NextRequest(`${url}?today=2027-01-02`, { method: 'DELETE' }))).status).toBe(200);
+    expect(mine()).toEqual([]);
+    expect((await (await get()).json()).ask).toMatchObject({ month: '2027-01-01' });
+  });
+
+  it('clears nothing when their months cannot be read first', async () => {
+    await post(asked);
+    db.fail['account_deposits.select'] = '57014';
+    expect((await DELETE(new NextRequest(`${url}?today=2027-01-02`, { method: 'DELETE' }))).status).toBe(500);
+    expect(mine()).toHaveLength(1);
+  });
+
   it('keeps the history of someone who has since removed their goal, and asks nothing', async () => {
     await post(asked);
     db.tables.account_goals = [];

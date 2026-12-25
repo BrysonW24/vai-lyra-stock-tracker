@@ -142,7 +142,7 @@ export function nextDeposit(goal: SavedGoal, months: readonly DepositMonth[], to
 }
 
 /** "1st", "22nd", "31st". */
-function ordinal(n: number): string {
+export function ordinal(n: number): string {
   const teen = n % 100 >= 11 && n % 100 <= 13;
   return `${n}${teen ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 }

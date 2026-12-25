@@ -1,0 +1,130 @@
+'use client';
+
+import { useState } from 'react';
+import { Action, Notice, PlainRow, TextAction } from '@/components/ScreenKit';
+import { ChoiceList, Sheet, TextField } from '@/components/ScreenKitForms';
+import { Sentences } from '@/components/Sentences';
+import { formatWholeCurrency } from '@/lib/format';
+import { MAX_REASON, type DepositAnswer, type DepositDue, type DepositMonth } from '@/lib/goal-deposits';
+import { amountSaid, answerChoices, dueLine, monthName, saidTotal, saidWords, shortDay, usualLine, type MonthlyNow } from '@/lib/goal-monthly';
+
+const ROUTE = '/api/account/goal/deposits';
+const CARD = 'terminal-panel rounded-panel px-4';
+const TITLE = '-mx-4 px-[16px] pb-[4px] pt-[12px] text-body font-[650] text-ink';
+const MORE = 'pb-[12px] text-sub text-ink-2';
+
+/**
+ * Your monthly amount and what you said, month by month, on Your goal (goal-monthly-v3.html, frames 4 to 6). A month
+ * opens to be answered late or changed, and the whole record can be cleared, asked first. The amounts are what the
+ * reader said they added, so the column adds up to the total above it.
+ */
+export function YourMonths({ monthly, months: first }: { monthly: MonthlyNow; months: DepositMonth[] }) {
+  const [months, setMonths] = useState(first);
+  const [next, setNext] = useState<DepositDue | null>(monthly.next);
+  const [open, setOpen] = useState<DepositMonth | null>(null);
+  const [picked, setPicked] = useState<DepositAnswer | null>(null);
+  const [reason, setReason] = useState('');
+  const [clearing, setClearing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const money = (amount: number, currency = monthly.currency) => formatWholeCurrency(amount, currency);
+  const total = saidTotal(months);
+
+  /** Reads the months again after a change, so the list and the next amount are what is kept. */
+  async function reread(): Promise<void> {
+    const got = await fetch(`${ROUTE}?today=${monthly.today}`);
+    const read = (await got.json().catch(() => null)) as { ok?: boolean; history?: DepositMonth[]; next?: DepositDue | null } | null;
+    if (!got.ok || !read?.ok || !Array.isArray(read.history)) throw new Error('not read');
+    setMonths(read.history);
+    setNext(read.next ?? null);
+  }
+  async function change(what: string, send: () => Promise<Response>, done: () => void) {
+    setBusy(true);
+    setFailed(null);
+    try {
+      const sent = await send();
+      const kept = (await sent.json().catch(() => null)) as { ok?: boolean } | null;
+      if (!sent.ok || !kept?.ok) throw new Error('not kept');
+      await reread();
+      done();
+    } catch {
+      setFailed(what);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function openMonth(kept: DepositMonth) {
+    setFailed(null);
+    setPicked(kept.answer);
+    setReason(kept.reason ?? '');
+    setOpen(kept);
+  }
+  const save = () =>
+    open && picked
+      ? change(
+          'Lyra could not keep that answer.',
+          () => fetch(ROUTE, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ today: monthly.today, month: open.month, answer: picked, ...(picked === 'skipped' && reason.trim() ? { reason: reason.trim() } : {}) }) }),
+          () => setOpen(null),
+        )
+      : undefined;
+  const clear = () => change('Lyra could not clear your months.', () => fetch(`${ROUTE}?today=${monthly.today}`, { method: 'DELETE' }), () => setClearing(false));
+  const trouble = failed ? <p role="alert" className="text-sub text-ink-2">{failed}</p> : null;
+
+  return (
+    <div id="months" data-your-months className="grid min-w-0 scroll-mt-20 gap-[16px]">
+      <section aria-label="Your monthly amount" className={CARD}>
+        <h2 className={TITLE}>Your monthly amount</h2>
+        <p className={MORE}>{usualLine(monthly)}</p>
+        {next ? <ul><PlainRow tall name={shortDay(next.dueOn)} second="Next" value={money(next.amount, next.currency)} /></ul> : null}
+      </section>
+      {months.length > 0 ? (
+        <>
+          <section aria-label="What you said" className={CARD}>
+            <h2 className={TITLE}>What you said</h2>
+            {total ? <p className={MORE}>{total}</p> : null}
+            <ul>
+              {months.map((kept) => {
+                const said = amountSaid(kept);
+                return said === null ? (
+                  <li key={kept.month} className="flex min-h-[52px] items-center gap-3 border-b border-line py-1.5 last:border-b-0">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[16px] font-semibold leading-6 text-ink">{monthName(kept.month)}</span>
+                      <span className="mt-0.5 block text-xs text-ink-3">{saidWords(kept)}</span>
+                    </span>
+                    <TextAction label="Answer" ariaLabel={`Answer for ${monthName(kept.month)}`} onClick={() => openMonth(kept)} />
+                  </li>
+                ) : (
+                  <PlainRow key={kept.month} tall chevron name={monthName(kept.month)} second={saidWords(kept)} value={money(said, kept.currency)} onClick={() => openMonth(kept)} />
+                );
+              })}
+            </ul>
+          </section>
+          <p className="px-[4px]"><TextAction label="Clear these months" onClick={() => { setFailed(null); setClearing(true); }} /></p>
+        </>
+      ) : null}
+
+      <Sheet open={open !== null} title={open ? monthName(open.month) : ''} onClose={() => setOpen(null)}>
+        {open ? (
+          <div className="grid gap-[12px]">
+            <p className="text-sub text-ink-2"><Sentences plain headline={dueLine(open)} lines={open.answer ? [] : ['Not answered yet.']} /></p>
+            <div className="-mx-4"><ChoiceList label={`What you did in ${monthName(open.month)}`} mark="pick" value={picked} onChange={setPicked} choices={answerChoices(open, { usual: monthly.usual, currency: monthly.currency, next })} /></div>
+            {picked === 'skipped' ? (
+              <TextField label={<Sentences plain headline="What got in the way?" lines={['Only if you want to say']} />} value={reason} onChange={(typed) => setReason(typed.slice(0, MAX_REASON))} placeholder="e.g. car repairs" input={{ maxLength: MAX_REASON }} />
+            ) : null}
+            {trouble}
+            <Action wide disabled={busy || !picked} onClick={() => void save()}>Save</Action>
+          </div>
+        ) : null}
+      </Sheet>
+
+      <Sheet open={clearing} title="Clear these months?" onClose={() => setClearing(false)}>
+        <Notice kind="trouble" headline={months.length === 1 ? 'This month and your reason go for good.' : `All ${months.length} months and your reasons go for good.`} lines={[`Your goal and your ${money(monthly.usual)} a month stay.`]} />
+        {trouble ? <div className="mt-[12px]">{trouble}</div> : null}
+        <div className="mt-4 grid gap-2">
+          <Action quiet wide disabled={busy} className="font-semibold" onClick={() => void clear()}>Clear these months</Action>
+          <Action quiet wide onClick={() => setClearing(false)}>Keep them</Action>
+        </div>
+      </Sheet>
+    </div>
+  );
+}
