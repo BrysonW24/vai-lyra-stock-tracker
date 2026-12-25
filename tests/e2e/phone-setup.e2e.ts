@@ -52,8 +52,8 @@ test('phone fit: every setup step for a newcomer', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
 
   for (const [step, answer] of [
-    ['experience', /^Intermediate/], ['style', /^Long-term investor/], ['goal', /^Grow my portfolio/],
-    ['timeframe', /^Weekly$/], ['risk', /^Balanced/],
+    ['experience', /^Intermediate/], ['how long', /^Years/], ['goal', /^Grow my portfolio/],
+    ['risk', /^Balanced/],
   ] as const) {
     const option = main.getByRole('radio', { name: answer });
     await expect(option).toBeVisible();
@@ -90,15 +90,14 @@ test('phone fit: every setup step for a newcomer', async ({ page }) => {
   // These answers now open independently after setup. Keep measuring both at phone width.
   await page.goto('/onboarding?beat=strategy&only=1');
   for (const [title, answer] of [
-    [/How often will you trade/, 'Weekly'],
-    [/What’s your approach/, 'Ride momentum'],
     [/How much volatility/, 'Some'],
   ] as const) {
     await heading(title);
     await fits(page, `strategy: ${answer}`);
     await button(answer).click();
   }
-  await heading(/Oversold Recovery/);
+  // How long they hold was answered above (Years), so it is not asked again and it leads the match.
+  await heading(/Trend Continuation/);
   await fits(page, 'strategy match');
   await button('See all seven').click();
   await heading(/All seven/);

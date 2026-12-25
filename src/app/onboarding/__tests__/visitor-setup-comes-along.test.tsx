@@ -49,8 +49,8 @@ const begin = async () => {
   open(null);
   await question(FIRST);
   fireEvent.click(screen.getByRole('radio', { name: /Advanced/ }));
-  await question(/What is your style\?/);
-  fireEvent.click(screen.getByRole('radio', { name: /Swing trader/ }));
+  await question(/How long do you hold\?/);
+  fireEvent.click(screen.getByRole('radio', { name: /A few months/ }));
   await question(/What matters most\?/);
 };
 
@@ -83,29 +83,29 @@ it('shows the answers it has, saves nothing, and carries on where it was left', 
   await begin();
   open('new');
   expect(await screen.findByRole('heading', { name: 'Set up Lyra' })).toBeTruthy();
-  expect(page()).toMatch(/About you\s*Advanced, Swing trader\s*Started/);
+  expect(page()).toMatch(/About you\s*Advanced, A few months\s*Started/);
   expect([sent, updateUser.mock.calls, loadOnboardingSummary(), loadProfile().displayName]).toEqual([[], [], null, '']);
-  // Two of nine are answered, so seven are asked now. The part begun says how many of its own are left.
-  expect(page()).toContain('7 short questions now');
-  expect(page()).toMatch(/About you\s*3 questions/);
-  fireEvent.click(screen.getByRole('button', { name: 'Answer 7 questions' }));
+  // Two of eight are answered, so six are asked now. The part begun says how many of its own are left.
+  expect(page()).toContain('6 short questions now');
+  expect(page()).toMatch(/About you\s*2 questions/);
+  fireEvent.click(screen.getByRole('button', { name: 'Answer 6 questions' }));
   await question(/What matters most\?/);
-  expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('Question 3 of 9');
+  expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('Question 3 of 8');
   // From here it is the account's own, and a reload opens the question.
-  await waitFor(() => expect(loadOnboardingProgress()?.state.profile).toMatchObject({ experienceLevel: 'advanced', investingStyle: 'swing_trader' }));
+  await waitFor(() => expect(loadOnboardingProgress()?.state.profile).toMatchObject({ experienceLevel: 'advanced', investingStyle: 'momentum_trader' }));
   open('new');
   await question(/What matters most\?/);
   expect(sent).toEqual([]);
 });
 
 it.each([
-  ['no Back', [], 3, '7 of 9', ['About you', 'Your markets']],
-  ['one Back, to company sizes', [/Which company sizes\?/], 4, '6 of 9', ['About you']],
-  ['two, into the questions about the reader', [/Which company sizes\?/, /How much risk\?/], 5, '5 of 9', []],
-  ['three', [/Which company sizes\?/, /How much risk\?/, /Your timeframe\?/], 6, '4 of 9', []],
+  ['no Back', [], 3, '6 of 8', ['About you', 'Your markets']],
+  ['one Back, to company sizes', [/Which company sizes\?/], 4, '5 of 8', ['About you']],
+  ['two, into the questions about the reader', [/Which company sizes\?/, /How much risk\?/], 5, '4 of 8', []],
+  ['three', [/Which company sizes\?/, /How much risk\?/, /What matters most\?/], 6, '3 of 8', []],
 ])('after %s, the rows add up to the button, and only a part not asked again says Have it', async (_, backs, asked, opensAt, had) => {
   await begin();
-  for (const [choice, next] of [[/Manage risk/, /Your timeframe\?/], [/Weekly/, /How much risk\?/], [/^Balanced/, /Which company sizes\?/]] as const) {
+  for (const [choice, next] of [[/Manage risk/, /How much risk\?/], [/^Balanced/, /Which company sizes\?/]] as const) {
     fireEvent.click(screen.getByRole('radio', { name: choice }));
     await question(next);
   }
@@ -133,12 +133,12 @@ const skip = async () => {
 
 it('"Skip for now" saves About you when all of it was answered', async () => {
   await begin();
-  for (const [choice, next] of [[/Manage risk/, /Your timeframe\?/], [/Weekly/, /How much risk\?/], [/^Balanced/, /Which company sizes\?/]] as const) {
+  for (const [choice, next] of [[/Manage risk/, /How much risk\?/], [/^Balanced/, /Which company sizes\?/]] as const) {
     fireEvent.click(screen.getByRole('radio', { name: choice }));
     await question(next);
   }
   await skip();
-  const answers = { experienceLevel: 'advanced', investingStyle: 'swing_trader', primaryGoal: 'manage_risk', preferredTimeframe: 'weekly', riskComfort: 'balanced' };
+  const answers = { experienceLevel: 'advanced', investingStyle: 'momentum_trader', primaryGoal: 'manage_risk', preferredTimeframe: 'monthly', riskComfort: 'balanced' };
   expect(profileSent).toMatchObject(answers);
   expect(loadOnboardingSummary()?.profile).toMatchObject(answers);
   expect(loadOnboardingSummary()?.skipped).not.toContain('profile');
@@ -155,18 +155,18 @@ it('does not list holdings for someone new to this, who is never asked what they
   open(null);
   await question(FIRST);
   fireEvent.click(screen.getByRole('radio', { name: /New to this/ }));
-  await question(/What is your style\?/);
+  await question(/How long do you hold\?/);
   open('new');
   expect(await screen.findByRole('heading', { name: 'Set up Lyra' })).toBeTruthy();
   expect(page()).toContain('New to this');
   expect(page()).not.toContain('Your holdings');
-  // Four more about the reader, the markets, the names and the alerts.
-  expect(page()).toContain('7 short questions now');
+  // Three more about the reader, the markets, the names and the alerts.
+  expect(page()).toContain('6 short questions now');
   // On the first of the six parts: the bar counts the part being answered.
   expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('Step 1 of 6');
-  fireEvent.click(screen.getByRole('button', { name: 'Answer 7 questions' }));
-  await question(/What is your style\?/);
-  expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('Question 2 of 8');
+  fireEvent.click(screen.getByRole('button', { name: 'Answer 6 questions' }));
+  await question(/How long do you hold\?/);
+  expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('Question 2 of 7');
 });
 
 it('starts fresh on an account that already has a setup', async () => {
@@ -175,7 +175,7 @@ it('starts fresh on an account that already has a setup', async () => {
   open('new');
   await question(FIRST);
   expect(page()).not.toContain('From your look around');
-  expect(JSON.stringify({ ...window.localStorage })).not.toContain('swing_trader');
+  expect(JSON.stringify({ ...window.localStorage })).not.toContain('momentum_trader');
 });
 
 it.each<[string, () => Response | Promise<Response>]>([

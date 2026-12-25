@@ -69,7 +69,7 @@ describe('a new account with holdings and names kept on this device', () => {
   it('says what it has, how many questions each part asks now, and what waits for later', async () => {
     render(<OnboardingPage />);
     expect(await screen.findByRole('heading', { name: 'Set up Lyra' })).toBeTruthy();
-    expect(page()).toContain('6 short questions now');
+    expect(page()).toContain('5 short questions now');
     expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('Step 3 of 7');
     expect(rows('From your look around')).toEqual([
       expect.stringMatching(/^Your holdings.*4, brought from this device.*Have it$/),
@@ -77,7 +77,7 @@ describe('a new account with holdings and names kept on this device', () => {
       expect.stringMatching(/^Your markets.*ASX, from what you hold.*Have it$/),
     ]);
     expect(rows('Still to ask')).toEqual(
-      [/^1\s*About you\s*5 questions$/, /^2\s*Your alerts\s*1 question$/, /^Your strategy\s*Later, on Home$/, /^Your money\s*Later, on Home$/].map((row) => expect.stringMatching(row)),
+      [/^1\s*About you\s*4 questions$/, /^2\s*Your alerts\s*1 question$/, /^Your strategy\s*Later, on Home$/, /^Your money\s*Later, on Home$/].map((row) => expect.stringMatching(row)),
     );
   });
 
@@ -94,12 +94,12 @@ describe('a new account with holdings and names kept on this device', () => {
 
   it('the button gives the number the questions then count to', async () => {
     render(<OnboardingPage />);
-    const button = await screen.findByRole('button', { name: 'Answer 6 questions' });
+    const button = await screen.findByRole('button', { name: 'Answer 5 questions' });
     const said = promised();
     fireEvent.click(button);
     expect(await screen.findByRole('heading', { name: /How experienced are you\?/ })).toBeTruthy();
-    // Nine on an account, less company sizes, names and holdings.
-    expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('Question 1 of 6');
+    // Eight on an account, less company sizes, names and holdings.
+    expect(screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext')).toBe('Question 1 of 5');
     expect(barCountsTo()).toBe(said);
   });
 });
@@ -110,11 +110,11 @@ describe('a new account that brought less, or nothing', () => {
     render(<OnboardingPage />);
     expect(await screen.findByRole('heading', { name: 'Set up Lyra' })).toBeTruthy();
     // Someone new to this is not asked what they own, so the number is a most until the first answer.
-    expect(page()).toContain('Up to 8 short questions now');
-    expect(screen.getByRole('button', { name: 'Answer up to 8 questions' })).toBeTruthy();
+    expect(page()).toContain('Up to 7 short questions now');
+    expect(screen.getByRole('button', { name: 'Answer up to 7 questions' })).toBeTruthy();
     expect(rows('From your look around')).toEqual([expect.stringMatching(/^Names you watch.*1, brought from this device.*Have it$/)]);
     expect(rows('Still to ask')).toEqual(
-      [/^1\s*About you\s*5 questions$/, /^2\s*Your markets\s*1 question$/, /^3\s*Your holdings\s*1 question, unless you are new to this$/,
+      [/^1\s*About you\s*4 questions$/, /^2\s*Your markets\s*1 question$/, /^3\s*Your holdings\s*1 question, unless you are new to this$/,
         /^4\s*Your alerts\s*1 question$/, /^Your strategy\s*Later, on Home$/, /^Your money\s*Later, on Home$/].map((row) => expect.stringMatching(row)),
     );
   });
@@ -124,7 +124,7 @@ describe('a new account that brought less, or nothing', () => {
     render(<OnboardingPage />);
     expect(await screen.findByRole('heading', { name: 'Set up Lyra' })).toBeTruthy();
     expect(page()).toContain('ASX and US, from what you hold');
-    expect(page()).toContain('7 short questions now');
+    expect(page()).toContain('6 short questions now');
   });
 
   it('nothing on this device: the first question, as before', async () => {

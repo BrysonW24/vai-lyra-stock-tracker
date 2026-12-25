@@ -106,11 +106,11 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
     expect(push).toHaveBeenCalledWith('/welcome');
   });
 
-  it('is nine short questions and the optional goal, each with Skip, and skipping the last lands home', async () => {
+  it('is eight short questions and the optional goal, each with Skip, and skipping the last lands home', async () => {
     render(<OnboardingPage />);
     const seen = await skipEverything();
-    // The goal is asked of an account before alerts. It is optional, so it is not one of the nine.
-    expect(seen).toEqual(['Question 1', ...Array.from({ length: 7 }, (_, i) => `Question ${i + 2} of 9`), 'Optional', 'Question 9 of 9']);
+    // The goal is asked of an account before alerts. It is optional, so it is not one of the eight.
+    expect(seen).toEqual(['Question 1', ...Array.from({ length: 6 }, (_, i) => `Question ${i + 2} of 8`), 'Optional', 'Question 8 of 8']);
     expect(replace).toHaveBeenCalledWith('/');
   });
 
@@ -139,7 +139,7 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Advanced' }));
     mount.unmount();
     render(<OnboardingPage />);
-    expect(await screen.findByRole('heading', { name: /What is your style/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /How long do you hold/ })).toBeTruthy();
     expect(sent('/api/onboarding')).toHaveLength(0);
     await skipEverything();
     expect(sent('/api/onboarding')[0]?.body.profile).toEqual({ tradedBefore: 'yes', experienceLevel: 'advanced' });
@@ -152,7 +152,7 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
     render(<OnboardingPage />);
     fireEvent.click(await screen.findByRole('radio', { name: /New to this/ }));
     const rest = await skipEverything();
-    expect(rest).toEqual([...[2, 3, 4, 5, 6, 7].map((at) => `Question ${at} of 7`), 'Last step']);
+    expect(rest).toEqual([...[2, 3, 4, 5, 6].map((at) => `Question ${at} of 6`), 'Last step']);
     expect(loadOnboardingSummary()?.tradedBefore).toBe('no');
     expect(loadOnboardingSummary()?.skipped).toContain('capital');
     expect(sent('/api/portfolio')).toHaveLength(0);
@@ -167,13 +167,13 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
 });
 
 describe('Solo skips the unavailable Alerts question (V5B-017)', () => {
-  it('counts eight questions then explains device limits without writing alert choices', async () => {
+  it('counts seven questions then explains device limits without writing alert choices', async () => {
     configured = false;
     const existingAlerts = JSON.stringify({ mode: 'quiet', modeChosen: true });
     window.localStorage.setItem('lyra.alertPrefs', existingAlerts);
     render(<OnboardingPage />);
     const seen = await skipEverything();
-    expect(seen).toEqual(['Question 1', ...Array.from({ length: 7 }, (_, i) => `Question ${i + 2} of 8`), 'Last step']);
+    expect(seen).toEqual(['Question 1', ...Array.from({ length: 6 }, (_, i) => `Question ${i + 2} of 7`), 'Last step']);
     expect(screen.queryByText('Review your notification options.')).toBeNull();
     expect(loadOnboardingSummary()?.skipped).toEqual(['profile', 'markets', 'watchlist', 'holdings', 'strategy', 'capital']);
     expect(sent('/api/onboarding').every((call) => call.body.alerts === undefined)).toBe(true);
@@ -235,7 +235,7 @@ describe('a skipped question stays reachable', () => {
     saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, skipped: ['strategy', 'capital'] });
     window.history.replaceState(null, '', '/onboarding?beat=strategy&only=1');
     render(<OnboardingPage />);
-    for (const name of ['Weekly', 'Ride momentum', 'Some', 'Use this']) {
+    for (const name of [/^A few months/, 'Some', 'Use this']) {
       fireEvent.click(await screen.findByRole('button', { name }));
     }
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));

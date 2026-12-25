@@ -1,0 +1,9 @@
+{
+  "title": "How long do you hold? One question, three pictures",
+  "highlights": [
+    "Setup asks how long you hold once, with a small picture on each answer, in place of the style and time frame questions.",
+    "How you pick a name reads that answer and no longer asks how often you trade.",
+    "An answer you already gave stays saved until you tap a new one."
+  ],
+  "bump": "minor"
+}

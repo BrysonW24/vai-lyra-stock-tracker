@@ -12,7 +12,7 @@ test('desktop setup reserves one action baseline and lets long questions scroll'
   const skip = main.getByRole('button', { name: 'Skip', exact: true });
 
   // Single-choice answers advance immediately. The three multi-entry screens share a footer.
-  for (let step = 1; step <= 5; step++) {
+  for (let step = 1; step <= 4; step++) {
     await expect(progress).toHaveAttribute('aria-valuenow', String(step));
     await expect(action).toHaveCount(0);
     await skip.click();
@@ -31,19 +31,19 @@ test('desktop setup reserves one action baseline and lets long questions scroll'
   };
 
   let baseline = 0;
-  for (const [step, title] of [[6, /Which company sizes/], [7, /What will you watch/], [8, /What do you own/]] as const) {
+  for (const [step, title] of [[5, /Which company sizes/], [6, /What will you watch/], [7, /What do you own/]] as const) {
     await expect(main.getByRole('heading', { level: 1, name: title })).toBeFocused();
     await expect(progress).toHaveAttribute('aria-valuenow', String(step));
-    await expect(action).toHaveAccessibleName(step === 8 ? 'Finish' : 'Continue');
+    await expect(action).toHaveAccessibleName(step === 7 ? 'Finish' : 'Continue');
     const top = await position();
-    if (step === 6) baseline = top;
+    if (step === 5) baseline = top;
     expect(top, `${title} action jumped above the shared baseline`).toBeGreaterThanOrEqual(baseline - 3);
     if (top > baseline + 3) {
       expect(await page.evaluate(() => document.documentElement.scrollHeight), `${title} grew without a scrollable page`).toBeGreaterThan(800);
     }
     await action.scrollIntoViewIfNeeded();
     await expect(action).toBeInViewport({ ratio: 1 });
-    if (step < 8) await action.click();
+    if (step < 7) await action.click();
   }
 
   // Force genuine growth so the long-page assertion cannot silently go unexercised.

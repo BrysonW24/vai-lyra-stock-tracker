@@ -242,8 +242,8 @@ test.describe('a setup begun in Look around and not finished', () => {
         if (!(await question(page, next).isVisible())) await page.getByRole('radio', { name: choice }).click({ timeout: 2_000 });
         await expect(question(page, next)).toBeVisible({ timeout: 2_000 });
       }).toPass();
-    await answer(/Advanced/, /What is your style\?/);
-    await answer(/Swing trader/, /What matters most\?/);
+    await answer(/Advanced/, /How long do you hold\?/);
+    await answer(/A few months/, /What matters most\?/);
   }
 
   test('opens where it was left from Home', async ({ page }) => {
@@ -265,7 +265,7 @@ test.describe('a setup begun in Look around and not finished', () => {
     await signIn(page, STARTING);
     await page.goto('/onboarding');
     await expect(heading(page, 'Set up Lyra')).toBeVisible();
-    await expect(page.getByText('Advanced, Swing trader')).toBeVisible();
+    await expect(page.getByText('Advanced, A few months')).toBeVisible();
     await page.getByRole('button', { name: /^Answer/ }).click();
     await expect(question(page, /What matters most\?/)).toBeVisible();
   });

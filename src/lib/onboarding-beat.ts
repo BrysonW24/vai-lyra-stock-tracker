@@ -20,7 +20,11 @@ import { syncOperatorProfile } from '@/lib/sync-onboarding';
  */
 export type Beat = 'profile' | 'markets' | 'watchlist' | 'holdings' | 'strategy' | 'capital' | 'alerts';
 
-/** The part of setup each first-run question belongs to, by its number: five about you, then one each. */
+/** "How long do you hold?" takes the style question's number. The time frame it also answers had this one, and is not asked. */
+export const HOLD_AT = 1;
+export const OLD_TIMEFRAME_AT = 3;
+
+/** The part of setup each first-run question belongs to, by its number, which a setup left half done has saved. */
 const FIRST_RUN: Beat[] = ['profile', 'profile', 'profile', 'profile', 'profile', 'markets', 'watchlist', 'holdings', 'alerts'];
 
 /**
@@ -29,8 +33,8 @@ const FIRST_RUN: Beat[] = ['profile', 'profile', 'profile', 'profile', 'profile'
  * One list for the screen that says "Answer 6 questions" and the bar that then counts to 6.
  */
 export function firstRunQuestions({ have, newHere, device = false }: { have: ReadonlySet<Beat>; newHere: boolean; device?: boolean }): { at: number; beat: Beat }[] {
-  return FIRST_RUN.map((beat, at) => ({ at, beat })).filter(({ beat }) =>
-    beat === 'profile' || !(have.has(beat) || (beat === 'holdings' && newHere) || (beat === 'alerts' && device)));
+  return FIRST_RUN.map((beat, at) => ({ at, beat })).filter(({ at, beat }) =>
+    at !== OLD_TIMEFRAME_AT && (beat === 'profile' || !(have.has(beat) || (beat === 'holdings' && newHere) || (beat === 'alerts' && device))));
 }
 /** The first answer settles whether holdings are asked. Until then no total would be sure to hold. */
 export const firstRunUnsure = (from: number, have: ReadonlySet<Beat>) => from === 0 && !have.has('holdings');

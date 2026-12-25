@@ -66,6 +66,8 @@ describe('re-opening the profile question', () => {
     render(<OnboardingPage />);
     await screen.findByText('Aggressive', { selector: 'button' });
     expect(pressed('Aggressive')).toBe('true');
-    expect(pressed('Weekly')).toBe('true');
+    // None of the pictures says "Weekly", so the saved answer is written out and no picture is chosen for the reader.
+    expect(screen.getByText('Your saved answer: Weekly.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Years/ }).getAttribute('aria-pressed')).toBe('false');
   });
 });

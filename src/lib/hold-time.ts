@@ -15,7 +15,22 @@ const KEPT_AS: Record<HoldTime, { investingStyle: InvestingStyle; preferredTimef
 };
 export const HOLD_TIMES = Object.keys(KEPT_AS) as HoldTime[];
 
-type Saved = Pick<OperatorProfile, 'investingStyle' | 'preferredTimeframe'>;
+/** The words on each answer (around-the-core-2026-12-25.html, number 3), said the same wherever the answer is read back. */
+export const HOLD_WORDS: Record<HoldTime, { label: string; line?: string }> = {
+  years: { label: 'Years', line: 'Buy and leave it' },
+  months: { label: 'A few months', line: 'Ride a move' },
+  days: { label: 'Days', line: 'In and out' },
+  unsure: { label: 'Not sure yet' },
+};
+export const HOLD_QUESTION = 'How long do you hold?';
+
+/** The strategy question's own saved words for the same three answers. "Not sure yet" has none. */
+export const HOLD_APPROACH: Partial<Record<HoldTime, string>> = { years: 'compound', months: 'waves', days: 'day' };
+
+interface Saved {
+  investingStyle?: string | null;
+  preferredTimeframe?: string | null;
+}
 
 /**
  * The answer a saved profile gives, or null when it is one of the old pairs no picture stands for ("Swing trader,

@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
-  Bell, BellOff, BookOpen, Calendar, Check, Clock, Cpu, FlaskConical, GraduationCap, Hourglass, Plus, Scale,
-  Send, Shield, Shuffle, Sprout, Star, Sun, Target, TrendingUp, Waves, X, Zap, createLucideIcon, type IconNode, type LucideIcon,
+  Bell, BellOff, BookOpen, Check, Cpu, FlaskConical, Plus, Scale,
+  Send, Shield, Sprout, Star, Target, TrendingUp, X, Zap, createLucideIcon, type IconNode, type LucideIcon,
 } from 'lucide-react';
 import { Action, IconTile, Notice, kitLabelClass } from '@/components/ScreenKit';
 import { Sentences } from '@/components/Sentences';
@@ -13,9 +13,11 @@ import { OnboardingChannels } from '@/components/notifications/OnboardingChannel
 import { GoalQuestion } from './GoalQuestion';
 import { SIZE_TICKS } from '@/lib/preferences/profile';
 import { DEFAULT_WATCHLIST_ALERT_PCTS, type OnboardingState as Setup, type OperatorProfile } from '@/lib/onboarding';
-import { firstRunQuestions, firstRunUnsure, type Beat } from '@/lib/onboarding-beat';
+import { firstRunQuestions, firstRunUnsure, HOLD_AT, OLD_TIMEFRAME_AT, type Beat } from '@/lib/onboarding-beat';
 import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
 import { thresholdsForRisk } from '@/lib/portfolio-actions';
+import { HOLD_QUESTION, HOLD_TIMES, HOLD_WORDS, holdTimeOf, withHoldTime, type HoldTime } from '@/lib/hold-time';
+import { HoldPicture } from './HoldPicture';
 import { EXPERIENCED_QUESTIONS, articleFor } from './OperatorProfileForm';
 import { TickerLookupInput, type TickerLookup } from './TickerLookupInput';
 
@@ -24,14 +26,12 @@ const levelBars = (solid: number) => createLucideIcon(`LevelBars${solid}`, ['M5 
   ['path', { d, key: d, ...(i < solid ? {} : { opacity: '.3' }) }]
 )));
 
-// The icons onboarding.html gives each answer, in the order the questions list them.
-const options = [
-  [levelBars(1), levelBars(2), levelBars(3), Star],
-  [Hourglass, Waves, TrendingUp, Shuffle, GraduationCap],
-  [TrendingUp, Target, Shield, BookOpen, Cpu, Check],
-  [Clock, Sun, Calendar, Calendar, Hourglass],
-  [Shield, Scale, Zap, FlaskConical],
-];
+// The icons onboarding.html gives each answer, in the order the questions list them. Style and time frame are one question now, with pictures.
+const options: Record<number, LucideIcon[]> = {
+  0: [levelBars(1), levelBars(2), levelBars(3), Star],
+  2: [TrendingUp, Target, Shield, BookOpen, Cpu, Check],
+  4: [Shield, Scale, Zap, FlaskConical],
+};
 
 const list = 'terminal-panel overflow-hidden rounded-panel divide-y divide-line';
 // The kit's pick row (ChoiceList mark="pick"): 56px, 16px sides, a 36px tile and a 24px mark. The root
@@ -45,7 +45,7 @@ const fieldLabel = 'block text-sub font-semibold text-ink';
  * it, so a reader sees what each means before choosing; once one is chosen only that one keeps it, as
  * onboarding.html draws the chosen state (ruling, Lyra-comms 21 Dec).
  */
-type Answer = { value: string; label: string; second?: string; chosenSecond?: string; icon: LucideIcon };
+type Answer = { value: string; label: string; second?: string; chosenSecond?: string } & ({ icon: LucideIcon } | { picture: ReactNode });
 
 /** The chosen risk answer's levels, as the render's Balanced row says them. */
 function riskLevels(risk: string): string {
@@ -59,7 +59,7 @@ function RadioAnswers({ choices, picked, answer }: { choices: Answer[]; picked?:
   const [focus, setFocus] = useState(Math.max(0, choices.findIndex(c => c.value === picked)));
   return (
     <div role="radiogroup" aria-labelledby="first-heading" className={list}>
-      {choices.map(({ label, value, second: always, chosenSecond, icon }, i) => {
+      {choices.map(({ label, value, second: always, chosenSecond, ...shown }, i) => {
         const second = always ?? (!picked || picked === value ? chosenSecond : undefined);
         return (
         <button key={value} type="button" role="radio" aria-checked={picked === value}
@@ -73,7 +73,7 @@ function RadioAnswers({ choices, picked, answer }: { choices: Answer[]; picked?:
             setFocus(next);
             e.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus();
           }}>
-          <IconTile row icon={icon} />
+          {'picture' in shown ? shown.picture : <IconTile row icon={shown.icon} />}
           <span className="min-w-0 flex-1">{label}
             {second && <span className="block text-xs font-normal text-ink-3">{second}</span>}
           </span>
@@ -188,6 +188,10 @@ function profileChoices(index: number): Answer[] {
   return choices;
 }
 
+const holdChoices: Answer[] = HOLD_TIMES.map((value) => ({
+  value, label: HOLD_WORDS[value].label, second: HOLD_WORDS[value].line, picture: <HoldPicture hold={value} />,
+}));
+
 const alertChoices = [
   { value: 'names', label: 'My names only', second: 'Risk and price levels on what you own and watch', icon: Bell },
   { value: 'strong', label: 'My names and strong setups', icon: Zap },
@@ -212,7 +216,8 @@ export function FirstAnswers({ state, update, held, busy, device, visitor = fals
 }) {
   const [problem, setProblem] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
-  const first = state.firstQuestion ?? 0;
+  // A setup left on the old time frame question goes on to the next one.
+  const first = state.firstQuestion === OLD_TIMEFRAME_AT ? OLD_TIMEFRAME_AT + 1 : state.firstQuestion ?? 0;
   const beginner = state.profile?.tradedBefore === 'no';
   // What this device already had is not asked again (look-around-v3.html, frame 8).
   const have = new Set(state.have ?? []);
@@ -228,10 +233,11 @@ export function FirstAnswers({ state, update, held, busy, device, visitor = fals
   const closing = preview || channels;
   const unsure = firstRunUnsure(first, have);
   const question = EXPERIENCED_QUESTIONS[first];
-  const title = goal ? 'Your goal' : ['How experienced are you?', 'What is your style?', 'What matters most?', 'Your timeframe?',
+  const title = goal ? 'Your goal' : ['How experienced are you?', HOLD_QUESTION, 'What matters most?', '',
     'How much risk?', 'Which company sizes?', 'What will you watch?', 'What do you own?',
     visitor ? 'Alerts need an account' : device ? 'Solo cannot message you' : 'Do you want alerts?', 'How can we reach you?'][first];
-  const picked = first === 0 && beginner ? 'new' : question && state.profile?.[question.key];
+  const hold = holdTimeOf(state.profile);
+  const picked = first === 0 && beginner ? 'new' : first === HOLD_AT ? hold ?? undefined : question && state.profile?.[question.key];
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -258,13 +264,20 @@ export function FirstAnswers({ state, update, held, busy, device, visitor = fals
     return { ...next, skipped: [...skipped], completedSteps: [...completed] };
   }
   function choose(value?: string) {
-    const profile: OperatorProfile = { ...state.profile };
+    let profile: OperatorProfile = { ...state.profile };
     if (first === 0) {
       delete profile.tradedBefore;
       delete profile.experienceLevel;
       if (value) profile.tradedBefore = value === 'new' ? 'no' : 'yes';
     }
-    if (!value) delete profile[question.key];
+    if (first === HOLD_AT) {
+      if (value) profile = withHoldTime(profile, value as HoldTime);
+      // An older answer no picture stands for is not on the screen, so Skip does not drop it.
+      else if (hold) {
+        delete profile.investingStyle;
+        delete profile.preferredTimeframe;
+      }
+    } else if (!value) delete profile[question.key];
     else Object.assign(profile, { [question.key]: value === 'new' ? 'beginner' : value });
     const next = { ...state, profile };
     move(first === 4 ? commit(next, 'profile', 2, !Object.keys(profile).length) : next, first + 1);
@@ -338,7 +351,8 @@ export function FirstAnswers({ state, update, held, busy, device, visitor = fals
           {error}
           {first === 4 && <p className="text-sub text-ink-2">This sets when Lyra flags a holding for review.</p>}
           {goal && <GoalQuestion onNext={() => move(state, 8)} />}
-          {question && <RadioAnswers choices={profileChoices(first)} picked={picked} answer={choose} />}
+          {first === HOLD_AT && <p className="text-sub text-ink-2"><Sentences plain headline="One tap." lines={['Asked once.']} /></p>}
+          {question && <RadioAnswers choices={first === HOLD_AT ? holdChoices : profileChoices(first)} picked={picked} answer={choose} />}
           {first === 5 && <>
             <p className="text-sub text-ink-2"><Sentences plain headline="Pick any." lines={['None picked means every size.']} /></p>
             <Sizes state={state} update={update} />

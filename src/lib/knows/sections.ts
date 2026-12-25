@@ -86,6 +86,8 @@ export function setupSection(answers: SetupAnswers | null, home: Home): KnowsSec
   };
   if (answers === null) return unavailable(base);
   const currency = answers.baseCurrency ?? undefined;
+  // One answer kept in two values. An older pair that is none of the answers offered now is still shown as it was given.
+  const hold = holdTimeOf(answers);
   const cash = (value: number) => money(value, currency);
   const facts = [
     ...fact('Name', answers.displayName, (v: string) => v),
@@ -96,8 +98,8 @@ export function setupSection(answers: SetupAnswers | null, home: Home): KnowsSec
   const clearable = [
     ...(home === 'account' ? fact('Traded before', answers.tradedBefore) : []),
     ...fact('Experience', answers.experienceLevel),
-    ...fact('Style', answers.investingStyle),
-    ...fact('Time frame', answers.preferredTimeframe),
+    ...(hold ? fact('You hold for', HOLD_WORDS[hold].label, (v: string) => v) : fact('Style', answers.investingStyle)),
+    ...(hold && hold !== 'unsure' ? [] : fact('Time frame', answers.preferredTimeframe)),
     ...fact('Comfort with risk', answers.riskComfort),
     ...fact('Main goal', answers.primaryGoal),
     ...fact('Why you are here', answers.beginnerMotivation),
