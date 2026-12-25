@@ -15,7 +15,10 @@ vi.mock('@/components/onboarding/TickerLookupInput', () => ({
 
 import { FirstAnswers } from '../FirstAnswers';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const HELD = [{ symbol: 'AAA.AX', quantity: 10, averageBuyPrice: 20 }];
 const WATCHED = [{ symbol: 'EEE' }];
@@ -35,18 +38,30 @@ const bar = () => screen.getByRole('progressbar', { name: 'Question' }).getAttri
 describe('questions the device already answered', () => {
   const all = { have: ['markets', 'holdings', 'watchlist'] as OnboardingState['have'], portfolio: HELD, watchlist: WATCHED };
 
-  it('after risk comes alerts: company sizes, names and holdings are not asked', () => {
+  it('after risk comes the goal, then alerts: company sizes, names and holdings are not asked', () => {
     const moves = at(4, all);
     expect(bar()).toBe('Question 5 of 6');
     fireEvent.click(screen.getByRole('radio', { name: /^Balanced/ }));
-    expect(moves.at(-1)?.firstQuestion).toBe(8);
+    // 10 is the goal question, asked of an account between what you own and alerts.
+    expect(moves.at(-1)?.firstQuestion).toBe(10);
     expect(moves.at(-1)?.portfolio).toEqual(HELD);
     expect(moves.at(-1)?.watchlist).toEqual(WATCHED);
   });
 
-  it('back from alerts returns to risk, and alerts is the sixth of six', () => {
+  it('back from alerts returns to the goal, and alerts is the sixth of six', () => {
     const moves = at(8, all);
     expect(bar()).toBe('Question 6 of 6');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(moves.at(-1)?.firstQuestion).toBe(10);
+  });
+
+  it('the goal is optional and not counted: Skip goes on to alerts, Back returns to risk', () => {
+    vi.stubGlobal('fetch', async () => ({ ok: false, status: 500, json: async () => ({}) }));
+    const moves = at(10, all);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Your goal');
+    expect(bar()).toBe('Optional');
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(moves.at(-1)?.firstQuestion).toBe(8);
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(moves.at(-1)?.firstQuestion).toBe(4);
   });
@@ -62,7 +77,7 @@ describe('questions the device already answered', () => {
   it('someone who has never traded keeps the holdings this device brought', () => {
     const moves = at(4, { ...all, profile: { tradedBefore: 'no', experienceLevel: 'beginner' } });
     fireEvent.click(screen.getByRole('radio', { name: /^Balanced/ }));
-    expect(moves.at(-1)?.firstQuestion).toBe(8);
+    expect(moves.at(-1)?.firstQuestion).toBe(10);
     expect(moves.at(-1)?.portfolio).toEqual(HELD);
   });
 

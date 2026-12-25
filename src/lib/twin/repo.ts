@@ -12,12 +12,13 @@ import { tradingCurrency } from '@/lib/fx';
 import { paperRates } from '@/lib/trading/paper-money';
 import {
   computeTwinProfile,
+  LATE_STAGES,
   type TwinInputs,
   type TwinTradeEvent,
   type TwinWatchEvent,
   type TwinAttentionEvent,
 } from '@/lib/twin/model';
-import { buildReflection, type TwinReflection } from '@/lib/twin/reflect';
+import { buildReflection, type TwinPracticeTrade, type TwinReflection } from '@/lib/twin/reflect';
 import { affinityWeightsFrom, type AffinityWeights } from '@/lib/twin/ranking';
 import { themeForSymbol, themeNameForSlug } from '@/lib/twin/themes';
 import type { SignalKind } from '@/lib/signal-intelligence';
@@ -207,6 +208,26 @@ async function loadTwinContext({ practice }: { practice: boolean }): Promise<{
 }
 
 /**
+ * The practice trades behind the comparison, largest first. A trade with no rate keeps its own currency and comes
+ * after the ones that can be compared, since its size cannot be set beside theirs.
+ */
+function practiceTradesOf({ trades, capital }: TwinInputs, currency: string): TwinPracticeTrade[] {
+  return [...trades]
+    .sort((a, b) => (b.notional ?? -1) - (a.notional ?? -1))
+    .map((trade) => {
+      const converted = trade.notional ?? null;
+      return {
+        symbol: trade.symbol,
+        day: trade.openedAt?.slice(0, 10) ?? null,
+        size: converted ?? trade.ownSize?.amount ?? null,
+        currency: converted === null ? (trade.ownSize?.currency ?? null) : currency,
+        sizePct: converted !== null && capital ? (converted / capital) * 100 : null,
+        late: Boolean(trade.stage && LATE_STAGES.includes(trade.stage)),
+      };
+    });
+}
+
+/**
  * The signed-in user's trading-twin reflection, or null when unsigned / unconfigured (the caller
  * renders the demo/empty state) or when their trades or watchlist could not be read.
  */
@@ -214,7 +235,7 @@ export async function loadTwinReflection(nowMs: number = Date.now()): Promise<Tw
   const ctx = await loadTwinContext({ practice: true });
   if (!ctx) return null;
   const inputs = await withSizes(ctx.inputs, ctx.currency);
-  return buildReflection(computeTwinProfile(inputs, nowMs), ctx.constraints);
+  return { ...buildReflection(computeTwinProfile(inputs, nowMs), ctx.constraints), practiceTrades: practiceTradesOf(inputs, ctx.currency ?? 'USD') };
 }
 
 /**

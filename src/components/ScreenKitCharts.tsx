@@ -291,8 +291,8 @@ export function MoveBars({ rows, label, words = false }: { rows: MoveBar[]; labe
   );
 }
 
-/** One part of a `SplitBar`. `tone` is its series colour, `'positive'` for a part that passed, or `'off'` for a hollow one. */
-export type SplitPart = { name: string; share: number; tone: SeriesSlot | 'positive' | 'off' };
+/** One part of a `SplitBar`. `tone` is its series colour, `'positive'` for a part that passed, `'ink'` for a plain dark one, or `'off'` for a hollow one. */
+export type SplitPart = { name: string; share: number; tone: SeriesSlot | 'positive' | 'ink' | 'off' };
 
 /**
  * One bar split into named parts, as the renders draw a book by holding (each part its holding's colour, as
@@ -308,14 +308,14 @@ export function SplitBar({ parts, label }: { parts: SplitPart[]; label: string }
   return (
     <div role="img" aria-label={label} className="flex h-[8px] gap-[2px] overflow-hidden rounded-full">
       {shown.map(({ name, share, tone }) => {
-        const fill = tone === 'off' ? 'border-2 border-line-strong' : tone === 'positive' ? 'bg-positive' : look(tone).bg;
+        const fill = tone === 'off' ? 'border-2 border-line-strong' : tone === 'positive' ? 'bg-positive' : tone === 'ink' ? 'bg-ink-2' : look(tone).bg;
         return <span key={name} data-part={name} className={`block min-w-[2px] basis-0 ${fill}`} style={{ flexGrow: share }} />;
       })}
     </div>
   );
 }
 
-const pathOf = (points: Array<number | null>, x: (position: number) => number, y: (value: number) => number) => {
+export const pathOf = (points: Array<number | null>, x: (position: number) => number, y: (value: number) => number) => {
   let open = false;
   return points
     .map((value, position) => {

@@ -110,6 +110,8 @@ const LESSONS: Lesson[] = [
 ];
 
 const TOTAL = LESSONS.length;
+/** How many cards the walkthrough has, for the row that opens it. */
+export const WALKTHROUGH_CARDS = TOTAL;
 
 /** A conditional lesson example for direct wording; it assesses no reader position. */
 const forReader = (point: string, direct: boolean): string =>

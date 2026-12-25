@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Row 482 (V9-S061): /account/ai draws nothing about who answers until /api/ai/status has, and on the free model says a key is optional. */
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountSettings } from '@/components/AccountSettings';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
@@ -36,15 +36,18 @@ describe('the AI settings never contradict themselves', () => {
     const text = () => document.body.textContent ?? '';
     expect(text()).not.toMatch(/No hosted model on this deployment/);
     expect(text()).not.toMatch(/free open-source model/);
-    expect(screen.queryByTestId('ai-plain-line')).toBeNull();
+    expect(text()).not.toMatch(/Lyra explains in plain English/);
+    // The card that says On or Off is not drawn yet. The key row's own Off is about the reader's key.
+    expect(screen.queryByRole('region', { name: 'AI' })).toBeNull();
 
     await act(async () => {
       answer(Response.json(FREE));
     });
-    const line = (await screen.findByTestId('ai-plain-line')).textContent ?? '';
-    expect(line).toMatch(/A key of your own is optional/);
-    expect(line).not.toMatch(/Add your own key below to turn it on/);
-    // The page subtitle is gone; the plain line and the card say the free model answers.
+    expect(await screen.findByText('A key of your own is optional.')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'AI' })).getByText('On')).toBeTruthy();
+    expect(text()).not.toMatch(/Add your own key below to turn it on/);
+    // Who answers without a key is said in the key sheet.
+    fireEvent.click(screen.getByRole('button', { name: /^Choose a different AI/ }));
     expect(text()).toMatch(/Free by default: an open-source model/);
     expect(text()).not.toMatch(/No hosted model on this deployment/);
     expect(text()).not.toMatch(/Add your own key below to use a model/);
@@ -53,7 +56,7 @@ describe('the AI settings never contradict themselves', () => {
   it('a deployment with no free model and no hosted key still says a key is needed once the status says so', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, hostedAvailable: false, freeAvailable: false, authenticated: false, answersFrom: 'none', trialDaysLeft: 0 })));
     render(<AccountSettings section="ai" />);
-    expect((await screen.findByTestId('ai-plain-line')).textContent).toMatch(/Add your own key below to turn it on/);
+    expect(await screen.findByText('Add your own key below to turn it on.')).toBeTruthy();
   });
 });
 
@@ -81,8 +84,9 @@ describe('AI settings with hosted sign-in (V4-071)', () => {
     auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'reader' } } } });
     vi.stubGlobal('fetch', vi.fn(async () => Response.json(FREE)));
     render(<AccountSettings section="ai" />);
-    expect(await screen.findByLabelText('Model')).toBeTruthy();
+    expect(await screen.findByText('Let Lyra suggest actions')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Choose a different AI/ }));
+    expect(screen.getByLabelText('Model')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save AI settings' })).toBeTruthy();
-    expect(screen.getByText('Let Lyra suggest actions')).toBeTruthy();
   });
 });

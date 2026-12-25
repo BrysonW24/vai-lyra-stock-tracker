@@ -1,0 +1,8 @@
+{
+  "title": "Portfolio: clearer words when shares can't be added",
+  "highlights": [
+    "When Lyra can't add shares to a holding that has no purchase date because of a share split, it now says that adding the date in Holdings is one way to fix it.",
+    "A note longer than 500 letters on a holding kept on this device is no longer cut short without a word: nothing is added, and you are told how long it is so you can shorten it."
+  ],
+  "bump": "patch"
+}
