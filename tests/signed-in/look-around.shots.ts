@@ -44,7 +44,7 @@ for (const width of [320, 375, 430, 1280]) {
 
         await page.goto(screen.path);
         await expect(choice('Sample')).toHaveAttribute('aria-checked', 'true');
-        await expect(page.getByText(screen.sampleSays).first()).toBeVisible();
+        await expect(page.getByText(screen.sampleSays).filter({ visible: true }).first()).toBeVisible();
         await shot('sample');
 
         // Drawn before it works, so it is pressed until it answers.
@@ -53,7 +53,8 @@ for (const width of [320, 375, 430, 1280]) {
           await expect(choice('Mine')).toHaveAttribute('aria-checked', 'true', { timeout: 2_000 });
         }).toPass();
         await expect(page.getByText(screen.sampleSays)).toHaveCount(0);
-        await expect(page.locator('main').getByText('BHP').first()).toBeVisible();
+        // Portfolio lists every holding. Home's card gives the total, and names one only when it has something to say.
+        if (screen.name === 'portfolio') await expect(page.locator('main').getByText('BHP').filter({ visible: true }).first()).toBeVisible();
         await shot('mine');
       });
     }
