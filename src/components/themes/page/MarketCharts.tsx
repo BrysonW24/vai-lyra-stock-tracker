@@ -171,7 +171,7 @@ export function Counts({ chart }: { chart: Of<'counts'> }) {
   return (
     <ul className="grid gap-[12px] text-sub">
       {chart.rows.map(({ name, count, slot }) => (
-        <li key={name} className="grid grid-cols-[68px_minmax(0,1fr)_60px] items-center gap-[8px]">
+        <li key={name} className="grid grid-cols-[74px_minmax(0,1fr)_60px] items-center gap-[8px]">
           <b className="text-ink">{name}</b>
           <span aria-hidden className="flex max-w-[260px] gap-[3px]">{Array.from({ length: chart.of }, (_, at) => <span key={at} className={`h-[13px] min-w-0 flex-1 rounded-[3px] ${at < count ? BG[slot] : 'border border-line-strong'}`} />)}</span>
           <b className="whitespace-nowrap text-right tabular-nums text-ink">{count} of {chart.of}</b>
