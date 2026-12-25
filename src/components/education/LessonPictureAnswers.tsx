@@ -3,6 +3,7 @@
 import { Check, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Tag } from '@/components/ScreenKit';
+import { ChartKeys } from '@/components/ScreenKitCharts';
 import { LessonFigure } from '@/components/education/LessonFigure';
 import { LessonSketch } from '@/components/education/LessonSketch';
 import type { LessonAnswerData, LessonPicture } from '@/lib/lessons';
@@ -93,6 +94,8 @@ export function LessonPictureAnswers({
   // A point answer's redrawn picture stands where the question's own picture stood.
   const shown = on ? (chosen?.shows ?? on) : undefined;
   const caption = shown?.caption ?? answers[0]?.picture?.caption;
+  const first = on ? undefined : answers[0]?.picture;
+  const tileKeys = first?.kind === 'sketch' ? first.keys : undefined;
   const sheet = useRef<HTMLDivElement>(null);
   const [plot, setPlot] = useState<Plot | null>(null);
 
@@ -185,6 +188,8 @@ export function LessonPictureAnswers({
             })}
           </ul>
         )}
+        {/* A tile draws no words, so what its colours stand for is said once, under the set. */}
+        {tileKeys ? <div className="mt-[8px]"><ChartKeys label="Lines in the pictures" keys={tileKeys} /></div> : null}
       </div>
       {caption ? <p className="mt-[4px] text-xs text-ink-3">{caption}</p> : null}
       {/* Always in the page, so a screen reader hears the reply when it arrives. */}

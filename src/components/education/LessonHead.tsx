@@ -2,7 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { PageHeader } from '@/components/ScreenKitForms';
-import { namedLesson, shownNumber, trackHref } from '@/lib/lessons';
+import { lessonPlace, namedLesson, trackHref } from '@/lib/lessons';
 
 /** A lesson's name, number and way back, read from the address: what its loading and failed screens can say before the page is there. */
 export function LessonHead() {
@@ -10,5 +10,5 @@ export function LessonHead() {
   const found = namedLesson(params?.track ?? '', params?.n ?? '');
   if (!found) return <PageHeader title="Lesson" backHref="/education" />;
   const { track, lesson, n } = found;
-  return <PageHeader title={lesson.title} sub={`Lesson ${shownNumber(track, n)} · ${track.title}`} backHref={trackHref(track.id)} />;
+  return <PageHeader title={lesson.title} sub={lessonPlace({ title: track.title, length: track.lessons.length }, n)} backHref={trackHref(track.id)} />;
 }

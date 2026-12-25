@@ -10,7 +10,7 @@ import { LessonFigure } from '@/components/education/LessonFigure';
 import { LessonPictureAnswers, answerMode } from '@/components/education/LessonPictureAnswers';
 import { LessonSketch } from '@/components/education/LessonSketch';
 import { getModule, getModuleHref, topicNames } from '@/lib/education';
-import { TRY_SCREENS, getTrack, lessonHref, shownNumber, trackHref, type Lesson, type LessonCardData, type TryScreen } from '@/lib/lessons';
+import { TRY_SCREENS, getTrack, lessonHref, lessonPlace, trackHref, type Lesson, type LessonCardData, type TryScreen } from '@/lib/lessons';
 import { doneInTrack, lessonKey, loadLearnProgress, markLessonDone } from '@/lib/learn-progress';
 
 const BIG = 'text-title font-bold leading-[1.25] tracking-[-0.01em] text-ink';
@@ -188,7 +188,7 @@ export function LessonPlayer({
     toTop();
   };
 
-  const sub = won ? 'Lesson done' : !card ? 'Not ticked yet' : card.kind === 'question' ? 'Check yourself' : card.kind === 'picture' ? `Lesson ${shownNumber(getTrack(trackId), n)} · ${trackTitle}` : at === 0 ? `${trackTitle} · lesson ${n}` : card.label;
+  const sub = won ? 'Lesson done' : !card ? 'Not ticked yet' : card.kind === 'question' ? 'Check yourself' : at === 0 ? lessonPlace({ title: trackTitle, length: trackLength }, n) : card.kind === 'picture' ? trackTitle : card.label;
   const win = (
     <>
       {unsaved ? (

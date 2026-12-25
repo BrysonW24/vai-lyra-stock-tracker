@@ -26,7 +26,7 @@ import { ProgressScreen, TodayCard, TrackLessons, TracksCard } from '@/component
 import { LearningPath } from '@/components/education/LearningPath';
 import { CLEAR_LOCAL_REMOVES, buildLocalCopy, clearAllLocalData } from '@/lib/account';
 import { LEARN_PROGRESS_KEY, doneInTrack, learnProgressUnread, lessonKey, lessonsLearned, lessonsOverTime, loadLearnProgress, localDay, markLessonDone, nextLesson, thisWeek } from '@/lib/learn-progress';
-import { TRACKS, getLesson, getTrack } from '@/lib/lessons';
+import { TRACKS, getLesson } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 const track = TRACKS[0]!;
@@ -192,12 +192,12 @@ describe('what reads it', () => {
     expect(screen.getByText('Lyra itself · lesson 2 of 6')).toBeTruthy();
   });
 
-  it('Today counts a track that starts at lesson 6 by its place, so it never says "lesson 1" of a lesson 6', async () => {
-    const earlier = TRACKS.slice(0, TRACKS.findIndex((each) => each.id === 'reading-patterns'));
+  it('Today counts a later track from 1, by where the lesson sits in it', async () => {
+    const earlier = TRACKS.slice(0, TRACKS.findIndex((each) => each.id === 'reading-a-chart'));
     seed(Object.fromEntries(earlier.flatMap((each) => each.lessons.map((_, i) => [`${each.id}/${i + 1}`, '2026-12-16']))));
     render(<TodayCard />);
     await waitFor(() => expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Trend'));
-    expect(screen.getByText(`Reading patterns · 1 of ${getTrack('reading-patterns')!.lessons.length}`)).toBeTruthy();
+    expect(screen.getByText('Reading a chart · lesson 1 of 6')).toBeTruthy();
   });
 
   it('Your progress starts gently, says where it is kept, and has no switches', async () => {

@@ -21,7 +21,7 @@ import LessonLoading from '@/app/education/lesson/[track]/[n]/loading';
 import { TrackLessons } from '@/components/education/LearnProgressViews';
 import { LessonPlayer } from '@/components/education/LessonPlayer';
 import { LessonSketch } from '@/components/education/LessonSketch';
-import { TRY_SCREENS, getLesson, getTrack, lessonPicture } from '@/lib/lessons';
+import { TRY_SCREENS, getLesson, getTrack, lessonPicture, namedLesson, namedTrack } from '@/lib/lessons';
 import { loadLearnProgress } from '@/lib/learn-progress';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -44,7 +44,7 @@ describe('a picture-first lesson', () => {
     expect(before(picture, headline) && before(headline, reading) && before(reading, row)).toBe(true);
     expect(row.textContent).toContain('Practice: study a past setup');
     expect(row.getAttribute('href')).toBe('/education/practice');
-    expect(screen.getByText('Lesson 1 · Managing emotions')).toBeTruthy();
+    expect(screen.getByText('Lesson 1 of 5 · Managing emotions')).toBeTruthy();
     expect(screen.getByText('A made-up share over 12 weeks')).toBeTruthy();
   });
 
@@ -84,30 +84,123 @@ describe('a picture-first lesson', () => {
   });
 
   it('draws amounts as bars with one shared key for the mark', () => {
-    play('reading-patterns', 4);
+    play('indicators-and-their-limits', 1);
     const rows = within(screen.getByRole('list', { name: /How busy three made-up days were/ })).getAllByRole('listitem');
     expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining('0.6x'), expect.stringContaining('1.0x'), expect.stringContaining('2.0x')]);
     expect(screen.getAllByText('A normal day, 1.0x')).toHaveLength(1);
   });
 
   it('lists the three signs of the setup under its picture', () => {
-    play('reading-patterns', 3);
+    play('indicators-and-their-limits', 6);
     const signs = within(screen.getByRole('list', { name: 'The signs' })).getAllByRole('listitem');
     expect(signs.map((sign) => sign.textContent)).toEqual(['RSI 42, and risingBetween 35 and 50', 'MACD bars shrinkingStill below zero', 'Price close to its low']);
   });
 
-  it('counts on from the track before: Reading patterns starts at lesson 6', async () => {
-    play('reading-patterns', 1);
-    expect(screen.getByText('Lesson 6 · Reading patterns')).toBeTruthy();
+  it('says its place in its own track, and the track page counts from 1', async () => {
+    play('indicators-and-their-limits', 3);
+    expect(screen.getByText('Lesson 3 of 7 · Indicators and their limits')).toBeTruthy();
     cleanup();
-    render(<TrackLessons track={getTrack('reading-patterns')!} />);
-    // The number is what is shown; the address still counts from 1.
-    expect((await screen.findByRole('link', { name: 'Start lesson 6' })).getAttribute('href')).toBe('/education/lesson/reading-patterns/1');
-    expect(screen.getByRole('link', { name: /Volume/ }).textContent).toContain('9');
+    render(<TrackLessons track={getTrack('indicators-and-their-limits')!} />);
+    expect((await screen.findByRole('link', { name: 'Start lesson 1' })).getAttribute('href')).toBe('/education/lesson/indicators-and-their-limits/1');
+    const rows = within(screen.getByRole('region', { name: 'Lessons' })).getAllByRole('link');
+    expect(rows.map((row) => row.textContent!.match(/^\d+/)?.[0])).toEqual(['1', '2', '3', '4', '5', '6', '7']);
+  });
+
+  it('opens the same lesson from an address made before Reading patterns was split', () => {
+    const opened = (raw: string) => {
+      const found = namedLesson('reading-patterns', raw);
+      return found && `${found.track.id}/${found.n} ${found.lesson.title}`;
+    };
+    expect(['1', '3', '7', 'volume', 'what-rsi-is-saying'].map(opened)).toEqual([
+      'reading-a-chart/1 Trend',
+      'indicators-and-their-limits/6 The setup Lyra scores',
+      'reading-a-chart/6 Which chart to read',
+      'indicators-and-their-limits/1 Volume',
+      'indicators-and-their-limits/3 What RSI is saying',
+    ]);
+    // A lesson that track never held is still not found there.
+    expect(['0', '8', 'momentum', 'nonsense'].map(opened)).toEqual([null, null, null, null]);
+    expect(namedTrack('reading-patterns')?.id).toBe('reading-a-chart');
+    expect(namedTrack('nonsense')).toBeUndefined();
+  });
+
+  it('teaches RSI and MACD before the setup that is scored on them', () => {
+    expect(['reading-a-chart', 'indicators-and-their-limits'].map((id) => getTrack(id)!.lessons.map((lesson) => lesson.title))).toEqual([
+      ['Trend', 'Moving averages', 'Support and resistance', 'Momentum', 'Bollinger Bands', 'Which chart to read'],
+      ['Volume', 'Overbought and oversold', 'What RSI is saying', 'MACD in one picture', 'What MACD is saying', 'The setup Lyra scores', 'What an indicator cannot tell you'],
+    ]);
+  });
+
+  it.each([
+    ['reading-a-chart', 2, ['20-day', '50-day', '200-day', 'Price'], ['one', 'two', 'three', 'quiet']],
+    ['indicators-and-their-limits', 4, ['Fast, 12 days', 'Slow, 26 days', 'MACD'], ['one', 'two', 'ink']],
+    ['indicators-and-their-limits', 5, ['MACD line', 'Signal line'], ['one', 'two']],
+  ] as const)('gives each line in %s %i the colour its key names', (trackId, n, names, inks) => {
+    const { container } = play(trackId, n);
+    const colour = { ink: 'ink', quiet: 'ink-3', one: 'series-1', two: 'series-2', three: 'series-3' };
+    const keys = within(screen.getByRole('list', { name: 'Lines in the picture' })).getAllByRole('listitem');
+    expect(keys.map((key) => key.textContent)).toEqual(names);
+    expect(keys.map((key) => key.querySelector('span')!.classList.contains(`bg-${colour[inks[keys.indexOf(key)]!]}`))).toEqual(names.map(() => true));
+    const drawn = [...container.querySelectorAll('[data-sketch] polyline')].map((line) => line.getAttribute('class'));
+    for (const ink of inks) expect(drawn).toContain(`stroke-${colour[ink]}`);
+  });
+
+  it.each([
+    ['reading-a-chart', 2, 'pictures', 3],
+    ['reading-a-chart', 4, 'pictures', 3],
+    ['reading-a-chart', 5, 'points', 3],
+    ['indicators-and-their-limits', 2, 'points', 3],
+    ['indicators-and-their-limits', 4, 'points', 3],
+    ['indicators-and-their-limits', 7, 'points', 2],
+  ] as const)('checks %s %i on a picture: each tap says why', (trackId, n, way, options) => {
+    const { container } = play(trackId, n);
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    const question = getLesson(trackId, n)!.cards.at(-1)!;
+    if (question.kind !== 'question') throw new Error('the last card is the question');
+    expect(container.querySelector('[data-picture-answers]')!.getAttribute('data-picture-answers')).toBe(way);
+    const taps = () => within(screen.getByRole('group', { name: question.line })).getAllByRole('button');
+    expect(taps()).toHaveLength(options);
+    for (const [place, answer] of question.answers.entries()) {
+      fireEvent.click(taps()[place]!);
+      const reply = within(screen.getByRole('status'));
+      expect(reply.getByText(answer.why)).toBeTruthy();
+      expect(reply.getByText(answer.value === question.right ? 'Right' : 'Not this one')).toBeTruthy();
+    }
+    // Two lines in a tile need their key, said once for the three.
+    const keys = screen.queryAllByRole('list', { name: 'Lines in the pictures' }).map((list) => list.textContent);
+    expect(keys).toEqual(n === 2 && trackId === 'reading-a-chart' ? ['50-day200-day'] : []);
+  });
+
+  it('shades each four weeks of the rise from where they began, the last far smaller', () => {
+    const { container } = play('reading-a-chart', 4);
+    const rises = [...container.querySelectorAll('[data-sketch] polygon')].map((part) => {
+      const heights = part.getAttribute('points')!.split(' ').map((spot) => Number(spot.split(',')[1]));
+      return Math.max(...heights) - Math.min(...heights);
+    });
+    // $12 against $3, drawn to one scale.
+    expect(rises[0]! / rises[1]!).toBeCloseTo(4, 1);
+  });
+
+  it('draws the price in its band, with a key for each and what it says true of its own figures', () => {
+    const { container } = play('reading-a-chart', 5);
+    expect(screen.getByRole('img', { name: /inside a shaded band round its 20-day average/ })).toBeTruthy();
+    expect(container.querySelector('[data-band]')).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: 'Lines in the picture' })).getAllByRole('listitem').map((key) => key.textContent)).toEqual(['Price', '20-day average and band']);
+    const picture = lessonPicture(getLesson('reading-a-chart', 5)!)!;
+    if (picture.kind !== 'band') throw new Error('Bollinger Bands is a band chart');
+    const inside = picture.points.filter((price, day) => price! >= picture.band[day]!.low && price! <= picture.band[day]!.high).length;
+    expect(Math.round((inside / picture.points.length) * 100)).toBe(82);
+  });
+
+  it('opens a screen by its name alone where that says it', () => {
+    play('indicators-and-their-limits', 7);
+    const row = screen.getByRole('link', { name: /Try it/ });
+    expect(row.textContent).toBe('Try itHow past signals did');
+    expect(row.getAttribute('href')).toBe('/track-record');
   });
 
   it('draws a sketch from its entry, with a key where no word says what a colour is', () => {
-    const { container } = play('reading-patterns', 6);
+    const { container } = play('indicators-and-their-limits', 5);
     expect(screen.getByRole('img', { name: /MACD line crosses its signal line in week 7/ })).toBeTruthy();
     expect([...container.querySelectorAll('[data-sketch] text')].map((text) => text.textContent)).toEqual(expect.arrayContaining(['Turn, week 5', '2 weeks late', 'Cross, week 7']));
     const keys = within(screen.getByRole('list', { name: 'Lines in the picture' })).getAllByRole('listitem');
@@ -151,10 +244,10 @@ describe('a picture-first lesson', () => {
 
 describe('a lesson that is not there yet', () => {
   it('names the lesson while it loads', () => {
-    where.params = { track: 'reading-patterns', n: 'volume' };
+    where.params = { track: 'indicators-and-their-limits', n: 'volume' };
     render(<LessonLoading />);
     expect(screen.getByRole('heading', { level: 1, name: 'Volume' })).toBeTruthy();
-    expect(screen.getByText('Lesson 9 · Reading patterns')).toBeTruthy();
+    expect(screen.getByText('Lesson 1 of 7 · Indicators and their limits')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('Loading the lesson');
   });
 

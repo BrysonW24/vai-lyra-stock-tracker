@@ -1,6 +1,9 @@
 import type { ComponentProps } from 'react';
 import type { MarkedChart } from '@/components/ScreenKitMarked';
+import type { BandChart } from '@/components/ScreenKitShaded';
+import type { ChartKey } from '@/components/ScreenKitCharts';
 import type { Sketch, SketchPart } from '@/components/education/LessonSketch';
+import { AVERAGES_CHECK, AVERAGES_MISTAKES, BAND_CHECK, BAND_MISTAKES, BOLLINGER_CHART, MACD_CHECK, MACD_MISTAKES, MACD_PICTURE, MOMENTUM_CHECK, MOMENTUM_MISTAKES, MOMENTUM_PICTURE, MOVING_AVERAGES_PICTURE, NOT_KNOWN_CHECK, NOT_KNOWN_MISTAKES, NOT_KNOWN_PICTURE, OVERSOLD_PICTURE, RSI_CHECK, RSI_MISTAKES, place, placeBeside } from '@/lib/lesson-charts';
 import { DIVIDENDS_AND_TAX } from '@/lib/lessons-more-instruments';
 import type { PayoffPoint } from '@/components/ScreenKitShaded';
 import { ORDERS_AND_INSTRUMENTS } from '@/lib/lessons-orders';
@@ -32,6 +35,8 @@ export type LessonPicture = { label: string; caption: string } & (
   | { kind: 'amounts'; rows: Array<{ name: string; value: number; text: string; tone?: 'quiet' | 'accent' | 'positive' | 'negative' }>; of: number; mark?: { at: number; name: string } }
   /** A shape with its parts named on it (`MarkedChart`), and signs to tick off under it. */
   | ({ kind: 'marked'; /** What its marks are, for the key under it. */ markName?: string; signs?: Array<{ name: string; second?: string }> } & Omit<ComponentProps<typeof MarkedChart>, 'label'>)
+  /** A price inside a shaded band (`BandChart`), in dollars, with what each colour is under it. */
+  | ({ kind: 'band'; days: string[]; keys: ChartKey[] } & Pick<ComponentProps<typeof BandChart>, 'points' | 'band' | 'middle' | 'notes'>)
   /** What a trade makes or loses at each end price (`PayoffChart`): the line's corners, and the words for its gain, its loss, its break-even and its foot. */
   | { kind: 'payoff'; points: PayoffPoint[]; gain?: string; lose?: string; even?: string; across: string }
   /** A drawing of its own, for an idea no chart above can show (`LessonSketch`). */
@@ -138,8 +143,6 @@ export interface Track {
   title: string;
   /** One line on what the track is for. */
   about: string;
-  /** The number its first lesson shows, when it carries on from the track before (learn-lesson-words-v3.html counts 1 to 26). Addresses and progress still count from 1. */
-  startsAt?: number;
   lessons: Lesson[];
 }
 
@@ -1479,10 +1482,9 @@ export const TRACKS: Track[] = [
     ],
   },
   {
-    id: 'reading-patterns',
-    title: 'Reading patterns',
-    about: 'See what a chart is showing, and what it is not.',
-    startsAt: 6,
+    id: 'reading-a-chart',
+    title: 'Reading a chart',
+    about: 'What is drawn on the price.',
     lessons: [
       {
         id: 'trend',
@@ -1534,6 +1536,43 @@ export const TRACKS: Track[] = [
         topic: 'moving-averages',
       },
       {
+        id: 'moving-averages',
+        title: 'Moving averages',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              ...MOVING_AVERAGES_PICTURE,
+              label: 'A made-up price falls, then rises, over a year: its 20-day average turns first, then the 50-day, and the 50-day crosses above the 200-day long after the low',
+              caption: 'AAPL · made-up figures over a year',
+            },
+            line: 'A short average turns first, and a long one turns last.',
+            lines: [
+              'Each line is the average close over that many days.',
+              'Trend has one average; these are the three most used.',
+              'The 50 crossing above the 200 is called a golden cross.',
+              'Here it came 86 trading days after the low, with the price already up 29%.',
+              'In a flat market, crosses come and go.',
+            ],
+            tryIt: { screen: 'nvidia-more', does: 'price against its 20, 50 and 200-day averages' },
+          },
+          {
+            kind: 'question',
+            line: 'Tap the chart where the 50-day average has crossed above the 200-day.',
+            answers: [
+              { value: 'under', label: 'The 50-day starts below and ends below, closer', why: 'The 50 is getting closer to the 200, but it is still under it.', picture: { kind: 'sketch', ...AVERAGES_CHECK.under, label: 'The 50-day line starts below the 200-day line and ends below it, closer', caption: 'Made-up shares over the same year' }, shows: { kind: 'sketch', ...AVERAGES_MISTAKES.under, label: 'Your pick again: the 50-day line gets closer to the 200-day line and is still under it', caption: 'A made-up share over a year' } },
+              { value: 'below', label: 'The 50-day starts above and ends below', why: 'Here the 50 crossed below the 200, so look for a 50 that ends on top.', picture: { kind: 'sketch', ...AVERAGES_CHECK.below, label: 'The 50-day line starts above the 200-day line and ends below it', caption: 'Made-up shares over the same year' }, shows: { kind: 'sketch', ...AVERAGES_MISTAKES.below, label: 'Your pick again: the 50-day line crosses below the 200-day line', caption: 'A made-up share over a year' } },
+              { value: 'above', label: 'The 50-day starts below and ends above', why: 'Averages turn late, so the cross comes after much of the move.', picture: { kind: 'sketch', ...AVERAGES_CHECK.above, label: 'The 50-day line starts below the 200-day line and ends above it', caption: 'Made-up shares over the same year' } },
+            ],
+            right: 'above',
+          },
+        ],
+        learned: 'You can read the 20, 50 and 200-day averages, and you know a cross is late.',
+        topic: 'moving-averages',
+      },
+      {
         id: 'support-and-resistance',
         title: 'Support and resistance',
         minutes: 2,
@@ -1578,199 +1617,81 @@ export const TRACKS: Track[] = [
         topic: 'support-resistance',
       },
       {
-        id: 'the-setup-lyra-scores',
-        title: 'The setup Lyra scores',
-        minutes: 2,
-        cards: [
-          {
-            kind: 'picture',
-            picture: {
-              kind: 'marked',
-              lines: [{ look: 'own', end: true, points: [60, 58, 55, 51, 46, 42, 38, 35, 33, 32, 33, 35] }],
-              top: 64,
-              bottom: 26,
-              grid: [60, 45, 30],
-              shade: { from: 8, to: 11, tone: 'positive' },
-              labels: [
-                { says: 'Starting to turn', look: 'tip', side: 'over', at: 11, value: 48 },
-                { says: 'Sold hard', look: 'plain', at: 0, value: 40 },
-              ],
-              days: ['Week 1', 'Week 12'],
-              signs: [
-                { name: 'RSI 42, and rising', second: 'Between 35 and 50' },
-                { name: 'MACD bars shrinking', second: 'Still below zero' },
-                { name: 'Price close to its low' },
-              ],
-              label: 'A made-up share falls hard from $60 to $32, then steadies and starts to turn in the last three weeks',
-              caption: 'ADBE · made-up figures',
-            },
-            line: 'Lyra looks for a fall that is starting to turn.',
-            lines: [
-              'It is not looking for the strongest share of the day.',
-              'Three things, best seen together.',
-              'Most of the recovery has not happened yet, if it comes.',
-            ],
-            tryIt: { screen: 'radar', does: 'open a strong setup' },
-          },
-          {
-            kind: 'question',
-            line: 'A share has hit a new high every day this month: why might its Lyra score be low?',
-            answers: [
-              { value: 'running', label: 'It is not recovering from a fall', why: 'Lyra scores early turns, so a share already running does not fit.' },
-              { value: 'fall', label: 'Lyra thinks it will fall', why: 'A low score says the setup is missing, not that a fall is coming.' },
-              { value: 'bad', label: 'It is a bad company', why: 'The score reads price and trading, not how good the business is.' },
-            ],
-            right: 'running',
-          },
-        ],
-        learned: 'You know the shape Lyra scores, and the shapes it does not.',
-        topic: 'momentum-recovery',
-      },
-      {
-        id: 'volume',
-        title: 'Volume',
-        minutes: 2,
-        cards: [
-          {
-            kind: 'picture',
-            picture: {
-              kind: 'amounts',
-              rows: [
-                { name: 'Quiet day, up 3%', value: 0.6, text: '0.6x', tone: 'quiet' },
-                { name: 'Normal day, up 3%', value: 1, text: '1.0x', tone: 'accent' },
-                { name: 'Busy day, up 3%', value: 2, text: '2.0x', tone: 'positive' },
-              ],
-              of: 2,
-              mark: { at: 1, name: 'A normal day, 1.0x' },
-              label: 'How busy three made-up days were, each with the same 3% rise',
-              caption: 'NVDA · three made-up days',
-            },
-            line: 'The same rise means more on a busy day.',
-            lines: [
-              'Volume is how many shares changed hands.',
-              'Lyra compares it with a normal day.',
-              'Volume backs a move, but it does not choose the direction.',
-            ],
-            tryIt: { screen: 'nvidia-more', does: 'Volume ratio, in the figures behind the score', group: 'research' },
-          },
-          {
-            kind: 'question',
-            line: 'A share rises 4% on half its usual volume: what is the fair read?',
-            answers: [
-              { value: 'little', label: 'The move has little behind it so far', why: 'Half the usual trading is thin support for a move.' },
-              { value: 'confirmed', label: 'The move is confirmed', why: 'Confirmation would need a busier day than normal.' },
-              { value: 'back', label: 'The share will fall back', why: 'A quiet rise is weaker evidence, not a forecast.' },
-            ],
-            right: 'little',
-          },
-        ],
-        learned: 'You can check whether a move had trading behind it.',
-        topic: 'volume-confirmation',
-      },
-      {
-        id: 'what-rsi-is-saying',
-        title: 'What RSI is saying',
+        id: 'momentum',
+        title: 'Momentum',
         minutes: 2,
         cards: [
           {
             kind: 'picture',
             picture: {
               kind: 'sketch',
-              size: [256, 190],
-              parts: [
-                { says: 'Price', at: [0, 12] },
-                { line: '28,62 250,62', ink: 'rule' },
-                { line: '28,56 55.8,51.2 83.5,47.2 111.2,41.6 139,37.6 166.8,32 194.5,27.2 222.2,24 250,28.8', ink: 'ink', thick: 2 },
-                { says: 'Still rising', at: [188.5, 19.2], lean: 'end' },
-                { says: 'RSI', at: [0, 84] },
-                { box: [51.8, 98, 174.5, 34], round: 4, fill: 'one', faint: 0.14 },
-                { line: '28,132 250,132', ink: 'rule', dash: '4 3' },
-                { says: '70', at: [0, 136], look: 'quiet' },
-                { line: '28,145.6 55.8,128.6 83.5,121.8 111.2,115 139,120.1 166.8,113.3 194.5,118.4 222.2,125.2 250,152.4', ink: 'one', thick: 2.5 },
-                { says: 'Above 70 for six weeks', at: [139, 108], lean: 'middle' },
-                { dot: [250, 152.4], ink: 'two' },
-                { says: 'Back under 70', at: [242, 168], lean: 'end' },
-                { says: 'Week 1', at: [28, 186], look: 'quiet' },
-                { says: 'Week 8', at: [250, 186], lean: 'end', look: 'quiet' },
-              ],
-              label: 'A price that keeps rising while RSI sits above 70 for six weeks, then drops back under the line',
-              caption: 'A made-up share and its RSI over eight weeks',
+              ...MOMENTUM_PICTURE,
+              label: 'A made-up price rises for twelve weeks: up $12 over the first four, and only $3 over the last four',
+              caption: 'MSFT · made-up figures over 12 weeks',
             },
-            line: 'A high RSI can stay high.',
+            line: 'Momentum is how fast the price is moving.',
             lines: [
-              'In a strong rise, RSI can sit above 70 for weeks.',
-              'So "bought hard" does not mean "about to fall".',
-              'The turn says more than the number.',
-              'Read it beside the trend, never on its own.',
+              'It compares the price now with the price some weeks back.',
+              'Here the price is still rising, but each month adds less.',
+              'Fading momentum often comes before a turn.',
+              'Not always: a share can slow, then speed up again.',
             ],
-            tryIt: { screen: 'nvidia-page', does: 'RSI, in its score', group: 'research' },
+            tryIt: { screen: 'nvidia-more', does: 'the figures behind the score' },
           },
           {
             kind: 'question',
-            line: 'RSI has been above 70 for three weeks in a strong rise: what does it say?',
+            line: 'Tap the share that is still rising, but more slowly.',
             answers: [
-              { value: 'strong', label: 'The recent rises have been strong', why: 'Above 70, recent rises have been much larger than recent falls.' },
-              { value: 'due', label: 'A fall is due this week', why: 'RSI can stay high for a long time, so it sets no date.' },
-              { value: 'broken', label: 'The gauge is broken', why: 'Staying high is normal in a strong rise.' },
+              { value: 'faster', label: 'Climbs slowly at first and steeply at the end', why: 'This one is speeding up, so look for one that adds less each week.', picture: { kind: 'sketch', ...MOMENTUM_CHECK.faster, label: 'A line that climbs slowly at first and steeply at the end', caption: 'Made-up shares over the same 12 weeks' }, shows: { kind: 'sketch', ...MOMENTUM_MISTAKES.faster, label: 'Your pick again: a line that gets steeper towards the end', caption: 'A made-up share over 12 weeks' } },
+              { value: 'slower', label: 'Climbs steeply at first and flattens near the top', why: 'Momentum has faded, and the direction has not changed.', picture: { kind: 'sketch', ...MOMENTUM_CHECK.slower, label: 'A line that climbs steeply at first and flattens near the top', caption: 'Made-up shares over the same 12 weeks' } },
+              { value: 'falling', label: 'Goes down from start to end', why: 'This one is falling, so look for one that is still going up, but by less each week.', picture: { kind: 'sketch', ...MOMENTUM_CHECK.falling, label: 'A line that goes down from start to end', caption: 'Made-up shares over the same 12 weeks' }, shows: { kind: 'sketch', ...MOMENTUM_MISTAKES.falling, label: 'Your pick again: a line that goes down from start to end', caption: 'A made-up share over 12 weeks' } },
             ],
-            right: 'strong',
+            right: 'slower',
           },
         ],
-        learned: 'You can read a high RSI without rushing.',
-        topic: 'rsi',
+        learned: 'You can tell how fast from which way.',
       },
       {
-        id: 'what-macd-is-saying',
-        title: 'What MACD is saying',
+        id: 'bollinger-bands',
+        title: 'Bollinger Bands',
         minutes: 2,
         cards: [
           {
             kind: 'picture',
             picture: {
-              kind: 'sketch',
-              size: [256, 188],
-              parts: [
-                { says: 'Price', at: [0, 12] },
-                { line: '28,25.3 52.7,33.3 77.3,40 102,46.7 126.7,52 151.3,48 176,42.7 200.7,38.7 225.3,36 250,33.3', ink: 'ink', thick: 2 },
-                { line: '126.7,58 126.7,155.2', ink: 'rule', dash: '2 3' },
-                { line: '176,80 176,134.8', ink: 'rule', dash: '2 3' },
-                { says: 'MACD', at: [0, 88] },
-                { line: '28,110.8 52.7,119.2 77.3,128.8 102,137.2 126.7,143.2 151.3,145.6 176,134.8 200.7,133.6 225.3,128.8 250,122.8', ink: 'two', thick: 2, dash: '5 3' },
-                { line: '28,118 52.7,132.4 77.3,144.4 102,152.8 126.7,155.2 151.3,150.4 176,134.8 200.7,122.8 225.3,113.2 250,104.8', ink: 'one', thick: 2.5 },
-                { dot: [126.7, 52], ink: 'one' },
-                { says: 'Turn, week 5', at: [118.7, 68], lean: 'end' },
-                { line: '126.7,80 176,80', ink: 'ink', thick: 1.5 },
-                { says: '2 weeks late', at: [182, 84] },
-                { dot: [176, 134.8], ink: 'ink' },
-                { says: 'Cross, week 7', at: [250, 164], lean: 'end' },
-                { says: 'Week 1', at: [28, 184], look: 'quiet' },
-                { says: 'Week 10', at: [250, 184], lean: 'end', look: 'quiet' },
+              kind: 'band',
+              ...BOLLINGER_CHART,
+              notes: [
+                { says: 'Narrow: quiet weeks', at: 31, side: 'over' },
+                { says: 'Wide: big moves', at: 102, side: 'over' },
               ],
-              label: 'The price turns in week 5 and the MACD line crosses its signal line in week 7, two weeks later',
-              keys: [{ name: 'MACD line', slot: 0 }, { name: 'Signal line', slot: 1 }],
-              caption: 'A made-up share over ten weeks',
+              keys: [{ name: 'Price', slot: 'own' }, { name: '20-day average and band', slot: 0 }],
+              days: ['Jul', 'Sep', 'Dec'],
+              label: 'A made-up price inside a shaded band round its 20-day average: the band is narrow in the quiet weeks and wide when the price swings',
+              caption: 'NVDA · made-up figures over six months',
             },
-            line: 'The cross comes after the turn.',
+            line: 'The band widens when the price gets jumpy.',
             lines: [
-              'A cross is the moment MACD changes sides.',
-              'MACD is built from averages, and averages run late.',
-              'In a flat market it can cross back and forth and say very little.',
+              'The band sits two standard deviations each side of the 20-day average.',
+              'That is a measure of how much the price has been moving.',
+              'Here 82% of closes are inside it.',
+              'A touch of the edge is not a signal: in a strong run the price can follow the edge for weeks.',
             ],
-            tryIt: { screen: 'nvidia-more', does: 'RSI and MACD', group: 'research' },
+            tryIt: { screen: 'nvidia-more', does: 'Chart with indicators, bands switched on' },
           },
           {
             kind: 'question',
-            line: 'Price is moving sideways and MACD has crossed five times this month: what is the fair read?',
+            line: 'Tap where the price has been jumpiest.',
+            on: { kind: 'sketch', ...BAND_CHECK, label: 'A made-up price in its band from July to December: narrow until August, wider in September, widest in December', caption: 'Made-up figures over six months' },
             answers: [
-              { value: 'little', label: 'The crosses mean little here', why: 'With no trend, small moves are enough to cross the lines.' },
-              { value: 'five', label: 'Five strong signals', why: 'Crosses that keep undoing each other agree on nothing.' },
-              { value: 'rise', label: 'A big rise is coming', why: 'A cross reads the push so far, not what comes next.' },
+              { value: 'narrow', label: 'August, where the band is narrow', why: 'The band is narrow there, which means quiet weeks.', spot: place(21, 47), shows: { kind: 'sketch', ...BAND_MISTAKES.narrow, label: 'The same price in its band, with the quiet weeks named where the band is narrow', caption: 'Made-up figures over six months' } },
+              { value: 'wider', label: 'September, where the band is wider', why: 'The band is wider there, but look for the most room between its two edges.', spot: place(48, 36), shows: { kind: 'sketch', ...BAND_MISTAKES.wider, label: 'The same price in its band, wider in September than before', caption: 'Made-up figures over six months' } },
+              { value: 'widest', label: 'December, where the band is widest', why: 'The band is widest there: width is what it measures, and it does not say which way.', spot: place(88, 67) },
             ],
-            right: 'little',
+            right: 'widest',
           },
         ],
-        learned: 'You know when a MACD cross is worth less.',
-        topic: 'macd',
+        learned: "You can read a band's width as how jumpy the price has been.",
       },
       {
         id: 'which-chart-to-read',
@@ -1827,10 +1748,321 @@ export const TRACKS: Track[] = [
     ],
   },
   {
+    id: 'indicators-and-their-limits',
+    title: 'Indicators and their limits',
+    about: 'Readings beside the price.',
+    lessons: [
+      {
+        id: 'volume',
+        title: 'Volume',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'amounts',
+              rows: [
+                { name: 'Quiet day, up 3%', value: 0.6, text: '0.6x', tone: 'quiet' },
+                { name: 'Normal day, up 3%', value: 1, text: '1.0x', tone: 'accent' },
+                { name: 'Busy day, up 3%', value: 2, text: '2.0x', tone: 'positive' },
+              ],
+              of: 2,
+              mark: { at: 1, name: 'A normal day, 1.0x' },
+              label: 'How busy three made-up days were, each with the same 3% rise',
+              caption: 'NVDA · three made-up days',
+            },
+            line: 'The same rise means more on a busy day.',
+            lines: [
+              'Volume is how many shares changed hands.',
+              'Lyra compares it with a normal day.',
+              'Volume backs a move, but it does not choose the direction.',
+            ],
+            tryIt: { screen: 'nvidia-more', does: 'Volume ratio, in the figures behind the score', group: 'research' },
+          },
+          {
+            kind: 'question',
+            line: 'A share rises 4% on half its usual volume: what is the fair read?',
+            answers: [
+              { value: 'little', label: 'The move has little behind it so far', why: 'Half the usual trading is thin support for a move.' },
+              { value: 'confirmed', label: 'The move is confirmed', why: 'Confirmation would need a busier day than normal.' },
+              { value: 'back', label: 'The share will fall back', why: 'A quiet rise is weaker evidence, not a forecast.' },
+            ],
+            right: 'little',
+          },
+        ],
+        learned: 'You can check whether a move had trading behind it.',
+        topic: 'volume-confirmation',
+      },
+      {
+        id: 'overbought-and-oversold',
+        title: 'Overbought and oversold',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              ...OVERSOLD_PICTURE,
+              label: 'A made-up price falls for three months: its RSI goes under 30 at $81 and mostly stays there while the price falls on to $61',
+              caption: 'ADBE · made-up price and RSI over three months',
+            },
+            line: 'Oversold can stay oversold.',
+            lines: [
+              'RSI runs from 0 to 100.',
+              'Above 70 is called overbought, under 30 oversold.',
+              'Both describe how hard the buying or selling has been.',
+              'Here RSI was under 30 on 48 days, and the price fell another 25%, from $81 to $61.',
+              'What RSI is saying shows the same at the top.',
+            ],
+            tryIt: { screen: 'nvidia-page', does: 'RSI, in its score' },
+          },
+          {
+            kind: 'question',
+            line: 'Tap where RSI is under 30.',
+            on: { kind: 'sketch', ...RSI_CHECK, label: 'A made-up RSI from September to December: over 70 early on, between the lines in October, under 30 in December', caption: 'Made-up figures over three months' },
+            answers: [
+              { value: 'over', label: 'Early October, RSI near 95', why: 'RSI is over 70 there, which is called overbought: the buying has been hard.', spot: placeBeside(31, 5), shows: { kind: 'sketch', ...RSI_MISTAKES.over, label: 'The same RSI, with the part over 70 named as overbought', caption: 'Made-up figures over three months' } },
+              { value: 'between', label: 'Late October, RSI near 54', why: 'Between 30 and 70, RSI is neither overbought nor oversold.', spot: placeBeside(52, 46), shows: { kind: 'sketch', ...RSI_MISTAKES.between, label: 'The same RSI, with the part between 30 and 70 named', caption: 'Made-up figures over three months' } },
+              { value: 'under', label: 'December, RSI near 13', why: 'The selling has been hard, which is what oversold describes, and it does not say the fall is over.', spot: placeBeside(86, 87) },
+            ],
+            right: 'under',
+          },
+        ],
+        learned: 'You can name the 30 and 70 lines, and what they describe.',
+        topic: 'rsi',
+      },
+      {
+        id: 'what-rsi-is-saying',
+        title: 'What RSI is saying',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              size: [256, 190],
+              parts: [
+                { says: 'Price', at: [0, 12] },
+                { line: '28,62 250,62', ink: 'rule' },
+                { line: '28,56 55.8,51.2 83.5,47.2 111.2,41.6 139,37.6 166.8,32 194.5,27.2 222.2,24 250,28.8', ink: 'ink', thick: 2 },
+                { says: 'Still rising', at: [188.5, 19.2], lean: 'end' },
+                { says: 'RSI', at: [0, 84] },
+                { box: [51.8, 98, 174.5, 34], round: 4, fill: 'one', faint: 0.14 },
+                { line: '28,132 250,132', ink: 'rule', dash: '4 3' },
+                { says: '70', at: [0, 136], look: 'quiet' },
+                { line: '28,145.6 55.8,128.6 83.5,121.8 111.2,115 139,120.1 166.8,113.3 194.5,118.4 222.2,125.2 250,152.4', ink: 'one', thick: 2.5 },
+                { says: 'Above 70 for six weeks', at: [139, 108], lean: 'middle' },
+                { dot: [250, 152.4], ink: 'two' },
+                { says: 'Back under 70', at: [242, 168], lean: 'end' },
+                { says: 'Week 1', at: [28, 186], look: 'quiet' },
+                { says: 'Week 8', at: [250, 186], lean: 'end', look: 'quiet' },
+              ],
+              label: 'A price that keeps rising while RSI sits above 70 for six weeks, then drops back under the line',
+              caption: 'A made-up share and its RSI over eight weeks',
+            },
+            line: 'A high RSI can stay high.',
+            lines: [
+              'In a strong rise, RSI can sit above 70 for weeks.',
+              'So "bought hard" does not mean "about to fall".',
+              'The turn says more than the number.',
+              'Read it beside the trend, never on its own.',
+            ],
+            tryIt: { screen: 'nvidia-page', does: 'RSI, in its score', group: 'research' },
+          },
+          {
+            kind: 'question',
+            line: 'RSI has been above 70 for three weeks in a strong rise: what does it say?',
+            answers: [
+              { value: 'strong', label: 'The recent rises have been strong', why: 'Above 70, recent rises have been much larger than recent falls.' },
+              { value: 'due', label: 'A fall is due this week', why: 'RSI can stay high for a long time, so it sets no date.' },
+              { value: 'broken', label: 'The gauge is broken', why: 'Staying high is normal in a strong rise.' },
+            ],
+            right: 'strong',
+          },
+        ],
+        learned: 'You can read a high RSI without rushing.',
+        topic: 'rsi',
+      },
+      {
+        id: 'macd-in-one-picture',
+        title: 'MACD in one picture',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              ...MACD_PICTURE,
+              label: 'Two averages of a made-up price, with the gap between them shaded, and the same gap drawn on its own below: it grows as the fast average pulls away from the slow one',
+              caption: 'MSFT · made-up figures over three months',
+            },
+            line: 'MACD is the gap between two averages.',
+            lines: [
+              'When the fast average is above the slow one, MACD is above zero.',
+              'When the gap grows, the move is gaining pace.',
+              'The signal line in What MACD is saying is an average of this line.',
+              'All of it is built from averages, so it runs late and says nothing about how far.',
+            ],
+            tryIt: { screen: 'nvidia-more', does: 'Chart with indicators' },
+          },
+          {
+            kind: 'question',
+            line: 'Tap where MACD is above zero and shrinking.',
+            on: { kind: 'sketch', ...MACD_CHECK, label: 'A made-up MACD from September to December: below zero, then above it and growing, then above it and shrinking', caption: 'Made-up figures over three months' },
+            answers: [
+              { value: 'below', label: 'September, below zero', why: 'MACD is below zero there: the fast average is under the slow one.', spot: place(22, 64), shows: { kind: 'sketch', ...MACD_MISTAKES.below, label: 'The same MACD, with the part below zero named', caption: 'Made-up figures over three months' } },
+              { value: 'growing', label: 'October, above zero and climbing', why: 'The gap is getting wider there, so the move is gaining pace.', spot: place(40, 31), shows: { kind: 'sketch', ...MACD_MISTAKES.growing, label: 'The same MACD, with the part that is still growing named', caption: 'Made-up figures over three months' } },
+              { value: 'shrinking', label: 'November, above zero and coming down', why: 'The move is losing pace: the fast average is still above the slow one, but by less.', spot: place(74, 29) },
+            ],
+            right: 'shrinking',
+          },
+        ],
+        learned: 'You can say what MACD is made of.',
+        topic: 'macd',
+      },
+      {
+        id: 'what-macd-is-saying',
+        title: 'What MACD is saying',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              size: [256, 188],
+              parts: [
+                { says: 'Price', at: [0, 12] },
+                { line: '28,25.3 52.7,33.3 77.3,40 102,46.7 126.7,52 151.3,48 176,42.7 200.7,38.7 225.3,36 250,33.3', ink: 'ink', thick: 2 },
+                { line: '126.7,58 126.7,155.2', ink: 'rule', dash: '2 3' },
+                { line: '176,80 176,134.8', ink: 'rule', dash: '2 3' },
+                { says: 'MACD', at: [0, 88] },
+                { line: '28,110.8 52.7,119.2 77.3,128.8 102,137.2 126.7,143.2 151.3,145.6 176,134.8 200.7,133.6 225.3,128.8 250,122.8', ink: 'two', thick: 2, dash: '5 3' },
+                { line: '28,118 52.7,132.4 77.3,144.4 102,152.8 126.7,155.2 151.3,150.4 176,134.8 200.7,122.8 225.3,113.2 250,104.8', ink: 'one', thick: 2.5 },
+                { dot: [126.7, 52], ink: 'one' },
+                { says: 'Turn, week 5', at: [118.7, 68], lean: 'end' },
+                { line: '126.7,80 176,80', ink: 'ink', thick: 1.5 },
+                { says: '2 weeks late', at: [182, 84] },
+                { dot: [176, 134.8], ink: 'ink' },
+                { says: 'Cross, week 7', at: [250, 164], lean: 'end' },
+                { says: 'Week 1', at: [28, 184], look: 'quiet' },
+                { says: 'Week 10', at: [250, 184], lean: 'end', look: 'quiet' },
+              ],
+              label: 'The price turns in week 5 and the MACD line crosses its signal line in week 7, two weeks later',
+              keys: [{ name: 'MACD line', slot: 0 }, { name: 'Signal line', slot: 1 }],
+              caption: 'A made-up share over ten weeks',
+            },
+            line: 'The cross comes after the turn.',
+            lines: [
+              'A cross is the moment MACD changes sides.',
+              'MACD is built from averages, and averages run late.',
+              'In a flat market it can cross back and forth and say very little.',
+            ],
+            tryIt: { screen: 'nvidia-more', does: 'RSI and MACD', group: 'research' },
+          },
+          {
+            kind: 'question',
+            line: 'Price is moving sideways and MACD has crossed five times this month: what is the fair read?',
+            answers: [
+              { value: 'little', label: 'The crosses mean little here', why: 'With no trend, small moves are enough to cross the lines.' },
+              { value: 'five', label: 'Five strong signals', why: 'Crosses that keep undoing each other agree on nothing.' },
+              { value: 'rise', label: 'A big rise is coming', why: 'A cross reads the push so far, not what comes next.' },
+            ],
+            right: 'little',
+          },
+        ],
+        learned: 'You know when a MACD cross is worth less.',
+        topic: 'macd',
+      },
+      {
+        id: 'the-setup-lyra-scores',
+        title: 'The setup Lyra scores',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'marked',
+              lines: [{ look: 'own', end: true, points: [60, 58, 55, 51, 46, 42, 38, 35, 33, 32, 33, 35] }],
+              top: 64,
+              bottom: 26,
+              grid: [60, 45, 30],
+              shade: { from: 8, to: 11, tone: 'positive' },
+              labels: [
+                { says: 'Starting to turn', look: 'tip', side: 'over', at: 11, value: 48 },
+                { says: 'Sold hard', look: 'plain', at: 0, value: 40 },
+              ],
+              days: ['Week 1', 'Week 12'],
+              signs: [
+                { name: 'RSI 42, and rising', second: 'Between 35 and 50' },
+                { name: 'MACD bars shrinking', second: 'Still below zero' },
+                { name: 'Price close to its low' },
+              ],
+              label: 'A made-up share falls hard from $60 to $32, then steadies and starts to turn in the last three weeks',
+              caption: 'ADBE · made-up figures',
+            },
+            line: 'Lyra looks for a fall that is starting to turn.',
+            lines: [
+              'It is not looking for the strongest share of the day.',
+              'Three things, best seen together.',
+              'Most of the recovery has not happened yet, if it comes.',
+            ],
+            tryIt: { screen: 'radar', does: 'open a strong setup' },
+          },
+          {
+            kind: 'question',
+            line: 'A share has hit a new high every day this month: why might its Lyra score be low?',
+            answers: [
+              { value: 'running', label: 'It is not recovering from a fall', why: 'Lyra scores early turns, so a share already running does not fit.' },
+              { value: 'fall', label: 'Lyra thinks it will fall', why: 'A low score says the setup is missing, not that a fall is coming.' },
+              { value: 'bad', label: 'It is a bad company', why: 'The score reads price and trading, not how good the business is.' },
+            ],
+            right: 'running',
+          },
+        ],
+        learned: 'You know the shape Lyra scores, and the shapes it does not.',
+        topic: 'momentum-recovery',
+      },
+      {
+        id: 'what-an-indicator-cannot-tell-you',
+        title: 'What an indicator cannot tell you',
+        minutes: 2,
+        cards: [
+          {
+            kind: 'picture',
+            picture: {
+              kind: 'sketch',
+              ...NOT_KNOWN_PICTURE,
+              label: 'A made-up price up to today, the part indicators use, then a blank part after today that is not known',
+              caption: 'A made-up share',
+            },
+            line: 'Every indicator is worked out from prices that already happened.',
+            lines: [
+              'Momentum, averages, bands, RSI and MACD rearrange the same past prices.',
+              'They describe, and do not know what comes next.',
+              "Lyra's own score is the same kind of thing.",
+              'Treat it as a reading list until it passes its market test.',
+            ],
+            tryIt: { screen: 'track-record', does: '' },
+          },
+          {
+            kind: 'question',
+            line: 'Tap the part every indicator is worked out from.',
+            on: { kind: 'sketch', ...NOT_KNOWN_CHECK, label: 'A made-up price from September to today, then a blank part for what comes next', caption: 'A made-up share' },
+            answers: [
+              { value: 'past', label: 'The prices up to today', why: 'RSI, MACD and the averages all rearrange that one part, and none of them has the part after today.', spot: place(30, 28) },
+              { value: 'next', label: 'The part after today', why: 'That part has not happened yet, so no indicator has it.', spot: place(81, 50), shows: { kind: 'sketch', ...NOT_KNOWN_MISTAKES.next, label: 'The same price up to today, with the part after it named as not known yet', caption: 'A made-up share' } },
+            ],
+            right: 'past',
+          },
+        ],
+        learned: 'You can treat an indicator as a description, not a forecast.',
+      },
+    ],
+  },
+  {
     id: 'the-calendar',
     title: 'The calendar',
     about: 'Dates that can move a price, known in advance.',
-    startsAt: 13,
     lessons: [
       {
         id: 'earnings-day',
@@ -2036,7 +2268,6 @@ export const TRACKS: Track[] = [
     id: 'putting-it-together',
     title: 'Putting it together',
     about: 'From a score to a plan you wrote yourself.',
-    startsAt: 17,
     lessons: [
       {
         id: 'from-a-score-to-a-plan',
@@ -2304,7 +2535,6 @@ export const TRACKS: Track[] = [
     id: 'what-you-can-own',
     title: 'What you can own',
     about: 'What each one is, and what can move it.',
-    startsAt: 22,
     lessons: [
       {
         id: 'etfs',
@@ -2616,6 +2846,16 @@ export function getTrack(id: string): Track | undefined {
   return TRACKS.find((track) => track.id === id);
 }
 
+/** Tracks that were split up: where the old address leads, and the lessons it held, in their places then. */
+const SPLIT_TRACKS: ReadonlyMap<string, { opens: string; held: readonly string[] }> = new Map([
+  ['reading-patterns', { opens: 'reading-a-chart', held: ['trend', 'support-and-resistance', 'the-setup-lyra-scores', 'volume', 'what-rsi-is-saying', 'what-macd-is-saying', 'which-chart-to-read'] }],
+]);
+
+/** The track an address names, for a page: a track that was split opens the one its first lesson went to. */
+export function namedTrack(id: string): Track | undefined {
+  return getTrack(id) ?? getTrack(SPLIT_TRACKS.get(id)?.opens ?? '');
+}
+
 /** A lesson by its track and its number (1 is the first), or undefined when there is none. */
 export function getLesson(trackId: string, n: number): Lesson | undefined {
   if (!Number.isInteger(n) || n < 1) return undefined;
@@ -2628,13 +2868,19 @@ export function lessonNumber(trackId: string, id: string): number | undefined {
   return index >= 0 ? index + 1 : undefined;
 }
 
-/** The number a reader sees on a lesson: its place in the track, carried on from the track before when `startsAt` says so. */
-export function shownNumber(track: Pick<Track, 'startsAt'> | undefined, n: number): number {
-  return (track?.startsAt ?? 1) + n - 1;
+/** Where a lesson sits, as its page says it: its place in its own track (learn-lessons-27-39-plan-d-v3.html). Lessons name each other by title, never by number. */
+export function lessonPlace(track: { title: string; length: number }, n: number): string {
+  return `Lesson ${n} of ${track.length} · ${track.title}`;
 }
 
 /** The lesson an address names, by its place in the track or its stable id, or null when there is none. */
 export function namedLesson(trackId: string, raw: string): { track: Track; lesson: Lesson; n: number } | null {
+  const split = SPLIT_TRACKS.get(trackId);
+  if (split) {
+    const id = /^\d+$/.test(raw) ? split.held[Number(raw) - 1] : split.held.find((held) => held === raw);
+    const now = id ? TRACKS.find((track) => lessonNumber(track.id, id)) : undefined;
+    return now ? namedLesson(now.id, id!) : null;
+  }
   const n = /^\d+$/.test(raw) ? Number(raw) : (lessonNumber(trackId, raw) ?? NaN);
   const track = getTrack(trackId);
   const lesson = getLesson(trackId, n);
