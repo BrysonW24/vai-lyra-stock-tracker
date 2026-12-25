@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 
 const plan: SavedGoal = { kind: 'amount', targetValue: 250_000, targetDate: '2034-06-30', startAmount: 1_000, startDate: '2026-12-01', monthlyAddition: 0, additionDay: 1, currency: 'AUD' };
-const bar = (symbol: string, candle_time: string, close: number) => ({ symbol, candle_time, close, timeframe: '1h' });
+const bar = (symbol: string, candle_time: string, close: number) => ({ symbol, candle_time, close, timeframe: '1h', source: 'yfinance' });
 const CLOSE_23 = '2026-12-23T20:30:00.000Z';
 const CLOSE_22 = '2026-12-22T20:30:00.000Z';
 
@@ -141,6 +141,43 @@ describe('what a company is chosen from', () => {
     expect(await salesOf(read([YEAR_BEFORE, quarter('2026-10-31', newest)], '2027-01-31'))).toEqual([]);
     expect(await salesOf(read([YEAR_BEFORE, quarter('2026-10-31', null)]))).toEqual([]);
     expect(await salesOf(read([quarter('2025-10-31', { ...figure(100, '2025-12-05'), revisions: [figure(90, '2026-12-04')] }), quarter('2026-10-31', newest)]))).toEqual([]);
+  });
+
+  describe('the price a month before', () => {
+    const MONTH_AGO = '2026-11-23T20:30:00.000Z';
+    const scan = (symbol: string, candle_time: string, signal_status: string) => ({ symbol, candle_time, signal_status, signal_score: 80, timeframe: '1h', raw_payload: { close: 118 } });
+    const tables = (candles: Row[]) => ({
+      stock_tickers: [], signal_outcomes: [], insider_buys: [],
+      // As the table is a month on: the old row is kept for some names only, and holds no price.
+      stock_signals: [scan('HLSX', CLOSE_23, 'strong_setup'), scan('QLGT', CLOSE_23, 'neutral'), scan('HLSX', CLOSE_22, 'neutral'), { ...scan('QLGT', MONTH_AGO, 'strong_setup'), raw_payload: null }],
+      stock_candles: candles,
+    });
+    const at = Date.parse('2026-12-23T23:02:00Z');
+
+    it('is read from the stored hourly prices, for the companies with something new and no others', async () => {
+      const candles = [bar('HLSX', CLOSE_23, 118), bar('HLSX', MONTH_AGO, 106.67), bar('QLGT', MONTH_AGO, 50), bar('HLSX', '2026-11-23T19:30:00.000Z', 105), bar('HLSX', '2026-11-24T20:30:00.000Z', 109), { ...bar('HLSX', MONTH_AGO, 1), timeframe: '1d' }];
+      const { month } = await readGoalIdeaRows(fakeSupabase(tables(candles)) as unknown as SupabaseLike, at, '2026-12-24');
+      expect(month).toEqual([{ symbol: 'HLSX', candle_time: MONTH_AGO, signal_status: '', signal_score: null, raw_payload: { close: 106.67 } }]);
+    });
+
+    it('is never a stale price or one from another source: the run is then not told', async () => {
+      const month = async (candles: Row[]) => (await readGoalIdeaRows(fakeSupabase(tables(candles)) as unknown as SupabaseLike, at, '2026-12-24')).month;
+      // The newest stored price is from six days before the day wanted, and then from the wanted day but after the bar.
+      expect(await month([bar('HLSX', CLOSE_23, 118), bar('HLSX', '2026-11-17T20:30:00.000Z', 90)])).toEqual([]);
+      // Five days back is a long weekend, and is still told with its own day.
+      expect(await month([bar('HLSX', CLOSE_23, 118), bar('HLSX', '2026-11-19T20:30:00.000Z', 101)])).toMatchObject([{ candle_time: '2026-11-19T20:30:00.000Z', raw_payload: { close: 101 } }]);
+      for (const source of ['finnhub', null, 'another']) expect(await month([bar('HLSX', CLOSE_23, 118), { ...bar('HLSX', MONTH_AGO, 106.67), source }]), String(source)).toEqual([]);
+      expect(await month([bar('HLSX', CLOSE_23, 118), bar('HLSX', MONTH_AGO, 0)])).toEqual([]);
+      // With no source to name for today's prices, none is told for a month ago either.
+      expect(await month([{ ...bar('HLSX', CLOSE_23, 118), source: null }, bar('HLSX', MONTH_AGO, 106.67)])).toEqual([]);
+    });
+
+    it('is empty when no price is stored that far back, or when the prices cannot be read and so have no source to name', async () => {
+      expect((await readGoalIdeaRows(fakeSupabase(tables([bar('HLSX', CLOSE_22, 116)])) as unknown as SupabaseLike, at, '2026-12-24')).month).toEqual([]);
+      const whole = fakeSupabase(tables([]));
+      const broken = { from: (table: string) => (table === 'stock_candles' ? refused : whole.from(table)) } as unknown as SupabaseLike;
+      expect(await readGoalIdeaRows(broken, at, '2026-12-24')).toMatchObject({ month: [], priceSource: null });
+    });
   });
 
   it('is not read at a weekend', async () => {
