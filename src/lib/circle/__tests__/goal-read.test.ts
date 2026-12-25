@@ -6,11 +6,14 @@ import { pathValueOn } from '@/lib/goal';
 import { fakeSupabase, type Row } from '@/lib/notifications/__tests__/fake-supabase';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import type { CompanyQuarters } from '@/lib/sec/read';
+import { goalIdeas } from '../goal-ideas';
 import { closingDay, readGoalIdeaRows, readStanding } from '../goal-read';
 
 const { kept } = vi.hoisted(() => ({ kept: vi.fn() }));
-vi.mock('@/lib/sec/read', () => ({ keptQuarters: kept }));
-beforeEach(() => kept.mockReset().mockResolvedValue(null));
+vi.mock('@/lib/sec/read', () => ({ keptQuartersOrThrow: kept }));
+beforeEach(() => {
+  kept.mockReset().mockResolvedValue(null);
+});
 
 const plan: SavedGoal = { kind: 'amount', targetValue: 250_000, targetDate: '2034-06-30', startAmount: 1_000, startDate: '2026-12-01', monthlyAddition: 0, additionDay: 1, currency: 'AUD' };
 const bar = (symbol: string, candle_time: string, close: number) => ({ symbol, candle_time, close, timeframe: '1h' });
@@ -121,6 +124,15 @@ describe('what a company is chosen from', () => {
     expect(row).toMatchObject({ symbol: 'HLSX', quarterTo: '2026-10-31', source: 'SEC 10-Q', filed: '2026-12-04' });
     expect(row!.growth).toBeCloseTo(14, 5);
     expect(kept.mock.calls).toEqual([['HLSX']]);
+  });
+
+  it('is unknown, not empty, when the kept sales of any one company cannot be read, so no company is chosen', async () => {
+    kept.mockRejectedValue(new Error('upstash 500'));
+    const client = fakeSupabase({ stock_tickers: [], signal_outcomes: [], stock_signals: [], stock_candles: [], insider_buys: [{ symbol: 'HLSX', filed_on: '2026-12-21', accession: '1' }] }) as unknown as SupabaseLike;
+    const all = await readGoalIdeaRows(client, Date.parse('2026-12-23T23:02:00Z'), '2026-12-24');
+    expect(all.insiders).toHaveLength(1);
+    expect(all.sales).toBeNull();
+    expect(goalIdeas(all)).toBeNull();
   });
 
   it('has no sales it cannot compare: none kept, a newer quarter unread, or either figure restated', async () => {
