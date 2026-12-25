@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Upload, X, type LucideIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
 import { Action, ICON, IconTile, Notice, SampleTag, ScoreChip, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { loadsAhead } from '@/components/kitLink';
 import { LogoTile } from '@/components/LogoTile';
@@ -229,6 +229,24 @@ function FieldNote({ id, error, hint }: { id: string; error?: string; hint?: str
   return hint ? <span id={noteId(id, error, hint)} className={HINT}>{hint}</span> : null;
 }
 
+/**
+ * Keeps what was typed before the app started. A box the server sends already open can be typed in on a slow phone
+ * while the app is still on its way. React leaves those words in the box and never hears of them, so the next redraw
+ * put the old value back. As the app starts, the page is told what the box holds. A box the app draws itself already
+ * holds its value, so nothing is said.
+ */
+function useKeepsTyped<Box extends HTMLInputElement | HTMLTextAreaElement>(value: string, onChange: (value: string) => void) {
+  const box = useRef<Box>(null);
+  const first = useRef({ value, onChange });
+  useLayoutEffect(() => {
+    const typed = box.current?.value;
+    // Line ends are left out of it: a browser rewrites them in a box by itself, and drops them from a one-line box.
+    const words = (text: string) => text.replace(/[\r\n]/g, '');
+    if (typed !== undefined && words(typed) !== words(first.current.value)) first.current.onChange(typed);
+  }, []);
+  return box;
+}
+
 /** One line of typed input, with its label above and at most one hint or one error below. For more than a line, `TextArea`. */
 export function TextField({
   label,
@@ -283,6 +301,7 @@ export function TextField({
   below?: ReactNode;
 }) {
   const id = useId();
+  const box = useKeepsTyped<HTMLInputElement>(value, onChange);
   return (
     <div className="min-w-0">
       <label htmlFor={id} className={hideLabel ? 'sr-only' : LABEL}>
@@ -291,6 +310,7 @@ export function TextField({
       <span className="relative block">
         <input
           {...input}
+          ref={box}
           id={id}
           type={type}
           inputMode={inputMode}
@@ -337,6 +357,7 @@ export function TextArea({
   hideLabel?: boolean;
 }) {
   const id = useId();
+  const box = useKeepsTyped<HTMLTextAreaElement>(value, onChange);
   return (
     <div className="min-w-0">
       <label htmlFor={id} className={hideLabel ? 'sr-only' : LABEL}>
@@ -344,6 +365,7 @@ export function TextArea({
       </label>
       <textarea
         {...input}
+        ref={box}
         id={id}
         rows={3}
         value={value}
