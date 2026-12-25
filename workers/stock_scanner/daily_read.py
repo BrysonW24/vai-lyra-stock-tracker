@@ -832,8 +832,10 @@ def figure_sections(facts: SessionFacts) -> list[str]:
     # One line of meaning under the heading: the raw scores meant nothing to the reader (2026-10-08).
     lines.append(_h("strong = beaten-down name turning up · watch = one forming"))
     lines.append(_h(SCORE_UNTESTED))
-    # The read above and the book below both quote scores, so it is said here, once.
-    lines.append(_h(SCORE_FROM_HOURLY))
+    # The read above and the book below both quote scores, so it is said here, once. The free read is built from the
+    # app's own daily scores and drawn on its Updates page, so there it would be false.
+    if not facts.daily:
+        lines.append(_h(SCORE_FROM_HOURLY))
     lines.append(_h(f"Previous close: {facts.prior_strong} strong · {facts.prior_watch} on watch"))
     before_changes = len(lines)
     for mark, label, items in (

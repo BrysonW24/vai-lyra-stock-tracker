@@ -70,7 +70,7 @@ describe('the morning read in full', () => {
     const line = "Scores here are from hourly prices.\nThe app's score uses daily prices, so the two can differ.";
     const base = monday();
     const [seed] = base.scans;
-    const symbols = Array.from({ length: 90 }, (_, i) => `H${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}`);
+    const symbols = Array.from({ length: 140 }, (_, i) => `H${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}`);
     const { messages } = note({ ...base, holdings: symbols, scans: [...base.scans, ...symbols.map((symbol) => ({ ...seed!, symbol }))] });
     expect(messages.length).toBeGreaterThan(2);
     const texts = messages.map((html) => visibleText(html));

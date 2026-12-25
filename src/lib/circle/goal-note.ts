@@ -19,6 +19,7 @@ import type { DepositDue } from '@/lib/goal-deposits';
 import { moneyNamed } from '@/lib/money-named';
 import { escapeHtml as esc, visibleText } from '@/lib/notifications/telegram-templates';
 import type { PassMark } from '@/lib/score-test';
+import { SCORE_FROM_HOURLY } from '@/lib/score-words';
 import { tradeCurrency } from '@/lib/symbols';
 import { UNIVERSE_TICKERS } from '@/lib/universe';
 import { sessionLabel } from '@/lib/world/text';
