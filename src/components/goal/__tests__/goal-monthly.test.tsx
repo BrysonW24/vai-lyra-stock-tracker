@@ -103,6 +103,8 @@ describe('the question in the goal card', () => {
     expect(sent('PUT')[0]!.body).toEqual({ today: TODAY, month: '2026-12-01', answer: 'skipped', reason: 'car repairs' });
     cleanup();
     calls.length = 0;
+    // Another device: this one remembers the month it answered, and would not ask again.
+    window.sessionStorage.clear();
     render(<MonthlyQuestion monthly={asking()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Had to skip the month' }));
     fireEvent.click(screen.getByRole('button', { name: 'No reason' }));
@@ -406,7 +408,9 @@ describe('your months, on Your goal', () => {
     const { rerender } = render(<YourMonths monthly={asking()} months={SIX.slice(1)} />);
     // The month being asked about above is listed, as not answered: the list never says nothing is being asked.
     const rows = () => within(screen.getByRole('region', { name: 'What you said' })).getAllByRole('listitem').map((row) => row.textContent);
-    expect(rows()[0]).toBe('DecemberNot answeredAnswer');
+    // It is answered in the question above, so the list does not offer it a second time.
+    expect(rows()[0]).toBe('DecemberNot answered');
+    expect(screen.queryByRole('button', { name: 'Answer for December' })).toBeNull();
     rerender(<YourMonths monthly={settled()} months={SIX} />);
     expect(rows()).toHaveLength(6);
     expect(text()).toContain('Had to skip the month · car repairs');
@@ -415,9 +419,66 @@ describe('your months, on Your goal', () => {
   it('lists the month being asked about for a reader with no month kept yet, and never says nothing was asked beside it', () => {
     render(<YourMonths monthly={monthlyNow(goal, [], TODAY)!} months={[]} />);
     const said = screen.getByRole('region', { name: 'What you said' });
-    expect(within(said).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['DecemberNot answeredAnswer']);
+    expect(within(said).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['DecemberNot answered']);
     expect(text()).not.toContain('Nothing asked yet');
     expect(screen.queryByRole('button', { name: 'Clear these months' })).toBeNull();
+  });
+
+  it('with a question open, the Clear sheet names the month being asked about, and that is the month kept', async () => {
+    const left = { ...SIX[0]!, answer: null, reason: null, answeredOn: null };
+    answerWith = (call) => (call.method === 'GET' ? history([left]) : { body: { ok: true } });
+    render(<YourMonths monthly={asking()} months={SIX.slice(1)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear these months' }));
+    const said = within(screen.getByRole('dialog', { name: 'Clear these months?' })).getByRole('alert').textContent;
+    expect(said).toContain('Your answers for all 5 months and your reasons go for good.');
+    expect(said).toContain('December stays as Not answered, so Lyra does not ask again.');
+    expect(said).not.toContain('November stays');
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear these months' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // December is kept as asked first, so the route keeps it and not November.
+    expect(calls.filter((call) => call.method !== 'GET').map((call) => [call.method, call.body])).toEqual([['POST', { today: TODAY, month: '2026-12-01' }], ['DELETE', null]]);
+    expect(within(screen.getByRole('region', { name: 'What you said' })).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['DecemberNot answeredAnswer']);
+  });
+
+  it('takes the question above down when its month is answered in the list, so no press can write over that answer', async () => {
+    const asked = { ...SIX[0]!, answer: null, reason: null, answeredOn: null };
+    answerWith = (call) => (call.method === 'GET' ? history([{ ...asked, answer: 'added', answeredOn: TODAY }, ...SIX.slice(1)]) : { body: { ok: true } });
+    // The page as it is after the question was counted as asked: the question still up, December kept with no answer.
+    render(
+      <>
+        <MonthlyQuestion monthly={asking()} card />
+        <YourMonths monthly={settled()} months={[asked, ...SIX.slice(1)]} />
+      </>,
+    );
+    expect(text()).toContain('Did you add it?');
+    fireEvent.click(screen.getByRole('button', { name: 'Answer for December' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'December' }));
+    fireEvent.click(sheet.getByRole('radio', { name: 'I did add it' }));
+    fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(text()).not.toContain('Did you add it?'));
+    expect(document.querySelector('[data-monthly]')).toBeNull();
+    expect(sent('PUT').map((call) => call.body)).toEqual([{ today: TODAY, month: '2026-12-01', answer: 'added' }]);
+    // A copy of the page the browser kept from before does not ask again either.
+    cleanup();
+    const { container } = render(<MonthlyQuestion monthly={asking()} />);
+    expect(container.textContent).toBe('');
+  });
+
+  it('takes the question above down after Clear, since the month that stays is not asked about again', async () => {
+    const left = { ...SIX[0]!, answer: null, reason: null, answeredOn: null };
+    answerWith = (call) => (call.method === 'GET' ? history([left]) : { body: { ok: true } });
+    render(
+      <>
+        <MonthlyQuestion monthly={asking()} card />
+        <YourMonths monthly={asking()} months={SIX.slice(1)} />
+      </>,
+    );
+    expect(text()).toContain('Did you add it?');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear these months' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear these months' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(text()).not.toContain('Did you add it?'));
   });
 
   it('says the months did not load, with nothing in their place and a way to try again', () => {

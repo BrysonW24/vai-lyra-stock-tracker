@@ -99,6 +99,9 @@ describe('your months', () => {
     expect(latestMonth([])).toBeNull();
     expect(clearWords(SIX, 'A$500')).toEqual({ headline: 'Your answers for all 6 months and your reasons go for good.', lines: ['December stays as Not answered, so Lyra does not ask again.', 'Your goal and your A$500 a month stay.'] });
     expect(clearWords(SIX.slice(0, 1), 'A$500').headline).toBe('Your answer and your reason go for good.');
+    // With December being asked about and not kept yet, December is the month that stays, and five answers go.
+    expect(clearWords(SIX.slice(1), 'A$500', askedMonth(ask, '2026-12-24'))).toEqual({ headline: 'Your answers for all 5 months and your reasons go for good.', lines: ['December stays as Not answered, so Lyra does not ask again.', 'Your goal and your A$500 a month stay.'] });
+    expect(clearWords(SIX.slice(1), 'A$500').lines[0]).toBe('November stays as Not answered, so Lyra does not ask again.');
     // One month with no answer has nothing to clear.
     expect(canClear(SIX)).toBe(true);
     expect(canClear([{ ...SIX[0]!, answer: null, reason: null, answeredOn: null }])).toBe(false);
