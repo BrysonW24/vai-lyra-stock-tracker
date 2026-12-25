@@ -279,7 +279,7 @@ Primary code paths:
 - `src/lib/ai/guardrails/schema.ts` - strict output validation and citation enforcement.
 - `src/lib/ai/guardrails/injection.ts` - injection detection.
 - `src/lib/ai/audit.ts` - AI audit logging.
-- `src/lib/ai/question-signals.ts` - listening layer.
+- `src/lib/ai/question-signals.ts` - the tickers a question names.
 - `src/lib/ai/gateway.ts` - provider/model-agnostic gateway.
 - `src/app/api/ai/chat/route.ts` - grounded chat.
 - `src/app/api/ai/agent/route.ts` - registered agents.

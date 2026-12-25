@@ -38,7 +38,6 @@ vi.mock('@/lib/api/ai-guard', () => ({
   guardAiRoute: async () => ({ ok: true, body: mocks.body, authenticated: mocks.authenticated, aiIncluded: mocks.aiIncluded, identity: 'ip:203.0.113.7' }),
 }));
 vi.mock('@/lib/ai/card-grounding', async (original) => ({ ...(await original<object>()), loadReaderCard: mocks.loadReaderCard }));
-vi.mock('@/lib/ai/question-signals', async (original) => ({ ...(await original<object>()), recordQuestionSignal: () => {} }));
 vi.mock('@/lib/ai/free-pool', () => ({
   freePoolAvailable: () => mocks.poolAvailable,
   poolTargets: () => [{ provider: 'groq', model: 'openai/gpt-oss-120b' }],

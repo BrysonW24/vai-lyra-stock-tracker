@@ -11,6 +11,8 @@ How every AI call in Lyra flows from a user question to a grounded, cited, audit
 why the model **phrases and cites but can never decide a number or place an order**. Documented
 three ways: a Mermaid flowchart, a Mermaid sequence diagram, and an ASCII schematic.
 
+> Since 26 December 2026 the Listening parts below (`recordQuestionSignal`, `/api/ai/insights`) no longer exist.
+>
 > Doctrine: deterministic-first. The rules engine owns every number; the AI narrates. Safety is
 > enforced in code (a fail-closed tool gate + schema validation), not in a disclaimer.
 

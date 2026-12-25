@@ -27,7 +27,6 @@ vi.mock('@/lib/ai/free-pool', () => ({
 vi.mock('@/lib/ai/answer', () => ({ answerWith: mocks.answerWith }));
 vi.mock('@/lib/ai/audit', () => ({ recordAiRun: vi.fn(), hashInput: () => 'hash' }));
 vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => null, buildConstraintsBlock: () => '' }));
-vi.mock('@/lib/ai/question-signals', async (original) => ({ ...(await original<object>()), recordQuestionSignal: () => {} }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => mocks.data }));
 vi.mock('@/lib/market-context-live', async () => {
   const { demoMarketContext } = await import('@/lib/market-context');
