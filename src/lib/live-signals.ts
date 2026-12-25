@@ -548,6 +548,8 @@ export async function buildLiveSignal(symbol: string, receiveHistory?: Dashboard
 const SESSION_SECONDS = 6.5 * 3600;
 /** How long after the close a session's bar is trusted as final. */
 const SETTLE_SECONDS = 600;
+/** The ASX's closing auction prints about ten minutes after trading stops at 4pm, so its day is given longer, as in market/daily-closes.ts. */
+const ASX_SETTLE_SECONDS = 1800;
 
 export interface LiveSessionBar {
   /** An instant late on this session's own New York day, as ISO - the same for its close and its score. */
@@ -573,15 +575,22 @@ export interface LiveSession {
  * the market is open, and that bar keeps moving. A read of "the session" must never be written
  * from it, so until its close has passed (plus a few minutes for the print to settle) the session
  * is the bar before.
+ *
+ * Days are the exchange's own. The ASX opens at 10am Sydney, still the day before in New York, and shuts after
+ * New York's midnight: by New York days a finished ASX bar never matched its own session, and read as open
+ * until about 10:50pm Sydney.
  */
-export function lastBarIsFinal(ohlcv: Pick<Ohlcv, 'time' | 'period'>, nowMs: number): boolean {
+export function lastBarIsFinal(ohlcv: Pick<Ohlcv, 'time' | 'period'> & { zone?: string | null }, nowMs: number): boolean {
   const last = ohlcv.time[ohlcv.time.length - 1];
   if (!Number.isFinite(last)) return false;
   const now = nowMs / 1000;
   const { period } = ohlcv;
+  const zone = ohlcv.zone ?? null;
   // The bar for the session Yahoo calls current - whatever instant of that day it is stamped with -
   // is final once that session has closed (its own close, so an early one counts).
-  if (period && newYorkDay(last) === newYorkDay(period.start)) return now >= period.end + SETTLE_SECONDS;
+  if (period && sessionDayOf({ time: [last], zone }, 0) === sessionDayOf({ time: [period.start], zone }, 0)) {
+    return now >= period.end + (zone === 'Australia/Sydney' ? ASX_SETTLE_SECONDS : SETTLE_SECONDS);
+  }
   // An older bar. A full session after its stamp is a safe upper bound for when its day ended.
   return now >= last + SESSION_SECONDS + SETTLE_SECONDS;
 }
@@ -590,10 +599,10 @@ export function lastBarIsFinal(ohlcv: Pick<Ohlcv, 'time' | 'period'>, nowMs: num
  * Whether the series stops a session short: Yahoo sent the newest bar with no close and no print to
  * stand in for it, and that bar's session has finished. Then the day read is the one before (row 629).
  */
-export function sessionBehind(ohlcv: Pick<Ohlcv, 'period' | 'unreadStamp'>, nowMs: number): boolean {
+export function sessionBehind(ohlcv: Pick<Ohlcv, 'period' | 'unreadStamp' | 'zone'>, nowMs: number): boolean {
   const stamp = ohlcv.unreadStamp;
   if (stamp == null || !Number.isFinite(stamp)) return false;
-  return lastBarIsFinal({ time: [stamp], period: ohlcv.period }, nowMs);
+  return lastBarIsFinal({ time: [stamp], period: ohlcv.period, zone: ohlcv.zone }, nowMs);
 }
 
 function validZone(zone: string): boolean {
