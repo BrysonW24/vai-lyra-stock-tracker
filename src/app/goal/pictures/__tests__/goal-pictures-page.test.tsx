@@ -52,7 +52,7 @@ describe('/goal/pictures, the six cards', () => {
     expect(screen.getByRole('heading', { name: 'Growth on growth' })).toBeTruthy();
     expect(text()).toContain('Your goal in six pictures · 1 of 6');
     expect(text()).toContain('Growth in year 8');
-    expect(text()).toMatch(/Arithmetic on your answers at \d+(\.\d)?% a year\. Not a forecast/);
+    expect(text()).toMatch(/Arithmetic on your answers at \d+(\.\d)?% a year\s+Not a forecast/);
     expect(hrefOf('Next')).toBe('/goal/pictures?card=2');
     expect(screen.queryByRole('link', { name: 'Set a goal' })).toBeNull();
   });
@@ -98,10 +98,37 @@ describe('/goal/pictures, the six cards', () => {
     expect(text()).not.toContain('NVDA');
   });
 
+  it('a goal that could not be read is not "no goal": cards 1 to 3 say so, with no example and no Set a goal', async () => {
+    at.saved = { state: 'unread' };
+    for (const card of ['1', '2', '3']) {
+      render(await open({ card }));
+      expect(text()).toContain('Your goal could not be read just now.');
+      expect(text()).toContain('No figure is shown in its place.');
+      expect(text()).toContain(`Your goal in six pictures · ${card} of 6`);
+      expect(text()).not.toMatch(/An example|A\$\d/);
+      expect(screen.queryByRole('link', { name: 'Set a goal' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+      expect(hrefOf('Next')).toBe(`/goal/pictures?card=${Number(card) + 1}`);
+      cleanup();
+    }
+  });
+
+  it('with the goal unread, cards 5 and 6 keep the market’s years and leave out the lines about the goal', async () => {
+    at.saved = { state: 'unread' };
+    render(await partOf(await open({ card: '5' }), 'MarketCard'));
+    expect(text()).toContain('5 of 20 years');
+    expect(text()).not.toContain('would take');
+    expect(screen.queryByRole('link', { name: 'Set a goal' })).toBeNull();
+    cleanup();
+    render(await partOf(await open({ card: '6' }), 'MarketCard'));
+    expect(text()).toContain('13.5% a year');
+    expect(text()).not.toMatch(/The example uses|Your goal needs/);
+  });
+
   it('cards 5 and 6 come from the market’s years and name their source', async () => {
     render(await partOf(await open({ card: '5' }), 'MarketCard'));
     expect(text()).toContain('5 of 20 years');
-    expect(text()).toContain('to Oct 2026. US shares with dividends, in US dollars');
+    expect(text()).toMatch(/to Oct 2026\s+US shares with dividends, in US dollars/);
     expect(hrefOf('Next')).toBe('/goal/pictures?card=6');
     cleanup();
     render(await partOf(await open({ card: '6' }), 'MarketCard'));
@@ -135,6 +162,39 @@ describe('/goal/pictures, what each limit means', () => {
     render(await open({ limit: 'one-share' }));
     expect(text()).toContain('Your limit could not be read.');
     expect(text()).not.toMatch(/\d%/);
+  });
+
+  it('holdings that were not read are named as the thing that failed', async () => {
+    at.data = { mode: 'supabase', portfolio: [], unavailable: true };
+    render(await open({ limit: 'one-share' }));
+    expect(text()).toContain('Your holdings could not be read.');
+    expect(text()).not.toContain('Your limit could not be read.');
+    expect(text()).not.toMatch(/\d%/);
+  });
+
+  it('holdings with no price are not "no shares", and a priced one beside them names what was left out', async () => {
+    const held = { ...demoDashboardData.portfolio[0]!, currency: 'AUD' };
+    const unpriced = { ...held, symbol: 'XRO.AX', marketValue: Number.NaN, currentPrice: Number.NaN };
+    at.data = { mode: 'supabase', portfolio: [unpriced] };
+    render(await open({ limit: 'one-share' }));
+    expect(text()).toContain('Your holdings could not be priced');
+    expect(text()).not.toContain('You hold no shares yet');
+    cleanup();
+    at.data = { mode: 'supabase', portfolio: [{ ...held, symbol: 'CBA.AX', marketValue: 5_000 }, unpriced] };
+    render(await open({ limit: 'one-share' }));
+    expect(text()).toContain('CBA is 100% today');
+    expect(text()).toMatch(/Not counted, no price: XRO\s+Each part is of the rest/);
+    cleanup();
+    render(await open({ card: '4' }));
+    expect(text()).toMatch(/Not counted, no price: XRO\s+Each part is of the rest/);
+  });
+
+  it('the second limit never writes a money figure: it counts from the highest point, not from today', async () => {
+    at.data = { mode: 'supabase', portfolio: [{ ...demoDashboardData.portfolio[0]!, currency: 'AUD', symbol: 'CBA.AX', marketValue: 85_000 }] };
+    at.fall = { state: 'set', pct: 25 };
+    render(await partOf(await open({ limit: 'fall' }), 'FallLimit'));
+    expect(text()).toContain('Below the highest your holdings have been');
+    expect(text()).not.toMatch(/A\$\d|down to/);
   });
 
   it('the second limit: set, not set, and a read that failed are three different things', async () => {

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { FallChart } from '@/components/FallPictures';
 import { HeadlineFigure, KeyValueRow, ListCard, PlainRow } from '@/components/ScreenKit';
+import { Sentences } from '@/components/Sentences';
 import { ChartKeys, ChartOutline, LinesChart } from '@/components/ScreenKitCharts';
 import { ColumnKeys, ColumnsChart } from '@/components/ScreenKitColumns';
 import { fallScale } from '@/lib/fall-card';
@@ -46,9 +47,9 @@ export function GoalPictureCard({ card, children }: { card: PictureCard; childre
       {card.picture ? <Picture picture={card.picture} said={card.said} /> : null}
       {card.keys.length > 0 ? <ColumnKeys keys={card.keys} label="What the colours mean" /> : null}
       {card.beside.length > 0 ? <ul>{card.beside.map(({ label, value }) => <KeyValueRow key={label} label={label} value={value} />)}</ul> : null}
-      {card.line ? <p className="text-body text-ink">{card.line}</p> : null}
+      {card.line.length > 0 ? <p className="text-body text-ink"><Sentences plain headline={card.line[0]} lines={card.line.slice(1)} /></p> : null}
       {children}
-      <p className="text-small text-ink-3">{card.foot}</p>
+      <p className="text-small text-ink-3"><Sentences plain headline={card.foot[0]} lines={card.foot.slice(1)} /></p>
     </section>
   );
 }

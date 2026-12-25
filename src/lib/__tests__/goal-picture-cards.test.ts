@@ -11,16 +11,16 @@ const columns = (picture: CardPicture | null) => (picture?.kind === 'columns' ? 
 
 describe('the small print under a card worked out from the plan', () => {
   it('says whose figures they are, and when a long goal is drawn short', () => {
-    expect(arithmeticFoot(own)).toBe('Arithmetic on your answers at 8% a year. Not a forecast');
-    expect(arithmeticFoot(example)).toBe('An example: A$10,000 at 8% a year');
-    expect(arithmeticFoot({ ...own, shortened: true })).toBe('Arithmetic on your answers at 8% a year. Not a forecast. Drawn to 30 years');
+    expect(arithmeticFoot(own)).toEqual(['Arithmetic on your answers at 8% a year', 'Not a forecast']);
+    expect(arithmeticFoot(example)).toEqual(['An example: A$10,000 at 8% a year']);
+    expect(arithmeticFoot({ ...own, shortened: true })).toEqual(['Arithmetic on your answers at 8% a year', 'Not a forecast', 'Drawn to 30 years']);
   });
 });
 
 describe('card 1, growth on growth', () => {
   it('leads with the last year’s growth and sets the first beside it, a column a year', () => {
     const card = growthCard(example);
-    expect(card).toMatchObject({ title: 'Growth on growth', label: 'Growth in year 8', figure: 'A$1,370', note: 'Year 1 adds A$800', foot: 'An example: A$10,000 at 8% a year' });
+    expect(card).toMatchObject({ title: 'Growth on growth', label: 'Growth in year 8', figure: 'A$1,370', note: 'Year 1 adds A$800', foot: ['An example: A$10,000 at 8% a year'] });
     expect(columns(card.picture).map(({ name }) => name)).toEqual(['Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7', 'Year 8']);
     expect(card.picture).toMatchObject({ foot: 'ends', scale: 'money' });
     expect(card.said).toContain('A$800 in year 1');
@@ -48,11 +48,11 @@ describe('card 2, each month or all at once', () => {
 describe('card 3, what fees take', () => {
   it('leads with what a 1% fee has taken by the last year, in red columns, with two other fees beside it', () => {
     const card = feesCard(example);
-    expect(card).toMatchObject({ label: 'A 1% yearly fee takes', figure: 'A$1,330', note: 'By year 8. By year 1 it is A$100' });
+    expect(card).toMatchObject({ label: 'A 1% yearly fee takes', figure: 'A$1,330', note: 'By year 8, and A$100 by year 1' });
     expect(columns(card.picture).every(({ tone }) => tone === 'negative')).toBe(true);
     expect(card.beside.map(({ label }) => label)).toEqual(['At 0.5% a year', 'At 2% a year']);
     expect(card.beside[1]!.value).toBe('A$2,570');
-    expect(card.foot).toBe('An example: A$10,000 at 8% a year. Tax is not counted, and depends on you');
+    expect(card.foot).toEqual(['An example: A$10,000 at 8% a year', 'Tax is not counted, and depends on you']);
   });
 });
 
@@ -65,6 +65,13 @@ describe('card 4, one bet or many', () => {
     expect(card.said).toBe('What is lost when one share halves. All in one share: 50%. Yours: 19%. In 10 equal shares: 5%. In 25 equal shares: 2%.');
   });
 
+  it('names the holdings left out for want of a price, since each part is then of the rest', () => {
+    expect(spreadCard({ symbol: 'CBA.AX', pct: 38 }, ['XRO.AX']).foot.slice(0, 3)).toEqual(['Not counted, no price: XRO', 'Each part is of the rest', 'Arithmetic: one share halves and the others do not move']);
+    expect(spreadCard({ symbol: 'CBA.AX', pct: 38 }).foot[0]).toMatch(/^Arithmetic: /);
+    // With no share of the reader's drawn there is no part to qualify.
+    expect(spreadCard(null, ['XRO.AX']).foot[0]).toMatch(/^Arithmetic: /);
+  });
+
   it('with no holding, draws the spreads alone and names nobody’s share', () => {
     const card = spreadCard(null);
     expect(card).toMatchObject({ label: 'If your only share halved', figure: '-50%', note: 'With all your money in one share' });
@@ -75,23 +82,29 @@ describe('card 4, one bet or many', () => {
 describe('card 5, falls are normal', () => {
   it('counts the years that fell, draws the latest years by sign and points at the deepest', () => {
     const card = fallsCard(market, example, source);
-    expect(card).toMatchObject({ label: 'US shares fell in', figure: '5 of 20 years', note: '2000 to 2019', line: 'A year like 2000 would take A$1,500 off A$10,000.' });
+    expect(card).toMatchObject({ label: 'US shares fell in', figure: '5 of 20 years', note: '2000 to 2019', line: ['A year like 2000 would take A$1,500 off A$10,000.'] });
     const drawn = columns(card.picture);
     expect(drawn).toHaveLength(20);
     expect(drawn.filter(({ tone }) => tone === 'negative').map(({ name }) => name)).toEqual(['2000', '2001', '2002', '2003', '2004']);
     expect(drawn.filter(({ tip }) => tip).map(({ tip }) => tip)).toEqual(['2000, -15.0%']);
-    expect(card.foot).toBe('Source: A library, to Oct 2026. US shares with dividends, in US dollars. Falls inside a year can run deeper');
+    expect(card.foot).toEqual(['Source: A library, to Oct 2026', 'US shares with dividends, in US dollars', 'Falls inside a year can run deeper']);
   });
 
   it('says nothing about an amount when the plan starts from none', () => {
-    expect(fallsCard(market, { ...own, startAmount: 0, monthlyAmount: 100 }, source).line).toBeNull();
+    expect(fallsCard(market, { ...own, startAmount: 0, monthlyAmount: 100 }, source).line).toEqual([]);
+  });
+
+  it('with no goal read, keeps the market’s years and says nothing about the reader’s money', () => {
+    const card = fallsCard(market, null, source);
+    expect(card).toMatchObject({ figure: '5 of 20 years', line: [] });
+    expect(JSON.stringify(card)).not.toMatch(/would take|A\$/);
   });
 });
 
 describe('card 6, the long run', () => {
   it('leads with the average, spreads the years in steps of ten points and points at the step the average is in', () => {
     const card = longRunCard(market, example, source);
-    expect(card).toMatchObject({ label: 'US shares averaged', figure: '13.5% a year', note: '2000 to 2019. The example uses 8%', line: 'Only 0 of the 20 years landed within 2 points of it.' });
+    expect(card).toMatchObject({ label: 'US shares averaged', figure: '13.5% a year', note: '2000 to 2019 · The example uses 8%', line: ['Only 0 of the 20 years landed within 2 points of it.'] });
     expect(columns(card.picture).map(({ name, value, tone, tip }) => [name, value, tone, tip])).toEqual([
       ['-20% to -10%', 5, 'negative', undefined],
       ['-10% to 0%', 0, 'negative', undefined],
@@ -101,7 +114,9 @@ describe('card 6, the long run', () => {
     ]);
     expect(card.picture).toMatchObject({ scale: 'count', unit: 'Years', foot: [{ says: '-20%', edge: 0 }, { says: '0%', edge: 2 }, { says: '+30%', edge: 5 }] });
     expect(card.keys).toEqual([{ tone: 'negative', says: 'years fell', figure: '5' }, { tone: 'positive', says: 'years rose', figure: '15' }]);
-    expect(longRunCard(market, { ...own, yearlyPct: 10.2 }, source).note).toBe('2000 to 2019. Your goal needs 10.2%');
+    expect(longRunCard(market, { ...own, yearlyPct: 10.2 }, source).note).toBe('2000 to 2019 · Your goal needs 10.2%');
+    // A goal that could not be read is not the example: the note names neither.
+    expect(longRunCard(market, null, source).note).toBe('2000 to 2019');
   });
 });
 
@@ -120,17 +135,31 @@ describe('the first limit, most in one share', () => {
     expect(oneShareCard({ pct: 20, own: false }, shares)).toMatchObject({ label: 'You set none, so Lyra uses', picture: { level: { name: 'Lyra’s usual limit' } } });
     expect(oneShareCard({ pct: 20, own: true }, [])).toMatchObject({ note: 'You hold no shares yet', picture: null, keys: [] });
   });
+
+  it('holdings that could not be priced are not "no shares"', () => {
+    const none = oneShareCard({ pct: 20, own: true }, [], ['CBA.AX', 'NVDA']);
+    expect(none).toMatchObject({ note: 'Your holdings could not be priced', picture: null, foot: ['Lyra flags it', 'It never sells for you'] });
+    expect(JSON.stringify(none)).not.toContain('You hold no shares');
+  });
+
+  it('says which holdings the parts leave out', () => {
+    expect(oneShareCard({ pct: 20, own: true }, shares, ['XRO.AX']).foot).toEqual(['Not counted, no price: XRO', 'Each part is of the rest', 'Lyra flags it', 'It never sells for you']);
+    expect(oneShareCard({ pct: 20, own: true }, shares, ['XRO.AX', 'ABC.AX', 'TSLA']).foot[0]).toBe('Not counted, no price: XRO, ABC and TSLA');
+    expect(oneShareCard({ pct: 20, own: true }, shares).foot).toEqual(['Lyra flags it', 'It never sells for you']);
+  });
 });
 
 describe('the second limit, the deepest fall', () => {
-  it('draws a made-up year down to the reader’s own limit, in their own money', () => {
-    const card = fallLimitCard(25, 88_000, 'AUD');
-    expect(card).toMatchObject({ label: 'Your limit', figure: '25%', note: 'From A$88,000 down to A$66,000', foot: 'A made-up year. Lyra tells you. It never sells for you' });
+  it('draws a made-up year down to the reader’s own limit, counted from the highest point and with no amount', () => {
+    const card = fallLimitCard(25);
+    expect(card).toMatchObject({ label: 'Your limit', figure: '25%', note: 'Below the highest your holdings have been', foot: ['A made-up year', 'Lyra tells you', 'It never sells for you'] });
+    // The limit counts from the peak, which today's value does not give: no money figure is written.
+    expect(JSON.stringify(card)).not.toMatch(/A\$|US\$|down to/);
     expect(card.picture).toMatchObject({ kind: 'fall', limitPct: 25, ends: ['Month 1', 'Month 12'] });
   });
 
   it('with none set, says so and guesses no figure', () => {
-    const card = fallLimitCard(null, 88_000, 'AUD');
+    const card = fallLimitCard(null);
     expect(card).toMatchObject({ figure: 'Not set', picture: null });
     expect(JSON.stringify(card)).not.toMatch(/\d%/);
   });

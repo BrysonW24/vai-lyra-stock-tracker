@@ -35,7 +35,7 @@ function cardFrom(value: string | undefined): number {
 }
 
 /** Cards 5 and 6 read the market's years, so only they wait and only they can fail. Next works either way. */
-async function MarketCard({ card, plan, children }: { card: 5 | 6; plan: PicturePlan; children: ReactNode }) {
+async function MarketCard({ card, plan, children }: { card: 5 | 6; /** Null when the reader's goal could not be read: the lines about their own money are left out. */ plan: PicturePlan | null; children: ReactNode }) {
   const read = await readMarketPictures().catch(() => null);
   if (!read) {
     return (
@@ -55,7 +55,7 @@ async function MarketCard({ card, plan, children }: { card: 5 | 6; plan: Picture
 }
 
 /** The second limit is read from the reader's own row. A read that failed is said, never shown as "none set". */
-async function FallLimit({ amountNow, currency }: { amountNow: number; currency: string }) {
+async function FallLimit() {
   const limit = await readFallLimit();
   if (limit.state === 'unread') {
     return (
@@ -65,7 +65,7 @@ async function FallLimit({ amountNow, currency }: { amountNow: number; currency:
     );
   }
   return (
-    <GoalPictureCard card={fallLimitCard(limit.state === 'set' ? limit.pct : null, amountNow, currency)}>
+    <GoalPictureCard card={fallLimitCard(limit.state === 'set' ? limit.pct : null)}>
       <Action quiet wide href={FALL_HREF}>{limit.state === 'set' ? 'Change my limit' : 'Set my limit'}</Action>
     </GoalPictureCard>
   );
@@ -74,12 +74,15 @@ async function FallLimit({ amountNow, currency }: { amountNow: number; currency:
 /**
  * Your goal in six pictures, and what each of your two limits means (goal-teach-b-v3.html): one tap down from Your
  * goal. Cards 1 to 3 are arithmetic on the reader's own saved goal and card 4 on their biggest holding; with no goal
- * to work from they run on an example and say so. The limits are the reader's own answers: none is suggested.
+ * to work from they run on an example and say so; a goal that could not be read says that, and is never the example.
+ * The limits are the reader's own answers; where they set no first limit the card names Lyra's usual one as Lyra's.
  */
 export default async function GoalPicturesPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const [params, data, saved, constraints] = await Promise.all([searchParams, getDashboardData(), readSavedGoal(), getUserConstraints().catch(() => null)]);
   const own = data.mode === 'supabase';
   const goal = saved.state === 'saved' && own ? saved.goal : null;
+  // A goal that could not be read is never "no goal yet": the example is only for a reader with none.
+  const goalUnread = own && saved.state === 'unread';
   const read = goal ? readGoal(goal) : null;
   const plan = picturePlan(
     goal && read ? { startAmount: goal.startAmount, monthlyAmount: goal.monthlyAddition, yearlyPct: read.yearlyPct, months: read.months, currency: goal.currency } : null,
@@ -88,17 +91,20 @@ export default async function GoalPicturesPage({ searchParams }: { searchParams?
   // The sample's holdings are nobody's, and Solo's are kept on the device: only an account's own are "yours".
   const book = own && !data.unavailable ? bookTotals(data.portfolio, constraints?.baseCurrency ?? null, 0, data.fx ?? null) : null;
   const shares = book ? nameShares(book.valued) : [];
+  // Holdings with no price to count: the parts drawn are of the rest, and the cards say which were left out.
+  const counted = new Set(shares.map(({ symbol }) => symbol));
+  const leftOut = book ? [...new Set(data.portfolio.map(({ symbol }) => symbol))].filter((symbol) => !counted.has(symbol)) : [];
 
   const limit = one(params?.limit);
   const whichLimit = limit === 'one-share' || limit === 'fall' ? limit : null;
   const card = cardFrom(one(params?.card));
   const title = whichLimit === 'one-share' ? 'Most in one share' : whichLimit === 'fall' ? 'Deepest fall you would sit through' : PICTURE_TITLES[card - 1]!;
-  const sub = whichLimit ? 'What it means' : `${plan.example ? 'A goal in six pictures' : 'Your goal in six pictures'} · ${placeWords(card)}`;
+  const sub = whichLimit ? 'What it means' : `${plan.example && !goalUnread ? 'A goal in six pictures' : 'Your goal in six pictures'} · ${placeWords(card)}`;
 
   const next = (
     <>
       {card < PICTURE_COUNT ? <Action wide href={pictureHref(card + 1)}>Next</Action> : <Action wide href="/goal">Back to your goal</Action>}
-      {plan.example ? <Action quiet wide href="/goal/set">{saved.state === 'saved' ? 'Change your goal' : 'Set a goal'}</Action> : null}
+      {plan.example && !goalUnread ? <Action quiet wide href="/goal/set">{saved.state === 'saved' ? 'Change your goal' : 'Set a goal'}</Action> : null}
     </>
   );
 
@@ -114,22 +120,28 @@ export default async function GoalPicturesPage({ searchParams }: { searchParams?
               </GoalPictureFailed>
             ) : whichLimit === 'one-share' ? (
               constraints === null || !book ? (
-                <GoalPictureFailed title={title} lines={['Your limit could not be read.', NOT_SHOWN]}><TryAgain /></GoalPictureFailed>
+                <GoalPictureFailed title={title} lines={[constraints === null ? 'Your limit could not be read.' : 'Your holdings could not be read.', NOT_SHOWN]}><TryAgain /></GoalPictureFailed>
               ) : (
-                <GoalPictureCard card={oneShareCard(oneNameLimit(constraints.maxPositionSizePct), shares)}>
+                <GoalPictureCard card={oneShareCard(oneNameLimit(constraints.maxPositionSizePct), shares, leftOut)}>
                   <Action quiet wide href={ONE_SHARE_HREF}>Change my limit</Action>
                 </GoalPictureCard>
               )
             ) : whichLimit === 'fall' ? (
               <Suspense fallback={<GoalPictureLoading title={title} />}>
-                <FallLimit amountNow={book ? Math.max(0, book.value) : 0} currency={book?.currency ?? EXAMPLE_CURRENCY} />
+                <FallLimit />
               </Suspense>
             ) : card === 5 || card === 6 ? (
               <Suspense fallback={<GoalPictureLoading title={title} />}>
-                <MarketCard card={card} plan={plan}>{next}</MarketCard>
+                <MarketCard card={card} plan={goalUnread ? null : plan}>{next}</MarketCard>
               </Suspense>
+            ) : goalUnread && card <= 3 ? (
+              // Cards 1 to 3 are sums on the goal itself, so with no goal read there is nothing true to draw.
+              <GoalPictureFailed title={title} lines={['Your goal could not be read just now.', NOT_SHOWN]}>
+                <TryAgain />
+                {next}
+              </GoalPictureFailed>
             ) : (
-              <GoalPictureCard card={card === 1 ? growthCard(plan) : card === 2 ? addingCard(plan) : card === 3 ? feesCard(plan) : spreadCard(shares[0] ?? null)}>{next}</GoalPictureCard>
+              <GoalPictureCard card={card === 1 ? growthCard(plan) : card === 2 ? addingCard(plan) : card === 3 ? feesCard(plan) : spreadCard(shares[0] ?? null, leftOut)}>{next}</GoalPictureCard>
             )}
           </div>
           <div className="hidden xl:block">
