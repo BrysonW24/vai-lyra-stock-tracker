@@ -29,6 +29,7 @@ KEEP_SUMMARIES = 400
 SETTLE_MINUTES = 5  # the run is 10 minutes after the winter US close; the close is final by then
 LOOK_BACK_FOR_STORED = 10  # days of stored rows read to find each chart's last stored session
 _BATCH = 500
+_ROW_REFUSED = ("22", "23")  # Postgres error classes: a value that does not fit, a check or key it breaks
 
 
 def table_missing(client: Any, table: str) -> bool:
@@ -64,14 +65,33 @@ def last_stored(client: Any, today: date) -> dict[str, str]:
     return {chart: as_of for chart, (as_of, _) in stored_latest(client, today).items()}
 
 
-def store(client: Any, rows: list[dict[str, Any]], summary: dict[str, Any]) -> None:
+def store_rows(client: Any, rows: list[dict[str, Any]]) -> list[str]:
+    """Write these rows and return the charts whose row the database refused. One write is all or nothing, so a
+    refused batch is halved until each refused row stands alone: a bad row costs its own chart and no other.
+    Any other failure (no connection, no permission) is raised as it was."""
+    try:
+        client.table(DAYS_TABLE).upsert(rows, on_conflict="chart_id,as_of").execute()
+        return []
+    except Exception as exc:  # noqa: BLE001 - only a refused row is handled here
+        if str(getattr(exc, "code", "") or "")[:2] not in _ROW_REFUSED:
+            raise
+        if len(rows) == 1:
+            return [rows[0]["chart_id"]]
+    half = len(rows) // 2
+    return store_rows(client, rows[:half]) + store_rows(client, rows[half:])
+
+
+def store(client: Any, rows: list[dict[str, Any]], summary: dict[str, Any]) -> list[str]:
+    """Write the day; returns the charts whose row was refused."""
+    refused: list[str] = []
     for start in range(0, len(rows), _BATCH):
-        client.table(DAYS_TABLE).upsert(rows[start : start + _BATCH], on_conflict="chart_id,as_of").execute()
+        refused += store_rows(client, rows[start : start + _BATCH])
     # Only these columns: a read already written for the day (its own columns) is kept.
     client.table(SUMMARIES_TABLE).upsert(
         {"as_of": summary["as_of"], "summary": summary, "charts": summary["charts"], "current": summary["current"]},
         on_conflict="as_of",
     ).execute()
+    return refused
 
 
 def prune(client: Any, as_of: date) -> None:
@@ -90,13 +110,14 @@ def run(client: Any, now: datetime, *, fetch=fetch_all) -> dict[str, Any]:
                                 {chart: as_of for chart, (as_of, _) in stored.items()},
                                 {chart: (as_of, close) for chart, (as_of, close) in stored.items() if close is not None})
     settle = summary.pop("settle")  # the run's own check; the read is not handed it
-    store(client, rows, summary)
+    refused = store(client, rows, summary)
     prune(client, date.fromisoformat(summary["as_of"]))
     return {
         "as_of": summary["as_of"],
         "current": summary["current"],
         "charts": summary["charts"],
-        "rows_written": len(rows),
+        "rows_written": len(rows) - len(refused),
+        "rows_refused": refused,
         "not_current": summary["not_current"],
         "not_read": sorted(failed),
         "enough_for_a_read": summary["enough_for_a_read"],
@@ -132,12 +153,15 @@ def main() -> None:
         print(f"::warning::{len(result['not_current'])} of {result['charts']} charts not current: {names}")
     repo.finish_run(
         run_id,
-        status="success" if result["enough_for_a_read"] else "failed",
+        status="success" if result["enough_for_a_read"] and not result["rows_refused"] else "failed",
         tickers_scanned=result["current"],
         payload=result,
     )
+    if result["rows_refused"]:
+        print(f"::error::the database refused the row of {len(result['rows_refused'])} charts, every other row is stored: {', '.join(result['rows_refused'])}")
     if not result["enough_for_a_read"]:
         print(f"::error::only {result['current']} of {result['charts']} charts current: no read today")
+    if result["rows_refused"] or not result["enough_for_a_read"]:
         raise SystemExit(1)  # the operator is told through the workflow's failure pager
 
 

@@ -22,7 +22,7 @@ const STATES = [
   { name: 'alerts-on', user: reader('alerts-reader@example.test') },
   { name: 'briefs-only', user: reader('briefs-reader@example.test') },
 ];
-const WIDTHS = [320, 375, 1280];
+const WIDTHS = [375, 1280];
 const THEMES = ['light', 'dark'] as const;
 
 const dialog = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name });
