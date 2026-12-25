@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { ArrowUpDown, CalendarDays } from 'lucide-react';
 import { SourceLine } from '@/components/ScreenKit';
+import { dayLabel } from '@/lib/local-day';
+import { priceSources } from '@/lib/price-as-of';
+import { isKnown } from '@/lib/score-words';
 import type { CommandSectionNode } from '@/components/CommandLayout';
 import type { DashboardData } from '@/types/scanner';
 import type { SetupStatus } from '@/lib/setup-status';
@@ -46,12 +49,31 @@ export function topMovers(data: DashboardData, each = 2) {
   };
 }
 
-/** The one small line under the widgets: which close the figures are from, that this is research, and how it works. */
+/**
+ * Where Home's figures are from and which close: "Prices: Yahoo Finance, scores: Lyra, Friday's close". The scores
+ * are named with the prices only when every one is from that same close. While a session is open they are not, so
+ * they say their own. Solo's book is priced on the device, so there the line speaks for the scanned names alone.
+ */
+export function homeSource(data: DashboardData, now?: Date): string | undefined {
+  const session = latestSession(data, now);
+  if (!session) return undefined;
+  const real = data.signals.filter((signal) => !signal.sample);
+  const prices = `${data.mode === 'solo' ? 'Scanned prices' : 'Prices'}: ${priceSources([...real.map(() => ({})), ...data.portfolio, ...data.watchlist])}`;
+  const scored = real.filter((signal) => isKnown(signal.score));
+  if (session.open) {
+    const days = new Set(scored.map((signal) => signal.scoredDay ?? null));
+    const [day] = days;
+    return `${prices}, session open${days.size === 1 && day ? `, scores: Lyra, ${dayLabel(day)} close` : ''}`;
+  }
+  const together = scored.length > 0 && scored.every((signal) => signal.scoredDay && signal.scoredDay === signal.priceDay);
+  return `${prices}${together ? ', scores: Lyra' : ''}, ${session.day}'s close`;
+}
+
+/** The one small line under the widgets: where the figures are from and which close, that this is research, and how it works. */
 export function HomeFootLink({ data }: { data?: DashboardData }) {
-  const session = data ? latestSession(data) : null;
   return (
     <div className="px-1 pt-1">
-      <SourceLine source={session ? (session.open ? 'Session open' : `${session.day}'s close`) : undefined} />
+      <SourceLine source={data ? homeSource(data) : undefined} />
     </div>
   );
 }

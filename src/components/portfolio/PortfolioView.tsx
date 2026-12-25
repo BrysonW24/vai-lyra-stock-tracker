@@ -22,7 +22,7 @@ import { planRowWords, planStatus, planTag, type PlanRead } from '@/lib/holding-
 import { HoldingPage, OpenHoldingButton, useOpenedHolding, usePhone, type HoldingFigure } from '@/components/portfolio/HoldingPage';
 import { companyLine, groupsBySymbol } from '@/lib/group-names';
 import { howItWorks } from '@/lib/how-it-works-links';
-import { barPriceAsOf, closeDayOf, lastCloseWords, priceStampOf, sharedCloseDay } from '@/lib/price-as-of';
+import { barPriceAsOf, closeDayOf, lastCloseWords, priceSources, priceStampOf, sharedCloseDay } from '@/lib/price-as-of';
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
 import { FallCards, NameFallPage, fallKey, fallSymbol, type NameNow } from '@/components/portfolio/FallCards';
@@ -547,10 +547,10 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const empty = bookRead && holdings.length === 0;
   // The line under the list: the close every price is from when they share one, then that gain is
   // before tax. An empty book says nothing is saved until a holding is added.
-  const closeDay = pricesPending
-    ? null
-    : sharedCloseDay(holdings.filter((holding) => Number.isFinite(holding.currentPrice)).map(priceStampOf));
-  const sourceWords = empty ? 'Nothing is saved until you add it' : closeDay ? `${lastCloseWords(closeDay)}. Gain is before tax` : 'Gain is before tax';
+  const priced = pricesPending ? [] : holdings.filter((holding) => Number.isFinite(holding.currentPrice));
+  const closeDay = sharedCloseDay(priced.map(priceStampOf));
+  const from = priceSources(priced);
+  const sourceWords = empty ? 'Nothing is saved until you add it' : closeDay ? `${lastCloseWords(closeDay, from)}. Gain is before tax` : priced.length > 0 ? `Gain is before tax, on prices from ${from}` : 'Gain is before tax';
   const readingPrices = (
     <span aria-busy className="flex items-center gap-2 font-sans text-sm font-normal text-ink-3">
       <span data-skeleton className={`block h-5 w-20 ${SKELETON}`} />
@@ -633,10 +633,10 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   function openedSource(holding: PortfolioHolding): string {
     const day = closeDayOf(priceStampOf(holding));
     const read = Number.isFinite(holding.currentPrice) ? barPriceAsOf(priceStampOf(holding)) : null;
-    const feed = holding.priceSessionDate && holding.priceSource ? `, ${holding.priceSource}` : '';
+    const feed = `, ${priceSources([holding])}`;
     const price = !Number.isFinite(holding.currentPrice) ? null
       : day ? `Price at the last close, ${day}${feed}.`
-      : read ? `Price as of ${read.label}${read.stale ? ' - stale' : ''}.` : null;
+      : read ? `Price as of ${read.label}${feed}${read.stale ? ' - stale' : ''}.` : null;
     const unscored = !holding.retired && holding.scanned === false ? 'Priced, not scored.' : null;
     return [price, unscored, 'Gain is before tax.'].filter(Boolean).join(' ');
   }
