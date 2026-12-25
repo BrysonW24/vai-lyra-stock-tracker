@@ -12,7 +12,7 @@
  * date - never under the cash market's close.
  */
 import { dateWords } from '@/lib/date-words';
-import { fiveSessionsTo } from '@/lib/world/pulse-days';
+import { fiveSessionsTo, pulseMoves } from '@/lib/world/pulse-days';
 import { sessionDayWords, withinTheWeek } from '@/lib/local-day';
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import { dayChangeSince, THRESHOLDS, type InstrumentMove, type MoveFlag, type RegionMoves, type TechPulse, type WorldSnapshot } from './compute';
@@ -241,8 +241,13 @@ export function worldFactsText(snapshot: WorldSnapshot): string {
     }
   }
   const pulse = snapshot.techPulse;
+  // The day, or days, those five sessions end on, from the names counted and written as the facts write a day.
+  // With none that can be read the line names no day, as before: a writer is never handed a made-up one.
+  const pulseOver = fiveSessionsTo(pulseMoves(snapshot), (session) => session);
   lines.push(
-    `TECH PULSE: ${PULSE_WORDS[pulse.level]} - average 5-session change ${formatChange(pulse.avg5d)} across ${pulse.count} technology names and gauges, ${pulse.down5d} of ${pulse.count} down.`,
+    pulseOver
+      ? `TECH PULSE: ${PULSE_WORDS[pulse.level]} - average change ${formatChange(pulse.avg5d)} over ${pulseOver} across ${pulse.count} technology names and gauges, ${pulse.down5d} of ${pulse.count} down.`
+      : `TECH PULSE: ${PULSE_WORDS[pulse.level]} - average 5-session change ${formatChange(pulse.avg5d)} across ${pulse.count} technology names and gauges, ${pulse.down5d} of ${pulse.count} down.`,
   );
   for (const entry of pulse.byRegion) lines.push(`- ${entry.label} tech average over 5 sessions: ${formatChange(entry.avg5d)} (${entry.count} names)`);
   if (snapshot.notable.length) {
