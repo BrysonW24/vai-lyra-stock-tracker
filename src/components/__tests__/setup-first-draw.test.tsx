@@ -288,14 +288,20 @@ describe('the Telegram card on Home', () => {
     expect(before.place).toBe(browser !== 'closed' && (state === 'not connected' || state === 'connected'));
   });
 
-  it('still hides the card and the row in a browser that cannot read :has, which drops every rule it is in', () => {
-    document.head.querySelector('style')!.textContent = (rules.match(/[^{}]+\{[^{}]*\}/g) ?? []).filter((rule) => !rule.includes(':has(')).join('\n');
-    store.set(TELEGRAM_OFFER_KEY, '1');
-    expect(bothDrawings({ connected: false }).before.shows).toEqual([]);
-    cleanup();
-    store.set('lyra.gettingStartedDismissed', 'true');
-    document.cookie = 'lyra_demo=1; path=/';
-    expect(bothWays(NOBODY, true).before).toEqual(['account, no line', '/auth/login', '/auth/signup']);
+  describe('in a browser that cannot read :has, which drops every rule it is in', () => {
+    // The page is drawn under the real stylesheet with those rules taken out, as such a browser would apply it.
+    beforeEach(() => {
+      document.head.querySelector('style')!.textContent = (rules.match(/[^{}]+\{[^{}]*\}/g) ?? []).filter((rule) => !rule.includes(':has(')).join('\n');
+    });
+
+    it('still hides the card and the row', () => {
+      store.set(TELEGRAM_OFFER_KEY, '1');
+      expect(bothDrawings({ connected: false }).before.shows).toEqual([]);
+      cleanup();
+      store.set('lyra.gettingStartedDismissed', 'true');
+      document.cookie = 'lyra_demo=1; path=/';
+      expect(bothWays(NOBODY, true).before).toEqual(['account, no line', '/auth/login', '/auth/signup']);
+    });
   });
 
   it('is not hidden by putting the setup row away, nor the row by closing the card', () => {
