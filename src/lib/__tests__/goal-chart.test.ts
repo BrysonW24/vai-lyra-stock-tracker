@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pathLines, standingOn, type GoalPlan } from '../goal';
+import { goalCardPlan } from '../goal-now';
 import { halfTick, pathScale, roundly, shortAmount } from '../goal-chart';
 
 describe("the goal picture's scale", () => {
@@ -20,5 +21,27 @@ describe('pathLines', () => {
   it('leaves out the figure the card already shows, and only then', () => {
     expect(pathLines(standingOn(plan, '2026-12-25', 80_000))).toEqual([expect.stringMatching(/^The path says .* behind\.$/)]);
     expect(pathLines(standingOn(plan, '2026-12-25', 300_000))).toEqual([expect.stringMatching(/^You have A\$300,000, at or past/)]);
+  });
+});
+
+describe("Home's goal card", () => {
+  const goal = { kind: 'amount' as const, targetValue: 250_000, targetDate: '2034-06-30', startAmount: 82_000, startDate: '2026-06-24', monthlyAddition: 500, additionDay: 24, currency: 'AUD' };
+  const at = { saved: { state: 'saved' as const, goal }, live: true, baseCurrency: 'AUD', bookCurrency: 'AUD', equity: 80_000, today: '2026-12-25' };
+  const standing = (over: object) => {
+    const plan = goalCardPlan({ ...at, ...over });
+    return plan?.state === 'saved' ? plan.standing.length : plan;
+  };
+  it('says where they stand only when it knows what they have now', () => {
+    expect(standing({})).toBe(1);
+    // The settings were not read, so their cash is unknown and the holdings alone would look far behind.
+    expect(standing({ baseCurrency: null, equity: 5_000 })).toBe(0);
+    expect(standing({ bookCurrency: 'USD' })).toBe(0);
+    expect(standing({ equity: null })).toBe(0);
+  });
+  it('is left out for a sample, for Solo and for a goal it could not read', () => {
+    expect(standing({ live: false })).toBeUndefined();
+    expect(standing({ live: false, saved: { state: 'none' } })).toBeUndefined();
+    expect(standing({ saved: { state: 'unread' } })).toBeUndefined();
+    expect(standing({ saved: { state: 'none' } })).toEqual({ state: 'none' });
   });
 });

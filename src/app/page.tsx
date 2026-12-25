@@ -30,7 +30,8 @@ import { SimpleScores } from '@/components/simple/SimpleScores';
 import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayout';
 import { HomeDate } from '@/components/HomeDate';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
-import { computeGoalProgress, formatRate, pathLines, standingOn } from '@/lib/goal';
+import { computeGoalProgress } from '@/lib/goal';
+import { goalCardPlan } from '@/lib/goal-now';
 import { readSavedGoal } from '@/lib/goal-saved';
 import { localDayIso } from '@/lib/local-day';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
@@ -151,15 +152,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const orientationNews = intelIsLive || data.mode === 'demo' ? (intel?.feed ?? []) : [];
   const cockpitEmpty = data.portfolio.length === 0 && cashAvailable <= 0;
   // The reader's own plan. A goal that could not be read leaves the card as it was, never "no goal".
-  const ownPlan = savedGoal.state === 'saved' && data.mode === 'supabase' && !data.unavailable ? savedGoal.goal : null;
-  // Compared with its path only when there is a book to compare, and in the goal's own currency.
-  const compared = ownPlan !== null && !cockpitEmpty && ownPlan.currency === book.currency;
-  const goalPlan = savedGoal.state === 'none' && data.mode === 'supabase' ? { state: 'none' as const } : ownPlan ? {
-    state: 'saved' as const,
-    noDate: ownPlan.targetDate === null,
-    rate: ownPlan.kind === 'yearly_rate' ? `${formatRate(ownPlan.targetValue)} a year` : null,
-    standing: compared ? pathLines(standingOn(ownPlan, localDayIso(new Date()), equity)) : [],
-  } : undefined;
+  const goalPlan = goalCardPlan({ saved: savedGoal, live: data.mode === 'supabase' && !data.unavailable, baseCurrency, bookCurrency: book.currency, equity: cockpitEmpty ? null : equity, today: localDayIso(new Date()) });
   // The same rule for the calendar: stored dates, or sample ones on the marked demo only. Null means it was not
   // read or holds no dates, and then no card says who reports today or that nobody does.
   const reportDates = calendar && !calendar.unavailable && calendar.events.length > 0 && (calendar.source === 'live' || data.mode === 'demo') ? calendar.events : null;

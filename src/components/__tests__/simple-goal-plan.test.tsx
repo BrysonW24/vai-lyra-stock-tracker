@@ -35,6 +35,11 @@ describe('the goal card with a plan', () => {
     card({ state: 'none' });
     expect(screen.getByRole('link', { name: 'Add a date to see the growth it needs' }).getAttribute('href')).toBe('/goal/set');
   });
+  it('never says there is no goal when one is saved and its figure could not be read', () => {
+    card({ ...saved, standing: [] }, null);
+    expect(text()).toContain('Goal saved');
+    expect(text()).not.toContain('No goal set');
+  });
   it('is as it was when the plan could not be read', () => {
     card(undefined);
     expect(screen.getByRole('button', { name: 'Change goal' })).toBeTruthy();

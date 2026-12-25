@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -48,6 +48,20 @@ describe('/goal/set', () => {
     render(await SetGoalPage());
     expect(text()).toContain(line);
     expect(screen.queryByLabelText('Target')).toBeNull();
+  });
+  it.each([[null], [{ baseCurrency: null, cashAvailable: null }]])('with a saved goal and settings that were not read (%j), says so and asks for nothing', async (money) => {
+    at.money = money;
+    render(await SetGoalPage());
+    expect(text()).toContain('could not load your cash and currency');
+    expect(text()).not.toContain('Choose it first');
+    expect(screen.queryByLabelText('Have now')).toBeNull();
+  });
+  it('says what the filled amount leaves out, until the reader types their own', async () => {
+    at.data = { mode: 'supabase', portfolio: [{ symbol: 'BHP.AX', quantity: 10, averagePrice: 40, currency: 'AUD', currentPrice: Number.NaN, marketValue: Number.NaN }] };
+    render(await SetGoalPage());
+    expect(text()).toContain('Not in this total');
+    fireEvent.change(screen.getByLabelText('Have now'), { target: { value: '95,000' } });
+    expect(text()).not.toContain('Not in this total');
   });
   it('never opens an empty form over a goal it could not read', async () => {
     at.saved = { state: 'unread' };

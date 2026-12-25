@@ -54,11 +54,16 @@ describe('Set a goal', () => {
     expect((screen.getByLabelText('Target') as HTMLInputElement).value).not.toBe('1,000,000');
     expect(text()).not.toContain('very high');
   });
-  it('keeps the answers when a save fails', async () => {
+  it.each([
+    ['is refused', () => Promise.resolve(Response.json({ ok: false }, { status: 500 })), 'That did not save', 'Nothing changed.', 'tell whether'],
+    ['gets no answer', () => Promise.reject(new Error('offline')), 'No answer came back', 'tell whether that saved', 'Nothing changed'],
+  ])('keeps the answers when a save %s, and never says more than it knows', async (_, reply, headline, says, never) => {
     show({ ...blank, target: '250,000', by: 'Jun 2034' });
-    answer.mockRejectedValue(new Error('offline'));
+    answer.mockImplementation(reply);
     fireEvent.click(screen.getByRole('button', { name: 'Save goal' }));
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('That did not save'));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(headline));
+    expect(screen.getByRole('alert').textContent).toContain(says);
+    expect(screen.getByRole('alert').textContent).not.toContain(never);
     expect((screen.getByLabelText('Target') as HTMLInputElement).value).toBe('250,000');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(push).not.toHaveBeenCalled();

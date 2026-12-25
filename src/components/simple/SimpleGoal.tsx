@@ -10,6 +10,7 @@ import { useGradientTaken } from '@/components/GradientTaken';
 import { useHomeCards } from '@/components/HomeCard';
 import { TextField } from '@/components/ScreenKitForms';
 import { NoGoalYet } from '@/components/goal/NoGoal';
+import type { GoalCardPlan } from '@/lib/goal-now';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { DataMark } from '@/components/phone/DataLabel';
 import { useGoalTarget } from '@/components/GoalTargetEditor';
@@ -162,19 +163,6 @@ function GoalEditor({ currentTarget, startOpen }: { currentTarget: number | null
   );
 }
 
-/** The signed-in reader's goal as a plan (account_goals), for the card. Left out when it could not be read: the card is then as it was. */
-export type GoalCardPlan =
-  | { state: 'none' }
-  | {
-      state: 'saved';
-      /** It has no date yet, so there is no path to be ahead of or behind. */
-      noDate?: boolean;
-      /** The goal in a few words when it is a rate, not a figure: "8% a year". */
-      rate: string | null;
-      /** Ahead or behind the plan's own path, one sentence a line. */
-      standing: string[];
-    };
-
 /** With a plan the goal is changed on its own page, which asks for its date and amounts too. */
 function PlanLinks({ plan, currentTarget }: { plan: GoalCardPlan; currentTarget: number | null }) {
   const taken = useGradientTaken();
@@ -264,7 +252,7 @@ export function SimpleGoal({
       : goalReached
         ? `Goal of ${money(currentTarget)} reached`
         : noGoal
-          ? kept?.rate ? `Towards ${kept.rate}` : 'No goal set'
+          ? kept ? (kept.rate ? `Towards ${kept.rate}` : 'Goal saved') : 'No goal set'
           : `Towards ${money(goal.target)}`;
   const bookLine = cash > 0 ? `${money(bookValue)} in your book · ${money(cash)} cash free` : `${money(bookValue)} in your book`;
 

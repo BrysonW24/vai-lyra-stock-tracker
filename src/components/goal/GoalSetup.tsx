@@ -66,13 +66,13 @@ export function LowerIt({ ways, onPick }: { ways: LowerWay[]; onPick: (way: Lowe
 }
 
 /** Set a goal, as goal-setup-v3.html draws it: the answer and its picture over the four boxes; beside them on a laptop. */
-export function GoalSetup({ initial, currency, today, additionDay, saved }: { initial: GoalDraft; currency: string; /** The reader's day, for the picture. */ today: string; /** The day of the month they add to it, if one is saved. */ additionDay: number | null; /** They already have a goal. */ saved: boolean }) {
+export function GoalSetup({ initial, currency, today, additionDay, saved, haveNowNote = null }: { initial: GoalDraft; currency: string; /** The reader's day, for the picture. */ today: string; /** The day of the month they add to it, if one is saved. */ additionDay: number | null; /** They already have a goal. */ saved: boolean; /** What the filled "Have now" leaves out, such as a holding with no price. */ haveNowNote?: string | null }) {
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
   // A box says what is wrong once the reader leaves it, never halfway through a word.
   const [left, setLeft] = useState<Box[]>([]);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ headline: string; lines: string[] } | null>(null);
   const now = readDraft(draft, today, currency);
   const plan = now.state === 'plan' ? now : null;
   const errors = now.state === 'waiting' ? now.errors : {};
@@ -108,7 +108,8 @@ export function GoalSetup({ initial, currency, today, additionDay, saved }: { in
       return;
     }
     setBusy(false);
-    setFailed(answer?.error ?? 'Nothing changed.');
+    // No answer is not a "no": it may have been saved before the connection went.
+    setFailed(answer ? { headline: 'That did not save', lines: [answer.error, 'Nothing changed.'].filter((line): line is string => Boolean(line)) } : { headline: 'No answer came back', lines: ['Lyra can\'t tell whether that saved.'] });
   };
   const save = () => {
     setLeft(BOXES);
@@ -124,7 +125,7 @@ export function GoalSetup({ initial, currency, today, additionDay, saved }: { in
     <div className="grid gap-[16px] lg:grid-cols-2 lg:items-start">
       <div className="grid min-w-0 gap-[16px]">
         {failed ? (
-          <Notice kind="trouble" headline="That did not save" lines={[...(failed === 'Nothing changed.' ? [failed] : [failed, 'Nothing changed.']), 'Your answers are still here.']} />
+          <Notice kind="trouble" headline={failed.headline} lines={[...failed.lines, 'Your answers are still here.']} />
         ) : plan ? (
           <GoalAnswer plan={plan.plan} read={plan.read} />
         ) : (
@@ -155,6 +156,7 @@ export function GoalSetup({ initial, currency, today, additionDay, saved }: { in
             <TextField label="Have now" placeholder="e.g. 5,000" inputMode="decimal" {...box('haveNow')} />
             <TextField label="Add each month" placeholder="e.g. 500" inputMode="decimal" {...box('addMonthly')} />
           </div>
+          {haveNowNote && draft.haveNow === initial.haveNow ? <p className="text-small text-ink-3">{haveNowNote}</p> : null}
         </div>
         <Action type="submit" wide disabled={busy}>{busy ? 'Saving' : failed ? 'Try again' : 'Save goal'}</Action>
         {saved ? <RowActions><TextAction label="Clear goal" disabled={busy} onClick={() => void send({ method: 'DELETE' }, HOME_CARD)} /></RowActions> : null}
