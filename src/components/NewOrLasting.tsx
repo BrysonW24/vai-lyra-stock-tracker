@@ -3,19 +3,21 @@
 import { CalendarRange } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { OpeningRow } from '@/components/ScreenKitForms';
-import { TextAction } from '@/components/ScreenKit';
+import { TextAction, tintedCellClass } from '@/components/ScreenKit';
 import { SPANS, spanDay, spanFigure, spanRows, spanWords, type SpanRow } from '@/lib/market/spans';
 import type { ClosesBySymbol } from '@/lib/portfolio-lines';
 import { requestHoldingCloses } from '@/lib/request-holding-closes';
 import { holdingsKey } from '@/lib/request-holding-actions';
+import { moveSide } from '@/lib/updates/flat-band';
 
 /** A broker file can bring thirty names: these are drawn, and the rest are one tap away. */
 const SHOWN = 10;
 
+/** The fill says which way the price went, never how far, and the figure keeps its sign. No fill while it waits, at 0.0% or with no price. */
 function Cell({ move, waits }: { move: number | null; waits: boolean }) {
   return (
-    <td className="h-[40px] border-t border-line px-[2px]">
-      <span className={`flex items-center justify-end tabular-nums ${waits || move === null ? 'text-ink-3' : 'text-ink'}`}>
+    <td className={`h-[40px] border-t border-line px-[2px] ${tintedCellClass(waits || move === null ? undefined : moveSide(move))}`}>
+      <span className={`flex items-center justify-end tabular-nums ${waits || move === null ? 'text-ink-3' : ''}`}>
         {waits ? <span aria-hidden className="h-[10px] w-[32px] rounded-full bg-line" /> : move === null ? <><span aria-hidden>-</span><span className="sr-only">not known</span></> : spanFigure(move)}
       </span>
     </td>
