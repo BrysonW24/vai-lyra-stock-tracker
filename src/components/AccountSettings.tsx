@@ -81,7 +81,7 @@ const SECTION_HEADERS: Record<Exclude<SettingsSection, 'notifications' | 'ai'>, 
   },
 };
 
-export function AccountSettings({ section, scanCount }: { section: SettingsSection; scanCount?: number }) {
+export function AccountSettings({ section, scanCount }: { section: SettingsSection; /** null: the names could not be read. */ scanCount?: number | null }) {
   if (section === 'advanced') return <AdvancedSettings scanCount={scanCount} />;
   if (section === 'ai') return <AiSettings />;
   if (section !== 'notifications') return <PersonalSettings section={section} />;

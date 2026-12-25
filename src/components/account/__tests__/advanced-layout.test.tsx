@@ -24,6 +24,14 @@ async function page() {
 }
 
 describe('Advanced layout', () => {
+  it('says the scan list could not be read, and still opens it, when there is no count', async () => {
+    const { AccountSettings } = await import('@/components/AccountSettings');
+    render(<AccountSettings section="advanced" scanCount={null} />);
+    const row = screen.getByRole('link', { name: /^Scan list/ });
+    expect(row.textContent).toContain('Could not be read');
+    expect(row.getAttribute('href')).toBe('/settings');
+  });
+
   it('lists Device lock with its state, the scan list, and the four Help tiles', async () => {
     await page();
     const lock = screen.getByRole('button', { name: 'Device lock' });
