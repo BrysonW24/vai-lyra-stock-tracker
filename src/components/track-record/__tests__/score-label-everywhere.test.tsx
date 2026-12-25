@@ -174,7 +174,7 @@ const LABELLED: Record<string, (() => ReactElement) | Shown> = {
   'src/components/comparison/ComparisonLab.tsx': {
     before: () => holds('AAA', 'BBB'),
     draw: () => <ComparisonLab data={{ ...demoDashboardData, signals: SIGNALS }} />,
-    open: () => void screen.getByText('Highest score'),
+    open: () => void screen.getAllByText('Higher score'),
   },
   'src/components/market-story/MarketStoryCard.tsx': {
     draw: () => <MarketStoryCard full />,

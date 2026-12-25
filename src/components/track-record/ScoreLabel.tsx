@@ -70,7 +70,7 @@ export function ScoreLabel({ mark, className = '' }: { mark?: PassMark | null; c
   const { words, passed } = scoreLabel(useMark(mark));
   return (
     <p data-score-label={passed ? 'passed' : 'not-proven'} className={`flex h-11 items-center text-xs leading-4 text-ink-3 ${className}`}>
-      <Link href="/track-record" prefetch={false} aria-label={`${words.replace(/\.$/, '')}. ${SCORE_LABEL_OPENS}`} className="inline-flex h-11 items-center text-blue-info underline underline-offset-2">
+      <Link href="/track-record" prefetch={false} aria-label={`${words.replace(/\.$/, '')}. ${SCORE_LABEL_OPENS}`} className="inline-flex h-11 min-h-[44px] items-center text-blue-info underline underline-offset-2">
         {words}
       </Link>
     </p>
