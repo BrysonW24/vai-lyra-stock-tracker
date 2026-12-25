@@ -20,7 +20,7 @@ from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.provenance_columns import upsert_with_provenance
 from workers.stock_scanner.same_company import AnotherCompany, saved_names
-from workers.stock_scanner.splits import YahooSplits
+from workers.stock_scanner.splits import YahooSplits, quiet_source
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("market_events")
@@ -136,7 +136,8 @@ def another_companys(client: Any, symbols: set[str]) -> set[str]:
     refused: set[str] = set()
     for symbol in sorted(symbols):
         try:
-            history.splits(symbol)
+            with quiet_source():  # it names the ticker in its own errors, and this log is public
+                history.splits(symbol)
         except AnotherCompany:
             refused.add(symbol)
         except Exception as exc:  # noqa: BLE001 - one unread name must not stop the rest
