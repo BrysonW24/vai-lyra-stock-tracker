@@ -2,8 +2,9 @@ import { HeadlineFigure } from '@/components/ScreenKit';
 import type { Finding } from '@/lib/findings/types';
 
 /**
- * What leads What Lyra found (v3 review, money screens, 5): how many findings there are, how many are about the
- * reader's own names, and the day of the newest. A finding replaced by a later one is not the newest and is not
+ * What leads What Lyra found (v3 review, money screens, 5): how many current findings are in the alerts the page
+ * read, how many are about the reader's own names, and the day of the newest. The page reads only the reader's newest
+ * alerts, so the card says so and never claims the count is every finding they have. A finding replaced by a later one is not the newest and is not
  * counted as current. Null when there is nothing to count.
  */
 export function findingsLead(findings: Finding[], symbols: string[]): { count: number; mine: number | null; newest: string | null } | null {
@@ -30,7 +31,7 @@ export function NewestFinding({ findings, symbols }: { findings: Finding[]; symb
   const parts = [lead.mine === null ? '' : `${lead.mine} about your names`, lead.newest ? `Newest ${day(lead.newest)}` : ''].filter(Boolean);
   return (
     <section data-findings-lead aria-label="Current findings" className="terminal-panel rounded-panel p-4">
-      <HeadlineFigure label="Current findings" value={String(lead.count)} note={parts.length ? parts.join(' · ') : undefined} />
+      <HeadlineFigure label="In your newest alerts" value={String(lead.count)} unit={lead.count === 1 ? 'current finding' : 'current findings'} note={parts.length ? parts.join(' · ') : undefined} />
     </section>
   );
 }

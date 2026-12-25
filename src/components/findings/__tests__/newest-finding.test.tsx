@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** What leads What Lyra found: the count of the reader's own current findings, above the chips. */
+/** What leads What Lyra found: how many current findings are in the reader's newest alerts, above the chips. */
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,13 +40,16 @@ describe('the lead of What Lyra found', () => {
 
   it('writes the count, the names and the day', () => {
     render(<NewestFinding findings={[A, B, OLD]} symbols={['AAA']} />);
-    expect(words(card())).toContain('Current findings');
+    expect(words(card())).toContain('In your newest alerts');
     expect(card()?.querySelector('.font-mono')?.textContent).toBe('2');
+    expect(words(card())).toContain('current findings');
     expect(words(card())).toContain('1 about your names · Newest 12 Dec');
   });
 
   it('leaves the names out when none are known', () => {
     render(<NewestFinding findings={[A]} symbols={[]} />);
+    expect(words(card())).toContain('In your newest alerts');
+    expect(words(card())).toMatch(/1\s*current finding(?!s)/);
     expect(words(card())).toContain('Newest 10 Dec');
     expect(words(card())).not.toContain('your names');
   });
