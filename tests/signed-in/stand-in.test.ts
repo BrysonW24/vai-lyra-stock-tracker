@@ -231,4 +231,35 @@ describe('the stand-in, with the loop test\'s rows', () => {
     // An account kept in Australian dollars is refused, as the database refuses it.
     expect((await reader().rpc('log_buy_trade', buy)).error?.message).toContain('Cross-currency trade not supported yet');
   });
+
+  it("keeps a holding added, changed and removed, and only in the reader's own book", async () => {
+    const DOLLARS = '00000000-0000-4000-8000-0000000100d5';
+    const dollars = reader(DOLLARS);
+    const book = async (userId: string) =>
+      (await reader(userId).from('portfolio_positions').select('*').eq('is_active', true).eq('user_id', userId)).data?.map((row) => `${row.quantity} ${row.symbol}`);
+    await fetch(`${addressOf(loop)}/start-again`, { method: 'POST' });
+
+    const added = await dollars
+      .from('portfolio_positions')
+      .insert([{ user_id: DOLLARS, symbol: 'NWRB', quantity: 5, average_buy_price: 80, brokerage_fee: 0, purchase_date: null, notes: null, is_active: true }])
+      .select()
+      .single();
+    expect(added.error).toBeNull();
+    expect(added.data).toMatchObject({ user_id: DOLLARS, symbol: 'NWRB', quantity: 5 });
+    expect(await book(DOLLARS)).toEqual(['5 NWRB']);
+    expect(await book(READER)).toEqual([]);
+
+    const id = added.data!.id as string;
+    expect((await dollars.from('portfolio_positions').update({ quantity: 7 }).eq('id', id).eq('user_id', DOLLARS)).error).toBeNull();
+    expect(await book(DOLLARS)).toEqual(['7 NWRB']);
+
+    // Another reader can neither change it nor add one under this reader's name.
+    await reader().from('portfolio_positions').update({ quantity: 1 }).eq('id', id);
+    expect((await reader().from('portfolio_positions').insert({ user_id: DOLLARS, symbol: 'KO', quantity: 1, average_buy_price: 60 }).select().single()).error?.code).toBe('42501');
+    expect(await book(DOLLARS)).toEqual(['7 NWRB']);
+
+    expect((await dollars.from('portfolio_positions').update({ is_active: false }).eq('id', id).eq('user_id', DOLLARS)).error).toBeNull();
+    expect(await book(DOLLARS)).toEqual([]);
+    await fetch(`${addressOf(loop)}/start-again`, { method: 'POST' });
+  });
 });
