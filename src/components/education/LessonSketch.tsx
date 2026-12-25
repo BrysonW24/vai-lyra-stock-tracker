@@ -27,7 +27,7 @@ export type SketchPart =
   | { dot: [x: number, y: number]; ink: Ink; size?: number }
   | { says: string; at: [x: number, y: number]; lean?: 'middle' | 'end'; /** Bold ink when left out. Small quiet, large, a figure at reading size, or the first line's colour. */ look?: 'quiet' | 'large' | 'figure' | 'one'; tone?: 'positive' | 'negative' | 'panel' };
 
-export type Sketch = { size: [wide: number, high: number]; parts: SketchPart[]; /** What a colour stands for, when no word on the sheet says it. */ keys?: Array<{ name: string; slot: 1 | 2 }> };
+export type Sketch = { size: [wide: number, high: number]; parts: SketchPart[]; /** What a colour stands for, when no word on the sheet says it. The kit counts colours from 0: slot 0 is ink `one`, slot 1 is ink `two`. */ keys?: Array<{ name: string; slot: 0 | 1 }> };
 
 const STROKE: Record<Ink, string> = { ink: 'stroke-ink', quiet: 'stroke-ink-3', rule: 'stroke-line-strong', one: 'stroke-series-1', two: 'stroke-series-2', positive: 'stroke-positive', negative: 'stroke-negative' };
 const FILL: Record<Fill, string> = { ink: 'fill-ink', quiet: 'fill-ink-3', rule: 'fill-line-strong', one: 'fill-series-1', two: 'fill-series-2', positive: 'fill-positive', negative: 'fill-negative', accent: 'fill-accent', well: 'fill-well', panel: 'fill-panel', 'positive-tint': 'fill-positive-tint', 'negative-tint': 'fill-negative-tint', 'blue-tint': 'fill-blue-tint', 'accent-tint': 'fill-accent-tint' };
