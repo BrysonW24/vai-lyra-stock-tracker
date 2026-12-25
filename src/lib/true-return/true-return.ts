@@ -12,13 +12,13 @@
 import { FUND, type IndexSeries, type LeftOutReason } from '@/lib/portfolio-frame';
 import { costOf, currencyOf, hasCost, isPriced, noWorth } from '@/lib/portfolio-totals';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
-import type { SoldLeftOutReason, SoldShares } from '@/lib/true-return/sold-shares';
+import type { SaleIdentity, SoldLeftOutReason, SoldShares } from '@/lib/true-return/sold-shares';
 import type { PortfolioHolding } from '@/types/scanner';
 
 export type ReturnCurrency = 'USD' | 'AUD';
 
-/** Shares bought on one day, still held or sold on one day. */
-export interface Parcel {
+/** Shares bought on one day, still held or sold on one day. Which sale it was is known only for one read from a broker's file. */
+export interface Parcel extends SaleIdentity {
   symbol: string;
   currency: string;
   /** In today's shares, which is how the dividend record counts them. */
@@ -31,7 +31,7 @@ export interface Parcel {
   worth: number;
 }
 
-export interface ReturnLeftOut {
+export interface ReturnLeftOut extends SaleIdentity {
   symbol: string;
   currency: string;
   /** Null for shares still held, and for a sale with no day: its reason is `day`. */
@@ -49,7 +49,7 @@ export interface Parcels {
 export interface ReturnPart {
   /** Paid, fees included. */
   cost: number;
-  /** Made on the price: what the shares are worth, or sold for, less what was paid. In Australian dollars, at the rate of the day it is worth or was sold. */
+  /** Made on the price: what the shares are worth, or sold for, less what was paid. For shares bought in another currency, at the rate of the day it is worth or was sold. */
   price: number;
   /** Made by the exchange rate moving on the money paid. Zero for shares bought in the currency of the return. */
   currency: number;
@@ -109,6 +109,8 @@ function whyNotHeld(holding: PortfolioHolding): LeftOutReason | null {
   return holding.purchaseDate ? null : 'date';
 }
 
+const whichSale = ({ tradeNumber, fingerprint }: SaleIdentity): SaleIdentity => ({ ...(tradeNumber ? { tradeNumber } : {}), ...(fingerprint ? { fingerprint } : {}) });
+
 /**
  * Everything bought: the holdings as they stand, and what has been sold. A holding built in this device's log is
  * counted purchase by purchase, each from its own day, so that what was sold and what is left add up to what was paid.
@@ -130,7 +132,7 @@ export function parcelsOf(holdings: PortfolioHolding[], sold: SoldShares): Parce
     } else if (reason) out.leftOut.push({ symbol: holding.symbol, currency, soldOn: null, reason });
     else out.parcels.push({ symbol: holding.symbol, currency, sharesToday: holding.quantity, boughtOn: holding.purchaseDate!, cost: costOf(holding), soldOn: null, worth: holding.marketValue });
   }
-  for (const { symbol, currency, soldOn, reason } of sold.leftOut) out.leftOut.push({ symbol, currency, soldOn, reason });
+  for (const sale of sold.leftOut) out.leftOut.push({ symbol: sale.symbol, currency: sale.currency, soldOn: sale.soldOn, reason: sale.reason, ...whichSale(sale) });
   return out;
 }
 
@@ -168,18 +170,25 @@ export function trueReturn({ parcels, leftOut }: Parcels, currency: ReturnCurren
 }
 
 /**
- * One return in Australian dollars for the whole book. US shares are counted at the rate of the day they were bought
- * and the day they were sold, or the latest rate while held, so the move in the dollar is in the figure and given as
- * its own part. Each purchase is set against the fund of its own market, whose US figures move with the dollar too.
+ * One return for the whole book, in US or Australian dollars. Shares bought in the other one are counted at the rate
+ * of the day they were bought and the day they were sold, or the latest rate while held, so the move in the dollar is
+ * in the figure and given as its own part. Each purchase is set against the fund of its own market, whose figures
+ * move with the dollar too.
  *
  * `audPerUsd` is the daily rate, Australian dollars for one US dollar, oldest first. Null when it is needed and was
  * not read, or as `trueReturn` is null.
  */
-export function trueReturnInAud({ parcels, leftOut }: Parcels, market: ReturnMarket, actions: ActionsBySymbol | null, audPerUsd: IndexSeries | null): TrueReturn | null {
-  const known = parcels.filter(({ currency }) => currency === 'USD' || currency === 'AUD');
-  const other = parcels.filter((parcel) => !known.includes(parcel)).map(({ symbol, currency, soldOn }): ReturnLeftOut => ({ symbol, currency, soldOn, reason: 'currency' }));
-  if (!audPerUsd?.closes.length && known.some(({ currency }) => currency === 'USD')) return null;
-  return best({ parcels: known, leftOut: [...leftOut, ...other] }, 'AUD', market, actions, audPerUsd);
+export function trueReturnIn({ parcels, leftOut }: Parcels, currency: ReturnCurrency, market: ReturnMarket, actions: ActionsBySymbol | null, audPerUsd: IndexSeries | null): TrueReturn | null {
+  const known = parcels.filter((parcel) => parcel.currency === 'USD' || parcel.currency === 'AUD');
+  const other = parcels.filter((parcel) => !known.includes(parcel)).map((parcel): ReturnLeftOut => ({ symbol: parcel.symbol, currency: parcel.currency, soldOn: parcel.soldOn, reason: 'currency', ...whichSale(parcel) }));
+  if (!audPerUsd?.closes.length && known.some((parcel) => parcel.currency !== currency)) return null;
+  const rates = audPerUsd && currency === 'USD' ? { dates: audPerUsd.dates, closes: audPerUsd.closes.map((rate) => 1 / rate) } : audPerUsd;
+  return best({ parcels: known, leftOut: [...leftOut, ...other] }, currency, market, actions, rates);
+}
+
+/** The same, in Australian dollars. */
+export function trueReturnInAud(book: Parcels, market: ReturnMarket, actions: ActionsBySymbol | null, audPerUsd: IndexSeries | null): TrueReturn | null {
+  return trueReturnIn(book, 'AUD', market, actions, audPerUsd);
 }
 
 /** With dividends on both sides where they are known for every share counted, else on neither. */
@@ -202,7 +211,7 @@ function against({ parcels, leftOut }: Parcels, currency: ReturnCurrency, figure
     const start = closeOn(series, boughtOn);
     const rateThen = rateOn(boughtOn);
     if (start === null || rateThen === null) {
-      missing.push({ symbol, currency: own, soldOn, reason: 'early' });
+      missing.push({ symbol, currency: own, soldOn, reason: 'early', ...whichSale(parcel) });
       continue;
     }
     const indexDate = series.dates[series.dates.length - 1]!;
