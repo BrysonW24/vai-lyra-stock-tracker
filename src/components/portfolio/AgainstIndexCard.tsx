@@ -65,8 +65,8 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
   labels?: CardLabels;
 }) {
   const held = holdingsKey(holdings);
-  const you = canDrawYou(holdings);
-  const [view, setView] = useState<CardView>(() => firstView(holdings));
+  const you = !labels.eachOnly && canDrawYou(holdings);
+  const [view, setView] = useState<CardView>(() => (labels.eachOnly ? 'holdings' : firstView(holdings)));
   const [span, setSpan] = useState<LineSpan>(() => firstSpan(holdings));
   const [base, setBase] = useState<{ market: FrameMarket | null; actions: ActionsBySymbol | null } | null>(null);
   const [closes, setCloses] = useState<Partial<Record<ClosesRange, { key: string; read: ClosesBySymbol | null }>>>({});
@@ -137,7 +137,7 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
   } else if (!loading && market) {
     // The whole book's figure, where there is one, leads both views: By holding changes the picture, not the figure.
     const mine = you ? youCard(holdings, market, read!.read, base!.actions, span, labels) : null;
-    const each = shown === 'holdings' ? holdingsCard(holdings, market, read!.read, span) : null;
+    const each = shown === 'holdings' ? holdingsCard(holdings, market, read!.read, span, labels) : null;
     const figure = mine?.head;
     // The figure keeps its own words over either picture: the days it covers and how much of the book it is for. What
     // the lines are is said with them, unless the figure's words have said it.

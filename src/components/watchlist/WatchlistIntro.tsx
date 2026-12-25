@@ -9,8 +9,8 @@ import { lastCloseWords } from '@/lib/price-as-of';
 import { SCORE_BANDS_LINES } from '@/lib/score-bands';
 
 /** The page heading: one word. What the list is shows in the list itself. */
-export function WatchlistHeading() {
-  return <PageHeader title="Watchlist" />;
+export function WatchlistHeading({ sample = false }: { sample?: boolean }) {
+  return <PageHeader title="Watchlist" sample={sample} />;
 }
 
 /** The add form says whether its More is open, so the line under the list can name the score bands. */

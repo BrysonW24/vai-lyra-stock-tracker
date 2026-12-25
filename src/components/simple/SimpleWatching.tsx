@@ -22,7 +22,7 @@ const SHOWN = 3;
  * Solo keeps the watchlist in this browser, so this is a client component: nothing is stated before
  * this device's list has been read.
  */
-export function SimpleWatching({ data }: { data: DashboardData }) {
+export function SimpleWatching({ data, sample = false }: { data: DashboardData; /** Look around's sample names, not the reader's. */ sample?: boolean }) {
   const soloMode = data.mode === 'solo' ? true : data.mode === 'supabase' ? false : !isSupabaseConfigured();
   /** This device's watchlist; null until it has been read. */
   const [items, setItems] = useState<LocalWatchItem[] | null>(null);
@@ -36,7 +36,7 @@ export function SimpleWatching({ data }: { data: DashboardData }) {
   }, [soloMode]);
 
   const card = (sub: string | undefined, children?: React.ReactNode) => (
-    <SimpleSection title="Names you watch" icon={Eye} href="/watchlist" linkLabel="Open watchlist" sub={sub} rows={!data.unavailable}>
+    <SimpleSection title={sample ? 'Sample watchlist' : 'Names you watch'} icon={Eye} href="/watchlist" linkLabel="Open watchlist" sub={sub} rows={!data.unavailable}>
       {children}
     </SimpleSection>
   );

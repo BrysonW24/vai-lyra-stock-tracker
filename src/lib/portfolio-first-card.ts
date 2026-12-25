@@ -33,6 +33,14 @@ export interface CardLabels {
   part: string;
   /** The switch to the one line. */
   one: string;
+  /** Before the days, on a line for each holding since its own purchase. */
+  bought: string;
+  /** "the daily prices of your holdings could not be read". */
+  held: string;
+  /** Whose purchase: "the day you bought". */
+  buyDay: string;
+  /** Only a line for each holding: nobody holds these, so there is no one line of theirs. */
+  eachOnly?: boolean;
 }
 
 export const YOUR_LABELS: CardLabels = {
@@ -40,6 +48,21 @@ export const YOUR_LABELS: CardLabels = {
   period: 'Your holdings against the S&P 500',
   part: 'Part of your holdings against the S&P 500',
   one: 'You',
+  bought: 'Since you bought',
+  held: 'your holdings',
+  buyDay: 'the day you bought',
+};
+
+/** Look around's sample (look-around-v3.html, frame 2). */
+export const SAMPLE_LABELS: CardLabels = {
+  since: 'A sample against the S&P 500',
+  period: 'A sample against the S&P 500',
+  part: 'Part of the sample against the S&P 500',
+  one: 'Together',
+  bought: 'Since each was bought',
+  held: 'the sample holdings',
+  buyDay: 'the day it was bought',
+  eachOnly: true,
 };
 
 type Tone = 'up' | 'down' | 'flat';
@@ -306,18 +329,18 @@ export function youCard(holdings: PortfolioHolding[], market: CardMarket, closes
  * day the share was bought and is measured from the average price paid; over a period it is the share's price
  * over those days, or from the day it was bought when that is later. The index is measured from the first day drawn.
  */
-export function holdingsCard(holdings: PortfolioHolding[], market: CardMarket, closes: ClosesBySymbol | null, span: LineSpan): HoldingsCard {
+export function holdingsCard(holdings: PortfolioHolding[], market: CardMarket, closes: ClosesBySymbol | null, span: LineSpan, labels: CardLabels = YOUR_LABELS): HoldingsCard {
   const read = closes ? holdingLines(holdings, closes, market.audPerUsd, span) : null;
   const period = span === 'Bought' ? null : PERIOD[span];
   const left = read?.leftOut ?? [];
   const noLine = left.length ? `No line for ${whyWords(left)}.` : null;
   if (!read || read.lines.length === 0) {
     return {
-      notes: [period ? `The ${period}.` : 'Since you bought.'],
+      notes: [period ? `The ${period}.` : `${labels.bought}.`],
       chart: null,
       keys: [],
       indexKey: null,
-      facts: [noLine ?? 'No line is drawn: the daily prices of your holdings could not be read.'],
+      facts: [noLine ?? `No line is drawn: the daily prices of ${labels.held} could not be read.`],
       open: toOpen(left),
     };
   }
@@ -342,14 +365,14 @@ export function holdingsCard(holdings: PortfolioHolding[], market: CardMarket, c
   ];
   return {
     notes: [...(period
-      ? [`The ${period} to ${dayOfWeekWords(end)}.`, `Each line is that share's price${lines.some((line) => line.late === 'bought') ? ', from the day you bought it if later' : ` over the ${period}`}.`]
-      : [`Since you bought, to ${dayOfWeekWords(end)}.`, 'Each line starts on the day you bought.']),
+      ? [`The ${period} to ${dayOfWeekWords(end)}.`, `Each line is that share's price${lines.some((line) => line.late === 'bought') ? `, from ${labels.eachOnly ? labels.buyDay : `${labels.buyDay} it`} if later` : ` over the ${period}`}.`]
+      : [`${labels.bought}, to ${dayOfWeekWords(end)}.`, `Each line starts on ${labels.buyDay}.`]),
       ...(index && apart ? [`The ${INDEX} is measured from ${dayWords(index.from)}, the first day drawn.`] : [])],
     chart: {
       lines: lines.map((line) => ({ name: line.symbol, points: line.points })),
       index: index?.points ?? null,
       days: footDays(days),
-      label: `${period ? `Each holding over the ${period}` : 'Each holding since you bought it'}: ${lines.map((line) => `${line.symbol} ${signedPct(line.changePct)}`).join(', ')}${index ? `. The ${INDEX} ${signedPct(index.changePct)}` : ''}`,
+      label: `${period ? `Each holding over the ${period}` : labels.eachOnly ? 'Each holding since it was bought' : 'Each holding since you bought it'}: ${lines.map((line) => `${line.symbol} ${signedPct(line.changePct)}`).join(', ')}${index ? `. The ${INDEX} ${signedPct(index.changePct)}` : ''}`,
     },
     keys: lines.map((line) => ({ name: line.symbol, value: signedPct(line.changePct) })),
     indexKey: index ? { name: INDEX, value: signedPct(index.changePct) } : null,
