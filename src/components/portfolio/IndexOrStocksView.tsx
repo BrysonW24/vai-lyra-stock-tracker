@@ -107,8 +107,9 @@ function NotCountedCard({ rows }: { rows: NotCounted[] }) {
   );
 }
 
-function HowCard({ page }: { page: Seen }) {
-  const row = page.kind === 'compared' ? page.row : null;
+/** Without a page, where nothing could be read: the rules that hold whatever is held. */
+function HowCard({ page }: { page?: Seen }) {
+  const row = page?.kind === 'compared' ? page.row : null;
   const facts: Array<{ name: string; lines: string[] }> = [
     { name: 'The fund', lines: [`${FUND.USD.name} for US shares, ${FUND.AUD.name} for ASX shares.`] },
     { name: 'Same money, same days', lines: ['In the day you bought, out the day you sold.'] },
@@ -120,7 +121,7 @@ function HowCard({ page }: { page: Seen }) {
             : { name: 'Dividends', lines: ['Left out on both sides, because some could not be read.', 'The index is used in place of the fund.'] },
         ]
       : []),
-    ...(page.rateDay ? [{ name: 'Exchange rates', lines: [`${RATES_CREDIT.name}, to ${dayOfWeekWords(page.rateDay)}.`, `${RATES_CREDIT.worked}.`] }] : []),
+    ...(page?.rateDay ? [{ name: 'Exchange rates', lines: [`${RATES_CREDIT.name}, to ${dayOfWeekWords(page.rateDay)}.`, `${RATES_CREDIT.worked}.`] }] : []),
     ...(row ? [{ name: 'Held on average', lines: ['Bigger purchases count for more.', 'A sale ends its part.'] }] : []),
   ];
   return (
@@ -186,7 +187,7 @@ function Compared({ page }: { page: PageOf<'compared'> }) {
       <div className="contents lg:grid lg:content-start lg:gap-3">
         <section aria-label="Made so far" className={PANEL}>
           <h2 className={kitLabelClass}>{page.part ? 'Made so far, part of your companies' : 'Made so far'}</h2>
-          <div className="mt-[8px]"><PairFigures own={yours} other={theirs} /></div>
+          <div className="mt-[8px]"><PairFigures own={yours} other={theirs} drawn={line ? 'line' : 'bars'} /></div>
           {/* Always with the two figures, however long it was (Lyra-comms, 26 Dec 2026). */}
           <p className="mt-[8px] text-small text-ink-2"><Sentences plain headline={heldWords(page.heldDays, row.indexDate)} lines={['A short stretch says little about picking.']} /></p>
           {line ? (
@@ -308,6 +309,7 @@ export function IndexOrStocksBody({ page, holdings, onAgain }: { page: IndexOrSt
       <>
         <Notice kind="trouble" headline={FAILED[page.why].headline} lines={FAILED[page.why].lines} />
         <Action quiet wide onClick={onAgain}>Try again</Action>
+        <HowCard />
       </>
     );
   }

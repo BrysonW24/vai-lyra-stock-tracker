@@ -68,7 +68,8 @@ describe('companies beside the fund', () => {
   });
 
   it('shortens the days on the chart without changing the figures at the top', () => {
-    show(work([held('UPPP')]));
+    const { container } = show(work([held('UPPP')]));
+    expect(container.querySelector('[data-mark="dashed"]')).toBeTruthy();
     const chart = () => screen.getByRole('img', { name: /^Money made from/ }).getAttribute('aria-label');
     expect(chart()).toBe('Money made from 10 Feb 2025 to 22 Dec 2026: Your companies US$500, same money in the fund US$600.');
     fireEvent.click(screen.getByRole('radio', { name: '6M' }));
@@ -80,6 +81,7 @@ describe('companies beside the fund', () => {
   it('draws two bars when there is no line, and says when dividends are left out', () => {
     const { container } = show(work([held('UPPP')], { closes: null, market: { indices: { USD: market.funds.USD } } }));
     expect(container.querySelector('[data-pair-bars]')).toBeTruthy();
+    expect(container.querySelector('[data-mark="hollow"]')).toBeTruthy();
     expect(words(container)).toContain('S&P 500, dividends left out');
     expect(words(container)).toContain('Same money in the index');
     expect(words(container)).toContain('10 Feb 2025 to 22 Dec 2026');
@@ -103,7 +105,10 @@ describe('every other state', () => {
     const again = vi.fn();
     for (const why of ['prices', 'sales', 'rates'] as const) {
       const failed = show({ kind: 'failed', why }, [], again);
-      expect(words(failed.container)).not.toMatch(/\d/);
+      // Only the rules under "How this is counted" have a number in them, in the funds' own names.
+      const rules = screen.getByText('How this is counted').closest('details')!;
+      expect(words(failed.container).replace(words(rules), '')).not.toMatch(/\d/);
+      expect(words(failed.container)).not.toMatch(/[$%]/);
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
       failed.unmount();
     }

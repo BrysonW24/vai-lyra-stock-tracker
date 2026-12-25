@@ -157,7 +157,7 @@ export const INDEX_OR_STOCKS_STATES = [
   { ...at, name: 'index-or-stocks-none', before: book([GLD, ZZZT]), open: show('none', 'No companies to compare', '2 not counted') },
   { ...at, name: 'index-or-stocks-one-more-day', before: book([{ ...UBER, bought: 0 }]), open: show('wait', 'One more day of prices needed') },
   { ...at, name: 'index-or-stocks-nothing', before: book([]), open: show('nothing', 'Example, not yours') },
-  { ...at, name: 'index-or-stocks-not-read', before: book([UBER, SPY], { unread: true }), open: show('failed', 'Nothing could be read just now') },
+  { ...at, name: 'index-or-stocks-not-read', before: book([UBER, SPY], { unread: true }), open: show('failed', 'Nothing could be read just now', 'How this is counted') },
   {
     // The first read fails and the second never ends, so the wait is pictured without holding up the page's first load.
     ...at, name: 'index-or-stocks-waiting', before: book([UBER, SPY], { unread: true }),

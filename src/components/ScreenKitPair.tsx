@@ -11,6 +11,9 @@ export const signedWhole = (value: number, currency: string) => `${Math.round(va
 
 const SOLID = 'bg-ink';
 const HOLLOW = 'border-2 border-ink-3';
+/** The other side's line, as `ChartKeys` marks an index, lifted to the middle of the letters beside it. */
+const DASHED = 'relative bottom-[3px] w-[16px] border-t-2 border-dashed border-ink-3';
+const DOT = 'h-[10px] w-[10px] rounded-full';
 
 /** An amount short enough for a chart's edge: "A$0", "-A$500", "US$2.5k", "A$1.2m". */
 export function axisMoney(value: number, currency: string): string {
@@ -28,14 +31,17 @@ export interface PairSide {
   money: string;
 }
 
-/** The two figures, side by side at one size. */
-export function PairFigures({ own, other }: { own: PairSide; other: PairSide }) {
+/**
+ * The two figures, side by side at one size. Each has the mark it is drawn with under them: `drawn` is 'line' over
+ * `MoneyPairChart`, whose other side is dashed, and 'bars' over `PairBars`, whose other side is hollow.
+ */
+export function PairFigures({ own, other, drawn }: { own: PairSide; other: PairSide; drawn: 'line' | 'bars' }) {
   return (
     <dl className="grid grid-cols-2 gap-[12px]" data-pair-figures>
       {[own, other].map((side, place) => (
         <div key={side.name} className="min-w-0">
           <dt className="flex items-baseline gap-[6px] text-small text-ink-2">
-            <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${place === 0 ? SOLID : HOLLOW}`} />
+            <span aria-hidden data-mark={place === 0 ? 'solid' : drawn === 'line' ? 'dashed' : 'hollow'} className={`shrink-0 ${place === 0 ? `${DOT} ${SOLID}` : drawn === 'line' ? DASHED : `${DOT} ${HOLLOW}`}`} />
             <span className="min-w-0">{side.name}</span>
           </dt>
           <dd className="mt-[4px] text-title font-bold tabular-nums text-ink">{side.value}</dd>

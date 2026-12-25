@@ -46,9 +46,17 @@ describe('the two lines', () => {
 
 describe('the figures and the rows', () => {
   it('give both sides one size and no colour', () => {
-    const { container } = render(<PairFigures own={{ name: 'Yours', value: '+20.2%', money: '+A$1,092' }} other={{ name: 'Fund', value: '-3.0%', money: '-A$90' }} />);
+    const { container } = render(<PairFigures own={{ name: 'Yours', value: '+20.2%', money: '+A$1,092' }} other={{ name: 'Fund', value: '-3.0%', money: '-A$90' }} drawn="line" />);
     expect(screen.getByText('+20.2%').className).toBe(screen.getByText('-3.0%').className);
     expect(container.innerHTML).not.toMatch(TONES);
+  });
+
+  it('mark the other side as it is drawn below: dashed over the lines, hollow over the bars', () => {
+    for (const [drawn, mark] of [['line', 'dashed'], ['bars', 'hollow']] as const) {
+      const { container, unmount } = render(<PairFigures drawn={drawn} own={{ name: 'Yours', value: '+1.0%', money: '+A$10' }} other={{ name: 'Fund', value: '+2.0%', money: '+A$20' }} />);
+      expect([...container.querySelectorAll('[data-mark]')].map((el) => el.getAttribute('data-mark'))).toEqual(['solid', mark]);
+      unmount();
+    }
   });
 
   it('draw every bar from one nought, a loss to its left', () => {

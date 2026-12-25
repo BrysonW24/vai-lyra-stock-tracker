@@ -305,7 +305,7 @@ export function VisualShowcase() {
       {frame('Opening row with a tile, add-row box', <div className="grid gap-3"><ul><OpeningRow name="Dividends" icon={Briefcase} group="discover" chevron="right">Example dividends line</OpeningRow><OpeningRow name="Example: a value" icon={Briefcase} group="discover" value="$0.80 a year">Example dividends line</OpeningRow></ul><TextField label="Ticker" hideLabel compact placeholder="Ticker" value={tickerTyped} onChange={setTickerTyped} /></div>)}
       {frame('The two ends of a scale', <EndsLine left="Below 30 oversold" right="Above 70 overbought" />)}
       {frame('One amount of money put two ways', <div className="grid gap-3">
-        <PairFigures own={{ name: 'Example companies', value: '+20.2%', money: '+A$1,092' }} other={{ name: 'Example fund', value: '+23.9%', money: '+A$1,290' }} />
+        <PairFigures own={{ name: 'Example companies', value: '+20.2%', money: '+A$1,092' }} other={{ name: 'Example fund', value: '+23.9%', money: '+A$1,290' }} drawn="line" />
         <MoneyPairChart own={[0, 300, -200, 700, 1092]} other={[0, 250, 100, 800, 1290]} days={['10 Feb 2025', '22 Dec 2026']} currency="AUD" marks={[{ at: 0, kind: 'buy' }, { at: 3, kind: 'sell' }]} label="Example: made-up companies up A$1,092 and a made-up fund up A$1,290" />
         <PairBars own={1092} other={1290} label="Example: A$1,092 beside A$1,290" />
         <ul><PairRows own="Example company" other="Example fund" rows={[{ symbol: 'EXA', own: 975, other: 416, ownText: '+A$975', otherText: '+A$416' }, { symbol: 'EXB', note: 'Sold', own: -230, other: 310, ownText: '-A$230', otherText: '+A$310' }]} /></ul>

@@ -390,7 +390,7 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   price can leave it and stay out. `ChartKeys` under it names the price (`own`) and the band (slot 0).
   `MoneyPairChart`, `PairFigures`, `PairBars`, `PairRows` and `PairKeys` (`src/components/ScreenKitPair.tsx`,
   index-fund-or-stocks-b-v3.html, 26 Dec 2026): one amount of money put two ways, yours in solid ink and the other
-  hollow or dashed. Use them where the page takes neither side: no green or red, both figures one size, rows by the
+  hollow or dashed. Tell `PairFigures` which is `drawn` under it, so its marks match. Use them where the page takes neither side: no green or red, both figures one size, rows by the
   amount put in. `AgainstIndexChart` with its wash stays for a card that is about being ahead or behind.
   `Trail` (`ScreenKitForms.tsx`): the names a reader came through, each a way back, the last where they are.
   From three names it starts with a back arrow, one step back.
