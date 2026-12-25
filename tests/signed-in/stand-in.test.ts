@@ -139,10 +139,12 @@ describe('the stand-in for Supabase', () => {
     // Asked of the job's code itself, so a new question there is a new question here.
     const open = execFileSync('python3', ['-c', 'from workers.stock_scanner.paper_idea_outcomes import STILL_OPEN; print(STILL_OPEN)'], { encoding: 'utf8' }).trim();
     const asks = (row: object) => holds(row, `or(${open})`);
-    const all = { return_5d: 1, return_20d: 2, return_60d: 3, index_entry_price: 620, index_return_60d: 2 };
+    const share = { return_5d: 1, return_20d: 2, return_60d: 3 };
+    const all = { ...share, index_entry_price: 620, index_return_5d: 1, index_return_20d: 2, index_return_60d: 3 };
     expect(asks(all)).toBe(false);
-    for (const missing of ['return_5d', 'return_20d', 'return_60d']) expect(asks({ ...all, [missing]: null }), missing).toBe(true);
-    expect(asks({ ...all, index_return_60d: null }), 'the index alone').toBe(false);
+    for (const missing of Object.keys(all).filter((key) => key.includes('return'))) expect(asks({ ...all, [missing]: null }), missing).toBe(true);
+    // With no index price at the buy, there is no index result to wait for.
+    expect(asks({ ...share, index_entry_price: null, index_return_5d: null, index_return_20d: null, index_return_60d: null }), 'no index price').toBe(false);
   });
 });
 
