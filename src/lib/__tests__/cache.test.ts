@@ -226,6 +226,32 @@ describe('cache', () => {
         expect(state.asked).toBe(6);
       });
 
+      it('counts calls that fail together as one, so the next call reaches a store that is back', async () => {
+        const state = store(timedOut);
+        await Promise.all([cacheGet('a'), cacheGet('b'), cacheGet('c')]);
+        expect(state.asked).toBe(3);
+        state.now = well;
+        expect(await upstashCommand(['INCR', 'rl'])).toBe('1');
+        expect(state.asked).toBe(4);
+      });
+
+      it('still stops asking when three moments in a row fail', async () => {
+        const state = store(timedOut);
+        for (let i = 0; i < 3; i++) await Promise.all([cacheGet('a'), cacheGet('b')]);
+        expect(state.asked).toBe(6);
+        await cacheGet('a');
+        expect(state.asked).toBe(6);
+      });
+
+      it('is tried again at once after a good health check', async () => {
+        const state = store(timedOut);
+        for (let i = 0; i < 3; i++) await cacheGet('k');
+        state.now = well;
+        await expect(upstashCommand(['INCR', 'rl'])).rejects.toThrow();
+        expect(await cacheBackendStatus()).toBe('upstash');
+        expect(await upstashCommand(['INCR', 'rl'])).toBe('1');
+      });
+
       it('lets one call through after half a minute, and an answer brings everything back', async () => {
         const state = store(timedOut);
         for (let i = 0; i < 3; i++) await cacheGet('k');

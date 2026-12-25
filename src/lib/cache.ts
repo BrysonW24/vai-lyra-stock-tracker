@@ -77,7 +77,8 @@ function upstashConfig(): { url: string; token: string } | null {
  * caller keeps the safe path it already has: the limiter counts in memory, a once-only send is not made, a member
  * read says the store did not answer. One call in each interval still goes through, and an answer ends it.
  *
- * Three failures in a row mean away, so one slow call changes nothing. A used-up plan needs only one: the store
+ * Three failures in a row mean away. Calls sent together that fail together count as one, so a single slow moment on a
+ * page with many reads changes nothing. A used-up plan needs only one: the store
  * itself said so, and it will not come back in seconds.
  */
 const FAILURES_BEFORE_AWAY = 3;
@@ -95,8 +96,9 @@ function storeAnswered(): void {
   }
 }
 
-function storeFailed(why: StoreFailure, usedUp: boolean): void {
-  failures += 1;
+/** `seen` is the count when the call was sent: if another failure was counted since, the two overlapped. */
+function storeFailed(why: StoreFailure, usedUp: boolean, seen: number): void {
+  if (failures === seen) failures += 1;
   if (!usedUp && failures < FAILURES_BEFORE_AWAY && !away) return;
   const everyMs = usedUp ? TRY_AGAIN_USED_UP_MS : TRY_AGAIN_MS;
   away = { why, tryAt: Date.now() + everyMs, everyMs };
@@ -120,6 +122,7 @@ const turnedAway = (status: number, why: StoreFailure): boolean => why === 'refu
 /** One request to the store. Every call but the health check goes through here. */
 async function send(cfg: { url: string; token: string }, path: '' | '/pipeline', body: unknown): Promise<unknown> {
   throwIfAway();
+  const seen = failures;
   let res: Response;
   let said = '';
   let json: unknown;
@@ -134,7 +137,7 @@ async function send(cfg: { url: string; token: string }, path: '' | '/pipeline',
     if (res.ok) json = await res.json();
     else said = await res.text();
   } catch (error) {
-    storeFailed(error instanceof Error && error.name === 'TimeoutError' ? 'timed-out' : 'other', false);
+    storeFailed(error instanceof Error && error.name === 'TimeoutError' ? 'timed-out' : 'other', false, seen);
     throw error;
   }
   if (res.ok) {
@@ -146,7 +149,7 @@ async function send(cfg: { url: string; token: string }, path: '' | '/pipeline',
     return json;
   }
   const why = whyRefused(res.status, said);
-  if (usedUpPlan(said) || turnedAway(res.status, why)) storeFailed(why, usedUpPlan(said));
+  if (usedUpPlan(said) || turnedAway(res.status, why)) storeFailed(why, usedUpPlan(said), seen);
   else storeAnswered();
   // A pipeline answers command by command, so its caller reads the ones that worked.
   if (res.ok && Array.isArray(json) && why === 'other') return json;
@@ -177,6 +180,8 @@ function upstashBackend(cfg: { url: string; token: string }): CacheBackend {
       if (!res.ok) throw new StoreError(whyRefused(res.status, await res.text()));
       const json = (await res.json()) as { error?: string };
       if (json.error) throw new StoreError(whyRefused(res.status, json.error));
+      // It answered, so the next call may try it now. Only that call's own answer ends being away.
+      if (away) away.tryAt = Date.now();
     },
   };
 }
