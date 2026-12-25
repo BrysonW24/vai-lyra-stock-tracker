@@ -277,7 +277,8 @@ describe('/goal, one tap down', () => {
   it('has a row to the six pictures and one to each limit', async () => {
     render(await GoalPage({}));
     const row = screen.getByRole('link', { name: /^See it in six pictures/ });
-    expect(row.getAttribute('href')).toBe('/goal/pictures?card=1');
+    // The page opens on the first card, so a card in this address would change nothing.
+    expect(row.getAttribute('href')).toBe('/goal/pictures');
     expect(row.textContent).toContain('Growth, adding, fees, spread, falls, the long run');
     expect(screen.getByRole('link', { name: /^Most in one share/ }).getAttribute('href')).toBe('/goal/pictures?limit=one-share');
     expect(screen.getByRole('link', { name: /^Deepest fall you would sit through/ }).getAttribute('href')).toBe('/goal/pictures?limit=fall');
