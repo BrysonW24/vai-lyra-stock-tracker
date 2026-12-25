@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 from tests.test_alert_log_dedupe import Repo, decision, settings, signal
 from tests.test_digest_job import THURSDAY, FakeRepo, _capture, dispatch_settings
+from tests.test_outcome_job import result, settings as outcome_settings
+from workers.stock_scanner import outcome_job
 from workers.stock_scanner.digest_job import send_digests
 from workers.stock_scanner.main import _route_signal_alert
 from workers.stock_scanner.notification_dispatch import DispatchResult
@@ -67,3 +70,36 @@ def _alert(monkeypatch, held: list[str]) -> int:
 def test_a_setup_alert_on_a_small_company_goes_only_to_its_holder(monkeypatch) -> None:
     assert _alert(monkeypatch, []) == 0
     assert _alert(monkeypatch, ["LUNR"]) == 1
+
+
+def _followed_up(monkeypatch, held: list[str], symbols: list[str]) -> list[str]:
+    sent: list[str] = []
+
+    def dispatch(_settings, **kwargs):
+        sent.append(kwargs["symbol"])
+        return DispatchResult(attempted=True, ok=True, deduped=False)
+
+    monkeypatch.setattr(outcome_job, "dispatch_notification", dispatch)
+    repo = SimpleNamespace(
+        followup_already_sent=lambda *_: False, save_alert=lambda **_: None,
+        load_portfolio_positions=lambda user_id: [SimpleNamespace(symbol=s) for s in held], load_watchlist_items=lambda user_id: [],
+    )
+    on = replace(outcome_settings(), default_user_id="u1", notification_dispatch_url="https://app.test/d", notification_dispatch_secret="s")
+    outcome_job.send_followups(repo, on, [{"outcome": result(symbol, 0, 6.0)} for symbol in symbols], [])
+    return sent
+
+
+def test_a_follow_up_on_a_small_company_goes_only_to_its_holder(monkeypatch) -> None:
+    assert _followed_up(monkeypatch, [], ["LUNR"]) == []
+    assert _followed_up(monkeypatch, ["LUNR"], ["LUNR", "SERV"]) == ["LUNR"]
+
+
+def test_a_small_company_left_out_does_not_use_up_a_follow_up(monkeypatch) -> None:
+    monkeypatch.setattr(outcome_job, "MAX_FOLLOWUPS_PER_RUN", 1)
+    assert _followed_up(monkeypatch, [], ["LUNR", "NVDA"]) == ["NVDA"]
+
+
+def test_similar_setups_never_mix_small_companies_with_the_rest() -> None:
+    night = [result("AMD", 0, 2.0), result("SERV", 0, 40.0)]
+    assert outcome_job.similar_moves(result("NVDA", 0, 9.0), night) == [2.0]
+    assert outcome_job.similar_moves(result("LUNR", 0, 9.0), night) == [40.0]
