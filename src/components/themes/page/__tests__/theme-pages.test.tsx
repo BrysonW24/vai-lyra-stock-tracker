@@ -192,7 +192,7 @@ describe('what quantum says it does not know', () => {
     await openPart('companies', slug);
     expect(screen.getByText('Six of the ten mainly in quantum listed in 2026')).toBeTruthy();
     cleanup();
-    const { container } = await openAll('money-going-in', slug);
+    const { container } = await openPart('money-going-in', slug);
     const section = [...container.querySelectorAll('section')].find((item) => item.querySelector('h2')?.textContent === 'Joined a stock market in 2026')!;
     const rows = [...section.querySelectorAll('li')].map((item) => item.textContent!);
     expect(rows).toHaveLength(6);
