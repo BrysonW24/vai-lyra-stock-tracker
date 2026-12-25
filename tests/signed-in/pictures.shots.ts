@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
 import { FALL_STATES } from './fall-states';
 import { LEARN_ACCOUNT_STATES } from './learn-account-states';
+import { LESSONS_LIST_STATES } from './lessons-list-states';
 import { LINE_STATES } from './line-states';
 import { MODEL_LAB_STATES } from './model-lab-states';
 import { SPAN_STATES } from './span-states';
@@ -213,6 +214,8 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   ...TILE_STATES,
   // Learn, Account, Support and Live trading as each page opens.
   ...LEARN_ACCOUNT_STATES,
+  // Every lesson as a tile led by its picture.
+  ...LESSONS_LIST_STATES,
   ...SPAN_STATES,
 ];
 
