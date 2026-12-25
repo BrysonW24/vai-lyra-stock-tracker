@@ -12,7 +12,7 @@ import { readStoredSessions } from '@/lib/world/stored';
 import { rankThemes } from '@/lib/world/theme-ranks';
 import { daysOf, worldOf } from '@/lib/world-today/world';
 // @ts-expect-error a plain Node module, run as it is by the picture job
-import { holds, read, startStandIn, tokenFor } from './stand-in.mjs';
+import { STAND_IN_PORT, holds, read, startStandIn, tokenFor } from './stand-in.mjs';
 
 /** The stand-in has to answer the real Supabase client the way the app uses it, or the pictures show nothing true. */
 
@@ -142,6 +142,17 @@ describe('the stand-in for Supabase', () => {
     expect(await priced('00000000-0000-4000-8000-0000000771e5')).toEqual(['KO']);
     expect(await priced(ALERTS)).toEqual(['NVDA']);
     expect(await priced(BRIEFS)).toEqual(['NVDA']);
+  });
+
+  it('has one address for the browser tests, on a port no other program is handed', () => {
+    expect(STAND_IN_PORT).toBeLessThan(32768);
+    for (const file of ['playwright.signed-in.config.ts', 'tests/signed-in/nightly-job.py']) {
+      expect(readFileSync(file, 'utf8').match(/127\.0\.0\.1:\d+/g), file).toEqual([`127.0.0.1:${STAND_IN_PORT}`]);
+    }
+    // The two workflows ask the code for it.
+    for (const file of ['.github/workflows/signed-in-pictures.yml', '.github/workflows/no-dead-ends.yml']) {
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/127\.0\.0\.1:\d/);
+    }
   });
 
   it('says why when it cannot listen, and does not hang', async () => {

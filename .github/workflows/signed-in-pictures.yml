@@ -43,7 +43,6 @@ jobs:
     timeout-minutes: 25
     env:
       NEXT_TELEMETRY_DISABLED: '1'
-      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54399
       NEXT_PUBLIC_SUPABASE_ANON_KEY: sample-anon-key
       SUPABASE_SERVICE_ROLE_KEY: sample-service-key
       REQUEST_LOG: signed-in-pictures/requests.txt
@@ -55,9 +54,12 @@ jobs:
       # Up before the build, so a page the build renders ahead of time reads sample rows, not a dead address.
       - name: Start the stand-in for Supabase
         run: |
+          # The address is the checked-out code's own, so this file never has to agree with it by hand.
+          address="http://127.0.0.1:$(node -e "import('./tests/signed-in/stand-in.mjs').then((standIn) => console.log(standIn.STAND_IN_PORT))")"
+          echo "NEXT_PUBLIC_SUPABASE_URL=$address" >> "$GITHUB_ENV"
           node tests/signed-in/stand-in.mjs > stand-in.log 2>&1 &
           echo $! > stand-in.pid
-          for attempt in $(seq 1 30); do curl -sf http://127.0.0.1:54399/ > /dev/null && exit 0; sleep 1; done
+          for attempt in $(seq 1 30); do curl -sf "$address/" > /dev/null && exit 0; sleep 1; done
           cat stand-in.log; exit 1
       - name: Build (against the stand-in)
         run: npm run build

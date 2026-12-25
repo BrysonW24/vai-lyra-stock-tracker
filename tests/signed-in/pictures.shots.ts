@@ -96,6 +96,12 @@ const pairing = (lastsMs: number) => async (page: Page) => {
     route.fulfill({ json: { ok: true, url: 'https://t.me/sample_lyra_bot?start=sample-token', expiresAt: new Date(Date.now() + lastsMs).toISOString() } }));
   await page.addInitScript(() => { window.open = () => null; });
 };
+/** The road is drawn from a library's own file, read by the build under test. When that is down the card says so, which is a screen too. */
+const ROAD_OR_FAILED = /^(Would have reached |Where those stretches ended$|The market history did not load)/;
+const toTheGoal = async (page: Page) => {
+  await page.getByRole('radio', { name: /^To 20\d\d$/ }).click();
+  await expect(page.getByText(ROAD_OR_FAILED).first()).toBeVisible({ timeout: 30_000 });
+};
 const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promise<void> })[] = [
   { name: 'telegram-not-connected', path: '/telegram', user: reader('new-reader@example.test') },
   {
@@ -121,9 +127,10 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
     },
   },
   // The goal's three readers: set today, behind its path, ahead of it. A reader with no goal is in every Home above.
-  { name: 'home-goal', path: '/?goal=1', user: reader('goal-set-reader@example.test') },
-  { name: 'home-goal', path: '/?goal=1', user: reader('goal-behind-reader@example.test') },
-  { name: 'home-goal', path: '/?goal=1', user: reader('goal-ahead-reader@example.test') },
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-set-reader@example.test'), open: toTheGoal },
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-behind-reader@example.test'), open: toTheGoal },
+  { name: 'home-goal', path: '/?goal=1', user: reader('goal-ahead-reader@example.test'), open: toTheGoal },
+  { name: 'goal', path: '/goal', user: reader('goal-behind-reader@example.test'), open: async (page) => { await expect(page.getByText(ROAD_OR_FAILED).first()).toBeAttached({ timeout: 30_000 }); } },
   { name: 'goal-set', path: '/goal/set', user: reader('goal-behind-reader@example.test') },
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },
   // Did stronger flags pay, from made-up flags: the chart, a bar pressed, how sure it is, and a band too small to draw.

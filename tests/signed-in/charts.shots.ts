@@ -153,6 +153,9 @@ for (const { name, path, chart, user = charts, open, noMap } of FRAMES) {
         expect(new URL(page.url()).pathname).toBe(path);
         // An iPhone lays its scroll bars over the page. Safari's engine on Linux draws bars that cover the edge.
         if (engine === 'webkit') await page.addStyleTag({ content: '::-webkit-scrollbar { display: none; }' });
+        // On a laptop Home draws one column, then moves every card into two once the app starts, which makes each card
+        // anew. The two columns are what a laptop reader sees, so they are what is measured and pictured.
+        if (path === '/' && width >= 1100) await expect(page.locator('[data-home-wide]')).toBeVisible({ timeout: 30_000 });
         await expect(chart(page).first()).toBeVisible({ timeout: 30_000 });
         if (!noMap) await expect(page.locator(`${MAP}:visible`).first()).toBeVisible();
         await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => undefined);

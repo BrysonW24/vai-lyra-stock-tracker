@@ -42,13 +42,19 @@ export async function WhatIsNew({ symbol }: { symbol: string }) {
   const olderHref = olderPage(symbol, items, all);
   const numbers = items.length ? dotsFor(symbol, await readDoing(symbol), items).rows : {};
   const card = <WhatIsNewCard items={items} numbers={numbers} olderHref={olderHref} />;
-  return more ? <Suspense fallback={card}><WithResults symbol={symbol} numbers={numbers} /></Suspense> : card;
+  return more ? <Suspense fallback={card}><WithResults symbol={symbol} numbers={numbers} olderBefore={olderHref} /></Suspense> : card;
 }
 
-/** Results have no dot on the price line, so the other rows keep their numbers when it joins them. Older quarters came with them, so the full list is looked at again. */
-async function WithResults({ symbol, numbers }: { symbol: string; numbers: Record<string, number> }) {
+/**
+ * Results have no dot on the price line, so the other rows keep their numbers when it joins them. Older quarters came with
+ * them, so the full list is looked at again. When that second look fails, in whole or in part, the first answer stands:
+ * the row never goes away because a read did not come back.
+ */
+async function WithResults({ symbol, numbers, olderBefore }: { symbol: string; numbers: Record<string, number>; olderBefore?: string }) {
   const items = await readRowsWithResults(symbol);
-  return <WhatIsNewCard items={items} numbers={numbers} olderHref={olderPage(symbol, items, await eventsNow(symbol).catch(() => null))} />;
+  const all = await eventsNow(symbol).catch(() => null);
+  const sure = all !== null && all.failed.length === 0;
+  return <WhatIsNewCard items={items} numbers={numbers} olderHref={olderPage(symbol, items, all) ?? (sure ? undefined : olderBefore)} />;
 }
 
 /** The page of every event, when it has something this card does not. */
