@@ -108,8 +108,33 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {}, in
   const orderedDays = [...days].sort(([a], [b]) => b.localeCompare(a));
   const newestDay = rows.map((row) => dayOf(spec, row, zone)).filter(Boolean).sort().pop();
 
+  // The finding leads (v3 review, money screens, 5): the newest day stored, above the tables to pick from. The card
+  // is drawn for every table, so the tabs under it stay where they are when a reader taps to an empty table or one
+  // that cannot be read; its words then say which, and are not said again below.
+  const lead = allDown ? null : (
+    <section className="terminal-panel rounded-panel p-4" aria-label={NEWEST[spec.table]}>
+      {unavailable ? (
+        <>
+          <HeadlineFigure label={NEWEST[spec.table]} value="Not read" />
+          <p className="mt-1 text-xs text-ink-3"><Sentences plain headline="This table cannot be read just now." lines={['Lyra shows nothing rather than guess.']} /></p>
+        </>
+      ) : rows.length === 0 ? (
+        <>
+          <HeadlineFigure label={NEWEST[spec.table]} value="None yet" />
+          <p className="mt-1 text-xs text-ink-3"><Sentences plain headline="Nothing stored here yet." lines={['The job that fills it has not written a row.']} /></p>
+        </>
+      ) : (
+        <>
+          <HeadlineFigure label={NEWEST[spec.table]} value={newestDay ? SHORT.format(new Date(`${newestDay}T12:00:00Z`)) : '-'} />
+          {readAt && <p className="mt-1 text-xs text-ink-3">{/^\d{4}-\d{2}-\d{2}$/.test(readAt) ? 'The day Lyra stored it' : <>{spec.writtenWord} <LocalTime iso={readAt} /></>}</p>}
+        </>
+      )}
+    </section>
+  );
+
   return (
     <div className="space-y-3">
+      {lead}
       <Chips oneRow label="Stored tables" value={spec.table}
         onChange={(value) => { setTab(value as typeof tab); setShown(FIRST); setOpen(null); }}
         options={tables.map((t) => ({ value: t.spec.table, label: t.spec.title }))} />
@@ -128,16 +153,8 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {}, in
         )
       ) : (
         <>
-          {unavailable ? (
-            <p className="text-sub text-ink-2"><Sentences plain headline="This table cannot be read just now." lines={['Lyra shows nothing rather than guess.']} /></p>
-          ) : rows.length === 0 ? (
-            <p className="text-sub text-ink-2"><Sentences plain headline="Nothing stored here yet." lines={['The job that fills it has not written a row.']} /></p>
-          ) : (
+          {unavailable || rows.length === 0 ? null : (
             <>
-              <section className="terminal-panel rounded-panel p-4" aria-label={NEWEST[spec.table]}>
-                <HeadlineFigure label={NEWEST[spec.table]} value={newestDay ? SHORT.format(new Date(`${newestDay}T12:00:00Z`)) : '-'} />
-                {readAt && <p className="mt-1 text-xs text-ink-3">{/^\d{4}-\d{2}-\d{2}$/.test(readAt) ? 'The day Lyra stored it' : <>{spec.writtenWord} <LocalTime iso={readAt} /></>}</p>}
-              </section>
               {orderedDays.map(([day, dayRows]) => (
                 <section key={day || 'undated'} className="space-y-2" aria-label={day ? DAY.format(new Date(`${day}T12:00:00Z`)) : 'Undated'}>
                   {day && <GroupLabel>{DAY.format(new Date(`${day}T12:00:00Z`))}</GroupLabel>}
