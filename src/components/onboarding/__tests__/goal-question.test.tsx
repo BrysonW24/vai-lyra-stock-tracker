@@ -175,7 +175,8 @@ describe('the goal question in setup', () => {
     render(<GoalQuestion onNext={() => {}} />);
     expect(DRAWN.status).toBe('ready');
     expect(await screen.findByText('The past replayed.')).toBeTruthy();
-    expect(screen.queryByRole('link')).toBeNull();
+    // The credit for the market figures opens in a new tab and stays. Nothing leads to another page of the app.
+    expect(document.querySelector('a[href^="/"]')).toBeNull();
     expect(screen.queryByText('Add a monthly amount')).toBeNull();
   });
 
