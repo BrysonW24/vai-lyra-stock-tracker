@@ -24,7 +24,7 @@ const proposal: BotRun = {
 };
 
 const button = (name: string) => screen.getByRole('button', { name });
-const approve = 'Approve paper fill';
+const approve = 'Approve practice fill';
 
 async function openDraft(...responses: (BotRun | Promise<Response>)[]) {
   const requests: Array<{ action: string; intent?: Intent; token?: string }> = [];
@@ -40,14 +40,14 @@ async function openDraft(...responses: (BotRun | Promise<Response>)[]) {
     return next instanceof Promise ? next : Response.json(next);
   });
   render(<PaperBotView />);
-  await screen.findByText('No paper trades yet.');
-  expect(screen.queryByText(/Check the paper account before trying again/)).toBeNull();
-  fireEvent.click(button('Propose a paper trade'));
+  await screen.findByText('No practice trades yet.');
+  expect(screen.queryByText(/Check the practice account before trying again/)).toBeNull();
+  fireEvent.click(button('Propose a practice trade'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Ticker' }), { target: { value: 'msft' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Shares' }), { target: { value: '3' } });
   expect(requests).toEqual([]);
-  fireEvent.click(button('Review paper trade'));
-  await screen.findByRole('region', { name: 'Paper trade checks' });
+  fireEvent.click(button('Review practice trade'));
+  await screen.findByRole('region', { name: 'Practice trade checks' });
   expect(requests).toMatchObject([{ action: 'propose', symbol: 'MSFT', quantity: 3, tour: false }]);
   return requests;
 }
@@ -62,7 +62,7 @@ it('keeps a blocked review on screen and only sends the proposal', async () => {
   expect(screen.getByText('Insufficient practice cash.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: approve })).toBeNull();
   fireEvent.click(button('Change the order'));
-  expect(button('Review paper trade')).toBeTruthy();
+  expect(button('Review practice trade')).toBeTruthy();
   expect(requests.map((request) => request.action)).toEqual(['propose']);
 });
 
@@ -82,9 +82,9 @@ it('uses the replacement review for approval and waits for the approved intent a
   );
   expect(button(approve)).toBeTruthy();
   fireEvent.click(button('Cancel'));
-  fireEvent.click(button('Propose a paper trade'));
+  fireEvent.click(button('Propose a practice trade'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Shares' }), { target: { value: '4' } });
-  fireEvent.click(button('Review paper trade'));
+  fireEvent.click(button('Review practice trade'));
   const consent = await screen.findByRole('button', { name: approve });
   expect(requests).toMatchObject([
     { action: 'propose', quantity: 3 },
@@ -98,7 +98,7 @@ it('uses the replacement review for approval and waits for the approved intent a
   await act(async () => {
     release(Response.json({ ok: true, status: 'approved', intent: approved, token: 'approved-two' }));
   });
-  await screen.findByRole('heading', { name: 'Paper filled' });
+  await screen.findByRole('heading', { name: 'Practice trade filled' });
   expect(requests).toHaveLength(4);
   expect(requests[3]).toEqual({ action: 'execute', tour: false, intent: approved, token: 'approved-two' });
   expect(screen.queryByRole('button', { name: approve })).toBeNull();
@@ -114,6 +114,6 @@ it.each([
   await screen.findByText('Could not run.');
   expect(requests.map((request) => request.action)).toEqual(['propose', 'approve']);
   expect(screen.queryByRole('button', { name: approve })).toBeNull();
-  expect(screen.queryByRole('heading', { name: 'Paper filled' })).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Practice trade filled' })).toBeNull();
   expect(button('Change the order')).toBeTruthy();
 });

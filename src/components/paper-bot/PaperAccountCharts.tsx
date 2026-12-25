@@ -229,7 +229,7 @@ function BenchmarkChart({
   ];
 
   if (allSeries.length === 0) {
-    return <p className="text-xs text-ink-dim/80 py-4 text-center">No benchmark data yet - execute a paper trade to start tracking</p>;
+    return <p className="text-xs text-ink-dim/80 py-4 text-center">No benchmark data yet - execute a practice trade to start tracking</p>;
   }
 
   const allValues = allSeries.flatMap(s => s.points);
@@ -354,7 +354,7 @@ function BenchmarkChart({
 
       <p className="mt-2 text-xs text-ink-dim/80">
         All series indexed to 100 at start. NASDAQ + ASX 200 are the last 30 days of live Yahoo Finance
-        data; Session is your live paper run, which spans a different (usually shorter) window - so the
+        data; Session is your live practice run, which spans a different (usually shorter) window - so the
         lines share an index, not a calendar. Compare the shapes, not a head-to-head % return.
       </p>
     </div>
