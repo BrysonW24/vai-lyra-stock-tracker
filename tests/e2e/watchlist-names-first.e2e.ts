@@ -52,6 +52,8 @@ for (const width of [320, 375, 430]) {
     await page.goto('/watchlist');
     const row = page.locator('[data-watch-list] > li', { hasText: 'AMD' }).first();
     await row.getByRole('button', { name: 'AMD details', exact: true }).click();
+    // Edit level sits one tap down, in the opened name's More row.
+    await row.locator('[data-row-more] summary').click();
     await row.getByRole('button', { name: 'Edit watch rule for AMD' }).click();
 
     const form = page.locator('#watch-rule');

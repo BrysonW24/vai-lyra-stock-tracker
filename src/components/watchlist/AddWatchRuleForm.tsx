@@ -21,6 +21,7 @@ import { tradeCurrency } from '@/lib/symbols';
 import { quoteWhen, quotedPriceLine, type QuoteWhen } from '@/lib/price-as-of';
 import { WATCH_FORM_MORE_EVENT } from '@/components/watchlist/WatchlistIntro';
 import { useAlertSheetOpen, useLevelHeld } from '@/components/watchlist/BookAlerts';
+import { holdInView } from '@/components/watchlist/hold-in-view';
 import { savedButHeld } from '@/lib/alert-status';
 import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 
@@ -60,6 +61,8 @@ export function AddWatchRuleForm({ scored, onTour = false }: { scored?: readonly
   const [editing, setEditing] = useState<{ id: string; symbol: string } | null>(null);
   const [focused, setFocused] = useState(false);
   const [more, setMore] = useState(false);
+  // How many edits were asked for: each one brings the form into view, the same name twice included.
+  const [edits, setEdits] = useState(0);
   const [activeIdx, setActiveIdx] = useState(-1);
   // While More is open the line under the list names the score bands (the render's "Adding" frame).
   useEffect(() => {
@@ -81,16 +84,20 @@ export function AddWatchRuleForm({ scored, onTour = false }: { scored?: readonly
       if (item.notes || (item.targetSignalScore != null && item.targetSignalScore !== WATCH_SCORE)) setMore(true);
       setErrors({});
       setStatus({ type: 'idle' });
-      // The form is under the list. Focus moves nothing (Safari's own jump to a focused box stops a scroll already
-      // under way), then the form's top goes under the page's top bar, so the bottom bar never covers its boxes.
-      window.requestAnimationFrame(() => {
-        document.querySelector<HTMLInputElement>('#watch-rule input[name="targetPrice"]')?.focus({ preventScroll: true });
-        document.getElementById('watch-rule')?.scrollIntoView?.({ block: 'start' });
-      });
+      setEdits((count) => count + 1);
     };
     window.addEventListener(WATCHLIST_EDIT_EVENT, edit);
     return () => window.removeEventListener(WATCHLIST_EDIT_EVENT, edit);
   }, []);
+
+  // The form is under the list. Once the edit is drawn, the price box takes focus without moving the page, then the
+  // form's top goes under the page's top bar and stays there while the rows above it are still filling in.
+  useEffect(() => {
+    const form = document.getElementById('watch-rule');
+    if (edits === 0 || !form) return;
+    form.querySelector<HTMLInputElement>('input[name="targetPrice"]')?.focus({ preventScroll: true });
+    return holdInView(form);
+  }, [edits]);
 
   const query = formData.symbol.trim().toUpperCase();
   const editingId = editing && editing.symbol === query ? editing.id : null;
