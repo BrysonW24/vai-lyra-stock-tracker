@@ -31,7 +31,7 @@ const REPORT = arg('report');
 const require = createRequire(join(process.env.PLAYWRIGHT_FROM ?? root, 'noop.js'));
 const { chromium } = require('playwright-core');
 
-const DYNAMIC = { '/tickers/[symbol]': '/tickers/NVDA', '/ipos/[symbol]': '/ipos/FIGR', '/themes/[slug]': null };
+const DYNAMIC = { '/tickers/[symbol]': '/tickers/NVDA', '/ipos/[symbol]': '/ipos/FIGR', '/themes/[slug]': null, '/themes/[slug]/[part]': '/themes/cybersecurity/where-the-money-is', '/themes/[slug]/[part]/all': '/themes/cybersecurity/funds/all', '/themes/[slug]/idea': '/themes/cybersecurity/idea' };
 
 function deriveRoutes(dir = join(root, 'src/app'), prefix = '') {
   const out = [];
