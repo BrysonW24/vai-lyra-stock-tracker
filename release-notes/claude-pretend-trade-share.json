@@ -1,8 +1,0 @@
-{
-  "title": "See how big a pretend trade is",
-  "highlights": [
-    "When you try a share with pretend money, Lyra now says how much of your practice account it would be, counting any you already hold.",
-    "The practice account names its money before you sign in too: US$5,000, not $5,000."
-  ],
-  "bump": "patch"
-}

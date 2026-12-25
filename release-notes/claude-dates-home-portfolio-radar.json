@@ -1,9 +1,0 @@
-{
-  "title": "Dates on Portfolio, Home and Radar are the figures' own",
-  "highlights": [
-    "Portfolio says which close your total is from, and says \"Worth now\" only while the market is open and every price is live.",
-    "Radar names the close its scores are from, not the day the prices were read.",
-    "On Home, a card names one day only when everything on it is from that day. Otherwise each row says its own.",
-    "The exchange rate in a two-currency total shows the rate's own day."
-  ]
-}

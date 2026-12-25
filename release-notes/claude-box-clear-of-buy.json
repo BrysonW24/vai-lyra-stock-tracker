@@ -1,7 +1,0 @@
-{
-  "title": "What is wrong with a stop or target stays in view",
-  "highlights": [
-    "On a short phone, the words under a stop or target you are typing, such as \"Needs to be above the price.\", no longer sit behind the Buy button."
-  ],
-  "bump": "patch"
-}
