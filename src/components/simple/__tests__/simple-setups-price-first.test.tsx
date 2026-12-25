@@ -27,8 +27,8 @@ const strong = (symbol: string, extra: Partial<SignalRow> = {}): SignalRow => ({
   priceFinal: true, priceDay: '2026-12-11', scoredOn: 'daily', volumeRatio: 2, distanceFromLow: 30, priceVsSma50: -4, ...extra,
 });
 const account = (signals: SignalRow[]): DashboardData => ({ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', signals, watchlist: [], portfolio: [] }) as DashboardData;
-/** The rows that are names, without the card's last row, which opens the radar. */
-const names = () => screen.getAllByRole('listitem').filter((row) => !within(row).queryByText('Open radar'));
+/** The rows that are names, without the card's last two rows, which open the radar and ask Lyra. */
+const names = () => screen.getAllByRole('listitem').filter((row) => !within(row).queryByText(/^(Open radar|Ask about this)$/));
 
 it('reads the price and the move on the day it closed, and no score anywhere on the card', () => {
   const { container } = render(<SimpleSetups data={account([strong('AAA')])} />);
@@ -90,14 +90,15 @@ it('keeps the order by score, highest first, though no row prints it', () => {
   expect(names().map((row) => within(row).getByRole('link').getAttribute('href'))).toEqual(['/tickers/TOP', '/tickers/MID', '/tickers/LOW']);
 });
 
-it('ends in a row that opens the radar, and says how many names Lyra scores', () => {
+it('ends its names in a row that opens the radar and says how many names Lyra scores, then asks about the first name', () => {
   render(<SimpleSetups data={account([strong('AAA'), strong('BBB'), { ...strong('CCC'), status: 'no_signal', score: 40 }])} />);
   const radar = screen.getByRole('link', { name: /Open radar/ });
   expect(radar.getAttribute('href')).toBe('/radar');
   expect(radar.textContent).toContain('All 3 names Lyra is watching');
-  // It is the last row, after the names.
+  // It comes after the names, and only Ask about this comes after it (ask-next-steps-v3.html, A2).
   const rows = screen.getAllByRole('listitem');
-  expect(rows[rows.length - 1]?.contains(radar)).toBe(true);
+  expect(rows[rows.length - 2]?.contains(radar)).toBe(true);
+  expect(rows[rows.length - 1]?.textContent).toContain('Why is AAA on this list?');
 });
 
 const day = (n: number, close: number | null) => ({ day: `2026-12-${String(n).padStart(2, '0')}`, close });

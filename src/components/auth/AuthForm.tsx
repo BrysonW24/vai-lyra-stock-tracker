@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { forgetCardChats } from '@/components/chat/card-answers';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { forgetOwner } from '@/lib/device-owner';
 import { fillFromAccount } from '@/lib/own-from-account';
@@ -107,6 +108,8 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
       else {
         forgetOwner();
         void fillFromAccount();
+        // A session that ran out was never signed out of, so its answers are cleared here too.
+        forgetCardChats();
         router.push('/');
         router.refresh();
       }

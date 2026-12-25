@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell, Clock, Eye, History, Mail, ShieldCheck, SlidersHorizontal, Sparkles, Sun, User, type LucideIcon } from 'lucide-react';
 import { GitHubMark } from '@/components/GitHubMark';
+import { forgetCardChats } from '@/components/chat/card-answers';
 import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { WhoCard } from '@/components/ScreenKitCards';
 import { PageHeader } from '@/components/ScreenKitForms';
@@ -115,6 +116,7 @@ export function AccountHub({ yourFeedback = false }: { /** Feedback becomes a Gi
     if (!supabase) return;
     signOutOfThisDevice(supabase.auth);
     forgetAccount();
+    forgetCardChats();
     router.push('/welcome');
     router.refresh();
   }

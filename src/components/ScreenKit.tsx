@@ -336,7 +336,7 @@ export function PlainRow({
  * this" with the question written out under it ("Why did NVDA move today?"), so a reader sees what will be
  * asked before the tap. The whole row is one button, 52px or taller; a long question wraps and is never cut.
  * `onAsk` is handed the question exactly as it is shown, to open Ask with it:
- * `onAsk={(question) => openLauncher('chat', question)}`. One a card, last in it. It is its own list with a
+ * `onAsk={(question) => openLauncher('chat', { question, card })}`. One a card, last in it. It is its own list with a
  * line above it, so it sits under rows, a chart or a legend alike. With no question there is no row: a card
  * never offers to ask something it cannot name.
  */

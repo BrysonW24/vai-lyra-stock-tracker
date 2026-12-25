@@ -9,6 +9,7 @@ import type { DashboardData } from '@/types/scanner';
 import type { SetupStatus } from '@/lib/setup-status';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { SimpleGovernment } from '@/components/simple/SimpleGovernment';
+import { askWhatMoved } from '@/components/chat/card-questions';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { SimpleBook } from '@/components/simple/SimpleBook';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
@@ -113,7 +114,7 @@ export function homeWidgets({
     { id: 'watching', node: <CardErrorBoundary><SimpleWatching data={data} /></CardErrorBoundary> },
     { id: 'setups', node: <CardErrorBoundary>{setupsSlot ?? <SimpleSetups data={data} />}</CardErrorBoundary> },
     // With no real move to show there is no card at all: an empty box only said it was empty.
-    { id: 'movers', node: moves.length ? <CardErrorBoundary><SimpleBiggestMoves moves={moves} /></CardErrorBoundary> : null },
+    { id: 'movers', node: moves.length ? <CardErrorBoundary><SimpleBiggestMoves moves={moves} ask={askWhatMoved(data)} /></CardErrorBoundary> : null },
     {
       id: 'coming-up',
       node: comingUpSlot ?? (

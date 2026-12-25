@@ -23,9 +23,9 @@ export function WatchTags({ scan, sourced = [] }: { scan: readonly WatchReason[]
  * "Why it is one to watch" as mockups/ticker-v3.html draws it (frames 1 and 2): the reasons as grey tags, then
  * the row "Lyra's score" with the number. The row opens to the band, the line it is judged against, the read in
  * sentences and "What moves the score". A name that is not one to watch has no reasons, so its card is the score
- * row alone. `tags` takes the place of the scan's own tags, for a page that also reads contracts and purchases.
+ * row alone. `ask` is the card's last row, "Ask about this". `tags` takes the place of the scan's own tags, for a page that also reads contracts and purchases.
  */
-export function WhyOneToWatch({ signal, mode, tags }: { signal: SignalRow; mode: TickerPageMode; tags?: ReactNode }) {
+export function WhyOneToWatch({ signal, mode, tags, ask }: { signal: SignalRow; mode: TickerPageMode; tags?: ReactNode; ask?: ReactNode }) {
   const solo = mode === 'solo';
   const shown = figuresShown(signal, mode);
   const scan = scanReasons(signal, solo);
@@ -57,6 +57,8 @@ export function WhyOneToWatch({ signal, mode, tags }: { signal: SignalRow; mode:
           ) : null}
         </div>
       </OpeningRow>
+      {/* The row above already draws the line between them. */}
+      {ask ? <li className="empty:hidden [&>ul]:border-t-0">{ask}</li> : null}
     </ListCard>
   );
 }

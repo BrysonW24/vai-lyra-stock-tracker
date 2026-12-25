@@ -16,7 +16,9 @@ import type { DashboardData, SignalRow } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { SAMPLE_MACRO_LINE, catalystListLines, scanBasisLine, screenLine } from '@/lib/ai/scan-basis';
 import { dataSourceWords } from '@/lib/data-source-words';
-import { strongSetups } from '@/lib/strong-setups';
+import { isStrongSetup, strongSetups } from '@/lib/strong-setups';
+import { moveDayWords } from '@/lib/home-words';
+import { watchReasons } from '@/lib/watch-reasons';
 import type { CloseSetups } from '@/lib/updates/solo-read';
 import { sessionLabel } from '@/lib/updates/view';
 import { derivePrimeSetups } from '@/lib/prime-setups';
@@ -345,19 +347,27 @@ function soloMarketLines(close: CloseSetups | null): string[] {
 const signalLine = (s: SignalRow) =>
   `- ${s.symbol}: ${scorePhrase(s.score, s.scoreDelta)}, RSI ${s.rsi.toFixed(1)} (${rsiBandWord(s.rsi).text}), MACD ${s.macdState}, vol ${formatVolumeRatio(s.volumeRatio)}, ${plainStatus(s.status)}`;
 
+/** The day's move with its day, then the reasons its card shows, from the same function, so Ask and the card agree. */
+function moveAndReasons(s: SignalRow, solo: boolean): string {
+  const move = isKnown(s.priceChange1d) ? `Price ${formatSignedPercent(s.priceChange1d)} ${moveDayWords([s])}` : "Day's move not read";
+  const reasons = isStrongSetup(s.status) ? watchReasons(s, solo).map(({ long }) => long) : [];
+  return `${move}.${reasons.length ? ` One to watch because: ${reasons.join('; ')}.` : ''}`;
+}
+
 /**
  * The scan row of each name the question is about. TOP SIGNALS is only the eight highest, so any other scanned
  * name reached the model with no score at all, and it gave another figure about that name as its score.
  */
-function askedNameLines(signals: SignalRow[], asked: string[]): string[] {
+function askedNameLines(signals: SignalRow[], asked: string[], solo: boolean): string[] {
   const rows = asked.flatMap((symbol) => signals.find((s) => s.symbol === symbol) ?? []);
   if (rows.length === 0) return [];
   return [
     "NAMES ASKED ABOUT, OR WHOSE PAGE IS OPEN (this score is the one on the name's own page and on the card under your answer; no other figure out of 100 is its score):",
     ...rows.map((s) => {
       const parts = buildScoreBreakdown(s.scoreBreakdown).filter((part) => part.value !== null);
-      return `${signalLine(s)}${isKnown(s.score) && parts.length ? `. Points: ${parts.map((part) => `${part.label} ${part.value} of ${part.max}`).join(', ')}` : ''}`;
+      return `${signalLine(s)}${isKnown(s.score) && parts.length ? `. Points: ${parts.map((part) => `${part.label} ${part.value} of ${part.max}`).join(', ')}` : ''}. ${moveAndReasons(s, solo)}`;
     }),
+    "A name with reasons is one to watch: Home's Ones to watch list and its own page show those reasons, so give them when asked why it is there. Lyra does not know why a price moved: give the move, say so, and never say a dated item caused it.",
   ];
 }
 
@@ -479,7 +489,7 @@ export function buildGrounding(
   for (const s of topSignals) {
     lines.push(signalLine(s));
   }
-  lines.push(...askedNameLines(data.signals, asked));
+  lines.push(...askedNameLines(data.signals, asked, soloMode));
 
   // Every name the engine calls a strong setup - the same list and count the Updates page shows. The
   // prime list below is a stricter subset; "which names are strong" is answered from THIS list.
