@@ -35,8 +35,7 @@ export function WhatIsNewCard({ items, numbers = {} }: { items: readonly NewItem
  * A name whose accounts were not kept shows its other rows at once, and its results join them when the page has read them.
  */
 export async function WhatIsNew({ symbol }: { symbol: string }) {
-  const items = await readNewRows(symbol);
-  const more = await resultsMayCome(symbol);
+  const [items, more] = await Promise.all([readNewRows(symbol), resultsMayCome(symbol)]);
   if (items.length === 0 && !more) return null;
   const numbers = items.length ? dotsFor(symbol, await readDoing(symbol), items).rows : {};
   const card = <WhatIsNewCard items={items} numbers={numbers} />;

@@ -23,12 +23,15 @@ export const readNew = cache(async (symbol: string): Promise<readonly NewReason[
   return found[symbol.toUpperCase()] ?? found[symbol] ?? [];
 });
 
+/** What was kept as this view began, looked up once, so the first rows and the wait for results never disagree. */
+const quartersAtStart = cache((symbol: string) => keptQuarters(symbol).catch(() => null));
+
 /**
  * The name's latest results, from the accounts already kept, so the page never waits on SEC. When they are missing or a
  * day old they are read once the page has answered, unless the page's own read of the accounts got there first.
  */
 const readResults = cache(async (symbol: string): Promise<NewItem | null> => {
-  const [quarters, index] = await Promise.all([keptQuarters(symbol).catch(() => null), keptFilingIndex(symbol).catch(() => null)]);
+  const [quarters, index] = await Promise.all([quartersAtStart(symbol), keptFilingIndex(symbol).catch(() => null)]);
   if (quartersAreDue(quarters)) after(() => refreshQuarters(symbol));
   return resultsItem(quarters, index?.filings ?? [], new Date());
 });
@@ -41,7 +44,7 @@ export const readNewRows = cache(async (symbol: string): Promise<readonly NewIte
 
 /** True when none of the name's accounts were kept as this view began, so its results row may still come. Only a scanned name's are kept. */
 export const resultsMayCome = cache(async (symbol: string): Promise<boolean> =>
-  SCANNED_NAMES.some(([scanned]) => scanned === symbol.toUpperCase()) && (await keptQuarters(symbol).catch(() => null)) === null);
+  SCANNED_NAMES.some(([scanned]) => scanned === symbol.toUpperCase()) && (await quartersAtStart(symbol)) === null);
 
 /**
  * The same rows once this view's own read of the accounts is back, the one "How it makes money" is drawn from: a first

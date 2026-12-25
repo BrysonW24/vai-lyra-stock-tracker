@@ -10,14 +10,15 @@ import { Writable } from 'node:stream';
 import { readNewRows, readRowsWithResults, resultsMayCome } from '@/components/tickers/read-new';
 import { WhatIsNew } from '@/components/tickers/WhatIsNew';
 import { SCANNED_NAMES } from '@/lib/sec/names';
+import { keptQuarters, refreshQuarters } from '@/lib/sec/read';
 
-const mocks = vi.hoisted(() => ({ kept: new Map<string, unknown>(), later: [] as (() => Promise<unknown>)[], down: false }));
+const mocks = vi.hoisted(() => ({ kept: new Map<string, unknown>(), later: [] as (() => Promise<unknown>)[], down: false, database: null as Promise<void> | null }));
 vi.mock('@/lib/cache', () => ({
   cacheGet: async (key: string) => (mocks.down ? null : mocks.kept.get(key) ?? null),
   cacheSet: async (key: string, value: unknown) => { if (mocks.down) return false; mocks.kept.set(key, value); return true; },
 }));
 vi.mock('next/server', () => ({ after: (work: () => Promise<unknown>) => { mocks.later.push(work); } }));
-vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => { throw new Error('no database'); } }));
+vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => { await mocks.database; throw new Error('no database'); } }));
 
 const [SYMBOL, SECOND, THIRD, FOURTH] = SCANNED_NAMES.map(([symbol]) => symbol) as [string, string, string, string];
 const NOW = Date.parse('2026-12-07T00:00:00Z');
@@ -34,6 +35,7 @@ beforeEach(() => {
   mocks.kept.clear();
   mocks.later.length = 0;
   mocks.down = false;
+  mocks.database = null;
   vi.stubGlobal('fetch', sec);
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
 });
@@ -51,6 +53,9 @@ it('shows on the view after the first, and the first never waits for SEC', async
   expect(mocks.later).toHaveLength(1);
 });
 
+/** The accounts read and kept while the card still waits for the database, as "How it makes money" does. */
+const readAccountsMeanwhile = async () => { await refreshQuarters(SYMBOL); expect(await keptQuarters(SYMBOL)).not.toBeNull(); };
+
 /** The page's card as the server sends it, once every read is back. */
 const page = (symbol: string) => new Promise<string>((done, fail) => {
   let html = '';
@@ -65,6 +70,15 @@ it('shows on the first view too, from the read of the accounts the page makes an
   for (const work of mocks.later.splice(0)) await work();
   expect(sec.mock.calls).toHaveLength(asked);
   expect(await resultsMayCome(SYMBOL)).toBe(false);
+});
+
+it('still shows on a first view whose database answers after SEC has been read', async () => {
+  let answer = () => {};
+  mocks.database = new Promise((done) => { answer = done; });
+  const sent = page(SYMBOL);
+  await readAccountsMeanwhile();
+  answer();
+  expect(await sent).toContain('Sales up 22% on a year earlier');
 });
 
 it('a name outside the scan waits for nothing', async () => {
