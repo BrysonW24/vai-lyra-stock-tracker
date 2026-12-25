@@ -21,6 +21,9 @@ export default defineConfig({
   reporter: 'list',
   use: {
     ...devices['Desktop Chrome'],
+    // One press that cannot land fails in 20 seconds and not in the whole two minutes. The reasons are printed once the
+    // run ends, and a few such presses used to outlast the job, so it was stopped with nothing said.
+    actionTimeout: 20_000,
     baseURL: `http://localhost:${PORT}`,
     timezoneId: 'Australia/Sydney',
     locale: 'en-AU',
