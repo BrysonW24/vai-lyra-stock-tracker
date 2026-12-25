@@ -47,7 +47,7 @@ const goalCard = (currentTarget: number | null) => (
     actions={[]} currency="USD" bookValue={48_210} cash={0} currentTarget={currentTarget} canSetTarget editing
   />
 );
-const amount = (page: ReturnType<typeof within>) => page.getByRole<HTMLInputElement>('textbox', { name: 'Your goal amount' });
+const amount = (page: ReturnType<typeof within>) => page.getByRole('textbox', { name: 'Your goal amount' }) as HTMLInputElement;
 
 describe("Home's goal, typed in before the app has started", () => {
   it.each([['no goal yet', null], ['a goal already saved', 100_000]])('keeps the amount and saves it, with %s', async (_, saved) => {
@@ -69,9 +69,9 @@ describe("Home's goal, typed in before the app has started", () => {
 });
 
 describe("the kit's boxes, typed in before the app has started", () => {
-  function Two({ heard }: { heard: (value: string) => void }) {
+  function Two({ heard, before = '' }: { heard: (value: string) => void; before?: string }) {
     const [line, setLine] = useState('');
-    const [words, setWords] = useState('One\r\ntwo');
+    const [words, setWords] = useState(before);
     return <>
       <TextField label="Email" type="email" value={line} onChange={(next) => { heard(next); setLine(next); }} />
       <TextArea label="What should change?" value={words} onChange={(next) => { heard(next); setWords(next); }} />
@@ -81,15 +81,15 @@ describe("the kit's boxes, typed in before the app has started", () => {
 
   it('one line and several lines are both kept, and the page knows them', async () => {
     const page = await typedThenStarted(<Two heard={() => {}} />, (before) => {
-      before.getByRole<HTMLInputElement>('textbox', { name: 'Email' }).value = 'reader@example.test';
-      before.getByRole<HTMLTextAreaElement>('textbox', { name: 'What should change?' }).value = 'Bigger words';
+      (before.getByRole('textbox', { name: 'Email' }) as HTMLInputElement).value = 'reader@example.test';
+      (before.getByRole('textbox', { name: 'What should change?' }) as HTMLTextAreaElement).value = 'Bigger words';
     });
     expect(page.getByText('reader@example.test / Bigger words')).toBeTruthy();
   });
 
   it('nothing typed: nothing is reported as typed', async () => {
     const heard = vi.fn();
-    await typedThenStarted(<Two heard={heard} />, () => {});
+    await typedThenStarted(<Two heard={heard} before={'One\r\ntwo'} />, () => {});
     expect(heard).not.toHaveBeenCalled();
   });
 });

@@ -233,7 +233,8 @@ function FieldNote({ id, error, hint }: { id: string; error?: string; hint?: str
  * Keeps what was typed before the app started. A box the server sends already open can be typed in on a slow phone
  * while the app is still on its way. React leaves those words in the box and never hears of them, so the next redraw
  * put the old value back. As the app starts, the page is told what the box holds. A box the app draws itself already
- * holds its value, so nothing is said.
+ * holds its value, so nothing is said. One case is still lost: words typed over text already in a several-line box,
+ * which React puts back before this runs. No screen sends one with text in it.
  */
 function useKeepsTyped<Box extends HTMLInputElement | HTMLTextAreaElement>(value: string, onChange: (value: string) => void) {
   const box = useRef<Box>(null);
