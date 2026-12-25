@@ -16,7 +16,7 @@ Open [Solo](https://solo.lyra.vivacityai.com.au) or [Lyra](https://lyra.vivacity
 - **Solo** saves your watchlist in this browser.
 - **Lyra** opens a read-only demo. An account lets you sync across devices and set up background alerts.
 
-[See all ten phone screenshots](../screens/README.md#running-apps) from 21 December 2026.
+[See all fourteen phone screenshots](../screens/README.md#running-apps) from 25 December 2026.
 
 ## Find the reason for a score
 
