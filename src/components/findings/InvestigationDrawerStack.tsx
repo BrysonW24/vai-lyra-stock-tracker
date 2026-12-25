@@ -7,7 +7,7 @@ import { Action, ICON, IconTile, ListCard, PlainRow, type TileGroup } from '@/co
 import { aboutWords } from './FindingCard';
 import { DataLabel } from '@/components/phone/DataLabel';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { containFocus, holdPageStill, isTopDialog, registerDialog } from '@/lib/focus-trap';
+import { containFocus, giveFocusBack, holdPageStill, isTopDialog, registerDialog } from '@/lib/focus-trap';
 import { openLauncher } from '@/lib/launcher-events';
 import { askOnRecord } from '@/components/chat/card-questions';
 import { STATE_WORD, type DrawerStackItem, type EvidenceSourceType, type Finding, type FindingState } from '@/lib/findings/types';
@@ -58,12 +58,13 @@ export function InvestigationDrawerStack({ finding, stack, onPush, onBack, onClo
     if (!isOpen) return;
     const previousFocus = document.activeElement as HTMLElement | null;
     closeBtnRef.current?.focus();
-    const unregister = asideRef.current ? registerDialog(asideRef.current) : undefined;
+    const panel = asideRef.current;
+    const unregister = panel ? registerDialog(panel) : undefined;
     const letGo = holdPageStill();
     return () => {
+      giveFocusBack(panel, previousFocus);
       unregister?.();
       letGo();
-      previousFocus?.focus?.();
     };
   }, [isOpen]);
 

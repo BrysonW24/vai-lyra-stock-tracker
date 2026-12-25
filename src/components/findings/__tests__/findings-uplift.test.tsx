@@ -31,6 +31,8 @@ import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
 
 afterEach(() => {
   cleanup();
+  // Set by the test that moves focus into a sheet. Taken off here, so it is gone even when that test fails.
+  delete (HTMLElement.prototype as { checkVisibility?: unknown }).checkVisibility;
   nav.inv = null;
   nav.pushed = [];
   window.history.replaceState(null, '', '/findings');
@@ -262,7 +264,9 @@ describe('An opened finding as explore-findings.html draws it', () => {
     });
   });
 
-  it('lets the page scroll again when Back shuts it under a sheet, and the sheet is closed after', () => {
+  it('lets the page scroll again, and keeps focus in the sheet, when Back shuts it under one', () => {
+    // jsdom lays nothing out, so the sheet would find no visible control to move focus to.
+    Object.defineProperty(HTMLElement.prototype, 'checkVisibility', { value: () => true, configurable: true });
     const Sheet = ({ up }: { up: boolean }) => {
       const panel = useRef<HTMLDivElement>(null);
       useModalDialog({ open: up, container: panel, onEscape: () => {} });
@@ -270,16 +274,23 @@ describe('An opened finding as explore-findings.html draws it', () => {
     };
     const page = (drawer: boolean, sheet: boolean) => (
       <>
+        <button type="button">The row behind</button>
         <InvestigationDrawerStack finding={finding} stack={drawer ? first(finding) : []} onPush={() => {}} onBack={() => {}} onClose={() => {}} />
         <Sheet up={sheet} />
       </>
     );
-    const { rerender } = render(page(true, false));
+    const { rerender } = render(page(false, false));
+    screen.getByRole('button', { name: 'The row behind' }).focus();
+    rerender(page(true, false));
     rerender(page(true, true));
+    expect(document.activeElement?.textContent).toBe('Close');
     rerender(page(false, true));
+    expect(document.activeElement?.textContent, 'focus stays in the sheet').toBe('Close');
     expect(document.body.style.overflow, 'still held under the sheet').toBe('hidden');
     rerender(page(false, false));
     expect(document.body.style.overflow).toBe('');
+    // What opened the sheet went with the finding, so focus goes to what opened the finding.
+    expect(document.activeElement?.textContent).toBe('The row behind');
   });
 
   it('leaves Escape to a sheet open over it', () => {

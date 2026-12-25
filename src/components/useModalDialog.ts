@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { containFocus, focusableWithin, holdPageStill, isTopDialog, registerDialog } from '@/lib/focus-trap';
+import { containFocus, focusableWithin, giveFocusBack, holdPageStill, isTopDialog, registerDialog } from '@/lib/focus-trap';
 
 interface ModalDialogOptions {
   /** Whether the dialog is on screen. Everything below runs only while it is. */
@@ -62,9 +62,9 @@ export function useModalDialog({ open, container, initialFocus, onEscape }: Moda
 
     return () => {
       document.removeEventListener('keydown', onKey);
+      giveFocusBack(panel, opener);
       unregister?.();
       letGo();
-      opener?.focus?.();
     };
     // The refs are stable; only `open` starts and ends the lifecycle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
