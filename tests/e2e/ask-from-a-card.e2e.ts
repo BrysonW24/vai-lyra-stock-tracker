@@ -4,7 +4,7 @@
  * holds, and a web address is kept in histories and logs.
  */
 import { TAP_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
-import { asReturningVisitor, expect, test } from './support';
+import { asReturningVisitor, expect, started, test } from './support';
 
 const QUESTION = 'Example: why did NVDA move today?';
 const ANSWER = 'Example: three things on record.\n\n- A contract\n- A purchase by an officer\n- A close above its 50-day line';
@@ -35,6 +35,7 @@ for (const theme of ['light', 'dark'] as const) {
 
       await page.goto('/visual-library');
       const row = page.getByRole('button', { name: /Ask about this/ }).first();
+      await started(row);
       await row.scrollIntoViewIfNeeded();
       expect((await row.boundingBox())!.height, 'the row on the card').toBeGreaterThanOrEqual(52);
       const before = page.url();

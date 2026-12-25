@@ -94,6 +94,8 @@ interface KeptSales {
   already: number;
   /** Names whose sales were not saved. */
   lost: string[];
+  /** Names that have a sale kept with no purchase, now that this file is saved. */
+  noPurchase?: string[];
 }
 
 const money = (value: number) => value.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 10 });
@@ -242,7 +244,12 @@ export function ImportHoldings({ held, onView, onSaving }: {
   const savesSales = isSupabaseConfigured() && !onDemoTour();
   const soldOut = new Map<string, FileSale[]>();
   if (savesSales) for (const sale of parsed?.sales ?? []) if (!byName.has(sale.symbol)) soldOut.set(sale.symbol, [...(soldOut.get(sale.symbol) ?? []), sale]);
-  const offered = [...byName.keys(), ...soldOut.keys()];
+  // A share the file sells more of than it shows bought: its sales are saved whole, with no purchase.
+  const noPurchase = new Map<string, FileSale[]>();
+  if (savesSales) for (const sale of parsed?.salesWithNoPurchase ?? []) noPurchase.set(sale.symbol, [...(noPurchase.get(sale.symbol) ?? []), sale]);
+  // One the file also shows held is already listed, and its sales go with that tick.
+  const soldBare = [...noPurchase].filter(([symbol]) => !byName.has(symbol));
+  const offered = [...byName.keys(), ...soldOut.keys(), ...soldBare.map(([symbol]) => symbol)];
   const ticked = offered.filter((symbol) => !unticked.includes(symbol));
   const heldNow = new Map<string, number>();
   for (const lot of held) heldNow.set(normaliseSymbol(lot.symbol), (heldNow.get(normaliseSymbol(lot.symbol)) ?? 0) + lot.quantity);
@@ -267,7 +274,8 @@ export function ImportHoldings({ held, onView, onSaving }: {
       rows: mergeLots([...others(parsed.rows.slice(0, at)), ...lots, ...others(parsed.rows.slice(at))]),
       // Its sales were matched to the purchases as the file had them, under the file's code.
       sales: parsed.sales.filter((sale) => sale.symbol !== symbol),
-      unkeptSales: parsed.sales.some((sale) => sale.symbol === symbol) ? [...new Set([...parsed.unkeptSales, symbol])] : parsed.unkeptSales,
+      salesWithNoPurchase: parsed.salesWithNoPurchase.filter((sale) => sale.symbol !== symbol),
+      unkeptSales: [...parsed.sales, ...parsed.salesWithNoPurchase].some((sale) => sale.symbol === symbol) ? [...new Set([...parsed.unkeptSales, symbol])] : parsed.unkeptSales,
     });
     setCorrected((current) => [...current.filter((name) => name !== symbol && name !== code), code]);
     // What was agreed for the old code or quantity is asked again.
@@ -284,8 +292,8 @@ export function ImportHoldings({ held, onView, onSaving }: {
     // Only a ticked name's sales are sent. After the save, one that was left out is named and one the reader unticked is not.
     const inFile = parsed?.sales ?? [];
     const wanted = (symbol: string) => !unticked.includes(symbol);
-    const sales = soldLots(inFile.filter(({ symbol }) => ticked.includes(symbol)));
-    const unmatched = (parsed?.unmatchedSales ?? []).filter(wanted);
+    const sales = soldLots(inFile.filter(({ symbol }) => ticked.includes(symbol)), [...noPurchase.values()].flat().filter(({ symbol }) => ticked.includes(symbol)));
+    const unmatched = [...noPurchase.keys()].filter(wanted);
     const unsent = (parsed?.unkeptSales ?? []).filter(wanted);
     try {
       const response = await accountSave('/api/portfolio/import', {
@@ -323,9 +331,9 @@ export function ImportHoldings({ held, onView, onSaving }: {
       const skipped = inBook.filter((symbol) => !replacing.includes(symbol));
       // An answer that says nothing of the sales it was sent did not save them.
       const got = result.sales ?? { added: 0, already: 0, lost: sales.map(({ symbol }) => symbol) };
-      const keptSales = { ...got, lost: [...new Set([...got.lost, ...unsent])], unmatched };
+      const keptSales = { ...got, lost: [...new Set([...got.lost, ...unsent])], unmatched: unmatched.filter((symbol) => got.noPurchase?.includes(symbol)) };
       const missed = new Set([...skipped, ...failed.map((f) => f.symbol)]);
-      setOutcome({ holdings: chosenNames.length, withSold: ticked.length > chosenNames.length, stillHeld: ticked.filter((symbol) => soldOut.has(symbol) && heldNow.has(symbol)), saved: chosenNames.filter((symbol) => !missed.has(symbol)).length, skipped, failed, checkLevels: result.checkLevels ?? [], checkHoldings: result.checkHoldings ?? [], undated: undated.filter((symbol) => !missed.has(symbol)), sales: result.demo ? null : keptSales, salesNeedAccount: Boolean(result.demo) && inFile.length + unmatched.length + unsent.length > 0 });
+      setOutcome({ holdings: chosenNames.length, withSold: ticked.length > chosenNames.length, stillHeld: ticked.filter((symbol) => soldOut.has(symbol) && heldNow.has(symbol)), saved: chosenNames.filter((symbol) => !missed.has(symbol)).length, skipped, failed, checkLevels: result.checkLevels ?? [], checkHoldings: result.checkHoldings ?? [], undated: undated.filter((symbol) => !missed.has(symbol)), sales: result.demo ? null : keptSales, salesNeedAccount: Boolean(result.demo) && inFile.length + (parsed?.unmatchedSales ?? []).filter(wanted).length + unsent.length > 0 });
       setParsed(null);
       router.refresh();
     } catch {
@@ -405,7 +413,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
             {outcome.sales && outcome.sales.added > 0 && <p>Saved {sold(outcome.sales.added)} from the file.</p>}
             {outcome.sales && outcome.sales.already > 0 && <p>{sold(outcome.sales.already)} {outcome.sales.already === 1 ? 'was already saved, so it is' : 'were already saved, so each is'} counted once.</p>}
             {outcome.sales && outcome.sales.unmatched.length > 0 && (
-              <p>The file sells more {outcome.sales.unmatched.join(', ')} than it shows bought, so those sales were not saved.</p>
+              <p>The file sells more {outcome.sales.unmatched.join(', ')} than it shows bought. A sale Lyra has no purchase for is saved without one, and is in no gain or tax figure. Import the earlier files to add the purchases.</p>
             )}
             {outcome.sales && outcome.sales.lost.length > 0 && (
               <p>Your sales of {outcome.sales.lost.join(', ')} could not be saved.</p>
@@ -562,6 +570,35 @@ export function ImportHoldings({ held, onView, onSaving }: {
                         <span className="flex flex-wrap items-center justify-between gap-x-2">
                           <span className="text-body font-semibold text-ink">{symbol}</span>
                           <span className="text-xs font-medium text-ink-2">All sold</span>
+                        </span>
+                        {sales.map((sale, index) => (
+                          <span key={`${sale.soldOn}-${index}`} className="block tabular-nums">
+                            <span className="block text-sub text-ink">{count(sale.shares)} sold at {currencyLabel(sale.currency)} {money(sale.price)}</span>
+                            <span className={small}>
+                              {longDate(sale.soldOn)}
+                              {sale.fee > 0 && ` · Brokerage ${money(sale.fee)}`}
+                            </span>
+                          </span>
+                        ))}
+                        {heldNow.has(symbol) && <span className="block text-xs font-medium text-ink-2">Still in your holdings</span>}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+                {soldBare.map(([symbol, sales]) => (
+                  <li key={symbol}>
+                    <label className="flex min-h-11 cursor-pointer items-start gap-3 py-3">
+                      <input
+                        type="checkbox"
+                        className={`${checkbox} mt-0.5`}
+                        disabled={saving}
+                        checked={!unticked.includes(symbol)}
+                        onChange={() => setUnticked((current) => current.includes(symbol) ? current.filter((s) => s !== symbol) : [...current, symbol])}
+                      />
+                      <span className="grid min-w-0 flex-1 gap-2">
+                        <span className="flex flex-wrap items-center justify-between gap-x-2">
+                          <span className="text-body font-semibold text-ink">{symbol}</span>
+                          <span className="text-xs font-medium text-ink-2">Sold, purchase not in the file</span>
                         </span>
                         {sales.map((sale, index) => (
                           <span key={`${sale.soldOn}-${index}`} className="block tabular-nums">

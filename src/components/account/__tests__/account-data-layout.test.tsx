@@ -215,12 +215,28 @@ describe('How Lyra handles your data, on its own page', () => {
     expect(card.textContent).toContain('and it is never stored.');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How Lyra handles your data');
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/account/data');
+    // Solo has no account for anyone to read, and its own words say what is sent.
+    expect(screen.queryByRole('link', { name: 'Privacy policy' })).toBeNull();
+    expect(document.body.textContent).not.toContain('The people who run Lyra');
+  });
+
+  it('with accounts says under the card who else can read it, with the way to the privacy policy', async () => {
+    configured = true;
+    await words();
+    const link = screen.getByRole('link', { name: 'Privacy policy' });
+    expect(link.getAttribute('href')).toBe('/privacy');
+    expect(link.closest('p')?.textContent).toBe(
+      'The people who run Lyra can read some of your data to run the service. Some of it goes to an AI service when one writes for you, as in Ask, your brief or your Telegram read. Privacy policy',
+    );
   });
 
   it('with accounts keeps the account words whole', async () => {
     configured = true;
     const { card, dataHandlingWords } = await words();
     expect(card.textContent).toBe(dataHandlingWords(false).join(' '));
+    // The same promise as Data and privacy's foot, and no "never sold".
+    expect(within(card).getByText('Private to you.').textContent).toBe('Private to you.');
+    expect(document.body.textContent).not.toMatch(/never sold/i);
     expect(within(card).getByText('On this device, Lyra keeps your profile, preferences, board layout and any AI key in local storage.')).toBeTruthy();
     expect(card.textContent).toContain('When you are signed in, your profile, settings, watchlist and paper-trade history are also saved to your private Lyra account');
   });

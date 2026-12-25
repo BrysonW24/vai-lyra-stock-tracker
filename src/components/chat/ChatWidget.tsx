@@ -38,7 +38,7 @@ import {
   type AiFailureReason,
 } from '@/lib/ai/failures';
 import { loadShareBook, saveShareBook } from '@/lib/ai/share-book';
-import { whoAnswers } from '@/lib/ai/who-answers';
+import { whoAnswersReader } from '@/lib/ai/who-answers';
 import { soloHoldingsForModel, soloWatchForModel } from '@/lib/ai/solo-book';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { isTypedPair } from '@/lib/trading/trade-intent';
@@ -202,7 +202,7 @@ interface AiRuntimeStatus {
   // The free pool of open models is on for this deployment (v0.140.0): anyone can chat with no key.
   freeAvailable?: boolean;
   // Whether a session exists (the signed-in status shape). With the fields above it is what
-  // whoAnswers() needs to say, before anything is sent, who will answer this reader.
+  // whoAnswersReader() needs to say, before anything is sent, who will answer this reader.
   authenticated?: boolean;
   // Whether a signed-in reader watches anything. Absent when it could not be read.
   watches?: boolean;
@@ -415,12 +415,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const soloMode = !isSupabaseConfigured();
   // A visitor to a deployment with accounts who has not signed in has no book to read: the sheet must not offer one.
   const visitor = !soloMode && runtime != null && runtime.authenticated === false;
-  const checkingRuntime = ai != null && (ai.mode === 'free' || !ai.apiKey?.trim()) && runtime == null;
   const freeOnly = ai?.mode === 'free';
-  const hasOwnKey = !freeOnly && Boolean(ai?.apiKey?.trim());
-  const answerer = freeOnly ? (runtime?.freeAvailable ? 'free' : 'none') : whoAnswers(runtime, ai?.provider);
-  const usingFree = !hasOwnKey && answerer === 'free';
-  const figuresAvailable = runtime != null && !hasOwnKey && answerer === 'none';
+  const answerer = whoAnswersReader(runtime, ai);
+  const hasOwnKey = answerer === 'own';
+  const checkingRuntime = ai != null && !hasOwnKey && runtime == null;
+  const usingFree = answerer === 'free';
+  const figuresAvailable = runtime != null && answerer === 'none';
   const bookChoice = soloMode && (usingFree || figuresAvailable);
   const bookWithheld = bookChoice && !shareBook;
   const bookless = bookWithheld || visitor;

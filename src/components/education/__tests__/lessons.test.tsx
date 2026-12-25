@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /**
- * Learn's lessons (learn-lesson.html): a lesson is its cards one at a time, one question that never
+ * Learn's lessons (learn-lesson-v3.html): a lesson is its cards one at a time, one question that never
  * scores or blocks, then the win with the way on. The lessons are written content, so they are held to
  * the rules every lesson keeps: one sentence to a line, a question with one right answer and a why for
  * each, made-up examples only, and nothing that tells a reader to buy or sell.
  */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -43,7 +43,7 @@ const play = (n: number) => {
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
 describe('a lesson', () => {
-  it('opens on its first card, labelled with its track and number, with the dots', () => {
+  it('opens on its first card, with its track and number in the head, and a strip of steps', () => {
     play(1);
     expect(screen.getByRole('heading', { level: 1, name: 'What a share is' })).toBeTruthy();
     expect(screen.getByText('Lyra itself · lesson 1')).toBeTruthy();
@@ -68,7 +68,7 @@ describe('a lesson', () => {
     expect(screen.getByText('That is a bond: a bond lends money, a share owns a slice.')).toBeTruthy();
     expect(screen.getByText('Yes')).toBeTruthy();
     next();
-    expect(screen.getByRole('heading', { name: 'Lesson done' })).toBeTruthy();
+    expect(screen.getByText('Lesson done')).toBeTruthy();
   });
 
   it('ends on the win, with how much of the track this device has done and the next lesson', () => {
@@ -78,9 +78,9 @@ describe('a lesson', () => {
     next();
     expect(screen.getByText('You can read RSI: where it is, and which way it is turning.')).toBeTruthy();
     // A fresh device: this is the first lesson done in the track.
-    expect(screen.getByRole('progressbar', { name: 'Lyra itself' }).getAttribute('aria-valuetext')).toBe('1 of 6');
+    expect(screen.getByRole('img', { name: 'Lyra itself 1 of 6' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Next: MACD in plain words' }).getAttribute('href')).toBe('/education/lesson/lyra-itself/4');
-    expect(screen.getByRole('link', { name: 'More on RSI' }).getAttribute('href')).toBe('/education/topics/rsi');
+    expect(screen.getByRole('link', { name: 'Read more: RSI' }).getAttribute('href')).toBe('/education/topics/rsi');
     expect(screen.getByRole('link', { name: 'Back to Learn' }).getAttribute('href')).toBe('/education');
   });
 
@@ -91,11 +91,29 @@ describe('a lesson', () => {
     expect(screen.queryByRole('link', { name: /^Next:/ })).toBeNull();
   });
 
-  it('labels a made-up picture as made up', () => {
+  it('leads a card with its picture: prices down its side, days along its foot, and that it is made up', () => {
     play(2);
     next();
-    expect(screen.getByRole('img', { name: /made-up price line/i })).toBeTruthy();
-    expect(screen.getByText('Made-up shape, not a real share')).toBeTruthy();
+    const picture = screen.getByRole('img', { name: /made-up price line/i });
+    const line = screen.getByRole('heading', { level: 2 });
+    expect(picture.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const words of ['$40', '$25', 'Week 1', 'Week 5', 'A made-up shape']) expect(screen.getByText(words)).toBeTruthy();
+  });
+
+  it('says when this device did not keep the lesson, and keeps it on a second try', () => {
+    const store = window.localStorage;
+    const full = vi.spyOn(store, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+    play(1);
+    for (let i = 0; i < track.lessons[0]!.cards.length; i++) next();
+    expect(screen.getByRole('status').textContent).toContain('Not saved yet');
+    // The way on is still there.
+    expect(screen.getByRole('link', { name: 'Next: Price and momentum' })).toBeTruthy();
+    full.mockRestore();
+    act(() => screen.getByRole('button', { name: 'Try saving again' }).click());
+    expect(screen.queryByText('Not saved yet')).toBeNull();
+    expect(screen.getByRole('img', { name: 'Lyra itself 1 of 6' })).toBeTruthy();
   });
 });
 
@@ -142,6 +160,21 @@ describe('the lessons as written', () => {
     expect(question.answers.map((a) => a.value)).toContain(question.right);
     for (const answer of question.answers) expect(answer.why.length).toBeGreaterThan(0);
     if (lesson.topic) expect(getModule(lesson.topic), lesson.topic).toBeTruthy();
+  });
+
+  it.each(lessons)('$where has a picture that says it is made up, or is Lyra\'s own score, and whose figures fit its scale', ({ lesson }) => {
+    const pictures = lesson.cards.flatMap((card) => (card.kind === 'idea' && card.picture ? [card.picture] : []));
+    expect(pictures.length).toBeGreaterThan(0);
+    for (const picture of pictures) {
+      expect(picture.caption).toMatch(/made.up|Lyra's score/i);
+      expect(picture.label.length).toBeGreaterThan(0);
+      if (picture.kind === 'line') {
+        expect(Math.max(...picture.points)).toBeLessThanOrEqual(picture.marks[0]!);
+        expect(Math.min(...picture.points)).toBeGreaterThanOrEqual(picture.marks.at(-1)!);
+      }
+      if (picture.kind === 'lines') expect(new Set(picture.lines.map((line) => line.points.length)).size).toBe(1);
+      if (picture.kind === 'amounts') for (const row of picture.rows) expect(row.value).toBeLessThanOrEqual(picture.of);
+    }
   });
 
   it.each(lessons)('$where puts one sentence on each line', ({ lesson }) => {
@@ -193,17 +226,17 @@ describe('the lesson pages', () => {
     const markets = TRACKS[1]!;
     render(<LessonPlayer trackId={markets.id} trackTitle={markets.title} trackLength={8} n={5} lesson={markets.lessons[4]!} next={null} />);
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByRole('group', { name: /shares rising while copper and bond yields fall/i })).toBeTruthy();
-    for (const name of ['Shares', 'Copper', 'Bond yields']) expect(screen.getByRole('img', { name: `${name}, made up` })).toBeTruthy();
-    expect(screen.getByText('Made-up lines, not real markets')).toBeTruthy();
+    expect(screen.getByRole('img', { name: /shares up 4% while copper falls 2% and bond yields fall 5%/i })).toBeTruthy();
+    const keys = within(screen.getByRole('list', { name: 'Lines in the picture' }));
+    for (const name of ['Shares', 'Copper', 'Bond yields']) expect(keys.getByText(name)).toBeTruthy();
+    expect(screen.getByText('Made-up markets')).toBeTruthy();
   });
 
   it('caption a made-up market as a market, not a share (lesson 3)', () => {
     const markets = TRACKS[1]!;
     render(<LessonPlayer trackId={markets.id} trackTitle={markets.title} trackLength={8} n={3} lesson={markets.lessons[2]!} next={null} />);
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByText('Made-up shape, not a real market')).toBeTruthy();
-    expect(screen.queryByText('Made-up shape, not a real share')).toBeNull();
+    expect(screen.getByText('A made-up market')).toBeTruthy();
   });
 
   it('teach that higher rates tighten money without removing it (lesson 6)', () => {

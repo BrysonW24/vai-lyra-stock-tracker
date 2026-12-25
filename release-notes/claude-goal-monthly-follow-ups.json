@@ -1,0 +1,8 @@
+{
+  "title": "Small fixes to the monthly goal check-in",
+  "highlights": [
+    "Opening Different amount puts you straight in the box, and closing it puts you back on its button.",
+    "The button that opens what amber or red means now tells a screen reader whether it is open.",
+    "A red card counts a sale from the right day at the end of a short month."
+  ]
+}

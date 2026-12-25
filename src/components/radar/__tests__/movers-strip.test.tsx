@@ -121,11 +121,11 @@ describe('on Today\'s scan', () => {
     expect(card.getByRole('img', { name: '13 names rose, 6 fell and 1 did not move. The middle move was +0.3%.' })).toBeTruthy();
   });
 
-  it('starts slim, with the counts, the day and the dots, and keeps the rest one tap down', () => {
+  it('starts slim, with the counts, the day, the source and the dots, and keeps the rest one tap down', () => {
     render(page());
     const shows = (words: string) => screen.getByText(words).closest('[hidden]') === null;
     const rest = ['Median +0.3%', 'Prices: Yahoo Finance, Wed close'];
-    expect(['Wed 23 Dec close', '13 up · 6 down'].every(shows)).toBe(true);
+    expect(['Wed 23 Dec close', '13 up · 6 down', 'Yahoo'].every(shows)).toBe(true);
     expect(screen.getByRole('img', { name: /13 names rose/ })).toBeTruthy();
     expect(rest.some(shows)).toBe(false);
     expect(screen.queryByRole('list', { name: 'Your names' })).toBeNull();

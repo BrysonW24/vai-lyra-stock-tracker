@@ -48,8 +48,8 @@ describe('Learn, as learn-home-v3.html draws it', () => {
     expect(within(today).getByText(`Today · ${TRACKS[0]!.lessons[0]!.minutes} minutes`)).toBeTruthy();
     expect(within(today).getByRole('heading', { level: 2 }).textContent).toBe('What a share is');
     expect(within(today).getByText('Lyra itself · lesson 1 of 6')).toBeTruthy();
-    expect(within(today).getByRole('img').getAttribute('aria-label')).toBe("A made-up company's share price, rising unevenly over five years");
-    expect(within(today).getByText('Made-up shape, not a real share')).toBeTruthy();
+    expect(within(today).getByRole('img').getAttribute('aria-label')).toBe("Harbour Bakery's made-up share price, rising unevenly from $8 to $12 over five years");
+    expect(within(today).getByText('A made-up company')).toBeTruthy();
     const start = within(today).getByRole('link', { name: 'Start lesson 1' });
     expect(start.getAttribute('href')).toBe('/education/lesson/lyra-itself/1');
     expect(start.className).toContain('min-h-11');

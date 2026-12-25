@@ -21,6 +21,9 @@ const state = (name: string, says: string | RegExp, then?: (page: Page) => Promi
 const oneHeight = async (page: Page) => {
   const rows = await page.locator('[data-mood-row]').evaluateAll((all) => all.map((row) => ({
     height: Math.round(row.getBoundingClientRect().height),
+    says: row.textContent,
+    size: `${row.scrollWidth} by ${row.scrollHeight} in ${row.clientWidth} by ${row.clientHeight}`,
+    wide: [...row.querySelectorAll('span')].filter((el) => el.scrollWidth > el.clientWidth && el.clientWidth > 0).map((el) => `${el.textContent}: ${el.scrollWidth} in ${el.clientWidth}`),
     over: [row, ...row.querySelectorAll('span')].some((el) => el.scrollWidth > el.clientWidth && el.clientWidth > 0) || row.scrollHeight > row.clientHeight,
   })));
   expect(new Set(rows.map(({ height }) => height)).size, JSON.stringify(rows)).toBe(1);
