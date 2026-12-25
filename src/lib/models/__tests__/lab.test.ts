@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import { buildRun, modelOn, verticalOptions, getModel, RECOMMENDED_CONFIG, LAB_MODELS, type LabConfig, type RunData } from '../lab';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { buildRun, modelOn, RunStopped, verticalOptions, getModel, RECOMMENDED_CONFIG, LAB_MODELS, type LabConfig, type RunData } from '../lab';
+import { DEMO_QUEUE } from '@/lib/emerging-winner/demo';
 import type { SignalRow } from '@/types/scanner';
 import type { EmergingWinnerResult, EmergingWinnerQueue } from '@/lib/emerging-winner/types';
 
@@ -133,6 +134,26 @@ describe('buildRun - radar family (Oversold Recovery)', () => {
     expect(run.results.map((r) => r.symbol)).toEqual(['BBB']);
     expect(run.summary.reviewed).toBe(1);
   });
+
+  describe('its source line', () => {
+    afterEach(() => vi.useRealTimers());
+    const from = (signals: SignalRow[], over: Partial<LabConfig> = {}, more: Partial<RunData> = {}) => buildRun({ ...cfg, ...over }, data({ signals, ...more })).summary.source;
+
+    it('gives the close every name in the run was scored to, and says where to look when they differ', () => {
+      vi.useFakeTimers({ now: new Date('2026-12-23T23:00:00Z') });
+      const [wed, tue] = [sig('AAA', 40, { scoredDay: '2026-12-23' }), sig('BBB', 80, { scoredDay: '2026-12-22' })];
+      expect(from([wed, { ...wed, symbol: 'CCC' }])).toBe('Scores: Lyra, on Yahoo Finance prices to the Wed 23 Dec close');
+      expect(from([wed, tue])).toBe("Scores: Lyra, on Yahoo Finance prices · each name's day is on its card");
+      // Only the names in the run count, not the whole scan.
+      expect(from([wed, tue], { ticker: 'aaa' })).toContain('Wed 23 Dec');
+    });
+
+    it('claims nothing for a sample, or for a run with no company in it', () => {
+      const one = sig('AAA', 40, { scoredDay: '2026-12-23' });
+      expect(from([one], {}, { generatedFrom: 'demo' })).toBeUndefined();
+      expect(from([one], { ticker: 'zzz' })).toBeUndefined();
+    });
+  });
 });
 
 describe('buildRun - EW family (Emerging Winner)', () => {
@@ -145,6 +166,7 @@ describe('buildRun - EW family (Emerging Winner)', () => {
       const { summary } = buildRun({ ...cfg, modelKey }, data({ ew: stored }));
       expect(summary).toMatchObject({ illustrative: false, ranOn: '19 Dec' });
       expect(summary.universeLabel).toContain('Companies in the latest finished run');
+      expect(summary.source).toBe('Run on 19 Dec · Prices and market value: Yahoo Finance');
     }
     // The example library stays named as one, on a real run too.
     expect(modelOn(getModel('analogue'), stored).universeNote).toContain('illustrative library');
@@ -160,6 +182,7 @@ describe('buildRun - EW family (Emerging Winner)', () => {
       const { summary } = buildRun(cfg, data({ ew }));
       expect(summary.illustrative).toBe(true);
       expect(summary.ranOn).toBeUndefined();
+      expect(summary.source).toBeUndefined();
       expect(modelOn(getModel('emerging'), ew)).toBe(getModel('emerging'));
     }
   });
@@ -345,5 +368,44 @@ describe('lab metadata', () => {
     const opts = verticalOptions(getModel('emerging'), d);
     expect(opts.find((o) => o.label === 'Quantum')?.count).toBe(2);
     expect(opts.find((o) => o.label === 'Robotics')?.count).toBe(0);
+  });
+});
+
+describe('buildRun - a run that stops', () => {
+  const sample = (queue: unknown[]) => ({ signals: [], tickers: [], ew: { ...DEMO_QUEUE, queue }, watchlist: [], portfolio: [], generatedFrom: 'demo' }) as unknown as RunData;
+  const without = (part: string) => DEMO_QUEUE.queue.map((r, i) => (i === 0 ? { ...r, [part]: undefined } : r));
+  const stopped = (config: LabConfig, data: RunData): RunStopped => {
+    try {
+      buildRun(config, data);
+    } catch (error) {
+      if (error instanceof RunStopped) return error;
+      throw error;
+    }
+    throw new Error('the run finished');
+  };
+
+  it.each([
+    ['domains', 1, 'Domain scores', null],
+    ['analogues', 3, 'Past look-alikes', 3],
+    ['risk', 5, 'Risk gates', 3],
+    ['timing_state', 6, 'Timing and network', 3],
+  ])('with no %s stored for one company, it stops at step %i, %s', (part, at, label, reviewed) => {
+    const run = stopped(RECOMMENDED_CONFIG, sample(without(part)));
+    expect([run.at, run.steps[run.at - 1]!.label, run.reviewed]).toEqual([at, label, reviewed]);
+    expect(run.done.map((s) => s.id)).toEqual(run.steps.slice(0, at - 1).map((s) => s.id));
+  });
+
+  it('names the step on the radar too', () => {
+    const signals = [sig('AAA', 60), sig('BBB', 50, { explanation: undefined })];
+    const run = stopped({ ...RECOMMENDED_CONFIG, modelKey: 'oversold', outcomeKey: 'recovery-score', universeKey: 'tracked' }, { ...sample([]), signals });
+    expect([run.at, run.steps.length, run.reviewed]).toEqual([4, 4, 2]);
+  });
+
+  it('names the highest resemblance, whatever the list is ranked by', () => {
+    const top = [...DEMO_QUEUE.queue].sort((a, b) => b.winner_similarity - a.winner_similarity)[0]!.symbol;
+    for (const { key } of getModel('emerging').outcomes) {
+      const run = buildRun({ ...RECOMMENDED_CONFIG, universeKey: 'tracked', outcomeKey: key }, sample(DEMO_QUEUE.queue));
+      expect(run.stages[1]!.logs!.join(' ')).toContain(`Highest resemblance: ${top} at`);
+    }
   });
 });

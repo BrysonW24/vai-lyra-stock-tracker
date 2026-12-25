@@ -43,6 +43,14 @@ describe("Home's goal card", () => {
     expect(standing({ bookCurrency: 'USD' })).toBe(0);
     expect(standing({ equity: null })).toBe(0);
   });
+  it('has a path to draw only then too', () => {
+    const path = (over: object) => {
+      const plan = goalCardPlan({ ...at, ...over });
+      return plan?.state === 'saved' ? plan.path : plan;
+    };
+    expect(path({})).toMatchObject({ status: 'behind', since: -2_000 });
+    for (const unknown of [{ baseCurrency: null }, { bookCurrency: 'USD' }, { equity: null }, { uncounted: true }, { equity: 250_000 }]) expect(path(unknown)).toBeNull();
+  });
   it('is left out for a sample, for Solo and for a goal it could not read', () => {
     expect(standing({ live: false })).toBeUndefined();
     expect(standing({ live: false, saved: { state: 'none' } })).toBeUndefined();

@@ -1,0 +1,7 @@
+{
+  "title": "Only real company logos on the welcome page",
+  "highlights": [
+    "The welcome page now shows xAI by name on a plain tile, because the logo it had was not xAI's own."
+  ],
+  "bump": "patch"
+}

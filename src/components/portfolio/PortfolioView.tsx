@@ -46,7 +46,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { formatCurrency, formatNumber, formatPercent, formatSignedPercent, formatShares, formatWholeCurrency, toneClass, scanTimeframe } from '@/lib/format';
 import { RISK_READ } from '@/lib/portfolio-actions';
-import { cgtBadgeClass, cgtStatusFor } from '@/lib/cgt';
+import { CGT_SOURCE, cgtBadgeClass, cgtRuleLines, cgtStatusFor } from '@/lib/cgt';
 import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { readPricesAgain, useSoloQuotes } from '@/lib/use-solo-quotes';
@@ -110,14 +110,14 @@ type PortfolioSortKey = 'ticker' | 'qty' | 'pnl' | 'held' | 'signal';
 export const FIRST_VIEW_HOLDING_COLUMNS: readonly ColumnName[] = ['ticker', 'plan', 'weight', 'avg', 'value', 'pnl', 'held', 'remove'];
 
 /**
- * The capital gains tax date in words a reader sees without hovering (row 419): the discount date
- * passed, or how many days until it. Date maths from the reader's own purchase date, not tax advice.
+ * The 12-month date in words a reader sees without hovering (row 419): 12 months held, or how many days
+ * until it. It states no tax rule: the rule, with the tax office page it was read from, is on the trade
+ * check and the trade plan, and in this badge's hover title (src/lib/cgt.ts). A rule on a screen carries
+ * its source or is left off it. Date maths from the reader's own purchase date, not tax advice.
  */
 export function cgtWords(cgt: { state: 'eligible' | 'approaching' | 'building'; daysToAnniversary: number }): string | null {
-  if (cgt.state === 'eligible') return 'Held over 12 months: past the date for the capital gains tax discount.';
-  if (cgt.state === 'approaching') {
-    return `Held 12 months in ${cgt.daysToAnniversary} day${cgt.daysToAnniversary === 1 ? '' : 's'}: the date for the capital gains tax discount.`;
-  }
+  if (cgt.state === 'eligible') return 'Held over 12 months.';
+  if (cgt.state === 'approaching') return `Held 12 months in ${cgt.daysToAnniversary} day${cgt.daysToAnniversary === 1 ? '' : 's'}.`;
   return null;
 }
 
@@ -623,8 +623,10 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const priceWords = empty ? 'Nothing is saved until you add it' : closeDay ? `${lastCloseWords(closeDay, from)}. Gain is before tax` : priced.length > 0 ? `Gain is before tax, on prices from ${from}` : 'Gain is before tax';
   // Mine on Look around says where the holdings are kept, on a line of its own above the source line.
   // While its prices are read, or could not be, that is all the source line says: there is no price to date.
-  const keptHere = onTour && !sampleBook && !empty && !mineWaits;
-  const sourceWords = mineWaits ? 'Kept on this device, not in an account' : priceWords;
+  // When only some of Mine's prices could be read, the ones shown still say where they are from, and their day.
+  const someRead = mineUnread && priced.length > 0;
+  const keptHere = onTour && !sampleBook && !empty && (!mineWaits || someRead);
+  const sourceWords = someRead ? (closeDay ? lastCloseWords(closeDay, from) : `Prices from ${from}`) : mineWaits ? 'Kept on this device, not in an account' : priceWords;
   const readingPrices = (
     <span aria-busy className="flex items-center gap-2 font-sans text-sm font-normal text-ink-3">
       <span data-skeleton className={`block h-5 w-20 ${SKELETON}`} />
@@ -837,7 +839,15 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               <TickerRow
                 key={keyOf(holding)}
                 symbol={holding.symbol}
-                note={<span className="block text-xs text-ink-3">{formatShares(holding.quantity)} {holding.quantity === 1 ? 'share' : 'shares'}</span>}
+                note={
+                  <>
+                    <span className="block text-xs text-ink-3">{formatShares(holding.quantity)} {holding.quantity === 1 ? 'share' : 'shares'}</span>
+                    {/* With no one close to name under the list, each price read says its own day. */}
+                    {!closeDay && Number.isFinite(holding.currentPrice) && (
+                      <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="block" />
+                    )}
+                  </>
+                }
                 value={Number.isFinite(holding.currentPrice) ? formatCurrency(holding.currentPrice, currencyOf(holding)) : undefined}
                 sub={Number.isFinite(holding.currentPrice) ? undefined : 'No price right now'}
                 // A holding can be changed or taken off with no price, so one name never leaves the reader stuck here.
@@ -856,7 +866,37 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       )}
       {/* A person who has sold everything can still see and remove their saved sales. */}
       {empty && !adding && salesKept && <ul className="terminal-panel rounded-card px-4 empty:hidden"><SoldSharesRow /></ul>}
-      {/* The first card of portfolio-v3.html: the holdings against the S&P 500 as a picture. A sample book's says it is one. */}
+      {/* What it is worth and the day's move lead the page; the gap to the index comes second, over its chart
+          (review fix list, row 19). The order changed and nothing was added. */}
+      {bookRead && !empty && !adding && !opened && !mineWaits && (
+      <section aria-label="Portfolio total">
+        {pricesPending ? (
+          <div className="px-1">
+            <p className={kitLabelClass}>Worth now</p>
+            <div className="mt-1 min-h-10">{readingPrices}</div>
+          </div>
+        ) : (
+          <BookFigures holdings={holdings} worth={worth} days={days.map(({ figure }) => figure)} fx={data.fx ?? null} account={data.mode === 'supabase'} dividends={showDividends} />
+        )}
+        {pendingCosts.length > 0 && (
+          <div className="mt-2 space-y-1 px-1 text-xs text-ink-2">
+            <p>Saved cost as entered. Current value and gain are unavailable while prices load.</p>
+            <ul>
+              {pendingCosts.map((holding) => {
+                const amount = holding.quantity * holding.averageBuyPrice + (holding.brokerageFee ?? 0);
+                const currency = quotes[holding.symbol]?.currency ?? (holding.symbol.endsWith('.AX') ? 'AUD' : null);
+                const cost = holding.averageBuyPrice <= 0 || !Number.isFinite(amount) ? NO_COST
+                  : currency ? formatCurrency(amount, currency) : `${formatNumber(amount, 2)} (currency unconfirmed)`;
+                return <li key={holding.symbol}>{holding.symbol}: {cost}</li>;
+              })}
+            </ul>
+          </div>
+        )}
+        {/* What the one figure puts together, at which rate and from which day. */}
+        {!pricesPending && convertedTotal?.note && <p className="mt-2 px-1 text-small text-ink-2" data-testid="book-together">{convertedTotal.note}</p>}
+      </section>
+      )}
+      {/* The first chart of portfolio-v3.html: the holdings against the S&P 500 as a picture. A sample book's says it is one. */}
       {bookRead && !empty && !adding && !opened && readOnly && <AgainstIndexCard holdings={holdings} account={data.mode === 'supabase'} labels={SAMPLE_LABELS} />}
       {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && !mineWaits && (
         <>
@@ -880,32 +920,6 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       )}
       {bookRead && !empty && !adding && !opened && !mineWaits && (
       <div className="space-y-2">
-        <section aria-label="Portfolio total">
-          {pricesPending ? (
-            <div className="px-1">
-              <p className={kitLabelClass}>Worth now</p>
-              <div className="mt-1 min-h-10">{readingPrices}</div>
-            </div>
-          ) : (
-            <BookFigures holdings={holdings} worth={worth} days={days.map(({ figure }) => figure)} fx={data.fx ?? null} account={data.mode === 'supabase'} dividends={showDividends} />
-          )}
-          {pendingCosts.length > 0 && (
-            <div className="mt-2 space-y-1 px-1 text-xs text-ink-2">
-              <p>Saved cost as entered. Current value and gain are unavailable while prices load.</p>
-              <ul>
-                {pendingCosts.map((holding) => {
-                  const amount = holding.quantity * holding.averageBuyPrice + (holding.brokerageFee ?? 0);
-                  const currency = quotes[holding.symbol]?.currency ?? (holding.symbol.endsWith('.AX') ? 'AUD' : null);
-                  const cost = holding.averageBuyPrice <= 0 || !Number.isFinite(amount) ? NO_COST
-                    : currency ? formatCurrency(amount, currency) : `${formatNumber(amount, 2)} (currency unconfirmed)`;
-                  return <li key={holding.symbol}>{holding.symbol}: {cost}</li>;
-                })}
-              </ul>
-            </div>
-          )}
-          {/* What the one figure puts together, at which rate and from which day. */}
-          {!pricesPending && convertedTotal?.note && <p className="mt-2 px-1 text-small text-ink-2" data-testid="book-together">{convertedTotal.note}</p>}
-        </section>
         {/* On the sample the page's one main button loads your own file. On Mine, one quiet row keeps it in an account. */}
         {readOnly && <Action wide onClick={openImport}>Load your CommSec file</Action>}
         {onTour && !sampleBook && (
@@ -962,7 +976,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           hrefOf={(holding) => (openState(holding) === 'retired' ? undefined : stockPage(holding.symbol))}
           onOpen={phone ? (holding) => openHolding(keyOf(holding)) : undefined}
           onRest={showList}
-          source={`Prices: Yahoo Finance${mapSession ? (mapSession.open ? ', session open' : `, ${dayLabel(mapSession.day).split(' ')[0]} close`) : ''}`}
+          source={`Prices: ${priceSources(priced)}${mapSession ? (mapSession.open ? ', session open' : `, ${dayLabel(mapSession.day).split(' ')[0]} close`) : ''}`}
         />
       ))}
 
@@ -1095,7 +1109,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                               <>
                                 <span
                                   className={`inline-block rounded border px-1.5 py-0.5 text-xs uppercase tracking-[0.08em] ${cgtBadgeClass(cgt.state)}`}
-                                  title="Australian CGT applies a 50% discount to gains on assets held over 12 months. Date math from your records. General information, not tax advice."
+                                  title={`${cgtRuleLines(holding.purchaseDate ?? todayIso).join(' ')} Date maths from your records. General information, not tax advice. ${CGT_SOURCE}`}
                                 >
                                   {cgt.label}
                                 </span>

@@ -45,7 +45,13 @@ function ideaBars(count) {
 }
 
 const steady = (from, to) => (count) => Array.from({ length: count }, (_, i) => ({ close: Math.round((from + ((to - from) * i) / (count - 1)) * 10_000) / 10_000, volume: 1_000_000 }));
+/** Level, then a steady fall over the last trading days: a share that has gone backwards for a month and no longer. */
+const levelThenFall = (from, to, days) => (count) =>
+  Array.from({ length: count }, (_, i) => ({ close: Math.round((i < count - days ? from : from + ((to - from) * (i - (count - days) + 1)) / days) * 10_000) / 10_000, volume: 1_000_000 }));
 const PRICES = {
+  // The goal card's colours (goal-monthly.loop.ts): one that fell for the past month only, and one that fell all year.
+  AMBQ: { currency: 'USD', bars: levelThenFall(50, 45, 25) },
+  REDQ: { currency: 'USD', bars: steady(60, 42) },
   [IDEA]: { currency: 'USD', bars: ideaBars },
   // The one chosen from Plan's list (plan.loop.ts).
   KO: { currency: 'USD', bars: steady(62, 70) },

@@ -28,6 +28,7 @@ import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import type { WorldRegion } from '@/lib/world/instruments';
 import { isPennyPrice, priceUsd } from '@/lib/preferences/penny';
 import { newsFactsText, type Headline, type IpoListing } from '@/lib/world/news';
+import { pulseMoves } from '@/lib/world/pulse-days';
 import { formatChange, notableHtml, regionHtml, regionsFor, sessionLabel, techPulseHtml, worldFactsText } from '@/lib/world/text';
 import { readIdFor } from './commands';
 import type { CircleMember, CircleTopic, ReadKind } from './store';
@@ -290,7 +291,7 @@ export async function composeRead(inputs: ComposeInputs, writer: NoteWriter = po
     heading: `${title} · ${escapeHtml(sessionLabel(date))}`,
     note: note?.text ?? null,
     writer: note?.model ?? null,
-    pulse: techPulseHtml(snapshot.techPulse),
+    pulse: techPulseHtml(snapshot.techPulse, pulseMoves(snapshot)),
     regions: regionsFor(snapshot, ORDER[kind]).map((region) => ({ region: region.region, html: regionHtml(region) })),
     notable: notableHtml(snapshot, 4),
     ipos: kind === 'morning' ? iposHtml(inputs.ipos) : '',

@@ -1,0 +1,8 @@
+{
+  "title": "Two lesson pictures are easier to read",
+  "highlights": [
+    "In What MACD is saying, each dot in the key now matches its line.",
+    "In What RSI is saying, the words no longer touch the line."
+  ],
+  "bump": "patch"
+}

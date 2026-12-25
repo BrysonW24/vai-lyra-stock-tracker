@@ -14,6 +14,8 @@ vi.mock('@/lib/supabase/client', () => ({
 import { AuthForm, plainAuthError } from '@/components/auth/AuthForm';
 import { cardChatReader, keepCardChat, keptCardChat } from '@/components/chat/card-answers';
 import SupportPage from '@/app/support/page';
+import LoginPage from '@/app/auth/login/page';
+import { takeForgotEmail } from '@/lib/auth/pin-link';
 
 afterEach(() => {
   cleanup();
@@ -98,13 +100,33 @@ describe('after signing up', () => {
 });
 
 describe('sign in', () => {
-  it('draws no PIN reset row; How it works opens Support, which says a PIN cannot be reset by email yet', () => {
+  it('links to Forgot your PIN, handing on the email typed and never in the address; Support says the same', () => {
     render(<AuthForm mode="login" />);
-    expect(screen.queryByText('Forgot your PIN?')).toBeNull();
+    type('Email', 'ana@example.com');
+    const forgot = screen.getByRole('link', { name: 'Forgot your PIN?' });
+    expect(forgot.getAttribute('href')).toBe('/auth/forgot-pin');
+    fireEvent.click(forgot);
+    expect(takeForgotEmail()).toBe('ana@example.com');
     expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/support');
     cleanup();
     render(<SupportPage />);
-    expect(document.body.textContent?.replace(/\s+/g, ' ')).toContain('cannot reset a PIN by email yet.');
+    const support = document.body.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(support).toContain('On sign in, press Forgot your PIN?');
+    expect(support).not.toContain('cannot reset a PIN');
+  });
+
+  it('tells a reader whose link failed to sign in or press Forgot your PIN?', async () => {
+    render(await LoginPage({ searchParams: Promise.resolve({ error: 'confirm_failed' }) }));
+    const said = document.body.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(said).toContain('That link did not work.');
+    expect(said).toContain('Sign in, or press Forgot your PIN?');
+    expect(said).not.toContain('sign up again');
+    expect(screen.getByRole('link', { name: 'Forgot your PIN?' })).toBeTruthy();
+  });
+
+  it('draws no Forgot your PIN link on create an account', () => {
+    render(<AuthForm mode="signup" />);
+    expect(screen.queryByText('Forgot your PIN?')).toBeNull();
   });
 
   it('sends the email and PIN, and puts a wrong pair under the PIN box', async () => {

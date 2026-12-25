@@ -1,0 +1,9 @@
+{
+  "title": "Topic figures say where they come from",
+  "highlights": [
+    "A topic's live example gives the RSI its close and the price its own time, with the source.",
+    "An RSI reading with no day to name is left out, and a sample row always says it is a sample.",
+    "The Candle Closes example now says its prices are made up."
+  ],
+  "bump": "patch"
+}

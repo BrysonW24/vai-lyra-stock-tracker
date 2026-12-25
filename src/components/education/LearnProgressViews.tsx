@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Compass, GraduationCap, Network, Play, type LucideIcon } from 'lucide-react';
+import { Activity, ArrowLeftRight, CalendarDays, ChartLine, ClipboardList, Compass, Gauge, GraduationCap, Landmark, Network, Play, Shapes, Smile, type LucideIcon } from 'lucide-react';
 import { Action, HeadlineFigure, ListCard, Notice, PlainRow, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { LocalTime } from '@/components/LocalTime';
 import { LessonsLine, useProgressUnread } from '@/components/education/LessonsLine';
@@ -68,11 +68,11 @@ export function TodayCard() {
         <div className={kitLabelClass}>Today · {lesson.minutes} minutes</div>
         <h2 className="mt-[4px] text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{lesson.title}</h2>
         <p className="mt-[2px] text-sub font-medium text-ink-2">
-          {today.track.title} · lesson {today.n} of {today.track.lessons.length}
+          {`${today.track.title} · lesson ${today.n} of ${today.track.lessons.length}`}
         </p>
       </div>
       <div className="px-[16px]">
-        {picture ? <LessonFigure picture={picture} /> : <LessonJourney track={today.track.title} lessons={lessons} current={today.n - 1} />}
+        {picture ? <LessonFigure picture={picture} short /> : <LessonJourney track={today.track.title} lessons={lessons} current={today.n - 1} />}
       </div>
       <div className="px-[16px] pb-[16px] pt-[8px]">
         <Action wide href={lessonHref(today.track.id, today.n)}>
@@ -87,6 +87,15 @@ export function TodayCard() {
 const TRACK_TILE: Record<string, { icon: LucideIcon; group: TileGroup }> = {
   'lyra-itself': { icon: Compass, group: 'learn' },
   'how-markets-fit-together': { icon: Network, group: 'desk' },
+  'managing-emotions': { icon: Smile, group: 'practice' },
+  'how-markets-behave': { icon: Activity, group: 'desk' },
+  'reading-a-chart': { icon: ChartLine, group: 'research' },
+  'indicators-and-their-limits': { icon: Gauge, group: 'research' },
+  'the-calendar': { icon: CalendarDays, group: 'discover' },
+  'putting-it-together': { icon: ClipboardList, group: 'practice' },
+  'what-you-can-own': { icon: Shapes, group: 'discover' },
+  'orders-and-instruments': { icon: ArrowLeftRight, group: 'desk' },
+  'dividends-and-tax': { icon: Landmark, group: 'research' },
 };
 const ANY_TRACK: { icon: LucideIcon; group: TileGroup } = { icon: GraduationCap, group: 'learn' };
 
@@ -153,7 +162,7 @@ export function TrackLessons({ track, topics = [] }: { track: Track; topics?: { 
       <ChipLinks title="Topics in this track" items={topics} />
       {firstOpen >= 0 ? (
         <Action block href={lessonHref(track.id, firstOpen + 1)}>
-          {done === 0 ? 'Start lesson 1' : `Start lesson ${firstOpen + 1}`}
+          {`Start lesson ${firstOpen + 1}`}
         </Action>
       ) : (
         <Action quiet wide href="/education">

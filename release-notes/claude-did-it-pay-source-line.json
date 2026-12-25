@@ -1,0 +1,7 @@
+{
+  "title": "Did it pay names where its prices are from",
+  "bump": "patch",
+  "highlights": [
+    "Did it pay now says its prices are from Yahoo Finance, with the day of the last check, even when no line is drawn."
+  ]
+}

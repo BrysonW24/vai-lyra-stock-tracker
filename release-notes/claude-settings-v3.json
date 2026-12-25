@@ -1,0 +1,9 @@
+{
+  "title": "Settings shows the names Lyra scans, with their prices",
+  "highlights": [
+    "Settings opens on how many names Lyra scans, then each name with its price, the day's move and a small line of its last 30 days.",
+    "Search finds any name on file, and Show all lists the ones that are not scanned too.",
+    "Strategy rules, Appearance, Account and Stored data are one tap away from the same page."
+  ],
+  "bump": "minor"
+}

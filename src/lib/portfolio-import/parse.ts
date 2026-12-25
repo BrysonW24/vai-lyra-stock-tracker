@@ -69,6 +69,11 @@ export type ParseResult =
       sales: FileSale[];
       /** Shares the files sell more of than they show bought, so none of their sales is in `sales`. */
       unmatchedSales: string[];
+      /**
+       * Every sale of those shares, with no purchase: the purchases a sale used depend on the ones before the files
+       * start, so none of the ones the files do show is put against it. `pieces` is empty.
+       */
+      salesWithNoPurchase: FileSale[];
       /** Shares whose sales cannot be told for another reason: no day, no exchange, a trade or its splits not read. */
       unkeptSales: string[];
     }
@@ -679,6 +684,8 @@ export function parseBrokerFiles(files: BrokerFile[], { matches = [], market, sp
     result.sales.push(...traded.sales.filter(({ symbol }) => agrees(symbol)));
     result.unmatchedSales = [...new Set([...result.unmatchedSales, ...traded.unmatchedSales])];
     result.unkeptSales = [...new Set([...result.unkeptSales, ...traded.unkeptSales, ...apart])];
+    // A sale with no purchase rests on nothing the statement's list could disagree with.
+    result.salesWithNoPurchase = [...result.salesWithNoPurchase, ...traded.salesWithNoPurchase].filter(({ symbol }) => !result.unkeptSales.includes(symbol));
   }
   const undated = [...names.keys()].filter((symbol) => !dated.has(symbol));
   if (dated.size) {
@@ -997,7 +1004,9 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   // For a share left out, or one whose splits could not be read, the purchases matched may not be the ones sold.
   const sure = ({ symbol }: FileSale) => !broken.has(symbol) && splits?.[symbol] !== null;
   for (const sale of sales) if (!sure(sale) && !unmatchedSales.has(sale.symbol)) unkeptSales.add(sale.symbol);
-  return { ok: true, broker, rows, issues, notes, explains, traded: [...lots.keys()], sales: sales.filter(sure), unmatchedSales: [...unmatchedSales], unkeptSales: [...unkeptSales], ...(unplaced.length ? { unplaced } : {}) };
+  // A share of which another sale could not be kept is left whole: one of its sales saved and one not would read as all of them.
+  const salesWithNoPurchase = sales.filter(({ symbol }) => unmatchedSales.has(symbol) && !unkeptSales.has(symbol)).map((sale) => ({ ...sale, pieces: [] }));
+  return { ok: true, broker, rows, issues, notes, explains, traded: [...lots.keys()], sales: sales.filter(sure), unmatchedSales: [...unmatchedSales], salesWithNoPurchase, unkeptSales: [...unkeptSales], ...(unplaced.length ? { unplaced } : {}) };
 }
 
 export type IfHeld = 'skip' | 'replace';

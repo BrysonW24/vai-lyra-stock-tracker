@@ -1,0 +1,9 @@
+{
+  "title": "Figures say where they are from, or show a dash",
+  "highlights": [
+    "Stored data shows a dash for a coming date with no move, and names whose company figures it shows.",
+    "The Watchlist keeps where its prices are from, and their day, while More is open.",
+    "The Connections map says the day of its newest finding, and Commodities says its biggest move is since the close before."
+  ],
+  "bump": "patch"
+}

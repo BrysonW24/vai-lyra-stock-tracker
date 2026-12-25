@@ -4,6 +4,7 @@
  * "Check a trade first": type a buy or a sell and see its cost, its share of the book and the tax date
  * together, before doing anything at a broker. It logs nothing and sends nothing but the exchange-rate read.
  */
+import { CGT_SOURCE_LINES, cgtRuleLines } from '@/lib/cgt';
 import { useEffect, useRef, useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { KeyValueLine } from '@/components/ScreenKit';
@@ -34,7 +35,10 @@ export function checkLines(check: TradeCheck, base: string, limit: OneNameLimit)
   const sale = check.sale;
   if (sale?.moreThanHeld) lines.push(`You hold ${sale.held.toLocaleString('en-AU', { maximumFractionDigits: 6 })} shares in Lyra, fewer than this sale.`);
   if (sale?.taxDate && !sale.taxDate.past) {
-    lines.push('Shares held over 12 months can get the capital gains tax discount.', `You reach 12 months after ${dayWords(sale.taxDate.day)}${sale.taxDate.daysLeft > 0 ? `, ${sale.taxDate.daysLeft} day${sale.taxDate.daysLeft === 1 ? '' : 's'} away` : ''}.`);
+    // The date is a year after the purchase, so the purchase day is the same date a year back.
+    const bought = `${Number(sale.taxDate.day.slice(0, 4)) - 1}${sale.taxDate.day.slice(4)}`;
+    // The rule changes on 1 July 2027, so no discount is promised on gain made after it.
+    lines.push(...cgtRuleLines(bought), `You reach 12 months after ${dayWords(sale.taxDate.day)}${sale.taxDate.daysLeft > 0 ? `, ${sale.taxDate.daysLeft} day${sale.taxDate.daysLeft === 1 ? '' : 's'} away` : ''}.`, ...CGT_SOURCE_LINES);
   }
   if (sale?.taxDate && sale.severalLots) lines.push('You bought on more than one day, so that date is only for your first shares.');
   return lines;

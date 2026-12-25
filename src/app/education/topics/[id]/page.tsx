@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { TopicView } from '@/components/education/EducationHub';
 import { getDashboardData } from '@/lib/data';
-import { getModule, liveExampleFor, topicNames } from '@/lib/education';
+import { getModule, topicExample, topicNames } from '@/lib/education';
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -19,7 +19,7 @@ export default async function TopicPage({ params }: Props) {
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-xl pb-28 xl:pb-6">
-        <TopicView module={topic} example={liveExampleFor(topic.id, data.signals)} sample={data.mode === 'demo'} />
+        <TopicView module={topic} example={topicExample(topic.id, data.signals, data.mode === 'demo')} sample={data.mode === 'demo'} />
       </div>
     </AppShell>
   );

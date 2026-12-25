@@ -63,6 +63,8 @@ describe('a small chart for each holding', () => {
     expect((await tiles()).map((tile) => tile.textContent)).toEqual([expect.stringContaining('NVDA+50.0%'), expect.stringContaining('CBA.AX+8.0%')]);
     expect(card.textContent).toContain('Since you bought, to Fri 4 Dec.');
     expect(card.textContent).toContain('The dashed line is the price you paid.');
+    // Each line has its own first and last day under it.
+    for (const tile of await tiles()) expect(tile.querySelector('[data-line-days]')?.textContent, tile.textContent ?? '').toMatch(/\d{1,2} \w{3}.* to .*\d{1,2} \w{3}/);
 
     fireEvent.click(screen.getByRole('radio', { name: '1W' }));
     await vi.waitFor(() => expect(card.textContent).toContain('Over 1 week, to Fri 4 Dec.'));

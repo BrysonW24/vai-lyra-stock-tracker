@@ -6,7 +6,9 @@ import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { getDashboardData } from '@/lib/data';
 import { MIN_TWIN_EVENTS } from '@/lib/twin/model';
 import { loadTwinReflection } from '@/lib/twin/repo';
-import type { TwinReflection } from '@/lib/twin/reflect';
+import type { TwinPracticeTrade, TwinReflection } from '@/lib/twin/reflect';
+import { formatPercent, formatWholeCurrency } from '@/lib/format';
+import { dayWords, MIN_SAMPLE_FOR_CONFIDENCE } from '@/lib/track-record';
 
 export const metadata = { title: 'How you trade' };
 export const dynamic = 'force-dynamic';
@@ -24,9 +26,37 @@ const STAGE = {
   mixed: 'A mix of early and late stages',
 };
 
+/** The rows drawn before "Show the rest": the largest few carry the claim, and there can be hundreds. */
+const TRADES_SHOWN = 10;
+
+/** The practice trades the comparison rests on, each with the two things it counted: its size, and a company already late. */
+function TradesBehind({ trades }: { trades: TwinPracticeTrade[] }) {
+  const row = (trade: TwinPracticeTrade, at: number) => (
+    <PlainRow
+      key={`${trade.symbol}-${at}`}
+      name={trade.symbol}
+      second={[trade.day ? dayWords(trade.day) : null, trade.late ? 'scaling or crowded' : null].filter(Boolean).join(' · ') || undefined}
+      value={trade.size === null ? 'No size kept' : formatWholeCurrency(trade.size, trade.currency ?? 'unknown')}
+      valueNote={trade.sizePct === null ? undefined : `${formatPercent(trade.sizePct)} of cash`}
+    />
+  );
+  const rest = trades.slice(TRADES_SHOWN);
+  return (
+    <OpeningRow name={`${trades.length} practice ${trades.length === 1 ? 'trade' : 'trades'} behind this`} second="Largest first">
+      <ul>
+        {trades.slice(0, TRADES_SHOWN).map(row)}
+        {rest.length > 0 && <OpeningRow name={`Show the other ${rest.length}`}><ul>{rest.map((trade, i) => row(trade, i + TRADES_SHOWN))}</ul></OpeningRow>}
+      </ul>
+    </OpeningRow>
+  );
+}
+
 function Reflection({ twin }: { twin: TwinReflection }) {
   const { statedRisk, revealedRisk, summary, gap, factors } = twin.reconciliation;
   const reasons = [...factors, ...twin.observations.filter((line) => line !== summary && !factors.includes(line))];
+  const trades = twin.practiceTrades ?? [];
+  // A comparison on a handful of trades is said as one, in place of a verdict. The same 20 as the track record's.
+  const early = gap !== 'insufficient-data' && trades.length > 0 && trades.length < MIN_SAMPLE_FOR_CONFIDENCE;
   const things = `${twin.interactions} ${twin.interactions === 1 ? 'thing' : 'things'}`;
   return (
     <>
@@ -35,18 +65,21 @@ function Reflection({ twin }: { twin: TwinReflection }) {
         <PlainRow name="You trade" value={revealedRisk === 'unknown' ? 'Not enough yet' : revealedRisk[0].toUpperCase() + revealedRisk.slice(1)} />
         <li className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-line py-1.5">
           <b className="text-sm font-semibold text-ink">The gap</b>
-          {GAP[gap]}
+          {early ? <Tag>Early read</Tag> : GAP[gap]}
         </li>
+        {trades.length > 0 && <TradesBehind trades={trades} />}
         {/* As drawn: the one-line summary under the row, and the reasons in its place once the row is open. */}
         <OpeningRow name="Why Lyra says so" preview={summary}>
           <ul className="space-y-2">
             {reasons.map((reason) => <li key={reason}>{reason}</li>)}
             <li>Lyra compares your risk answer with your practice trades.</li>
+            {early && <li>Under {MIN_SAMPLE_FOR_CONFIDENCE} practice trades is an early read: one large trade can change it.</li>}
             <li>This never changes a score or places a trade.</li>
             {/* What the attention shares rest on: they can come from as few as a handful of actions. */}
             {twin.topThemes.length > 0 && <li>The attention shares come from {things} you watched or practised, recent ones counting more.</li>}
           </ul>
         </OpeningRow>
+        {gap === 'bolder-than-stated' && <PlainRow name="Check your limits" second="The most in one holding, in setup" href="/onboarding?beat=capital&only=1" chevron />}
       </ListCard>
 
       <div className="grid items-start gap-3 md:grid-cols-2">

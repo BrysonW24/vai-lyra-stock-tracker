@@ -121,9 +121,9 @@ export const EDUCATION_MODULES: EducationModule[] = [
     definition:
       'Overextension occurs when a stock has risen significantly without pulling back-RSI above 75 AND price well above the 20-day MA AND histogram positive but flattening. Extended setups lack safe entry points.',
     whyItMatters:
-      'Overextended stocks risk sharp pullbacks with little support. Chasing these setups often results in buying near local tops. Better to wait for a retracement.',
+      'Overextended stocks risk sharp pullbacks with little support. Buying into one often means buying near a local top.',
     howConsoleUsesIt:
-      'The signal status "overextended" appears for extended setups. Portfolio holdings flagged as overextended receive an action state of "trim_review" to prompt risk reduction.',
+      'The signal status "overextended" appears for extended setups. A holding in that state is labelled "Extended".',
     liveExampleHint:
       'On the Radar, look for tickers with status "overextended" and note their high RSI and distance from support.',
   },
@@ -291,7 +291,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     whyItMatters:
       'Position sizing prevents catastrophic loss on a single bad trade. Proper sizing lets you compound small wins; poor sizing can wipe you out on one large loss.',
     howConsoleUsesIt:
-      'The portfolio section shows current position weights. Positions >10% of portfolio are flagged for trim_review if they weaken. The console guides position addition based on signal strength and current exposure.',
+      'The portfolio section shows current position weights. A holding over your own limit for one name is flagged with its share of the book. If you have not set a limit, Lyra uses 20%.',
     liveExampleHint:
       'Check the portfolio section to see your exposure per holding and note whether any single position dominates.',
   },
@@ -303,7 +303,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     definition:
       'A candlestick represents price action over a specific timeframe (e.g., 1m, 5m, 1h). Each candle has an Open, High, Low, and Close. The "close" is the final price of the period, which is crucial because a candle can change shape entirely while still forming.',
     whyItMatters:
-      'Judging a candle before it closes is a classic rookie mistake. During a 5m window, a price spike from $203 to $205 can look extremely bullish. However, if sellers reject the move and push the price back down to $201.50 by the end of the 5-minute bracket, the candle closes weak with a large upper wick (a fakeout). Waiting for the close confirms if buyers actually maintained control.',
+      'Judging a candle before it closes is a classic rookie mistake. During a 5m window, a price spike from, say, $203 to $205 can look extremely bullish. However, if sellers reject the move and push the price back down to $201.50 by the end of the 5-minute bracket, the candle closes weak with a large upper wick (a fakeout). Waiting for the close confirms if buyers actually maintained control.',
     howConsoleUsesIt:
       'Lyra alerts on the hourly scan and shows scores computed on daily candles, both to filter out high-frequency noise and false breakouts. Use the ticker detail to view multiple timeframes: 1m for entry precision, 5m for short-term trade windows, and 1h/daily to confirm structural changes.',
     liveExampleHint:
@@ -366,6 +366,15 @@ export function hasLiveExample(id: string): boolean {
 export function liveExampleFor<T extends ExampleSignal>(id: string, signals: readonly T[]): T | null {
   const rule = LIVE_EXAMPLE_RULES[id];
   return rule ? (signals.find(rule) ?? null) : null;
+}
+
+/**
+ * The live example a topic page shows. Outside the demo tour a row that is itself a sample (Solo, when a price read
+ * failed) is never picked: its figures are invented, and only the tour may show those (`figuresShown`). The page then
+ * finds a row that was really read, or says there is no live example.
+ */
+export function topicExample<T extends ExampleSignal & { sample?: boolean }>(id: string, signals: readonly T[], demo: boolean): T | null {
+  return liveExampleFor(id, demo ? signals : signals.filter((row) => row.sample !== true));
 }
 
 /**

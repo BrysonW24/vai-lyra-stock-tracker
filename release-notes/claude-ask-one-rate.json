@@ -1,0 +1,8 @@
+{
+  "title": "Ask uses the same exchange rate as your total",
+  "highlights": [
+    "When you hold US and Australian shares, Ask now converts them at the same exchange rate as the total on Home and Portfolio, so the two figures agree.",
+    "Ask is given the day and the source of that rate, so it can tell you both.",
+    "When that total has no exchange rate, Ask gives no converted figure."
+  ]
+}

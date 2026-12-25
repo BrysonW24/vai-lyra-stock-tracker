@@ -1,0 +1,9 @@
+{
+  "title": "Updates keeps working when its store is away",
+  "highlights": [
+    "The figures each market read is written from are now kept in Lyra's database as well as in its store.",
+    "A new read can be written and published while the store is not answering, with every check it had before.",
+    "On such a day the Updates page shows the last saved read with its figures, and says which day it is from.",
+    "A correction to an earlier note: the saved copy of the read starts with the first read published after the store answers again. Until then Updates has no saved read to show."
+  ]
+}

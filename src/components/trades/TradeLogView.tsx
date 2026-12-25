@@ -68,6 +68,8 @@ interface TradeLog {
   cash_currency?: string;
   fx_rate?: number;
   fx_session?: string;
+  /** Who published the rate, saved with the trade. Absent on trades logged before it was kept. */
+  fx_source?: string;
   /** Device trades: why the saved cash was left alone, as a phrase. */
   cash_why?: string;
 }
@@ -78,8 +80,9 @@ function cashLine(log: TradeLog, currency: string): string | null {
   // No "per unknown": a rate line needs a real currency code on both sides.
   if (!/^[A-Z]{3}$/.test(currency)) return null;
   if (typeof log.cash_moved !== 'number' || !log.cash_currency || log.cash_currency === currency || !log.fx_rate) return null;
-  // Every rate a trade was ever saved with was read from Yahoo Finance (src/lib/fx.ts), old trades included.
-  const from = ['Yahoo Finance', formatSessionDay(log.fx_session)].filter(Boolean).join(', ');
+  // The source saved with the trade. A trade logged before it was kept has none: every rate then was read from
+  // Yahoo Finance (src/lib/fx.ts), so those say so.
+  const from = [log.fx_source || 'Yahoo Finance', formatSessionDay(log.fx_session)].filter(Boolean).join(', ');
   return `${formatCurrency(Math.abs(log.cash_moved), log.cash_currency)} of your cash, at ${rateWords(log.fx_rate)} ${log.cash_currency} per ${currency} (${from})`;
 }
 

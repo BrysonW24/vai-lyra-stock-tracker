@@ -25,7 +25,7 @@ import { LessonPlayer } from '@/components/education/LessonPlayer';
 import { ProgressScreen, TodayCard, TrackLessons, TracksCard } from '@/components/education/LearnProgressViews';
 import { LearningPath } from '@/components/education/LearningPath';
 import { CLEAR_LOCAL_REMOVES, buildLocalCopy, clearAllLocalData } from '@/lib/account';
-import { LEARN_PROGRESS_KEY, learnProgressUnread, lessonsLearned, lessonsOverTime, loadLearnProgress, localDay, markLessonDone, nextLesson, thisWeek } from '@/lib/learn-progress';
+import { LEARN_PROGRESS_KEY, doneInTrack, learnProgressUnread, lessonKey, lessonsLearned, lessonsOverTime, loadLearnProgress, localDay, markLessonDone, nextLesson, thisWeek } from '@/lib/learn-progress';
 import { TRACKS, getLesson } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -44,13 +44,13 @@ describe('the progress store', () => {
     window.localStorage.setItem(LEARN_PROGRESS_KEY, JSON.stringify({ v: 2, done: { 'lyra-itself/1': '2026-12-18' } }));
     expect(loadLearnProgress().done).toEqual({});
     seed({ 'lyra-itself/1': '2026-12-18', 'lyra-itself/2': 'yesterday' });
-    expect(loadLearnProgress().done).toEqual({ 'lyra-itself/1': '2026-12-18' });
+    expect(loadLearnProgress().done).toEqual({ 'what-a-share-is': '2026-12-18' });
   });
 
   it('marks a lesson finished on the device-local day', () => {
     // Local clock built and read in the same zone: safe on any machine.
     markLessonDone('lyra-itself', 2, new Date(2026, 11, 18, 23, 30));
-    expect(JSON.parse(stored()!)).toEqual({ v: 1, done: { 'lyra-itself/2': '2026-12-18' } });
+    expect(JSON.parse(stored()!)).toEqual({ v: 1, done: { 'price-and-momentum': '2026-12-18' } });
     expect(localDay(new Date(2026, 0, 5))).toBe('2026-01-05');
   });
 
@@ -73,6 +73,73 @@ describe('the progress store', () => {
   });
 });
 
+describe('a device that saved its lessons by place', () => {
+  /** Every lesson Lyra had while ticks were saved by place, in the order a device counted them. */
+  const PLACES: Array<[string, string]> = [
+    ['lyra-itself/1', 'what-a-share-is'], ['lyra-itself/2', 'price-and-momentum'], ['lyra-itself/3', 'rsi-in-plain-words'],
+    ['lyra-itself/4', 'macd-in-plain-words'], ['lyra-itself/5', 'risk-comes-first'], ['lyra-itself/6', 'how-lyra-helps'],
+    ['how-markets-fit-together/1', 'the-map'], ['how-markets-fit-together/2', 'what-this-study-is-called'],
+    ['how-markets-fit-together/3', 'speed-and-change-of-speed'], ['how-markets-fit-together/4', 'inside-the-share-market'],
+    ['how-markets-fit-together/5', 'when-markets-agree'], ['how-markets-fit-together/6', 'liquidity'],
+    ['how-markets-fit-together/7', 'the-track-record'], ['how-markets-fit-together/8', 'risk-first'],
+  ];
+
+  it('keeps every tick on the lesson it was earned on, and only that one', () => {
+    for (const [place, id] of PLACES) {
+      seed({ [place]: '2026-12-20' });
+      expect(loadLearnProgress().done, place).toEqual({ [id]: '2026-12-20' });
+      expect(lessonsLearned(loadLearnProgress()), place).toBe(1);
+    }
+    seed(Object.fromEntries(PLACES.map(([place]) => [place, '2026-12-20'])));
+    expect(lessonsLearned(loadLearnProgress())).toBe(PLACES.length);
+  });
+
+  it('writes nothing when it is read, and saves them all by id with the next lesson finished', () => {
+    const old = { 'lyra-itself/1': '2026-12-16', 'how-markets-fit-together/6': '2026-12-17', 'gone/9': '2026-12-01' };
+    seed(old);
+    loadLearnProgress();
+    expect(JSON.parse(stored()!)).toEqual({ v: 1, done: old });
+    markLessonDone('lyra-itself', 2, new Date(2026, 11, 18, 9, 0));
+    // A place no lesson ever held is kept as it was: nothing on the device is dropped.
+    const kept = { 'what-a-share-is': '2026-12-16', liquidity: '2026-12-17', 'gone/9': '2026-12-01', 'price-and-momentum': '2026-12-18' };
+    expect(JSON.parse(stored()!)).toEqual({ v: 1, done: kept });
+    expect(loadLearnProgress().done).toEqual(kept);
+  });
+
+  it('counts a lesson saved both ways once, on its later day', () => {
+    seed({ 'lyra-itself/1': '2026-12-16', 'what-a-share-is': '2026-12-20', 'price-and-momentum': '2026-12-15', 'lyra-itself/2': '2026-12-19' });
+    expect(loadLearnProgress().done).toEqual({ 'what-a-share-is': '2026-12-20', 'price-and-momentum': '2026-12-19' });
+    expect(lessonsLearned(loadLearnProgress())).toBe(2);
+  });
+
+  it('follows a lesson that moves in its track, or to another one', () => {
+    const [first, second] = [TRACKS[0]!, TRACKS[1]!];
+    const [before, after] = [[...first.lessons], [...second.lessons]];
+    seed({ 'lyra-itself/1': '2026-12-16', 'price-and-momentum': '2026-12-17' });
+    try {
+      // The first lesson goes to the end of the next track; the rest of its own track moves up one.
+      second.lessons.push(first.lessons.shift()!);
+      const progress = loadLearnProgress();
+      expect(doneInTrack(progress, first)).toBe(1);
+      expect(progress.done[lessonKey(first.id, 1)]).toBe('2026-12-17');
+      expect(progress.done[lessonKey(first.id, 2)]).toBeUndefined();
+      expect(doneInTrack(progress, second)).toBe(1);
+      expect(progress.done[lessonKey(second.id, second.lessons.length)]).toBe('2026-12-16');
+      expect(lessonsLearned(progress)).toBe(2);
+    } finally {
+      first.lessons.splice(0, first.lessons.length, ...before);
+      second.lessons.splice(0, second.lessons.length, ...after);
+    }
+  });
+
+  it('needs an id no other lesson has, in any track', () => {
+    const ids = TRACKS.flatMap((each) => each.lessons.map((lesson) => lesson.id));
+    expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
+    // A slash would read as a place.
+    expect(ids.filter((id) => !/^[a-z0-9-]+$/.test(id))).toEqual([]);
+  });
+});
+
 describe('the one write', () => {
   it('happens when a lesson reaches its win card, and not before', () => {
     const lesson = getLesson(track.id, 1)!;
@@ -81,8 +148,8 @@ describe('the one write', () => {
       expect(stored()).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     }
-    expect(Object.keys(JSON.parse(stored()!).done)).toEqual(['lyra-itself/1']);
-    expect(screen.getByRole('progressbar', { name: 'Lyra itself' }).getAttribute('aria-valuetext')).toBe('1 of 6');
+    expect(Object.keys(JSON.parse(stored()!).done)).toEqual(['what-a-share-is']);
+    expect(screen.getByRole('img', { name: 'Lyra itself 1 of 6' })).toBeTruthy();
   });
 
   it('does not happen when a page that reads progress opens', async () => {
@@ -121,8 +188,16 @@ describe('what reads it', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Price and momentum'));
     expect(screen.getByRole('link', { name: "Start today's lesson" }).getAttribute('href')).toBe('/education/lesson/lyra-itself/2');
     // The lesson's own picture, from its card.
-    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('A made-up price line that falls, flattens, then turns up');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('A made-up price line that falls from $40 to $28, flattens, then turns up to about $31');
     expect(screen.getByText('Lyra itself · lesson 2 of 6')).toBeTruthy();
+  });
+
+  it('Today counts a later track from 1, by where the lesson sits in it', async () => {
+    const earlier = TRACKS.slice(0, TRACKS.findIndex((each) => each.id === 'reading-a-chart'));
+    seed(Object.fromEntries(earlier.flatMap((each) => each.lessons.map((_, i) => [`${each.id}/${i + 1}`, '2026-12-16']))));
+    render(<TodayCard />);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Trend'));
+    expect(screen.getByText('Reading a chart · lesson 1 of 6')).toBeTruthy();
   });
 
   it('Your progress starts gently, says where it is kept, and has no switches', async () => {
@@ -194,17 +269,17 @@ describe('lessons learned over time', () => {
   const now = new Date(2026, 11, 24, 9, 0);
 
   it('counts up day by day from the day before the first lesson to today', () => {
-    const days = lessonsOverTime({ v: 1, done: { 'lyra-itself/1': '2026-12-20', 'lyra-itself/2': '2026-12-22', 'lyra-itself/3': '2026-12-22' } }, now)!;
+    const days = lessonsOverTime({ v: 1, done: { 'what-a-share-is': '2026-12-20', 'price-and-momentum': '2026-12-22', 'rsi-in-plain-words': '2026-12-22' } }, now)!;
     expect(days.map((day) => `${day.date} ${day.learned}`)).toEqual(['2026-12-19 0', '2026-12-20 1', '2026-12-21 1', '2026-12-22 3', '2026-12-23 3', '2026-12-24 3']);
   });
 
   it('has nothing to draw until lessons were finished on two days', () => {
     expect(lessonsOverTime({ v: 1, done: {} }, now)).toBeNull();
-    expect(lessonsOverTime({ v: 1, done: { 'lyra-itself/1': '2026-12-20', 'lyra-itself/2': '2026-12-20' } }, now)).toBeNull();
+    expect(lessonsOverTime({ v: 1, done: { 'what-a-share-is': '2026-12-20', 'price-and-momentum': '2026-12-20' } }, now)).toBeNull();
   });
 
   it('ends on the count beside it: a lesson that is not written is left out, and a later day counts as today', () => {
-    const progress = { v: 1 as const, done: { 'lyra-itself/1': '2026-12-23', 'lyra-itself/2': '2027-01-09', 'gone/1': '2026-10-01' } };
+    const progress = { v: 1 as const, done: { 'what-a-share-is': '2026-12-23', 'price-and-momentum': '2027-01-09', 'gone/1': '2026-10-01' } };
     const days = lessonsOverTime(progress, now)!;
     expect(days[0]).toEqual({ date: '2026-12-22', learned: 0 });
     expect(days.at(-1)).toEqual({ date: '2026-12-24', learned: lessonsLearned(progress) });

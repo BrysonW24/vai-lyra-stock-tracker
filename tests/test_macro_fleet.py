@@ -197,7 +197,19 @@ class TestCgtRadar:
         title, body = compose_cgt_notice(notice)
         assert "AVGO reaches 12 months held in 25 days" == title
         assert "General information, not tax advice." in body
-        assert "50% discount" in body
+        # Reaches 12 months on 16 Aug 2026, so bought before the rule changes on 1 July 2027.
+        assert "the 50% capital gains tax discount can apply to gain made before 1 July 2027" in body
+        assert "Gain made from 1 July 2027 gets no discount" in body
+        assert "Australian Taxation Office" in body and "Lyra is not a tax adviser." in body
+
+    def test_shares_bought_after_the_change_are_promised_no_discount(self):
+        # Reaches 12 months on 1 July 2028: bought on 1 July 2027, the first day of the new rule.
+        _, body = compose_cgt_notice(CgtNotice("pos-1", "AVGO", "30d", date(2028, 7, 1), 25, 49.3))
+        assert "Shares bought from 1 July 2027 get no 50% capital gains tax discount." in body
+        assert "can apply" not in body
+        # The day before is still the old rule for gain made before the change.
+        _, before = compose_cgt_notice(CgtNotice("pos-1", "AVGO", "30d", date(2028, 6, 30), 25, 49.3))
+        assert "can apply to gain made before 1 July 2027" in before
 
 
 class TestEventRadar:
