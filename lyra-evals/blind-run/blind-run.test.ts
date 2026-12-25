@@ -116,7 +116,7 @@ const SMALL: World = {
   },
   stored: {
     news: [{ tickers: ['NFGR'], headline: 'Norfolk Gears opens a second plant', outlet: 'Example Wire', published: '2026-12-17T05:00:00Z', url: 'https://example.org/news/1' }],
-    awards: [{ tickers: ['NFGR'], agency: 'Example Agency', amountUsd: 12_500_000, awardedOn: '2026-12-15', url: 'https://example.org/award/1' }],
+    awards: [{ tickers: ['NFGR'], agency: 'Example Agency', amountUsd: 12_500_000, awardedOn: '2026-12-15', url: 'https://www.usaspending.gov/award/1' }],
     accounts: [{ symbol: 'NFGR', name: 'Norfolk Gears', figures: { periodEnd: '2026-06-30', filed: '2026-08-20', form: '10-K', revenue: 410_000_000, revenueGrowth: 8.1, grossMargin: 31, operatingMargin: 12, netIncome: 30_000_000, freeCashFlow: 22_000_000, cash: 60_000_000, longTermDebt: 45_000_000, sharesGrowth: 0.4 } }],
   },
   calendar: { source: 'live', updatedAt: '2026-12-18T22:10:00Z', events: [] },
