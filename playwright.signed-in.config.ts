@@ -8,7 +8,7 @@ import { defineConfig, devices } from '@playwright/test';
  * CI builds first and starts the stand-in; see .github/workflows/signed-in-pictures.yml.
  */
 const PORT = 3044;
-export const STAND_IN = 'http://127.0.0.1:54399';
+export const STAND_IN = 'http://127.0.0.1:24399';
 /** A second copy of the same build that reaches nothing outside this machine, so a chart's made-up figures are its own on every run. */
 export const CHARTS = 'http://localhost:3046';
 

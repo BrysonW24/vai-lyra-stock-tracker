@@ -26,7 +26,8 @@ import { worldRows } from './world-rows.mjs';
 import { companyRows } from './company-rows.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-export const STAND_IN_PORT = 54399;
+// Under 32768: Linux and macOS give the ports above it to any program that asks for a free one.
+export const STAND_IN_PORT = 24399;
 
 /** A token shaped like a real one (three parts) that nothing can verify, because nothing here is real. */
 export function tokenFor(userId) {
