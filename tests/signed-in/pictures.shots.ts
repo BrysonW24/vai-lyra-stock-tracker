@@ -32,8 +32,10 @@ const STATES = [
 ];
 /** The three phone widths the founder has every screen checked at, and a laptop. */
 const WIDTHS = [320, 375, 430, 1280];
+/** The goal's screens, pictured in dark on the narrowest phone as well, where they had no dark picture at all. */
+const DARK_AT_320 = new Set(['home-goal', 'goal', 'goal-set']);
 /** Dark changes colours and not layout, so the narrowest and widest phones are pictured in light alone. */
-const themesAt = (width: number) => (width === 320 || width === 430 ? (['light'] as const) : (['light', 'dark'] as const));
+const themesAt = (width: number, screen = '') => ((width === 320 && !DARK_AT_320.has(screen)) || width === 430 ? (['light'] as const) : (['light', 'dark'] as const));
 const safari = (page: Page) => page.context().browser()?.browserType().name() === 'webkit';
 /** Where this engine's pictures go. */
 const folderFor = (page: Page) => (safari(page) ? 'signed-in-pictures/safari' : 'signed-in-pictures');
@@ -245,7 +247,7 @@ test('a blank page is not passed as a picture of a screen', async ({ page }) => 
 
 function picture(folder: string, user: SampleUser, screen: Screen, before?: (page: Page) => Promise<void>) {
   for (const width of WIDTHS) {
-    for (const theme of themesAt(width)) {
+    for (const theme of themesAt(width, screen.name)) {
       test(`${folder}: ${screen.name} at ${width} in ${theme}`, async ({ page }) => {
         const height = width < 700 ? 812 : 900;
         await page.setViewportSize({ width, height });
