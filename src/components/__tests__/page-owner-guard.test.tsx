@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** A page brought back after its owner left, or left open while another account signed in, is hidden and loaded again. */
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PageOwnerGuard } from '@/components/PageOwnerGuard';
 import { closeForOwner, forgetOwner, readOwn, writeOwn } from '@/lib/device-owner';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
@@ -13,6 +13,10 @@ const signIn = (id: string | null) => {
   document.cookie = id
     ? `sb-x-auth-token=base64-${Buffer.from(JSON.stringify({ user: { id, email: `${id}@example.test` } })).toString('base64url')}; path=/`
     : 'sb-x-auth-token=; path=/; max-age=0';
+};
+/** Sign out was pressed in this browser, in the sign-in of that name. */
+const mark = (session: string | null) => {
+  document.cookie = session ? `lyra_signed_out=${session}; path=/` : 'lyra_signed_out=; path=/; max-age=0';
 };
 const back = (persisted: boolean) => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
 const hidden = () => document.documentElement.style.visibility === 'hidden';
@@ -26,6 +30,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   signIn(null);
+  mark(null);
   document.documentElement.style.visibility = '';
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -45,6 +50,39 @@ it.each<[string, string | null, string | null, () => void, boolean]>([
   signIn(now);
   happens();
   expect(hidden()).toBe(again);
+});
+
+describe('a page left open for an account, looked at again', () => {
+  it.each<[string, string | null, () => void, boolean]>([
+    ['after Sign out in another tab', null, () => mark('first'), true],
+    ['after Sign out in another tab, where one was pressed here before', 'long ago', () => mark('first'), true],
+    ['after Sign out, a new sign-in and Sign out again', null, () => { mark('first'); mark('second'); }, true],
+    ['when its sign-in ended by itself, where Sign out was pressed here before', 'long ago', () => {}, false],
+  ])('%s', (_what, before, elsewhere, again) => {
+    mark(before);
+    signIn('one');
+    render(<PageOwnerGuard />);
+    elsewhere();
+    signIn(null);
+    window.dispatchEvent(new Event('focus'));
+    expect(hidden()).toBe(again);
+  });
+
+  it('stays up when its owner signed out and is signed in again', () => {
+    signIn('one');
+    render(<PageOwnerGuard />);
+    mark('first');
+    window.dispatchEvent(new Event('focus'));
+    expect(hidden()).toBe(false);
+  });
+
+  it('stays up for a visitor, who has nothing here to hide', () => {
+    signIn(null);
+    render(<PageOwnerGuard />);
+    mark('first');
+    window.dispatchEvent(new Event('focus'));
+    expect(hidden()).toBe(false);
+  });
 });
 
 it('after Sign out nothing is read or saved until the welcome page opens, and then it is the visitor’s', () => {

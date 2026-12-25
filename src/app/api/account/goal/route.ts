@@ -2,6 +2,7 @@ import { GOAL_TARGET_ERROR, parseGoalTarget } from '@/lib/goal-target-amount';
 import { GOAL_COLUMNS, GoalPlanInput, planFromRow, saveArgsFromPlan, type SavedGoal } from '@/lib/goal-input';
 import { daysBetween } from '@/lib/goal';
 import { NextRequest, NextResponse } from 'next/server';
+import { saveRefused } from '@/lib/api/save-refused';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -131,7 +132,7 @@ export async function POST(request: NextRequest) {
       const { error } = await supabase
         .from('operator_profiles')
         .upsert({ user_id: user.id, goal_target_amount: target }, { onConflict: 'user_id' });
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      if (error) return NextResponse.json({ ok: false, error: saveRefused(error, 'account.goal', 'Could not save your target.') }, { status: 500 });
     }
 
     return NextResponse.json({ ok: true, targetAmount: target });

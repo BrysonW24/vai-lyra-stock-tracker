@@ -317,7 +317,7 @@ export function LearningPath({ titled = true }: { titled?: boolean } = {}) {
             type="button"
             onClick={() => setShowWalkthrough((v) => !v)}
             aria-expanded={showWalkthrough}
-            className={`inline-flex items-center gap-1.5 rounded-md border border-blue-focus/60 bg-blue-tint px-3 py-1.5 text-xs font-semibold text-blue-info transition hover:bg-blue-tint/70 ${TAP}`}
+            className={`inline-flex items-center gap-1.5 rounded-md border border-blue-focus/60 bg-blue-tint px-3 py-1.5 text-xs font-semibold text-blue-info transition hover:bg-blue-tint/70 max-md:min-h-11 ${TAP}`}
           >
             <GraduationCap size={13} /> {showWalkthrough ? 'Hide walkthrough' : 'Start the beginner walkthrough'}
           </button>

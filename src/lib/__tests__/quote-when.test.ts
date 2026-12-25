@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listingOf, priceAsOf, quoteWhen, quoteWhenWords, quotedPriceLine } from '@/lib/price-as-of';
+import { lastFinishedSession, listingOf, priceAsOf, quoteWhen, quoteWhenWords, quotedPriceLine } from '@/lib/price-as-of';
 
 /**
  * A looked-up price is "now" only from the session open now. Live fault, 21 Dec: Watchlist said
@@ -99,5 +99,35 @@ describe('after the exchange has shut for the day', () => {
 
   it('the same holds in New York', () => {
     expect(quoteWhen({ symbol: 'NVDA', asOf: '2026-12-18T20:58:00Z' }, new Date('2026-12-18T21:10:00Z'))).toEqual({ live: false, at: '15:58 New York' });
+  });
+
+  // Thursday 24 Dec 2026: New York shut at 1pm, 18:00 UTC. Live fault, 25 Dec: that close was called "13:00 New York".
+  it.each([
+    ['12:55pm', '2026-12-24T17:55:00Z', '12:55 New York'],
+    ['1:00pm', '2026-12-24T18:00:00Z', "Thursday's close"],
+    ['1:10pm', '2026-12-24T18:10:00Z', "Thursday's close"],
+  ])('on a New York half day a %s price is never the price now once it has shut', (_, asOf, at) => {
+    expect(quoteWhen({ symbol: 'NVDA', asOf }, new Date('2026-12-24T18:12:00Z'))).toEqual({ live: false, at });
+    // 9:30am on Christmas Day in Sydney, then that evening.
+    expect(quoteWhen({ symbol: 'NVDA', asOf }, new Date('2026-12-24T22:30:00Z'))).toEqual({ live: false, at });
+    expect(quoteWhen({ symbol: 'NVDA', asOf }, new Date('2026-12-25T08:00:00Z'))).toEqual({ live: false, at: "Thursday's close" });
+  });
+
+  it('is still the price now before a half day shuts', () => {
+    expect(quoteWhen({ symbol: 'NVDA', asOf: '2026-12-24T17:55:00Z' }, new Date('2026-12-24T17:58:00Z'))).toEqual({ live: true });
+  });
+
+  it('counts a half day as finished from 1pm, and an ordinary day from 4pm', () => {
+    const finished = (now: string, symbol = 'NVDA') => lastFinishedSession(symbol, new Date(now));
+    expect(finished('2026-12-24T17:59:00Z')).toBe('2026-12-23');
+    expect(finished('2026-12-24T18:00:00Z')).toBe('2026-12-24');
+    expect(finished('2026-12-18T20:59:00Z')).toBe('2026-12-17');
+    expect(finished('2026-12-18T21:00:00Z')).toBe('2026-12-18');
+    expect(finished('2026-12-24T03:00:00Z', 'BHP.AX')).toBe('2026-12-23');
+  });
+
+  it('1pm is still the middle of an ordinary day, and of any day in Sydney', () => {
+    expect(quoteWhen({ symbol: 'NVDA', asOf: '2026-12-18T18:00:00Z' }, new Date('2026-12-18T18:10:00Z'))).toEqual({ live: true });
+    expect(quoteWhen({ symbol: 'BHP.AX', asOf: '2026-12-24T02:00:00Z' }, new Date('2026-12-24T02:10:00Z'))).toEqual({ live: true });
   });
 });

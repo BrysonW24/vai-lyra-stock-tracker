@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { saveRefused } from '@/lib/api/save-refused';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { validTimezone } from '@/lib/timezone';
 import { DEFAULT_ALERTS, matchesOldDefaults } from '@/lib/onboarding';
@@ -142,7 +143,7 @@ export async function POST(request: NextRequest) {
 
       if (profileError) {
         return NextResponse.json(
-          { ok: false, error: `Failed to save operator profile: ${profileError.message}` },
+          { ok: false, error: saveRefused(profileError, 'onboarding.profile', 'Lyra could not save your answers, try again.') },
           { status: 400 },
         );
       }
@@ -232,7 +233,7 @@ export async function POST(request: NextRequest) {
         );
       if (alertsError) {
         return NextResponse.json(
-          { ok: false, error: `Failed to save alert preferences: ${alertsError.message}` },
+          { ok: false, error: saveRefused(alertsError, 'onboarding.alerts', 'Lyra could not save your alert preferences, try again.') },
           { status: 400 },
         );
       }

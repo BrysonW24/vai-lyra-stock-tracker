@@ -1,21 +1,23 @@
 name: Indicators
 
-# The indicator layer (workers/indicators): ten years of daily closes for the 100 charts and 60 funds in
-# lyra-harness/indicators.json (Yahoo's chart endpoint paced at 0.4 seconds, the US Treasury's yield curve
-# CSVs, the RBA's tables), turned into deterministic facts and one compiled summary for the day, stored in
+# The indicator layer (workers/indicators): ten years of daily closes for the 200 charts and 60 funds in
+# lyra-harness/indicators.json (Yahoo's chart endpoint paced at 0.4 seconds, and the files published by the US
+# Treasury, the RBA, the European Central Bank, Japan's Ministry of Finance, the Bank of Canada, Norges Bank and
+# the US Office of Financial Research), turned into deterministic facts and one compiled summary for the day, stored in
 # indicator_days and indicator_summaries (migration 120), then pruned to 35 and 400 days. No candle is
 # stored, and the compile calls no model. Until migration 120 is applied the job prints a notice and stops green.
 #
 # Then, once switched on (ENABLE_INDICATOR_READ, below), the day's read (workers/indicators/indicator_read.py): a few sentences written from that summary only,
 # by open models only (component indicator_read in src/lib/ai/ai-components.json allows nothing else), each
-# sentence checked by code against the facts it cites, the last line written by code. Under 90 current
-# charts, or when no model's read passes, code writes "No read today" instead. INDICATOR_READ_CHAIN (a
+# sentence checked by code against the facts it cites, the last line written by code. Under nine
+# charts in ten current, or when no model's read passes, code writes "No read today" instead. INDICATOR_READ_CHAIN (a
 # repository variable), else OPEN_MODEL_CHAIN, names the models in order; GROQ_API_KEY and the CLOUDFLARE_*
 # secrets are the ones the filing summaries already use. Logs carry counts and drop reasons, never the read.
 #
 # 21:10 UTC is 10 minutes after the US close in the northern winter (8:10am Sydney in December) and 70
 # minutes after it in summer. A chart whose newest bar is behind is named in the summary, not counted;
-# under 90 current charts the run stores what it has, then fails so the pager tells the operator.
+# under nine charts in ten current the run stores what it has, then fails so the pager tells the operator.
+# A publisher nothing could be read from for three days in a row fails it the same way, with the day stored.
 
 on:
   schedule:
@@ -47,8 +49,8 @@ jobs:
 
       # OFF until the repository variable ENABLE_INDICATOR_READ is 'true'. The founder's rule (18 Dec 2026):
       # no read is written until every domain in lyra-harness/METHOD.md meets its coverage standard; the
-      # compile runs and stores regardless. Once on, it runs after a failed compile too: under 90 current
-      # charts the compile stores the summary and fails, and this step writes that day's "No read today".
+      # compile runs and stores regardless. Once on, it runs after a failed compile too: under nine in ten
+      # current the compile stores the summary and fails, and this step writes that day's "No read today".
       # A summary that already has a read is left alone.
       - name: Write the day's read
         if: ${{ !cancelled() && vars.ENABLE_INDICATOR_READ == 'true' }}
@@ -69,7 +71,7 @@ jobs:
       - uses: ./.github/actions/notify-failure
         with:
           title: Lyra indicators FAILED
-          detail: compile=${{ needs.compile.result }} - fewer than 90 of the 100 charts were current (no read today), or a fetch or write failed.
+          detail: compile=${{ needs.compile.result }} - fewer than nine in ten of the 200 charts were current (no read today), one source has been shut for three days in a row, or a fetch or write failed.
           telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
           telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
           slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
