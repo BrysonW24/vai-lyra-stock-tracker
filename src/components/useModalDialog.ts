@@ -39,13 +39,14 @@ export function useModalDialog({ open, container, initialFocus, onEscape }: Moda
     // Read before the bar goes. Nothing on a phone, whose bar lies over the page, or under a panel already open.
     const shown = document.documentElement.clientWidth;
     const bar = shown > 0 ? window.innerWidth - shown : 0;
-    document.body.style.overflow = 'hidden';
-    // The page is laid out with the bar gone before the room is added. Done in one go, the page's own width never changes
-    // and Safari's engine leaves the panel's cover at the size it had beside the bar, with a strip undimmed.
+    // The room is added, and the page laid out with it, before the bar goes. The page's content then gets its width back in
+    // the same pass as the window does. Where that width never changes in that pass, Safari's engine leaves the panel's
+    // cover at the size it had beside the bar, with a strip undimmed. Nothing is painted in between.
     if (bar > 0) {
-      document.body.getBoundingClientRect();
       document.body.style.paddingRight = `${parseFloat(getComputedStyle(document.body).paddingRight || '0') + bar}px`;
+      document.body.getBoundingClientRect();
     }
+    document.body.style.overflow = 'hidden';
 
     const onKey = (event: KeyboardEvent) => {
       const current = container.current;
