@@ -79,6 +79,15 @@ describe('the stand-in for Supabase', () => {
     expect(await seen(ALERTS)).not.toContain('KO');
   });
 
+  it('gives the reader who tries an idea one priced company, so Plan opens on it, and the others NVDA', async () => {
+    type Company = { symbol: string; stock_signals?: { raw_payload: { close: number } }[] };
+    const priced = async (reader: string) => (((await as(reader).from('stock_tickers').select('*')).data ?? []) as Company[])
+      .filter((row) => row.stock_signals?.some((signal) => signal.raw_payload.close > 0)).map((row) => row.symbol);
+    expect(await priced('00000000-0000-4000-8000-0000000771e5')).toEqual(['KO']);
+    expect(await priced(ALERTS)).toEqual(['NVDA']);
+    expect(await priced(BRIEFS)).toEqual(['NVDA']);
+  });
+
   it('filters, orders and limits rows', () => {
     const rows = [{ n: 1, kind: 'a', at: null }, { n: 3, kind: 'b', at: '2026-01-02' }, { n: 2, kind: 'a', at: '2026-01-01' }];
     const ask = (query: string) => read(rows, new URLSearchParams(query)).map((row: { n: number }) => row.n);

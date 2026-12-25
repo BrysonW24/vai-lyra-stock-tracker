@@ -5,7 +5,7 @@ import { asReturningVisitor, expect, test } from '../support';
  * What a phone cut or hid on 25 Dec: a control under 44px, a line ended by an ellipsis, and model slides too
  * small to read. Run in Chromium and in Safari's engine; each leaves its pictures in import-shots, which CI
  * keeps whether or not the run passes. This build is the one Solo ships, which draws no Connect Telegram and no
- * account settings: those two are checked in tests/signed-in/phone-faults.ts.
+ * account settings: those two are checked in tests/signed-in/phone-faults.shots.ts.
  */
 export const box = async (at: Locator) => (await at.boundingBox())!;
 export const apart = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
