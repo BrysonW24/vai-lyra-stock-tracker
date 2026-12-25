@@ -339,7 +339,7 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
     expect(links()).toEqual(reading);
     // Nothing is added under the row: the card is the height it was while it was read.
     expect(container.querySelector('[data-home-portfolio]')!.lastElementChild!.tagName).toBe('UL');
-    expect(container.textContent).toContain('Open portfolioEach holding, and why it has no value');
+    expect(container.textContent).toContain('Open portfolioEach holding and why');
   });
 
   it('counts the holdings with no price, names none, and builds no total from the rest', () => {
