@@ -102,14 +102,14 @@ describe('a market cap not known to be in US dollars', () => {
     const html = panel(mapFundamentalsRow(old, { TSM: 'TWD' }));
     expect(html).not.toContain('$53.55T');
     expect(html).not.toContain('>Market cap<');
-    expect(html).toContain('Market cap is left out because its source gives it in TWD, not US dollars.');
+    expect(html).toContain('Market cap is left out because its currency is not certain.');
     expect(html).toContain('52.3x');
   });
 
   it('is left out when nothing says what currency an older row is in', () => {
     const f = mapFundamentalsRow(old)!;
     expect(f.marketCapBillions).toBeNull();
-    expect(panel(f)).toContain('its currency was not saved');
+    expect(panel(f)).toContain('until the next nightly read');
   });
 });
 

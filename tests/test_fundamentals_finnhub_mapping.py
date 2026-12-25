@@ -31,7 +31,7 @@ def test_a_name_finnhub_does_not_cover_is_no_data() -> None:
 
 
 def test_nulls_and_non_numbers_do_not_become_zeros() -> None:
-    row = fundamentals_from_finnhub("X", {"marketCapitalization": 5.0}, {"peTTM": None, "grossMarginTTM": True})
+    row = fundamentals_from_finnhub("X", {"currency": "USD", "marketCapitalization": 5.0}, {"peTTM": None, "grossMarginTTM": True})
     assert row is not None and row.pe is None and row.gross_margin is None
 
 

@@ -2,8 +2,8 @@
   "title": "Market caps are only shown when they are in US dollars",
   "bump": "patch",
   "highlights": [
-    "Some foreign companies listed in the US, such as Taiwan Semiconductor, had a market cap in their home currency shown as US dollars, so it read far too big.",
-    "Lyra now leaves that figure out and says why.",
+    "Taiwan Semiconductor and ASML had a market cap in their home currency shown as US dollars, so one read far too big and the other a little too small.",
+    "Lyra now leaves out a market cap when its currency is not certain, and says so.",
     "In the briefing, a company outside the US is now sorted by its size in US dollars."
   ]
 }

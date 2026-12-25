@@ -16,9 +16,9 @@ describe('checkedCap', () => {
     expect(checkedCap({ symbol: 'NVDA', market_cap: 4450, source_name: `${JOB}, market value in USD` })).toEqual({ marketCap: 4450, note: null, sourceName: JOB });
   });
 
-  it('says which currency a left out figure was in', () => {
-    const cap = checkedCap({ symbol: 'TSM', market_cap: null, source_name: `${JOB}, market value in TWD` });
-    expect(cap).toEqual({ marketCap: null, note: 'Market cap is left out because its source gives it in TWD, not US dollars.', sourceName: JOB });
+  it.each([['TSM', 'TWD'], ['ASML', 'EUR']])('leaves out the figure of %s, labelled %s, and does not say the label is its currency', (symbol, label) => {
+    const cap = checkedCap({ symbol, market_cap: null, source_name: `${JOB}, market value in ${label}` });
+    expect(cap).toEqual({ marketCap: null, note: 'Market cap is left out because its currency is not certain.', sourceName: JOB });
   });
 
   it('takes an older row\'s currency from the weekly list, and shows no figure without one', () => {
@@ -26,7 +26,9 @@ describe('checkedCap', () => {
     expect(checkedCap(old, { TSM: 'TWD' }).marketCap).toBeNull();
     expect(checkedCap(old, { TSM: 'USD' }).marketCap).toBe(53550);
     expect(checkedCap(old).marketCap).toBeNull();
-    expect(checkedCap(old).note).toContain('its currency was not saved');
+    expect(checkedCap(old).note).toBe('Market cap is left out until the next nightly read (Tuesday to Saturday mornings, Sydney time), because its currency is not certain.');
+    // ASML's euros look like a believable US dollar size, so only its currency can tell.
+    expect(checkedCap({ symbol: 'ASML', market_cap: 482.1, source_name: JOB }, { ASML: 'EUR' })).toMatchObject({ marketCap: null, note: 'Market cap is left out because its currency is not certain.' });
   });
 
   it('gives no reason when there was no figure to leave out', () => {
