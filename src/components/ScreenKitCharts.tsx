@@ -372,7 +372,7 @@ export function LineDays({ from, to }: { from: string; to: string }) {
   const ends = lineEnds(from, to);
   if (!ends) return null;
   return (
-    <span data-line-days className="flex flex-wrap justify-between gap-x-[8px] text-small tabular-nums text-ink-3">
+    <span data-line-days className="flex flex-wrap justify-between gap-x-[6px] text-small tabular-nums text-ink-3">
       {ends.short === ends.from ? (
         <span>{ends.from}</span>
       ) : (

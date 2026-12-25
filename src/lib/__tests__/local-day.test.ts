@@ -45,9 +45,19 @@ describe("the two ends of a chart's line", () => {
     ['a month is its date alone', '2026-11-24', '2026-12-23', '24 Nov', '24 Nov'],
     ['a line past six months has its year', '2026-02-09', '2026-12-23', '9 Feb 2026', 'Feb 2026'],
     ['so does one from another year', '2025-08-14', '2026-12-23', '14 Aug 2025', 'Aug 2025'],
-    ['and a short one over New Year', '2026-12-20', '2027-01-06', '20 Dec 2026', 'Dec 2026'],
+    ['a month over New Year keeps its day when short', '2026-12-10', '2027-01-06', '10 Dec 2026', '10 Dec'],
   ])('%s', (_, from, to, words, short) => {
     expect(lineEnds(from, to)).toEqual({ from: words, short, to: to === '2027-01-06' ? '6 Jan' : '23 Dec' });
+  });
+
+  it.each([
+    ['2026-06-16', '2026-06-23', 'Tue 16 Jun', '23 Jun', 'Tue 16 Jun to Tue 23 Jun'],
+    ['2026-07-14', '2026-07-21', 'Tue 14 Jul', '21 Jul', 'Tue 14 Jul to Tue 21 Jul'],
+    ['2026-09-15', '2026-09-22', 'Tue 15 Sep', '22 Sep', 'Tue 15 Sep to Tue 22 Sep'],
+    ['2026-06-02', '2026-06-30', '2 Jun', '30 Jun', '2 Jun to Tue 30 Jun'],
+  ])('spells a month one way from %s to %s', (from, to, first, last, words) => {
+    expect(lineEnds(from, to)).toMatchObject({ from: first, to: last });
+    expect(lineSpanWords(from, to)).toBe(words);
   });
 
   it('says a span with both its days', () => {
