@@ -174,7 +174,7 @@ export const cybersecurity = themeFacts({
     'what-they-sell': {
       tile: 'Mostly software',
       credit: 'Gartner, reprinted',
-      notes: ['A forecast for 2026, rounded. Omdia puts services at about two thirds.'],
+      notes: ['A forecast for 2026, rounded.', 'Omdia puts services at about two thirds.'],
       blocks: [
         {
           kind: 'card', label: 'Where the money goes', figure: 'Mostly software', note: '$51 of every $100 spent', from: ['gartner-2025', 'omdia'],
@@ -203,7 +203,7 @@ export const cybersecurity = themeFacts({
       credit: 'Gartner, IDC, ASD, FBI',
       blocks: [
         {
-          kind: 'card', label: 'Spent on protection, 2026', figure: 'US$240B to 310B', note: 'Two firms. IDC counts more.', from: ['gartner-2025', 'idc-2026'],
+          kind: 'card', label: 'Spent on protection, 2026', figure: 'US$240B to 310B', note: ['Two firms.', 'IDC counts more.'], from: ['gartner-2025', 'idc-2026'],
           chart: { kind: 'bars', rows: [
             { name: 'Gartner, 2025', value: 213, text: 'US$213B', slot: 'quiet' },
             { name: 'Gartner, 2026', value: 239.8, text: 'US$240B', slot: 1 },
@@ -221,14 +221,14 @@ export const cybersecurity = themeFacts({
         { kind: 'notice', tone: 'info', title: 'Australia: A$7.6B, up 9.5%', from: ['gartner-australia'] },
         {
           kind: 'card', title: 'What crime costs, a different number', line: 'A report every 6 minutes in Australia',
-          foot: 'US$20.9B lost in the US in 2025. Mostly fraud. Reported cases only.', chart: { kind: 'beats', count: 10, words: 'About ten reports in an hour' }, from: ['asd-2026', 'fbi-2025'],
+          foot: ['US$20.9B lost in the US in 2025.', 'Mostly fraud.', 'Reported cases only.'], chart: { kind: 'beats', count: 10, words: 'About ten reports in an hour' }, from: ['asd-2026', 'fbi-2025'],
         },
       ],
     },
     'where-it-could-go': {
       tile: 'Up to US$513B in 2030',
       credit: 'IDC, Gartner second-hand',
-      notes: ["Quantum computers could break today's codes. Gartner marked itself."],
+      notes: ["Quantum computers could break today's codes.", "Gartner marked itself."],
       blocks: [
         {
           kind: 'card', label: 'Spent on protection in 2030', figure: 'US$373B to 513B', note: 'IDC counts more', from: ['gartner-2030', 'idc-2030', 'idc-guide', 'idc-2026'],
@@ -255,7 +255,7 @@ export const cybersecurity = themeFacts({
         },
         {
           kind: 'rows', title: 'A past guess', group: 'learn', rows: [
-            { title: 'US$212B in 2025', second: 'Gartner, 2024. Now says 218B', icon: 'page', tag: { label: 'Close', kind: 'good' }, from: ['gartner-2024', 'gartner-2030'] },
+            { title: 'US$212B in 2025', second: ['Gartner, 2024.', 'Now says 218B'], icon: 'page', tag: { label: 'Close', kind: 'good' }, from: ['gartner-2024', 'gartner-2030'] },
           ],
         },
       ],
@@ -264,12 +264,12 @@ export const cybersecurity = themeFacts({
       tile: '7 of 14 lost money',
       credit: 'Company reports',
       notes: [
-        'Full accounts, latest year. Each dot is a company, best one named. Whole companies: Cisco is 13% security.',
+        'Full accounts, latest year.', 'Each dot is a company, best one named.', 'Whole companies: Cisco is 13% security.',
         'NCC Group sells services, so it is not one of the 14.',
       ],
       blocks: [
         {
-          kind: 'card', label: 'Kept from each $100', figure: '\u2212$6', note: 'CrowdStrike, full accounts. Its own $22 leaves out staff paid in shares.', from: ['crowdstrike-accounts'],
+          kind: 'card', label: 'Kept from each $100', figure: '\u2212$6', note: ['CrowdStrike, full accounts.', 'Its own $22 leaves out staff paid in shares.'], from: ['crowdstrike-accounts'],
           chart: { kind: 'pair', full: { value: -6, name: 'Full accounts' }, own: { value: 22, name: 'Its own “adjusted”' } },
         },
         {
@@ -307,7 +307,7 @@ export const cybersecurity = themeFacts({
     'who-runs-them': {
       tile: '12 people named',
       credit: 'Company sites and notices',
-      notes: ['Initials only. No photos are shown.'],
+      notes: ['Initials only.', 'No photos are shown.'],
       blocks: [{ kind: 'people', people: [PEOPLE[0], PEOPLE[1], PEOPLE[2], PEOPLE[3], PEOPLE[4], PEOPLE[5]], more: true }],
       all: { label: 'All 12 companies', blocks: [{ kind: 'people', people: PEOPLE }] },
     },
@@ -329,7 +329,7 @@ export const cybersecurity = themeFacts({
       ],
       all: {
         label: 'All 6 funds', blocks: [{ kind: 'funds', funds: FUNDS }],
-        note: 'Cost: a year, for each $1,000. Three more trade, BUG, WCBR and PSWD, but their pages could not be read.',
+        note: ['Cost: a year, for each $1,000.', 'Three more trade, BUG, WCBR and PSWD, but their pages could not be read.'],
       },
     },
     'money-going-in': {
@@ -340,7 +340,7 @@ export const cybersecurity = themeFacts({
           { name: 'Deals', blocks: [
             {
               kind: 'card', label: 'The biggest is not finished', figure: 'US$43.9B', note: 'CrowdStrike for Zscaler, paid in shares',
-              foot: 'Agreed deals still need approval. Joined a stock market in 2026: none found.',
+              foot: ['Agreed deals still need approval.', 'Joined a stock market in 2026: none found.'],
               from: ['zscaler-deal', 'varonis-deal', 'wiz-deal', 'wiz-done', 'cyberark-deal', 'cyberark-done', 'armis-deal'],
               chart: { kind: 'bubbles', groups: [
                 { name: 'Agreed, not finished', finished: false, items: [
@@ -383,11 +383,11 @@ export const cybersecurity = themeFacts({
                 { title: 'European Union', second: '2025 to 2027', icon: 'landmark', value: '€355M', valueNote: 'was €390M', from: ['eu-money'] },
               ],
             },
-            { kind: 'notice', tone: 'info', title: 'Do not add these up', second: 'They cover different years and different things.', from: ['australia-money', 'uk-money', 'us-money', 'eu-money'] },
+            { kind: 'notice', tone: 'info', title: 'These are not one total', second: 'They cover different years and different things.', from: ['australia-money', 'uk-money', 'us-money', 'eu-money'] },
           ] },
         ],
       }],
-      all: { label: 'All seven deals', credit: 'Company releases', blocks: [{ kind: 'rows', rows: DEALS }], note: 'Prices are from when each deal was agreed. A deal that is not finished still needs approval.' },
+      all: { label: 'All seven deals', credit: 'Company releases', blocks: [{ kind: 'rows', rows: DEALS }], note: ['Prices are from when each deal was agreed.', 'A deal that is not finished still needs approval.'] },
     },
     'what-could-go-wrong': {
       tile: '8.5M machines hit at once',
@@ -395,7 +395,7 @@ export const cybersecurity = themeFacts({
       blocks: [
         { kind: 'sentence', text: 'Wrong if AI does the work cheaply and budgets stop growing', from: ['lyra'] },
         {
-          kind: 'card', label: 'One faulty update, July 2024', figure: '8.5M machines', note: "CrowdStrike's own. An estimate.", from: ['microsoft-outage'],
+          kind: 'card', label: 'One faulty update, July 2024', figure: '8.5M machines', note: ["CrowdStrike's own.", "An estimate."], from: ['microsoft-outage'],
           chart: { kind: 'squares', count: 85, across: 17, each: 'One square is 100,000 machines.' },
         },
         {
@@ -414,7 +414,7 @@ export const cybersecurity = themeFacts({
         },
       ],
       all: {
-        label: 'Sites to follow', credit: 'The sites themselves', note: 'Outside sources, free to read. Places to read, not reasons to buy or sell.', blocks: [{ kind: 'rows', rows: [
+        label: 'Sites to follow', credit: 'The sites themselves', note: ['Outside sources, free to read.', 'Places to read, not reasons to buy or sell.'], blocks: [{ kind: 'rows', rows: [
           { title: 'CISA, flaws under attack', second: 'Flaws criminals are using now', url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog', from: ['site-flaws'] },
           { title: 'Australian Signals Directorate', second: 'Australian warnings and a yearly report', url: 'https://www.cyber.gov.au', from: ['site-asd'] },
           { title: 'FBI, internet crime', second: 'Alerts, and the yearly count of losses', url: 'https://www.ic3.gov', from: ['site-fbi'] },

@@ -1,6 +1,6 @@
 import { cybersecurity } from './cybersecurity';
 import { quantum } from './quantum';
-import { PARTS, type Block, type Part, type PartId, type Source, type ThemeFacts } from './types';
+import { PARTS, type Block, type Part, type PartId, type Said, type Source, type ThemeFacts } from './types';
 
 /**
  * The themes the founder has approved the facts of. A theme that is not here keeps today's page, so a
@@ -63,5 +63,8 @@ export function symbolsIn(blocks: readonly Block[]): string[] {
         : []);
 }
 
+/** The sentences of a fact, one to a line. */
+export const linesOf = (words: Said): readonly string[] => (typeof words === 'string' ? [words] : words);
+
 export { PARTS };
-export type { Block, Chart, FactFund, FactIcon, FactPerson, FactRow, Part, PartId, Slot, Source, ThemeFacts } from './types';
+export type { Block, Chart, FactFund, FactIcon, FactPerson, FactRow, Part, PartId, Said, Slot, Source, ThemeFacts } from './types';

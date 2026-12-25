@@ -8,19 +8,22 @@ import { asReturningVisitor, expect, expectNoCrash, test } from './support';
 
 const pagesOf = (slug: string) => ['', ...PARTS.map(({ id }) => `/${id}`), ...PARTS.filter(({ id }) => getThemeFacts(slug)!.parts[id].all).map(({ id }) => `/${id}/all`)];
 
-for (const [slug, width] of themesWithFacts().flatMap((slug) => [320, 375, 430].map((width) => [slug, width] as const))) {
-  test(`${slug}: its parts fit a phone ${width} wide`, async ({ page, problems }) => {
-    await page.setViewportSize({ width, height: 812 });
+// One page to a test, measured at each width. Going on to the next page in the same test leaves this one while its
+// files are still arriving, and Safari's engine then reports every one it cancels as an error of the page.
+for (const route of themesWithFacts().flatMap((slug) => pagesOf(slug).map((part) => `/themes/${slug}${part}`))) {
+  test(`${route} fits a phone`, async ({ page, problems }) => {
+    await page.setViewportSize({ width: 320, height: 812 });
     await asReturningVisitor(page);
-    for (const part of pagesOf(slug)) {
-      const route = `/themes/${slug}${part}`;
-      const response = await page.goto(route);
-      expect(response?.status(), route).toBeLessThan(400);
-      await expectNoCrash(page);
+    const response = await page.goto(route);
+    expect(response?.status(), route).toBeLessThan(400);
+    await page.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
+    await expectNoCrash(page);
+    for (const width of [320, 375, 430]) {
+      await page.setViewportSize({ width, height: 812 });
       const found = await page.evaluate(measureMobile, { textFloor: 11, tapFloor: TAP_FLOOR_PX, controlFloor: CONTROL_FLOOR_PX, bodyFloor: 14 });
-      expect.soft(found.overflow, `${route} scrolls sideways: ${found.wide.join(' | ')}`).toBeLessThanOrEqual(0);
-      expect.soft(found.small, `${route}: text under 11px`).toEqual([]);
-      expect.soft(found.short, `${route}: controls drawn under 28px`).toEqual([]);
+      expect.soft(found.overflow, `${route} scrolls sideways at ${width}: ${found.wide.join(' | ')}`).toBeLessThanOrEqual(0);
+      expect.soft(found.small, `${route} at ${width}: text under 11px`).toEqual([]);
+      expect.soft(found.short, `${route} at ${width}: controls drawn under 28px`).toEqual([]);
     }
     expect(problems.filter((problem) => /#418|#423|#425|hydrat|did not match|uncaught/i.test(problem))).toEqual([]);
   });

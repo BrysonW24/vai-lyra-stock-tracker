@@ -2,13 +2,13 @@
  * One theme part, block by block, from its facts file. Every theme uses these same blocks, so a new theme is a
  * new facts file and no new screen. A block draws only what the file holds: nothing here reads a price.
  */
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Check, ChevronRight, FileText, Link2, X } from 'lucide-react';
 import { loadsAhead } from '@/components/kitLink';
 import { HeadlineFigure, ICON, IconTile, Notice, Tag, type TileGroup } from '@/components/ScreenKit';
 import { LogoTile } from '@/components/LogoTile';
-import type { Block, FactFund, FactPerson, FactRow } from '@/lib/theme-facts';
+import { linesOf, type Block, type FactFund, type FactPerson, type FactRow, type Said } from '@/lib/theme-facts';
 import { FACT_ICONS } from './fact-icons';
 import { FactChart, KeyDot, perHundred, Shield, SpreadLine } from './FactCharts';
 import { Bits, MeansDots } from './pictures';
@@ -47,11 +47,16 @@ function MaybeLink({ href, external = false, children }: { href?: string; extern
   );
 }
 
-function Words({ title, second, children }: { title: string; second?: string; children?: ReactNode }) {
+/** Each sentence on its own line, with a space between so copied and read-aloud words stay apart. */
+export function Lines({ said }: { said: Said }) {
+  return linesOf(said).map((line, at) => <Fragment key={line}>{at > 0 ? ' ' : ''}<span className="block text-pretty">{line}</span></Fragment>);
+}
+
+function Words({ title, second, children }: { title: string; second?: Said; children?: ReactNode }) {
   return (
     <span className="min-w-0 flex-1">
       <span className="block break-words text-body font-semibold leading-[1.3] text-ink">{title}</span>
-      {second ? <span className="block text-small text-ink-3">{second}</span> : null}
+      {second ? <span className="block text-small text-ink-3"><Lines said={second} /></span> : null}
       {children}
     </span>
   );
@@ -140,7 +145,7 @@ export function FactBlock({ block, context }: { block: Block; context: FactConte
             {block.keys.map(({ name, tone }) => <li key={name} className="inline-flex items-center gap-[6px] rounded-full border border-line-strong px-[8px] py-[2px] text-small font-semibold text-ink"><KeyDot slot={tone} />{name}</li>)}
           </ul>
           {block.picture === 'bits' ? <Bits /> : <Shield />}
-          <p className="mt-[12px] text-title font-semibold leading-[1.3] text-ink">{block.sentence}</p>
+          <p className="mt-[12px] text-title font-semibold leading-[1.3] text-ink"><Lines said={block.sentence} /></p>
         </section>
       );
     case 'ways':
@@ -167,21 +172,21 @@ export function FactBlock({ block, context }: { block: Block; context: FactConte
               );
             })}
           </dl>
-          <p className="px-[16px] pb-[16px] text-small leading-relaxed text-ink-3">{block.foot}</p>
+          <p className="px-[16px] pb-[16px] text-small leading-relaxed text-ink-3"><Lines said={block.foot} /></p>
         </section>
       );
     case 'sentence':
-      return <section className={`${CARD} p-[16px]`}><p className="text-title font-bold leading-tight text-ink">{block.text}</p></section>;
+      return <section className={`${CARD} p-[16px]`}><p className="text-title font-bold leading-tight text-ink"><Lines said={block.text} /></p></section>;
     case 'card': {
       const beside = block.chart?.kind === 'pair';
       return (
         <section className={CARD}>
           {block.title ? <h2 className={TITLE}>{block.title}</h2> : null}
           <div className={`grid gap-[16px] p-[16px] ${beside ? 'grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-center' : block.figure && block.chart ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-center' : ''}`}>
-            {block.figure ? <HeadlineFigure label={block.label} value={block.figure} note={block.note} /> : null}
+            {block.figure ? <HeadlineFigure label={block.label} value={block.figure} note={block.note ? <Lines said={block.note} /> : undefined} /> : null}
             {block.chart ? <div className="min-w-0"><FactChart chart={block.chart} /></div> : null}
-            {block.line ? <p className="text-body font-semibold leading-[1.3] text-ink">{block.line}</p> : null}
-            {block.foot ? <p className={`text-small leading-relaxed text-ink-3 ${block.figure ? 'lg:col-span-full' : ''}`}>{block.foot}</p> : null}
+            {block.line ? <p className="text-body font-semibold leading-[1.3] text-ink"><Lines said={block.line} /></p> : null}
+            {block.foot ? <p className={`text-small leading-relaxed text-ink-3 ${block.figure ? 'lg:col-span-full' : ''}`}><Lines said={block.foot} /></p> : null}
           </div>
           {block.more ? <AllLink all={context.all} /> : null}
         </section>
@@ -268,9 +273,9 @@ export function FactBlock({ block, context }: { block: Block; context: FactConte
             {context.companies.map(({ symbol, name, what: listed }) => {
               const what = block.reasons?.[symbol]?.why ?? listed;
               return (
-              <li key={symbol} className="border-b border-line last:border-b-0">
-                <MaybeLink href={context.opens.has(symbol) ? `/tickers/${symbol}` : undefined}><LogoTile symbol={symbol} name={name} /><Words title={name} second={what ? `${symbol} · ${what}` : symbol} /></MaybeLink>
-              </li>
+                <li key={symbol} className="border-b border-line last:border-b-0">
+                  <MaybeLink href={context.opens.has(symbol) ? `/tickers/${symbol}` : undefined}><LogoTile symbol={symbol} name={name} /><Words title={name} second={what ? `${symbol} · ${what}` : symbol} /></MaybeLink>
+                </li>
               );
             })}
           </ul>
@@ -286,7 +291,7 @@ export function FactBlock({ block, context }: { block: Block; context: FactConte
     case 'funds':
       return <ul className="grid grid-cols-2 gap-[8px] lg:grid-cols-4">{block.funds.map((fund) => <FundCard key={`${fund.code}-${fund.exchange}`} fund={fund} />)}</ul>;
     case 'notice':
-      return <Notice kind={block.tone} headline={block.title} lines={block.second ? [block.second] : undefined} />;
+      return <Notice kind={block.tone} headline={block.title} lines={block.second ? [...linesOf(block.second)] : undefined} />;
     case 'tabs':
       return <PartTabs label={block.label} tabs={block.tabs.map((tab) => ({ name: tab.name, panel: <FactBlocks blocks={tab.blocks} context={context} /> }))} />;
   }

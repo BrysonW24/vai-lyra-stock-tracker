@@ -14,6 +14,9 @@ export interface Source {
   how?: 'reprinted' | 'news report' | 'second-hand';
 }
 
+/** Words to read: one sentence, or a list of them, each drawn on its own line. Two are never joined in one string. */
+export type Said = string | readonly string[];
+
 /** At least one source, always. */
 export type From<K extends string> = readonly [K, ...K[]];
 
@@ -65,7 +68,7 @@ export interface Measure { value: number; text: string }
 
 export interface FactRow<K extends string> {
   title: string;
-  second?: string;
+  second?: Said;
   icon?: FactIcon;
   /** A day tile before the name. Not `sure`: expected by then, so its edge is dashed. */
   when?: { top: string; bottom: string; sure: boolean };
@@ -109,11 +112,11 @@ export interface FactFund<K extends string> {
 }
 
 export type Block<K extends string = string> =
-  | { kind: 'picture'; picture: 'shield' | 'bits'; keys: readonly { name: string; tone: 'bad' | Slot }[]; sentence: string; from: From<K> }
+  | { kind: 'picture'; picture: 'shield' | 'bits'; keys: readonly { name: string; tone: 'bad' | Slot }[]; sentence: Said; from: From<K> }
   /** The two ways on from What it is: who supplies whom, and the longer idea. */
   | { kind: 'ways' }
-  | { kind: 'sentence'; text: string; from: From<K> }
-  | { kind: 'card'; title?: string; label?: string; figure?: string; note?: string; chart?: Chart; line?: string; foot?: string; more?: true; from: From<K> }
+  | { kind: 'sentence'; text: Said; from: From<K> }
+  | { kind: 'card'; title?: string; label?: string; figure?: string; note?: Said; chart?: Chart; line?: Said; foot?: Said; more?: true; from: From<K> }
   | { kind: 'rows'; title?: string; group?: 'desk' | 'research' | 'practice' | 'learn'; rows: readonly FactRow<K>[]; more?: true }
   | { kind: 'spans'; spans: readonly { label: string; value: string; note: string; found: boolean }[]; from: From<K> }
   | {
@@ -125,10 +128,10 @@ export type Block<K extends string = string> =
     }
   | { kind: 'companies'; title: string; companies: readonly FactCompany<K>[]; more?: true }
   /** What a claim means beside what it does not, as two small pictures. */
-  | { kind: 'means'; title: string; means: string; not: string; foot: string; from: From<K> }
+  | { kind: 'means'; title: string; means: string; not: string; foot: Said; from: From<K> }
   | { kind: 'people'; people: readonly FactPerson<K>[]; more?: true }
   | { kind: 'funds'; funds: readonly FactFund<K>[] }
-  | { kind: 'notice'; tone: 'info' | 'caution'; title: string; second?: string; from: From<K> }
+  | { kind: 'notice'; tone: 'info' | 'caution'; title: string; second?: Said; from: From<K> }
   /** The theme's companies as the app itself lists them, with why each is there and who says so. */
   | { kind: 'app-list'; title?: string; reasons?: Readonly<Record<string, { why: string; from: From<K> }>> }
   | { kind: 'tabs'; label: string; tabs: readonly { name: string; blocks: readonly Block<K>[] }[] };
@@ -159,7 +162,7 @@ export interface Part<K extends string = string> {
   /** Who the facts came from, in a few words. */
   credit: string;
   /** The longer list one tap further in. `{n}` in the label is the number of companies on the app's list. */
-  all?: { label: string; blocks: readonly Block<K>[]; note?: string; credit?: string };
+  all?: { label: string; blocks: readonly Block<K>[]; note?: Said; credit?: string };
 }
 
 export interface ThemeFacts<K extends string = string> {

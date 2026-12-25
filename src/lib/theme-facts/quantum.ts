@@ -50,7 +50,7 @@ const DEALS = [
   { title: 'Lightsynq, quantum links', second: 'By IonQ, May 2025', value: 'US$306M', tag: { label: 'Finished', kind: 'good' }, from: ['ionq-report'] },
   { title: 'Vector Atomic, clocks', second: 'By IonQ, October 2025, in shares', value: 'US$182M', tag: { label: 'Finished', kind: 'good' }, from: ['ionq-report'] },
   { title: 'Most of ID Quantique', second: 'By IonQ, April 2025', value: 'US$116M', tag: { label: 'Finished', kind: 'good' }, from: ['ionq-report'] },
-  { title: 'Quantum Circuits', second: 'By D-Wave, January 2026. Price not confirmed', tag: { label: 'Finished', kind: 'good' }, from: ['circuits-done'] },
+  { title: 'Quantum Circuits', second: ['By D-Wave, January 2026.', 'Price not confirmed'], tag: { label: 'Finished', kind: 'good' }, from: ['circuits-done'] },
 ] as const satisfies readonly FactRow<string>[];
 
 const NO_DATE = 'no date on the page';
@@ -172,7 +172,7 @@ export const quantum = themeFacts({
       blocks: [
         {
           kind: 'picture', picture: 'bits', keys: [{ name: 'Bit: one or the other', tone: 1 }, { name: 'Qubit: can be a mix', tone: 7 }],
-          sentence: 'A new kind of computer. It makes too many mistakes, but may one day solve a few very hard problems.', from: ['nist-what'],
+          sentence: ['A new kind of computer.', 'It makes too many mistakes, but may one day solve a few very hard problems.'], from: ['nist-what'],
         },
         {
           kind: 'rows', title: 'What it is not', rows: [
@@ -183,7 +183,7 @@ export const quantum = themeFacts({
         },
         {
           kind: 'means', title: 'A maker says “more qubits”', means: 'More of one kind', not: 'Works well, or beats others',
-          foot: "Four kinds: physical, logical, algorithmic, annealing. They can't be compared.", from: ['nist-what', 'quantinuum-helios', 'ionq-score', 'dwave-machine'],
+          foot: ["Four kinds: physical, logical, algorithmic, annealing.", "They can't be compared."], from: ['nist-what', 'quantinuum-helios', 'ionq-score', 'dwave-machine'],
         },
         { kind: 'ways' },
       ],
@@ -191,10 +191,10 @@ export const quantum = themeFacts({
     'what-they-sell': {
       tile: 'Time on a machine',
       credit: 'DARPA, the makers',
-      notes: ['One maker named for each. Parts and software: little found.'],
+      notes: ['One maker named for each.', 'Parts and software: little found.'],
       blocks: [
         {
-          kind: 'card', label: 'What a buyer gets', figure: 'Time on a machine', note: 'Rented by the task, over the internet. Or a whole machine, or paid research.',
+          kind: 'card', label: 'What a buyer gets', figure: 'Time on a machine', note: ['Rented by the task, over the internet.', 'Or a whole machine, or paid research.'],
           chart: { kind: 'drawing', drawing: 'rented-machine' }, from: ['braket', 'quantinuum-helios', 'mckinsey-news'],
         },
         {
@@ -216,11 +216,11 @@ export const quantum = themeFacts({
       credit: 'QED-C, the US industry group',
       blocks: [
         {
-          kind: 'card', label: 'Sold in 2025, worldwide', figure: 'US$1.4B', note: 'An estimate. Chip sales were about 570 times bigger.', from: ['qedc', 'wsts'],
+          kind: 'card', label: 'Sold in 2025, worldwide', figure: 'US$1.4B', note: ['An estimate.', 'Chip sales were about 570 times bigger.'], from: ['qedc', 'wsts'],
           chart: { kind: 'areas', big: { value: 795.6, name: 'Chips, US$796B' }, small: { value: 1.4, name: 'Quantum' } },
         },
         {
-          kind: 'card', title: "Where makers' money came from", foot: 'Share of 99 companies asked, not of dollars. They could pick more than one.', from: ['qedc'],
+          kind: 'card', title: "Where makers' money came from", foot: ['Share of 99 companies asked, not of dollars.', 'They could pick more than one.'], from: ['qedc'],
           chart: { kind: 'bars', rows: [
             { name: 'Government research money', value: 52, text: '52%', slot: 3 },
             { name: 'Venture capital', value: 34, text: '34%', slot: 7 },
@@ -283,7 +283,7 @@ export const quantum = themeFacts({
           },
           {
             kind: 'rows', title: 'Past guess', group: 'learn', rows: [
-              { title: 'US$8.6B in 2027', second: 'IDC, 2021. Later 7.6B', icon: 'page', tag: { label: 'Cut', kind: 'plain' }, from: ['idc-2021', 'idc-2023'] },
+              { title: 'US$8.6B in 2027', second: ['IDC, 2021.', 'Later 7.6B'], icon: 'page', tag: { label: 'Cut', kind: 'plain' }, from: ['idc-2021', 'idc-2023'] },
             ],
           },
         ],
@@ -295,7 +295,7 @@ export const quantum = themeFacts({
       credit: 'Company accounts',
       notes: ['Loss from the business, year to December 2025.'],
       blocks: [
-        { kind: 'card', title: 'IonQ sells the most. It lost $4.87 for each $1 sold', chart: { kind: 'coins', lost: 4.87 }, from: ['ionq-accounts'] },
+        { kind: 'card', title: 'IonQ lost $4.87 for each $1 sold', foot: 'It sold the most of the six.', chart: { kind: 'coins', lost: 4.87 }, from: ['ionq-accounts'] },
         {
           kind: 'card', title: 'The loss, and your slice', foot: 'New shares pay for losses, and shrink yours.', more: true,
           from: ['qci-accounts', 'qci-newest', 'xanadu-accounts', 'rigetti-accounts', 'rigetti-newest', 'ionq-accounts', 'ionq-newest', 'dwave-accounts', 'dwave-newest', 'infleqtion-accounts'],
@@ -308,10 +308,10 @@ export const quantum = themeFacts({
             { name: 'Infleqtion', a: { value: 1.09, text: '$1.09' }, b: 'Listed 2026' },
           ] },
         },
-        { kind: 'notice', tone: 'caution', title: 'A “profit” that was not one', second: 'IonQ showed US$563M for July to September. Its business lost US$433M. The gap was mostly share price.', from: ['ionq-newest'] },
+        { kind: 'notice', tone: 'caution', title: 'A “profit” that was not one', second: ['IonQ showed US$563M for July to September.', 'Its business lost US$433M. The gap was mostly share price.'], from: ['ionq-newest'] },
       ],
       all: {
-        label: 'Who pays for it', note: "Loss from the business, 2025. Infleqtion's share is worked out. IonQ counts universities as commercial, so its government share is not stated.",
+        label: 'Who pays for it', note: ["Loss from the business, 2025.", "Infleqtion's share is worked out.", "IonQ counts universities as commercial, so its government share is not stated."],
         blocks: [
           {
             kind: 'card', title: 'All six lost more than they sold', from: ['ionq-accounts', 'infleqtion-accounts', 'dwave-accounts', 'rigetti-accounts', 'xanadu-accounts', 'qci-accounts'],
@@ -355,7 +355,7 @@ export const quantum = themeFacts({
         { kind: 'notice', tone: 'info', title: 'On the ASX: Archer Materials', second: "No sales yet, and not on Lyra's list.", from: ['archer'] },
       ],
       all: {
-        label: 'Every company', credit: 'Company accounts and pages', note: "Only the first group is on Lyra's list today. The others are named here for the facts, and Lyra has no score for them.",
+        label: 'Every company', credit: 'Company accounts and pages', note: ["Only the first group is on Lyra's list today.", "The others are named here for the facts, and Lyra has no score for them."],
         blocks: [
           {
             kind: 'app-list', title: "On Lyra's list", reasons: {
@@ -383,7 +383,7 @@ export const quantum = themeFacts({
             kind: 'companies', title: "Big ones: quantum's share of sales", companies: [
               { symbol: 'GOOGL', name: 'Alphabet', what: 'Builds its own chips', share: null, from: ['alphabet-accounts'] },
               { symbol: 'AMZN', name: 'Amazon', what: "Rents out other makers' machines", share: null, from: ['braket', 'amazon-accounts'] },
-              { symbol: 'MSFT', name: 'Microsoft', what: 'Builds its own chip. The science is disputed', share: null, from: ['microsoft-chip', 'microsoft-critique', 'microsoft-accounts'] },
+              { symbol: 'MSFT', name: 'Microsoft', what: 'Builds its own chip, on disputed science', share: null, from: ['microsoft-chip', 'microsoft-critique', 'microsoft-accounts'] },
               { symbol: 'NVDA', name: 'Nvidia', what: 'Its venture arm backs several makers', share: null, from: ['nvidia-accounts'] },
               { symbol: 'HON', name: 'Honeywell', what: 'Expected to keep about 48% of the votes in Quantinuum', share: null, from: ['honeywell-votes'] },
             ],
@@ -405,14 +405,14 @@ export const quantum = themeFacts({
     'who-runs-them': {
       tile: '12 chiefs named',
       credit: 'Company sites and notices',
-      notes: ['Initials only. No photos are shown.'],
+      notes: ['Initials only.', 'No photos are shown.'],
       blocks: [{ kind: 'people', people: [PEOPLE[0], PEOPLE[1], PEOPLE[2], PEOPLE[3], PEOPLE[4], PEOPLE[5]], more: true }],
       all: { label: 'All 12 companies', blocks: [{ kind: 'people', people: PEOPLE }] },
     },
     funds: {
       tile: 'Biggest is 12% quantum',
       credit: 'Fund pages',
-      notes: ['Cost: a year, for each $1,000. Mainly quantum: our own sum of the ten listed companies.', 'This may not be every quantum fund. Funds that borrow to multiply the daily move are left out.'],
+      notes: ['Cost: a year, for each $1,000.', 'Mainly quantum: our own sum of the ten listed companies.', 'This may not be every quantum fund.', 'Funds that borrow to multiply the daily move are left out.'],
       blocks: [
         { kind: 'notice', tone: 'caution', title: 'QTUM, the biggest, is 12% quantum', from: ['qtum-holdings'] },
         { kind: 'funds', funds: FUNDS },
@@ -440,7 +440,7 @@ export const quantum = themeFacts({
                 { value: 425, text: '$425M', name: 'Capella, satellites' }, { value: 306, text: '$306M', name: 'Lightsynq, links' }, { value: 182, text: '$182M', name: 'Vector Atomic, clocks' },
               ] }] },
             },
-            { kind: 'rows', more: true, rows: [{ title: 'D-Wave bought Quantum Circuits', second: 'January 2026. Price not confirmed', icon: 'box', from: ['circuits-done'] }] },
+            { kind: 'rows', more: true, rows: [{ title: 'D-Wave bought Quantum Circuits', second: ['January 2026.', 'Price not confirmed'], icon: 'box', from: ['circuits-done'] }] },
           ] },
           { name: 'Private', blocks: [
             {
@@ -468,18 +468,18 @@ export const quantum = themeFacts({
           ] },
           { name: 'Governments', blocks: [
             {
-              kind: 'card', label: 'United States, nine companies', figure: 'US$2B', note: 'Letters of intent. We confirmed only two as final.', from: ['us-letters', 'us-final'],
+              kind: 'card', label: 'United States, nine companies', figure: 'US$2B', note: ['Letters of intent.', 'We confirmed only two as final.'], from: ['us-letters', 'us-final'],
               chart: { kind: 'tally', count: 9, done: 2, doneWords: 'Final: Quantinuum, D-Wave', restWords: 'Dashed: not confirmed' },
             },
             {
               kind: 'rows', group: 'practice', rows: [
-                { title: 'United States, energy', second: 'US$125M set. The rest needs Congress', icon: 'landmark', value: 'US$625M', tag: { label: 'Part set', kind: 'plain' }, from: ['us-energy'] },
-                { title: 'Australia', second: 'PsiQuantum, Queensland. Amount paid not found', icon: 'landmark', value: 'A$940M', tag: { label: 'Announced', kind: 'plain' }, from: ['australia-money'] },
+                { title: 'United States, energy', second: ['US$125M set.', 'The rest needs Congress'], icon: 'landmark', value: 'US$625M', tag: { label: 'Part set', kind: 'plain' }, from: ['us-energy'] },
+                { title: 'Australia', second: ['PsiQuantum, Queensland.', 'Amount paid not found'], icon: 'landmark', value: 'A$940M', tag: { label: 'Announced', kind: 'plain' }, from: ['australia-money'] },
                 { title: 'United Kingdom', second: 'March 2026', icon: 'landmark', value: 'Up to £2B', tag: { label: 'A pledge', kind: 'plain' }, from: ['uk-pledge'] },
                 { title: 'European Union', second: 'A Quantum Act', icon: 'landmark', tag: { label: 'Not law yet', kind: 'plain' }, from: ['eu-act'] },
               ],
             },
-            { kind: 'notice', tone: 'caution', title: 'Do not add these up', second: 'Most of it is promised, not paid.', from: ['us-letters', 'us-energy', 'uk-pledge', 'eu-act', 'australia-money'] },
+            { kind: 'notice', tone: 'caution', title: 'These are not one total', second: 'Most of it is promised, not paid.', from: ['us-letters', 'us-energy', 'uk-pledge', 'eu-act', 'australia-money'] },
           ] },
         ],
       }],
@@ -509,7 +509,7 @@ export const quantum = themeFacts({
         },
       ],
       all: {
-        label: 'Sites to follow', credit: 'The sites themselves', note: 'Outside sources, free to read. Places to read, not reasons to buy or sell.', blocks: [{ kind: 'rows', rows: [
+        label: 'Sites to follow', credit: 'The sites themselves', note: ['Outside sources, free to read.', 'Places to read, not reasons to buy or sell.'], blocks: [{ kind: 'rows', rows: [
           { title: 'NIST', second: 'US awards, and plain explanations', url: 'https://www.nist.gov', from: ['site-nist'] },
           { title: "DARPA's quantum test", second: 'Which makers are still in, and how far', url: 'https://www.darpa.mil/research/programs/quantum-benchmarking-initiative', from: ['darpa'] },
           { title: 'The Quantum Insider', second: 'Daily news and company releases', url: 'https://thequantuminsider.com', from: ['site-insider'] },
