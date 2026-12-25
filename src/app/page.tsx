@@ -30,7 +30,9 @@ import { SimpleScores } from '@/components/simple/SimpleScores';
 import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayout';
 import { HomeDate } from '@/components/HomeDate';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
-import { computeGoalProgress } from '@/lib/goal';
+import { computeGoalProgress, formatRate, pathLines, standingOn } from '@/lib/goal';
+import { readSavedGoal } from '@/lib/goal-saved';
+import { localDayIso } from '@/lib/local-day';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { directCallsAllowed } from '@/lib/ai/recommend/levels';
 import { after } from 'next/server';
@@ -82,7 +84,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   );
   // These reads are independent - fetch them concurrently instead of one-after-another
   // so the server render waits on the slowest, not the sum.
-  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, fx, account] = await Promise.all([
+  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, fx, account, savedGoal] = await Promise.all([
     getDashboardData(),
     getMarketContextLive(),
     getMacroContextLive(),
@@ -99,6 +101,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     // The day's AUD/USD, so a book in two currencies has one total (row 297); null keeps them beside it.
     getFxRatesLive().catch(() => null),
     getHomeAccount(),
+    readSavedGoal(),
   ]);
 
   // Goal cockpit inputs: standing (equity = holdings + cash), return basis, and the risk/goal profile
@@ -147,6 +150,16 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const intelIsLive = intel?.source === 'live';
   const orientationNews = intelIsLive || data.mode === 'demo' ? (intel?.feed ?? []) : [];
   const cockpitEmpty = data.portfolio.length === 0 && cashAvailable <= 0;
+  // The reader's own plan. A goal that could not be read leaves the card as it was, never "no goal".
+  const ownPlan = savedGoal.state === 'saved' && data.mode === 'supabase' && !data.unavailable ? savedGoal.goal : null;
+  // Compared with its path only when there is a book to compare, and in the goal's own currency.
+  const compared = ownPlan !== null && !cockpitEmpty && ownPlan.currency === book.currency;
+  const goalPlan = savedGoal.state === 'none' && data.mode === 'supabase' ? { state: 'none' as const } : ownPlan ? {
+    state: 'saved' as const,
+    noDate: ownPlan.targetDate === null,
+    rate: ownPlan.kind === 'yearly_rate' ? `${formatRate(ownPlan.targetValue)} a year` : null,
+    standing: compared ? pathLines(standingOn(ownPlan, localDayIso(new Date()), equity)) : [],
+  } : undefined;
   // The same rule for the calendar: stored dates, or sample ones on the marked demo only. Null means it was not
   // read or holds no dates, and then no card says who reports today or that nobody does.
   const reportDates = calendar && !calendar.unavailable && calendar.events.length > 0 && (calendar.source === 'live' || data.mode === 'demo') ? calendar.events : null;
@@ -213,7 +226,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={baseCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} /></> },
+    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={baseCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} /></> },
     { id: 'scores', node: <SimpleScores data={data} /> },
     { id: 'paper-bot', node: <SimplePractice account={paperAccount} /> },
     { id: 'ai-offer', node: <SimpleAsk /> },
