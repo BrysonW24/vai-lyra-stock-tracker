@@ -130,7 +130,7 @@ describe('/support', () => {
     const { container } = render(<SupportPage />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Support');
     expect(screen.getByText('We aim to reply within two business days')).toBeTruthy();
-    // support.html's "Tell us": the report list in its short words.
+    // support-v3.html's "Tell us": the report list in its short words.
     const report = screen.getByRole('region', { name: 'Tell us' });
     expect(within(report).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'What you were doing',
@@ -163,7 +163,7 @@ describe('/support', () => {
     const { container } = render(<SupportPage />);
     const question = Array.from(container.querySelectorAll('details')).find((d) => d.querySelector('summary')?.textContent === 'Do I need an account?');
     expect(question).toBeTruthy();
-    const lines = Array.from(question!.querySelectorAll('p > span')).map((line) => line.textContent);
+    const lines = Array.from(question!.querySelectorAll('summary + div > span')).map((line) => line.textContent);
     // The screens that need an account say so: alerts (Watchlist, Portfolio), Telegram (Solo's
     // account offer) and the trading profile (How you trade). The answer names each one.
     expect(lines).toEqual([

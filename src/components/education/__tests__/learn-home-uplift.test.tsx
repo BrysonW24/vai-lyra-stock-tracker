@@ -51,7 +51,7 @@ describe('/education', () => {
     expect(glossary.textContent).toContain(`${GLOSSARY_TERM_COUNT} terms`);
     const topics = within(lookUp).getByRole('link', { name: /All topics/ });
     expect(topics.getAttribute('href')).toBe('/education/topics');
-    // The count at the end of the row, as drawn: "All topics  21".
+    // The count under the name, as drawn.
     expect(topics.textContent).toBe(`All topics${EDUCATION_MODULES.length}`);
   });
 
