@@ -54,7 +54,10 @@ import { forgetChat, joinChat, keepChat, keptChat, newChatId, onKeptChat, reopen
 import { figureStarters, pageStarters, starterQuestions } from '@/components/chat/starters';
 import { ASK_WAIT_MS, STATUS_WAIT_MS, askBody, failureLines, lostReason, refusedReason, type AskFailure } from '@/components/chat/ask-request';
 import { factsAsText } from '@/components/chat/card-facts';
+import { CompanyRows } from '@/components/chat/CompanyRows';
 import { IdeaEvidence } from '@/components/chat/IdeaEvidence';
+import { scoreDays, wordsBesideRows } from '@/components/chat/row-words';
+import type { CompanyRow } from '@/lib/ai/small-company-rows';
 import { PretendTradeSheet } from '@/components/practice/PretendTradeSheet';
 import type { IdeaAnswer } from '@/lib/ai/idea-question';
 import type { CardAsk, CardFacts } from '@/lib/launcher-events';
@@ -157,6 +160,20 @@ interface AnswerRow {
   symbol: string;
   company?: string;
   score: number;
+  /** The day of the close the score is from. */
+  scoredDay?: string;
+}
+
+/** Which close the scores drawn under an answer are from. */
+const daysUnder = ({ rows, companies }: Pick<ChatMessage, 'rows' | 'companies'>) =>
+  scoreDays([...(companies ?? []).filter(({ score }) => typeof score === 'number'), ...(rows ?? [])].map(({ scoredDay }) => scoredDay));
+
+/** The small lines under an answer's rows, the day of their scores first. Undefined when there are none. */
+function notesUnder(m: ChatMessage): string[] | undefined {
+  if (m.idea || m.facts) return m.idea?.note ?? m.note;
+  const { line } = daysUnder(m);
+  const lines = [...(line ? [line] : []), ...(m.note ?? [])];
+  return lines.length ? lines : undefined;
 }
 
 /** The Do and Go steps the chat route built by code for an answer. */
@@ -191,6 +208,8 @@ export interface ChatMessage {
   waiting?: number | 'lost';
   commandGuide?: boolean;
   rows?: AnswerRow[];
+  /** The small companies the answer names, each with what could go wrong. */
+  companies?: CompanyRow[];
   research?: CompanyResearch[];
   /** A card's own answer: a row for each fact with its source, the last for what could go wrong. */
   facts?: CardFacts;
@@ -698,6 +717,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
         suggestions?: string[];
         link?: { href: string; label: string };
         rows?: AnswerRow[];
+        companies?: CompanyRow[];
         research?: CompanyResearch[];
         made?: unknown;
         note?: string[];
@@ -731,6 +751,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
             content: watched ? `${watched} is already on your watchlist.` : (data.text as string),
             commandGuide: data.guide === 'telegram',
             rows: Array.isArray(data.rows) ? data.rows.slice(0, 3) : undefined,
+            companies: Array.isArray(data.companies) && !action ? data.companies : undefined,
             note: Array.isArray(data.note) ? data.note : undefined,
             research: data.research,
             idea: data.idea,
@@ -1045,7 +1066,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
   const offerDo = (step: NonNullable<CodeNext['doStep']>) => {
     const action = { type: step.type, symbol: step.symbol };
     if (!explicitlyAsked(step.label, action)) return;
-    const row = [...messages].reverse().find((m) => m.rows?.length)?.rows?.find((r) => r.symbol === step.symbol);
+    const row = [...messages].reverse().flatMap((m) => [...(m.rows ?? []), ...(m.companies ?? [])]).find((r) => r.symbol === step.symbol);
     setSuggestions([]);
     setCodeNext({});
     setNextLink(null);
@@ -1632,10 +1653,15 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                       rows={m.idea ? <IdeaEvidence idea={m.idea} /> : m.facts
                         ? [...m.facts.rows.map(({ fact, source }) => <PlainRow key={fact} name={fact} second={source} />),
                             <PlainRow key="risk" name="What could go wrong" second={`${m.facts.risk.fact} · ${m.facts.risk.source}`} />]
-                        : m.rows?.map(({ symbol, company, score }) => (
-                            <TickerRow key={symbol} symbol={symbol} company={company} score={score} word={false} />
-                          ))}
-                      note={(m.idea?.note ?? m.note)?.map((line) => <p key={line}>{line}</p>)}
+                        : m.rows?.length || m.companies?.length ? (
+                            <>
+                              {m.companies && <CompanyRows companies={m.companies} dayOf={daysUnder(m).each} />}
+                              {m.rows?.map(({ symbol, company, score, scoredDay }) => (
+                                <TickerRow key={symbol} symbol={symbol} company={company} score={score} word={false} sub={daysUnder(m).each?.(scoredDay)} />
+                              ))}
+                            </>
+                          ) : undefined}
+                      note={notesUnder(m)?.map((line) => <p key={line}>{line}</p>)}
                       chart={
                         m.chart && (
                           <>
@@ -1647,7 +1673,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                         )
                       }
                     >
-                      <div className="min-w-0 leading-relaxed text-ink [overflow-wrap:anywhere]"><RichText text={m.content} /></div>
+                      <div className="min-w-0 leading-relaxed text-ink [overflow-wrap:anywhere]"><RichText text={m.idea || m.facts ? m.content : wordsBesideRows(m.content, m.companies)} /></div>
                       {m.research?.map((entry) => <ResearchNotes key={entry.symbol} entry={entry} />)}
                       {m.made && <AnswerMadeFold made={m.made} />}
                       {m.commandGuide && commandGuide}

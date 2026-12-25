@@ -4,6 +4,7 @@ import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 interface Answer {
   content: string;
   rows?: { score: number }[];
+  companies?: { score?: number | null }[];
   chart?: { scores: number[] };
   facts?: { pulse: string };
   /** One name with its evidence, which says whether it is a strong setup. */
@@ -26,8 +27,9 @@ const SAYS_ONE = new RegExp(
   'i',
 );
 
-export function saysScore({ content, rows, chart, facts, idea, action, actionStatus }: Answer): boolean {
+export function saysScore({ content, rows, companies, chart, facts, idea, action, actionStatus }: Answer): boolean {
   if (rows?.length || chart || facts || idea) return true;
+  if (companies?.some(({ score }) => typeof score === 'number')) return true;
   if (typeof action?.score === 'number' && actionStatus !== 'dismissed') return true;
   return SAYS_ONE.test(content);
 }

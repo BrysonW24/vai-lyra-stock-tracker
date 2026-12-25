@@ -14,6 +14,7 @@ import { askedNames } from '@/lib/ai/asked-names';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
 import { sourceText, usdInWords } from '@/lib/ai/company-research';
 import { meansTicker, riskLine, smallCompanies } from '@/lib/ai/small-company-risk';
+import type { StoredReasons } from '@/lib/ai/small-company-rows';
 import type { CalendarEvent } from '@/lib/calendar';
 import { formatCurrency, formatSignedPercent } from '@/lib/format';
 import { goalIdea } from '@/lib/goal-next-idea';
@@ -124,6 +125,8 @@ export interface Lookups {
   /** For "How this answer was made": what was read, and what did not load. */
   read: string[];
   failed: string[];
+  /** The contracts and insider purchases themselves, for the rows under the answer. Left out when none were asked for. */
+  stored?: StoredReasons;
 }
 
 /** The amount in full, and the short way when that is true of it, so an answer may say either. */
@@ -205,6 +208,7 @@ export const LOOKUPS_UNREAD: Lookups = {
   text: "Lyra's stored records could not be read just now: what they hold for this question is unknown, not none.",
   read: [],
   failed: ["Lyra's stored records"],
+  stored: { of: smallCompanies().map(({ symbol }) => symbol), reasons: null },
 };
 
 export function buildLookups({ plan, data, reads, goalSaved, events, solo = false, now }: LookupInput): Lookups {

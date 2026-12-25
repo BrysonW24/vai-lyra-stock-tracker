@@ -48,7 +48,7 @@ vi.mock('@/lib/emerging-winner/insider-filings', async (original) => ({ ...(awai
 import { demoDashboardData } from '@/lib/demo-data';
 import { POST } from '../route';
 
-interface Reply { ok: boolean; text?: string; research?: Array<{ symbol: string; lines: Array<{ title: string; detail: string }> }> }
+interface Reply { ok: boolean; text?: string; rows?: unknown[]; companies?: unknown[]; action?: unknown; research?: Array<{ symbol: string; lines: Array<{ title: string; detail: string }> }> }
 
 const ask = async (question: string): Promise<Reply> => {
   mocks.body = { messages: [{ role: 'user', content: question }], ai: { mode: 'hosted', provider: 'openai', apiKey: '' } };
@@ -153,6 +153,26 @@ describe('a question about small companies', () => {
     expect(sent()).toContain('Example Wire: Redwire opens a second plant');
     expect(sent()).not.toContain('Example Forum');
     expect(reply.text).toContain('Risk for RDW, from Lyra\'s notes of June 2026:');
+    // On the scan too, and still one row: its own, with the risk in it and no headline.
+    expect(reply.rows).toBeUndefined();
+    expect(reply.companies).toHaveLength(1);
+    const [row] = reply.companies as Array<{ symbol: string; score: number; line: string; risk: { source: string } }>;
+    expect(row).toMatchObject({ symbol: 'RDW', score: redwire.score, risk: { source: "Lyra's notes of June 2026" } });
+    expect(reply.text!.split('\n')).toContain(row!.line);
+    expect(JSON.stringify(row)).not.toContain('second plant');
+  });
+
+  it.each(['portfolio', 'watchlist'] as const)('never says a company in the %s has no price when that row has one', async (book) => {
+    const base = { ...demoDashboardData, generatedFrom: 'supabase', mode: 'supabase', portfolio: [], watchlist: [], signals: [nvda] };
+    mocks.news = { source: 'live', updatedAt: null, hypeMap: {}, feed: [] } as unknown as IntelligenceDataset;
+    mocks.answerWith.mockReset();
+    mocks.answerWith.mockResolvedValue({ ok: true, text: 'Redwire makes solar arrays.', provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
+    const drawn = async (currentPrice: number) => {
+      mocks.data = { ...base, [book]: [{ ...demoDashboardData[book][0]!, symbol: 'RDW', companyName: 'Redwire', currentPrice, signalScore: null }] } as DashboardData;
+      return (await ask('What does Redwire do?')).companies as Array<{ symbol: string; notScanned?: boolean }>;
+    };
+    expect((await drawn(9.1)).map(({ symbol, notScanned }) => [symbol, notScanned])).toEqual([['RDW', undefined]]);
+    expect((await drawn(Number.NaN)).map(({ symbol, notScanned }) => [symbol, notScanned])).toEqual([['RDW', true]]);
   });
 
   it('still sends the rule, and says unknown, when the lookups themselves break', async () => {

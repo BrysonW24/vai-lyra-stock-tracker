@@ -214,6 +214,31 @@ describe('an answer', () => {
     expect(asked[1]).toEqual(['Which names are strongest today?', said, 'Tell me about the first one']);
   });
 
+  it('draws a small company with its risk in view, keeps the risk of one with no row, and sends the words back whole', async () => {
+    const line = "Risk for AAAA, from Lyra's notes of June 2026: one customer is most of its sales.";
+    const other = "Risk for DDDD, from Lyra's notes of June 2026: launches can slip by years.";
+    const text = `AAAA and DDDD won contracts.\n\n${line}\n${other}`;
+    const companies = [{ symbol: 'AAAA', company: 'Example Works', notScanned: true, reason: { fact: 'Example Agency: US$48m committed so far', source: 'Contract signed 4 Nov, USAspending' }, risk: { fact: 'Risk: one customer is most of its sales.', source: "Lyra's notes of June 2026" }, line }];
+    const asked = boot([{ ok: true, text, companies }, { ok: true, text: 'Noted.' }]);
+    await ask('What small companies stand out?');
+    expect(await screen.findByText('Risk: one customer is most of its sales.')).toBeTruthy();
+    for (const words of ['No price held', 'Not scanned', 'Example Agency: US$48m committed so far', 'Contract signed 4 Nov, USAspending', "Lyra's notes of June 2026"]) expect(screen.getByText(words)).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Risk for AAAA');
+    expect(document.body.textContent).toContain(other);
+    // No score is drawn, so none has a day.
+    expect(document.body.textContent).not.toMatch(/Scored at|is not known/);
+    fireEvent.change(screen.getByLabelText('Message to Lyra'), { target: { value: 'And the first one?' } });
+    fireEvent.click(screen.getByLabelText('Send'));
+    await screen.findByText('Noted.');
+    expect(asked[1]).toEqual(['What small companies stand out?', text, 'And the first one?']);
+  });
+
+  it('says which close its scores are from', async () => {
+    boot([{ ok: true, text: 'ADBE scores 72.', rows: [{ symbol: 'ADBE', company: 'Adobe', score: 72, scoredDay: '2026-12-23' }] }]);
+    await ask('How is ADBE?');
+    expect(await screen.findByText('Scored at the Wed 23 Dec close.')).toBeTruthy();
+  });
+
   it('draws no chart when the reply carries none', async () => {
     boot([{ ok: true, text: 'ADBE scores 72.', rows: [{ symbol: 'ADBE', company: 'Adobe', score: 72 }] }]);
     await ask('How is ADBE?');
