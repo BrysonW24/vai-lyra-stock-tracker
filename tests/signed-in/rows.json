@@ -1,5 +1,5 @@
 {
- "about": "Made-up rows for the pictures of signed-in screens. No row is a real person, account, chat or message. Five readers: alerts-reader (stock alerts on: alert_mode = live, Telegram connected), briefs-reader (Briefs only: user_alert_preferences.frequency = briefings_only), new-reader (no Telegram yet) missed-reader (the newest Telegram message failed) and trying-reader (a practice account with no trades yet, and one priced stock, which only they are shown: Plan opens on a stock by itself only when it is the one with a price). A row with only_for is read by that reader alone, and a row with not_for by everyone but that reader. A value written @now-2h is a time that long before the run. charts-reader has a whole made-up scan (`scan`, one short line a name, which stand-in.mjs opens out into the app's own tables) and ten holdings, for the pictures of the charts; one-name-reader holds one name. Their prices, moves and company figures are made up.",
+ "about": "Made-up rows for the pictures of signed-in screens. No row is a real person, account, chat or message. Thirteen readers: alerts-reader (stock alerts on: alert_mode = live, Telegram connected), briefs-reader (Briefs only: user_alert_preferences.frequency = briefings_only), new-reader (no Telegram yet) missed-reader (the newest Telegram message failed) and trying-reader (a practice account with no trades yet, and one priced stock, which only they are shown: Plan opens on a stock by itself only when it is the one with a price), starting-reader (setup not finished) and five for the goal screens, whose rows are in goal-rows.mjs. A row with only_for is read by that reader alone, and a row with not_for by everyone but that reader. A value written @now-2h is a time that long before the run. charts-reader has a whole made-up scan (`scan`, one short line a name, which stand-in.mjs opens out into the app's own tables) and ten holdings, for the pictures of the charts; one-name-reader holds one name. Their prices, moves and company figures are made up.",
  "users": [
   {
    "id": "00000000-0000-4000-8000-00000000a1e7",
@@ -111,6 +111,101 @@
     ]
    },
    "user_metadata": {},
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-0000000905e7",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "goal-set-reader@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-00000009beb1",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "goal-behind-reader@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-00000009a4ed",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "goal-ahead-reader@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-0000000900c4",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "goal-new-reader-chromium@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-0000000900a5",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "goal-new-reader-webkit@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
    "identities": []
   },
   {
