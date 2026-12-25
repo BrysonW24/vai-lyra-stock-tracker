@@ -42,7 +42,7 @@ const pick = (symbol: string) => fireEvent.click(screen.getByRole('button', { na
 const box = (label: string | RegExp) => (screen.getByLabelText(label) as HTMLInputElement).value;
 /** The plan's limits, as its button says them: the account and the risk are behind it. */
 const limits = () => screen.getByLabelText(/^Your limits/).textContent ?? '';
-const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 /** Work out a size on the calculator, then go where its button goes. */
 function takeToPlan(figures: { account?: string; risk?: string; entry?: string; stop?: string }, reader: Reader = {}) {
@@ -68,7 +68,7 @@ describe('Take this to a trade plan', () => {
     pick('AMD');
     expect(limits()).toContain('$80,000 account · 2% at risk');
     // The calculator's entry, not the company's last close of 160.
-    expect(box('Price you would buy at')).toBe('40');
+    expect(box(/^Price you would buy at/)).toBe('40');
     expect(box(/^Get out at/)).toBe('36');
   });
 
@@ -76,14 +76,14 @@ describe('Take this to a trade plan', () => {
     takeToPlan({ account: '25000', risk: '0.5', entry: '412.5', stop: '399' });
     pick('ADBE');
     expect(limits()).toContain('$25,000 account · 0.5% at risk');
-    expect(box('Price you would buy at')).toBe('412.5');
+    expect(box(/^Price you would buy at/)).toBe('412.5');
     expect(box(/^Get out at/)).toBe('399');
   });
 
   it('fills the boxes at once when the plan is for one company', () => {
     takeToPlan({ account: '80000', risk: '2', entry: '40', stop: '36' }, { symbols: [names[1]!] });
     expect(limits()).toContain('$80,000 account');
-    expect(box('Price you would buy at')).toBe('40');
+    expect(box(/^Price you would buy at/)).toBe('40');
     expect(box(/^Get out at/)).toBe('36');
   });
 
@@ -92,7 +92,7 @@ describe('Take this to a trade plan', () => {
     pick('AMD');
     fireEvent.click(screen.getByLabelText('Change ticker, currently AMD'));
     pick('ADBE');
-    expect(box('Price you would buy at')).toBe('420');
+    expect(box(/^Price you would buy at/)).toBe('420');
     expect(box(/^Get out at/)).toBe('');
     // The account and the risk are the reader's own, whatever the company.
     expect(limits()).toContain('$80,000 account · 2% at risk');
@@ -105,7 +105,7 @@ describe('Take this to a trade plan', () => {
     plan();
     pick('AMD');
     expect(limits()).toContain('$10,000 account');
-    expect(box('Price you would buy at')).toBe('160');
+    expect(box(/^Price you would buy at/)).toBe('160');
   });
 });
 
@@ -130,7 +130,7 @@ describe("the calculator's own example figures", () => {
     takeToPlan({}, reader);
     pick('AMD');
     expect(says()).toBe(asItOpens);
-    expect(box('Price you would buy at')).toBe('160');
+    expect(box(/^Price you would buy at/)).toBe('160');
     expect(box(/^Get out at/)).toBe('');
   });
 
@@ -138,16 +138,54 @@ describe("the calculator's own example figures", () => {
     takeToPlan({ risk: '2' }, { hasCapitalOnFile: false });
     pick('AMD');
     expect(limits()).toContain('$10,000 example account · 2% at risk');
-    expect(box('Price you would buy at')).toBe('160');
+    expect(box(/^Price you would buy at/)).toBe('160');
     expect(box(/^Get out at/)).toBe('');
   });
 
-  it('go with the price that was typed beside them, since the two were worked out as a pair', () => {
+  it('do not lend a typed entry their stop, which nobody typed', () => {
     takeToPlan({ entry: '120' });
     pick('AMD');
-    expect(box('Price you would buy at')).toBe('120');
-    expect(box(/^Get out at/)).toBe('95');
+    expect(box(/^Price you would buy at/)).toBe('120');
+    expect(box(/^Get out at/)).toBe('');
     expect(limits()).toContain('$10,000 account · 1% at risk');
+  });
+
+  it('do not lend a typed stop their entry: a stop goes only with the entry it was set for', () => {
+    takeToPlan({ stop: '90' });
+    pick('AMD');
+    expect(box(/^Price you would buy at/)).toBe('160');
+    expect(box(/^Get out at/)).toBe('');
+  });
+});
+
+describe('a company whose price is still being read', () => {
+  /** Choose a company outside the scan, and hold its price back until told. */
+  function chooseUnscanned() {
+    let answer = (_: Response) => {};
+    vi.stubGlobal('fetch', vi.fn((url: string) =>
+      url === '/api/ticker-lookup' ? new Promise<Response>((resolve) => { answer = resolve; }) : Promise.resolve(Response.json({}))));
+    takeToPlan({ entry: '40', stop: '36' });
+    const search = screen.getByLabelText('Ticker or company');
+    fireEvent.change(search, { target: { value: 'KO' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    return () => answer(Response.json({ valid: true, symbol: 'KO', name: 'KO', price: 50, currency: 'USD', source: 'Yahoo Finance' }));
+  }
+
+  it('gets the entry and stop once its currency is known', async () => {
+    const priceArrives = chooseUnscanned();
+    expect(box(/^Price you would buy at/)).toBe('');
+    priceArrives();
+    await vi.waitFor(() => expect(box(/^Price you would buy at/)).toBe('40'));
+    expect(box(/^Get out at/)).toBe('36');
+  });
+
+  it('keeps an entry typed meanwhile, and does not put the other entry\'s stop beside it', async () => {
+    const priceArrives = chooseUnscanned();
+    type(/^Price you would buy at/, '48');
+    priceArrives();
+    await vi.waitFor(() => expect(screen.getByLabelText('Change ticker, currently KO').textContent).toContain('$50.00'));
+    expect(box(/^Price you would buy at/)).toBe('48');
+    expect(box(/^Get out at/)).toBe('');
   });
 });
 
@@ -163,7 +201,7 @@ describe('a company priced in another currency than the account', () => {
     takeToPlan({ account: '80000', risk: '2', entry: '160', stop: '150' }, { baseCurrency: 'AUD' });
     pick('AMD');
     // US$160 at 1.5.
-    await vi.waitFor(() => expect(box('Price you would buy at')).toBe('240'));
+    await vi.waitFor(() => expect(box(/^Price you would buy at/)).toBe('240'));
     expect(box(/^Get out at/)).toBe('');
     expect(limits()).toContain('A$80,000 account · 2% at risk');
   });
@@ -172,7 +210,7 @@ describe('a company priced in another currency than the account', () => {
     const cba: PlanSymbolContext = { ...names[1]!, symbol: 'CBA.AX', name: 'Commonwealth Bank', close: 170 };
     takeToPlan({ entry: '165', stop: '150' }, { baseCurrency: 'AUD', symbols: [...names, cba] });
     pick('CBA.AX');
-    await vi.waitFor(() => expect(box('Price you would buy at')).toBe('165'));
+    await vi.waitFor(() => expect(box(/^Price you would buy at/)).toBe('165'));
     expect(box(/^Get out at/)).toBe('150');
   });
 });
@@ -185,7 +223,7 @@ describe('figures that do not hold up', () => {
     ['an account that is not a number', { ...good, account: '80000' }, { ...good, account: undefined }],
     ['a risk over 100%', { ...good, riskPct: 250 }, { ...good, riskPct: undefined }],
     ['no entry', { ...good, prices: { stop: 36 } }, { ...good, prices: undefined }],
-    ['a stop above the entry', { ...good, prices: { entry: 40, stop: 44 } }, { ...good, prices: undefined }],
+    ['a stop above the entry', { ...good, prices: { entry: 40, stop: 44 } }, { ...good, prices: { entry: 40, stop: undefined } }],
     ['prices that are not a pair', { ...good, prices: 40 }, { ...good, prices: undefined }],
   ])('are left out: %s', (_, figures, kept) => {
     handOverPlan(figures as typeof good);
@@ -193,11 +231,11 @@ describe('figures that do not hold up', () => {
   });
 
   it('leave the plan on its own blanks', () => {
-    handOverPlan({ account: -5, riskPct: 0, prices: { entry: 40, stop: 40 } });
+    handOverPlan({ account: -5, riskPct: 0, prices: { entry: 0, stop: 40 } });
     plan();
     pick('AMD');
     expect(limits()).toContain('$10,000 account · 1% at risk');
-    expect(box('Price you would buy at')).toBe('160');
+    expect(box(/^Price you would buy at/)).toBe('160');
     expect(box(/^Get out at/)).toBe('');
   });
 

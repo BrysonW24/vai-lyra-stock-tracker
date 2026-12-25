@@ -174,7 +174,7 @@ export function CalculatorsView() {
   const [posEntry, setPosEntry] = useState(100);
   const [posStop, setPosStop] = useState(95);
   // The boxes start on an example. Only what the reader has typed over is theirs to take to a trade plan.
-  const [posTyped, setPosTyped] = useState({ account: false, risk: false, prices: false });
+  const [posTyped, setPosTyped] = useState({ account: false, risk: false, entry: false, stop: false });
   const typing = (what: keyof typeof posTyped, set: (value: number) => void) => (value: number) => {
     setPosTyped((typed) => ({ ...typed, [what]: true }));
     set(value);
@@ -222,8 +222,8 @@ export function CalculatorsView() {
     divYears: field('div-years', 'Years', divYears, setDivYears, { min: 1, max: 30, integer: true }),
     posAccount: field('pos-account', 'Account', posAccount, typing('account', setPosAccount), { min: 1000, ...MONEY }),
     posRisk: field('pos-risk', 'Risk % a trade', posRisk, typing('risk', setPosRisk), { min: 0.1, max: 5, unit: '%' }),
-    posEntry: field('pos-entry', 'Entry price', posEntry, typing('prices', setPosEntry), PRICE),
-    posStop: field('pos-stop', 'Stop price', posStop, typing('prices', setPosStop), PRICE),
+    posEntry: field('pos-entry', 'Entry price', posEntry, typing('entry', setPosEntry), PRICE),
+    posStop: field('pos-stop', 'Stop price', posStop, typing('stop', setPosStop), PRICE),
     cagrStart: field('cagr-start', 'Start value', cagrStart, setCAGRStart, { min: 100, ...MONEY }),
     cagrEnd: field('cagr-end', 'End value', cagrEnd, setCAGREnd, { min: 100, ...MONEY }),
     cagrYears: field('cagr-years', 'Years', cagrYears, setCAGRYears, { min: 1, max: 50 }),
@@ -387,7 +387,7 @@ export function CalculatorsView() {
                   figures={{
                     account: posTyped.account ? posAccount : undefined,
                     riskPct: posTyped.risk ? posRisk : undefined,
-                    prices: posTyped.prices ? { entry: posEntry, stop: posStop } : undefined,
+                    prices: posTyped.entry ? { entry: posEntry, stop: posTyped.stop ? posStop : undefined } : undefined,
                   }}
                 >
                   <Action href="/plan" wide>
