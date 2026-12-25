@@ -120,8 +120,8 @@ describe('what reads it', () => {
     render(<TodayCard />);
     await waitFor(() => expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Price and momentum'));
     expect(screen.getByRole('link', { name: "Start today's lesson" }).getAttribute('href')).toBe('/education/lesson/lyra-itself/2');
-    // Where it sits in its track, under the one name: the journey says it in words.
-    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Lyra itself: one lesson done, lesson two, Price and momentum, is next, four to come');
+    // The lesson's own picture, from its card.
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('A made-up price line that falls, flattens, then turns up');
     expect(screen.getByText('Lyra itself · lesson 2 of 6')).toBeTruthy();
   });
 
