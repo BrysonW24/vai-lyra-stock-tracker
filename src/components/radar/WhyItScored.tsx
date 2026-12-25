@@ -112,12 +112,15 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
   const counted = !solo && !example && month && month.n > 0 ? month : null;
   const count = counted ? formatNumber(counted.n, 0) : '';
   const rate = !counted || counted.n < MIN_SAMPLE_FOR_CONFIDENCE || counted.winRatePct === null ? null : Math.round(counted.winRatePct);
+  // The day the record is measured to. A figure with no day to it is not shown.
+  const to = record?.kind === 'ready' ? record.to : null;
   const said = (): { second: string; value?: string } => {
     if (solo) return { second: 'Solo keeps no results.' };
     if (example) return { second: 'Past results are not shown beside example scores.' };
     if (!record || record.kind === 'loading') return { second: 'Reading the track record.' };
     if (record.kind === 'error') return { second: 'Lyra could not read the track record.', value: 'Data unavailable' };
     if (!counted) return { second: `No ${plural} have a 20-day result yet.` };
+    if (!to) return { second: 'Lyra could not read the day the track record is measured to.', value: 'Data unavailable' };
     // The render's own words. How many results stand behind the rate is one tap deeper, under How this is counted.
     // Under the minimum the count itself is said, "4 of 6 rose": a rate made of a handful would read as a result.
     return { second: 'Over 20 days · Track Record', value: rate === null ? `${formatNumber(roseCount(counted) ?? 0, 0)} of ${count} rose` : `${rate} of 100 rose` };
@@ -125,6 +128,8 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
   return (
     <ListCard title={isSetup ? 'How this setup has done' : 'How names like this have done'}>
       <PlainRow tall name={isSetup ? 'Setups like this before' : 'Names like this before'} {...said()} />
+      {/* The day the figure is measured to, on the view with it. */}
+      {counted && to ? <PlainRow tall name={`Signals to ${dateWithAge(to)}`} /> : null}
       {/* A rise rate is not a pass: the label says which it is. */}
       <li>
         <ScoreLabel />
@@ -146,7 +151,6 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
               </>
             )}
             <p>Past results for {isSetup ? 'setups' : 'names'} like this, not a forecast for {signal.symbol}.</p>
-            {rate !== null && record?.kind === 'ready' && record.to ? <p>Signals to {dateWithAge(record.to)}.</p> : null}
             <Link href="/track-record" prefetch={false} className="inline-flex min-h-11 items-center font-medium text-blue-info hover:underline">
               See the track record
             </Link>
