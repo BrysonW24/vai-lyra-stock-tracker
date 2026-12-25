@@ -161,10 +161,14 @@ def add_missed_days(
     are stored. Returns the rows written. A saved number is never changed. Two kinds of day are made good:
 
     - no row at all, where stored stories prove a feed was read: its rows are added.
-    - marked read and never counted: the empty counts are filled (the founder's yes, 26 Dec 2026), and the total added.
+    - marked read, with no total yet: the counts still empty are filled (the founder's yes, 26 Dec 2026), then the total
+      is added. Days are picked by the total they lack, so a run cut short is finished the next night.
 
-    A day nobody can be proved to have read stays missing. A day whose total is saved is left alone, because one more
-    feed would make that total wrong. Both are said in the log."""
+    A day nobody can be proved to have read stays missing. An empty count stays empty when the day's total is saved (one
+    more feed would make it wrong), or when the day's stories are not all stored any more (the count would be too low):
+    the day is further back than `held_days`, a feed had a story that day and none is stored, or a saved count of that day
+    does not match what is stored. The log says how many. One limit, the first count's too: when every run stops just
+    after a feed was marked, that last day can be low, because its later stories were never stored."""
     since = (today - timedelta(days=WINDOW_DAYS - 1)).isoformat()
     oldest = (today - timedelta(days=held_days - 1)).isoformat()
     saved = every_row(
@@ -177,7 +181,8 @@ def add_missed_days(
     )
     have = {row["day"] for row in saved}
     empty = {(row["day"], row["source_id"]) for row in saved if row["stories"] is None and row["source_id"] in COUNTED}
-    to_fill = {day for day, _ in empty} - {row["day"] for row in saved if row["source_id"] == ALL_FEEDS}
+    counts = {(row["day"], row["source_id"]): row["stories"] for row in saved if row["stories"] is not None}
+    to_fill = {row["day"] for row in saved if row["source_id"] in COUNTED} - {day for day, source in counts if source == ALL_FEEDS}
     read = {
         (row["day"], row["source_id"]): {"newest_on": row["newest_on"], "recounted": row["recounted"]}
         for row in saved
@@ -201,27 +206,42 @@ def add_missed_days(
         proved = {key: newest for key, newest in days_with_new_stories(dated).items() if key[0] in missing}
         to_add = {day for day, _ in proved.keys() & published}
         read |= {key: {"newest_on": newest.isoformat(), "recounted": True} for key, newest in proved.items() if key[0] in to_add}
-    written = 0
+    written = filled = 0
     if read:
         stories, listed = stored_stories(client, min(to_add | to_fill))
         rows = counted_rows(read, stories, listed, exceptions)
+        gone = {
+            row["day"]
+            for row in rows
+            if row["day"] in to_fill
+            and ((row["newest_on"] == row["day"] and not row["stories"])
+                 or counts.get((row["day"], row["source_id"]), row["stories"]) != row["stories"])
+        }
+        to_fill -= gone
+        rows = [row for row in rows if row["day"] not in gone]
         # Only where the count is still empty: a row counted since it was read above does not match, and is left.
         fills = [row for row in rows if (row["day"], row["source_id"]) in empty]
         for row in fills:
             client.table(TABLE).update(
                 {"stories": row["stories"], "themes": row["themes"], "lists": row["lists"]}, returning=ReturnMethod.minimal
             ).eq("day", row["day"]).eq("source_id", row["source_id"]).is_("stories", "null").execute()
-        # The totals go in after the counts they add up: a run cut short leaves the total out, and the next night goes on.
+        # The totals go in after the counts they add up: a day without one is taken up again the next night.
         added = [row for row in rows if (row["day"], row["source_id"]) not in read or row["day"] in to_add]
-        client.table(TABLE).upsert(
-            added, on_conflict="day,source_id", ignore_duplicates=True, returning=ReturnMethod.minimal
-        ).execute()
-        written = len(fills) + len(added)
+        if added:
+            client.table(TABLE).upsert(
+                added, on_conflict="day,source_id", ignore_duplicates=True, returning=ReturnMethod.minimal
+            ).execute()
+        filled = len(fills)
+        written = filled + len(added)
+    too_old = every_row(
+        lambda: client.table(TABLE).select("day,source_id").is_("stories", "null").lt("day", oldest).order("day").order("source_id")
+    )
     logger.info(
-        "missed days by theme, last %d days: added %d (%s); empty counts filled on %d (%s); left missing %d, no feed is "
-        "known to have been read with a story to count; empty counts left %d, their day's total is already saved",
-        held_days, len(to_add), ", ".join(sorted(to_add)) or "none", len(to_fill), ", ".join(sorted(to_fill)) or "none",
-        len(missing - to_add), sum(1 for day, _ in empty if day not in to_fill),
+        "missed days by theme, last %d days: days added %d (%s); empty counts filled %d (%s); days left missing %d, no "
+        "feed is known to have been read with a story to count; empty counts left %d: the day's total is already saved, or "
+        "its stories are not all stored any more",
+        held_days, len(to_add), ", ".join(sorted(to_add)) or "none", filled, ", ".join(sorted(to_fill)) or "none",
+        len(missing - to_add), len(empty) - filled + len(too_old),
     )
     return written
 

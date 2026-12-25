@@ -160,6 +160,35 @@ def test_days_the_count_by_company_missed_are_added_and_a_saved_day_is_left_as_i
     assert cd.record(client, TODAY, held_days=90) == 1  # nothing left to add
 
 
+def test_ten_days_with_the_nightly_stopped_and_the_daytime_runs_going_are_made_good_in_both_counts():
+    client = Client(days=[{**counted("2026-12-07", source), "lists": td.lists_version()} for source in (NASA, td.ALL_FEEDS)])
+    client.tables[cd.TABLE] += [{"day": "2026-12-07", "source_id": source, "companies": {}, "lists": cd.version()} for source in (NASA, td.ALL_FEEDS)]
+    missed = [f"2026-12-{day:02}" for day in range(8, 18)]
+    for day in missed:
+        items = [item(NASA, f"{day}T03:00:00+00:00", "Rocket Lab wins a launch contract")]
+        client.store(items, day)
+        td.record(client, items, datetime.fromisoformat(f"{day}T05:40:00+00:00"), count=False, held_days=90)
+    assert all(client.day(day, NASA)["stories"] is None for day in missed)
+    tonight = [item(NASA, "2026-12-24T09:00:00+00:00")]
+    client.store(tonight, "2026-12-24")
+    td.record(client, tonight, NOW, count=True, held_days=90)
+    cd.record(client, TODAY, held_days=90)
+    for source in (NASA, td.ALL_FEEDS):
+        assert [client.day(day, source)["stories"] for day in missed] == [1] * 10
+        assert [client.company_day(day, source) for day in missed] == [{"RKLB": 1}] * 10
+
+
+def test_a_missed_day_whose_stories_are_not_all_stored_is_left_out(caplog):
+    caplog.set_level("INFO")
+    client = Client(
+        stories=[stored(CISA, "2026-12-10", "2026-12-10", "Fortinet releases a security update")],
+        days=[counted("2026-12-10", CISA, 2), counted("2026-12-10", td.ALL_FEEDS, 2)],  # two were counted, one is left
+    )
+    assert cd.add_missed_days(client, TODAY, held_days=90, lists=cd.version()) == 0
+    assert client.tables[cd.TABLE] == [] and client.tables[cd.STORIES] == []
+    assert "added 0 (none)" in caplog.text and "left out 1" in caplog.text
+
+
 def test_tables_not_applied_yet_are_said_and_any_other_fault_is_raised():
     assert cd.MIGRATION in cd.record(Client(applied=False), TODAY, held_days=90)
     with pytest.raises(AttributeError):

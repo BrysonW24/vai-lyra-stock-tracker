@@ -175,6 +175,7 @@ def test_the_nightly_run_counts_the_week_by_theme_and_leaves_an_unread_day_missi
         ],
         days=[
             {"day": "2026-12-10", "source_id": NASA, "newest_on": "2026-12-10", **done},
+            {"day": "2026-12-10", "source_id": td.ALL_FEEDS, "newest_on": "2026-12-10", **done},
             {"day": "2026-12-22", "source_id": NASA, "newest_on": "2026-12-22", **done, "stories": 0},
             {"day": "2026-12-23", "source_id": NASA, "newest_on": "2026-12-22", **done, "stories": None, "lists": None},
         ],
@@ -284,7 +285,7 @@ def test_a_long_stop_is_made_good_and_a_saved_number_is_never_changed(caplog):
         days=[
             row("2026-12-07", NASA, 5), row("2026-12-07", td.ALL_FEEDS, 5), row("2026-12-07", CISA, None),
             row("2026-12-08", NASA, 3), row("2026-12-08", td.ALL_FEEDS, 3),
-            row("2026-12-09", NASA, None), row("2026-12-09", CISA, None),
+            row("2026-12-09", NASA, None), {**row("2026-12-09", CISA, None), "newest_on": "2026-12-05"},
         ],
     )
     saved = copy.deepcopy(client.tables[td.TABLE][:5])
@@ -300,12 +301,57 @@ def test_a_long_stop_is_made_good_and_a_saved_number_is_never_changed(caplog):
     }
     assert client.day("2026-12-10", NASA)["themes"] == {"space-economy": 1}
     assert client.day("2026-12-09", CISA)["lists"] == LISTS  # the table refuses a count without its lists
-    assert "added 1 (2026-12-10); empty counts filled on 1 (2026-12-09); left missing 79" in caplog.text
+    assert "days added 1 (2026-12-10); empty counts filled 2 (2026-12-09); days left missing 79" in caplog.text
     assert "empty counts left 1" in caplog.text
     # The next night finds nothing more to do, and changes nothing.
     before = copy.deepcopy(client.tables[td.TABLE])
     assert td.record(client, today, NOW, count=True, held_days=90) == 2
     assert client.tables[td.TABLE] == before
+
+
+def test_a_saved_nought_is_kept_and_a_day_whose_stories_are_gone_stays_empty(caplog):
+    caplog.set_level(logging.INFO)
+
+    def row(day, source, stories, newest):
+        return {"day": day, "source_id": source, "newest_on": newest, "stories": stories, "themes": {},
+                "lists": None if stories is None else LISTS, "recounted": False}
+
+    client = _Client(
+        stories=[
+            stored(CISA, "2026-12-07", "2026-12-20"),  # turned up after its feed's nought was saved
+            stored(NASA, "2026-12-08", "2026-12-08"),
+            stored(NASA, "2026-12-09", "2026-12-09"),
+        ],
+        days=[
+            row("2026-12-07", CISA, 0, "2026-12-01"), row("2026-12-07", td.ALL_FEEDS, 0, "2026-12-01"),
+            row("2026-12-08", NASA, None, "2026-12-08"), row("2026-12-08", CISA, 0, "2026-12-01"),
+            # CISA had a story on the 9th and none is stored now: NASA's count could be made, the day's total could not.
+            row("2026-12-09", NASA, None, "2026-12-09"), row("2026-12-09", CISA, None, "2026-12-09"),
+            row("2026-09-01", NASA, None, "2026-09-01"),  # its stories were deleted long ago
+        ],
+    )
+    td.add_missed_days(client, date(2026, 12, 24), held_days=90)
+    assert client.day("2026-12-07", CISA)["stories"] == 0 and client.day("2026-12-07", td.ALL_FEEDS)["stories"] == 0
+    assert client.day("2026-12-08", NASA)["stories"] == 1 and client.day("2026-12-08", td.ALL_FEEDS)["stories"] == 1
+    assert client.day("2026-12-08", CISA)["stories"] == 0
+    assert all(client.day(*key)["stories"] is None for key in (("2026-12-09", NASA), ("2026-12-09", CISA), ("2026-09-01", NASA)))
+    assert client.day("2026-12-09", td.ALL_FEEDS) is None
+    assert "empty counts filled 1 (2026-12-08)" in caplog.text and "empty counts left 3" in caplog.text
+
+
+def test_a_fill_cut_short_before_the_total_is_finished_the_next_night(monkeypatch):
+    empty = {"stories": None, "themes": {}, "lists": None, "recounted": False}
+    client = _Client(
+        stories=[stored(NASA, day, day) for day in ("2026-12-09", "2026-12-10")],
+        days=[{**empty, "day": day, "source_id": NASA, "newest_on": day} for day in ("2026-12-09", "2026-12-10")],
+    )
+    with monkeypatch.context() as broken:
+        broken.setattr(_Query, "upsert", lambda *args, **how: (_ for _ in ()).throw(RuntimeError("cut off")))
+        with pytest.raises(RuntimeError):
+            td.add_missed_days(client, date(2026, 12, 24), held_days=90)
+    assert client.day("2026-12-09", NASA)["stories"] == 1 and client.day("2026-12-09", td.ALL_FEEDS) is None
+    assert td.add_missed_days(client, date(2026, 12, 24), held_days=90) == 2
+    assert [client.day(day, td.ALL_FEEDS)["stories"] for day in ("2026-12-09", "2026-12-10")] == [1, 1]
 
 
 def test_a_count_saved_while_the_empty_ones_are_filled_is_left_as_it_is(monkeypatch):

@@ -9,7 +9,8 @@ those listed in the United States: the four feeds are three US agencies and a ro
 is said to be not counted, never shown as nought.
 
 When this count stops for longer than the week it goes back over, the nightly run finds the older days theme_days has
-and this has not, and adds them (add_missed_days). It only ever adds: a saved row is left as it is.
+and this has not, and adds them (add_missed_days). It only ever adds: a saved row is left as it is, and a day whose
+stories are not all stored any more is left out.
 
 scout_story_companies holds which companies each stored story names, so a page can list the week's stories. It is
 deleted with the story.
@@ -124,7 +125,8 @@ def counted_rows(
 
 def add_missed_days(client: Any, today: date, *, held_days: int, lists: str) -> int:
     """Add the days older than the counted week that theme_days has counted and this count has no row for. Returns the
-    day rows added. It goes back `held_days`, which is how long stories are stored, and never writes over a row."""
+    day rows added. It goes back `held_days`, which is how long stories are stored, and never writes over a row. A day
+    with fewer stories stored now than theme_days counted is left out: its count would be too low."""
     since = (today - timedelta(days=td.WINDOW_DAYS - 1)).isoformat()
     oldest = (today - timedelta(days=held_days - 1)).isoformat()
 
@@ -135,14 +137,23 @@ def add_missed_days(client: Any, today: date, *, held_days: int, lists: str) -> 
 
     have = {row["day"] for row in older(TABLE, "day,source_id")}
     missed = {
-        (row["day"], row["source_id"])
+        (row["day"], row["source_id"]): row["stories"]
         for row in older(td.TABLE, "day,source_id,stories")
         if row["stories"] is not None and row["day"] not in have and row["source_id"] in {*td.COUNTED, td.ALL_FEEDS}
     }
-    days = sorted({day for day, _ in missed})
+    days = {day for day, _ in missed}
+    short: set[str] = set()
     rows: list[dict[str, Any]] = []
     if missed:
-        stories, listed = td.stored_stories(client, days[0])
+        stories, listed = td.stored_stories(client, min(days))
+        stored: Counter[tuple[str, str]] = Counter()
+        for story in stories:
+            day = td._utc_day(story["published_at"]).isoformat()
+            feeds = {feed for feed in {story["source_id"], *listed.get(story["id"], ())} if (day, feed) in missed}
+            stored.update((day, feed) for feed in (feeds | {td.ALL_FEEDS} if feeds else feeds))
+        short = {key[0] for key, count in missed.items() if stored[key] < count}
+        days -= short
+        missed = {key: count for key, count in missed.items() if key[0] in days}
         rows, told = counted_rows(missed, stories, listed, lists)
         # The stories first: a day's row is what says the day is done, so a run cut short here is picked up tomorrow.
         for table, new, key in ((STORIES, told, "story_id"), (TABLE, rows, "day,source_id")):
@@ -151,8 +162,10 @@ def add_missed_days(client: Any, today: date, *, held_days: int, lists: str) -> 
                     new[start : start + 500], on_conflict=key, ignore_duplicates=True, returning=ReturnMethod.minimal
                 ).execute()
     logger.info(
-        "missed days by company, last %d days: added %d (%s); left missing %d, not counted by theme either",
-        held_days, len(days), ", ".join(days) or "none", held_days - td.WINDOW_DAYS - len(have) - len(days),
+        "missed days by company, last %d days: added %d (%s); left missing %d, not counted by theme either; left out %d, "
+        "their stories are not all stored any more",
+        held_days, len(days), ", ".join(sorted(days)) or "none",
+        held_days - td.WINDOW_DAYS - len(have) - len(days) - len(short), len(short),
     )
     return len(rows)
 
