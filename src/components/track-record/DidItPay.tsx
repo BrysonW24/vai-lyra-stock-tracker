@@ -10,7 +10,7 @@ import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { tradeCurrency } from '@/lib/symbols';
 import { didItPay, linesUntil, type PaidLines, type PointsAgainst } from '@/lib/trading/did-it-pay';
-import type { Level, PretendTrade } from '@/lib/trading/pretend-trades';
+import type { Level, Move, PretendTrade } from '@/lib/trading/pretend-trades';
 import { PRETEND_TRADES_ID, dayOf, indexNames, moveWords, stepWords } from './PretendTrades';
 
 /**
@@ -98,21 +98,24 @@ function levelWords(level: Level, soldOn: string | null, now: Date): string {
   return level.checkedTo ? `Not reached by ${dayOf(level.checkedTo, now)}` : 'Not checked yet';
 }
 
-/** The share against the fund, with the sale marked on the share's line. Nothing draws without the daily closes. */
-function Picture({ trade, lines, fund, now }: { trade: PretendTrade; lines: PaidLines; fund: string | null; now: Date }) {
-  const last = lines.share.length - 1;
+/**
+ * The share against the fund, with the sale marked on the share's line. Nothing draws without the daily closes.
+ * The key gives the answer's own figures (`move`: the kept result, or the sale's), never the end of the line:
+ * after a sale the line runs on past the reader's own result. Line and result are both from the price paid.
+ */
+function Picture({ trade, lines, fund, move, now }: { trade: PretendTrade; lines: PaidLines; fund: string | null; move: Move; now: Date }) {
   const soldAt = trade.sold ? lines.days.indexOf(trade.sold.on) : -1;
   const pins: ChartPin[] = soldAt > 0 && trade.sold ? [{ at: soldAt, kind: 'sell', title: `Sold ${dayOf(trade.sold.on, now, true)}` }] : [];
-  const fundEnd = lines.fund?.[last] ?? null;
+  const fundPct = lines.fund && fund ? move.indexPct : null;
   const keys: ChartKey[] = [
-    { name: trade.symbol, value: moveWords(lines.share[last]).text, slot: 'own' },
-    ...(lines.fund && fund && fundEnd !== null ? [{ name: fund, value: moveWords(fundEnd).text, slot: 'index' as const }] : []),
+    { name: trade.symbol, value: moveWords(move.pct).text, slot: 'own' },
+    ...(fund && fundPct !== null ? [{ name: fund, value: moveWords(fundPct).text, slot: 'index' as const }] : []),
   ];
   const first = dayOf(lines.days[0], now);
   const end = dayOf(lines.lastDay, now);
   const label = [
-    `${trade.symbol} from ${first} to ${end}: ${moveWords(lines.share[last]).text}`,
-    lines.fund && fund && fundEnd !== null ? `${fund} ${moveWords(fundEnd).text}` : null,
+    `${trade.symbol} from ${first} to ${end}: ${moveWords(move.pct).text}${trade.sold ? ' when you sold' : ''}`,
+    fund && fundPct !== null ? `${fund} ${moveWords(fundPct).text}` : null,
     pins.length ? pins[0].title : null,
   ]
     .filter(Boolean)
@@ -137,7 +140,7 @@ function Result({ read, now }: { read: Ready; now: Date }) {
   const fund = fundName ? `${fundName[0].toUpperCase()}${fundName.slice(1)}` : null;
   // The picture ends where the answer does: at Lyra's latest check. After a sale it runs on, to show what came after.
   const latestDay = trade.steps.filter((step) => step.state === 'in').pop()?.dueOn ?? null;
-  const lines = read.lines && pay.state === 'result' ? (trade.sold ? read.lines : linesUntil(read.lines, latestDay)) : null;
+  const lines = read.lines && pay.state === 'result' && pay.move ? (trade.sold ? read.lines : linesUntil(read.lines, latestDay)) : null;
   const tags = trade.lyraReasons?.tags ?? null;
   const from = read.cameFrom ? CAME_FROM[read.cameFrom] : null;
 
@@ -158,18 +161,27 @@ function Result({ read, now }: { read: Ready; now: Date }) {
                   : `${fund ?? 'The index'} ${moveWords(pay.move.indexPct).text} over the same days`
             }
           />
+        ) : pay.state === 'sold_no_price' && trade.sold ? (
+          <HeadlineFigure value="Not known" sub={`Sold ${dayOf(trade.sold.on, now, true)}`} note="The price of the sale is missing, so Lyra cannot say what it paid" />
         ) : (
           <HeadlineFigure value="No result yet" sub={`Bought ${dayOf(trade.boughtOn, now, true)}`} note="Lyra checks it after 5, 20 and 60 trading days" />
         )}
-        {lines ? (
-          <Picture trade={trade} lines={lines} fund={fund} now={now} />
+        {lines && pay.move ? (
+          <Picture trade={trade} lines={lines} fund={fund} move={pay.move} now={now} />
         ) : pay.state === 'result' ? (
-          <p className="text-sub text-ink-3">The daily prices could not be read, so no line is drawn.</p>
+          <p className="text-sub text-ink-3">
+            {read.noLines === 'split'
+              ? 'Its daily prices no longer match the price you paid, as after a share split, so no line is drawn.'
+              : 'The daily prices could not be read, so no line is drawn.'}
+          </p>
         ) : null}
         {pay.after !== null ? <p className="text-sub text-ink-2">After you sold, the share went on to {moveWords(pay.after).text} by Lyra&apos;s latest check.</p> : null}
         {pay.state === 'result' ? <p className="text-xs text-ink-3">{ONE_TRADE}</p> : null}
         {pay.state === 'result' && pay.move?.indexPct === null ? null : pay.state === 'result' ? (
           <Points points={pay.points} now={now} />
+        ) : pay.state === 'sold_no_price' ? (
+          // The checks kept before the sale are still theirs; nothing is called due on a trade that was sold.
+          pay.points.length ? <Points points={pay.points} now={now} /> : null
         ) : (
           <div>
             <p className={kitLabelClass}>When Lyra checks it</p>

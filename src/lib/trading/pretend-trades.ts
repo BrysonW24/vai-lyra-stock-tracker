@@ -311,8 +311,8 @@ export async function readPretendTrades(client: SupabaseClient, userId: string, 
 const ONE_COLUMNS = `came_from, ${COLUMNS.replace('paper_trades(', 'paper_trades(quantity, ')}`;
 
 export type PretendTradeRead =
-  /** `shares` and `cameFrom` are null when the row does not hold them. */
-  | { state: 'ready'; trade: PretendTrade; shares: number | null; cameFrom: string | null }
+  /** `shares`, `cameFrom` and `fundPaid` (the index fund's price kept with the buy) are null when the row does not hold them. */
+  | { state: 'ready'; trade: PretendTrade; shares: number | null; cameFrom: string | null; fundPaid: number | null }
   /** No such trade of theirs: another person's reads the same as one that never was. */
   | { state: 'not_found' }
   | { state: 'failed' };
@@ -328,7 +328,14 @@ export async function readPretendTrade(client: SupabaseClient, userId: string, i
     const row = (data as unknown as IdeaRow[] | null)?.[0];
     if (!row) return { state: 'not_found' };
     const shares = Number(row.paper_trades?.quantity);
-    return { state: 'ready', trade: pretendTrade(row, now), shares: Number.isFinite(shares) && shares > 0 ? shares : null, cameFrom: row.came_from ?? null };
+    const fundPaid = Number(row.index_entry_price);
+    return {
+      state: 'ready',
+      trade: pretendTrade(row, now),
+      shares: Number.isFinite(shares) && shares > 0 ? shares : null,
+      cameFrom: row.came_from ?? null,
+      fundPaid: row.index_entry_price !== null && Number.isFinite(fundPaid) && fundPaid > 0 ? fundPaid : null,
+    };
   } catch {
     return { state: 'failed' };
   }

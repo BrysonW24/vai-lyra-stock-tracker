@@ -13,47 +13,71 @@ export const CLOSES_SOURCE = 'Yahoo Finance';
 /** One decimal, as the list rounds, so the page and the list never disagree. Never -0. */
 export const onePlace = (value: number): number => Number(value.toFixed(1)) || 0;
 
-/** The share and the fund as changes from the day the price paid is from, one figure for each trading day. Percent. */
+/**
+ * The share and the fund as changes from the price paid, one figure for each trading day. Percent. They start
+ * from the price paid and the fund's price kept with the buy, as Lyra's kept results do, so the line and the
+ * answer are the same sum.
+ */
 export interface PaidLines {
-  /** Trading days, oldest first; the first is the day the price paid is from. */
+  /** Trading days, oldest first; the first is the day the price paid is from, at nought. */
   days: string[];
   share: number[];
-  /** Null on a day the fund has no close for. The whole list is null when the fund could not be read. */
+  /** Null on a day the fund has no close for. The whole list is null when the fund could not be drawn. */
   fund: Array<number | null> | null;
   /** The last close drawn. */
   lastDay: string;
 }
 
+/** Why no line is drawn. 'split': the share's prices no longer match the price paid. 'not_read': no closes to draw. */
+export type NoLines = 'split' | 'not_read';
+
 type Closes = { closes: readonly number[]; days: readonly string[] };
 
 /**
- * Both lines from the day the price is from to the last close read. Null when the share's closes do not reach
- * back to that day or there are fewer than two of them: the page then says the daily prices are missing and draws
- * no line, never a made-up one. The fund is left out, and the share drawn alone, when its closes do not start
- * on the same day.
+ * A close on the day of the buy this far from the price paid is not one day's trading: the source restates its
+ * old closes after a share split, so they no longer match what was paid. No line is drawn from such closes.
  */
-export function paidLines(share: Closes | null, fund: Closes | null, from: string): PaidLines | null {
-  if (!share) return null;
+const SAME_SHARE = { low: 0.7, high: 1.4 };
+const sameShare = (close: number, paid: number): boolean => close / paid > SAME_SHARE.low && close / paid < SAME_SHARE.high;
+
+/**
+ * Both lines from the price paid to the last close read. The first day is the price paid, at nought; each day
+ * after it is that day's close against the price paid, and the fund's close against the fund's price kept with
+ * the buy. No line, with the reason, when the share's closes do not reach back to that day, are too few, or
+ * no longer match the price paid (a split since the buy): never a made-up or a wrong one. The fund is left out,
+ * and the share drawn alone, when its own closes fail the same checks or no fund price was kept.
+ */
+export function paidLines(
+  share: Closes | null,
+  fund: Closes | null,
+  from: string,
+  paid: number | null,
+  fundPaid: number | null,
+): { lines: PaidLines; why: null } | { lines: null; why: NoLines } {
+  const none = (why: NoLines) => ({ lines: null, why });
+  if (!share || paid === null || !(paid > 0)) return none('not_read');
   const start = share.days.indexOf(from);
-  if (start < 0 || share.days.length - start < 2) return null;
-  const base = share.closes[start];
-  if (!(base > 0)) return null;
+  if (start < 0 || share.days.length - start < 2) return none('not_read');
+  if (!sameShare(share.closes[start], paid)) return none('split');
   const days = share.days.slice(start);
+  const pct = (close: number, against: number) => (close / against - 1) * 100;
   const fundOn = new Map<string, number>();
   fund?.days.forEach((day, at) => fundOn.set(day, fund.closes[at]));
-  const fundBase = fundOn.get(from);
-  const pct = (close: number, against: number) => (close / against - 1) * 100;
+  const fundStart = fundOn.get(from);
+  const fundDrawn = fundPaid !== null && fundPaid > 0 && fundStart !== undefined && sameShare(fundStart, fundPaid);
   return {
-    days,
-    share: share.closes.slice(start).map((close) => pct(close, base)),
-    fund:
-      fundBase !== undefined && fundBase > 0
-        ? days.map((day) => {
+    lines: {
+      days,
+      share: share.closes.slice(start).map((close, at) => (at === 0 ? 0 : pct(close, paid))),
+      fund: fundDrawn
+        ? days.map((day, at) => {
             const close = fundOn.get(day);
-            return close !== undefined && close > 0 ? pct(close, fundBase) : null;
+            return at === 0 ? 0 : close !== undefined && close > 0 ? pct(close, fundPaid) : null;
           })
         : null,
-    lastDay: days[days.length - 1],
+      lastDay: days[days.length - 1],
+    },
+    why: null,
   };
 }
 
@@ -77,9 +101,10 @@ export interface PointsAgainst {
 export interface DidItPay {
   /**
    * What leads the page. 'result': a kept result, or the sale's. 'waiting': no result yet, so the page shows
-   * when each check is due and no answer.
+   * when each check is due and no answer. 'sold_no_price': sold, and the sale's price is missing, so the reader's
+   * own result is not known and no later check stands in for it.
    */
-  state: 'result' | 'waiting';
+  state: 'result' | 'waiting' | 'sold_no_price';
   /** Null while waiting. 'level' is a move that rounds to nought: neither a yes nor a no. */
   answer: 'yes' | 'no' | 'level' | null;
   /** The move the answer is from: the sale's once sold with a price, else the latest kept result. */
@@ -92,7 +117,10 @@ export interface DidItPay {
   became: number | null;
   /** What the same money would have become in the index fund over the same days. Null with no index price. */
   inFund: number | null;
-  /** After a sale: what the share went on to by Lyra's latest check, which is not the reader's result. */
+  /**
+   * After a sale: what the share went on to by a check that came after it, which is not the reader's result.
+   * Null when no check has come since the sale: a figure from before it is never said as "after you sold".
+   */
   after: number | null;
   points: PointsAgainst[];
 }
@@ -107,20 +135,25 @@ export function didItPay(trade: PretendTrade, shares: number | null): DidItPay {
   const grown = (pct: number | null | undefined) => (put !== null && typeof pct === 'number' ? put * (1 + pct / 100) : null);
   const steps = trade.steps;
   let points: PointsAgainst[];
+  let later: PretendTrade['latest'] = null;
   if (trade.sold) {
     const soldOn = trade.sold.on;
     // The checks that came before the sale are still theirs; the later ones are what holding on would have given.
     const before = steps.filter((step) => step.state === 'in' && step.dueOn !== null && step.dueOn <= soldOn);
-    const later = trade.latest && !before.some((step) => step.days === trade.latest?.days) ? trade.latest : null;
+    // Lyra's latest check, only when its day came after the sale.
+    const latestStep = steps.find((step) => step.days === trade.latest?.days);
+    later = trade.latest && latestStep?.dueOn && latestStep.dueOn > soldOn ? trade.latest : null;
     points = [
       ...before.map((step) => ({ name: `Day ${step.days}`, points: against(step.move), step: null })),
-      { name: 'Sold', points: against(sale), step: null },
+      // With no price for the sale there is no figure for it, and the page says so in words above.
+      ...(sale ? [{ name: 'Sold', points: against(sale), step: null }] : []),
       ...(later ? [{ name: 'If held', points: against(later), step: null }] : []),
     ];
   } else {
     points = steps.map((step) => ({ name: `Day ${step.days}`, points: step.state === 'in' ? against(step.move) : null, step: step.state === 'in' ? null : step }));
   }
   if (!move) {
+    if (trade.sold) return { state: 'sold_no_price', answer: null, move: null, over: null, put, became: null, inFund: null, after: later ? onePlace(later.pct) : null, points };
     return { state: 'waiting', answer: null, move: null, over: null, put, became: null, inFund: null, after: null, points };
   }
   const rounded = onePlace(move.pct);
@@ -132,7 +165,7 @@ export function didItPay(trade: PretendTrade, shares: number | null): DidItPay {
     put,
     became: grown(move.pct),
     inFund: grown(move.indexPct),
-    after: trade.sold && trade.latest ? onePlace(trade.latest.pct) : null,
+    after: later ? onePlace(later.pct) : null,
     points,
   };
 }

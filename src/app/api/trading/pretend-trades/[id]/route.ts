@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { CLOSES_SOURCE, paidLines, type PaidLines } from '@/lib/trading/did-it-pay';
+import { CLOSES_SOURCE, paidLines, type NoLines, type PaidLines } from '@/lib/trading/did-it-pay';
 import { readPretendTrade, type PretendTradeRead } from '@/lib/trading/pretend-trades';
 import { cleanBars } from '@/lib/world/compute';
 import { fetchDailyBars } from '@/lib/world/fetch';
@@ -9,10 +9,11 @@ export const dynamic = 'force-dynamic';
 
 /**
  * One pretend trade for its own page. `lines` are the share and its index fund, a change a trading day from the
- * day the price paid is from: null when the daily closes could not be read, and the page then says so.
+ * price paid: null, with `noLines` saying why, when the daily closes could not be read or no longer match the
+ * price paid, and the page then says so.
  */
 export type PretendTradeReply =
-  | (Extract<PretendTradeRead, { state: 'ready' }> & { lines: PaidLines | null; source: string })
+  | (Extract<PretendTradeRead, { state: 'ready' }> & { lines: PaidLines | null; noLines: NoLines | null; source: string })
   | { state: 'not_found' | 'failed' | 'signed_out' };
 
 const answer = (body: PretendTradeReply) =>
@@ -44,7 +45,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const read = await readPretendTrade(client, data.user.id, id, new Date());
     if (read.state !== 'ready') return answer(read);
     const [share, fund] = await Promise.all([closesOf(read.trade.symbol), closesOf(read.trade.indexSymbol)]).catch(() => [null, null]);
-    return answer({ ...read, lines: paidLines(share, fund, read.trade.countedFrom), source: CLOSES_SOURCE });
+    const drawn = paidLines(share, fund, read.trade.countedFrom, read.trade.boughtPrice, read.fundPaid);
+    return answer({ ...read, lines: drawn.lines, noLines: drawn.why, source: CLOSES_SOURCE });
   } catch {
     return answer({ state: 'failed' });
   }

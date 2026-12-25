@@ -64,13 +64,13 @@ describe('GET /api/trading/pretend-trades/[id]', () => {
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
-    expect(body).toMatchObject({ state: 'ready', shares: 10, cameFrom: 'radar', source: 'Yahoo Finance' });
+    expect(body).toMatchObject({ state: 'ready', shares: 10, cameFrom: 'radar', fundPaid: 600, noLines: null, source: 'Yahoo Finance' });
     expect(body.trade).toMatchObject({ id: A, symbol: 'NVDA', lyraReasons: { tags: ['Near its 60-day low'], day: '2026-12-01' }, latest: { days: 5, pct: 1.1, indexPct: 0.4 } });
     expect(db.selected[0]).toContain('came_from');
     expect(db.selected[0]).toContain('paper_trades(quantity, ');
   });
 
-  it('gives both lines from the day the price is from, a figure a trading day, with the close they end on', async () => {
+  it('gives both lines from the price paid, a figure a trading day, with the close they end on', async () => {
     db.user = { id: 'reader-a' };
     const { lines } = await (await ask(A)).json();
     expect(lines.days).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
@@ -84,7 +84,15 @@ describe('GET /api/trading/pretend-trades/[id]', () => {
     db.user = { id: 'reader-a' };
     db.bars = {};
     const body = await (await ask(A)).json();
-    expect(body).toMatchObject({ state: 'ready', lines: null, trade: { symbol: 'NVDA' } });
+    expect(body).toMatchObject({ state: 'ready', lines: null, noLines: 'not_read', trade: { symbol: 'NVDA' } });
+  });
+
+  it('draws no line across a share split, says why, and still gives the trade', async () => {
+    db.user = { id: 'reader-a' };
+    // Paid 182 a share; after a 2-for-1 split the source restates every close at half.
+    db.bars.NVDA = bars(DAYS, [90, 91, 95.55, 93.28]);
+    const body = await (await ask(A)).json();
+    expect(body).toMatchObject({ state: 'ready', lines: null, noLines: 'split', trade: { symbol: 'NVDA', boughtPrice: 182 } });
   });
 
   it("reads another person's trade as one that never was, and fetches nothing for it", async () => {
