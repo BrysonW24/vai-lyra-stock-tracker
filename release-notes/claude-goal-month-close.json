@@ -1,6 +1,0 @@
-{
-  "title": "The goal message can say how far a company has already run",
-  "highlights": [
-    "The daily goal message, which is still switched off, now reads a company's price a month ago from the stored hourly prices. Before, it looked in old scan rows that no longer hold a price, so it could not say how far a company had run and would have shown no company on most days."
-  ]
-}
