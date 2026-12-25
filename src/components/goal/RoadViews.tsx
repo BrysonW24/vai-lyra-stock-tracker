@@ -37,7 +37,8 @@ export function RoadLead({ road }: { road: ReadyRoad }) {
 
 export const roadSource = (road: DrawnRoad): string => `US shares with dividends, ${monthWords(road.firstMonth)} to ${monthWords(road.lastMonth)}`;
 
-export function RoadSource({ road }: { road: DrawnRoad }) {
+export function RoadSource({ road, noWayOut }: { road: DrawnRoad; /** Setup says the same words with no link to another page. */ noWayOut?: boolean }) {
+  if (noWayOut) return <p className="text-xs leading-relaxed text-ink-3">{roadSource(road)} · {'Research,\u00a0not\u00a0advice'}</p>;
   return <SourceLine source={roadSource(road)} />;
 }
 

@@ -116,7 +116,7 @@ function SetupRoad({ amountNow, currency }: { amountNow: number; currency: strin
     <>
       <RoadPicture road={road} noWayOut />
       <div className="grid gap-[4px] px-[16px] pb-[12px] pt-[8px]">
-        <RoadSource road={road} />
+        <RoadSource road={road} noWayOut />
         <RoadCredits road={road} prices={road.todaysMoney} />
       </div>
     </>
