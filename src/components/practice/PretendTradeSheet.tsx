@@ -201,6 +201,9 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
   );
 }
 
+/** The words on the left never squeeze a figure or a day onto two lines. */
+const WHOLE_FIGURES = '[&_[data-key-value]>b]:shrink-0 [&_[data-key-value]>b]:whitespace-nowrap';
+
 function Bought({ shares, symbol, checks }: { shares: number; symbol: string; checks: PaperTryChecks | null }) {
   const fund = checks?.index ? FUND[checks.index] : null;
   return (
@@ -208,12 +211,14 @@ function Bought({ shares, symbol, checks }: { shares: number; symbol: string; ch
       <DoneLine>{shares.toLocaleString('en-AU')} {symbol} bought with pretend money</DoneLine>
       {checks ? (
         <>
-          <ListCard title="Lyra checks it for you">
-            {checks.days.map(({ days, on }) => (
-              <KeyValueRow key={days} label={`After ${days} trading days`} value={dayInWords(on)} />
-            ))}
-            {fund ? <KeyValueRow label="Measured against" value={fund.name} second={fund.why} /> : null}
-          </ListCard>
+          <div className={WHOLE_FIGURES}>
+            <ListCard title="Lyra checks it for you">
+              {checks.days.map(({ days, on }) => (
+                <KeyValueRow key={days} label={`After ${days} trading days`} value={dayInWords(on)} />
+              ))}
+              {fund ? <KeyValueRow label="Measured against" value={fund.name} second={fund.why} /> : null}
+            </ListCard>
+          </div>
           <Action block href={RESULTS}>See it in Track Record</Action>
         </>
       ) : (
@@ -270,8 +275,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
     if (size.refused && !pricing) return <Notice kind="caution" headline={size.refused.headline} lines={[size.refused.line]} />;
     return (
       <>
-        {/* The long words on the left never squeeze a figure onto two lines. */}
-        <div className="[&_[data-key-value]>b]:shrink-0 [&_[data-key-value]>b]:whitespace-nowrap">
+        <div className={WHOLE_FIGURES}>
           <ListCard label="What it costs">
             {offer.rate ? (
               <KeyValueRow label={currency === 'USD' ? 'In US dollars' : 'In Australian dollars'} value={pricing ? '...' : moneyNamed(size.costOwn, currency)} second={`With costs, at ${offer.rate.rate} on ${dayAndMonth(offer.rate.day)}`} />
@@ -327,7 +331,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
   };
 
   return (
-    <PinnedFoot clear={{ current: troubleRef.current, when: trouble }} foot={<>{foot()}<Small>No real money and no real order.</Small></>}>
+    <PinnedFoot clear={{ part: troubleRef, when: trouble }} foot={<>{foot()}<Small>No real money and no real order.</Small></>}>
       <ul className="-mt-2">
         <TickerRow symbol={offer.symbol} company={offer.company} value={moneyNamed(offer.price, currency)} sub={offer.move.text} subTone={offer.move.tone} />
       </ul>

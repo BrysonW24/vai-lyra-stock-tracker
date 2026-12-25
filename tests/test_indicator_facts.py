@@ -158,6 +158,22 @@ def test_divergence_flags_a_related_pair_moving_apart():
     assert f.divergence(series(base[:259]), "percent", series(pair[:259]), "percent") is None
 
 
+def test_the_usual_link_does_not_hang_on_the_weekday_it_is_read():
+    # The pair follows the chart, plus a jump on every fifth session that is undone four sessions later: five
+    # session moves counted from one weekday match perfectly, and from the other four they hardly match.
+    rng = random.Random(3)
+    base, pair = [100.0], [100.0]
+    for i in range(1, 301):
+        shared, jump = rng.gauss(0, 0.01), rng.gauss(0, 0.08) if i % 5 == 0 else None
+        undo = 1 / kept if i % 5 == 4 and i > 5 else 1.0
+        if jump is not None:
+            kept = 1 + max(-0.3, min(0.3, jump))
+        base.append(base[-1] * (1 + shared))
+        pair.append(pair[-1] * (1 + shared) * (kept if jump is not None else undo))
+    read = [f.divergence(series(base[: 301 - k]), "percent", series(pair[: 301 - k]), "percent")["corr"] for k in range(5)]
+    assert max(read) - min(read) <= 0.1
+
+
 def test_a_futures_roll_day_is_held_not_announced():
     # A slow drift down that never crosses its averages, then session 260 jumps 8%: the next contract,
     # not the market.

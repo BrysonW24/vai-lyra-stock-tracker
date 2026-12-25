@@ -57,7 +57,7 @@
   "src/lib/notifications/telegram-templates.ts": 2,
   "src/lib/notifications/templates.ts": 1,
   "src/lib/pine/lyra-strategy.ts": 1,
-  "src/lib/supabase/ticker.ts": 2,
+  "src/lib/supabase/ticker.ts": 1,
   "src/lib/trading/broker-adapter.interface.ts": 2,
   "src/lib/trading/risk-engine.ts": 1
 }

@@ -15,6 +15,17 @@ const Asked = z.discriminatedUnion('action', [
   z.object({ action: z.literal('buy'), symbol, quantity: shares, id: z.string().max(60), token: z.string().max(200), upTo: z.number().positive().finite().optional(), idea: PaperIdeaInput }).strict(),
 ]);
 
+const NOT_READ = 'Enter a name and a whole number of shares.';
+
+/** The guard's refusals are codes for a machine, and the sheet shows a reason as it stands. It refuses before anything is saved. */
+async function inWords(refused: NextResponse, asked: Request) {
+  const { status, headers } = refused;
+  if (status !== 429) return NextResponse.json({ ok: false, reason: NOT_READ }, { status });
+  const buying = ((await asked.json().catch(() => null)) as { action?: unknown } | null)?.action === 'buy';
+  const reason = buying ? 'Nothing was bought because of too many tries in a minute, so wait a moment and try again.' : 'Too many tries in a minute, so wait a moment and try again.';
+  return NextResponse.json({ ok: false, reason }, { status, headers: { 'Retry-After': headers.get('Retry-After') ?? '60' } });
+}
+
 /**
  * Try an idea with pretend money: `offer` is the first tap, `buy` the second (src/lib/trading/paper-try.ts).
  * No model is asked and no real order can be placed. The guard is the shared one, for its size and rate
@@ -22,10 +33,11 @@ const Asked = z.discriminatedUnion('action', [
  */
 export async function POST(request: NextRequest) {
   try {
+    const copy = request.clone();
     const guard = await guardAiRoute<unknown>(request, { scope: 'paper-try' });
-    if (!guard.ok) return guard.response;
+    if (!guard.ok) return inWords(guard.response, copy);
     const asked = Asked.safeParse(guard.body);
-    if (!asked.success) return NextResponse.json({ ok: false, reason: 'Enter a name and a whole number of shares.' }, { status: 400 });
+    if (!asked.success) return NextResponse.json({ ok: false, reason: NOT_READ }, { status: 400 });
 
     const reader = await alertOwner(guard);
     if (reader === 'unread') return NextResponse.json({ ok: false, reason: SIGN_IN_UNREAD }, { status: 503 });
