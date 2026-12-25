@@ -30,8 +30,10 @@ async function onWatchlistWithAFileOnItsWay(page: Page) {
   await expect.poll(() => asked).toBe(1);
 }
 
-test('leaving while a page file is still on its way opens the page that was chosen, however slow it is', async ({ page }) => {
+for (const says of [true, false]) test(`leaving while a page file is still on its way opens the page that was chosen, however slow it is${says ? '' : ', when the browser never says the page is being left'}`, async ({ page }) => {
   await asReturningVisitor(page);
+  // An iPhone may not send this. Put here first, it hides the signal from the page.
+  if (!says) await page.addInitScript(() => window.addEventListener('beforeunload', (event) => event.stopImmediatePropagation()));
   const seen = visits(page);
   await page.route((url) => url.pathname === '/portfolio', async (route) => {
     if (route.request().isNavigationRequest()) await new Promise((done) => setTimeout(done, 5000));
