@@ -3,7 +3,7 @@
 This walkthrough takes the Lyra web app from "runs on my laptop" to "has a real URL".
 There are two paths:
 
-- **Path A - Vercel**: a hosting platform that builds and serves Next.js apps for you. Simplest, free on the Hobby plan, zero servers to manage.
+- **Path A - Vercel**: a hosting platform that builds and serves Next.js apps for you. Simplest, zero servers to manage, and free on the Hobby plan after one edit to `vercel.json` (step A1).
 - **Path B - self-host with Docker**: build the container image from the `Dockerfile` at the repo root and run it anywhere - your own VPS, a home server, or a Coolify instance (Coolify is a self-hosted, open-source Vercel-alternative you run on your own machine).
 
 Either way, remember the framing: Lyra is research tooling, not financial advice. Putting it on the internet does not change that - the deployed app surfaces scores and signals for your own study, nothing more. See [../../DISCLAIMER.md](../../DISCLAIMER.md).
@@ -19,12 +19,12 @@ One fact that applies to BOTH paths: **the web deploy is only the dashboard + AP
 
 | You are... | Pick | Why |
 |---|---|---|
-| Just trying Lyra out, want a URL in 10 minutes | Path A (Vercel) | Free Hobby tier, auto-deploys on every push, no server |
+| Just trying Lyra out, want a URL in 10 minutes | Path A (Vercel) | Free Hobby tier after one edit (step A1), auto-deploys on every push, no server |
 | Allergic to accounts on big platforms, or already run a VPS | Path B (Docker) | One image, runs anywhere Docker runs |
 | Already running Coolify for other apps | Path B (Coolify section) | The Dockerfile was written with Coolify in mind |
 | Unsure | Path A | You can always switch later - the same repo supports both (`next.config.js` sets `output: 'standalone'` for Docker, which Vercel simply ignores) |
 
-Running costs for both paths are near zero: Vercel's Hobby plan is free, and the Docker path costs whatever you already pay for the machine it runs on. Every service in the stack is priced, with free-tier limits and the gotchas that actually bite, in [COSTS.md](../../COSTS.md).
+Running costs for both paths are near zero: Vercel's Hobby plan is free (it needs the edit in step A1), and the Docker path costs whatever you already pay for the machine it runs on. Every service in the stack is priced, with free-tier limits and the gotchas that actually bite, in [COSTS.md](../../COSTS.md).
 
 ## Path A - Vercel (simplest)
 
@@ -33,15 +33,32 @@ this is also the way an agent like Claude Code does it for you in `/setup`).
 
 ### A1. Import the repo
 
-1. Sign in at https://vercel.com (the free Hobby plan is enough).
+**On the free Hobby plan, do this first.** Hobby runs a scheduled job at most once a day, and a
+deployment with a busier schedule fails with "Hobby accounts are limited to daily cron jobs". Lyra's
+`vercel.json` runs `/api/notifications/briefings` twelve times a day, so take that one entry out and
+push the change. What is left of `crons` is:
+
+```json
+"crons": [
+  {
+    "path": "/api/ingestion/gov-awards",
+    "schedule": "0 13 * * *"
+  }
+]
+```
+
+You lose only the timed Telegram briefs that Vercel sends. On Vercel's Pro plan (US$20 a month) leave
+the file as it is.
+
+1. Sign in at https://vercel.com (the free Hobby plan is enough once that edit is pushed).
 2. Click **Add New... -> Project** and import your GitHub repo.
-3. Vercel auto-detects Next.js. The repo also ships a `vercel.json` that pins the framework, `npm install` / `npm run build`, and the `iad1` region - accept the defaults.
+3. Vercel auto-detects Next.js. The repo also ships a `vercel.json` that pins the framework, `npm install` / `npm run build`, and the `syd1` region - accept the defaults.
 
 You know it worked when the import screen shows **Framework Preset: Next.js** and the Build Command reads `npm run build`.
 
 ### A1-alt. The CLI way (agent-friendly, no dashboard)
 
-From the repo root:
+From the repo root (on Hobby, make the `vercel.json` edit in A1 first):
 
 ```bash
 npm install -g vercel        # or prefix every command below with npx
