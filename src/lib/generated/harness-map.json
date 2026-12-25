@@ -546,7 +546,9 @@
         "src/lib/request-holding-closes.ts",
         "src/lib/request-portfolio-frame.ts",
         "src/lib/portfolio-first-card.ts",
+        "src/lib/line-marks.ts",
         "src/lib/portfolio-figures.ts",
+        "src/lib/portfolio-tiles.ts",
         "src/lib/fair-value/"
       ],
       "chains": [
