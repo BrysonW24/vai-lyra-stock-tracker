@@ -3,7 +3,8 @@
  * day's move. Pure, so each share can be checked by hand.
  *
  * Two currencies with no rate between them are never on one map. A name with one lot that has no price is out whole,
- * because part of it would be drawn as all of it. Whatever is left out is named, with why.
+ * because part of it would be drawn as all of it. So is one whose share splits are not read: its size may be of the wrong
+ * number of shares, which is why the page prints no weight for it either. Whatever is left out is named, with why.
  */
 import { currencyOf, isPriced, uniqueNames } from '@/lib/portfolio-totals';
 import type { MapItem } from '@/lib/tree-map';
@@ -36,8 +37,10 @@ export interface HoldingsMapInput {
 }
 
 function whyNot(lots: PortfolioHolding[]): string {
-  if (lots.some((lot) => lot.splitCheck || lot.splitUnclear)) return 'share count unclear after a split';
-  return lots.some((lot) => !isPriced(lot)) ? 'no price' : 'no exchange rate';
+  if (lots.some((lot) => lot.splitUnclear)) return 'share count unclear after a split';
+  if (lots.some((lot) => !isPriced(lot))) return 'no price';
+  if (lots.some((lot) => lot.splitCheck === 'failed')) return 'share splits could not be read';
+  return lots.some((lot) => lot.splitCheck) ? 'checking share splits' : 'no exchange rate';
 }
 
 export function holdingsMap({ holdings, currencies, into, moveOf }: HoldingsMapInput): { maps: HeldMap[]; notes: string[] } {

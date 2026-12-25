@@ -29,6 +29,12 @@ describe('what you hold as a map', () => {
     expect(notes).toEqual(['TSLA not drawn: no price', 'AMZN not drawn: share count unclear after a split']);
   });
 
+  it('sizes nothing by a share count that has not been checked for splits, and says that is why', () => {
+    const { maps, notes } = read([held('NVDA', 100), held('AAPL', 100), held('KO', 50, { splitCheck: 'failed' }), held('MSFT', 50, { splitCheck: 'pending' })], ['USD']);
+    expect(maps[0]!.names.map((name) => name.symbol)).toEqual(['NVDA', 'AAPL']);
+    expect(notes).toEqual(['KO not drawn: share splits could not be read', 'MSFT not drawn: checking share splits']);
+  });
+
   it('keeps a name with no move at its size, and draws no map for one name', () => {
     expect(read([held('NVDA', 100), held('QUIET', 100)], ['USD']).maps[0]!.names.map((name) => name.move)).toEqual([1, null]);
     expect(read([held('NVDA', 100)], ['USD']).maps).toEqual([]);
