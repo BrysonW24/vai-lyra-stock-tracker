@@ -12,6 +12,8 @@ import { groupsBySymbol } from '@/lib/group-names';
 import { WatchlistAlerts } from '@/components/watchlist/BookAlerts';
 import { WatchlistHeading } from '@/components/watchlist/WatchlistIntro';
 import { scoredNames } from '@/lib/solo-not-scored';
+import { notCountedWords, rowNewsMarks } from '@/lib/news/against-usual';
+import { readCompanyDays } from '@/lib/news/read-against-usual';
 
 export const metadata = { title: 'Watchlist' };
 
@@ -36,6 +38,11 @@ export default async function WatchlistPage() {
       </AppShell>
     );
   }
+  // News against usual, for an account's own list. Where nothing is counted yet, or the read failed, the rows carry
+  // no mark and the line says nothing: a list never shows a guess.
+  const days = soloMode || watchlist.length === 0 ? 'none' : await readCompanyDays();
+  const counted = days === 'none' || days === 'unread' || days.rows.length === 0 ? null : rowNewsMarks(watchlist.map((row) => row.symbol), days.rows, days.today);
+  const news = counted ? { marks: counted.marks, notCounted: notCountedWords(counted.notCounted) } : undefined;
   return (
     <AppShell data={data}>
       {/* One order on every width: the count, one line to add a name, the list, then one muted
@@ -53,7 +60,7 @@ export default async function WatchlistPage() {
             <AddWatchRuleForm scored={soloMode ? scoredNames(data.signals) : undefined} />
           </section>
 
-          <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} simple={simple} groups={groupsBySymbol(data.tickers ?? [])} />
+          <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} simple={simple} groups={groupsBySymbol(data.tickers ?? [])} news={news} />
         </WatchlistAlerts>
       </div>
     </AppShell>

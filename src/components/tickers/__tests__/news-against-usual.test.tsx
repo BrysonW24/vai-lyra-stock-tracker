@@ -17,7 +17,7 @@ beforeEach(() => void vi.resetAllMocks());
 type Counted = Extract<NewsRead, { state: 'counted' }>;
 const weeks = (counts: Array<number | null>) => counts.map((count, place) => ({ to: new Date(Date.UTC(2026, 9, 1) + place * 7 * 86_400_000).toISOString().slice(0, 10), count }));
 const read = (over: Partial<Counted> = {}): Counted => ({
-  state: 'counted', to: '2026-12-24', count: 9, daysRead: 7, usual: 3, weeksCounted: 12, feeds: ['CISA'],
+  state: 'counted', to: '2026-12-24', count: 9, daysRead: 7, usual: 3, weeksCounted: 12, began: '2026-09-21', usualFrom: null, feeds: ['CISA'],
   weeks: weeks([3, 2, 4, 3, 3, 1, 5, 3, 2, 4, 3, 3, 9]), ...over,
 });
 const story = (id: string, title: string) => ({ id, title, feeds: ['CISA'], day: '2026-12-23', href: `https://publisher.example/${id}` });
@@ -30,7 +30,7 @@ describe('News this week', () => {
     expect(card().textContent).toContain('9 stories, usually 3');
     expect(columns()).toEqual([3, 2, 4, 3, 3, 1, 5, 3, 2, 4, 3, 3, 9]);
     expect(card().querySelector('[data-usual]')).not.toBeNull();
-    expect(within(card()).getByRole('img').getAttribute('aria-label')).toBe('Stories that named FTNT in each of 13 weeks to Thu 24 Dec. This week: 9 stories, usually 3.');
+    expect(within(card()).getByRole('img').getAttribute('aria-label')).toBe('Stories that named FTNT in each of 13 weeks to Thu 24 Dec: this week, 9 stories, usually 3');
     expect(within(card()).getByRole('list', { name: 'What the chart shows' }).textContent).toBe('This weekUsual week');
     expect(card().textContent).toContain('1 Oct');
     expect(card().textContent).toContain('24 Dec');
@@ -62,7 +62,13 @@ describe('News this week', () => {
   it('shows no usual and no usual line with too few weeks, says how many were counted, and draws no column for a gap', () => {
     render(<NewsAgainstUsualCard symbol="FTNT" read={read({ count: 4, usual: null, weeksCounted: 5, weeks: weeks([null, null, null, null, null, null, null, 1, 2, 1, 0, 1, 4]) })} stories={[]} />);
     expect(card().textContent).toContain('4 stories, no usual yet');
-    expect(card().textContent).toContain('5 of 12 weeks counted');
+    expect(card().querySelector('[data-no-usual]')!.textContent).toBe('5 of 12 weeks counted.');
+    // The first weeks: the day counting began and the first day a usual can exist. Nothing is filled in before it.
+    cleanup();
+    render(<NewsAgainstUsualCard symbol="FTNT" read={read({ count: 4, usual: null, weeksCounted: 0, began: '2026-12-25', usualFrom: '2027-03-25' })} stories={[]} />);
+    expect(card().querySelector('[data-no-usual]')!.textContent).toBe('0 of 12 weeks counted.Counting began Fri 25 Dec.A usual needs 12 whole weeks before this one: Thu 25 Mar 2027 at the earliest.');
+    cleanup();
+    render(<NewsAgainstUsualCard symbol="FTNT" read={read({ count: 4, usual: null, weeksCounted: 5, weeks: weeks([null, null, null, null, null, null, null, 1, 2, 1, 0, 1, 4]) })} stories={[]} />);
     expect(card().querySelector('[data-usual]')).toBeNull();
     expect(columns()).toEqual([1, 2, 1, 0, 1, 4]);
     expect(within(card()).getByRole('list', { name: 'What the chart shows' }).textContent).toBe('This week');
@@ -70,7 +76,7 @@ describe('News this week', () => {
 
   it('shows no count for a week that is not whole yet, and says the list could not be read when it could not', () => {
     const { rerender } = render(<NewsAgainstUsualCard symbol="FTNT" read={read({ count: null, daysRead: 3, usual: null, weeksCounted: 0 })} stories={[]} />);
-    expect(card().textContent).toBe('News this weekThis week is not whole yet: 3 of 7 days read. No count is shown.');
+    expect(card().textContent).toBe('News this weekThis week is not whole yet: 3 of 7 days read.No count is shown.');
     rerender(<NewsAgainstUsualCard symbol="FTNT" read={read()} stories={null} />);
     expect(card().textContent).toContain('The stories could not be listed just now.');
   });

@@ -1,7 +1,7 @@
 import { ChevronDown } from 'lucide-react';
 import { Action, HeadlineRow, ICON, Notice } from '@/components/ScreenKit';
 import { ChartKeys, ChartOutline, FootDays, scaleFor } from '@/components/ScreenKitCharts';
-import { dayWords, isCounted, newsAgainstUsual, shortDayWords, storiesWords, usualWords, WEEKS_FOR_USUAL, type NewsRead, type NewsWeek } from '@/lib/news/against-usual';
+import { dayWords, isCounted, newsAgainstUsual, noUsualWords, shortDayWords, storiesWords, usualWords, type NewsRead, type NewsWeek } from '@/lib/news/against-usual';
 import { readCompanyDays, readWeekStories, type WeekStory } from '@/lib/news/read-against-usual';
 
 const CARD = 'terminal-panel grid gap-[8px] rounded-panel p-[16px]';
@@ -77,7 +77,10 @@ export function NewsAgainstUsualCard({ symbol, read, stories }: { symbol: string
     return (
       <section aria-label="News this week" data-testid="ticker-news-usual" className={CARD}>
         {TITLE}
-        <p className="text-sub text-ink-2">{`This week is not whole yet: ${read.daysRead} of 7 days read. No count is shown.`}</p>
+        <div className="text-sub text-ink-2">
+          <p>{`This week is not whole yet: ${read.daysRead} of 7 days read.`}</p>
+          <p>No count is shown.</p>
+        </div>
       </section>
     );
   }
@@ -89,9 +92,9 @@ export function NewsAgainstUsualCard({ symbol, read, stories }: { symbol: string
         <b className="font-semibold text-ink">{storiesWords(read.count)}</b>
         {`, ${usualWords(read.count, read.usual)}`}
       </p>
-      <WeekColumns weeks={read.weeks} usual={read.usual} label={`Stories that named ${symbol} in each of 13 weeks to ${dayWords(read.to)}. This week: ${words}.`} />
+      <WeekColumns weeks={read.weeks} usual={read.usual} label={`Stories that named ${symbol} in each of 13 weeks to ${dayWords(read.to)}: this week, ${words}`} />
       <ChartKeys label="What the chart shows" keys={[{ name: 'This week', slot: 0 }, ...(read.usual === null ? [] : [{ name: 'Usual week', slot: 'index' as const }])]} />
-      {read.usual === null ? <p className="text-small text-ink-3">{`${read.weeksCounted} of ${WEEKS_FOR_USUAL} weeks counted`}</p> : null}
+      {read.usual === null ? <div data-no-usual className="text-small text-ink-3">{noUsualWords(read).map((line) => <p key={line}>{line}</p>)}</div> : null}
       {read.count > 0 ? (
         <details className="group -mx-[16px] -mb-[16px] border-t border-line px-[16px]">
           <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-[12px] [&::-webkit-details-marker]:hidden">
@@ -120,7 +123,7 @@ export function NewsAgainstUsualCard({ symbol, read, stories }: { symbol: string
 function NewsUnread({ symbol, lastCounted }: { symbol: string; lastCounted: string | null }) {
   return (
     <section aria-label="News this week" data-testid="ticker-news-usual-unread" className="grid gap-[12px]">
-      <Notice kind="trouble" headline="This week's news could not be read." lines={[`${lastCounted ? `Last counted ${dayWords(lastCounted)}. ` : ''}No count is shown.`]} />
+      <Notice kind="trouble" headline="This week's news could not be read." lines={[...(lastCounted ? [`Last counted ${dayWords(lastCounted)}.`] : []), 'No count is shown.']} />
       <Action quiet href={`/tickers/${encodeURIComponent(symbol)}`} prefetch={false}>Try again</Action>
     </section>
   );

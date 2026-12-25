@@ -60,6 +60,18 @@ describe('this week against the usual week', () => {
     expect(newsAgainstUsual('FTNT', [], TODAY)).toEqual({ state: 'stale', lastCounted: null });
   });
 
+  it('says the day counting began and the first day a usual can exist, and no date once days were missed', () => {
+    // Counting began 30 days ago: the first usual is 13 whole weeks from that day.
+    const young = counted(newsAgainstUsual('FTNT', days([4, 1, 1, 1, 1]).filter((row) => row.day >= back(30)), TODAY));
+    expect(young).toMatchObject({ usual: null, weeksCounted: 3, began: back(30), usualFrom: back(30 - 90) });
+    // The first night: one day counted, 91 days to a usual.
+    expect(counted(newsAgainstUsual('FTNT', days([1]).filter((row) => row.day === TODAY), TODAY))).toMatchObject({ began: TODAY, usualFrom: back(-90), count: null, daysRead: 1 });
+    // Counted for longer than 13 weeks with a day missed: the first date has passed, so none is promised.
+    const gap = counted(newsAgainstUsual('FTNT', days([9, ...USUAL_3, 0], { skip: [back(16)] }), TODAY));
+    expect(gap).toMatchObject({ usual: null, usualFrom: null });
+    expect(counted(newsAgainstUsual('FTNT', days([9, ...USUAL_3]), TODAY)).usualFrom).toBeNull();
+  });
+
   it('gives no count for a week that is not whole yet, and says how many days were read', () => {
     const read = counted(newsAgainstUsual('FTNT', days([9]).filter((row) => row.day >= back(2)), TODAY));
     expect(read).toMatchObject({ count: null, daysRead: 3, usual: null, weeksCounted: 0 });

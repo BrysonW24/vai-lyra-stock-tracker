@@ -30,10 +30,11 @@ export function useWatchFormMore(): boolean {
 }
 
 /** What the line under the list says, and which part of How it works explains it. */
-export function watchlistSource({ closeDay, from, formMore, soloMode }: { closeDay: string | null; /** Where the prices came from. Left out when none is shown. */ from?: string; formMore: boolean; soloMode: boolean }): { lines: readonly string[]; href: string } {
+export function watchlistSource({ closeDay, from, formMore, soloMode, news }: { /** "News not counted for BHP.AX", where the list has such a name. */ news?: string | null; closeDay: string | null; /** Where the prices came from. Left out when none is shown. */ from?: string; formMore: boolean; soloMode: boolean }): { lines: readonly string[]; href: string } {
   if (formMore) return { lines: SCORE_BANDS_LINES, href: howItWorks('score') };
-  if (closeDay) return { lines: [`${lastCloseWords(closeDay, from)}.`], href: howItWorks('watchlistPortfolio') };
-  return { lines: [...(from ? [`Prices from ${from}.`] : []), `${scoreCadenceShort(soloMode)}.`], href: howItWorks('pipeline') };
+  const counted = news ? [`${news}.`] : [];
+  if (closeDay) return { lines: [...counted, `${lastCloseWords(closeDay, from)}.`], href: howItWorks('watchlistPortfolio') };
+  return { lines: [...counted, ...(from ? [`Prices from ${from}.`] : []), `${scoreCadenceShort(soloMode)}.`], href: howItWorks('pipeline') };
 }
 
 /**
@@ -41,9 +42,9 @@ export function watchlistSource({ closeDay, from, formMore, soloMode }: { closeD
  * share one, the score bands while the add form's More is open, otherwise how often scores update.
  * How the score is built, how often it updates and where Solo keeps the list are on How it works.
  */
-export function WatchlistSource({ closeDay, from, soloMode }: { closeDay: string | null; from?: string; soloMode: boolean }) {
+export function WatchlistSource({ closeDay, from, soloMode, news }: { closeDay: string | null; from?: string; soloMode: boolean; news?: string | null }) {
   const formMore = useWatchFormMore();
-  const { lines, href } = watchlistSource({ closeDay, from, formMore, soloMode });
+  const { lines, href } = watchlistSource({ closeDay, from, formMore, soloMode, news });
   return (
     <div className="px-1" data-watchlist-source>
       {/* One sentence to a line; the link follows the last. */}

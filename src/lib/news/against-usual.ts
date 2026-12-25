@@ -47,6 +47,10 @@ export type NewsRead =
       /** The middle of the 12 weeks before; null with fewer than 12 counted. */
       usual: number | null;
       weeksCounted: number;
+      /** The first day counted, of the days read: said with "no usual yet". */
+      began: string | null;
+      /** The first day a usual can exist: 13 whole weeks from `began`. Null once that day has passed. */
+      usualFrom: string | null;
       weeks: NewsWeek[];
       /** The feeds that carried this week's stories, by their short names. */
       feeds: string[];
@@ -82,6 +86,9 @@ export function newsAgainstUsual(symbol: string, rows: readonly CompanyDay[], to
   });
   const before = weeks.slice(0, WEEKS_FOR_USUAL).flatMap((week) => (week.count === null ? [] : [week.count]));
   const thisWeek = daysOf(0);
+  let began: string | null = null;
+  for (let ago = DAYS_READ; ago >= 0 && began === null; ago -= 1) if (whole(back(today, ago))) began = back(today, ago);
+  const firstUsual = began === null ? null : back(began, -((WEEKS_FOR_USUAL + 1) * 7 - 1));
   return {
     state: 'counted',
     to,
@@ -89,9 +96,21 @@ export function newsAgainstUsual(symbol: string, rows: readonly CompanyDay[], to
     daysRead: thisWeek.filter(whole).length,
     usual: before.length === WEEKS_FOR_USUAL ? median(before) : null,
     weeksCounted: before.length,
+    began,
+    usualFrom: firstUsual !== null && firstUsual > to ? firstUsual : null,
     weeks,
     feeds: COUNTED_FEEDS.filter((feed) => thisWeek.some((day) => storiesOn(day, feed.id) > 0)).map((feed) => feed.name),
   };
+}
+
+/**
+ * Under "no usual yet": how much is counted, the day counting began and the first day a usual can exist. Where days
+ * were missed since, that day has passed and only the weeks are given: nothing is filled in.
+ */
+export function noUsualWords(read: { weeksCounted: number; began: string | null; usualFrom: string | null }): string[] {
+  const weeks = `${read.weeksCounted} of ${WEEKS_FOR_USUAL} weeks counted.`;
+  if (read.began === null || read.usualFrom === null) return [weeks];
+  return [weeks, `Counting began ${dayWords(read.began)}.`, `A usual needs ${WEEKS_FOR_USUAL} whole weeks before this one: ${longDayWords(read.usualFrom)} at the earliest.`];
 }
 
 /** "9 stories", "1 story", "No stories". */
@@ -155,3 +174,6 @@ export function notCountedWords(symbols: readonly string[]): string | null {
   if (symbols.length === 0) return null;
   return `News not counted for ${symbols.length <= 2 ? symbols.join(' or ') : `${symbols.length} names`}`;
 }
+
+/** "Thu 25 Mar 2027", from a UTC day: a day months off carries its year. */
+export const longDayWords = (day: string) => `${dayWords(day)} ${day.slice(0, 4)}`;
