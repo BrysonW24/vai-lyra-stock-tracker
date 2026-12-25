@@ -17,7 +17,7 @@ export function GoalColourNote({ note }: { note: ColourNote }) {
       <Notice kind={note.kind} headline={note.headline} lines={open && note.meaning ? [...note.lines, ...note.meaning.lines] : note.lines} link={note.link} />
       {note.meaning ? (
         <p>
-          <TextAction label={open ? 'Close' : note.meaning.label} onClick={() => setOpen((was) => !was)} />
+          <TextAction label={open ? 'Close' : note.meaning.label} expanded={open} onClick={() => setOpen((was) => !was)} />
         </p>
       ) : null}
     </div>

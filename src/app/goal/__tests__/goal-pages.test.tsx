@@ -122,6 +122,14 @@ describe('/goal, the monthly amount', () => {
     expect(text().indexOf('Did you add it?')).toBeLessThan(text().indexOf('so no road is drawn'));
   });
 
+  it('shows no months to a reader who adds nothing each month, even with months kept from before', async () => {
+    at.saved = { state: 'saved', goal: { ...goal, monthlyAddition: 0 } };
+    at.months = [december];
+    render(await GoalPage({}));
+    for (const words of ['Did you add it?', 'What you said', 'Not answered', 'Your months did not load']) expect(text()).not.toContain(words);
+    expect(screen.queryByRole('button', { name: 'Clear these months' })).toBeNull();
+  });
+
   it('does not ask again about a month already asked about on Home, and lists it to answer late', async () => {
     at.months = { months: [december], differs: true, keeps: true };
     render(await GoalPage({}));

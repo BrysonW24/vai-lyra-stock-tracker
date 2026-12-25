@@ -195,9 +195,16 @@ describe('a different amount', () => {
     await added();
     expect(screen.getByRole('link', { name: 'See your months' }).getAttribute('href')).toBe('/goal#months');
     fireEvent.click(screen.getByRole('button', { name: 'Different amount' }));
+    // The box takes the focus when it opens.
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'What you added for December' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'What you added for December' }), { target: { value: '350' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(text()).toContain('A$350 added for December'));
+    // And its button takes it back, after a save and after Cancel.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Different amount' })));
+    fireEvent.click(screen.getByRole('button', { name: 'Different amount' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Different amount' }));
     expect(sent('PUT').at(-1)!.body).toEqual({ today: TODAY, month: '2026-12-01', answer: 'added', amount: 350 });
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByRole('button', { name: 'Different amount' })).toBeTruthy();
@@ -324,7 +331,10 @@ describe('the colour in the goal card', () => {
     render(<GoalColourNote note={amber} />);
     for (const words of ['The shares you hold today have fallen 3.1% in a month', 'NVDA took off US$820.', 'BHP.AX took off A$960.']) expect(text()).toContain(words);
     expect(text()).not.toContain('Amber starts when');
+    // A screen reader is told whether it is open.
+    expect(screen.getByRole('button', { name: 'What amber means' }).getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: 'What amber means' }));
+    expect(screen.getByRole('button', { name: 'Close' }).getAttribute('aria-expanded')).toBe('true');
     for (const words of ['Amber starts when your shares lose more than 1% in a month', 'It stays, even when the loss gets smaller', 'Each share counts only while you held it']) expect(text()).toContain(words);
     // One tap down, what is counted of the shares they sold, and what is not.
     for (const words of ['Shares sold in these months count up to the day they were sold, where Lyra has the sale saved.', 'A sale Lyra could not match to a purchase is left out, and so is a share taken off your holdings by hand.']) expect(text()).toContain(words);

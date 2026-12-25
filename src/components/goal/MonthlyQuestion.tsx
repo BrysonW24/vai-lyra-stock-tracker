@@ -75,6 +75,14 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
   const [badAmount, setBadAmount] = useState(false);
   const note = useRef<HTMLDivElement>(null);
   const month = ask?.month;
+  /** The Different amount part: the box takes the focus when it opens, and its button takes it back when it closes. */
+  const amountPart = useRef<HTMLDivElement>(null);
+  const wasDiffering = useRef(false);
+  useEffect(() => {
+    if (differing) amountPart.current?.querySelector('input')?.focus();
+    else if (wasDiffering.current) amountPart.current?.querySelector('button')?.focus();
+    wasDiffering.current = differing;
+  }, [differing]);
 
   // Before the first paint, so a page kept from before the answer never shows the question again.
   useLayoutEffect(() => {
@@ -177,27 +185,29 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
     return (
       <div ref={note} tabIndex={-1} data-monthly="kept" className={`${part} outline-none`}>
         <Notice headline={said.headline} lines={said.lines} />
-        {differing ? (
-          <form
-            className="grid gap-[12px]"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void saveAmount();
-            }}
-          >
-            <TextField label={`What you added for ${monthName(ask.month)}`} value={typed} onChange={setTyped} inputMode="decimal" placeholder="e.g. 350" error={badAmount ? 'Enter an amount above zero.' : undefined} input={{ enterKeyHint: 'done', maxLength: 16 }} />
-            {failed ? <p role="alert" className="text-sub text-ink-2">Lyra could not keep that amount.</p> : null}
-            <div className="grid grid-cols-2 gap-[8px]">
-              <Action type="submit" quiet wide disabled={busy}>Save</Action>
-              <Action quiet wide disabled={busy} onClick={() => { setDiffering(false); setFailed(false); setBadAmount(false); }}>Cancel</Action>
-            </div>
-          </form>
-        ) : (
-          <p className="flex flex-wrap gap-x-[16px]">
-            <TextAction label="Different amount" onClick={() => setDiffering(true)} />
-            <TextAction label="See your months" href={MONTHS_HREF} />
-          </p>
-        )}
+        <div ref={amountPart} className="contents">
+          {differing ? (
+            <form
+              className="grid gap-[12px]"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void saveAmount();
+              }}
+            >
+              <TextField label={`What you added for ${monthName(ask.month)}`} value={typed} onChange={setTyped} inputMode="decimal" placeholder="e.g. 350" error={badAmount ? 'Enter an amount above zero.' : undefined} input={{ enterKeyHint: 'done', maxLength: 16 }} />
+              {failed ? <p role="alert" className="text-sub text-ink-2">Lyra could not keep that amount.</p> : null}
+              <div className="grid grid-cols-2 gap-[8px]">
+                <Action type="submit" quiet wide disabled={busy}>Save</Action>
+                <Action quiet wide disabled={busy} onClick={() => { setDiffering(false); setFailed(false); setBadAmount(false); }}>Cancel</Action>
+              </div>
+            </form>
+          ) : (
+            <p className="flex flex-wrap gap-x-[16px]">
+              <TextAction label="Different amount" onClick={() => setDiffering(true)} />
+              <TextAction label="See your months" href={MONTHS_HREF} />
+            </p>
+          )}
+        </div>
       </div>
     );
   }
