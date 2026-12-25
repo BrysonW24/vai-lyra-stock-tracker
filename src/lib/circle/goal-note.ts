@@ -17,7 +17,7 @@
 import { formatWholeCurrency } from '@/lib/format';
 import type { DepositDue } from '@/lib/goal-deposits';
 import { moneyNamed } from '@/lib/money-named';
-import { escapeHtml as esc } from '@/lib/notifications/telegram-templates';
+import { escapeHtml as esc, visibleText } from '@/lib/notifications/telegram-templates';
 import type { PassMark } from '@/lib/score-test';
 import { tradeCurrency } from '@/lib/symbols';
 import { UNIVERSE_TICKERS } from '@/lib/universe';
@@ -72,6 +72,10 @@ export type SetupRecord = Dated & {
   moves?: number[];
   /** What the market test says of the score so far. A fail is told as plainly as a pass. */
   mark: PassMark;
+  /** Each one's move in percent, the worst first, for the picture's bars. As many as `of`, or the picture has no bars. */
+  moves?: number[];
+  /** A move above this, in percent, is counted in `rose`: the cost of a round trip. */
+  cost?: number;
 };
 
 /** How the newest quarter's sales compare with the same quarter a year before. */
@@ -155,11 +159,45 @@ export interface GoalNoteInput {
   deposit?: DepositDue | null;
 }
 
+/**
+ * What the picture above the message is drawn from: figures and a few words, never a sentence from outside.
+ * It holds the reader's own money, so it is sent as a file to their own chat and never put at an address.
+ */
+export interface GoalPicture {
+  /** "Wed 23 Dec", the day the message is for. */
+  day: string;
+  standing: {
+    /** "Ahead of your path". */
+    words: string;
+    /** "A$1,700", when the standing is an amount or a share of the way. */
+    figure: string | null;
+    /** Decides the colour, never the words. */
+    tone: 'good' | 'bad' | 'plain';
+    /** "Yahoo Finance, Mon 21 Dec close". */
+    from: string;
+  };
+  /** What setups like the company's did next, a bar for each, the worst first. Null when they cannot all be drawn. */
+  setups: {
+    symbol: string;
+    rose: number;
+    of: number;
+    days: number;
+    moves: number[];
+    cost: number;
+    /** "Track Record, 21 Dec". */
+    from: string;
+  } | null;
+}
+
 export interface GoalNote {
   /** "unread" gives the goal alone, because what a company is chosen from could not be read. */
   kind: 'idea' | 'quiet' | 'unread' | 'invite';
   /** One Telegram message, in its HTML. */
   text: string;
+  /** On a day with a company, what the picture is drawn from. Null when the standing cannot be drawn. */
+  picture: GoalPicture | null;
+  /** The shorter message that goes under the picture: it leaves out what the picture shows. Null with no picture. */
+  caption: string | null;
   button: { text: string; url: string } | null;
   /** The company shown, for the next days' `past`. */
   idea: string | null;
@@ -195,6 +233,8 @@ interface GoalLine {
   then: string;
   /** The closing prices it rests on, when it states a standing. */
   close: Dated | null;
+  /** The same standing for a picture, when it rests on closing prices. */
+  drawn?: Omit<GoalPicture['standing'], 'from'>;
 }
 
 /** The goal in one line: how far ahead or behind, and against what. */
@@ -217,10 +257,15 @@ function goalLine(goal: GoalSet | { state: 'unread' }, date: string): GoalLine {
     : gap !== null && gap > 0 === (s.status === 'ahead') ? `${money(Math.abs(gap), goal.currency)} ${s.status} ${s.status === 'ahead' ? 'of ' : ''}${path}`
     : null;
   if (!text) return only(`Your goal: ${aim}`);
+  const drawn: GoalLine['drawn'] =
+    s.status === 'reached' ? { words: 'You have reached your goal', figure: null, tone: 'good' }
+    : text.startsWith('You are on') ? { words: 'On your path', figure: null, tone: 'plain' }
+    : s.status === 'no_path' ? { words: 'Of the way to your goal', figure: text.split(' of the way')[0]!, tone: 'plain' }
+    : { words: s.status === 'ahead' ? 'Ahead of your path' : 'Behind your path', figure: money(Math.abs(gap!), goal.currency), tone: s.status === 'ahead' ? 'good' : 'bad' };
   // Once a day's close has been told it is not told again: over a weekend the last close is not news.
   const moved = finite(s.dayChange) && Math.abs(s.dayChange) >= 1 && age(s.on, date) <= 1;
   if (s.cashOnly) return only(text, 'That counts only the cash you entered, as you have no shares saved.');
-  return { text, then: moved ? `${s.dayChange! > 0 ? 'Up' : 'Down'} ${money(Math.abs(s.dayChange!), goal.currency)} on the day.` : '', close: s };
+  return { text, then: moved ? `${s.dayChange! > 0 ? 'Up' : 'Down'} ${money(Math.abs(s.dayChange!), goal.currency)} on the day.` : '', close: s, drawn };
 }
 
 /** Null when the quarter it is for makes no sense. */
@@ -254,6 +299,27 @@ const LIMIT: Record<PassMark, string> = {
   too_early: 'not yet shown to beat simply holding',
 };
 
+/** The same limit as a line of its own, under a picture that already shows the count. */
+const BRIEF_LIMIT: Record<PassMark, string> = {
+  passed: 'Past results do not predict the next one',
+  not_passed: 'The score has not passed its market test',
+  too_early: 'Not yet shown to beat simply holding',
+};
+
+/** The most a Telegram picture can carry under it, counted as Telegram counts: once the markup is read. */
+const CAPTION_LIMIT = 1_024;
+/** More bars than this cannot be told apart in a picture, so it is drawn without them and the words carry the count. */
+const MOST_BARS = 300;
+
+/** The bars for the test's record: every one of them, or none. */
+function barsOf(record: SetupRecord | undefined): { moves: number[]; cost: number } | null {
+  const moves = record?.moves;
+  if (!record || !moves || moves.length !== record.of || moves.length > MOST_BARS || !moves.every(finite) || !finite(record.cost)) return null;
+  const sorted = [...moves].sort((a, b) => a - b);
+  // The bars must say what the count says, or neither is drawn.
+  return sorted.filter((move) => move > record.cost!).length === record.rose ? { moves: sorted, cost: record.cost } : null;
+}
+
 /** The test in one line. It carries its own limit, whichever way the test has gone. */
 function recordText({ rose, of, days, mark }: SetupRecord, word: string): string {
   const were = `${rose.toLocaleString('en-AU')} of ${of.toLocaleString('en-AU')} ${word}${of === 1 ? '' : 's'} like this ${of === 1 ? 'was' : 'were'} up after costs ${days} trading days later`;
@@ -262,6 +328,12 @@ function recordText({ rose, of, days, mark }: SetupRecord, word: string): string
 
 export interface Line {
   text: string;
+  /** The same in fewer words, for under a picture. */
+  brief?: string;
+  /** What the picture's bars already show: the count of the test, or the worst of it. */
+  bars?: 'test' | 'worst';
+  /** The test's record, on its own line. */
+  record?: SetupRecord;
   from: Dated;
   /** The figure comes from closing prices, so its day may be said once for the whole message. */
   close?: boolean;
@@ -323,11 +395,11 @@ export function pickIdea(date: string, { own, ideas, past, shown }: Known, pract
       if (!text || (r.kind === 'setup' && r.record && !goodRecord(r.record, date))) continue;
       if (r.kind === 'insiders' || (r.kind === 'setup' && r.record?.mark !== 'not_passed')) fresh = true;
       // With the test beside it, the line that calls it a strong setup is said twice, so the test's is kept.
-      if (r.kind !== 'setup' || !goodRecord(r.record, date)) why.push({ text, from: r, key: r.key, rank: REASON_RANK[r.kind] });
+      if (r.kind !== 'setup' || !goodRecord(r.record, date)) why.push({ text, ...(r.kind === 'insiders' ? { brief: text.split(' of shares')[0]! } : {}), from: r, key: r.key, rank: REASON_RANK[r.kind] });
       else {
         const { of, worst } = r.record;
-        test = { text: recordText(r.record, r.word), from: r.record, key: r.key };
-        if (finite(worst) && worst < 0) wrong.push({ text: `The worst of ${of === 1 ? 'that test' : `those ${of.toLocaleString('en-AU')}`} fell ${pct(worst)}`, from: r.record, rank: RISK_RANK.worst });
+        test = { text: recordText(r.record, r.word), brief: BRIEF_LIMIT[r.record.mark], bars: 'test', record: r.record, from: r.record, key: r.key };
+        if (finite(worst) && worst < 0) wrong.push({ text: `The worst of ${of === 1 ? 'that test' : `those ${of.toLocaleString('en-AU')}`} fell ${pct(worst)}`, bars: 'worst', from: r.record, rank: RISK_RANK.worst });
       }
     }
     for (const r of idea.risks) {
@@ -346,12 +418,13 @@ export function pickIdea(date: string, { own, ideas, past, shown }: Known, pract
 const priceOf = ({ idea: { price: p } }: Pick, date: string) => (p && finite(p.value) && p.value > 0 && dated(p, date, PRICE_DAYS) ? p : null);
 
 /** "🔺 Harbourline (HLSX) US$118.40 (+1.8%)". */
-function nameLine(pick: Pick, date: string): string {
-  const name = `${bold(pick.idea.company.trim().slice(0, 40))} (${esc(pick.symbol)})`;
+function nameLine(pick: Pick, date: string, lead?: string): string {
+  const name = `${lead ?? ''}${bold(pick.idea.company.trim().slice(0, 40))} (${esc(pick.symbol)})`;
   const p = priceOf(pick, date);
   if (!p) return name;
   const flat = finite(p.change) && Math.abs(p.change) < 0.05;
-  const mark = !finite(p.change) ? '' : flat ? '➖ ' : p.change > 0 ? '🔺 ' : '🔻 ';
+  // Under a picture the sign of the move says which way, so the line opens with what it is.
+  const mark = lead !== undefined || !finite(p.change) ? '' : flat ? '➖ ' : p.change > 0 ? '🔺 ' : '🔻 ';
   const move = !finite(p.change) ? '' : flat ? ' (0.0%)' : ` (${p.change > 0 ? '+' : '-'}${Math.abs(p.change).toFixed(1)}%)`;
   return `${mark}${name} ${moneyNamed(p.value, tradeCurrency(pick.symbol))}${move}`;
 }
@@ -386,6 +459,8 @@ export function composeGoalNote(input: GoalNoteInput, app: string, practice: Pra
     return {
       kind: 'invite',
       text: said([[head, 'You have not set a goal yet.', 'Set one and Lyra can tell you each day where you stand against it, with one company worth a look.', 'Lyra asks this once.'], [foot]]),
+      picture: null,
+      caption: null,
       button: { text: 'Set a goal', url: to(GOAL_PATH) },
       idea: null,
       keys: [],
@@ -409,14 +484,43 @@ export function composeGoalNote(input: GoalNoteInput, app: string, practice: Pra
   if (!pick) {
     // At a weekend nobody looks for one, so it does not say that there was nothing.
     const why = shut && input.ideas?.length !== 0 ? '🌙 Markets are shut for the weekend, so there is no company today.' : known ? '💡 Nothing new worth a look today.' : '💡 Lyra could not look for a company today.';
-    return { kind: known || shut ? 'quiet' : 'unread', text: said([top, ...owed, [why], end]), button: null, idea: null, keys: [] };
+    return { kind: known || shut ? 'quiet' : 'unread', text: said([top, ...owed, [why], end]), picture: null, caption: null, button: null, idea: null, keys: [] };
   }
 
   const { peer, why, wrong, salesUnknown } = pick;
   const line = (l: Line) => `• ${l.text}${l.close ? closeOf(l.from) : from(l.from)}`;
   const tie = peer ? [`Same industry as ${esc(peer.company?.trim() || peer.symbol)}, which you ${peer.held ? 'hold' : 'watch'}`] : [];
+
+  // The picture carries the standing and, when every one can be drawn, a bar for each past setup. The words under it
+  // leave those out and keep everything else, each figure with its source and day as in the message itself.
+  const test = why.find((l) => l.bars === 'test');
+  const bars = barsOf(test?.record);
+  const picture: GoalPicture | null =
+    standing.drawn && standing.close
+      ? {
+          day: dayLabel(date),
+          standing: { ...standing.drawn, from: `${standing.close.source.trim()}, ${dayLabel(standing.close.on)} close` },
+          setups: bars && test?.record ? { symbol: pick.symbol, rose: test.record.rose, of: test.record.of, days: test.record.days, ...bars, from: `${test.record.source.trim()}, ${short(test.record.on)}` } : null,
+        }
+      : null;
+  // The count of the test is in the picture only when its bars are: without them the line is said in full.
+  const briefly = (l: Line) => (l.bars !== 'test' ? `• ${l.brief ?? l.text}${l.close ? closeOf(l.from) : from(l.from)}` : picture?.setups ? `• ${l.brief}` : line(l));
+  // The worst one is the lowest bar. It stays in words when it is the only thing that could go wrong.
+  const others = picture?.setups ? wrong.filter((l) => l.bars !== 'worst') : wrong;
+  const under = picture
+    ? said([
+        [head, ...(standing.then ? [standing.then.replace(/\.$/, '')] : [])],
+        ...owed,
+        [`${nameLine(pick, date, '💡 ')}${closeOf(price)}`, ...tie, ...why.map(briefly)],
+        [`⚖️ ${bold('What could go wrong')}`, ...(others.length || salesUnknown ? others : wrong).map(line), ...(salesUnknown ? ['• Lyra could not check its latest sales'] : [])],
+        end,
+      ])
+    : null;
+  const fits = under !== null && visibleText(under).length <= CAPTION_LIMIT;
   return {
     kind: 'idea',
+    picture: fits ? picture : null,
+    caption: fits ? under : null,
     text: said([top, ...owed, [`💡 ${bold('Worth a look')}`, `${nameLine(pick, date)}${closeOf(price)}`, ...tie, ...why.map(line)], [`⚖️ ${bold('What could go wrong')}`, ...wrong.map(line), ...(salesUnknown ? ['• Lyra could not check its latest sales'] : [])], end]),
     button: { text: 'Try it with pretend money', url: to(pick.practice) },
     idea: pick.symbol,
