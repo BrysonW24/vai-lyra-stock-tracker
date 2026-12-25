@@ -34,7 +34,7 @@ const row = (status: string, r20: number | null): OutcomeRow => ({
 
 const reply = (body: object) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, ...body }))));
 const today = new Date().toISOString().slice(0, 10);
-const byWaiting = () => screen.getByRole('region', { name: 'Strong setups by how long you wait' });
+const byWaiting = () => screen.getByRole('list', { name: 'Strong setups by how long you wait' });
 const rowsOf = (list: HTMLElement) => within(list).getAllByRole('listitem');
 
 const dated = (status: string, day: string): OutcomeRow => ({ ...row(status, 3), signal_candle_time: `${day}T15:00:00Z` });
@@ -62,7 +62,7 @@ describe('Measured since', () => {
 });
 
 describe('Track record uplift', () => {
-  it('leads with one figure and what it rests on, then each holding period as a row', async () => {
+  it('keeps the win rate and what it rests on one tap down, then each holding period as a row', async () => {
     const rows = [...Array.from({ length: 30 }, (_, i) => row('strong_setup', i < 18 ? 3 : -2)), ...Array.from({ length: 25 }, () => row('watchlist_setup', 1))];
     reply({ ...aggregateTrackRecord(rows), window: { from: '2026-06-03', to: today } });
     render(<TrackRecordView />);
@@ -72,13 +72,19 @@ describe('Track record uplift', () => {
     expect(headline.textContent).toContain('Strong setups above costs after 20 days');
     expect(headline.textContent).toContain('60%');
     expect(headline.textContent).toContain('of 30');
+    expect(headline.textContent).not.toContain('signals');
     // Since the first Strong setup it counts (every row here is today's), not the record's first signal.
     expect(headline.textContent).toContain(`Measured since ${dayWords(today)}.`);
     expect(headline.textContent).not.toContain('3 Jun 2026');
+    // The rate is not the page's first figure: it is inside a closed row, whose own line says it.
+    const rose = screen.getByText('How often Strong setups rose').closest('details') as HTMLDetailsElement;
+    expect(rose.open).toBe(false);
+    expect(rose.contains(headline)).toBe(true);
+    expect(within(rose.querySelector('summary') as HTMLElement).getByText('60% after 20 days')).toBeTruthy();
     const periods = rowsOf(byWaiting());
     expect(periods.map((li) => within(li).getByText(/^\d+ days?$/).textContent)).toEqual(['1 day', '5 days', '20 days', '60 days']);
     expect(periods[2].textContent).toContain('60%');
-    expect(periods[2].textContent).toContain('30 signals');
+    expect(periods[2].textContent).toContain('30 setups');
     expect(periods[3].textContent).toContain('Not measured yet');
     expect(periods[3].textContent).not.toMatch(/%/);
     // Results by score band are one closed row, with the record's size, dates, average and middle.
@@ -86,10 +92,10 @@ describe('Track record uplift', () => {
     expect(bands.open).toBe(false);
     expect(within(bands).getByText(`55 signals recorded, 3 Jun 2026 to ${dayWords(today)}.`)).toBeTruthy();
     const strongBand = within(bands).getByRole('list', { name: 'Strong setup by how long you wait' });
-    expect(rowsOf(strongBand)[2].textContent).toContain('30 signals · average +1.0% · middle +3.0%');
+    expect(rowsOf(strongBand)[2].textContent).toContain('30 setups · average +1.0% · middle +3.0%');
     expect(within(bands).getByRole('list', { name: 'Watchlist setup by how long you wait' })).toBeTruthy();
     // One source line, linking to how a win is counted.
-    const source = screen.getByText(/Counted by code from closing prices\./);
+    const source = screen.getByText(/Past results do not predict the next one\./);
     expect(source.closest('p')?.querySelector('a')?.getAttribute('href')).toBe('/account/how-it-works#track-record');
     expect(document.body.textContent).not.toMatch(/How a result is counted|Based on|How Lyra measures results|Nothing here is financial advice|What this means/);
   });
@@ -105,11 +111,18 @@ describe('Track record uplift', () => {
     expect(rules?.textContent).toContain('from the price at the close of the hour it fired');
   });
 
+  it('says the count restarted, not "Not measured yet", when signals are on record but no group is', async () => {
+    // Signals on record but no group: the score has changed and the count restarted. "Not measured yet" would be wrong.
+    reply({ ...aggregateTrackRecord([row('strong_setup', 3)]), groups: [], window: { from: '2026-06-03', to: today } });
+    render(<TrackRecordView />);
+    expect(await screen.findByText('No results since the score last changed.')).toBeTruthy();
+    expect(screen.queryByText('Not measured yet.')).toBeNull();
+  });
+
   it('says "Not measured yet" with no figure when there is no history, and that none is connected in Solo', async () => {
     reply({ demo: true, provenance: 'empty', totalOutcomes: 0, signalTypes: [], groups: [], window: null });
     render(<TrackRecordView />);
     expect(await screen.findByText('Not measured yet.')).toBeTruthy();
-    expect(screen.getByText('Lyra shows a figure once enough signals have run their course.')).toBeTruthy();
     expect(screen.getByText(/Solo has no outcome history connected\./)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\d+%|Running in demo mode/);
   });
@@ -122,7 +135,7 @@ describe('Track record uplift', () => {
     expect(basis.parentElement?.querySelector('[data-mark="sample"]')?.textContent).toBe('Sample');
     // The figures on the page itself are never drawn from a demo reply.
     expect(screen.queryByRole('group', { name: '20-day performance' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Strong setups by how long you wait' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Strong setups by how long you wait' })).toBeNull();
   });
 
   it('gives a thin holding period inside a large group its count and no rate, average or middle', async () => {
@@ -133,16 +146,16 @@ describe('Track record uplift', () => {
     ];
     reply({ ...aggregateTrackRecord(rows), window: { from: '2026-06-03', to: today } });
     render(<TrackRecordView />);
-    await screen.findByRole('region', { name: 'Strong setups by how long you wait' });
+    await screen.findByRole('list', { name: 'Strong setups by how long you wait' });
     const periods = rowsOf(byWaiting());
-    expect(periods[2].textContent).toContain('2 signals, too few to read yet');
+    expect(periods[2].textContent).toContain('2 setups, too few to read yet');
     expect(periods[2].textContent).not.toMatch(/%/);
     const band = rowsOf(screen.getByRole('list', { name: 'Strong setup by how long you wait' }));
-    expect(band[2].textContent).toContain('2 signals, too few to read yet');
+    expect(band[2].textContent).toContain('2 setups, too few to read yet');
     expect(band[2].textContent).not.toMatch(/%|average|middle/);
     // The well-measured rows of the same group keep their rate.
     expect(periods[0].textContent).toContain('100%');
-    expect(periods[0].textContent).toContain('40 signals');
+    expect(periods[0].textContent).toContain('40 setups');
     // And the headline, which rests on the 20-day row, is not drawn from 2 results.
     expect(screen.queryByRole('group', { name: '20-day performance' })).toBeNull();
   });
@@ -151,7 +164,6 @@ describe('Track record uplift', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
     render(<TrackRecordView />);
     expect(await screen.findByText('Could not load the track record.')).toBeTruthy();
-    expect(screen.getByText('Wait a moment and try again.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 });

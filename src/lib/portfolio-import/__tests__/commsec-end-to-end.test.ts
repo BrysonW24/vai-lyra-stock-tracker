@@ -195,6 +195,162 @@ describe('CommSec files, from the file to the return', () => {
     expect(result.rows).toEqual([{ symbol: 'WTC.AX', quantity: 500, averageBuyPrice: 20, brokerageFee: 12, purchaseDate: '2026-02-03' }]);
   });
 
+  it('a sale note whose code runs on from the security is read', async () => {
+    const note = { id: '120000004', code: 'CBA', units: '4', price: '160.000000', date: '09/11/2026', settles: '11/11/2026', consideration: '640.00', brokerage: '10.00', total: '630.00' };
+    const runOn = (security: string) => pdf('sale.pdf', sold(note).flatMap((placed): Placed[] => (placed[2] === 'SECURITY ORDINARY FULLY PAID' ? [[LEFT, 532, security]] : placed[2] === 'CBA' ? [] : [placed])));
+    const bought10 = confirmations('120000001,N150000001,03/02/2026,B,CBA,10,100.000,10.00,1010.00,05/02/2026,Confirmed');
+    const result = await readOk([bought10, runOn('SECURITY ORDINARY FULLY PAID CBA')]);
+    expect(result.issues).toEqual([]);
+    expect(result.rows).toEqual([BOOK[0]]);
+    // A word that still describes the security is not a code, so the note is refused whole.
+    for (const word of ['CDI', 'ORD', 'SHARES', 'TRUST', 'ETF', 'STOCK', 'SECS', 'CPS']) {
+      expect(why(await read([runOn(`SECURITY ORDINARY FULLY PAID ${word}`)])), word).toMatch(/could not be read/);
+    }
+    expect(why(await read([runOn('SECURITY ORDINARY FULLY PAID')]))).toMatch(/could not be read/);
+  });
+
+  it('a ledger line that starts as a trade and cannot be read leaves its share out, and says so', async () => {
+    const result = await readOk([transactions('Transactions_1234567_01012026_24122026.csv',
+      '09/11/2026,C120000004,S 4 CBA AT MARKET,,630.00,630.00',
+      '05/03/2026,C120000003,B 100 BHP @ 40.000000,4019.95,,-4019.95',
+      '03/02/2026,C120000001,B 10 CBA @ 100.000000,1010.00,,-1010.00',
+    )]);
+    expect(result.rows.map(({ symbol }) => symbol)).toEqual(['BHP.AX']);
+    expect(result.issues).toEqual([{ line: 2, symbol: 'CBA.AX', reason: 'The buy price must be more than zero. CBA.AX is left out so it is not half counted.' }]);
+  });
+
+  it('a ledger that writes the words in full is read the same', async () => {
+    const result = await readOk([transactions('Transactions_1234567_01012026_24122026.csv',
+      '09/11/2026,C120000004,Sold 4 CBA @ 160.000000,,630.00,630.00',
+      '03/02/2026,C120000001,Buy 10 CBA @ 100.000000,1010.00,,-1010.00',
+    )]);
+    expect(result.issues).toEqual([]);
+    expect(result.rows).toEqual([{ symbol: 'CBA.AX', quantity: 6, averageBuyPrice: 100, brokerageFee: 6, purchaseDate: '2026-02-03' }]);
+  });
+
+  it.each([
+    ['a line that says it is a reversal', '04/02/2026,R1,REVERSAL B 10 CBA @ 100.000000,,1010.00,0.00', 'A trade in it was reversed or corrected.'],
+    ['a buy that paid money back', '04/02/2026,C120000009,B 10 CBA @ 100.000000,,1010.00,0.00', 'A trade in it was reversed or corrected.'],
+    ['a sale that cost money', '04/02/2026,C120000009,S 10 CBA @ 100.000000,990.00,,0.00', 'A trade in it was reversed or corrected.'],
+    ['the code before the shares', '09/11/2026,C120000004,S CBA 4 @ 160.000000,,630.00,0.00', 'This trade is not readable.'],
+    ['an amount that is not these shares at this price', '09/11/2026,C120000004,B 10 CBA @ 1.000000,1010.00,,0.00', 'The amount paid does not match the shares and the price.'],
+  ])('%s leaves the share out, and says so', async (_, line, why) => {
+    const result = await readOk([transactions('Transactions_1234567_01012026_24122026.csv', line,
+      '05/03/2026,C120000003,B 100 BHP @ 40.000000,4019.95,,-4019.95',
+      '03/02/2026,C120000001,B 10 CBA @ 100.000000,1010.00,,-1010.00',
+    )]);
+    expect(result.rows.map(({ symbol }) => symbol)).toEqual(['BHP.AX']);
+    expect(result.issues).toEqual([{ line: 2, symbol: 'CBA.AX', reason: `${why} CBA.AX is left out so it is not half counted.` }]);
+  });
+
+  // How CommSec writes any of these is not known, so each is made up.
+  it.each([
+    ['a reversal of a code that is all digits', '360', 'REVERSAL B 10 360 @ 100.000000', 'A trade in it was reversed or corrected.'],
+    ['the code before the shares, where it starts with a digit', '88E', 'S 88E 4 @ 160.000000', 'This trade is not readable.'],
+    ['a reversal that gives the trade number alone', 'CBA', 'REVERSAL C120000001', 'A trade in it was reversed or corrected.'],
+    ['a reversal with no price', 'CBA', 'Reversal 10 CBA', 'A trade in it was reversed or corrected.'],
+    ['a cancelled trade with an amount', 'CBA', 'Cancel trade 10 CBA $100.00', 'A trade in it was reversed or corrected.'],
+    ['a word before the B', 'CBA', 'REV B 10 CBA @ 100.000000', 'This trade is not readable.'],
+    ['a word before the S', 'CBA', 'Trade S 4 CBA @ 160.000000', 'This trade is not readable.'],
+    ['Sale', 'CBA', 'Sale 4 CBA @ 160.000000', 'This trade is not readable.'],
+    ['Sale with no price', 'CBA', 'Sale of 4 CBA', 'This trade is not readable.'],
+    ['a buy back', 'CBA', 'Buy back 10 CBA @ 100.000000', 'This trade is not readable.'],
+    ['a sale facility', 'CBA', 'Sell facility 10 CBA @ 100.000000', 'This trade is not readable.'],
+  ])('%s leaves the share out, and says so', async (_, code, detail, why) => {
+    const result = await readOk([transactions('Transactions_1234567_01012026_24122026.csv',
+      `04/04/2026,X1,${detail},,1010.00,0.00`,
+      '05/03/2026,C120000003,B 100 BHP @ 40.000000,4019.95,,-4019.95',
+      `03/02/2026,C120000001,B 10 ${code} @ 100.000000,1010.00,,-1010.00`,
+    )]);
+    expect(result.rows.map(({ symbol }) => symbol)).toEqual(['BHP.AX']);
+    expect(result.issues).toEqual([{ line: 2, symbol: `${code}.AX`, reason: `${why} ${code}.AX is left out so it is not half counted.` }]);
+  });
+
+  it('a reversal that shares the reference of its trade leaves that share out', async () => {
+    const result = await readOk([transactions('Transactions_1234567_01012026_24122026.csv',
+      '04/04/2026,C120000001,Reversal,,1010.00,0.00',
+      '05/03/2026,C120000003,B 100 BHP @ 40.000000,4019.95,,-4019.95',
+      '03/02/2026,C120000001,B 10 CBA @ 100.000000,1010.00,,-1010.00',
+    )]);
+    expect(result.rows.map(({ symbol }) => symbol)).toEqual(['BHP.AX']);
+    expect(result.issues.map(({ line, symbol }) => [line, symbol])).toEqual([[2, 'CBA.AX']]);
+  });
+
+  it('a reversal that does not say which share is shown to the reader, and every share is kept', async () => {
+    const result = await readOk([transactions('Transactions_1234567_01012026_24122026.csv',
+      '04/04/2026,X1,REVERSAL C119999999,,1010.00,0.00',
+      '03/02/2026,C120000001,B 10 CBA @ 100.000000,1010.00,,-1010.00',
+    )]);
+    expect(result.rows.map(({ symbol, quantity }) => [symbol, quantity])).toEqual([['CBA.AX', 10]]);
+    expect(result.notes).toContain('Line 2 of the file does not say which share was reversed or corrected, so check your shares against CommSec: REVERSAL C119999999.');
+  });
+
+  it('interest, fees, dividends and transfers of money are still passed over, with nothing said', async () => {
+    const trade = '03/02/2026,C120000001,B 10 CBA @ 100.000000,1010.00,,-1010.00';
+    const alone = await readOk([transactions('Transactions_1234567_01012026_24122026.csv', trade)]);
+    const among = await readOk([transactions('Transactions_1234567_01012026_24122026.csv',
+      '30/06/2026,I1,Debit interest 1000.00 @ 9.5%,9.50,,0.00',
+      '29/06/2026,I2,Interest adjustment 1000 AUD @ 4.5%,,4.50,0.00',
+      '28/06/2026,I3,Dividend correction,,4.50,0.00',
+      '27/06/2026,D1,Direct Credit CBA DIVIDEND,,20.00,0.00',
+      '26/06/2026,D2,CBA DIVIDEND 10 SHARES @ 2.10,,21.00,0.00',
+      '25/06/2026,P1,BPAY 1000,,1000.00,0.00',
+      '24/06/2026,P2,Sale proceeds to bank account,100.00,,0.00',
+      trade,
+    )]);
+    expect(among.rows).toEqual(alone.rows);
+    expect(among.issues).toEqual([]);
+    expect(among.notes).toEqual(alone.notes);
+  });
+
+  it('a buy with a negative quantity in the Confirmations file is not counted as a second buy', async () => {
+    const result = await readOk([confirmations(
+      '120000041,N150000041,5/03/2026,B,BHP,100,40.000,19.95,4019.95,9/03/2026,Confirmed',
+      '120000042,N150000042,04/02/2026,B,CBA,-10,100.000,-10.00,-1010.00,06/02/2026,Confirmed',
+      '120000040,N150000040,03/02/2026,B,CBA,10,100.000,10.00,1010.00,05/02/2026,Confirmed',
+    )]);
+    expect(result.rows.map(({ symbol }) => symbol)).toEqual(['BHP.AX']);
+    expect(result.issues).toEqual([{ line: 3, symbol: 'CBA.AX', reason: 'A buy in it has a negative quantity. CBA.AX is left out so it is not half counted.' }]);
+  });
+
+  it('a Confirmations file that has lost its brokerage column says the cost is without it', async () => {
+    const result = await readOk([csv('Confirmations.csv', [
+      'Confirmation Number,Order Number,Trade Date,Buy/ Sell,Security,Units,Average Price ($),Settlement Date,Confirmation Status',
+      '120000040,N150000040,03/02/2026,B,CBA,10,100.000,05/02/2026,Confirmed',
+    ])]);
+    expect(result.rows).toEqual([{ symbol: 'CBA.AX', quantity: 10, averageBuyPrice: 100, brokerageFee: 0, purchaseDate: '2026-02-03' }]);
+    expect(result.notes).toContain('This file does not list brokerage, so it is not in the cost.');
+    expect((await readOk([CONFIRMED])).notes.join(' ')).not.toContain('does not list brokerage');
+  });
+
+  it('shares from a dividend plan or a float are named as not counted', async () => {
+    const result = await readOk([transactions('Transactions_1234567_01012026_24122026.csv',
+      '04/04/2026,X1,IPO 100 ABC @ 1.00,100.00,,0.00',
+      '01/04/2026,D1,DRP 2 CBA @ 110.00,,,0.00',
+      '03/02/2026,C120000001,B 10 CBA @ 100.000000,1010.00,,-1010.00',
+    )]);
+    expect(result.rows.map(({ symbol, quantity }) => [symbol, quantity])).toEqual([['CBA.AX', 10]]);
+    expect(result.notes).toContain('Not counted, as they are not a buy or a sell: ABC (IPO), CBA (DRP).');
+  });
+
+  it('shares moved in on the ledger are named as not counted', async () => {
+    const result = await readOk([transactions('Transactions_1234567_01012026_24122026.csv',
+      '10/03/2026,C120000009,B 50 WES TRANSFER IN,0.00,,0.00',
+      '03/02/2026,C120000001,B 10 CBA @ 100.000000,1010.00,,-1010.00',
+    )]);
+    expect(result.rows.map(({ symbol, quantity }) => [symbol, quantity])).toEqual([['CBA.AX', 10]]);
+    expect(result.notes).toContain('Not counted, as they are not a buy or a sell: WES (Transfer).');
+  });
+
+  it('an older ledger, with its Type column and Detail in place of Details, is read the same', async () => {
+    const result = await readOk([csv('Transactions.csv', [
+      'Date,Reference,Type,Detail,Debit ($),Credit ($),Balance ($)',
+      '16/05/2019,R39000001,Receipt,,,4019.95,',
+      '14/05/2019,C89000001,Contract,B 100 BHP @ 40.0000,4019.95,,4019.95',
+    ])]);
+    expect(result.rows).toEqual([{ symbol: 'BHP.AX', quantity: 100, averageBuyPrice: 40, brokerageFee: 19.95, purchaseDate: '2019-05-14' }]);
+  });
+
   it('a note with no code on it is refused, and a number alone on a lower line is not taken for one', async () => {
     const words = sold({ id: '120000012', code: '', units: '10', price: '5.000000', date: '09/09/2026', settles: '11/09/2026', consideration: '50.00', brokerage: '10.00', total: '40.00' })
       .filter(([, , text]) => text !== '');

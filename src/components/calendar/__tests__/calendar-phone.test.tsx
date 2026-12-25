@@ -158,7 +158,7 @@ describe('a busy day in the month grid on a phone', () => {
     const more = grid.getByRole('button', { name: '+2 more' });
     expect(more.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(more);
-    expect(shown()).toEqual(expect.arrayContaining(['AAPL', 'MSFT', 'AMZN', 'MACRO', 'Show fewer']));
+    expect(shown()).toEqual(expect.arrayContaining(['AAPL', 'MSFT', 'AMZN', 'Economy', 'Show fewer']));
     const fewer = grid.getByRole('button', { name: 'Show fewer' });
     expect(fewer.getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(fewer);
@@ -213,7 +213,8 @@ describe('the event types sheet', () => {
     const only = events.filter((e) => e.type === 'earnings');
     render(<CalendarView signals={signals} events={only} source="live" todayIso="2026-12-10" />);
     fireEvent.click(screen.getByRole('button', { name: 'Economy' }));
-    expect(screen.getByText('No economy in the next 30 days')).toBeTruthy();
+    expect(screen.getByText('Nothing due in the next 30 days')).toBeTruthy();
+    expect(screen.getByText('Other event types have events in this window.')).toBeTruthy();
     expect(screen.queryByText('Nothing in the next 30 days')).toBeNull();
     expect(screen.getByRole('button', { name: 'Show all events' })).toBeTruthy();
   });

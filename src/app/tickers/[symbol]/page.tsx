@@ -1,9 +1,19 @@
 import { ScanCoverageLine } from '@/components/ScanCoverageLine';
+import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { TickerDetail } from '@/components/TickerDetail';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
+import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsDoing';
 import { YourBookOnName } from '@/components/YourBookOnName';
+import { WhatIsNew } from '@/components/tickers/WhatIsNew';
+import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
+import { SourcedSourceLine } from '@/components/tickers/SourcedSourceLine';
+import { SourcedWatchTags } from '@/components/tickers/SourcedWatchTags';
+import { WatchTags } from '@/components/tickers/WhyOneToWatch';
+import { scanReasons } from '@/components/tickers/scan-reasons';
+import { YourPositionCard } from '@/components/tickers/YourPositionCard';
+import { closesOf, yourPosition } from '@/components/tickers/your-position';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
 import type { DailyPriceSeries } from '@/lib/live-signals';
@@ -30,7 +40,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const { view } = await searchParams;
   // The full setup (chart with every study on) now lives on More about; an old link lands there, open.
   if (view === 'setup') redirect(`/tickers/${encodeURIComponent(decodeURIComponent(symbol))}/more?view=setup`);
-  // The engine's own year of daily closes for this name, from the same read that scores it: the price card's chart.
+  // The engine's own year of daily closes for this name, from the same read that scores it: the price card's last month.
   const history: { series?: DailyPriceSeries } = {};
   const [data, intel] = await Promise.all([
     getDashboardData({ symbol: symbol.toUpperCase(), receive: (series) => { history.series = series; } }),
@@ -70,6 +80,12 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   }
 
   const watch = data.watchlist.find((row) => row.symbol.toUpperCase() === signal.symbol.toUpperCase());
+  const scan = scanReasons(signal, data.mode === 'solo');
+  const held = data.portfolio.filter((h) => h.symbol.toUpperCase() === signal.symbol.toUpperCase());
+  // An account's holdings arrive priced, so the card can draw their figures. A browser with no database, and
+  // a visitor's, keeps its lots on the device, unpriced and with their splits unread: it has the plain sentence for now.
+  const position = data.mode === 'supabase' ? yourPosition(held, signal.symbol, { signal, closes: closesOf(history.series, signal) }) : null;
+  const bookSentence = <YourBookOnName symbol={signal.symbol} mode={data.mode} lookAround={data.lookAround === true} heldLots={position ? 0 : held.length} watching={Boolean(watch)} />;
 
   return (
     <AppShell data={data}>
@@ -79,14 +95,49 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           signal={signal}
           watching={Boolean(watch)}
           series={history.series}
-          accountLevel={data.mode === 'supabase' && watch && !watch.levelUnchecked ? watch.targetBuyZone ?? undefined : undefined}
+          // With a position the card says what is held, and the sentence under it is left to the watch rule.
           book={
-            <YourBookOnName
-              symbol={signal.symbol}
-              mode={data.mode}
-              heldLots={data.portfolio.filter((h) => h.symbol.toUpperCase() === signal.symbol.toUpperCase()).length}
-              watching={Boolean(watch)}
-            />
+            position ? (
+              <div className="grid gap-[12px]">
+                <YourPositionCard symbol={signal.symbol} position={position} />
+                {bookSentence}
+              </div>
+            ) : (
+              bookSentence
+            )
+          }
+          // A sample row has no real closes to draw, so the card is left out there.
+          doing={
+            data.mode !== 'demo' && signal.sample !== true ? (
+              <Suspense fallback={<HowItIsDoingLoading />}>
+                <HowItIsDoing symbol={signal.symbol} />
+              </Suspense>
+            ) : undefined
+          }
+          // Read from the stored filings and awards once the page is open, so the page never waits on it. A sample
+          // row is not a real name's read, and a copy with no database has nothing stored.
+          whatIsNew={
+            data.mode === 'supabase' && signal.sample !== true ? (
+              <Suspense fallback={null}>
+                <WhatIsNew symbol={signal.symbol} />
+              </Suspense>
+            ) : undefined
+          }
+          // The same read, once a page: the scan's own reasons show at once, and a contract or a purchase joins them.
+          watchTags={
+            data.mode === 'supabase' && scan.length > 0 ? (
+              <Suspense fallback={<WatchTags scan={scan} />}>
+                <SourcedWatchTags symbol={signal.symbol} scan={scan} />
+              </Suspense>
+            ) : undefined
+          }
+          // The same read again: the prices' source shows at once, and the rows' own sources join it.
+          sourceLine={
+            data.mode === 'supabase' && signal.sample !== true ? (
+              <Suspense fallback={<PriceSourceLine readAt={signal.lastUpdated} />}>
+                <SourcedSourceLine symbol={signal.symbol} readAt={signal.lastUpdated} />
+              </Suspense>
+            ) : undefined
           }
           intel={{
             news: intel?.feed ?? [],

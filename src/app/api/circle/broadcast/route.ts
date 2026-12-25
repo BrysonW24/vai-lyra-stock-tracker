@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readTextCapped } from '@/lib/api/size-limit';
 import { getBriefings } from '@/lib/briefing-live';
 import { cuesOn, eventsFromBriefing } from '@/lib/circle/cues';
 import { z } from 'zod';
 import { sendAccountReads } from '@/lib/circle/account-reads';
+import { holdWithMemory } from '@/lib/circle/account-hold';
+import { durableReadClaims } from '@/lib/circle/read-claims';
 import { sendCircleRead } from '@/lib/circle/broadcast';
 import { shortReadsIo } from '@/lib/circle/short-reads';
 import { getDashboardData } from '@/lib/data';
@@ -68,8 +71,8 @@ export async function POST(request: NextRequest) {
   if (!secret || !circleStoreConfigured()) return refuse('not_configured', 503);
   if (!process.env.TELEGRAM_BOT_TOKEN) return refuse('no_bot', 503);
 
-  const raw = await request.text();
-  if (raw.length > 2_000) return refuse('payload_too_large', 413);
+  const raw = await readTextCapped(request, 2_000);
+  if (raw === null) return refuse('payload_too_large', 413);
   const signature = verifySignature(secret, request.headers.get(SIGNATURE_HEADER), raw);
   if (!signature.ok) return refuse(`signature_${signature.reason}`, 401);
 
@@ -85,11 +88,13 @@ export async function POST(request: NextRequest) {
     if (body.audience === 'accounts') {
       const client = createSupabaseServiceClient();
       if (!client) return refuse('not_configured', 503);
+      const accountStore = new CircleStore();
       const sent = await sendAccountReads(
         Date.now(),
         {
           client,
-          store: new CircleStore(),
+          store: accountStore,
+          claims: durableReadClaims(accountStore, client),
           send: sendTelegramMessage,
           count: (metric) => record({ type: 'market_read', channel: 'telegram', metric }),
           snapshot: () => getWorldSnapshot(),
@@ -106,11 +111,15 @@ export async function POST(request: NextRequest) {
       console.info(JSON.stringify({ at: 'account.reads', ...sent }));
       return NextResponse.json({ ok: true, ...sent });
     }
+    // With no database there are no accounts, so nothing to ask.
+    const accounts = createSupabaseServiceClient();
+    const friendsStore = new CircleStore();
     const result = await sendCircleRead(
       body.kind,
       Date.now(),
       {
-        store: new CircleStore(),
+        store: friendsStore,
+        claims: durableReadClaims(friendsStore, accounts),
         send: sendTelegramMessage,
         count: (read, metric) => record({ type: `circle_${read}`, channel: 'telegram', metric }),
         snapshot: () => getWorldSnapshot(),
@@ -121,7 +130,8 @@ export async function POST(request: NextRequest) {
         circleOn: circleIsOn(config),
         groupChatId: config.groupChatId,
         updatesUrl: updatesUrl(request),
-        short: shortReads(request, createSupabaseServiceClient(), body.rehearsal === true && body.short === true),
+        short: shortReads(request, accounts, body.rehearsal === true && body.short === true),
+        held: accounts ? holdWithMemory(accounts, friendsStore) : undefined,
         cues: cuesOn()
           ? {
               events: async () => eventsFromBriefing((await getBriefings(1)).briefings[0]),

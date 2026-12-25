@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { saveRefused } from '@/lib/api/save-refused';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { isAllowedPushEndpoint } from '@/lib/push/server';
 
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) {
-      return NextResponse.json({ ok: false, error: error.message || 'Failed to save push subscription.' }, { status: 400 });
+      return NextResponse.json({ ok: false, error: saveRefused(error, 'push.subscribe', 'Lyra could not turn on notifications for this device, try again.') }, { status: 400 });
     }
 
     await supabase

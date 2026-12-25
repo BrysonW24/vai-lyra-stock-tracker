@@ -9,9 +9,11 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { AI_AGENT_NAMES, AI_MAY, AI_NEVER, ALL_AI_TOOLS, FORBIDDEN_TOOLS } from '@/lib/ai/policy';
+import { AI_AGENT_NAMES, AI_AGENTS_NOT_WIRED, AI_MAY, AI_NEVER, ALL_AI_TOOLS, FORBIDDEN_TOOLS, WIRED_AI_AGENT_NAMES } from '@/lib/ai/policy';
 import { buildAiSystemCard } from '@/lib/ai/system-card';
 import { helperName, mayLines, measuresOf, neverGivenWords, neverLines, toolWords, two } from '@/components/transparency/cardWords';
+import { writtenDay } from '@/lib/local-day';
+import { RECOVERY_MODEL_META } from '@/lib/ml/recovery-probability';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...props }: { href: string; children: ReactNode }) => <a href={href} {...props}>{children}</a> }));
 
@@ -46,7 +48,8 @@ describe('/transparency, the front page', () => {
     const more = screen.getByRole('region', { name: 'More about the card' });
     const helpers = within(more).getByRole('link', { name: /What each helper can use/ });
     expect(helpers.getAttribute('href')).toBe('/transparency/helpers');
-    expect(helpers.textContent).toContain(`${AI_AGENT_NAMES.length} helpers, each with a short list`);
+    // Only helpers that do work today are counted: the alert writer is declared, and called by nothing.
+    expect(helpers.textContent).toContain(`${AI_AGENT_NAMES.length - 1} helpers, each with a short list`);
     expect(within(more).getByText('Guardrails')).toBeTruthy();
     expect(within(more).getByText(/^\d+ rules$/)).toBeTruthy();
     expect(within(more).getByText('The full text')).toBeTruthy();
@@ -83,6 +86,27 @@ describe('/transparency, the front page', () => {
   });
 });
 
+describe('the bar on the system card', () => {
+  it.each([
+    ['transparency', '@/app/transparency/page'],
+    ['transparency/measures', '@/app/transparency/measures/page'],
+    ['transparency/helpers', '@/app/transparency/helpers/page'],
+  ])('/%s opens under the bar every page outside the app has: the mark and a plain name, a link Home', async (_name, path) => {
+    const { default: Page } = (await import(/* @vite-ignore */ path)) as { default: () => ReactNode };
+    render(<Page />);
+    const bar = screen.getByRole('banner');
+    const home = within(bar).getByRole('link', { name: 'Lyra home' });
+    expect(home.getAttribute('href')).toBe('/');
+    // One name, in the bar, in plain ink: the mark is the screen's only gradient.
+    expect(screen.getAllByText('Lyra')).toHaveLength(1);
+    expect(within(home).getByText('Lyra').className).toContain('text-ink');
+    // The title and its back arrow come after the bar, not inside it.
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(bar.contains(title)).toBe(false);
+    expect(bar.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe('/transparency/measures', () => {
   it('lists all six by plain name and meaning, figures to two places, tags where drawn', async () => {
     const { default: MeasuresPage } = await import('@/app/transparency/measures/page');
@@ -97,7 +121,9 @@ describe('/transparency/measures', () => {
     expect(rows[2]?.[2]).toMatch(/^\d\.\d{2}$/);
     expect(rows[2]).toHaveLength(3);
     expect(rows[4]).toEqual(['Stays inside the facts', 'Passing']);
-    expect(rows[5]?.[1]).toBe('0.5 is a coin toss, 1 is perfect');
+    // Not run as the page opened: its figure was stored when the model was trained, so it says when.
+    expect(rows[5]?.[1]).toBe(`0.5 is a coin toss, 1 is perfect · measured when trained, ${writtenDay(RECOVERY_MODEL_META.trainedAt)}`);
+    expect(rows[5]?.[1]).toMatch(/, \d{1,2} [A-Z][a-z]{2,3} 20\d\d$/);
     expect(rows[5]?.[2]).toMatch(/^\d\.\d{2}$/);
     // Back to the card's front from an inner page (ruling 21 Dec).
     expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/transparency');
@@ -144,12 +170,21 @@ describe('/transparency/helpers', () => {
     expect(screen.getByRole('link', { name: /Back/ }).getAttribute('href')).toBe('/transparency');
     expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/transparency');
     const titles = Array.from(container.querySelectorAll('section > h2')).map((h) => h.textContent);
-    expect(titles).toEqual([...AI_AGENT_NAMES.map(helperName), 'Never given to any helper']);
+    expect(titles).toEqual([...WIRED_AI_AGENT_NAMES.map(helperName), 'Never given to any helper']);
+    // A helper nothing calls is not shown as one Lyra has, nor is the tool only it holds.
+    expect(titles).not.toContain('Alert writer');
+    expect(container.textContent).not.toContain('Word an alert');
+    expect(titles).toEqual(['Research analyst', 'Risk analyst', 'Bear case', 'News sorter', 'Filings reader', 'Ask', 'Paper Bot check', 'Never given to any helper']);
     expect(rowsOf(screen.getByRole('region', { name: 'Ask' })).map((row) => row[0])).toContain('Read your book');
     expect(rowsOf(screen.getByRole('region', { name: 'Never given to any helper' })).map((row) => row[0])).toEqual(FORBIDDEN_TOOLS.map(neverGivenWords));
     expect(container.textContent).toContain('Placing a trade');
     // No code names: every helper and tool has words.
     expect(container.textContent).not.toMatch(/[a-z]+_[a-z]+/);
+  });
+
+  it('lists every helper in the policy but the ones marked not wired', () => {
+    expect(AI_AGENTS_NOT_WIRED).toEqual(['alert_composer']);
+    expect([...WIRED_AI_AGENT_NAMES, ...AI_AGENTS_NOT_WIRED].sort()).toEqual([...AI_AGENT_NAMES].sort());
   });
 
   it('has plain words for every helper, tool and withheld tool in the policy', () => {

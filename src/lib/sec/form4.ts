@@ -11,7 +11,7 @@
  */
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { archiveUrl, secCikMap, secGetter, SecRefused, submissionsUrl, SPACING_MS, type Submissions } from './client';
-import { companyNumber, sameCompany } from './identity';
+import { companyNumber, sameCompany, secTicker } from './identity';
 
 const READ_KEY = (symbol: string) => `sec:form4:v1:${symbol}`;
 const READ_KEEP_SECONDS = 6 * 3_600;
@@ -121,17 +121,6 @@ export async function keptForm4Read(symbol: string): Promise<Form4Read | null> {
   if (!ticker) return { status: 'not-us' };
   const kept = await cacheGet<Form4Read>(READ_KEY(ticker));
   return kept && kept.status !== 'unavailable' ? kept : null;
-}
-
-/**
- * Only plain US tickers are SEC filers: BHP.AX, 7203.T or SHEL.L never are. A US share class (BRK.B,
- * BRK-B, HEI.A) is, and SEC lists it with a dash. A one-letter suffix past C is an exchange (.L London,
- * .V Venture, .F Frankfurt), never a class.
- */
-function secTicker(symbol: string): string | null {
-  const upper = symbol.trim().toUpperCase();
-  if (/^[A-Z]{1,5}([.-][A-C])?$/.test(upper)) return upper.replace('.', '-');
-  return null;
 }
 
 export async function readForm4FromSec(symbol: string, options: Form4Options = {}): Promise<Form4Read> {

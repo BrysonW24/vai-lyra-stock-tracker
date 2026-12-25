@@ -105,7 +105,7 @@ describe('the Practice page', () => {
   it('says in words when this device has no scan history, and still offers the Paper Bot', () => {
     render(<PracticeView read={{ state: 'no-history' }} solo />);
     expect(screen.getByText("Past setups come from Lyra's scan history.")).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Try it with fake money/ }).getAttribute('href')).toBe('/paper-bot');
+    expect(screen.getByRole('link', { name: /Try it with pretend money/ }).getAttribute('href')).toBe('/paper-bot');
     expect(screen.queryByRole('button', { name: 'Have a go' })).toBeNull();
     expect(screen.getByText('After you log one')).toBeTruthy();
   });
@@ -167,6 +167,49 @@ describe('the Practice page', () => {
     expect(loadReflections()['local-1']).toMatchObject({ plan: 'none', feeling: 'rushed' });
     expect(screen.getByText('Saved on this device.')).toBeTruthy();
     expect(screen.getByText('Only you see this; it is kept on this device only.')).toBeTruthy();
+  });
+
+  it('draws the three practice rows with a tile each, and ends on its one-sentence foot lines', async () => {
+    window.localStorage.setItem(
+      'lyra.trades.logs',
+      JSON.stringify([{ id: 'local-1', symbol: 'MDB', side: 'buy', notional_value: 300, quantity_delta: 1, fill_price: 300, cash_delta: -300, status: 'applied', source: 'chat', created_at: '2026-12-17T01:00:00Z', undone_at: null, currency: 'USD' }]),
+    );
+    render(<PracticeView read={ready} solo />);
+    await screen.findByRole('button', { name: /Reflect on a trade/ });
+    const rows = within(screen.getByRole('region', { name: 'More practice' })).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent?.replace(/Your MDB trade.*/, 'Your MDB trade'))).toEqual([
+      'What would you do?A past setup, then what happened',
+      'Try it with pretend moneyOpens the Paper Bot',
+      'Reflect on a tradeYour MDB trade',
+    ]);
+    // A compass, a flask and a book, as drawn; each row with its arrow.
+    expect(rows.map((row) => row.querySelector('svg')?.getAttribute('class')?.match(/lucide-[a-z-]+/)?.[0])).toEqual(['lucide-compass', 'lucide-flask-conical', 'lucide-book']);
+    for (const row of rows) expect(row.querySelector('svg.lucide-chevron-right')).toBeTruthy();
+    expect(screen.getByText(/Past data only; practice is not advice\./)).toBeTruthy();
+  });
+
+  // An account whose trade log could not be read may well have logged trades: "After you log one" would be untrue.
+  it('says the trades could not be read when the read fails, and not that none are logged', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+    try {
+      render(<PracticeView read={ready} solo={false} />);
+      expect(await screen.findByText('Your trades could not be read just now')).toBeTruthy();
+      expect(screen.queryByText('After you log one')).toBeNull();
+      expect(screen.queryByRole('button', { name: /Reflect on a trade/ })).toBeNull();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('says nothing about logged trades while they are still being read', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
+    try {
+      render(<PracticeView read={ready} solo={false} />);
+      const reflect = within(screen.getByRole('region', { name: 'More practice' })).getAllByRole('listitem')[2]!;
+      expect(reflect.textContent).toBe('Reflect on a trade');
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 
   it('"Clear this device" names the reflections, and the local copy carries them', () => {

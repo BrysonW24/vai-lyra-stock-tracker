@@ -85,6 +85,9 @@ export interface Inputs extends PulseInputs {
   events?: MarketEvent[];
   earnings?: Earning[];
   calendar?: CalendarItem[];
+  /** Set when the calendar or the results dates could not be read: an empty list then says nothing. */
+  calendarUnread?: boolean;
+  earningsUnread?: boolean;
   ipos?: Ipo[];
   mutedSymbols?: string[];
   mutedThemes?: string[];
@@ -128,6 +131,13 @@ const themes = [
   { id: 'robotics', terms: /\b(robot\w*|automation|humanoids?|autonomous)\b/i },
   { id: 'quantum', terms: /\b(quantum|qubits?|IonQ|Rigetti)\b/i },
   { id: 'ai', terms: /\b(AI|artificial intelligence|data cent(?:er|re)s?|OpenAI|Anthropic|GPU\w*)\b/i },
+  // The founder, 24 Dec 2026: "I also want Cyber added to themes". The world board already carries the theme (sixteen names).
+  // "Cyber" and "zero-day" count only with a security word beside them: a Cybertruck, Cyber Monday and zero-day options are not security news.
+  {
+    id: 'cybersecurity',
+    terms:
+      /\b(cyber[- ]?(?:security|attack\w*|crime\w*|criminals?|threats?|defen[cs]e|incidents?|espionage|insurance|breach\w*|warfare|resilience|stocks?|firms?|spending)|ransomware|malware|data breach(?:es)?|hack(?:ed|ers?)|hacking (?:group|gang|campaign|attack|spree)s?|zero[- ]day (?:flaw|bug|exploit|vulnerabilit(?:y|ies)|attack|hole)s?|CrowdStrike|Palo Alto Networks|Fortinet|Zscaler)\b/i,
+  },
 ];
 const deal =
   /\b(invest(?:s|ment|ing)?|funding|stake|backs|acqui\w+|merg\w+|partner\w*|contracts?|collaborat\w+|supply|deals?|orders?|ventures?|joint venture|signs|awards?|teams up|supplier\w*)\b/i;

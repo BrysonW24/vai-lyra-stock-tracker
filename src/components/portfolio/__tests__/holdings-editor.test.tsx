@@ -18,6 +18,9 @@ const solo = { mode: 'solo', generatedFrom: 'demo', portfolio: [] } as unknown a
 const tour = { mode: 'demo', generatedFrom: 'demo', portfolio: [] } as unknown as DashboardData;
 const account = (portfolio: unknown[]) => ({ mode: 'supabase', generatedFrom: 'supabase', portfolio }) as unknown as DashboardData;
 
+/** What Production serves on Look around. */
+const visitor = { mode: 'supabase', generatedFrom: 'supabase', portfolio: [], lookAround: true } as unknown as DashboardData;
+
 let calls: { url: string; method: string; body: Record<string, unknown> }[];
 const reply = (body: unknown) =>
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
@@ -63,6 +66,26 @@ describe('HoldingsEditor', () => {
     expect(calls).toEqual([]);
   });
 
+  it('on Production, Look around lists the holdings kept on this device, and one can be removed', async () => {
+    document.cookie = 'lyra_demo=1';
+    saveLocalHoldings([{ symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40, purchaseDate: '2026-11-03' }]);
+    render(<HoldingsEditor data={visitor} />);
+    expect((await screen.findAllByText('BHP.AX')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/No holdings yet/)).toBeNull();
+    press('BHP.AX details');
+    press('Remove BHP.AX');
+    press('Remove BHP.AX');
+    await waitFor(() => expect(loadLocalHoldings()).toEqual([]));
+    // Nothing is asked of an account a visitor does not have.
+    expect(calls).toEqual([]);
+  });
+
+  it('on Production, a visitor with nothing kept here is told so, not that the read failed', async () => {
+    render(<HoldingsEditor data={visitor} />);
+    expect(await screen.findByText('No holdings yet.')).toBeTruthy();
+    expect(screen.queryByText('Could not read your holdings.')).toBeNull();
+  });
+
   it('adds a holding on Look around without a request, where the account could only say sign in', async () => {
     document.cookie = 'lyra_demo=1';
     reply({ ok: false, error: 'Sign in to save your portfolio.' });
@@ -75,6 +98,26 @@ describe('HoldingsEditor', () => {
     await waitFor(() => expect(loadLocalHoldings()).toEqual([expect.objectContaining({ symbol: 'ZZZ', quantity: 2, averageBuyPrice: 3 })]));
     expect(calls).toEqual([]);
     expect(screen.queryByText(/sign in to save/i)).toBeNull();
+  });
+
+  it('on Production, a visitor can add a holding without its cost, and an account is still asked for the price', async () => {
+    document.cookie = 'lyra_demo=1';
+    reply({ ok: false, error: 'Sign in to save your portfolio.' });
+    const page = render(<HoldingsEditor data={visitor} />);
+    press('Add holding');
+    type(/ticker/i, 'zzz');
+    type(/quantity/i, '2');
+    fireEvent.click(screen.getByRole('checkbox', { name: /know my cost/i }));
+    press('Add holding');
+    // The device keeps "no cost saved" as 0, never a made-up price.
+    await waitFor(() => expect(loadLocalHoldings()).toEqual([expect.objectContaining({ symbol: 'ZZZ', quantity: 2, averageBuyPrice: 0 })]));
+    expect(calls).toEqual([]);
+    page.unmount();
+
+    document.cookie = 'lyra_demo=; max-age=0';
+    render(<HoldingsEditor data={account([])} />);
+    press('Add holding');
+    expect(screen.queryByRole('checkbox', { name: /know my cost/i })).toBeNull();
   });
 
   it('accepts grouped quantities on the compact add screen', async () => {

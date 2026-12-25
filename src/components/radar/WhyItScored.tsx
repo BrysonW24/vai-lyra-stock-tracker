@@ -128,13 +128,13 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
         <OpeningRow name="How this is counted">
           <div className="space-y-[8px]">
             {rate === null ? (
-              <p>Only {count} {plural} have a 20-day result so far.</p>
+              <p>Only {count} {counted.n === 1 ? `${plural.slice(0, -1)} has` : `${plural} have`} a 20-day result so far.</p>
             ) : (
               <>
                 <p>
                   {rate}% of {count} {plural} rose more than {WIN_THRESHOLD_PCT}% within 20 trading days.
                 </p>
-                <p>One stock can signal more than once, so the count overlaps.</p>
+                <p>A stock counts once in four weeks.</p>
               </>
             )}
             <p>Past results for {isSetup ? 'setups' : 'names'} like this, not a forecast for {signal.symbol}.</p>
@@ -152,7 +152,7 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
 /** When the score was read. A daily score belongs to a close, and prices may have been read long after it. */
 function readWords(signal: SignalRow, zone: string): string {
   const read = scannedWords(signal.lastUpdated, zone);
-  return signal.scoredOn === 'daily' && signal.scoredDay ? `Scored at the ${dayLabel(signal.scoredDay)} close, prices read ${read}` : `Scanned ${read}`;
+  return signal.scoredOn === 'daily' && signal.scoredDay ? `Scored at the ${dayLabel(signal.scoredDay)} close, Yahoo Finance prices read ${read}` : `Scanned ${read}`;
 }
 
 /**

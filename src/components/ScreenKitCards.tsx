@@ -6,7 +6,8 @@ import { useId, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { GitHubMark } from '@/components/GitHubMark';
-import { TickerLogo } from '@/components/TickerLogo';
+import { loadsAhead } from '@/components/kitLink';
+import { LogoTile } from '@/components/LogoTile';
 import { Action, ICON, IconTile, kitLabelClass, NOTICE_LINK, ScoreChip, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
 
 /** One name in the mover pair. The caller formats the move, sign included ("+8.7%", "-8.8%"). */
@@ -38,10 +39,13 @@ function MoverColumn({ label, movers, divided }: { label: string; movers: Mover[
           const inside = (
             <>
               <span className="flex min-w-0 items-center gap-2">
-                <TickerLogo symbol={mover.symbol} companyName={mover.company} size={28} drawn />
-                <span className="min-w-0 flex-1 truncate text-base font-semibold text-ink">{mover.symbol}</span>
-                {/* 14px, not the render's 16: at 375px wide, 16 cuts four-letter symbols beside "+12.3%"; 14 cuts only the widest five-letter ones. */}
-                <span className={`shrink-0 font-mono text-sub font-semibold tabular-nums ${MOVE_TONE[mover.tone]}`}>{mover.move}</span>
+                <LogoTile symbol={mover.symbol} name={mover.company} size="tile" />
+                {/* Neither is ever cut: where both do not fit on one line, the move goes under the symbol. */}
+                <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2">
+                  <span className="whitespace-nowrap text-base font-semibold text-ink">{mover.symbol}</span>
+                  {/* 14px, not the render's 16: at 375px wide a four-letter symbol then keeps "+12.3%" beside it. */}
+                  <span className={`whitespace-nowrap font-mono text-sub font-semibold tabular-nums ${MOVE_TONE[mover.tone]}`}>{mover.move}</span>
+                </span>
               </span>
               {second ? <span className="mt-0.5 block break-words text-xs text-ink-3">{second}</span> : null}
             </>
@@ -358,7 +362,7 @@ export function StatusCard({
           {link && linkRow ? (
             <li className="border-t border-line first:border-t-0">
               {link.href ? (
-                <Link href={link.href} className={STATUS_ROW_LINK}>
+                <Link href={link.href} prefetch={loadsAhead(link.href)} className={STATUS_ROW_LINK}>
                   <StatusRowLabel label={link.label} />
                 </Link>
               ) : (
@@ -373,7 +377,7 @@ export function StatusCard({
       {link && !linkRow ? (
         <div className="p-[16px]">
           {link.href ? (
-            <Link href={link.href} className={STATUS_LINK}>
+            <Link href={link.href} prefetch={loadsAhead(link.href)} className={STATUS_LINK}>
               {link.label}
             </Link>
           ) : (
@@ -544,7 +548,7 @@ export function NextSteps({ steps, label = 'Next steps' }: { steps: NextStep[]; 
         return (
           <li key={`${step.kind}-${step.label}`} className="min-w-0 max-w-full">
             {step.kind === 'go' && step.href ? (
-              <Link href={step.href} className={look}>
+              <Link href={step.href} prefetch={loadsAhead(step.href)} className={look}>
                 {inside}
               </Link>
             ) : (
@@ -559,7 +563,7 @@ export function NextSteps({ steps, label = 'Next steps' }: { steps: NextStep[]; 
   );
 }
 
-const NEXT_STEP_DOT = { setup: 'bg-blue', look: 'bg-accent', failed: 'bg-negative' } as const;
+const NEXT_STEP_DOT = { setup: 'bg-blue', look: 'bg-accent', failed: 'bg-negative', down: 'bg-negative' } as const;
 
 /**
  * One row of "Next for you", as ask-next-steps-v3.html draws it: a dot, one line of fact, one small line with
@@ -568,9 +572,14 @@ const NEXT_STEP_DOT = { setup: 'bg-blue', look: 'bg-accent', failed: 'bg-negativ
  * ("Open the trade check"). Not `NextSteps`, which is the row of chips under an answer in Ask.
  *
  * `kind` colours the dot and nothing else: `setup` (blue) to finish setting up, `look` (amber) for a fact about
- * a name, `failed` (red) for something that did not work. The words must say it too. Words wrap and are never
- * cut, and at 320 "Not now" drops under a long button. Goes in a `<ul>`, at most three rows, and the card's one
- * gradient, if it has one, is somewhere else. After "Not now" the caller takes the row away and moves focus.
+ * a name, `failed` (red) for something that did not work, `down` (red) for a holding that fell. The words must
+ * say it too. Words wrap and are never cut, and at 320 "Not now" drops under a long button. Goes in a `<ul>`, at
+ * most three rows, and the card's one gradient, if it has one, is somewhere else. After "Not now" the caller
+ * takes the row away and moves focus.
+ *
+ * Without `onNotNow` it is the row portfolio-v3.html draws in "Needs a look": the facts stay until they stop
+ * being true, so there is nothing to put away, and the one quiet button sits at the right of the words. Where
+ * the two do not fit side by side (a long button, or 320 wide) the button drops under the words, at the right.
  */
 export function NextStepRow({
   kind = 'look',
@@ -585,25 +594,44 @@ export function NextStepRow({
   /** The date or the detail under it: "Results on Wed 30 Dec · on your watchlist". */
   second: string;
   action: { label: string } & ({ href: string; prefetch?: boolean; onClick?: never } | { onClick: () => void; href?: never; prefetch?: never });
-  onNotNow: () => void;
+  /** Left out, the row has no "Not now" and its button sits at the right of the words. */
+  onNotNow?: () => void;
 }) {
+  const dot = <span aria-hidden data-step-dot={kind} className={`h-[10px] w-[10px] self-center rounded-full ${NEXT_STEP_DOT[kind]}`} />;
+  const words = (
+    <span className="min-w-0 [overflow-wrap:anywhere]">
+      <b className="block text-body font-semibold leading-[1.3] text-ink">{fact}</b>
+      <span className="mt-[2px] block text-small text-ink-3">{second}</span>
+    </span>
+  );
+  const button =
+    action.href !== undefined ? (
+      <Action quiet href={action.href} prefetch={action.prefetch} className="max-w-full">
+        {action.label}
+      </Action>
+    ) : (
+      <Action quiet onClick={action.onClick} className="max-w-full">
+        {action.label}
+      </Action>
+    );
+  if (!onNotNow) {
+    return (
+      <li data-step-button="beside" className="flex flex-wrap items-center justify-end gap-x-[12px] gap-y-[8px] border-b border-line py-[12px] last:border-b-0">
+        {/* The words keep 11rem before the button drops under them, so neither is squeezed. */}
+        <span className="grid min-w-[min(100%,11rem)] flex-1 grid-cols-[10px_minmax(0,1fr)] gap-x-[12px]">
+          {dot}
+          {words}
+        </span>
+        {button}
+      </li>
+    );
+  }
   return (
     <li className="grid grid-cols-[10px_minmax(0,1fr)] gap-x-[12px] border-b border-line py-[12px] last:border-b-0">
-      <span aria-hidden data-step-dot={kind} className={`h-[10px] w-[10px] self-center rounded-full ${NEXT_STEP_DOT[kind]}`} />
-      <span className="min-w-0 [overflow-wrap:anywhere]">
-        <b className="block text-body font-semibold leading-[1.3] text-ink">{fact}</b>
-        <span className="mt-[2px] block text-small text-ink-3">{second}</span>
-      </span>
+      {dot}
+      {words}
       <span className="col-start-2 mt-[8px] flex min-w-0 flex-wrap items-center gap-x-[12px] gap-y-[4px]">
-        {action.href !== undefined ? (
-          <Action quiet href={action.href} prefetch={action.prefetch} className="max-w-full">
-            {action.label}
-          </Action>
-        ) : (
-          <Action quiet onClick={action.onClick} className="max-w-full">
-            {action.label}
-          </Action>
-        )}
+        {button}
         {/* Three rows would have three "Not now" buttons: each says aloud which one it puts away. */}
         <TextAction label="Not now" ariaLabel={`Not now: ${fact}`} onClick={onNotNow} />
       </span>
@@ -707,7 +735,7 @@ export function AnswerSources({ sources, label = 'Where this came from' }: { sou
 export function TickerHead({ symbol, company, score }: { symbol: string; company?: string; score?: number | null }) {
   return (
     <div className="flex items-center gap-[12px]">
-      <TickerLogo symbol={symbol} companyName={company} size={36} drawn />
+      <LogoTile symbol={symbol} name={company} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-body font-semibold text-ink">{symbol}</span>
         {company ? <span className="block truncate text-xs text-ink-3">{company}</span> : null}
@@ -1064,10 +1092,13 @@ export function FactorMeters({ factors, label }: { factors: Factor[]; label?: st
             <span className="flex items-baseline justify-between gap-[12px] text-sub">
               <span className="min-w-0 font-semibold text-ink">{name}</span>
               {/* A long reading wraps at 60% of the row. A shorter one never gives way: beside a long name, the name wraps. */}
-              <span className="max-w-[60%] shrink-0 break-words text-right text-ink-2">
-                {reading}
-                {shown === null ? null : <span className="sr-only">, {shown} of 100</span>}
-              </span>
+              <span className="max-w-[60%] shrink-0 break-words text-right text-ink-2">{reading}</span>
+              {/*
+                The bar in words, for a screen reader. It follows the reading and is not inside it: hidden words
+                inside the reading's box are still laid out at their full width, so the reading measured wider than
+                its box on a page that draws the meters as it loads (/themes/agi-infrastructure, "93px in 18px").
+              */}
+              {shown === null ? null : <span className="sr-only">, {shown} of 100</span>}
             </span>
             <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-well">
               {shown ? <span className="block h-full rounded-full bg-blue" style={{ width: `${shown}%` }} /> : null}

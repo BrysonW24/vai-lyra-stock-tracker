@@ -68,8 +68,20 @@ describe('golden days', () => {
     const why = story.beats[1].facts;
     expect(why).toHaveLength(1);
     expect(why[0].text).toBe('Reported as: “Wall Street slides as Treasury yields jump” - Reuters, Thu, 10 Dec, 4:00 pm.');
-    expect(why[0].source).toEqual({ name: 'Reuters', url: 'https://example.com/a' });
+    expect(why[0].source).toEqual({ name: 'Reuters', url: 'https://example.com/a', publishedAt: '2026-12-10T05:00:00.000Z' });
     expect(story.beats[0].facts.map((f) => f.kind)).toEqual(['index_move', 'regime', 'cross_asset']);
+  });
+
+  it('a name whose move is not known is never the biggest move, never 0.0%, and is said to be not read', () => {
+    const story = composeStory(base({ signals: [sig('NVDA', Number.NaN), sig('AMD', -6.4)], held: ['NVDA', 'AMD'] }));
+    const moved = story.beats.flatMap((beat) => beat.facts).filter((fact) => fact.kind === 'name_move');
+    expect(moved.map((fact) => fact.symbols)).toEqual([['AMD']]);
+    const text = renderStoryText(story);
+    expect(text).toContain("NVDA (held): score 62 (+3), watchlist setup, day's move not read.");
+    expect(text).not.toMatch(/NVDA[^.]*0\.0%|NaN/);
+    // With no move known for any name there is no biggest move to tell.
+    const none = composeStory(base({ signals: [sig('NVDA', Number.NaN)] }));
+    expect(none.beats.flatMap((beat) => beat.facts).some((fact) => fact.kind === 'name_move')).toBe(false);
   });
 
   it('a held name that moves with no headline says there is no clear reason, and invents none', () => {
@@ -150,6 +162,8 @@ describe('golden days', () => {
     expect(fact?.text).toBe('3 sources active on NVDA in the 10 trading days to Wed, 9 Dec: company filings, contract awards, news.');
     expect(fact?.text).not.toMatch(/hype|will|expect|bullish|bearish|2026-12-09/i);
     expect([fact?.source.url, ...(fact?.moreSources ?? []).map((s) => s.url)]).toEqual(['https://www.sec.gov/x', 'https://usaspending.gov/y', 'https://theverge.com/z']);
+    // Each source keeps its own read time, not the newest one's.
+    expect([fact?.source.readAt, ...(fact?.moreSources ?? []).map((x) => x.readAt)]).toEqual(['2026-12-09T20:00:00Z', '2026-12-09T22:00:00Z', '2026-12-09T23:00:00Z']);
     expect(story.beats.find((b) => b.beat === 'yours')!.facts.some((f) => f.kind === 'crossover')).toBe(false);
   });
 
@@ -294,5 +308,23 @@ describe('a Friday headline is still told on the Tuesday after a holiday Monday'
     expect(facts.some((f) => f.kind === 'headline')).toBe(true);
     const noClose = buildFacts(base({ now, snapshot: snapshot({ sp500ChangePct: -2, capturedAt: '2027-01-15T21:05:00Z' }), headlines: [friday], previousCloseAt: null }));
     expect(noClose.some((f) => f.kind === 'headline')).toBe(false); // without a close, the 36 hour cap still applies
+  });
+});
+
+describe('when a fact was read', () => {
+  it('keeps an event to come apart from when its date was read', () => {
+    const event = (readAt?: string | null) => buildFacts(base({ catalysts: [{ ...nvdaEarnings, readAt }] })).find((f) => f.kind === 'catalyst')!;
+    expect(event('2026-12-09T20:00:00Z').observedAt).toBe('2026-12-09T20:00:00Z');
+    expect(event('2026-12-09T20:00:00Z').values.date).toBe('2026-12-16');
+    expect(event(null).observedAt).toBe('');
+    expect(event().observedAt).toBe('');
+  });
+
+  it('keeps the two newest headlines, newest first, by when they were published', () => {
+    const heads = [30, 2, 9].map((hours) => ({ ...headline(`Wall Street slides ${hours}`, hours), url: `https://example.com/${hours}` }));
+    const why = buildFacts(base({ snapshot: snapshot({ sp500ChangePct: -2.1 }), headlines: heads })).filter((f) => f.kind === 'headline');
+    expect(why.map((f) => f.source.url)).toEqual(['https://example.com/2', 'https://example.com/9']);
+    expect(why.map((f) => f.observedAt)).toEqual(['', '']);
+    expect(why[0]!.source.publishedAt).toBe(heads[1]!.at);
   });
 });

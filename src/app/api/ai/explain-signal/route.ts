@@ -6,6 +6,7 @@ import { resolveAiCredentials } from '@/lib/ai/credentials';
 import { freePoolAvailable } from '@/lib/ai/free-pool';
 import { guardAiRoute } from '@/lib/api/ai-guard';
 import { buildLiveSignal } from '@/lib/live-signals';
+import { isTickerSymbol } from '@/lib/recent-tickers';
 
 /**
  * AI phrasing for ONE signal, for the SignalDrawer. Grounding is SERVER-OWNED: the
@@ -26,7 +27,7 @@ interface ExplainSignalRequest {
   asked?: boolean;
 }
 
-const SYMBOL_RE = /^[A-Z0-9.\-]{1,10}$/;
+const MAX_SYMBOL_LENGTH = 10;
 
 /** Long enough for the free pool's own deadline (35 s) plus the work around it. */
 export const maxDuration = 60;
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest) {
     const { symbol: raw, ai } = guard.body;
 
     const symbol = typeof raw === 'string' ? raw.toUpperCase().trim() : '';
-    if (!SYMBOL_RE.test(symbol) || !ai) {
+    if (!isTickerSymbol(symbol) || symbol.length > MAX_SYMBOL_LENGTH || !ai) {
       return NextResponse.json({ ok: false, reason: 'disabled' });
     }
 

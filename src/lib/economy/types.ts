@@ -9,9 +9,9 @@
  *
  * Three rules, inherited from the honesty audits and the repo doctrine:
  *
- * 1. EVERY FIGURE IS LIVE OR ABSENT. There is no seeded fallback in here. A series that
+ * 1. EVERY FIGURE WAS READ FROM ITS AGENCY, OR IT IS ABSENT. There is no seeded fallback in here. A series that
  *    fails to fetch becomes `provenance: 'unavailable'` with a NaN value and is NAMED in
- *    the read as missing. A macro page that invents a GDP number is worse than no page.
+ *    the read as missing, unless the page asks for the last figure read, which says so with its date. A macro page that invents a GDP number is worse than no page.
  * 2. THE ENGINE DECIDES, THE COPY EXPLAINS. Verdicts come from documented thresholds over
  *    real values (`read.ts`), never from stored prose. The 2026-08-11 audit deleted the one
  *    hardcoded joined read ("a supportive backdrop for risk") precisely because it survived
@@ -24,8 +24,12 @@
  * to do about it.
  */
 
-/** Where a number came from. There is no 'sample': a figure is live or it is absent. */
-export type EconomyProvenance = 'live' | 'unavailable';
+/**
+ * Where a number came from. There is no 'sample'. 'kept' is the last figure Lyra read from the agency, shown
+ * because the agency did not answer this time, or the same figure read from the RBA's tables in its place: only a page that asks for kept figures gets one, and nothing that
+ * reads 'live' (a verdict, a move, a message) takes it as new.
+ */
+export type EconomyProvenance = 'live' | 'kept' | 'unavailable';
 
 /** Direction of the latest move. Never coloured good/bad - a rise in unemployment and a rise
  *  in GDP both point up and mean opposite things (the same rule the macro strip follows). */
@@ -62,6 +66,11 @@ export interface EconomyIndicator {
   period: string;
   direction?: EconomyDirection;
   provenance: EconomyProvenance;
+  /**
+   * Only when `provenance` is 'kept': when it was read, and the first newer release due since (ISO day), when one is held.
+   * `via` is the RBA table it was read from ("G4") when the agency's own figure came through the RBA (stand-ins.ts).
+   */
+  kept?: { readAt: string; newerDue?: string; via?: string };
   /** What this measures - one sentence, read once, no jargon. */
   measures: string;
   /** Publishing agency. */

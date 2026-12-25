@@ -88,6 +88,8 @@ export interface PortfolioHolding {
   symbol: string;
   quantity?: number;
   averageBuyPrice?: number;
+  /** Fees paid on it, carried from this device. Setup does not ask for them. */
+  brokerageFee?: number;
   purchaseDate?: string;
   notes?: string;
   // Display metadata captured at add-time from the on-demand ticker lookup.
@@ -149,6 +151,13 @@ export interface OnboardingState {
   strategy?: StrategySelection;
   watchlist: WatchlistItem[];
   portfolio: PortfolioHolding[];
+  /** The holdings and names kept on this device were put in this run, so one taken off here stays off. */
+  broughtFromDevice?: boolean;
+  /**
+   * Questions this run does not ask, because this device already had the answer when the account was made
+   * (look-around-v3.html, frame 8). Skipping setup never clears one of these.
+   */
+  have?: Array<'markets' | 'watchlist' | 'holdings'>;
   capital?: CapitalContext;
   /** The currency Money opened on ('' when the saved one could not be read), so one the reader picks is told from it. */
   openedCurrency?: string;

@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { cookies } from 'next/headers';
 import { demoDashboardData } from '@/lib/demo-data';
 import { byScoreDesc, isKnown } from '@/lib/score-words';
 import { cached } from '@/lib/cache';
@@ -14,10 +15,11 @@ import { RISK_READ } from '@/lib/portfolio-actions';
 import { lookupMarketQuote, type MarketQuote } from '@/lib/market/quote';
 import { tradeCurrency } from '@/lib/symbols';
 import { splitHistories, withSplits } from '@/lib/holding-splits-server';
-import { dayChangeOf } from '@/lib/day-change';
+import { dayMove } from '@/lib/day-move';
 import { laterDate, readLevel, type SplitHistory } from '@/lib/level-splits';
 import { pickLatestRun } from '@/lib/latest-run';
 import { readScanCoverage } from '@/lib/scan-coverage';
+import { SAMPLE_LOTS } from '@/lib/sample-book';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
 import { momentumWords } from '@/lib/ticker-screen';
@@ -269,9 +271,9 @@ export function latestSignals(records: SignalRecord[], tickers: TickerSetting[])
       close: numberFromPayload(record.raw_payload, 'close'),
       // Unmeasured stays NaN (renders '-'); a 0 here read as a flat hour that was never measured.
       priceChange1h: nullableNumberFromPayload(record.raw_payload, 'price_change_1h') ?? Number.NaN,
-      priceChange1d: numberFromPayload(record.raw_payload, 'price_change_1d'),
-      // The 0 above stands in for a missing figure on other screens; the book's move must tell the two apart.
-      ...(nullableNumberFromPayload(record.raw_payload, 'price_change_1d') === null ? { dayChangeUnread: true as const } : {}),
+      // The scanner stores no day change: it is read from daily prices after this (applyLiveSignals). A row those
+      // prices do not answer for keeps NaN, so its move is not known on every screen.
+      priceChange1d: nullableNumberFromPayload(record.raw_payload, 'price_change_1d') ?? Number.NaN,
       rsi: numberFromPayload(record.raw_payload, 'rsi_14'),
       previousRsi: numberFromPayload(record.raw_payload, 'previous_rsi_14'),
       rsiDelta: numberFromPayload(record.raw_payload, 'rsi_delta'),
@@ -501,12 +503,13 @@ function mapPortfolio(
         suggestedAction: scanned ? suggestion : 'Price only',
         scanned,
         currency: tradeCurrency(position.symbol, quote?.currency),
-        priceAsOf: overlay?.current_price != null ? overlay.candle_time : signal?.lastUpdated ?? null,
+        // The quote's own time for a name the scan does not cover, as Solo keeps it: without it the day is not known.
+        priceAsOf: overlay?.current_price != null ? overlay.candle_time : signal?.lastUpdated ?? quote?.asOf ?? null,
         ...(overlay?.current_price == null && signal?.priceDay ? { priceBarDay: signal.priceDay, priceFinal: signal.priceFinal } : {}),
         ...(!scanned && quote?.sessionDate ? { priceSessionDate: quote.sessionDate, priceSource: quote.source } : {}),
         // The quote that priced an unscanned name also carries its day's change. Without it here the book's move on
         // Home was blank for any account holding a name outside the scan list (24 Dec).
-        ...(!signal ? { dayChangePct: dayChangeOf(false, null, quote?.changePercent) } : {}),
+        ...(!signal ? { dayChangePct: dayMove(position.symbol, { quote })?.pct ?? null } : {}),
         explanation: explanationFromPayload(overlay?.explanation ?? null, action),
         purchaseDate: position.purchase_date,
         notes: position.notes,
@@ -569,7 +572,7 @@ function mapWatchlist(
         ...(reading?.note ? { levelNote: reading.note } : {}),
         ...(unchecked ? { levelUnchecked: true } : {}),
         currentPrice,
-        dayChangePct: dayChangeOf(scanned, signal?.priceChange1d, quotes.get(item.symbol)?.changePercent),
+        dayChangePct: dayMove(item.symbol, scanned ? { signal } : { quote: quotes.get(item.symbol) })?.pct ?? null,
         distanceToTarget:
           reading?.state === 'as_set' && !moved ? (overlay?.distance_to_target_price_pct ?? (quoted != null ? distance : Number.NaN)) : reading?.state === 'converted' || reading?.state === 'as_set' ? distance : Number.NaN,
         // The Setup column follows the same recomputed signal as the name page. The
@@ -589,7 +592,7 @@ function mapWatchlist(
         // never set (2026-08-14 audit).
         targetSignalScore: item.target_signal_score ?? DEFAULT_TARGET_SIGNAL_SCORE,
         scanned,
-        priceAsOf: overlay?.current_price != null ? overlay.candle_time : signal?.lastUpdated ?? null,
+        priceAsOf: overlay?.current_price != null ? overlay.candle_time : signal?.lastUpdated ?? quotes.get(item.symbol)?.asOf ?? null,
         ...(overlay?.current_price == null && signal?.priceDay ? { priceBarDay: signal.priceDay, priceFinal: signal.priceFinal } : {}),
         ...(!scanned && quotes.get(item.symbol)?.sessionDate ? { priceSessionDate: quotes.get(item.symbol)?.sessionDate, priceSource: quotes.get(item.symbol)?.source } : {}),
         rsi: signal?.rsi ?? readings?.rsi ?? Number.NaN,
@@ -796,6 +799,21 @@ export function soloShellRow(symbol: string, companyName: string): SignalRow {
   };
 }
 
+/**
+ * A visitor on Look around: the tour's cookie and no session. A caller outside a request is not a visitor.
+ * Nor is a session that could not be read (a refused read or refresh: 429, 401, 403): that reader may have an
+ * account, and must never be shown the holdings kept on this device as if they had none.
+ */
+async function isLookingAround(userId: string | null, sessionError: { name?: string } | null | undefined): Promise<boolean> {
+  if (userId) return false;
+  if (sessionError && sessionError.name !== 'AuthSessionMissingError') return false;
+  try {
+    return (await cookies()).get('lyra_demo')?.value === '1';
+  } catch {
+    return false;
+  }
+}
+
 async function loadDashboardData(history?: DashboardPriceHistory): Promise<DashboardData> {
   // Cookie-aware server client: RLS scopes private rows to the signed-in user. When
   // Supabase isn't configured we stay in demo mode.
@@ -940,9 +958,11 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
     return {
       generatedFrom: 'supabase',
       mode: 'supabase',
+      ...((await isLookingAround(userId, userError)) ? { lookAround: true as const } : {}),
       fx,
       baseCurrency: constraints ? (constraints.baseCurrency ?? null) : undefined,
       cashAvailable: typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : undefined,
+      maxPositionPct: constraints?.maxPositionSizePct ?? undefined,
       latestRun,
       signals: liveSignals,
       alerts,
@@ -961,3 +981,29 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
 
 /** One read of the dashboard per request: a page and the components it renders share it. */
 export const getDashboardData = cache(loadDashboardData);
+
+/**
+ * The sample portfolio for a visitor on Look around, and null for everyone else. It is read as an account's rows are:
+ * the scan's price or a quote, the share splits, the weights. It is never put in `data.portfolio`: Ask, Updates,
+ * Calendar and Charts read that as what the reader holds, and nobody holds this. A page that draws it says it is a sample.
+ */
+export const getSampleBook = cache(async (): Promise<PortfolioHolding[] | null> => {
+  const data = await getDashboardData();
+  if (!data.lookAround) return null;
+  const signalsBySymbol = new Map(data.signals.map((signal) => [signal.symbol, signal]));
+  const retired = new Set(data.retiredSymbols ?? []);
+  const lots = SAMPLE_LOTS.map((lot): PortfolioPositionRecord => ({
+    id: `sample-${lot.symbol}`,
+    symbol: lot.symbol,
+    quantity: lot.quantity,
+    average_buy_price: lot.averageBuyPrice,
+    brokerage_fee: lot.brokerageFee,
+    purchase_date: lot.purchaseDate,
+    notes: null,
+    is_active: true,
+  }));
+  const quotes = await quoteUnscanned(lots.map((lot) => lot.symbol), signalsBySymbol, retired);
+  const rows = await withSplits(mapPortfolio(lots, [], signalsBySymbol, quotes), retired);
+  // No row id: there is no stored row for a page to change or remove.
+  return rows.map((holding) => ({ ...holding, id: null }));
+});

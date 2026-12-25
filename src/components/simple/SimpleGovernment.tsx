@@ -3,10 +3,12 @@
 import { useEffect, useState } from 'react';
 import { Layers } from 'lucide-react';
 import { PlainRow } from '@/components/ScreenKit';
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { SimpleSection } from '@/components/simple/SimpleSection';
+import { readLine, useReaderZone } from '@/components/useReadClock';
 
-/** How many awards the feed holds, or how the read stands. */
-type AwardRead = number | 'reading' | 'failed';
+/** How many awards the feed holds and when it was read, or how the read stands. */
+type AwardRead = { count: number; readAt: string | null; part: boolean } | 'reading' | 'failed';
 
 /** Don't hold Home behind the multi-batch USAspending read. Only an enabled card asks for it. */
 function useAwardCount(): AwardRead {
@@ -25,7 +27,7 @@ function useAwardCount(): AwardRead {
         if (!result.ok || !Array.isArray(result.awards) || !['live', 'none'].includes(result.source)) {
           throw new Error('Invalid awards response');
         }
-        if (!controller.signal.aborted) setRead(result.awards.length);
+        if (!controller.signal.aborted) setRead({ count: result.awards.length, readAt: typeof result.fetchedAt === 'string' ? result.fetchedAt : null, part: result.readStatus === 'partial' });
       } catch {
         if (!controller.signal.aborted) setRead('failed');
       } finally {
@@ -45,11 +47,13 @@ function useAwardCount(): AwardRead {
  * The feed keeps each company's three largest contracts of the last two years, dated by when the work
  * starts, so it cannot say how many came this week. This is the figure /awards opens with.
  */
-function awardWords(read: AwardRead): string {
+function awardWords(read: AwardRead, zone: string): string {
   if (read === 'reading') return 'Checking USAspending';
   if (read === 'failed') return 'Awards did not load';
-  if (read === 0) return 'No award records available';
-  return `${read} ${read === 1 ? 'award' : 'awards'} on record`;
+  // Some companies have no answer yet, so this is neither the count nor a "none".
+  if (read.part) return read.count === 0 ? 'Not every company read yet' : `At least ${read.count} ${read.count === 1 ? 'award' : 'awards'} on record`;
+  if (read.count === 0) return 'No award records available';
+  return [`${read.count} ${read.count === 1 ? 'award' : 'awards'} on record`, readLine('USAspending', read.readAt, zone) ?? 'USAspending'].join(' · ');
 }
 
 /** "Power Grid leads", or both names when two share the top score: a tie is never drawn as one leader. */
@@ -75,13 +79,14 @@ export function SimpleGovernment({
   leaders: readonly string[];
 }) {
   const awards = useAwardCount();
+  const zone = useReaderZone();
   const header = { title: 'Government money and themes', icon: Layers, group: 'discover', href: '/awards', linkLabel: 'All awards' } as const;
-  if (awards === 0 && backed === 0 && leaders.length === 0) return <SimpleSection {...header} sub="Nothing new this week" />;
+  if (typeof awards === 'object' && !awards.part && awards.count === 0 && backed === 0 && leaders.length === 0) return <SimpleSection {...header} sub="Nothing new this week" />;
   return (
     <SimpleSection {...header} rows>
       <ul>
-        <PlainRow name="Where government money went" second={awardWords(awards)} href="/awards" chevron tall />
-        <PlainRow name="Small companies with backing" second={backed === 0 ? 'None in the research' : `${backed} ${backed === 1 ? 'name' : 'names'}`} href="/small-caps" chevron tall />
+        <PlainRow name="Where government money went" second={awardWords(awards, zone)} href="/awards" chevron tall />
+        <PlainRow name="Small companies with backing" second={backed === 0 ? 'None in the research' : `${backed} ${backed === 1 ? 'name' : 'names'} in Lyra's ${RESEARCH_AS_OF} research`} href="/small-caps" chevron tall />
         <PlainRow name="Themes running now" second={leadWords(leaders)} href="/themes" chevron tall />
       </ul>
     </SimpleSection>

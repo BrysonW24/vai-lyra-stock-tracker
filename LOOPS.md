@@ -30,7 +30,7 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | 4 | Notification delivery | every event + nightly sweep | `notification_deliveries`, `notification_engagements` | sweep, relevance tuning | `/notification-health` chain |
 | 4b | Messaging loop report | every send, rating, stop, pause and trade logged within a day; Friday evening's circle read call | Redis `lyra:msg:<day>` (counts by type and channel only, 120 days) | the circle's owners on Friday evening, only when `LOOP_REPORT_ENABLED=1` (`loop-report.ts` names the type doing worst); a person changes that message | `src/lib/messaging/__tests__` |
 | 5 | Scout (notice-create-learn) | nightly 22:05 UTC | `scout_items`, `scout_runs`, ideas, source scores, stoplist | Scout-tab proposals, next night's clustering | zero-writes guards, saturation flags |
-| 5b | Daily news (ahead of the 8am, 12pm and 6pm reads) | `daily-news.yml` at 19:40, 23:40 and 05:40 UTC, every day | `news_items`, `ticker_news_map`, `hype_scores`, `scout_items` (items only: no ledger row or idea cards) | the Telegram reads and the news surfaces; the nightly scout's drumbeat window | a failed run pages ops; the nightly's `check:data-economics` watches the two tables |
+| 5b | Daily news (ahead of the 8am, 12pm and 6pm reads) | `daily-news.yml` at 19:40, 23:40 and 05:40 UTC, every day | `news_items`, `ticker_news_map`, `hype_scores`, `scout_items` (items only: no ledger row or idea cards), `scout_theme_days` (which feeds answered) | the Telegram reads and the news surfaces; the nightly scout's drumbeat window | a failed run pages ops; the nightly's `check:data-economics` watches the two tables |
 | 6 | Macro + calendar | hourly snap + seasonal crons | `market_context_snapshots`, calendar events | dashboard strips, loop 3 baselines | RBA no-number degradation |
 | 7 | Horizon-2 workers | nightly 22:05 UTC | events, IPOs, fundamentals, news, hype | calendar, radar, detail pages | worker-failures reporter |
 | 8 | AI copilot | user chat | `chat_turns`, `ai_runs`, the pool's daily tally (Redis) | twin memory, gap-miner, `/ai-ops` (last 30 days of `ai_runs`, last 7 of the tally), the ops chat | budgets, injection fence, `model-door.test.ts`, eval sets, `/ai-quality` |
@@ -41,7 +41,7 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | 12 | Agent learning | every incident / verifier kill | `harness-incidents.jsonl`, `.claude/content-rules.jsonl` | next session, next draft workflow | `check:ledgers` |
 | 12b | Reader feedback (GitHub issues; the digest is OFF until `ENABLE_FEEDBACK_DIGEST`) | a reader posts from the feedback box, or approves the post Ask draws from their own words; `feedback-digest.yml` at 21:23 UTC every day | GitHub issues labelled `beta`; one comment a day on the pinned "Feedback digest" issue, none on a day with nothing | `/feedback-loop`, which starts from the digest and closes each issue with the version that fixes it; the reader, on the issue itself | `feedback-digest.test.mjs`, the workflow's failure pager |
 | 13 | Emerging Winner model lifecycle (shadow-live) | nightly 22:05 UTC (score + monitor); manual/periodic retrain | `emerging_winner_runs`, `emerging_winner_predictions`, `emerging_winner_outcomes`, frozen `emerging-winner-model.json` | `classify()` inference, `monitor.py` (drift-guard + live calibration), `assemble_training_rows` retrain, Emerging Winners surface | worker-failures reporter, append-only ledger trigger, drift guard (frozen == served), shadow gate, `check:data-economics` |
-| 14 | Indicators (deterministic facts for 100 market charts and 60 funds, and a checked daily read) | `indicators.yml` at 21:10 UTC Mon-Fri | `indicator_days` (one row per chart per new bar, kept 35 days), `indicator_summaries` (the day's compiled summary and its read, kept 400 days), `stock_scanner_runs` rows with `job_name = indicators` (current count, rows written, charts not current or not read) | the next run (each chart's last stored session, so a change is reported once); the read step (the summary, once a day); no screen or message reads `read_text` yet | `test_indicator_facts.py`, `test_indicator_registry.py`, `test_indicator_job.py`, `test_indicator_read.py`, `check:data-economics` (both budgets), the workflow's failure pager |
+| 14 | Indicators (deterministic facts for 200 market charts and 60 funds, and a checked daily read) | `indicators.yml` at 21:10 UTC Mon-Fri | `indicator_days` (one row per chart per new bar, kept 35 days), `indicator_summaries` (the day's compiled summary and its read, kept 400 days), `indicator_connections` (how the charts connect, 49 rows replaced in place), `stock_scanner_runs` rows with `job_name = indicators` (current count, rows written, charts not current or not read) | the next run (each chart's last stored session, so a change is reported once); the read step (the summary, once a day); no screen or message reads `read_text` yet | `test_indicator_facts.py`, `test_indicator_registry.py`, `test_indicator_job.py`, `test_indicator_read.py`, `check:data-economics` (both budgets), the workflow's failure pager |
 
 Loops 1-2-3-4 are one circle (scan -> label -> coach -> deliver -> engage). Loop 5 is its own
 circle. Loops 10-11-12 are the meta-circle that keeps the first nine honest.
@@ -115,7 +115,8 @@ label forward returns: 1d / 5d / 20d / 60d  -->  signal_outcomes (upsert; resolv
   |                                              never change again - the distilled learning)
   |   each with its yardsticks: the average scanned name and QQQ over the same hours
   |   (outcome_baseline.py) --> "Against the market" on /track-record, whose pass mark is in
-  |   src/lib/score-test.ts and was written before any result was seen
+  |   src/lib/score-test.ts and was written before any result was seen. Each stock counts once in
+  |   each four-week stretch; that count came after, so the first one is always shown beside it
   v
 coaching follow-ups (5-day "how did that         send_followups() -> loop 4
 setup actually go" messages, 14d max age,
@@ -664,8 +665,8 @@ NOTICE (every night)
   Finnhub key)                                          providers.py
   |
   v
-  dedupe -> deterministic attach to vertical themes     attach.py (keyword index from
-  (attach-exception ledger enforced - a corrected        generated JSON; exceptions from
+  dedupe -> deterministic attach to vertical themes     attach.py (theme_phrases.py +
+  (attach-exception ledger enforced - a corrected        company names; exceptions from
   mis-attach can never recur)                            scout_attach_exceptions)
   |
   v
@@ -676,6 +677,10 @@ NOTICE (every night)
   |
   v
   persist scout_items (90d retention, nightly prune)
+  |
+  +-> scout_theme_days: stories per feed per day, by      theme_days.py (4 feeds; every
+  |   theme, kept for good. Numbers only. No row = the    run marks who answered, the
+  |   feed was not read, never a quiet day                nightly counts the last 7 days)
   |
   v
   14-day unmapped window (5,000 cap, saturation-loud)
@@ -739,6 +744,11 @@ four weekday crons:      world_sessions (each market's completed daily close)  w
 Vercel cron 13:00 UTC:   /api/ingestion/gov-awards - daily federal-award pull (6h-cached,
                            live/mixed/sample provenance) -> ingestion proof surfaces
 ```
+
+daily 01:50 UTC:           economy-figures.yml -> POST /api/ingestion/economy -> every ABS series
+                           -> shared store (Redis, 120 days from the last good read, no table)
+                           -> /economy and the Chart Pack read it first; with no ABS copy, six figures
+                           come from the RBA's tables, marked so (src/lib/economy/stand-ins.ts)
 
 hand-kept release dates:  the "Next figures" line on /economy tiles (src/lib/economy/release-dates.ts)
                            RBA board decision days + ABS CPI / labour force / WPI / national accounts
@@ -993,13 +1003,15 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
 
 ```text
 21:10 UTC Mon-Fri:   indicators.yml -> workers/indicators/main.py
-                       lyra-harness/indicators.json (100 charts, 60 funds)   registry.py refuses a
+                       lyra-harness/indicators.json (200 charts, 60 funds)   registry.py refuses a
                                                                            registry that does not hold
                        fetch, in memory only (no candle stored):          sources.py
-                         Yahoo chart endpoint, 10 years daily, 0.4 s apart (~226 calls: the charts,
+                         Yahoo chart endpoint, 10 years daily, 0.4 s apart (~285 calls: the charts,
                            both sides of each ratio, the funds no chart covers, the 99-name US scan list)
                          US Treasury par and real yield curve CSVs (11 years each)
                          RBA tables F1, F2, F11.1
+                         ECB reference rates and yield curves, Japan's Ministry of Finance, Bank of Canada,
+                           Norges Bank, US Office of Financial Research: one or two files each, up to 3 tries
                        compile (pure)                                       compile.py + facts.py
                          per chart: trend by day/week/month, against the 50 and 200 day, from the high,
                          new extremes, momentum turning, 20 session change, divergence from its pair,
@@ -1008,13 +1020,21 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                          -> current or not (behind, not updating, not read, too short); an exchange
                             none of whose charts traded the session (a two-day close) is held to the
                             last session it did trade, up to 3 weekdays back, and named in the summary;
-                            past that its charts read "exchange_closed_or_feed_stopped"
+                            past that the summary names its charts "exchange_closed_or_feed_stopped"
+                            and their rows say "behind"
                          -> settle check: yesterday's stored closes against today's fetch, counted
                          -> one summary: counts per class, highs and lows, this week's turns, biggest
                             moves, diverging pairs, quotable changes, what is not current
                        store: new bars only -> indicator_days; the summary -> indicator_summaries
                        prune: indicator_days older than 35 days, indicator_summaries older than 400
-                       under 90 current charts: stored anyway, then the run fails -> failure pager
+                       one publisher nothing could be read from (sources_down): its charts are set aside,
+                         9 in 10 of the rest must be current, and the read names it; only one a day,
+                         never Yahoo, and never under 90 charts
+                       under 9 in 10 current charts: stored anyway, then the run fails -> failure pager
+                       connections (connections.py, lyra-harness/connections.json): fixed links and routes,
+                         rank strength by day, week and month, times out of times against the usual rate,
+                         Holm's correction over every step -> indicator_connections, replaced in place;
+                         a fault here is reported and never costs the day's facts
                      -> workers/indicators/indicator_read.py (same job, next step, runs even then;
                         OFF until ENABLE_INDICATOR_READ is 'true': the coverage standard comes first)
                        the day's summary -> numbered facts, written by code    read_guard.py
@@ -1022,7 +1042,7 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                        guard: a name, number or direction not in its cited facts, a forecast, advice, a
                          target or a market label -> sentence dropped; under 2 left -> next model
                        read = kept sentences + a last line written by code -> indicator_summaries.read_*
-                       under 90 current, or no model passes: "No read today", in code's words
+                       under 9 in 10 current, or no model passes: "No read today", in code's words
 ```
 
 - **Who reads it back:** the next run reads each chart's last stored session and its close, so a bar is
@@ -1050,9 +1070,10 @@ means no code reads it back. A pull request opened before this check is covered 
 | --- | --- | --- |
 | `free-briefing.yml` | 3h | scheduled runs are off until the variable FREE_BRIEFING_ENABLED is 1; with FREE_BRIEFING_SHADOW at 1 the 09:20 UTC firing runs a shadow instead (nothing published or sent, the guard's counts in the run summary) |
 | `hourly-stock-scanner.yml` | 1 |  |
-| `nightly-maintenance.yml` | 2, 3, 5, 7, 10, 13 |  |
+| `nightly-maintenance.yml` | 2, 3, 5, 7, 10, 13 | also names a scanned stock with no price on its fifth trading day without one, and every fifth after, in the failure message (`price_watch.py`); reads only, changes nothing |
 | `daily-news.yml` | 5b | every day; free feeds and Finnhub's free tier only, no model call |
 | `outcome-backfill.yml` | 2 | hand-started; labels setups older than the nightly window, sends nothing |
+| `score-record.yml` | 2 | nightly 22:40 UTC; writes one line for the day ten days earlier, which no scan can still write to (count and hash of the score's calls) to the branch `score-record`, never to main, then recomputes the last 125 recorded days and pages the operator if a recorded band or score changed; a change within the ten days is not caught; reads only, a missed night is written as a gap |
 | `ai-briefing.yml` | 3c | runs only when src/lib/ai/ai-components.json sets evening_briefing to paid (its `switch` job logs why it skipped otherwise; `ai_switch.py`); the workflow is also disabled in GitHub today |
 | `circle-reads.yml` | 3g |  |
 | `account-reads.yml` | 3g | off until `ACCOUNT_READS_ENABLED=1` on the app |
@@ -1065,20 +1086,28 @@ means no code reads it back. A pull request opened before this check is covered 
 | `reader-guide.yml` | 3i | skipped until the repository variable ENABLE_READER_GUIDE or ENABLE_SCHEDULED_UPDATES is true |
 | `delivery-canary.yml` | 3j | skipped until the repository variable ENABLE_DELIVERY_CANARY is true |
 | `delivery-watch.yml` | none | skipped until the repository variable DELIVERY_RECOVERY is on (a manual start runs only the read-only rehearsal, which prints counts); each hour it asks the app to retry what Telegram refused, then reads `notification_deliveries` back and fails, paging the operator's alert chat, when a message of the hour before was never delivered. It stores nothing of its own: the delivery log is the record, and the nightly schedule watch reads the same rows per briefing slot (lyra-architecture/2026-12-24-delivery-recovery.md) |
-| `price-cross-check.yml` | none | skipped until the repository variable PRICE_CROSS_CHECK is counts or on; counts how often Finnhub agrees with Yahoo on a US closing price and prints the counts to its own log. Set to counts it records the counts in the run's summary and pages nobody about a disagreement. Set to on, when the two disagree on any name, or nothing could be compared, the run fails and the operator is paged with counts and tickers, never a price. It stores nothing and nothing reads it back yet: a person reads a week of counts to set the limits (lyra-architecture/2026-12-24-price-cross-check.md) |
+| `price-cross-check.yml` | none | skipped until the repository variable PRICE_CROSS_CHECK is counts or on; counts how often Finnhub agrees with Yahoo on a US closing price and prints the counts to its own log, never a gap between two prices. Set to counts it records the counts in the run's summary and pages nobody about a disagreement. Set to on, when the two disagree on any name, or nothing could be compared, the run fails and the operator is paged with counts and tickers, never a price. It stores nothing and nothing reads it back yet: a person reads a week of counts to set the limits (lyra-architecture/2026-12-24-price-cross-check.md) |
 | `feedback-digest.yml` | 12b | skipped until the repository variable ENABLE_FEEDBACK_DIGEST is true; a manual run rehearses unless told not to |
 | `rba-decision-alert.yml` | 6 |  |
+| `company-facts-measure.yml` | none | hand-started measure: prints counts of what SEC's free feeds say about each scanned company and stores nothing, so there is no loop to close |
 | `investor-filings.yml` | 7 | weekdays; reads only when a manager has filed a new 13F; does nothing until migration 091 is applied |
 | `filing-summaries.yml` | 7 | nightly; summarises at most 12 new SEC filings from the scanned companies on open models, each line checked against its passage; does nothing until migration 117 is applied |
+| `company-facts.yml` | 7 | daily, at most 20 scanned US names, each about once a week; reads what a company does, who runs it, where it sits and its insiders' year from SEC, Wikidata and Wikimedia into `company_facts`; the first refusal ends the run until the next day; does nothing until migration 129 is applied |
 | `reference-stocks.yml` | 7 | weekly; does nothing until migration 089 is applied |
 | `indicators.yml` | 14 | weekdays 21:10 UTC; compiles, then (only when the variable ENABLE_INDICATOR_READ is 'true', held off until every domain meets the coverage standard) writes the day's checked read with open models only; prints a notice and writes nothing until migration 120 is applied |
+| `economy-figures.yml` | 6 | every day 01:50 UTC; the app reads each ABS series and keeps it in the shared store for 120 days, so /economy opens with stored figures; a failed read changes nothing; see docs/runbooks/economy-figures.md |
 | `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
 | `vercel:/api/notifications/briefings` | 3g | The briefings-only account's Telegram reads: morning 8:00am, midday 12:00pm Monday to Friday, evening 6:00pm Sydney, one message each, with one retry before a slot is claimed. |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
-| `broker-samples.yml` | 11 | nightly 20:40 UTC; loads the made-up broker files in `tests/fixtures/broker-samples` and checks the holdings, sold shares, splits and return read from them; pages the operator on a red; no secret, no database |
+| `broker-samples.yml` | 11 | nightly 20:40 UTC; loads the made-up broker files in `tests/fixtures/broker-samples` and checks the holdings, sold shares, splits and return read from them, then runs the import's own tests in `src/lib/portfolio-import`; pages the operator on a red; no secret, no database |
+| `tests-ahead.yml` | 11 | nightly 17:20 UTC; the unit and worker tests with the clock a day and a week ahead, so a test that fails on a coming date is found before it turns every pull request red; gates nothing; pages the operator on a red; no secret, no database |
+| `no-dead-ends.yml` | 11 | started by hand until the faults it found are mended, then nightly; follows every link and presses every button as a Look around visitor and as a made-up signed-in reader, phone and laptop, and names each dead end with the path to it; gates nothing; no secret, no database |
 | `deploy-smoke.yml` | 11 |  |
-| `e2e-smoke.yml` | 11 | browser smoke tests of the built app |
+| `e2e-smoke.yml` | 11 | browser smoke tests of the built app; pages the operator when it is red on main |
+| `signed-in-pictures.yml` | 11 | pictures of signed-in screens with made-up accounts, for a person to look at; main, batch branches and pull requests with the label `pictures`; not a gate, pages nobody |
+| `worker-tests-arm.yml` | 11 | the worker tests on the ARM machines the scan runs on; pull requests that change the scan's workflow, its Python setup or `requirements.txt` |
+| `restore-drill.yml` | 11 | runs when a migration or a backup script changes, and by hand; backs up a database of made-up rows, restores it into an empty one and compares the two. It has no address for the real database, stores nothing and uploads nothing |
 | `sync-solo-branch.yml` | 11 |  |
 | `model-eval-cadence.yml` | 13 | monthly; results are run artifacts |
 | `ops-alert-test.yml` | none | hand-started test of the failure pager |
@@ -1123,6 +1152,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `notification_events` | 4 |  |
 | `message_log` | 4 | open half-loop: written at each send, no screen reads it yet (`readMessageLog` is ready) |
 | `message_events` | 4 | `delivered` at each send; `rated`, `stopped` and `muted` from the Telegram webhook (a thumb, STOP, or a mute button: a name, the daily summary or the weekly report). A mute set on the web settings page is tied to no message and is not logged |
+| `read_claims` | 4 | written before each copy of a friends read or an account read is sent; read back by the next firing of the same slot, so a cache that lost its claim keys cannot send a second copy (`src/lib/circle/read-claims.ts`). A hash and a state: no chat, no account, no text |
 | `outbound_messages` | 4 | audit rows from the app; nothing reads them |
 | `push_subscriptions` | 4 |  |
 | `ticker_alert_preferences` | 4 | read by the worker, nothing writes it |
@@ -1134,6 +1164,8 @@ means no code reads it back. A pull request opened before this check is covered 
 | `scout_runs` | 5 |  |
 | `scout_source_scores` | 5 |  |
 | `scout_stoplist` | 5 |  |
+| `scout_story_feeds` | 5, 5b | which counted feeds listed a story, read by the nightly count (migration 140, hand-applied) |
+| `scout_theme_days` | 5, 5b | open half: nothing reads it back yet. It waits for the founder's yes to the theme page (migration 140, hand-applied) |
 | `market_calendar_events` | 6 |  |
 | `market_context_snapshots` | 6 |  |
 | `holding_plans` | none | a person's own notes on their holdings, shown back to them on the portfolio page; no job reads them |
@@ -1142,8 +1174,10 @@ means no code reads it back. A pull request opened before this check is covered 
 | `gov_awards` | 7 | the daily 13:00 UTC cron `/api/ingestion/gov-awards` keeps the live USAspending awards it read, each with its award-record link; the same run keeps the largest NEW contracts of the last 7 days (kind `new_contract`, all departments; `readNewContracts` for the Telegram reads, which is the half still open); the Government page still reads the live fetch, not this table |
 | `investor_filings` | 7 | `investor-filings.yml` reads each tracked manager's newest SEC 13F-HR (share lines apart from options, real filing date); the Investor Radar page reads it, keeping the hand-typed list, labelled, for a manager with no stored filing |
 | `filing_summaries` | 7 | `filing-summaries.yml` writes a short summary of each new SEC filing from the scanned companies (open models; each line carries the verbatim passage it came from, kept only if the passage is in the filing and a judge supports it); the opened filing on /filings reads it, and a filing with no row links to EDGAR |
+| `company_facts` | 7 | `company-facts.yml` keeps at most four rows a company, replaced in place (insider trades as monthly totals by role, never a person); open half-loop: the stock page does not read it yet |
 | `reference_stocks` | 7 | weekly: `reference-stocks.yml` profiles a batch of Finnhub names (oldest first), rows are rewritten in place; read by `/api/reference/stocks` for the type-ahead (bundled seed until migration 089 is applied); logos and size sorting read it next |
 | `insider_buys` | 7 | nightly: `workers/insider_buys` keeps one row for each open-market purchase an insider of a scanned US company files with SEC; `workers/crossover` reads it back as its insider family; open half-loop: nothing yet tests whether clusters of buying helped |
+| `company_values` | 7 | nightly: `workers/company_value` reads each scanned US company's SEC company-facts file (one a second at most, longest waiting first) and keeps one row a company: its last year of profit and its share counts, each with its dates, or the reason there is none; a failed read keeps the last good row; `src/lib/sec/company-value.ts` puts today's price on it for the scan list; open half-loop: no screen draws it yet |
 | `crossover_signals` | 7 | nightly: `workers/crossover` finds names (and themes) that two or more independent families (awards, insider purchases, market moves, news, the scan) are unusually active on, each against the name's own history, and rewrites one row per crossover with its sources and links; open half-loop: no screen ranks by it yet and no back-test reads it against `signal_outcomes` |
 | `dividends` | 7 | nightly: `workers/dividends` reads each tracked name's dividend history (no key) into one row per ex-date with source name, URL and time read; open half-loop: no screen reads it yet (portfolio dividends panel is the intended reader) |
 | `company_events` | 7 |  |
@@ -1211,8 +1245,13 @@ means no code reads it back. A pull request opened before this check is covered 
 | `trade_reasons` | none | the person's own note on a trade: written and read back by the Trade Log |
 | `confirmed_changes` | none | reader state: a watchlist or portfolio add the reader confirmed on an Ask card, written by /api/watchlist and /api/portfolio and read back by Changes Lyra made (/account/changes), which undoes it; trades confirmed in Ask are read from user_trade_logs instead (migration 118, hand-applied; kept with no time limit, and every row goes with the account) |
 | `feedback_issues` | none | reader state: which public GitHub issues an account raised, written by /api/feedback after GitHub opens one and read back by /api/feedback/mine for Your feedback, where a reader can also remove a row of their own (the post stays on GitHub); open or closed is read from GitHub, never stored (migration 123, hand-applied; kept with no time limit, and every row goes with the account) |
-| `indicator_days` | 14 | one row per chart per new bar (100 charts, 44 funds); the job keeps 35 days (migration 120, hand-applied) |
+| `sold_lots` | none | reader state: what an account has sold, one row for each piece of a purchase a sale used, for the return on Portfolio; no code writes or reads it yet (migration 128, hand-applied; kept with no time limit, and every row goes with the account) |
+| `account_goals` | none | reader state: a reader's goal as a plan (a figure or a yearly rate, the date if there is one, the starting amount and day, the monthly addition), written and read back by /api/account/goal; a dollar figure is also written to operator_profiles.goal_target_amount, which Home and the goal_standing line still read; no job reads this table and nothing is sent from it (migration 132, hand-applied; one row an account, and it goes with the account) |
+| `account_deposits` | none | reader state: one row a month Lyra asked a reader about their own monthly amount, with the amount and day agreed and their answer, written and read back by /api/account/goal/deposits, where they can also delete it all; no job reads this table and nothing is sent from it (migration 133, hand-applied; at most twelve rows a person a year, and every row goes with the account) |
+| `paper_trade_ideas` | none | reader state: why a pretend buy was made (where the idea came from, the reader's own reason, stop and target), saved with the trade by `save_paper_fill`; the server fills the price, score and index at the buy, and the nightly outcome job fills the 5, 20 and 60 day price moves of the share and the index; no job fills the days a stop or target was reached yet, and no screen reads any of it yet; nothing is sent from it (migration 134, hand-applied; one row a pretend buy, and it goes with the trade or the account) |
+| `indicator_days` | 14 | one row per chart per new bar (200 charts, 44 funds); the job keeps 35 days (migration 120, hand-applied) |
 | `indicator_summaries` | 14 | the day's compiled summary and its checked read; the job keeps 400 days (migration 120, hand-applied) |
+| `indicator_connections` | 14 | how the charts connect and what tended to follow: 49 rows, replaced in place each weekday (migration 141, hand-applied) |
 <!-- loops-tables:end -->
 
 ---

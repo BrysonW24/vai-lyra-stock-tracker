@@ -1,8 +1,9 @@
 import { isStoredRead } from '@/lib/bar-basis';
+import { dateWords } from '@/lib/date-words';
 import { moveDayWords } from '@/lib/home-words';
 import { formatCurrency, formatSignedPercent, relativeTime } from '@/lib/format';
-import { dayInWords } from '@/lib/local-day';
-import { priceAsOf } from '@/lib/price-as-of';
+import { dayInWords, localDayIso } from '@/lib/local-day';
+import { listingOf, priceAsOf } from '@/lib/price-as-of';
 import { STRONG_SCORE } from '@/lib/score-bands';
 import { tradeCurrency } from '@/lib/symbols';
 import type { SignalRow, SignalStatus, TrendState } from '@/types/scanner';
@@ -85,6 +86,24 @@ export function readNotice(
   return null;
 }
 
+/**
+ * The price card when the live read failed and an account is shown the worker's last stored price (ticker-v3.html,
+ * frame 6): the day that price is from, on its own exchange's calendar, and the amber notice's words. The stored
+ * day's move is not shown, because it was never today's. Null when the price was read, on Solo and on the demo.
+ */
+export function unreadPrice(
+  signal: Pick<SignalRow, 'symbol' | 'sample' | 'scoredOn' | 'lastUpdated'>,
+  mode: TickerPageMode,
+): { note?: string; headline: string; lines: string[] } | null {
+  if (mode !== 'supabase' || !isStoredRead(signal)) return null;
+  const at = new Date(signal.lastUpdated);
+  return {
+    ...(Number.isFinite(at.getTime()) ? { note: `At the last price Lyra read, ${dayInWords(localDayIso(at, listingOf(signal.symbol).zone))}` } : {}),
+    headline: 'The price could not be read just now',
+    lines: ["So today's move is not shown.", 'The rest of the page is as Lyra last read it.'],
+  };
+}
+
 /** The score as the card shows it: the engine's whole number, or "-". */
 export function scoreText(signal: Pick<SignalRow, 'score' | 'sample'>, mode: TickerPageMode): string {
   return figuresShown(signal, mode) && isKnown(signal.score) ? String(Math.round(signal.score)) : '-';
@@ -105,13 +124,12 @@ export const STRONG_LINE = `Strong setups start at ${STRONG_SCORE}`;
  * browser with different date libraries print the same text.
  */
 export function readClock(iso: string | null | undefined, zone: string, now: Date = new Date()): string | null {
-  const at = iso ? new Date(iso) : null;
-  if (!at || !Number.isFinite(at.getTime())) return null;
-  const time = new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: zone }).format(at).replace(/\s/g, '').toLowerCase();
-  const day = (moment: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(moment);
-  if (day(at) === day(now)) return time;
-  const date = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', timeZone: zone }).format(at).replace(/\s+/g, ' ').trim();
-  return `${date}, ${time}`;
+  const at = iso ? dateWords(new Date(iso), zone) : null;
+  if (!at) return null;
+  const time = at.clock.replace(' ', '');
+  const today = dateWords(now, zone);
+  if (today && at.day === today.day && at.month === today.month && at.year === today.year) return time;
+  return `${at.day} ${at.month}, ${time}`;
 }
 
 /* ---------------------------------------------------------------------------
@@ -180,7 +198,7 @@ type ScoreInputs = Pick<SignalRow, 'status' | 'macdState' | 'distanceFromLow' | 
   explanation?: Pick<SignalRow['explanation'], 'plainRead'>;
 };
 
-/** "60-day" on daily bars; a stored hourly scan counts bars, so it says so (as More detail does). */
+/** "60-day" on daily bars; a stored hourly scan counts bars, so it says so (as the figures behind the score do). */
 function lowSpan(signal: ScoreInputs, solo: boolean): string {
   return isStoredRead(signal, solo) ? '60-bar' : '60-day';
 }

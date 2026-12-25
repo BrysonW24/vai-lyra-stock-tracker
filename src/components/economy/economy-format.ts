@@ -4,6 +4,7 @@
  */
 import { gapPeriod, periodLabel } from '@/lib/economy/period';
 import type { EconomyIndicator, EconomyVerdict } from '@/lib/economy/types';
+import { localDayIso } from '@/lib/local-day';
 
 /**
  * Signed, at one decimal - or two when the value is under 0.1, so a figure the read quotes as
@@ -20,7 +21,7 @@ export const TWO_PLACES: ReadonlySet<string> = new Set(['cashRate', 'bondYield10
 
 /** The figure a reader should see first: the change over a year when we have it, else the latest. */
 export function primaryFigure(i: EconomyIndicator): string {
-  if (i.provenance !== 'live' || !Number.isFinite(i.value)) return 'Not available';
+  if (i.provenance === 'unavailable' || !Number.isFinite(i.value)) return 'Not available';
   if (Number.isFinite(i.annual)) return `${signed(i.annual)}% over the year`;
   switch (i.unit) {
     case 'percentChange':
@@ -39,10 +40,45 @@ export function primaryFigure(i: EconomyIndicator): string {
   }
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "2026-12-13" as "13 Dec". */
+export function dayMonth(iso: string) {
+  const [, month, day] = iso.split('-').map(Number);
+  return `${day} ${MONTHS[(month ?? 1) - 1]}`;
+}
+
+/** Said after a kept figure's own period, one sentence each: when it was read, and a newer release that was due since. */
+export function keptWords(i: EconomyIndicator): string[] {
+  if (!i.kept) return [];
+  const { readAt, newerDue, via } = i.kept;
+  if (via) {
+    // The RBA republishes a release the day after, and the ABS can itself be late: neither is a figure Lyra missed.
+    return [
+      `Kept: the ${i.agency} did not answer.`,
+      `Read ${dayMonth(localDayIso(new Date(readAt)))}.`,
+      `${i.agency}, through the RBA.`,
+      ...(newerDue ? [`The ${i.agency}'s ${dayMonth(newerDue)} figure is not here yet.`] : []),
+    ];
+  }
+  return [
+    "Couldn't be refreshed.",
+    `Last read ${dayMonth(localDayIso(new Date(readAt)))}.`,
+    // The cash rate is a month's average with no release day held: what is held is the day the RBA decides.
+    ...(newerDue ? [i.id === 'cashRate' ? `An RBA decision was due ${dayMonth(newerDue)}.` : `A newer figure was due ${dayMonth(newerDue)}.`] : []),
+  ];
+}
+
+/** The link to where a figure was published: the agency's release, or the RBA's tables when it was read there. */
+export function sourceLinkWords(i: EconomyIndicator): string {
+  return i.kept?.via ? 'RBA tables' : `${i.agency} release`;
+}
+
 /** The quieter second line: when, and what it was before - or the quarter's own move. */
 export function secondaryFigure(i: EconomyIndicator): string {
-  if (i.provenance !== 'live' || !Number.isFinite(i.value)) return 'Could not be loaded just now';
+  if (i.provenance === 'unavailable' || !Number.isFinite(i.value)) return 'Could not be loaded just now';
   const when = periodLabel(i.period);
+  // The RBA gives growth over the year where Lyra's own series is the quarter's, so its row says which it is.
+  if (i.kept) return `${i.kept.via && i.unit === 'yearChange' ? `Year to the ${when.replace(/^the /, '')}` : when}. ${keptWords(i).join(' ')}`;
   if (Number.isFinite(i.annual)) return `${signed(i.value)}% in the ${when}`;
   if (i.unit === 'percentChange' || i.unit === 'points') return when;
   if (!Number.isFinite(i.previous)) return when;

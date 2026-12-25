@@ -5,12 +5,16 @@
  */
 import { cleanup, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SimpleBook, indexMove } from '@/components/simple/SimpleBook';
 import { demoDashboardData } from '@/lib/demo-data';
 import { demoMarketContext, type MarketContextSnapshot } from '@/lib/market-context';
 import type { LocalQuotes } from '@/lib/local-dashboard';
 import type { DashboardData } from '@/types/scanner';
+
+// A closed session goes by its weekday for a week and by its date after that, so these days are read soon after.
+beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-12-24T10:00:00Z'), toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...props }: { href: string; children: ReactNode }) => <a href={href} {...props}>{children}</a> }));
 vi.mock('@/lib/local-portfolio', () => ({
@@ -127,10 +131,10 @@ describe('the index figure', () => {
       expect(container.textContent).not.toContain('AAA');
     });
 
-    // A stored signal with no day change holds a placeholder 0. For the book that is not known, never a flat day.
+    // A scanned name whose move was not read has no figure. For the book that is not known, never a flat day.
     it('does not count a scanned holding whose signal carried no day change as a flat day', async () => {
       const signal = (symbol: string, over: object) => ({ ...demoDashboardData.signals[0], symbol, sample: false, ...over });
-      const book = { ...account([holding('VOO', 5100), holding('IVV', 4900)]), signals: [signal('VOO', { priceChange1d: 2 }), signal('IVV', { priceChange1d: 0, dayChangeUnread: true })] } as DashboardData;
+      const book = { ...account([holding('VOO', 5100), holding('IVV', 4900)]), signals: [signal('VOO', { priceChange1d: 2 }), signal('IVV', { priceChange1d: Number.NaN })] } as DashboardData;
       const { container } = render(<SimpleBook data={book} market={live} />);
       await waitFor(() => expect(container.textContent).toContain('$10,000'));
       expect(container.textContent).toContain('+$100');

@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
 /** One economy figure as its own page, where a tile opens on a phone (explore-economy.html frame 3). */
 export default async function EconomyFigurePage({ params }: { params: Promise<{ figure: string }> }) {
   const { figure } = await params;
-  const [data, read] = await Promise.all([getDashboardData(), getEconomyRead({ charts: true })]);
+  const [data, read] = await Promise.all([getDashboardData(), getEconomyRead({ charts: true, kept: true })]);
   // An id no figure has is not a page. When nothing could be fetched at all, the page says so instead.
   const known = [...read.questions.flatMap((q) => q.indicators), ...read.context].some((i) => i.id === figure);
   if (!known && !read.empty) notFound();

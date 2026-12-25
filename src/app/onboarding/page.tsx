@@ -47,7 +47,7 @@ import { merged, saveOnboardingBeat, type Beat } from '@/lib/onboarding-beat';
 import { loadOnboardingSummary, markSetupAnswered, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { markProductTourSeen } from '@/lib/product-tour';
 import Link from 'next/link';
-import { loadOnboardingProgress, saveOnboardingProgress, clearOnboardingProgress } from '@/lib/onboarding-progress';
+import { broughtByVisitor, clearOnboardingProgress, loadOnboardingProgress, saveOnboardingProgress, settleBrought } from '@/lib/onboarding-progress';
 import { isSupabaseConfigured, createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { ChangeSetupMenu } from '@/components/onboarding/ChangeSetupMenu';
 import { OnboardingShell } from '@/components/onboarding/OnboardingShell';
@@ -68,7 +68,8 @@ import { SceneSlider } from '@/components/activation/SceneSlider';
 import { SetupCompleteBeat } from '@/components/activation/SetupCompleteBeat';
 import { AddToHomeScreenStep } from '@/components/onboarding/AddToHomeScreenStep';
 import { DemoCarryoverConfirm } from '@/components/onboarding/DemoCarryoverConfirm';
-import { saveDemoCarryover, loadDemoCarryover, clearDemoCarryover } from '@/lib/demo-carryover';
+import { BroughtSetup, answeredBeats } from '@/components/onboarding/BroughtSetup';
+import { addDeviceLists, clearDemoCarryover, haveFromDevice, loadDemoCarryover, saveDemoCarryover, withDeviceLists } from '@/lib/demo-carryover';
 
 /** Fire-and-forget activation beacon (closed slug set; not sent without an account, server no-ops anon). */
 /**
@@ -275,7 +276,7 @@ export default function OnboardingPage() {
   const router = useRouter();
   const [state, setState] = useState<OnboardingState | null>(null);
   const [currentStep, setCurrentStep] = useState<number>(FIRST_QUESTION);
-  const [phase, setPhase] = useState<'questionnaire' | 'homescreen' | 'complete' | 'carryover'>('questionnaire');
+  const [phase, setPhase] = useState<'questionnaire' | 'homescreen' | 'complete' | 'carryover' | 'brought'>('questionnaire');
   const [isSaving, setIsSaving] = useState(false);
   // Set when the save met an alert choice the reader already made and left it alone: the finish says so before Home.
   const [alertsKept, setAlertsKept] = useState<string | null>(null);
@@ -352,6 +353,9 @@ export default function OnboardingPage() {
     };
   }, []);
 
+  /** Counts openings: a setup that came along with a new account is settled first, then the page opens on it. */
+  const [opening, setOpening] = useState(0);
+
   // Mount: resume from a saved checkpoint if one exists (so a returning user picks up where they
   // left off), otherwise start a fresh setup. Done in an effect (client-only) to avoid an SSR/
   // hydration mismatch from reading localStorage.
@@ -414,8 +418,17 @@ export default function OnboardingPage() {
       return;
     }
 
+    if (opening === 0 && broughtByVisitor()) {
+      let live = true;
+      void settleBrought().then(() => live && setOpening(1));
+      return () => {
+        live = false;
+      };
+    }
     const saved = loadOnboardingProgress();
     const carried = isSupabaseConfigured() ? loadDemoCarryover() : null;
+    // On an account the holdings kept on this device come along. On Look around they stay where they are.
+    const onAccount = isSupabaseConfigured() && !onDemoTour();
     if (saved) {
       // A checkpoint saved before the questions-only first run: the tour and the welcome open on the
       // first question, the trade-snapshot explainer on the question after it, and a finished setup
@@ -431,23 +444,25 @@ export default function OnboardingPage() {
       if (finishedPhase) clearOnboardingProgress();
       const steps = setupQuestionStepsFor(saved.state.path, saved.state.profile?.tradedBefore === 'no', !isSupabaseConfigured());
       const step = finishedPhase ? steps[0] : saved.currentStep === OLD_SUMMARY_STEP ? OLD_SUMMARY_STEP : resumeSetupQuestionStep(saved.currentStep, steps);
-      setState(saved.state);
+      setState(onAccount ? addDeviceLists(saved.state) : saved.state);
       setCurrentStep(step);
-      setPhase('questionnaire');
+      setPhase(saved.phase === 'brought' ? 'brought' : 'questionnaire');
     } else if (carried) {
       // Post-signup demo carryover: the visitor built a FULL setup in the read-only demo tour.
       // Rehydrate all of it and fast-path - skip the reveal + primer they already saw and land on
       // a one-tap "save your demo setup to your account" confirmation, instead of replaying the
       // whole questionnaire from scratch.
       // Its amounts were typed beside its own currency, which they keep whatever the account holds.
-      setState(carried.capital ? openMoneyFresh(carried) : carried);
+      const setup = onAccount ? withDeviceLists(carried) : carried;
+      setState(setup.capital ? openMoneyFresh(setup) : setup);
       setPhase('carryover');
       logActivation('demo_carryover_resumed');
     } else {
-      const fresh = createInitialOnboardingState('full_setup');
-      // Legacy fallback: an older demo visitor may carry local holdings/watchlist but no full
-      // carryover snapshot. Prefill those two so finishing still uploads them to the account.
-      if (isSupabaseConfigured()) {
+      // A visitor who kept holdings or names without running setup: they are in the lists, so finishing saves them.
+      // look-around-v3.html, frame 8: what came from the device is not asked for again.
+      const blank = createInitialOnboardingState('full_setup');
+      const fresh = onAccount ? haveFromDevice(addDeviceLists(blank)) : blank;
+      if (isSupabaseConfigured() && !onAccount) {
         const localHoldings = loadLocalHoldings();
         if (localHoldings.length > 0) {
           fresh.portfolio = localHoldings.map((holding) => ({
@@ -463,16 +478,18 @@ export default function OnboardingPage() {
           fresh.watchlist = localWatch.map((item) => ({
             symbol: item.symbol,
             targetBuyPrice: item.targetBuyPrice,
+            targetSignalScore: item.targetSignalScore,
             notes: item.notes,
           }));
         }
       }
       fresh.firstQuestion = 0;
       setState(fresh);
+      if (fresh.have) setPhase('brought');
       logActivation('onboarding_started');
     }
     setHydrated(true);
-  }, []);
+  }, [opening]);
 
   // Money opens on the currency already saved, or on AUD where none is, so an amount is typed beside the
   // one it is kept in. Read each time the step opens. The form waits for it, so the run holds the currency
@@ -498,7 +515,8 @@ export default function OnboardingPage() {
   // and could resurrect the confirm screen after the user has moved into the questionnaire.
   useEffect(() => {
     if (hydrated && state && phase !== 'complete' && phase !== 'carryover') {
-      saveOnboardingProgress({ state, currentStep, phase, savedAt: new Date().toISOString() });
+      // The screen that says what setup already has is shown once; a reload opens the questions.
+      saveOnboardingProgress({ state, currentStep, phase: phase === 'brought' ? 'questionnaire' : phase, savedAt: new Date().toISOString() });
     }
   }, [hydrated, state, currentStep, phase]);
 
@@ -609,6 +627,15 @@ export default function OnboardingPage() {
     void handleFinish(skippedState);
   };
 
+  /**
+   * What this device already had is kept when setup is skipped: it was never a question in this run. So is each question
+   * answered before the account was made, from the screen that lists them.
+   */
+  const notHad = (beats: Beat[]) => {
+    const had: Beat[] = phase === 'brought' ? answeredBeats(state) : state.have ?? [];
+    return beats.filter((beat) => !had.includes(beat));
+  };
+
   /** "Skip setup": leave now. This question and every unanswered one after it wait on home. */
   const handleSkipSetup = () => {
     if (isSaving) return;
@@ -616,8 +643,8 @@ export default function OnboardingPage() {
     const left = steps.slice(steps.indexOf(currentStep)).filter((step) => step === currentStep || !state.completedSteps.includes(step));
     const skippedState = state.firstQuestion === undefined
       ? skipBeats(left.flatMap((step) => STEP_BEAT[step] ?? []))
-      : skipBeats(['profile', 'markets', 'watchlist', 'holdings', 'strategy', 'capital',
-        ...(isSupabaseConfigured() && !onDemoTour() ? ['alerts' as const] : [])]);
+      : skipBeats(notHad(['profile', 'markets', 'watchlist', 'holdings', 'strategy', 'capital',
+        ...(isSupabaseConfigured() && !onDemoTour() ? ['alerts' as const] : [])]));
     setState(skippedState);
     logActivation('step_skipped', { step: currentStep, path: state.path });
     void handleFinish(skippedState);
@@ -906,6 +933,7 @@ export default function OnboardingPage() {
                 // A blank price is sent as no price, never as 0: the account keeps the holding with
                 // no cost saved. (It used to send 0, which the API refused as a free position.)
                 averageBuyPrice: h.averageBuyPrice && h.averageBuyPrice > 0 ? h.averageBuyPrice : null,
+                brokerageFee: h.brokerageFee,
                 purchaseDate: h.purchaseDate,
                 notes: h.notes,
               })),
@@ -966,13 +994,17 @@ export default function OnboardingPage() {
       // this, /api/watchlist answered {demo:true} and DROPPED every item while the banner
       // showed "Watchlist done". Live mode ignores it: the DB rows above are the truth.
       // Added to the saved list in the same way, for the same reason.
+      // Setup never asks for a score trigger, so one already set on this device for the same name is kept:
+      // the row written here replaces the device's row.
+      const scoreOnDevice = new Map(loadLocalWatchlist().map((item) => [item.symbol.toUpperCase().trim(), item.targetSignalScore]));
       const typedWatchlist = [
         ...state.watchlist.map((item) => ({
           symbol: item.symbol,
           targetBuyPrice: item.targetBuyPrice,
+          targetSignalScore: item.targetSignalScore ?? scoreOnDevice.get(item.symbol.toUpperCase().trim()),
           notes: item.notes,
         })),
-        ...dedupedCustomTickers.map((symbol) => ({ symbol })),
+        ...dedupedCustomTickers.map((symbol) => ({ symbol, targetSignalScore: scoreOnDevice.get(symbol.toUpperCase().trim()) })),
       ];
       if (localMode && typedWatchlist.length > 0 && !saveLocalWatchlist(merged(loadLocalWatchlist(), typedWatchlist))) {
         realFailures.push('your watchlist on this device');
@@ -1139,6 +1171,19 @@ export default function OnboardingPage() {
           setCurrentStep(FIRST_QUESTION);
           setPhase('questionnaire');
         }}
+      />
+    );
+  }
+
+  // look-around-v3.html, frame 8: a new account after a look around sees what setup already has, and the rest.
+  if (phase === 'brought') {
+    return (
+      <BroughtSetup
+        state={state}
+        busy={isSaving}
+        error={saveError ? <p role="alert" className="text-sub text-negative-soft">{saveError}</p> : undefined}
+        onAnswer={() => setPhase('questionnaire')}
+        onSkip={handleSkipSetup}
       />
     );
   }

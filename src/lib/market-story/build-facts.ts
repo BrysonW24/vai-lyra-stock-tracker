@@ -25,6 +25,7 @@ export interface StorySignal {
   /** null = a first scan (nothing to compare with). */
   scoreDelta: number | null;
   status: string;
+  /** NaN when the day's move is not known: it is never told as 0.0% and never ranked. */
   priceChange1d: number;
   lastUpdated: string;
   /** Sample data is never told as today's news: a 'sample' signal makes no fact. */
@@ -42,6 +43,8 @@ export interface StoryCatalyst {
   /** Sample catalysts are never told as dates to watch. */
   dataSource: 'live' | 'sample';
   sources?: Array<{ name: string; domain: string }>;
+  /** When the date was read from its source; null when no time of day is stored. */
+  readAt?: string | null;
 }
 
 export interface StoryHeadline {
@@ -219,7 +222,7 @@ function focusSymbols(input: StoryInputs): { symbols: string[]; fromBook: boolea
 
 function nameMoveFacts(input: StoryInputs): Fact[] {
   const { symbols, fromBook } = focusSymbols(input);
-  const pool = fromBook ? input.signals.filter((s) => symbols.includes(s.symbol.toUpperCase())) : input.signals;
+  const pool = input.signals.filter((s) => isKnown(s.priceChange1d) && (!fromBook || symbols.includes(s.symbol.toUpperCase())));
   const mover = [...pool].sort((a, b) => Math.abs(b.priceChange1d) - Math.abs(a.priceChange1d))[0];
   if (!mover || Math.abs(mover.priceChange1d) < NAME_MOVE_MIN_PCT) return [];
   const sym = mover.symbol.toUpperCase();
@@ -267,8 +270,8 @@ function whyFacts(input: StoryInputs, moved: Fact[]): Fact[] {
       beat: 'why',
       text: `Reported as: “${h.headline}” - ${h.source}, ${formatInZone(h.at, input.timeZone)}.`,
       values: {},
-      observedAt: h.at,
-      source: { name: h.source || 'Outlet', url: h.url },
+      observedAt: '',
+      source: { name: h.source || 'Outlet', url: h.url, publishedAt: h.at },
       symbols: syms,
       quote: h.headline,
     });
@@ -284,14 +287,14 @@ function whyFacts(input: StoryInputs, moved: Fact[]): Fact[] {
       beat: 'why',
       text: `${o.publisher} published: “${o.title}” (${formatInZone(o.at, input.timeZone)}).`,
       values: {},
-      observedAt: o.at,
-      source: { name: o.publisher, url: o.url },
+      observedAt: '',
+      source: { name: o.publisher, url: o.url, publishedAt: o.at },
       symbols: syms,
       quote: o.title,
     });
   }
   // Newest first; two is plenty for a short story.
-  return out.sort((a, b) => b.observedAt.localeCompare(a.observedAt)).slice(0, 2);
+  return out.sort((a, b) => (b.source.publishedAt ?? '').localeCompare(a.source.publishedAt ?? '')).slice(0, 2);
 }
 
 /** Beat 3: how it touches the reader's names. */
@@ -307,12 +310,12 @@ function yoursFacts(input: StoryInputs): Fact[] {
       id: `name_read:${sym}:${r.lastUpdated}`,
       kind: 'name_read' as const,
       beat: 'yours' as const,
-      text: `${sym} (${held ? 'held' : 'watched'}): ${isKnown(r.score) ? `score ${Math.round(r.score)} (${isKnown(r.scoreDelta) && Math.round(r.scoreDelta) !== 0 ? signed(r.scoreDelta) : changeText(r.scoreDelta, r.score)})` : NO_SCORE_YET}, ${STATUS_WORDS[r.status] ?? r.status.replace(/_/g, ' ')}, ${pct(r.priceChange1d)} on the day.`,
+      text: `${sym} (${held ? 'held' : 'watched'}): ${isKnown(r.score) ? `score ${Math.round(r.score)} (${isKnown(r.scoreDelta) && Math.round(r.scoreDelta) !== 0 ? signed(r.scoreDelta) : changeText(r.scoreDelta, r.score)})` : NO_SCORE_YET}, ${STATUS_WORDS[r.status] ?? r.status.replace(/_/g, ' ')}, ${isKnown(r.priceChange1d) ? `${pct(r.priceChange1d)} on the day` : "day's move not read"}.`,
       values: {
         symbol: sym,
         score: isKnown(r.score) ? Math.round(r.score) : NO_SCORE_YET,
         scoreDelta: isKnown(r.scoreDelta) ? Math.round(r.scoreDelta) : changeText(r.scoreDelta, r.score),
-        change: r.priceChange1d,
+        ...(isKnown(r.priceChange1d) ? { change: r.priceChange1d } : {}),
       },
       observedAt: r.lastUpdated,
       source: { name: 'Lyra scan', url: `/tickers/${sym}` },
@@ -342,7 +345,7 @@ export function crossoverFacts(crossovers: StoryCrossover[], book: Set<string>):
     if (isName && !book.has(id)) continue;
     const safe = (url: string): boolean => /^https:\/\//i.test(url);
     const listed = c.families.filter((f) => f.sources.some((s) => safe(s.url)));
-    const links: FactSource[] = listed.flatMap((f) => f.sources).filter((s) => safe(s.url)).map((s) => ({ name: s.name, url: s.url }));
+    const links: FactSource[] = listed.flatMap((f) => f.sources).filter((s) => safe(s.url)).map((s) => ({ name: s.name, url: s.url, readAt: s.readAt }));
     const windowDays = c.windowCalendarDays ?? c.windowTradingDays;
     if (links.length === 0 || c.k < 1 || listed.length !== c.k || !windowDays) continue;
     const families = listed.map((f) => FAMILY_WORDS[f.family]);
@@ -378,7 +381,7 @@ function nextFacts(input: StoryInputs): Fact[] {
     beat: 'next' as const,
     text: `${formatCalendarDate(c.date)}: ${c.title} (${c.dateConfidence}).`,
     values: { date: c.date, daysUntil: c.daysUntil },
-    observedAt: `${c.date}T00:00:00.000Z`,
+    observedAt: c.readAt ?? '',
     source: c.sources?.[0] ? { name: c.sources[0].name, url: `https://${c.sources[0].domain}` } : CALENDAR_SOURCE,
     symbols: c.tickers.map((t) => t.toUpperCase()),
   }));

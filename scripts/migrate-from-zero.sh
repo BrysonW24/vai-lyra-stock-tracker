@@ -12,9 +12,8 @@
 # CI:     runs against the postgres:16 service container on every push/PR.
 # Local:  createdb lyra_scratch && DATABASE_URL=postgres:///lyra_scratch scripts/migrate-from-zero.sh
 #
-# The shim below stands in for the managed-Supabase surface the migrations assume
-# (auth schema, auth.uid(), anon/authenticated roles) - it is the MINIMUM for vanilla
-# Postgres to accept them, not a Supabase emulation.
+# scripts/supabase-shim.sql stands in for the managed-Supabase surface the migrations assume
+# (auth schema, auth.uid(), anon/authenticated roles).
 
 set -euo pipefail
 
@@ -26,36 +25,7 @@ fi
 PSQL="psql $DATABASE_URL -q -v ON_ERROR_STOP=1"
 
 echo "migrate-from-zero: shimming the Supabase surface (auth schema, roles, extensions)"
-$PSQL <<'SQL'
-create extension if not exists pgcrypto;
-create extension if not exists "uuid-ossp";
-
-do $$ begin
-  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
-  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
-  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
-end $$;
-
-create schema if not exists auth;
-create table if not exists auth.users (
-  id uuid primary key default gen_random_uuid(),
-  email text,
-  -- Supabase's auth.users carries this jsonb; the on_auth_user_created -> handle_new_user
-  -- trigger (018_gekko_member.sql) reads new.raw_user_meta_data, so the shim must expose it
-  -- or any insert into auth.users errors. Empty default keeps the trigger's coalesce paths honest.
-  raw_user_meta_data jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
-);
--- Stable stand-in for Supabase's request-scoped auth.uid(); RLS policies only need it
--- to exist and be callable, not to resolve a real session here.
-create or replace function auth.uid() returns uuid
-language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-
-grant usage on schema public to anon, authenticated, service_role;
--- Supabase grants authenticated/anon USAGE on the auth schema so RLS policies (and our fence
--- test) can call auth.uid(); without it a non-owner role gets "permission denied for schema auth".
-grant usage on schema auth to anon, authenticated, service_role;
-SQL
+$PSQL -f scripts/supabase-shim.sql
 
 count=0
 for f in $(find supabase/migrations -maxdepth 1 -name '*.sql' | sort); do
@@ -77,8 +47,12 @@ echo "migrate-from-zero: asserting the trade functions are callable by signed-in
 $PSQL -f scripts/trade-function-grants.sql
 echo "migrate-from-zero: asserting a chat buy keeps its fee and day, and undo restores them (scripts/trade-fee-day.sql)"
 $PSQL -f scripts/trade-fee-day.sql
+echo "migrate-from-zero: asserting a buy whose day is not known saves none, and undo restores it (scripts/trade-day-unknown.sql)"
+$PSQL -f scripts/trade-day-unknown.sql
 echo "migrate-from-zero: asserting undo keeps a lot the reader changed since the buy (scripts/undo-keeps-account-changes.sql)"
 $PSQL -f scripts/undo-keeps-account-changes.sql
+echo "migrate-from-zero: asserting a buy undone and logged again is saved, and two open holdings alike are not (scripts/log-again-after-undo.sql)"
+$PSQL -f scripts/log-again-after-undo.sql
 echo "migrate-from-zero: asserting no currency is guessed: no default, a trade with none saved is refused and changes nothing (scripts/currency-not-guessed.sql)"
 $PSQL -f scripts/currency-not-guessed.sql
 echo "migrate-from-zero: asserting setup adds a ticker once under its lock and leaves lots alone (scripts/add-holdings-if-absent.sql)"
@@ -89,6 +63,14 @@ echo "migrate-from-zero: asserting recent views and searches are capped and prun
 $PSQL -f scripts/recent-tickers-prune.sql
 echo "migrate-from-zero: asserting stored chat turns are capped (scripts/chat-turns-prune.sql)"
 $PSQL -f scripts/chat-turns-prune.sql
+echo "migrate-from-zero: asserting a sale saved twice counts once and only its owner can read it (scripts/sold-lots.sql)"
+$PSQL -f scripts/sold-lots.sql
+echo "migrate-from-zero: asserting a goal plan is its owner's alone and moves with the Money goal figure (scripts/account-goals-owner-only.sql)"
+$PSQL -f scripts/account-goals-owner-only.sql
+echo "migrate-from-zero: asserting a monthly history is its owner's alone (scripts/account-deposits-owner-only.sql)"
+$PSQL -f scripts/account-deposits-owner-only.sql
+echo "migrate-from-zero: asserting a pretend trade is saved once, whole, and only by its owner (scripts/paper-trade-ideas-owner-only.sql)"
+$PSQL -f scripts/paper-trade-ideas-owner-only.sql
 
 tables=$($PSQL -t -A -c "select count(*) from information_schema.tables where table_schema = 'public'")
 echo ""

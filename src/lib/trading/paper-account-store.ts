@@ -6,7 +6,7 @@
  * paper_positions/paper_trades table backs it durably once configured (migration 020 exists).
  *
  * This is the "why" of the paper bot: practise the exact AI-explained, risk-gated, deterministic
- * pipeline with fake money + real prices, building an auditable track record before any real money.
+ * pipeline with pretend money + real prices, building an auditable track record before any real money.
  */
 import { markPrice } from '@/lib/mark-price';
 import { getDashboardData } from '@/lib/data';
@@ -152,7 +152,15 @@ export function recordPaperFill(fill: RecordedFill): void {
 }
 
 export interface PaperAccountSummary {
-  positions: Array<PaperPosition & { currentPrice: number; marketValue: number; unrealisedPnl: number; unrealisedPnlPct: number; priceMissing?: boolean }>;
+  positions: Array<PaperPosition & { currentPrice: number; marketValue: number; unrealisedPnl: number; unrealisedPnlPct: number; priceMissing?: boolean;
+    /** The currency its two prices are in. Null when Lyra cannot name it. The value and profit are in the account's. */
+    currency?: 'USD' | 'AUD' | null;
+    /** No rate into the account's currency: listed, its value and profit are in its own currency, and no total holds it. */
+    notCounted?: boolean;
+    /** Bought before practice trades paid the currency cost, so that part of its profit has none in it. */
+    beforeCurrencyCost?: 'all' | 'some';
+    /** What selling it all would cost in changing money, in the share's own currency. Absent when nothing. */
+    saleCurrencyCost?: number }>;
   totalInvested: number;
   marketValue: number;
   unrealisedPnl: number;
@@ -169,13 +177,23 @@ export interface PaperAccountSummary {
   avgWin: number;
   avgLoss: number;
   expectancy: number;
+  /** How many closed trades hold shares bought before practice trades paid the currency cost. */
+  closedBeforeCurrencyCost?: number;
   // 'persisted' = durable per-user Supabase data; 'demo' = in-memory session (no auth / not configured).
   dataSource: 'persisted' | 'demo';
+  /** The currency every total here is in. Absent for a session with no account of its own. */
+  currency?: string;
+  /** The rates shares were turned into it at, each with its trading day. */
+  rates?: Array<{ rate: number; from: string; to: string; session: string }>;
+  /** Shares, held or sold, that no total here holds because Lyra had no rate for them. */
+  notCounted?: string[];
   /**
    * Set when a site with accounts reads the account for nobody. The empty account is then nobody's,
    * and a fill made now is saved nowhere: the page says so before the reader approves one.
    */
   signedOut?: true;
+  /** Signed in, with no account yet and no currency saved to open one in: the page asks for it. */
+  needsCurrency?: true;
 }
 
 /** Mark the open positions to the latest scan price and roll up the account analytics. */

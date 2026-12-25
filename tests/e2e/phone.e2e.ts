@@ -13,6 +13,8 @@ const TEXT_GUARD_PX = 11;
 const KNOWN: Record<string, string> = {};
 
 const DYNAMIC: Record<string, string> = {
+  // A material of the written catalogue, which needs no database.
+  '/commodities/[slug]': '/commodities/copper',
   // One economy figure as its own page: inflation is always in the read, fetched or not available.
   '/economy/[figure]': '/economy/cpi',
   '/small-caps/[symbol]': '/small-caps/POWL',
@@ -23,7 +25,7 @@ const DYNAMIC: Record<string, string> = {
   '/education/topics/[id]': '/education/topics/rsi',
   '/education/lesson/[track]/[n]': '/education/lesson/lyra-itself/1',
   '/education/tracks/[track]': '/education/tracks/lyra-itself',
-  '/ipos/[symbol]': '/ipos/FIGR',
+  '/ipos/[symbol]': '/ipos/MRDC9',
   // The first story of the sample news read, which CI serves with no database.
   '/intelligence/[story]': '/intelligence/intel-001',
   '/themes/[slug]': '/themes/agi-infrastructure',

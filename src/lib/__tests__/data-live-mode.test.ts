@@ -20,6 +20,14 @@ function query(table: string) {
   return chain;
 }
 
+/** The request's cookies; `outside` is a caller with no request, such as a nightly job. */
+const jar = vi.hoisted(() => ({ cookies: {} as Record<string, string>, outside: false }));
+vi.mock('next/headers', () => ({
+  cookies: async () => {
+    if (jar.outside) throw new Error('called outside a request scope');
+    return { get: (name: string) => (name in jar.cookies ? { value: jar.cookies[name] } : undefined) };
+  },
+}));
 const createSupabaseServerClient = vi.fn();
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }));
 vi.mock('@/lib/live-signals', () => ({ applyLiveSignals: async (signals: { score: number }[]) =>
@@ -44,6 +52,8 @@ const position = {
 
 beforeEach(() => {
   recomputed.score = null;
+  jar.cookies = {};
+  jar.outside = false;
   for (const key of Object.keys(tables)) delete tables[key];
   userResult = { data: { user: { id: 'u1' } }, error: null };
   createSupabaseServerClient.mockReset().mockResolvedValue({
@@ -51,6 +61,52 @@ beforeEach(() => {
     from: (table: string) => query(table),
   });
   lookupMarketQuote.mockReset().mockResolvedValue({ valid: false, price: null, currency: null });
+});
+
+describe('who is reading, in live mode', () => {
+  const nobody = { data: { user: null }, error: null };
+
+  it('marks a visitor on Look around, whose market figures are real and whose portfolio is empty', async () => {
+    userResult = nobody;
+    jar.cookies = { lyra_demo: '1' };
+    const data = await getDashboardData();
+    expect(data).toMatchObject({ lookAround: true, generatedFrom: 'supabase', mode: 'supabase', portfolio: [] });
+    expect(data.unavailable).toBeUndefined();
+  });
+
+  it('marks a visitor when the session read says there is no session, as Production answers', async () => {
+    userResult = { data: { user: null }, error: { name: 'AuthSessionMissingError', status: 400 } };
+    jar.cookies = { lyra_demo: '1' };
+    expect((await getDashboardData()).lookAround).toBe(true);
+  });
+
+  it.each([
+    ['rate limited', { name: 'AuthApiError', status: 429 }],
+    ['refused', { name: 'AuthApiError', status: 401 }],
+    ['forbidden', { name: 'AuthApiError', status: 403 }],
+    ['a refresh that was refused', { name: 'AuthApiError', status: 400, code: 'refresh_token_not_found' }],
+    ['an error with no name', { message: 'unexpected' }],
+  ])('does not mark a reader whose session could not be read (%s), even with the Look around cookie', async (_why, error) => {
+    userResult = { data: { user: null }, error };
+    jar.cookies = { lyra_demo: '1' };
+    const data = await getDashboardData();
+    expect(data.lookAround).toBeUndefined();
+    expect(data.portfolio).toEqual([]);
+  });
+
+  it('does not mark an account whose browser still has the cookie from an earlier look around', async () => {
+    jar.cookies = { lyra_demo: '1' };
+    expect((await getDashboardData()).lookAround).toBeUndefined();
+  });
+
+  it('does not mark a reader with no account who is not on Look around, nor a job with no request', async () => {
+    userResult = nobody;
+    expect((await getDashboardData()).lookAround).toBeUndefined();
+    jar.outside = true;
+    const job = await getDashboardData();
+    expect(job.lookAround).toBeUndefined();
+    expect(job.unavailable).toBeUndefined();
+  });
 });
 
 function expectUnavailable(data: Awaited<ReturnType<typeof getDashboardData>>) {
@@ -117,19 +173,21 @@ describe('getDashboardData in live mode', () => {
   // carried the day's change, and the holding dropped it (24 Dec).
   it("keeps the day's change the quote carried for a holding outside the scan, and null when it carried none", async () => {
     tables.portfolio_positions = { data: [position], error: null };
-    lookupMarketQuote.mockResolvedValue({ valid: true, price: 120, currency: 'AUD', changePercent: -1.5 });
+    lookupMarketQuote.mockResolvedValue({ valid: true, price: 120, currency: 'AUD', changePercent: -1.5, asOf: '2026-12-23T05:10:00.000Z' });
     expect((await getDashboardData()).portfolio[0].dayChangePct).toBe(-1.5);
+    // The quote's own time comes with it, so the move can name its day.
+    expect((await getDashboardData()).portfolio[0].priceAsOf).toBe('2026-12-23T05:10:00.000Z');
     lookupMarketQuote.mockResolvedValue({ valid: true, price: 120, currency: 'AUD' });
     expect((await getDashboardData()).portfolio[0].dayChangePct).toBeNull();
   });
 
-  it('marks a scanned signal that stored no day change, and leaves a stored flat day unmarked', async () => {
+  it('leaves the move of a scanned signal that stored no day change not known, and keeps a stored flat day', async () => {
     const row = (raw_payload: object) => ({ symbol: 'CBA.AX', company_name: 'CBA', is_active: true, scan_timeframe: '1h',
       stock_signals: [{ symbol: 'CBA.AX', timeframe: '1h', candle_time: new Date().toISOString(), signal_score: 61, signal_type: 'momentum_recovery_v1', signal_status: 'watchlist_setup', raw_payload }] });
     tables.stock_tickers = { data: [row({ close: 120 })], error: null };
-    expect((await getDashboardData()).signals.find((signal) => signal.symbol === 'CBA.AX')?.dayChangeUnread).toBe(true);
+    expect((await getDashboardData()).signals.find((signal) => signal.symbol === 'CBA.AX')?.priceChange1d).toBeNaN();
     tables.stock_tickers = { data: [row({ close: 120, price_change_1d: 0 })], error: null };
-    expect((await getDashboardData()).signals.find((signal) => signal.symbol === 'CBA.AX')?.dayChangeUnread).toBeUndefined();
+    expect((await getDashboardData()).signals.find((signal) => signal.symbol === 'CBA.AX')?.priceChange1d).toBe(0);
   });
 
   it('shows no price and no P/L, never a flat 0%, when there is no quote either', async () => {

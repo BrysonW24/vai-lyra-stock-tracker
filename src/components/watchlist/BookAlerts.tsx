@@ -4,6 +4,7 @@ import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Smartphone } from 'lucide-react';
 import { Action, AlertBell, AlertsLine, GroupLabel, TextAction } from '@/components/ScreenKit';
+import { Sentences } from '@/components/Sentences';
 import { Sheet, StaticChips, SwitchRow } from '@/components/ScreenKitForms';
 import { PhoneRow, TelegramConnect, usePhonePush, verifiedDestination, type NotificationApiState } from '@/components/notifications/DeliveryChannels';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -13,13 +14,15 @@ import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { WATCHLIST_EDIT_EVENT } from '@/lib/local-watchlist';
 import { DEFAULT_WATCHLIST_ALERT_PCTS } from '@/lib/onboarding';
 import { STRONG_SCORE } from '@/lib/score-bands';
+import { LEVEL_HELD } from '@/lib/alert-status';
 import { formatCurrency } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
 import type { NotificationPreferences } from '@/lib/notifications/types';
+import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 
 type Name = { movementAlertPcts?: number[]; id?: string; symbol: string; targetSignalScore?: number; notes?: string; companyName?: string; targetBuyZone?: number | null; levelUnchecked?: boolean };
 type Book = { kind: 'portfolio' | 'watchlist'; names: Name[]; solo: boolean };
-type Setting = Pick<NotificationPreferences, 'mutedSymbols' | 'watchlistMovementAlerts' | 'portfolioMovementAlerts' | 'strongSetupAlerts'>;
+type Setting = Pick<NotificationPreferences, 'mutedSymbols' | 'watchlistMovementAlerts' | 'portfolioMovementAlerts' | 'strongSetupAlerts' | 'levelAlerts'>;
 const settings = '/account/notifications';
 const endpoint = '/api/notifications';
 
@@ -46,9 +49,16 @@ async function readAlerts(signal?: AbortSignal) {
 
 const BellContext = createContext<(symbol: string) => ReactNode>(() => undefined);
 const SheetOpenContext = createContext(false);
+type LevelHeld = { line: string; settings: boolean } | null;
+const LevelHeldContext = createContext<(symbol: string) => LevelHeld>(() => null);
 
 export function useBookBell() {
   return useContext(BellContext);
+}
+
+/** Why a level set here on this name sends no alert, or null when it does. */
+export function useLevelHeld(symbol: string): LevelHeld {
+  return useContext(LevelHeldContext)(symbol.trim().toUpperCase());
 }
 
 /** True while the alert sheet is over the page, so the page's own gradient button can go quiet behind it. */
@@ -67,14 +77,16 @@ export function SoloAlertsLine() {
 /** Share one account read between the headline, the bells and the sheet. Solo keeps its names on device. */
 export function useBookAlerts({ kind, names, solo }: Book) {
   const unique = [...new Map(names.map((name) => [name.symbol, name])).values()];
-  const account = !solo && unique.length > 0;
+  // An empty Watchlist reads the account too: the first level is typed there, and the form says when no alert follows.
+  const account = !solo && (unique.length > 0 || (kind === 'watchlist' && isSupabaseConfigured()));
   const [delivery, setDelivery] = useState<NotificationApiState | null>();
   const prefs = delivery?.preferences;
   const [readFailed, setReadFailed] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
-  const [open, setOpen] = useState<{ symbol?: string } | null>(null);
+  // `offLast` is the names that were off when the list was opened: they keep the list's order fixed while it is open.
+  const [open, setOpen] = useState<{ symbol?: string; offLast?: string[] } | null>(null);
   const close = useCallback(() => setOpen(null), []);
   const phone = usePhonePush(delivery ?? {}, !!delivery?.push && !!open && account);
   useEffect(() => {
@@ -139,11 +151,29 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   }
   const muted = new Set(prefs.mutedSymbols.map((symbol) => symbol.toUpperCase()));
   const count = unique.filter(({ symbol }) => !muted.has(symbol)).length;
-  const paused = prefs.muteAll || prefs.alertMode === 'muted' || !prefs.instantAlerts;
+  const muteOn = prefs.muteAll || prefs.alertMode === 'muted';
+  // Briefs only stops every alert about a stock, levels too, whatever mode was chosen before it (should_send_alert_to_user).
+  const briefsOnly = !muteOn && delivery.briefingsOnly === true;
+  const paused = muteOn || !prefs.instantAlerts;
   const telegram = !!verifiedDestination(delivery, 'telegram');
   const connected = phone.accountEnabled || telegram ||
     !!verifiedDestination(delivery, 'whatsapp') || !!verifiedDestination(delivery, 'slack');
-  const setup = paused ? 'Alerts paused' : !connected ? 'Connect alerts' : prefs.perStockPings === false ? 'Choose your alerts' : null;
+  const setup = briefsOnly ? 'Briefs only' : paused ? 'Alerts paused' : !connected ? 'Connect alerts' : prefs.perStockPings === false ? 'Choose your alerts' : null;
+  // With no mode chosen, a level the reader set still sends its alert (router.ts isReaderLevel).
+  const levelsOnly = setup === 'Choose your alerts' && prefs.levelAlerts !== false;
+  /** What is true of every name in the sheet when `setup` holds alerts back. */
+  const held = setup === 'Briefs only' ? 'You get briefs only, so no alert about a stock is sent.'
+    : setup === 'Alerts paused' ? 'Alerts are paused, so none are sent.'
+    : setup === 'Connect alerts' ? 'No place is connected, so none are sent.'
+    : levelsOnly ? 'For now, only a price level you set sends an alert.'
+    : 'You have not chosen your alerts, so none are sent.';
+  // Settings has no way off briefs only, so that line offers no link.
+  const everyLevel: LevelHeld = setup === 'Briefs only' ? { line: LEVEL_HELD.briefs, settings: false }
+    : setup === 'Alerts paused' ? { line: LEVEL_HELD.paused, settings: true }
+    : setup === 'Connect alerts' ? { line: LEVEL_HELD.nowhere, settings: true }
+    : prefs.levelAlerts === false ? { line: LEVEL_HELD.off, settings: true } : null;
+  // A name is turned back on at its own bell, so that line offers no link.
+  const levelHeld = (symbol: string): LevelHeld => everyLevel ?? (muted.has(symbol) ? { line: LEVEL_HELD.name, settings: false } : null);
   const selected = unique.find((name) => name.symbol === open?.symbol);
   const portfolio = kind === 'portfolio';
   const movement = portfolio ? 'portfolioMovementAlerts' : 'watchlistMovementAlerts';
@@ -154,15 +184,24 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   const level = selected?.targetBuyZone;
   const levelText = selected?.levelUnchecked ? 'Level not checked' : level && Number.isFinite(level)
     ? formatCurrency(level, tradeCurrency(selected!.symbol)) : 'No level set';
+  const hasLevel = !!level && Number.isFinite(level) && !selected?.levelUnchecked;
+  const levelOf = (name: Name) => !!name.targetBuyZone && Number.isFinite(name.targetBuyZone) && !name.levelUnchecked;
   function description(name: Name) {
     if (muted.has(name.symbol)) return 'Off';
+    if (levelsOnly && !levelOf(name)) return 'No level set';
     const parts: string[] = [];
-    const sizes = moveLabels(portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : name.movementAlertPcts ?? []);
-    if (prefs?.[movement] && sizes.length) parts.push(`${sizes.join(', ')} moves`);
-    if (prefs?.levelAlerts && name.targetBuyZone && !name.levelUnchecked) parts.push(`${formatCurrency(name.targetBuyZone, tradeCurrency(name.symbol))} level`);
-    if (prefs?.strongSetupAlerts) parts.push('Strong setup');
+    const sizes = levelsOnly ? [] : moveLabels(portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : name.movementAlertPcts ?? []);
+    if ((portfolio || WATCHLIST_ALERTS_SENT) && prefs?.[movement] && sizes.length) parts.push(`${sizes.join(', ')} moves`);
+    // A whole-dollar level reads "$430 level", as the list is drawn; cents stay when the level has them.
+    if (prefs?.levelAlerts && name.targetBuyZone && !name.levelUnchecked) parts.push(`${formatCurrency(name.targetBuyZone, tradeCurrency(name.symbol)).replace(/\.00$/, '')} level`);
+    if (prefs?.strongSetupAlerts && !levelsOnly) parts.push('strong setup');
     return parts.join(' · ') || name.symbol;
   }
+  // The names that are off come last, as the list is drawn; each group keeps the book's own order. The order is
+  // set when the list opens, never on a save: a name that moved as it was turned off would put the next name under
+  // the finger, and a second tap would turn the wrong one off.
+  const offLast = new Set(open?.offLast);
+  const listed = [...unique.filter(({ symbol }) => !offLast.has(symbol)), ...unique.filter(({ symbol }) => offLast.has(symbol))];
   const clearMutes = () => setEnabled(unique.map(({ symbol }) => symbol), true);
   const levelAction = selected?.id ? {
     label: level ? 'Edit' : 'Set level',
@@ -177,7 +216,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     <>
       <AlertsLine
         line={setup ?? (count === 0 && portfolio && prefs.portfolioMovementAlerts ? 'Hear when a holding moves 5%.' : `Alerts on for ${count} of ${unique.length}`)}
-        onOpen={() => setOpen({})}
+        onOpen={() => setOpen({ offLast: [...muted] })}
         action={setup ? { label: 'Settings', href: settings } : count < unique.length ? { label: count === 0 ? 'Turn on' : 'Alert me on all', onClick: clearMutes, disabled: busy } : undefined}
       />
       {!open && saveError}
@@ -187,35 +226,44 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     <AlertBell on={!setup && !muted.has(symbol)} label={`Alerts for ${symbol}`} onClick={() => setOpen({ symbol })} />
   );
   const sheet = (
-    <Sheet open={!!open} title={selected ? `Alert me about ${selected.companyName || selected.symbol}` : portfolio ? 'Portfolio alerts' : 'Watchlist alerts'} onClose={close}>
+    <Sheet open={!!open} title={selected ? `Alert me about ${selected.companyName || selected.symbol}` : 'Alerts'} onClose={close}>
       <div className="space-y-3">
-        {setup && <p className="text-sm text-ink-2">{setup}. <TextAction label="Settings" href={settings} /></p>}
+        {setup && <p className="text-sm text-ink-2">{held} <TextAction label="Settings" href={settings} /></p>}
         {selected ? (
           <>
+            {/* A name is turned off in the list, one tap back. A name that is off says so here, with the way back on. */}
+            {muted.has(selected.symbol) && (
+              <p className="text-sm text-ink-2">Alerts are off for {selected.symbol}. <TextAction label="Turn on" disabled={busy} onClick={() => setEnabled([selected.symbol], true)} /></p>
+            )}
+            {/* The moves switch is one setting for every name, so it lives in Notifications; here it is a label. */}
+            <GroupLabel>{portfolio ? 'Moves since you bought' : 'Moves since you added it'}</GroupLabel>
+            {chips.length > 0 ? (
+              <StaticChips items={chips} label={`Move sizes for ${selected.symbol}, up or down unless a plus or minus sign specifies the direction`} />
+            ) : !muted.has(selected.symbol) && (
+              <p className="text-sm text-ink-2">Off. <TextAction label="Settings" href={settings} /></p>
+            )}
+            {!portfolio && !WATCHLIST_ALERTS_SENT && chips.length > 0 && <p className="text-sm text-ink-2">These are not sent yet.</p>}
             <ul>
-              <SwitchRow name={`Alerts for ${selected.symbol}`} checked={!muted.has(selected.symbol)} disabled={busy}
-                onChange={(on) => setEnabled([selected.symbol], on)} />
-              <SwitchRow name={portfolio ? 'Moves since you bought' : 'Moves since you added it'}
-                second={portfolio ? 'All holdings' : 'All watchlist names'} checked={prefs[movement]}
-                disabled={busy} onChange={(on) => void save(() => ({ [movement]: on }))} />
-              {chips.length > 0 && (
-                <li className="border-b border-line py-[12px]">
-                  <StaticChips items={chips} label={`Move sizes for ${selected.symbol}, up or down unless a plus or minus sign specifies the direction`} />
-                </li>
-              )}
-              <SwitchRow name="Crosses my price level" second={levelText} action={levelAction} />
+              {/* A switch, as drawn. Nothing is kept for one name alone (a level has no armed or fired record), so
+                  the switch is the account's level alerts, said as "all names"; it is off and still while this name
+                  has no level. The level itself is changed from the link under it. */}
+              <SwitchRow name="Crosses my price level" second={hasLevel ? `${levelText} \u00b7 all names` : levelText}
+                checked={hasLevel && prefs.levelAlerts !== false} disabled={busy || !hasLevel} quiet={!!setup && !levelsOnly}
+                onChange={(levelAlerts) => void save(() => ({ levelAlerts }))} />
+              <li className="flex justify-end border-b border-line"><TextAction {...levelAction} /></li>
               {typeof prefs.strongSetupAlerts === 'boolean' ? (
                 <SwitchRow name="Strong setup" second={`Score reaches ${STRONG_SCORE} · all names`}
-                  checked={prefs.strongSetupAlerts} disabled={busy} onChange={(strongSetupAlerts) => void save(() => ({ strongSetupAlerts }))} />
+                  checked={prefs.strongSetupAlerts} disabled={busy} quiet={!!setup} onChange={(strongSetupAlerts) => void save(() => ({ strongSetupAlerts }))} />
               ) : <SwitchRow name="Strong setup" second={`Score reaches ${STRONG_SCORE}`} action={{ label: 'Settings', href: settings }} />}
             </ul>
           </>
         ) : (
           <>
-            <AlertsLine line={`Alerts on for ${count} of ${unique.length}`}
-              action={!setup && count < unique.length ? { label: 'Alert me on all', onClick: clearMutes, disabled: busy } : undefined} />
+            {/* Never a count of names that are on while `setup` says why none of them is sent. */}
+            {!setup && <AlertsLine line={`Alerts on for ${count} of ${unique.length}`}
+              action={count < unique.length ? { label: 'Alert me on all', onClick: clearMutes, disabled: busy } : undefined} />}
             <ul>
-              {unique.map((name) => (
+              {listed.map((name) => (
                 <li key={name.symbol} className="flex items-center gap-3 border-b border-line py-1.5 last:border-0">
                   <button type="button" className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
                     onClick={() => setOpen({ symbol: name.symbol })}>
@@ -226,7 +274,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
                     </span>
                   </button>
                   <Toggle label={name.symbol} largeTarget checked={!muted.has(name.symbol)}
-                    onClassName="bg-blue" offClassName="bg-line-strong"
+                    onClassName={!setup || (levelsOnly && levelOf(name)) ? 'bg-blue' : 'bg-ink-3'} offClassName="bg-line-strong"
                     disabled={busy} onChange={(on) => setEnabled([name.symbol], on)} />
                 </li>
               ))}
@@ -251,24 +299,29 @@ export function useBookAlerts({ kind, names, solo }: Book) {
           )}
         </ul>
         {saveError}
-        <Action block onClick={close}>Done</Action>
-        <div className="text-center text-xs text-ink-3">
-          {selected && <p>Lyra reports the move.</p>}
-          <p>{selected ? 'It never says what to do.' : 'Tap a name to change its alerts.'} <TextAction href={settings} label="How alerts work" /></p>
-        </div>
+        {/* The one-name sheet closes on Done. The list has no button of its own: it closes from its head. */}
+        {selected && <Action block onClick={close}>Done</Action>}
+        <p className="text-center text-xs text-ink-3">
+          {selected ? <Sentences plain headline="Lyra reports the move." lines={['It never says what to do.']} /> : 'Tap a name to change what it alerts on.'}
+          {' '}<TextAction href={settings} label="How alerts work" />
+        </p>
       </div>
     </Sheet>
   );
-  return { bell, line, sheet, sheetOpen: !!open, closeSheet: close };
+  return { bell, line, sheet, levelHeld, sheetOpen: !!open, closeSheet: close };
 }
+
+const NOT_HELD = () => null;
 
 /** Watchlist's count and list are siblings in the server-rendered page. */
 export function WatchlistAlerts({ names, children }: { names: Name[]; children: ReactNode }) {
-  const { bell, line, sheet, sheetOpen } = useBookAlerts({ kind: 'watchlist', names, solo: false });
+  const { bell, line, sheet, levelHeld, sheetOpen } = useBookAlerts({ kind: 'watchlist', names, solo: false });
   return (
     <BellContext.Provider value={bell}>
       {names.length > 0 && line}
-      <SheetOpenContext.Provider value={sheetOpen}>{children}</SheetOpenContext.Provider>
+      <LevelHeldContext.Provider value={levelHeld ?? NOT_HELD}>
+        <SheetOpenContext.Provider value={sheetOpen}>{children}</SheetOpenContext.Provider>
+      </LevelHeldContext.Provider>
       {sheet}
     </BellContext.Provider>
   );

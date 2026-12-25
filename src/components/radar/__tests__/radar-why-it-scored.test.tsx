@@ -116,7 +116,7 @@ describe('a name opened on the radar', () => {
 
   it('dates a daily score by its close, and says when prices were read', () => {
     render(<WhyItScored signal={{ ...signal, scoredOn: 'daily', scoredDay: '2026-12-11' }} record={null} />);
-    expect(words(screen.getByRole('link', { name: 'How it works' }).closest('p'))).toBe('Scored at the Fri 11 Dec close, prices read 9:05am, 14 Dec · How it works');
+    expect(words(screen.getByRole('link', { name: 'How it works' }).closest('p'))).toBe('Scored at the Fri 11 Dec close, Yahoo Finance prices read 9:05am, 14 Dec · How it works');
     expect(screen.getByText('The trading day before')).toBeTruthy();
     cleanup();
     render(<WhyItScored signal={signal} record={null} />);
@@ -128,7 +128,7 @@ describe('a name opened on the radar', () => {
     expect(words(screen.getByText('Setups like this before').closest('li'))).toBe('Setups like this before61 of 100 roseOver 20 days · Track Record');
     // The count is one tap deeper, in the sentence that says how the rate is counted.
     expect(screen.getByText('61% of 6,558 strong setups rose more than 0.3% within 20 trading days.')).toBeTruthy();
-    expect(screen.getByText('One stock can signal more than once, so the count overlaps.')).toBeTruthy();
+    expect(screen.getByText('A stock counts once in four weeks.')).toBeTruthy();
     expect(screen.getByText(/^Signals to 10 Dec 2026/)).toBeTruthy();
   });
 
@@ -301,9 +301,10 @@ describe('guards on the opened name (#1107)', () => {
     expect(container.textContent).not.toMatch(/\b0 of 100|since the last scan|Last scan/);
   });
 
-  it('names a missing score on the row and the opened name, not "scored 0"', () => {
+  it('names a missing score on the opened name, not "scored 0", and puts no 0 in a score\'s place on the row', () => {
     render(<RadarList signals={[{ ...signal, score: null, scoreDelta: null }]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />);
-    expect(words(rowOf('NVDA'))).toMatch(/Score -$/);
+    // A row carries no score since rows lead with the price: it ends on its price and the day's move.
+    expect(words(rowOf('NVDA'))).toMatch(/\$[\d,.]+[+-][\d.]+% \w+$/);
     fireEvent.click(rowOf('NVDA'));
     expect(screen.getByRole('group', { name: 'Why NVDA has no score yet' })).toBeTruthy();
     expect(screen.queryByRole('group', { name: /scored 0/ })).toBeNull();

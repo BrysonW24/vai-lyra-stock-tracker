@@ -33,6 +33,8 @@ export interface GovAward {
   summary: string;
   why: string;
   source: AwardSource;
+  /** When this company's awards were read, on a row from the live source. */
+  readAt?: string;
 }
 
 export const GOV_AWARDS_SAMPLE = true;

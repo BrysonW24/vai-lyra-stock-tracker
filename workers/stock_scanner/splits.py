@@ -46,8 +46,12 @@ class YahooSplits:
         if symbol not in self._splits:
             import yfinance as yf
 
-            series = yf.Ticker(symbol).splits
-            self._splits[symbol] = [(stamp.date().isoformat(), float(factor)) for stamp, factor in series.items() if factor > 0]
+            # A lost connection comes back as an empty history, not an error. A share that trades has days, so
+            # no days at all means unread, never "no splits". The callers count an error as not checked.
+            frame = yf.Ticker(symbol).history(period="max")
+            if frame.empty:
+                raise ConnectionError("no split history came back")
+            self._splits[symbol] = [(stamp.date().isoformat(), float(factor)) for stamp, factor in frame["Stock Splits"].items() if factor > 0]
         return self._splits[symbol]
 
     def close_on(self, symbol: str, day: str) -> float | None:
@@ -256,7 +260,9 @@ def adjust_positions_for_splits(
     today: date | datetime | None = None,
 ) -> list[PortfolioPosition]:
     """Positions counted in today's shares. A history that cannot be read leaves the count and cost as they
-    are, with no stop or take-profit to check. `today` is the instant of the run: each holding reads it
+    are, with no stop or take-profit to check, and marks the holding `splits_unread`: today's price must not be
+    set against that count or cost. Every lot of that share is marked, because a gain or value from some of its
+    lots would read as the whole holding's. `today` is the instant of the run: each holding reads it
     on its own exchange session."""
     adjusted: list[PortfolioPosition] = []
     converted = withheld = unread = 0
@@ -272,7 +278,7 @@ def adjust_positions_for_splits(
                     levels = position_levels(position, history, today)
             except Exception:  # noqa: BLE001 - counted below
                 unread += 1
-                adjusted.append(replace(position, stop_loss_price=None, take_profit_price=None))
+                adjusted.append(replace(position, stop_loss_price=None, take_profit_price=None, splits_unread=True))
                 continue
             if levels is None:
                 withheld += 1
@@ -286,7 +292,7 @@ def adjust_positions_for_splits(
                 state, factor = split_state(position, history.splits(position.symbol), history.close_on, as_of(today, position.symbol), current_prices[position.symbol])
         except Exception:  # noqa: BLE001 - counted below; no history is not a reason to drop a holding
             unread += 1
-            adjusted.append(replace(position, stop_loss_price=None, take_profit_price=None))
+            adjusted.append(replace(position, stop_loss_price=None, take_profit_price=None, splits_unread=True))
             continue
         if state == "unknown":
             withheld += 1
@@ -303,6 +309,9 @@ def adjust_positions_for_splits(
             )
         else:
             adjusted.append(position)
+    unread_names = {position.symbol for position in adjusted if position.splits_unread}
+    if unread_names:
+        adjusted = [replace(position, splits_unread=True) if position.symbol in unread_names else position for position in adjusted]
     # Counts only: these logs are public.
     if converted or withheld or unread:
         LOGGER.info("Share splits: converted=%s withheld=%s history_unread=%s", converted, withheld, unread)

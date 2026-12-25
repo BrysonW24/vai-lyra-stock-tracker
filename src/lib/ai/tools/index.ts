@@ -10,9 +10,10 @@ import { FINANCE_FACTS } from '@/lib/finance-facts';
 import { EDUCATION_MODULES, getModuleCorpusText, getModuleHref } from '@/lib/education';
 import { getDashboardData } from '@/lib/data';
 import { buildSignalIntelligence, topConvergence, SIGNAL_KIND_LABEL } from '@/lib/signal-intelligence';
-import { loadTwinReflection } from '@/lib/twin/repo';
+import { loadTwinForModel } from '@/lib/twin/repo';
 import { getUserConstraints } from '@/lib/ai/user-context';
-import { getOutcomeDistribution, expectancyFromOutcome } from '@/lib/outcomes';
+import { historyWords } from '@/lib/outcomes';
+import { readSignalHistory } from '@/lib/signal-history';
 import { backingFor, stageFor } from '@/lib/small-cap-lifecycle';
 import { CHAT_READ_MS, getFundMovesRead } from '@/lib/investor-filings';
 import { fundStatusWords } from '@/lib/world-radar';
@@ -20,6 +21,8 @@ import { buildTradePlan, renderTradePlanText, withMeasuredExpectancyOnly } from 
 import { fxRate, tradingCurrency, type FxRate } from '@/lib/fx';
 import { onePerName } from '@/lib/portfolio-totals';
 import { byScoreDesc, changeText, isKnown, knownScores, NO_SCORE_YET } from '@/lib/score-words';
+import { oneNameLimit } from '@/lib/size-limit';
+import { changesMoney } from '@/lib/symbols';
 
 /** Matches the agent registry's evidenceItemSchema: { id, text }. */
 export interface EvidenceItem {
@@ -155,13 +158,13 @@ export async function readPortfolioOwn() {
 
 /**
  * The requesting user's own trading twin - a deterministic, research-only model of their interests,
- * habits, and revealed risk posture (from their watchlist + paper trades). RLS-scoped to the caller;
+ * habits (from their watchlist and what they open, never their pretend trades). RLS-scoped to the caller;
  * returns a not-enough-data marker when the twin is too thin or the user is not signed in. This is
  * EVIDENCE the agent may cite to meet the user where they are ("you usually lean into gov-award
  * names") - never a control, never advice. The reflection text is already neutral and guardrailed.
  */
 export async function readTradingTwin() {
-  const reflection = await loadTwinReflection();
+  const reflection = await loadTwinForModel();
   if (!reflection || !reflection.hasEnoughData) {
     return { hasEnoughData: false, note: 'The user does not have enough trading history yet for a twin profile.' };
   }
@@ -228,8 +231,6 @@ export async function readTradePlan(args: {
   const lifecycleStage = company && isKnown(score) ? stageFor(company, backingFor(company.symbol, undefined, funds.moves), score) : undefined;
   const missingScore = company && !isKnown(score) ? `${symbol} has no score yet, so its lifecycle stage was not worked out and is left out of the plan.` : null;
 
-  const dist = sig ? getOutcomeDistribution('momentum_recovery_v1', String(sig.status)) : null;
-  const outcome = expectancyFromOutcome(dist);
   // Cash with no saved currency cannot be sized against: say so rather than assume US dollars.
   if (!constraints.baseCurrency) {
     return { hasPlan: false, note: "The user's currency isn't set, so nothing was sized. Ask them to set it in Your money (/onboarding?beat=capital&only=1)." };
@@ -258,26 +259,34 @@ export async function readTradePlan(args: {
     targetPrice: typeof args.targetPrice === 'number' ? inBase(args.targetPrice) : undefined,
     accountSize,
     riskPercentPerTrade: typeof args.riskPercentPerTrade === 'number' ? args.riskPercentPerTrade : 1,
-    maxPositionPct: typeof constraints?.maxPositionSizePct === 'number' ? constraints.maxPositionSizePct : 20,
-    crossCurrency: fx !== null,
+    maxPositionPct: oneNameLimit(constraints?.maxPositionSizePct).pct,
+    crossCurrency: changesMoney(priceCurrency, baseCurrency) ?? false,
     liquidity,
     lifecycleStage,
-    outcome,
-    provenance: dist?.provenance,
   });
+  // Only the real count reaches the model, or the words for why there is none. A sample row's status is not Lyra's.
+  const status = sig && !sig.sample ? String(sig.status) : null;
+  const history = status ? (await readSignalHistory([status]))[status]! : null;
+  // The count alone: an average from a handful is not handed over.
+  const pastSignals = history
+    ? { state: history.state, ...(history.state === 'counted' ? { measured: history.measured, rose: history.rose } : {}), words: historyWords(history) }
+    : data.unavailable
+      ? { state: 'unread' as const, words: historyWords({ state: 'unread' }) }
+      : { state: 'no_signal' as const, words: `Lyra has no scored signal for ${symbol}, so there are no past setups to compare` };
+  const text = renderTradePlanText(plan, pastSignals.words);
 
   const noFunds = fundStatusWords(funds.status);
   return {
     hasPlan: true,
     ...(noFunds ? { fundFilings: `${noFunds}, so the lifecycle stage may leave out fund backing (unknown, not absent)` } : {}),
     ...(missingScore ? { missing: missingScore } : {}),
-    // The text below already says "not enough history yet"; the object must not carry the number.
     plan: withMeasuredExpectancyOnly(plan),
+    pastSignals,
     currency: baseCurrency,
     fx,
     text: fx
-      ? `${renderTradePlanText(plan)}\n- All money figures are in ${baseCurrency}. ${symbol} is priced in ${fx.from}, converted at 1 ${fx.from} = ${fx.rate} ${fx.to} (${fx.session}).`
-      : renderTradePlanText(plan),
+      ? `${text}\n- All money figures are in ${baseCurrency}. ${symbol} is priced in ${fx.from}, converted at 1 ${fx.from} = ${fx.rate} ${fx.to} (${fx.session}).`
+      : text,
     disclaimer:
       "Deterministic sizing and cost math from the user's own capital and stop. Research only - present the flags honestly; never turn this into a recommendation to place the trade.",
   };

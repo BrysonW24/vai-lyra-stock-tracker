@@ -1,7 +1,0 @@
-{
-  "title": "Fixes reach Lyra sooner",
-  "highlights": [
-    "The checks every change must pass now finish sooner, with the same checks run."
-  ],
-  "bump": "patch"
-}

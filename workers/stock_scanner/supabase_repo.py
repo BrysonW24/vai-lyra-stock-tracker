@@ -39,6 +39,8 @@ _NO_ECHO = ReturnMethod.minimal
 # when it cuts a result off. The outcome job once labelled only the oldest 1,000 setups a night.
 _PAGE_ROWS = 1000
 _WRITE_BATCH = 500
+# A stored close stands for today's price this long: past the longest holiday weekend, and no further.
+CLOSE_MAX_AGE = timedelta(days=7)
 
 
 # The most rows this process has seen the server return in one response. The server's max rows is one
@@ -292,6 +294,51 @@ class SupabaseRepository:
             if already is not None:
                 held[item_id] = already
         return held
+
+    def load_untold_rules(self, met: list[WatchlistOverlay], now: datetime | None = None) -> set[str]:
+        """Of these met watch rules, the ids whose present run of being met has not been told.
+
+        The run began after the rule's latest bar on which it was NOT met. A rule with no such bar
+        in the last week (new, back after a pause, or met all week) has no change on record and is
+        left out. A run is told once an accepted "now meets your rule" alert exists from after the
+        last scan of that not-met bar: an alert for an earlier run was always sent before it. `now` is
+        the scan's moment, which the week is counted back from; the scanner leaves it out.
+        """
+        if not self.client:
+            return set()
+        since = ((now or datetime.now(timezone.utc)) - timedelta(days=BASELINE_DAYS)).isoformat()
+        untold: set[str] = set()
+        for overlay in met:
+            if not overlay.watchlist_item_id:
+                continue
+            rows = (
+                self.client.table("watchlist_signal_overlay")
+                .select("candle_time,explanation")
+                .eq("watchlist_item_id", overlay.watchlist_item_id)
+                .neq("watchlist_trigger_state", "triggered")
+                .lt("candle_time", overlay.candle_time.isoformat())
+                .gte("candle_time", since)
+                .order("candle_time", desc=True)
+                .limit(1)
+                .execute()
+                .data
+            )
+            if not rows:
+                continue
+            run_began_after = (rows[0].get("explanation") or {}).get("scanned_at") or rows[0]["candle_time"]
+            told = (
+                self.client.table("stock_alerts")
+                .select("id")
+                .eq("symbol", overlay.symbol)
+                .eq("alert_type", "watchlist_upgrade")
+                .in_("sent_status", ["sent", "suppressed"])  # as recently_alerted counts them
+                .gt("created_at", run_began_after)
+            )
+            if overlay.user_id is not None:
+                told = told.eq("user_id", overlay.user_id)
+            if not told.limit(1).execute().data:
+                untold.add(overlay.watchlist_item_id)
+        return untold
 
     def save_candles(self, candles: list[Candle]) -> int:
         if not self.client or not candles:
@@ -823,6 +870,27 @@ class SupabaseRepository:
         value = rows[0].get("close") if rows else None
         return float(value) if value is not None else None
 
+    def last_close_between(self, symbol: str, timeframe: str, start: datetime, end: datetime) -> tuple[datetime, float] | None:
+        """(time, close) of the newest stored candle from `start` up to, and not including, `end`: where a review of a
+        name that ended stops. None when no candle covers it."""
+        if not self.client:
+            return None
+        rows = (
+            self.client.table("stock_candles")
+            .select("candle_time, close")
+            .eq("symbol", symbol)
+            .eq("timeframe", timeframe)
+            .gt("close", 0)
+            .gte("candle_time", start.isoformat())
+            .lt("candle_time", end.isoformat())
+            .order("candle_time", desc=True)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        return (datetime.fromisoformat(str(rows[0]["candle_time"]).replace("Z", "+00:00")), float(rows[0]["close"])) if rows else None
+
     def latest_stored_candle(self, symbol: str, timeframe: str) -> tuple[datetime, float] | None:
         """(time, close) of the newest stored candle with a usable close, or None when none is stored. One
         row: the scan compares the provider's price with it before storing anything (ticker_health)."""
@@ -844,7 +912,8 @@ class SupabaseRepository:
         return datetime.fromisoformat(str(rows[0]["candle_time"]).replace("Z", "+00:00")), float(rows[0]["close"])
 
     def latest_close(self, symbol: str, timeframe: str) -> float | None:
-        """Close of the most recent stored candle for the symbol. None when never scanned."""
+        """Close of the newest stored candle, when it is recent enough to be what the name is worth now. None when
+        never scanned, or when the name stopped: a review to 31 December must not end on October's last price."""
         if not self.client:
             return None
         result = (
@@ -852,6 +921,7 @@ class SupabaseRepository:
             .select("close")
             .eq("symbol", symbol)
             .eq("timeframe", timeframe)
+            .gte("candle_time", (datetime.now(timezone.utc) - CLOSE_MAX_AGE).isoformat())
             .order("candle_time", desc=True)
             .limit(1)
             .execute()
@@ -982,7 +1052,8 @@ class SupabaseRepository:
         return [dict(row) for row in (result.data or [])]
 
     def load_latest_signals_snapshot(self, timeframe: str, since: datetime) -> list[dict[str, Any]]:
-        """Most recent signal row per symbol within the window (client-side dedupe)."""
+        """Most recent signal row per symbol within the window (client-side dedupe). `statuses` is every status
+        the symbol had at any reading in the window, so a week can be told from its last hour."""
         if not self.client:
             return []
         rows = _every_row(
@@ -997,5 +1068,8 @@ class SupabaseRepository:
         for row in rows:
             symbol = str(row["symbol"])
             if symbol not in latest_by_symbol:
-                latest_by_symbol[symbol] = dict(row)
+                latest_by_symbol[symbol] = {**row, "statuses": []}
+            seen = latest_by_symbol[symbol]["statuses"]
+            if row["signal_status"] not in seen:
+                seen.append(row["signal_status"])
         return list(latest_by_symbol.values())

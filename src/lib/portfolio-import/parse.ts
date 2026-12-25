@@ -68,28 +68,34 @@ export type ParseResult =
 export const MAX_IMPORT_ROWS = 500;
 const MAX_FILE_LINES = 5000;
 const MAX_SKIPPED_SHOWN = 12;
+/** Trades listed twice in one file, named one by one up to this many. */
+const MAX_LISTED_AGAIN_SHOWN = 3;
+const MAX_UNNAMED_SHOWN = 3;
 
 const COLUMNS = {
   // An Interactive Brokers statement ends with a Code column of trade marks (O opened, C closed), so
   // Code is the share only when nothing better is there. CommSec Confirmations call the share Security.
-  symbol: ['symbol', 'ticker', 'stockcode', 'securitycode', 'asxcode', 'code', 'security'],
+  symbol: ['symbol', 'ticker', 'stockcode', 'securitycode', 'asxcode', 'instrumentcode', 'code', 'security'],
   quantity: ['quantity', 'qty', 'units', 'volume'],
   // Bell Direct calls the price Average Transacted Price and dates a trade under Date Completed.
   price: ['unitprice', 'tradeprice', 'tprice', 'averageprice', 'avgprice', 'averagetransactedprice', 'costprice', 'costbasisprice', 'price'],
   date: ['tradedate', 'contractdate', 'datetime', 'opendatetime', 'date', 'transactiondate', 'datecompleted'],
   // Superhero writes Buy and Sell under Transaction Type. Order Type is not here on purpose: in an Interactive
-  // Brokers file it is the kind of order (LMT, MKT). CMC Invest's Order Type is found by what its cells say.
-  side: ['buysell', 'side', 'type', 'action', 'activity', 'transactiontype'],
+  // Brokers file it is the kind of order (LMT, MKT). dealColumn finds CMC Invest's.
+  side: ['buysell', 'side', 'type', 'action', 'activity', 'transactiontype', 'tradetype'],
   // CommSec's end of year summary calls it Brokerage+GST, and numbers each trade under Contract Note.
-  fee: ['brokerage', 'brokerageincgst', 'brokeragegst', 'ibcommission', 'commfee', 'commission', 'fees', 'fee'],
-  currency: ['currencyprimary', 'currency'],
-  market: ['listingexchange', 'market', 'exchange'],
+  fee: ['brokerage', 'brokerageincgst', 'brokeragegst', 'ibcommission', 'commfee', 'commission', 'fees', 'fee', 'brokeragefee', 'transactionfee'],
+  feeCurrency: ['brokeragecurrency', 'ibcommissioncurrency'],
+  currency: ['currencyprimary', 'currency', 'instrumentcurrency', 'pricecurrency'],
+  market: ['listingexchange', 'market', 'marketcode', 'exchange'],
   assetClass: ['assetclass', 'assetcategory'],
   status: ['confirmationstatus'],
   gst: ['gst'],
   id: ['confirmationnumber', 'contractnote', 'tradeidentifier', 'tradeid'],
   level: ['levelofdetail'],
   net: ['netproceeds'],
+  // CMC Invest writes 0 here on an ordinary trade.
+  reversal: ['reverseconfirmationnumber'],
 } as const;
 
 type Column = keyof typeof COLUMNS;
@@ -100,6 +106,8 @@ interface Table {
   sheet?: string;
   pdf?: true;
   statement?: true;
+  /** What the fees are in, where the file gives it once for every row. */
+  feesIn?: string;
   /** The last day an Interactive Brokers statement covers. */
   until?: string;
   /** The trades that came with a list of what is held. They can give it purchase dates, never quantities. */
@@ -108,8 +116,15 @@ interface Table {
   gstApart?: true;
   /** The file names its codes as ASX codes. */
   asx?: true;
+  /** Other sheets with rows in them, in a workbook where a person named the columns of this one. */
+  others?: string[];
+  /** The file does not list brokerage. */
+  noFee?: true;
   columns: Partial<Record<Column, number>>;
-  rows: { line: number; cells: string[] }[];
+  /** `why` is what is wrong with a row that names a share and cannot be counted. */
+  rows: { line: number; cells: string[]; why?: string }[];
+  /** Lines that undo something and do not say which share. The reader is shown them. */
+  unnamed?: { line: number; text: string }[];
 }
 /** One CSV, or one sheet of a workbook. */
 export interface Source {
@@ -163,8 +178,12 @@ function columnsOf(header: string[]): Table['columns'] {
     const index = COLUMNS[column].map((alias) => names.indexOf(alias)).find((i) => i >= 0);
     if (index !== undefined) found[column] = index;
   }
+  if (listsCommsecHoldings(names)) Object.assign(found, { quantity: names.indexOf('availunits'), price: names.indexOf('purchase') });
   return found;
 }
+
+/** CommSec's list of what is held: Code, Avail Units and Purchase($). The names are from one public parser, not from a real file. */
+const listsCommsecHoldings = (names: string[]) => ['code', 'availunits', 'purchase'].every((name) => names.includes(name));
 
 const usable = (columns: Table['columns']) =>
   columns.symbol !== undefined && columns.quantity !== undefined && columns.price !== undefined;
@@ -181,7 +200,10 @@ function ibkrSection(lines: string[][], section: string, discriminator: string):
   const rows = lines
     .map((cells, index) => ({ line: index + 1, cells }))
     .filter(({ cells }) => cells[0] === section && cells[1] === 'Data' && (kind < 0 || cells[kind] === discriminator));
-  return usable(columns) && rows.length ? { broker: 'ibkr', statement: true, columns, rows } : null;
+  // Beside a Price Currency column the commission is in the account's own currency, which another line of the file may name.
+  const base = lines.find((cells) => cells[1] === 'Data' && key(cells[2] ?? '') === 'basecurrency')?.[3]?.trim().toUpperCase();
+  const feesIn = header.map(key).includes('pricecurrency') ? { feesIn: base || 'not said' } : {};
+  return usable(columns) && rows.length ? { broker: 'ibkr', statement: true, ...feesIn, columns, rows } : null;
 }
 
 function amount(raw: string | undefined): number {
@@ -210,6 +232,22 @@ function isoDate(raw: string, broker: Broker): string | null {
   const [year, month, day] = parts;
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date.toISOString().slice(0, 10) : null;
+}
+
+/** A time a file gives in UTC. Any other time is taken to be on the day it says. */
+const UTC_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)(?:\.\d+)?\s*(?:\(?UTC\)?|Z|\+00:?00)$/i;
+
+/**
+ * The day of a trade where it was made: 11pm UTC in March is already the next day in Sydney. Exactly midnight UTC is
+ * how some files write a day with no time, so it stays the day it says. In Sydney that is the same day anyway.
+ */
+function tradeDay(raw: string, broker: Broker, asx: boolean): string | null {
+  const utc = UTC_TIME.exec(raw.trim());
+  if (!utc) return isoDate(raw, broker);
+  if (/^00:00(:00)?$/.test(utc[2])) return isoDate(utc[1], broker);
+  const at = new Date(`${utc[1]}T${utc[2]}Z`);
+  if (Number.isNaN(at.getTime()) || !isoDate(utc[1], broker)) return null;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: asx ? 'Australia/Sydney' : 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
 }
 
 /** Why a row cannot be saved, or null. The import route applies the same rule to what it is sent. */
@@ -266,54 +304,189 @@ function oneLevel(table: Table): Table {
  * interest and dividends are other lines, and are not trades.
  */
 const LEDGER = ['date', 'reference', 'details', 'debit', 'credit'];
-const LEDGER_TRADE = /^([BS])\s+(\d[\d,]*)\s+([A-Z0-9]{3,6})\s*@\s*(\d[\d,]*(?:\.\d+)?)$/;
+/**
+ * B 10 CBA @ 100, or the same with Buy, Bought, Sell or Sold. Loose on purpose: a line that starts as a trade and
+ * cannot be read is named and its share left out, never passed over.
+ */
+const LEDGER_TRADE = /^(B|S|BUY|BOUGHT|SELL|SOLD)\s+(\d[\d,.]*)\s+([A-Z0-9]+)\b\s*(?:@\s*)?(.*)$/i;
+const LEDGER_TRANSFER = /transfer|tsfer/i;
+/**
+ * Shares at a price on any other line: a reversal, a dividend plan, a float, or the code before the shares. A code
+ * can start with a digit (88E) or be all digits (360). 10 SHARES and 1000 AUD are amounts, not codes.
+ */
+const LEDGER_SHARES = /^(.*?)\b(?:\d[\d,.]*\s+(?!(?:SHARES?|UNITS?|AUD|USD)\b)([A-Z0-9]{3,6})|(?!(?:SHARES?|UNITS?|AUD|USD)\b)([A-Z0-9]{3,6})\s+\d[\d,.]*)\s*@/i;
+const LEDGER_UNDONE = /revers|cancel|correct|adjust|amend|refund|void/i;
+/** Words that start or end with a side: Sale, REV B, Buy back. In an order no file is known to use, so never guessed at. */
+const LEDGER_SIDE = /^(b|s|buy|bought|sell|sold|sale)\b|\b(b|s|buy|bought|sell|sold|sale)$/i;
+/** Money that is not a trade. Undoing it changes no share. */
+const LEDGER_CASH = /interest|dividend|distribution|bpay|cheque|deposit|withdrawal/i;
+/** More than any brokerage. The amount is then not these shares at this price, as with an option over 100 of them. */
+const tooMuchFee = (fee: number, worth: number) => fee > Math.max(150, worth * 0.02);
 
+/** An older file calls the column Detail. */
+const ledgerNames = (cells: string[]) => cells.map((cell) => key(cell).replace(/^detail$/, 'details'));
 /** The line a ledger's column names are on, or -1. */
-const ledgerAt = (lines: string[][]) => lines.slice(0, 30).findIndex((cells) => LEDGER.every((name) => cells.map(key).includes(name)));
+const ledgerAt = (lines: string[][]) => lines.slice(0, 30).findIndex((cells) => LEDGER.every((name) => ledgerNames(cells).includes(name)));
 
 /** The trades in a ledger, set out as a table of trades. Null when it is not a ledger, or has no trade in it. */
 function ledgerTrades(lines: string[][]): Table | null {
   const at = ledgerAt(lines);
   if (at < 0) return null;
-  const names = lines[at].map(key);
+  const names = ledgerNames(lines[at]);
   const [date, reference, details, debit, credit] = LEDGER.map((name) => names.indexOf(name));
-  const rows = lines.slice(at + 1).flatMap((cells, i) => {
+  const body = lines.slice(at + 1);
+  const digits = (text = '') => text.replace(/\D/g, '');
+  const traded = body.flatMap((cells) => {
     const trade = LEDGER_TRADE.exec((cells[details] ?? '').trim());
-    if (!trade) return [];
-    const [, way, units, code, price] = trade;
+    return trade ? [{ code: trade[3].toUpperCase(), id: digits(cells[reference]) }] : [];
+  });
+  /** The share a line is about, by the number of a trade in this file. */
+  const byNumber = (cells: string[], detail: string) =>
+    traded.find(({ id }) => id !== '' && (id === digits(cells[reference]) || (id.length >= 5 && detail.split(/\D+/).includes(id))))?.code;
+  /** The same by its code. Written as the file writes codes, so that "all" in a sentence is not the share ALL. */
+  const byCode = (detail: string) => traded.find(({ code }) => detail.split(/[^A-Za-z0-9]+/).includes(code))?.code;
+  const unnamed: NonNullable<Table['unnamed']> = [];
+  const rows = body.flatMap((cells, i) => {
+    const detail = (cells[details] ?? '').trim();
+    const place = { line: at + i + 2 };
+    const written = (side: string, ...rest: string[]) => [cells[date] ?? '', cells[reference] ?? '', side, ...rest];
+    const trade = LEDGER_TRADE.exec(detail);
+    if (!trade) {
+      const [, before = '', after, first] = LEDGER_SHARES.exec(detail) ?? [];
+      const words = before.trim();
+      const undone = LEDGER_UNDONE.test(detail);
+      const sided = LEDGER_SIDE.test(after || first ? words : detail);
+      const code = after ?? first ?? (undone || sided ? byNumber(cells, detail) ?? (LEDGER_CASH.test(detail) ? undefined : byCode(detail)) : undefined);
+      if (!code) {
+        if (undone && !LEDGER_CASH.test(detail)) unnamed.push({ ...place, text: detail.slice(0, 60) });
+        return [];
+      }
+      // Undone, or a buy or a sell that cannot be read: counting the rest of that share would be wrong.
+      const why = undone ? 'A trade in it was reversed or corrected.' : sided ? 'This trade is not readable.' : undefined;
+      return [{ ...place, cells: written(why ? 'B' : words || 'Other', code, '', '', ''), why }];
+    }
+    const [, letter, units, code, price] = trade;
+    // Shares moved in or out start the same way. They are not a buy or a sell, and the reader is told so.
+    const way = LEDGER_TRANSFER.test(detail) ? 'Transfer' : letter[0].toUpperCase();
     const worth = amount(units) * amount(price);
     const moved = amount(cells[way === 'B' ? debit : credit]);
+    // Money back for a buy, or paid for a sale, is a trade being undone.
+    const back = amount(cells[way === 'B' ? credit : debit]);
     // There is no brokerage column: it is what a buy cost over the shares at their price, or a sale paid under it.
-    const fee = Number.isNaN(moved) ? '' : String(Math.max(0, Math.round((way === 'B' ? moved - worth : worth - moved) * 100) / 100));
-    return [{ line: at + i + 2, cells: [cells[date] ?? '', cells[reference] ?? '', way, code, units, price, fee] }];
+    const fee = Number.isNaN(moved) || Number.isNaN(worth) ? 0 : Math.max(0, Math.round((way === 'B' ? moved - worth : worth - moved) * 100) / 100);
+    const why = way === 'Transfer' ? undefined
+      : LEDGER_UNDONE.test(detail) || (back > 0 && !(moved > 0)) ? 'A trade in it was reversed or corrected.'
+        : tooMuchFee(fee, worth) ? 'The amount paid does not match the shares and the price.' : undefined;
+    return [{ ...place, cells: written(way, code, units, price, fee ? String(fee) : ''), why }];
   });
-  return rows.length ? { broker: 'commsec', columns: { date: 0, id: 1, side: 2, symbol: 3, quantity: 4, price: 5, fee: 6 }, rows } : null;
+  return rows.length ? { broker: 'commsec', columns: { date: 0, id: 1, side: 2, symbol: 3, quantity: 4, price: 5, fee: 6 }, rows, unnamed } : null;
+}
+
+const SAYS_DEAL = /^(buy|sell|bought|sold)\b/i;
+const SAYS_BUY = /^(b$|(buy|bought)\b)/i;
+const SAYS_SELL = /^(s$|(sell|sold)\b)/i;
+/** Sell and no more, or Sell - Market. "Sell above 50" and "Sold early" are somebody's notes. */
+const ONLY_SELL = /^(sell|sold)\s*([-(:/].*)?$/i;
+
+/**
+ * A Buy and Sell column under a name Lyra does not know. Without it the file reads as a list of what is held, and
+ * a sale is counted as a holding. Every row need not be a buy or a sell: a dividend, a blank or a total among them
+ * is named as not counted. In a dated file a column with a buy and a sell in it is one, and so is a column with a
+ * cell that says Sell alone. Where notes could be taken for one too, the column with the most buys and sells is it.
+ */
+function dealColumn(rows: Table['rows'], columns: Table['columns'], names: string[]): number | undefined {
+  const dealt = rows.filter(({ cells }) => (cells[columns.symbol!] ?? '').trim());
+  const said = (column: number) => dealt.map(({ cells }) => (cells[column] ?? '').trim());
+  const dated = columns.date !== undefined;
+  // B and S on their own could mean anything in a list of what is held, so they need a date beside them.
+  const isDeal = (cell: string) => SAYS_DEAL.test(cell) || (dated && /^[bs]$/i.test(cell));
+  // CMC Invest's is Order Type. In an Interactive Brokers file that is the kind of order, LMT or MKT.
+  const orderType = names.indexOf('ordertype');
+  if (orderType >= 0 && (names.includes('asxcode') || said(orderType).some(isDeal))) return orderType;
+
+  const named = new Set(Object.values(columns));
+  const width = Math.max(0, ...dealt.map(({ cells }) => cells.length));
+  const open = Array.from({ length: width }, (_, column) => column).filter((column) => !named.has(column));
+  const every = open.find((column) => said(column).every(isDeal));
+  if (every !== undefined || !dated) return every;
+  const deals = (column: number) => said(column).filter(isDeal).length;
+  return open
+    .filter((column) => {
+      const cells = said(column);
+      return cells.some((cell) => ONLY_SELL.test(cell)) || (cells.some((cell) => SAYS_BUY.test(cell)) && cells.some((cell) => SAYS_SELL.test(cell)));
+    })
+    .sort((one, other) => deals(other) - deals(one))[0];
+}
+
+/** Stake's Australian sheet. Its prices are Australian dollars, so a column that ends in (AUD) says nothing new. */
+const isAustralianSheet = (name?: string) => /^aus equities$/i.test((name ?? '').trim());
+
+/** A sheet with column names and at least one row under them. */
+const hasRows = ({ lines }: Source) => lines.filter((cells) => cells.filter(Boolean).length >= 3).length > 1;
+
+/** A sheet of Stake trades, by its name or its own column, so that losing any one column does not hide it. */
+const listsStakeTrades = (source: Source) =>
+  hasRows(source) && (/^(aus|wall st) equities$/i.test((source.name ?? '').trim())
+    || source.lines.slice(0, 30).some((cells) => cells.map(key).includes('tradeidentifier')));
+
+/** The day an order filled, written so that it reads one way. Webull's US files put the month first, and say so by their zone. */
+function filledDay(raw: string): string {
+  const named = /^([A-Za-z]{3})[a-z]* (\d{1,2}), (\d{4})/.exec(raw);
+  if (named) return `${named[2]} ${named[1]} ${named[3]}`;
+  const slashed = /^(\d{1,2})\/(\d{1,2})\/(\d{4})\b(.*)$/.exec(raw);
+  if (!slashed) return raw;
+  const [, a, b, year, rest] = slashed;
+  if (/\bE[SD]?T\b/.test(rest) || Number(b) > 12) return `${b}/${a}/${year}`;
+  // Either way round is a real day, and nothing says which. It is reported as unreadable, not guessed.
+  return Number(a) > 12 ? raw : '';
 }
 
 /**
- * A Buy and Sell column under a name Lyra does not know (CMC Invest's is Order Type): every row with a code says
- * one or the other in it. Without this the file reads as a list of what is held, and a sale is counted as a holding.
+ * moomoo and Webull list every order, the cancelled ones too, so the shares are what was filled and never what was
+ * asked for. moomoo writes that as "183@2.36454" on the order's first line. The lines under it with no side are the
+ * parts it filled in, already inside that figure.
  */
-function dealColumn(rows: Table['rows'], columns: Table['columns']): number | undefined {
-  const dealt = rows.filter(({ cells }) => (cells[columns.symbol!] ?? '').trim());
-  const named = new Set(Object.values(columns));
-  const width = Math.max(0, ...dealt.map(({ cells }) => cells.length));
-  for (let column = 0; dealt.length && column < width; column += 1) {
-    if (!named.has(column) && dealt.every(({ cells }) => /^(buy|sell|bought|sold)$/i.test((cells[column] ?? '').trim()))) return column;
-  }
-  return undefined;
+function orderTrades({ name, pdf, lines }: Source): Table | null {
+  const has = (cells: string[], ...wanted: string[]) => wanted.every((column) => cells.map(key).includes(column));
+  const at = lines.slice(0, 30).findIndex((cells) => has(cells, 'symbol', 'side', 'filledavgprice') || has(cells, 'symbol', 'side', 'filled', 'totalqty', 'avgprice'));
+  if (at < 0) return null;
+  const names = lines[at].map(key);
+  const moomoo = names.includes('filledavgprice');
+  const rows = lines.slice(at + 1).flatMap((cells, i) => {
+    const cell = (column: string) => (cells[names.indexOf(column)] ?? '').trim();
+    if (!cell('side')) return [];
+    const [quantity, price] = moomoo ? cell('filledavgprice').split('@') : [cell('filled'), cell('avgprice').replace(/^@/, '')];
+    // An order that filled nothing is not a trade. One marked Filled that gives no quantity is kept, to be reported.
+    if (!(amount(quantity) > 0) && !/^filled$/i.test(cell('status'))) return [];
+    // moomoo's last Total is the fees on the order, not what it came to.
+    const fee = moomoo ? (cells[names.lastIndexOf('total')] ?? '') : '';
+    return [{ line: at + i + 2, cells: [filledDay(cell('filltime') || cell('filledtime') || cell('ordertime')), cell('side'), cell('symbol'), quantity, price ?? '', fee, cell('currency'), cell('markets')] }];
+  });
+  return {
+    broker: 'unknown',
+    sheet: name,
+    pdf,
+    ...(names.includes('total') ? {} : { noFee: true as const }),
+    columns: { date: 0, side: 1, symbol: 2, quantity: 3, price: 4, fee: 5, currency: 6, market: 7 },
+    rows,
+  };
 }
 
 /** The share table in one CSV or one sheet. A table with its columns but no rows yet is still a table. */
-function tableIn({ name, pdf, lines }: Source): Table | null {
+function tableIn({ name, pdf, lines: written }: Source): Table | null {
+  const australian = isAustralianSheet(name);
+  const lines = australian ? written.map((cells, i) => (i < 30 ? cells.map((cell) => cell.replace(/\s*\(AUD\)$/i, '')) : cells)) : written;
   if (lines.some((cells) => cells[1] === 'Header')) {
     const held = ibkrSection(lines, 'Open Positions', 'Summary');
     const trades = ibkrSection(lines, 'Trades', 'Order');
-    const table = held ? { ...held, history: trades ?? undefined } : trades;
+    // Its Transaction History file has the same shape, with dividends and transfers among the trades.
+    const table = held ? { ...held, history: trades ?? undefined } : trades ?? ibkrSection(lines, 'Transaction History', '');
     return table && { ...table, until: periodEnd(lines) };
   }
   const ledger = ledgerTrades(lines);
   if (ledger) return { ...ledger, sheet: name };
+  const orders = orderTrades({ name, pdf, lines });
+  if (orders) return orders;
   const at = lines.slice(0, 30).findIndex((cells) => usable(columnsOf(cells)));
   if (at < 0) return null;
   const names = lines[at].map(key);
@@ -321,9 +494,11 @@ function tableIn({ name, pdf, lines }: Source): Table | null {
   // A Flex Query file can hold several sections, each with its own header. Only the first is this table.
   const next = lines.findIndex((cells, i) => i > at && !!names[0] && key(cells[0] ?? '') === names[0]);
   const columns = columnsOf(lines[at]);
-  const rows = lines.slice(at + 1, next < 0 ? undefined : next).map((cells, i) => ({ line: at + i + 2, cells })).filter(({ cells }) => cells.some(Boolean));
+  const rows = lines.slice(at + 1, next < 0 ? undefined : next).map((cells, i) => ({ line: at + i + 2, cells }))
+    // A total under a list is not a share. It gives no quantity.
+    .filter(({ cells }) => cells.some(Boolean) && !(/^total$/i.test(cells[columns.symbol!] ?? '') && !cells[columns.quantity!]));
   if (columns.side === undefined) {
-    const deal = dealColumn(rows, columns);
+    const deal = dealColumn(rows, columns, names);
     if (deal !== undefined) columns.side = deal;
   }
   // A fee column that says it has the GST in it (CommSec's Brokerage+GST) is the whole fee. Beside a plain
@@ -331,13 +506,13 @@ function tableIn({ name, pdf, lines }: Source): Table | null {
   const gstApart = columns.gst !== undefined && !(columns.fee !== undefined && names[columns.fee].includes('gst'));
   return oneLevel({
     broker: has('ibcommission') || has('currencyprimary') ? 'ibkr'
-      : (has('code') && has('reference') && has('type')) || (has('confirmationnumber') && has('security')) || (has('code') && has('contractnote')) ? 'commsec'
+      : (has('code') && has('reference') && has('type')) || (has('confirmationnumber') && has('security')) || (has('code') && has('contractnote')) || listsCommsecHoldings(names) ? 'commsec'
       : has('side') && (has('symbol') || has('ticker')) ? 'stake'
       : 'unknown',
     sheet: name,
     pdf,
     ...(gstApart ? { gstApart: true as const } : {}),
-    ...(names[columns.symbol!] === 'asxcode' ? { asx: true as const } : {}),
+    ...(names[columns.symbol!] === 'asxcode' || (australian && columns.currency === undefined) ? { asx: true as const } : {}),
     columns,
     rows,
   });
@@ -382,13 +557,15 @@ function matched(sources: Source[], { sheet, line, named, picks }: Match): Table
   const { name, pdf, lines } = sources[sheet];
   const { currency, market, assetClass }: Table['columns'] = named ? columnsOf(lines[line]) : {};
   const from = named ? line + 1 : line;
-  return {
-    broker: 'unknown',
-    sheet: name,
-    pdf,
-    columns: { currency, market, assetClass, ...picks },
-    rows: lines.slice(from).map((cells, i) => ({ line: from + i + 1, cells })).filter(({ cells }) => cells.some(Boolean)),
-  };
+  const columns: Table['columns'] = { currency, market, assetClass, ...picks };
+  const rows = lines.slice(from).map((cells, i) => ({ line: from + i + 1, cells })).filter(({ cells }) => cells.some(Boolean));
+  // Leaving out Buy or sell says the file lists what is held. A sale in a dated file says it does not.
+  if (columns.side === undefined && columns.date !== undefined) {
+    const deal = dealColumn(rows, columns, named ? lines[line].map(key) : []);
+    if (deal !== undefined) columns.side = deal;
+  }
+  const others = sources.flatMap((source, i) => (i !== sheet && source.name && hasRows(source) ? [source.name] : []));
+  return { broker: 'unknown', sheet: name, pdf, others, columns, rows };
 }
 
 /** The share tables in one file, or why it has none. */
@@ -404,7 +581,16 @@ function tablesOf(sources: Source[], match?: Match): Table[] | string {
   if (!found.length && sources.some(({ name }) => /dividend/i.test(name ?? ''))) {
     return 'This looks like an income report, so choose the Investment activity report instead.';
   }
+  // One sheet of trades read and another not would be half a history. Naming columns is for one sheet, so two unread
+  // ones are refused as well.
+  const unread = sources.filter((source) => source.name && tableIn(source) === null && listsStakeTrades(source)).map(({ name }) => name);
+  if (unread.length > (found.length ? 0 : 1)) {
+    return `Lyra cannot read the ${unread.join(' or ')} sheet, so nothing from this file is loaded until you save each sheet as a CSV and choose those instead.`;
+  }
   if (!found.length) return NO_ROWS;
+  // Sharesight's workbook lists every trade on a Combined sheet and again on a sheet for each market.
+  const combined = found.find(({ sheet }) => /^combined$/i.test(sheet?.trim() ?? ''));
+  if (combined?.rows.length) return [combined];
   // A list of trades and a list of what is held would count the same shares twice, so trades are used alone.
   const history = found.filter(({ columns }) => columns.side !== undefined);
   return (history.length ? history : found).filter(({ rows }) => rows.length);
@@ -518,11 +704,12 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   // Dividends, reinvested dividends and the like, by share, so a holding that comes out short can be explained.
   const skipped = new Map<string, number>();
   const placeless = new Set<string>();
+  const otherFee = new Set<string>();
 
   for (const table of tables) {
     const { columns, broker: source } = table;
     const report = (issue: ImportIssue) => issues.push({ ...issue, ...place(table) });
-    for (const { line, cells } of table.rows) {
+    for (const { line, cells, why } of table.rows) {
       const cell = (column: Column) => (columns[column] === undefined ? '' : (cells[columns[column]!] ?? ''));
       // Stake can write the name after the code (VAS - Vanguard Australian Shares).
       // Interactive Brokers writes a share class with a space (BRK B); the quote source uses a hyphen.
@@ -541,6 +728,8 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
       if (columns.side !== undefined) {
         if (/^(s|sell|sold)\b/.test(side)) sell = true;
         else if (/^(b|buy|bought)\b/.test(side)) sell = false;
+        // Sharesight lists shares from a reinvested dividend, and those held before its records start, with what they cost.
+        else if (/^(reinvestment|opening balance)$/.test(side) && quantity > 0 && amount(cell('price')) > 0) sell = false;
         else {
           const what = `${code} (${cell('side').slice(0, 30) || 'blank'})`;
           skipped.set(what, (skipped.get(what) ?? 0) + 1);
@@ -565,9 +754,13 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
       const symbol = asx && !code.endsWith('.AX') ? `${code}.AX` : code;
       if (unsaid) placeless.add(symbol);
 
-      const date = columns.date === undefined ? null : isoDate(cell('date'), source);
+      const date = columns.date === undefined ? null : tradeDay(cell('date'), source, symbol.endsWith('.AX'));
       // Stake, CMC Invest and Superhero list the GST on the fee in a column of its own.
-      const fee = round(Math.abs(amount(cell('fee')) || 0) + (table.gstApart ? Math.abs(amount(cell('gst')) || 0) : 0));
+      const charged = round(Math.abs(amount(cell('fee')) || 0) + (table.gstApart ? Math.abs(amount(cell('gst')) || 0) : 0));
+      // A fee in another currency than the share cannot be added to its cost.
+      const feeIn = cell('feeCurrency').toUpperCase() || (table.feesIn ?? '');
+      const fee = currency && feeIn && feeIn !== currency ? 0 : charged;
+      if (fee !== charged) otherFee.add(symbol);
       // CommSec lists an average price rounded to three places. What the trade came to, less its brokerage, says it exactly.
       const quoted = amount(cell('price'));
       const net = source === 'commsec' ? amount(cell('net')) : Number.NaN;
@@ -580,8 +773,13 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
         ...(date ? { purchaseDate: date } : {}),
       };
       const unreadFee = [cell('fee'), table.gstApart ? cell('gst') : ''].some((text) => /\d/.test(text) && Number.isNaN(amount(text)));
-      const problem = isTrades(table) && columns.date !== undefined && !date ? 'The date is not readable.'
-        : unreadFee ? 'The brokerage is not readable.' : rowProblem(row);
+      const problem = why ?? (!sell && quantity < 0 ? 'A buy in it has a negative quantity.' : undefined) ?? (isTrades(table) && columns.date !== undefined && !date ? 'The date is not readable.'
+        : unreadFee ? 'The brokerage is not readable.' : rowProblem(row));
+      if (/[1-9]/.test(cell('reversal'))) {
+        report({ line, symbol, reason: `This ${symbol} trade is marked as reversed, so ${symbol} is left out for you to add by hand.` });
+        broken.add(symbol);
+        continue;
+      }
       if (problem) {
         report({ line, symbol, reason: `${problem} ${symbol} is left out so it is not half counted.` });
         broken.add(symbol);
@@ -593,32 +791,36 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   }
 
   // One trade number on two different trades: the file, or two of the files, contradict each other, and which row is
-  // right is not guessed. CommSec's files round a price differently and may date a trade by another day, so there it
-  // is the share, the side and the quantity under a number that must agree.
-  const numbers = new Map<string, Trade>();
-  const conflicting = new Set<Trade>();
+  // right is not guessed. Inside one table every figure must agree. CommSec's files round a price differently from each
+  // other and may date a trade by another day, so between two of them it is the share, the side and the quantity.
+  const sameTrade = (a: Trade, b: Trade) => {
+    if (a.symbol !== b.symbol || a.sell !== b.sell || a.quantity !== b.quantity) return false;
+    const priced = a.purchaseDate === b.purchaseDate && a.averageBuyPrice === b.averageBuyPrice;
+    return a.table === b.table ? priced && a.brokerageFee === b.brokerageFee : priced || a.table.broker === 'commsec';
+  };
+  const numbers = new Map<string, Trade[]>();
   for (const trade of trades) {
     if (trade.id === '') continue;
     const number = `${trade.table.broker}|${trade.id}`;
-    const first = numbers.get(number);
-    if (!first) {
-      numbers.set(number, trade);
-      continue;
-    }
-    const agree = first.symbol === trade.symbol && first.sell === trade.sell && first.quantity === trade.quantity
-      && (trade.table.broker === 'commsec' || (first.purchaseDate === trade.purchaseDate && first.averageBuyPrice === trade.averageBuyPrice));
-    if (!agree) for (const row of [first, trade]) conflicting.add(row);
+    const under = numbers.get(number);
+    if (under) under.push(trade);
+    else numbers.set(number, [trade]);
   }
+  // Every row under the number is named, the ones that agree with each other too.
+  const conflicting = [...numbers.values()].filter((under) => under.some((row, i) => under.slice(i + 1).some((other) => !sameTrade(row, other)))).flat();
   for (const { line, table, symbol, id } of conflicting) {
     broken.add(symbol);
     issues.push({ line, ...place(table), symbol, reason: `Trade number ${id} is on two different trades, so ${symbol} is left out for you to add by hand.` });
   }
 
-  // Files that overlap list the same trade in each. A file that lists it twice means two trades.
+  // Files that overlap list the same trade in each. Two equal rows with no number in one file are two trades; under
+  // one trade number they are one trade listed twice, and the review says so.
   const counted = new Set<string>();
   const inFile = new Map<string, number>();
-  const all = trades.length;
-  const once = trades.filter(({ table, id, symbol, sell, purchaseDate, quantity, averageBuyPrice }) => {
+  const listedAgain = new Map<string, { trade: Trade; times: number }>();
+  let repeats = 0;
+  const once = trades.filter((row) => {
+    const { table, id, symbol, sell, purchaseDate, quantity, averageBuyPrice } = row;
     // CommSec numbers a trade the same in each of its files, so the number says which trade it is. Its files do not
     // write the price to the same number of places, and are not known to date a trade by the same day.
     const numbered = table.broker === 'commsec' && id !== '';
@@ -626,11 +828,17 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
     const here = `${table.file}|${trade}`;
     const nth = (inFile.get(here) ?? 0) + 1;
     inFile.set(here, nth);
-    if (counted.has(`${nth}|${trade}`)) return false;
+    if (id !== '' && nth > 1) {
+      listedAgain.set(here, { trade: row, times: nth });
+      return false;
+    }
+    if (counted.has(`${nth}|${trade}`)) {
+      repeats += 1;
+      return false;
+    }
     counted.add(`${nth}|${trade}`);
     return true;
   });
-  const repeats = all - once.length;
 
   // Sales come off the oldest buys; on one day the buy is counted first.
   once.sort((a, b) => (a.purchaseDate ?? '').localeCompare(b.purchaseDate ?? '') || Number(a.sell) - Number(b.sell) || a.line - b.line);
@@ -689,9 +897,36 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   const days = once.flatMap(({ purchaseDate }) => purchaseDate ?? []);
   if (isHistory && days.length) notes.push(`The trades run from ${days[0]} to ${days[days.length - 1]}.`);
   if (repeats) notes.push(`${repeats} trade${repeats === 1 ? ' that was' : 's that were'} in more than one file ${repeats === 1 ? 'is' : 'are'} counted once.`);
+  for (const { sheet, others } of tables) if (others?.length) notes.push(`Only the ${sheet} sheet is read, and not ${others.join(' or ')}.`);
+  // A share left out for another reason is not said to be counted.
+  const listed = [...listedAgain.values()].filter(({ trade }) => !broken.has(trade.symbol));
+  for (const { trade, times } of listed.slice(0, MAX_LISTED_AGAIN_SHOWN)) {
+    const what = `${trade.quantity} ${trade.symbol} ${trade.sell ? 'sold' : 'bought'}${trade.purchaseDate ? ` on ${trade.purchaseDate}` : ''}`;
+    notes.push(`Trade ${trade.id} is listed ${times === 2 ? 'twice' : `${times} times`} in ${place(trade.table).file ?? 'this file'}, so it is counted once: ${what}.`);
+  }
+  if (listed.length > MAX_LISTED_AGAIN_SHOWN) {
+    const more = listed.length - MAX_LISTED_AGAIN_SHOWN;
+    notes.push(`${more} more trade${more === 1 ? ' is' : 's are'} listed more than once in one file and counted once.`);
+  }
+  if (listed.length) notes.push('If your broker put one number on two equal trades, add the second by hand.');
   if (tables.some(({ pdf }) => pdf)) notes.push('A PDF can be misread, so check every row against it before saving.');
+  const feeless = tables.filter((table) => isTrades(table) && (table.noFee || table.columns.fee === undefined));
+  if (feeless.length) {
+    const which = several ? 'One of these files' : feeless.length < tables.length ? 'One sheet of this file' : 'This file';
+    notes.push(`${which} does not list brokerage, so it is not in the cost.`);
+  }
+  const unnamed = tables.flatMap((table) => (table.unnamed ?? []).map((row) => ({ ...row, file: place(table).file ?? 'the file' })));
+  for (const { line, text, file } of unnamed.slice(0, MAX_UNNAMED_SHOWN)) {
+    notes.push(`Line ${line} of ${file} does not say which share was reversed or corrected, so check your shares against CommSec: ${text}.`);
+  }
+  if (unnamed.length > MAX_UNNAMED_SHOWN) {
+    const more = unnamed.length - MAX_UNNAMED_SHOWN;
+    notes.push(`${more} more line${more === 1 ? '' : 's'} like it ${more === 1 ? 'does' : 'do'} not name a share.`);
+  }
   if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
   if (soldNames.size) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
+  const otherCurrency = [...otherFee].filter((symbol) => rows.some((row) => row.symbol === symbol));
+  if (otherCurrency.length) notes.push(`The brokerage on ${otherCurrency.join(', ')} is in another currency than the share, or the file does not say which, so it is not in the cost.`);
   if (skipped.size) {
     const named = [...skipped].slice(0, MAX_SKIPPED_SHOWN).map(([what, times]) => (times > 1 ? `${what} x ${times}` : what));
     const more = skipped.size > MAX_SKIPPED_SHOWN ? ` and ${skipped.size - MAX_SKIPPED_SHOWN} more` : '';

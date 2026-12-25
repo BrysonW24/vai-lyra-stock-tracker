@@ -6,8 +6,9 @@ import { LineChart } from '@/components/ScreenKitCards';
 import { Chips } from '@/components/ScreenKitForms';
 import { CHART_PACK } from '@/lib/economy/chart-pack-map';
 import { periodLabel } from '@/lib/economy/period';
+import { economySeriesById, publicationOf } from '@/lib/economy/series';
 import type { EconomyIndicator } from '@/lib/economy/types';
-import { available, labelOf, monthlyIndex, observation } from './figure-words';
+import { labelOf, monthlyIndex, observation, readable, shortLabel } from './figure-words';
 
 export const externalClass = 'inline-flex min-h-11 items-center gap-1 text-sub font-medium text-blue-info underline underline-offset-2';
 
@@ -32,13 +33,15 @@ export function IndicatorChart({ indicator: i, tiny = false, opened = false }: {
    * In an opened figure, as explore-economy.html frame 3 draws its chart card: the chart, the ranges under
    * it, the credit. The measure is named only when the chart draws another one than the figure above it
    * (a year's growth is drawn quarter by quarter), and the two end readings only when no range says how
-   * far back the chart goes. Every reading stays one tap down, in View readings.
+   * far back the chart goes. Every reading stays one tap down, in View readings. The credit names the
+   * publication, as drawn ("Source: ABS, Consumer Price Index, Oct 2026."); the series key is one tap
+   * down, under What this measures.
    */
   opened?: boolean;
 }) {
   // Frame 3 draws the chart at 3 years; a shorter history shows all of it.
   const [range, setRange] = useState('3');
-  if (!available(i)) return null;
+  if (!readable(i)) return null;
   const history = (i.chartHistory ?? i.history).filter((item) => Number.isFinite(item.value));
   if (history.length < 2) return tiny ? null : <p className="text-sub text-ink-3">Not enough readings to draw a trend.</p>;
   const last = history[history.length - 1];
@@ -59,6 +62,12 @@ export function IndicatorChart({ indicator: i, tiny = false, opened = false }: {
   const spanSaid = chips !== null && chosen !== 'all';
   // The key leads with its agency ("RBA f11.1 FXRUSD"), which the credit has just named.
   const key = i.seriesKey.startsWith(`${i.agency} `) ? i.seriesKey.slice(i.agency.length + 1) : i.seriesKey;
+  // A figure worked out from two series (what pay buys) has no one publication, so it keeps its key.
+  const def = economySeriesById(i.id);
+  const published = (def && publicationOf(def)) ?? key;
+  // Read from an RBA table in the ABS's place: the credit names both, as each asks to be.
+  const credit = i.kept?.via ? `${i.agency}, through RBA table ${i.kept.via}, ${shortLabel(last.period)}`
+    : `${i.agency}, ${opened ? `${published}, ${shortLabel(last.period)}` : `${i.seriesKey}, ${periodLabel(last.period)}`}`;
   return (
     <figure className="min-w-0 space-y-2">
       {opened && basis === labelOf(i) ? null : <p className="text-sub font-semibold text-ink">{basis}</p>}
@@ -72,8 +81,8 @@ export function IndicatorChart({ indicator: i, tiny = false, opened = false }: {
         </div>
       )}
       <figcaption className="break-words text-xs text-ink-3">
-        {/* Frame 3's credit, one sentence to a line. The render names the publication; Lyra holds its series key. */}
-        <Sentences plain headline={`Lyra's chart from ${i.agency} data.`} lines={[`Source: ${i.agency}, ${opened ? key : i.seriesKey}, ${periodLabel(last.period)}.`]} />
+        {/* Frame 3's credit, one sentence to a line, naming the publication and the period in the render's short form ("Oct 2026"). */}
+        <Sentences plain headline={`Lyra's chart from ${i.agency} data.`} lines={[`Source: ${credit}.`]} />
       </figcaption>
       <details>
         <summary className="min-h-11 cursor-pointer py-3 text-sub text-blue-info">View readings</summary>

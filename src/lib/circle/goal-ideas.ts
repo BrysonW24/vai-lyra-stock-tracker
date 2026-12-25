@@ -1,0 +1,213 @@
+/**
+ * Which companies the daily goal message may show, strongest first, from what Lyra has stored.
+ *
+ * Pure: rows in, `Idea[]` out. The message (goal-note.ts) then picks for one reader: it skips their own names,
+ * anything shown in the last four weeks and anything a read showed that day, and puts a company in the same
+ * industry as one of theirs first. Nothing here knows who is reading.
+ *
+ * A company is offered only when something is new about it: its own insiders bought, or it is a strong setup at
+ * the last session. Growing revenue is true of most of them on any day, so it supports a reason and is never one.
+ *
+ * Any part that could not be read comes in as null, and then nothing is chosen: a company must not be shown
+ * without the results date, or the market test's result, that a failed read hid.
+ *
+ * A figure with no source or no day is left out. So is a price move of half or more, which in stored prices is
+ * more often a share split than a move.
+ */
+import { finite, nameDays, type Company, type Earning, type Scan } from '@/lib/circle/briefing-edition';
+import { isDay, type Idea, type OwnName, type Reason, type Risk, type SetupRecord } from '@/lib/circle/goal-note';
+import type { FundamentalsRow } from '@/lib/fundamentals-live';
+import { INSIDER_WINDOW_DAYS, insiderReason } from '@/lib/ingestion/sourced-reasons';
+import { closeOn } from '@/lib/market-calendar';
+import { oncePerStretch, SCORE_CHANGED_ON, testScore, type ScoreTestRow } from '@/lib/score-test';
+import { WIN_THRESHOLD_PCT } from '@/lib/track-record';
+
+/** A setup from an older session than this is not today's. */
+const SETUP_DAYS = 5;
+const SPLIT_PCT = 50;
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+/** A row of insider_buys. */
+export type InsiderRow = Record<string, unknown>;
+
+/** What a company is chosen from. A part is null when it could not be read, and empty when there is none. */
+export interface GoalIdeaRows {
+  /** The Sydney day it is chosen for, as YYYY-MM-DD. */
+  date: string;
+  /** The scan's last hourly bar, the last bar of the session before, and the last bar about 30 days earlier. */
+  scans: Scan[] | null;
+  prior: Scan[] | null;
+  month: Scan[] | null;
+  /** Where the scan's prices come from, as stored with them. */
+  priceSource: string | null;
+  companies: Company[] | null;
+  /** Every stored filing, planned ones too: a correction can be the one that says a purchase was planned. */
+  insiders: InsiderRow[] | null;
+  fundamentals: FundamentalsRow[] | null;
+  /** Results dates still to come, with when each was read. */
+  earnings: Array<Earning & { readAt: string | null }> | null;
+  /** Every labelled setup, with its yardsticks: the same rows the Track Record tests. */
+  outcomes: ScoreTestRow[] | null;
+  /** The day those setups were last labelled. */
+  labelledOn: string | null;
+}
+
+const name = (symbol: string | null | undefined) => (symbol ?? '').trim().toUpperCase();
+const daysFrom = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY);
+const sydneyDay = (at: string | null) => (at && !Number.isNaN(Date.parse(at)) ? new Date(at).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }) : null);
+
+/** A stored source's name as a reader knows it. */
+function sourceName(source: string | null | undefined): string | null {
+  const text = source?.trim();
+  if (!text) return null;
+  return /finnhub/i.test(text) ? 'Finnhub' : /yahoo|yfinance/i.test(text) ? 'Yahoo Finance' : text;
+}
+
+/**
+ * What strong setups did over the next 20 trading days, each stock counted once in each four-week stretch, as the
+ * market test counts them. The totals on the Track Record count every hourly signal, so a name that stayed strong
+ * for a week would be told as dozens of setups. "Up" is up by more than the cost of a round trip.
+ */
+export function strongRecord(outcomes: ScoreTestRow[], on: string): SetupRecord | null {
+  const since = SCORE_CHANGED_ON ? Date.parse(SCORE_CHANGED_ON) : -Infinity;
+  const at = (row: ScoreTestRow) => Date.parse(row.signal_candle_time ?? '');
+  const live = outcomes.filter((row) => row.symbol && at(row) >= since);
+  const from = live.reduce((first, row) => Math.min(first, at(row)), Infinity);
+  const moves = oncePerStretch(live.filter((row) => row.signal_status === 'strong_setup'), from).flatMap((row) => finite(row.return_20d) ?? []);
+  if (!moves.length) return null;
+  return {
+    rose: moves.filter((move) => move > WIN_THRESHOLD_PCT).length,
+    of: moves.length,
+    days: 20,
+    worst: moves.reduce((low, move) => Math.min(low, move)),
+    mark: testScore(outcomes).passMark,
+    source: 'Track Record',
+    on,
+  };
+}
+
+type Bought = Extract<Reason, { kind: 'insiders' }>;
+
+/**
+ * Each company's own insiders who bought on the open market, from the last 30 days of filings, each counted once.
+ *
+ * A corrected filing is stored beside the one it corrects, with nothing to say which it is. So the newest filing for
+ * one buyer and one trading day is found first, and only then is it asked whether it counts: a correction that says
+ * the purchase was planned, or had no value, takes the first filing out with it. Two filed on the same day cannot be
+ * put in order, so the one that claims less is kept. A filing that gives no trading day cannot be matched to its
+ * correction, so it is not told. One fault stays: a correction that changes the trading day counts beside the first.
+ */
+function insiderBuys(rows: InsiderRow[], symbols: ReadonlySet<string>, date: string): Map<string, Bought> {
+  const latest = new Map<string, { symbol: string; owner: string; traded: string; usd: number; filed: string; url: string }>();
+  for (const row of rows) {
+    const { filed_on: filed, traded_on: traded, owner_cik: owner } = row;
+    if (!owner || !isDay(filed) || !isDay(traded) || daysFrom(filed, date) < 0) continue;
+    const read = insiderReason(row, symbols);
+    const symbol = String(row.symbol).trim().toUpperCase();
+    // Nothing to tell counts as no money, so on the same day it wins over a filing with some.
+    const usd = read?.kind === 'insider_buy' ? read.valueUsd ?? 0 : 0;
+    const same = `${symbol}/${owner}/${traded}`;
+    const before = latest.get(same);
+    if (!before || filed > before.filed || (filed === before.filed && usd < before.usd)) latest.set(same, { symbol, owner: String(owner), traded, usd, filed, url: read?.sourceUrl ?? '' });
+  }
+  const filings = new Map<string, Array<{ owner: string; usd: number; filed: string; url: string }>>();
+  for (const f of latest.values()) {
+    if (f.usd > 0 && f.traded <= f.filed && daysFrom(f.filed, date) <= INSIDER_WINDOW_DAYS) filings.set(f.symbol, [...(filings.get(f.symbol) ?? []), f]);
+  }
+  return new Map(
+    [...filings].map(([symbol, list]) => {
+      const newest = list.reduce((a, b) => (b.filed > a.filed ? b : a));
+      return [symbol, {
+        kind: 'insiders',
+        people: new Set(list.map((f) => f.owner)).size,
+        usd: list.reduce((sum, f) => sum + f.usd, 0),
+        since: list.reduce((first, f) => (f.filed < first ? f.filed : first), newest.filed),
+        source: 'SEC Form 4',
+        on: newest.filed,
+        key: newest.url,
+      }];
+    }),
+  );
+}
+
+type Read = { [K in keyof GoalIdeaRows]: K extends 'priceSource' ? GoalIdeaRows[K] : NonNullable<GoalIdeaRows[K]> };
+const allRead = (rows: GoalIdeaRows): rows is Read =>
+  [rows.scans, rows.prior, rows.month, rows.companies, rows.insiders, rows.fundamentals, rows.earnings, rows.outcomes, rows.labelledOn].every((part) => part !== null) &&
+  // Without the yardstick columns the market test can only answer "too early", which would hide a fail.
+  (!rows.outcomes!.length || rows.outcomes!.some((row) => row.scan_return_20d !== undefined && row.index_return_20d !== undefined));
+
+/** The companies with something new about them, strongest first. Null when any part could not be read. */
+export function goalIdeas(rows: GoalIdeaRows): Idea[] | null {
+  if (!allRead(rows)) return null;
+  const { date } = rows;
+  const { days, session } = nameDays(rows.scans, rows.prior);
+  const then = nameDays(rows.month, []);
+  const lastBar = Math.max(...rows.scans.map((s) => Date.parse(s.candle_time)));
+  const current = session !== null && daysFrom(session, date) >= 0 && daysFrom(session, date) <= SETUP_DAYS;
+  // The day's last bar opens within the hour before the close. An earlier one is not a closing price.
+  const closed = current && lastBar + HOUR >= closeOn(session).getTime();
+  const priceSource = sourceName(rows.priceSource);
+  const record = strongRecord(rows.outcomes, rows.labelledOn);
+
+  // With no industry on file it may be a fund, which is not a company to look at.
+  const companies = new Map(rows.companies.flatMap((c) => (c.company_name?.trim() && c.industry?.trim() ? [[name(c.symbol), c] as const] : [])));
+  const bought = insiderBuys(rows.insiders, new Set(companies.keys()), date);
+  const yearly = new Map<string, FundamentalsRow>();
+  for (const row of rows.fundamentals) if (isDay(row.snapshot_date) && row.snapshot_date > (yearly.get(name(row.symbol))?.snapshot_date ?? '')) yearly.set(name(row.symbol), row);
+  const due = new Map<string, Read['earnings'][number]>();
+  for (const row of rows.earnings) if (isDay(row.date) && row.date >= date && row.date < (due.get(name(row.symbol))?.date ?? '9999')) due.set(name(row.symbol), row);
+
+  const believed = (move: number | null) => (move !== null && Math.abs(move) < SPLIT_PCT ? move : null);
+
+  const found = [...companies].flatMap(([symbol, company]) => {
+    const day = current ? days.get(symbol) : undefined;
+    const insiders = bought.get(symbol);
+    const strong = day?.status === 'strong_setup' && day.score !== null ? day.score : null;
+    if (!insiders && strong === null) return [];
+
+    const reasons: Reason[] = insiders ? [insiders] : [];
+    const risks: Risk[] = [];
+    if (strong !== null && session) reasons.push({ kind: 'setup', score: strong, word: 'strong setup', source: 'Lyra', on: session, ...(record ? { record } : {}) });
+
+    const year = yearly.get(symbol);
+    const growth = finite(year?.revenue_growth_yoy);
+    const growthSource = sourceName(year?.source_name);
+    if (growth && growthSource) (growth > 0 ? reasons : risks).push({ kind: 'revenue', pct: growth, source: growthSource, on: year!.snapshot_date! });
+
+    const results = due.get(symbol);
+    const [resultsSource, resultsRead] = [sourceName(results?.source), sydneyDay(results?.readAt ?? null)];
+    if (results && resultsSource && resultsRead) risks.push({ kind: 'results', due: results.date, source: resultsSource, on: resultsRead });
+
+    const close = closed && priceSource && day?.close ? day.close : null;
+    const was = then.days.get(symbol)?.close ?? null;
+    const run = close && was && then.session ? believed(100 * (close / was - 1)) : null;
+    if (run !== null) risks.push({ kind: 'run', pct: run, days: daysFrom(then.session!, session!), source: priceSource!, on: session! });
+
+    const idea: Idea = {
+      symbol,
+      company: company.company_name!.trim(),
+      industry: company.industry!.trim(),
+      price: close ? { value: close, change: believed(day!.change), source: priceSource!, on: session! } : null,
+      reasons,
+      risks,
+    };
+    return [{ idea, people: insiders?.people ?? 0, usd: insiders?.usd ?? 0, score: strong ?? 0, growth: growth ?? 0 }];
+  });
+  // Insiders buying is the rarest and the only one done with their own money, so it leads.
+  return found
+    .sort((a, b) => b.people - a.people || b.usd - a.usd || b.score - a.score || b.growth - a.growth || a.idea.symbol.localeCompare(b.idea.symbol))
+    .map((f) => f.idea);
+}
+
+/** The reader's own names with their companies, so that one is never shown to them and its industry can be matched. */
+export function ownCompanies(holdings: string[], watched: string[], companies: Company[]): OwnName[] {
+  const known = new Map(companies.map((c) => [name(c.symbol), c]));
+  const held = new Set(holdings.map(name).filter(Boolean));
+  return [...new Set([...held, ...watched.map(name).filter(Boolean)])].map((symbol) => ({
+    symbol,
+    company: known.get(symbol)?.company_name ?? null,
+    industry: known.get(symbol)?.industry ?? null,
+    held: held.has(symbol),
+  }));
+}

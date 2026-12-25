@@ -55,6 +55,7 @@ const THEMES = [
 
 const rowSymbols = () => Array.from(document.querySelectorAll('li a[href^="/small-caps/"]')).map((a) => a.getAttribute('href'));
 const chip = (name: string) => within(screen.getByRole('group', { name: 'Theme' })).getByText(name);
+const chipNames = () => within(screen.getByRole('group', { name: 'Theme' })).getAllByRole('button').map((b) => b.textContent);
 
 describe('the small company research, picked out for the screens', () => {
   it('lists the small and micro companies only, best research score first, with every theme as a chip', () => {
@@ -89,6 +90,12 @@ describe('the small company research, picked out for the screens', () => {
       expect(momentum).toMatchObject({ reading: 'High', share: 0.97 });
       expect(detail.score).not.toBe(unscanned.score);
     }
+  });
+
+  it('gives price momentum the day of its own scan, since the rest of the score is June research', () => {
+    const detail = buildSmallCapDetail('POWL', [{ ...scan('POWL', 97, false), scoredDay: '2026-12-11' }])!;
+    expect(detail.parts.find((part) => part.name === 'Price momentum')).toMatchObject({ reading: 'High, scan of Fri 11 Dec', share: 0.97 });
+    expect(detail.parts.filter((part) => part.reading.includes('scan of'))).toHaveLength(1);
   });
 
   it('says a failed read of the scan, rather than Not measured', () => {
@@ -169,11 +176,15 @@ describe('/small-caps', () => {
 
     fireEvent.click(chip('Fusion'));
     expect(screen.getByText('No names in this theme yet')).toBeTruthy();
+    // The chosen theme leads the row, as the render's "A theme with no names" draws it; the rest keep their order.
+    expect(chipNames()).toEqual(['Fusion', 'All themes', 'Space', 'Power grid', 'Nuclear', 'Several signals']);
+    expect(chip('Fusion').getAttribute('aria-pressed')).toBe('true');
     expect(rowSymbols()).toEqual([]);
     expect(screen.queryByText(/Lyra research, written/)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Show all themes' }));
     expect(chip('All themes').getAttribute('aria-pressed')).toBe('true');
+    expect(chipNames()).toEqual(['All themes', 'Space', 'Power grid', 'Nuclear', 'Fusion', 'Several signals']);
     expect(screen.getByText('On the shortlist')).toBeTruthy();
     expect(rowSymbols()).toHaveLength(5);
   });
@@ -211,6 +222,8 @@ describe('/small-caps/<symbol>', () => {
     expect(screen.getByText(detail.sub)).toBeTruthy();
     expect(detail.sub.startsWith('Powell Industries · ')).toBe(true);
     expect(screen.getByText('Research score · June 2026')).toBeTruthy();
+    // Whose research it is, at the foot as on the list.
+    expect(screen.getByText('Lyra research, written June 2026', { exact: false })).toBeTruthy();
     expect(screen.getByText(String(detail.score))).toBeTruthy();
     const scored = within(screen.getByRole('region', { name: 'Research score' }));
     expect(['Fits the theme', 'Sits at a bottleneck', 'Evidence', 'Price momentum', 'Quality', 'Easy to trade'].map((name) => scored.getByText(name).textContent)).toHaveLength(6);

@@ -10,6 +10,7 @@ Pins the three things that make the reviews trustworthy:
    weekly-report enrichment lands before the research suffix.
 """
 
+from dataclasses import replace
 from datetime import date, datetime, timezone
 
 from workers.stock_scanner.config import Settings
@@ -21,6 +22,7 @@ from workers.stock_scanner.review_job import (
     PortfolioPerformance,
     compose_review,
     compute_portfolio_performance,
+    left_out_words,
     review_targets,
     send_periodic_reviews,
 )
@@ -187,6 +189,16 @@ class TestComposeReview:
         assert body.strip().endswith("Research, not advice.")
         assert payload["performance_pct"] == 8.2
         assert payload["period"] == "2026-07"
+        # The short message names the same two the sentence does: the best and the last, not the top two.
+        assert payload["best"] == {"symbol": "NVDA", "pct": 14.1}
+        assert payload["worst"] == {"symbol": "PLTR", "pct": -6.3}
+        assert payload["left_out"] == ""
+
+    def test_one_holding_has_a_best_and_no_hardest(self):
+        perf = PortfolioPerformance(performance_pct=2.0, positions_measured=1, positions_skipped=0, positions_from_entry=0, movers=(("NVDA", 2.0),))
+        payload = compose_review(self._target(), perf)[2]
+        assert payload["best"] == {"symbol": "NVDA", "pct": 2.0}
+        assert payload["worst"] is None
 
     def test_without_positions(self):
         title, body, payload = compose_review(self._target(), None)
@@ -323,3 +335,34 @@ class TestWeeklyPerformanceEnrichment:
         assert lines[-1] == "Research, not advice."
         assert lines[-2] == "Portfolio this week: -2.4% across 2 measured positions."
         assert payload["performance_pct"] == -2.4
+
+
+class TestNoBuyDay:
+    """A holding with no buy day goes by the day it was saved: before the window it was held all through it, inside it nobody knows."""
+
+    WINDOW = date(2026, 7, 1)
+
+    @staticmethod
+    def undated(saved: str, symbol: str = "NVDA") -> PortfolioPosition:
+        return replace(position(symbol=symbol, purchase_date=None), created_at=saved)
+
+    def test_saved_before_the_window_counts_as_held_through_it(self):
+        perf = compute_portfolio_performance([self.undated("2026-06-30T22:00:00+00:00")], {"NVDA": 100.0}, {"NVDA": 110.0}, self.WINDOW)
+        assert perf is not None
+        assert perf.performance_pct == 10.0
+        assert perf.positions_without_day == 0 and perf.positions_from_entry == 0
+
+    def test_saved_inside_the_window_is_left_out_and_said(self):
+        for saved in ("2026-07-01T00:00:00+00:00", "2026-07-20T03:00:00+00:00"):
+            perf = compute_portfolio_performance(
+                [position(), self.undated(saved, "PLTR")], {"NVDA": 100.0, "PLTR": 50.0}, {"NVDA": 110.0, "PLTR": 90.0}, self.WINDOW
+            )
+            assert perf is not None
+            assert perf.performance_pct == 10.0, "PLTR's rise is in no total"
+            assert [symbol for symbol, _ in perf.movers] == ["NVDA"]
+            assert left_out_words(perf) == "1 position left out - no buy day saved"
+
+    def test_with_nothing_else_there_is_no_return_and_the_reason_is_said(self):
+        perf = compute_portfolio_performance([self.undated("2026-07-20T03:00:00+00:00")], {"NVDA": 100.0}, {"NVDA": 110.0}, self.WINDOW)
+        assert perf is not None and perf.performance_pct is None
+        assert left_out_words(perf) == "1 position left out - no buy day saved"

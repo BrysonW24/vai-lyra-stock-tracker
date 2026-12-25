@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { moveDayWords } from '@/lib/home-words';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { latestSession, moveDayWords } from '@/lib/home-words';
 import { dayChangeLine } from '@/lib/ticker-screen';
 import type { SignalRow } from '@/types/scanner';
+
+// A closed session goes by its weekday for a week and by its date after that, so these days are read soon after.
+beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-12-21T06:00:00Z'), toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
 
 const row = (extra: Partial<SignalRow>): SignalRow => ({ symbol: 'NVDA', close: 141.22, priceChange1d: 2.5, lastUpdated: '2026-12-18T21:00:00Z', ...extra }) as SignalRow;
 
@@ -10,6 +14,14 @@ describe("the word after a day's move", () => {
     expect(moveDayWords([row({ priceDay: '2026-12-18', priceFinal: true })])).toBe('on Friday');
     // With no bar day, the day comes from the stamp, on New York's calendar.
     expect(moveDayWords([row({})])).toBe('on Friday');
+  });
+
+  it('gives the date once the session is a week old, so an old Friday never reads as the last one', () => {
+    const friday = row({ priceDay: '2026-12-18', priceFinal: true });
+    // Thursday 24 December in Sydney, then the first minutes of Friday the 25th there (still Thursday in New York).
+    expect(moveDayWords([friday], new Date('2026-12-24T12:59:00Z'))).toBe('on Friday');
+    expect(moveDayWords([friday], new Date('2026-12-24T13:01:00Z'))).toBe('on Fri 18 Dec');
+    expect(latestSession({ signals: [friday], unavailable: false }, new Date('2027-01-12T02:00:00Z'))).toEqual({ open: false, day: 'Fri 18 Dec' });
   });
 
   it('says today while a session is open', () => {

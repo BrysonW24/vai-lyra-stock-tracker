@@ -3,17 +3,23 @@
  * The ticker page drawn to its render (mockups/ticker.html, approved 13 Dec 2026): the render's sections in
  * its order, real figures or "-", one gradient, and a red notice when the live read failed.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TickerDetail } from '@/components/TickerDetail';
 import { TickerActions } from '@/components/tickers/TickerActions';
+import { ScoreFiguresPanel, SetupReadPanel } from '@/components/tickers/ScoreDetail';
 import { demoDashboardData } from '@/lib/demo-data';
 import { addLocalWatchItem, loadLocalWatchlist } from '@/lib/local-watchlist';
 import { readClock } from '@/lib/ticker-screen';
+import type { PaperTryOffer } from '@/lib/trading/paper-try';
 import type { SignalRow } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+
+// A closed session goes by its weekday for a week and by its date after that, so these days are read soon after.
+beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-12-14T10:41:00Z'), toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
 
 const save = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/account-save', () => ({ accountSave: save }));
@@ -58,7 +64,6 @@ const page = (signal: SignalRow, extra: Partial<React.ComponentProps<typeof Tick
   renderToStaticMarkup(
     <TickerDetail signal={signal} intel={intel} now={NOW} book={<div data-testid="book-slot" />} {...extra} />,
   );
-const at = (html: string, needle: string) => html.indexOf(needle);
 const section = (html: string, testId: string) => html.match(new RegExp(`data-testid="${testId}"[^>]*>([\\s\\S]*?)</section>`))?.[1] ?? '';
 
 beforeEach(() => {
@@ -68,14 +73,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the ticker page, as its render draws it', () => {
-  it('runs who, price, the two buttons, score, your book, what moves the score, news, More detail, then ends on the source line', () => {
-    const html = page(read, { intel: { news: [newsFor('NVDA')], newsSource: 'live', pageMode: 'supabase' } });
+  it('runs who, price, the two buttons, the score with what moves it, how it is doing, news, what is new, your book, More about, then ends on the source line', () => {
+    const html = page(read, { doing: <div data-testid="doing-slot" />, whatIsNew: <div data-testid="new-slot" />, intel: { news: [newsFor('NVDA')], newsSource: 'live', pageMode: 'supabase' } });
     const at = (needle: string) => html.indexOf(needle);
-    // Save and Share, the chart with indicators, earnings, outcomes, filings and research are on More about (the who
-    // row opens it); More detail, holding the setup read (ruling 10), is the last row above the source line, which ends the page.
-    const order = ['ticker-who', 'ticker-price', 'ticker-actions', 'ticker-score', 'book-slot', 'ticker-drivers', 'ticker-news', 'ticker-more', 'Setup read', 'ticker-source'].map(at);
+    // Save and Share, the chart with indicators, earnings, outcomes, filings, research, the setup read and the
+    // figures behind the score are on More about (the who row opens it); your book and the More about row are the last cards above
+    // the source line, which ends the page (ticker-v3.html, approved 24 Dec 2026).
+    const order = ['ticker-who', 'ticker-price', 'ticker-actions', 'ticker-score', 'ticker-drivers', 'doing-slot', 'ticker-news', 'new-slot', 'book-slot', 'ticker-about-row', 'ticker-source'].map(at);
     expect(order.every((position) => position > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    for (const moved of ['Setup read', 'Current metrics', 'Triggered because', 'More detail']) expect(html).not.toContain(moved);
     expect(html).toMatch(/<h1[^>]*>NVDA<\/h1>/);
     expect(html).toContain('NVIDIA Corporation');
     // Who is the logo, the symbol and the company, and it opens More about this name.
@@ -84,22 +91,28 @@ describe('the ticker page, as its render draws it', () => {
     expect(html).not.toContain('Save to your research queue');
   });
 
-  it('places each piece in the render\'s laptop columns: who, price, what moves the score and news left; the rest right', () => {
+  it('is two columns under the name on a laptop: the price and the reading left; the buttons, your book, More about and the source right', () => {
     const html = page(read, { intel: { news: [newsFor('NVDA')], newsSource: 'live', pageMode: 'supabase' } });
-    const classOf = (testId: string) => html.match(new RegExp(`<[a-z]+ [^>]*(?:class="([^"]*)"[^>]*data-testid="${testId}"|data-testid="${testId}"[^>]*class="([^"]*)")`))?.slice(1).find(Boolean) ?? '';
-    expect(classOf('ticker-who')).toContain('lg:col-start-1 lg:row-start-1');
-    expect(classOf('ticker-score')).toContain('lg:col-start-2 lg:row-start-2');
-    expect(classOf('ticker-source')).toContain('lg:col-start-2 lg:row-start-4');
-    // The price card spans the score's row, your book's and the stretching row after, so a tall price card grows
-    // that last row and not the score's (measured at 1280 in tests/e2e/ticker-width.e2e.ts).
-    expect(classOf('ticker-screen')).toContain('lg:grid-rows-[auto_auto_auto_1fr_auto]');
-    expect(classOf('ticker-quote')).toContain('lg:col-start-1 lg:row-span-3 lg:row-start-2');
-    // What moves the score and news share one left-hand block in the row after the price card.
-    expect(classOf('ticker-moves-news')).toContain('lg:col-start-1 lg:row-start-5');
-    expect(at(html, 'ticker-moves-news')).toBeLessThan(at(html, 'ticker-drivers'));
-    expect(at(html, 'ticker-drivers')).toBeLessThan(at(html, 'ticker-news'));
-    // With no book to draw, the source line moves up under the score.
-    expect(classOf('ticker-screen')).toContain('lg:[&amp;:has(&gt;[data-book]:empty)&gt;[data-source]]:row-start-3');
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const piece = (id: string) => doc.querySelector(`[data-testid="${id}"]`)!;
+    expect(piece('ticker-who').className).toContain('lg:col-span-2 lg:row-start-1');
+    expect(piece('ticker-quote').className).toContain('lg:col-start-1 lg:row-span-2 lg:row-start-2');
+    expect(piece('ticker-actions').closest('[class*="lg:col-start-"]')!.className).toContain('lg:col-start-2 lg:row-start-2');
+    expect(piece('ticker-reading').className).toContain('lg:col-start-1 lg:row-start-4');
+    expect(piece('ticker-yours').className).toContain('lg:col-start-2 lg:row-span-2 lg:row-start-3');
+    // The third row stretches, so a tall price card never pushes the right column's cards apart (measured at 1280
+    // in tests/e2e/ticker-width.e2e.ts).
+    expect(piece('ticker-screen').className).toContain('lg:grid-rows-[auto_auto_1fr_auto]');
+    for (const id of ['ticker-score', 'ticker-news']) expect(piece('ticker-reading').contains(piece(id)), id).toBe(true);
+    for (const id of ['book-slot', 'ticker-about-row', 'ticker-source']) expect(piece('ticker-yours').contains(piece(id)), id).toBe(true);
+  });
+
+  it('ends on a row to More about this name, over the source line', () => {
+    const doc = new DOMParser().parseFromString(page(read), 'text/html');
+    const link = doc.querySelector('[data-testid="ticker-about-row"] a')!;
+    expect(link.getAttribute('href')).toBe('/tickers/NVDA/more');
+    expect(link.textContent).toContain('More about NVDA');
+    expect(link.textContent).toContain('Every figure, filing and trade');
   });
 
   it('prices the name with the day move in dollars and percent, and the session it is from', () => {
@@ -150,10 +163,15 @@ describe('the ticker page, as its render draws it', () => {
     expect(page(read)).not.toContain('role="alert"');
   });
 
-  it('on an account whose live read failed, says so above the price with the last scan', () => {
-    const html = page({ ...read, scoredOn: undefined, lastUpdated: new Date(Date.now() - 2 * 3_600_000).toISOString() });
-    expect(html).toMatch(/role="alert"[^>]*>[\s\S]*Prices did not load just\snow\.[\s\S]*Last scan 2 hours ago/);
-    expect(html.indexOf('role="alert"')).toBeLessThan(html.indexOf('ticker-price'));
+  // ticker-v3.html, frame 6 (approved 24 Dec 2026): the last price stays with its day, and its old move goes.
+  it('on an account whose live read failed, keeps the last price with its day and shows no move', () => {
+    // 1:30am on 12 Dec in Sydney is still Friday 11 Dec in New York, where NVDA trades.
+    const card = section(page({ ...read, scoredOn: undefined, lastUpdated: '2026-12-11T14:30:00Z' }), 'ticker-price');
+    expect(card).toContain('$182.40');
+    expect(card).toContain('At the last price Lyra read, Fri 11 Dec');
+    expect(card.replace(/\u00a0/g, ' ')).toMatch(/role="status"[^>]*>[\s\S]*The price could not be read just now/);
+    expect(card.replace(/\u00a0/g, ' ')).toContain('today&#x27;s move is not shown');
+    expect(card).not.toMatch(/\([+-]\d/);
   });
 
   it('in Solo, a failed read shows no example figure', () => {
@@ -172,18 +190,88 @@ describe('the ticker page, as its render draws it', () => {
     expect(html.indexOf('These prices are out of')).toBeLessThan(html.indexOf('data-testid="ticker-price"'));
   });
 
-  it('keeps what the render leaves off one tap deeper, in More detail', () => {
-    const html = page({ ...read, lifecycleState: 'new_signal' });
-    const more = html.slice(html.indexOf('data-testid="ticker-more"'));
-    expect(html.indexOf('data-testid="ticker-more"')).toBeGreaterThan(-1);
-    // Where each old header figure comes from, one control apiece, first met inside More detail: the cards carry none.
+  it('keeps what the page leaves off one tap deeper, on More about, with nothing dropped', () => {
+    const signal: SignalRow = { ...read, lifecycleState: 'new_signal' };
+    const html = page(signal);
+    const more = renderToStaticMarkup(
+      <>
+        <SetupReadPanel signal={signal} solo={false} />
+        <ScoreFiguresPanel signal={signal} mode="supabase" />
+      </>,
+    );
+    // Where each old header figure comes from, one control apiece, on More about: the stock page's cards carry none.
     for (const label of ['the price', 'the price movement', 'the score', 'score change']) {
-      expect(html.indexOf(`aria-label="Where ${label} comes from"`)).toBeGreaterThan(html.indexOf('data-testid="ticker-more"'));
+      expect(more).toContain(`aria-label="Where ${label} comes from"`);
+      expect(html).not.toContain(`aria-label="Where ${label} comes from"`);
     }
-    // The score in words, with its band and the signal state.
-    expect(more.replace(/<!-- -->/g, '')).toContain('Score 61 out of 100, in the watchlist band, the middle of the scale. Signal state: new signal.');
+    // The score in words, with its band and the signal state: read as text they follow each other, and on the
+    // screen each sentence has a line of its own (lyra-ux/PATTERNS.md).
+    expect(more.replace(/<[^>]+>/g, '')).toContain('Score 61 out of 100, in the watchlist band, the middle of the scale. Signal state: new signal. This is the oversold-recovery score');
+    for (const line of ['Score 61 out of 100, in the watchlist band, the middle of the scale.', 'Signal state: new signal.', 'It is research, not a call to buy or sell.']) {
+      expect(more).toMatch(new RegExp(`<span class="[^"]*\\bblock\\b[^"]*">${line.replace(/[.]/g, '\\.')}</span>`));
+    }
     // The link to the original quote page.
     expect(more).toContain('href="https://finance.yahoo.com/quote/NVDA"');
+    // The who row is the tap that reaches More about.
+    expect(html).toContain('href="/tickers/NVDA/more"');
+  });
+});
+
+describe('trying it with pretend money', () => {
+  const TRY = 'Try it with pretend money';
+  const shown = (signal: SignalRow, extra: Partial<React.ComponentProps<typeof TickerDetail>> = {}) => {
+    render(<TickerDetail signal={signal} intel={intel} now={NOW} {...extra} />);
+    return screen.queryByRole('button', { name: TRY });
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('comes straight after the two buttons, and asks about this stock only once it is pressed', async () => {
+    const asked = vi.fn((_address: string, _init: RequestInit) => answer({ ok: false, reason: 'Sign in to keep a pretend trade.', signIn: true }, 401));
+    vi.stubGlobal('fetch', asked);
+    const press = shown(read)!;
+    const row = screen.getByTestId('ticker-actions');
+    expect(row.compareDocumentPosition(press) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(press.compareDocumentPosition(screen.getByTestId('ticker-score')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const tries = () => asked.mock.calls.filter(([address]) => address === '/api/trading/paper-try').map(([, init]) => JSON.parse(String(init.body)));
+    expect(tries()).toEqual([]);
+    fireEvent.click(press);
+    // A visitor is told to sign in, inside the sheet.
+    const sheet = await screen.findByRole('dialog', { name: TRY });
+    expect((await within(sheet).findByRole('link', { name: 'Sign in' })).getAttribute('href')).toBe('/auth/login');
+    expect(tries()).toEqual([{ action: 'offer', symbol: 'NVDA' }]);
+  });
+
+  it('says a buy came from the stock page', async () => {
+    const size = { amount: 1000, shares: 3, cost: 850, costOwn: 552, currencyCost: 5.52, cashLeft: 9150, accountShare: 8.5, mostShares: false, token: 't' };
+    const offer: PaperTryOffer = {
+      ok: true, id: 'i', symbol: 'NVDA', company: 'NVIDIA Corporation', price: 182.4, currency: 'USD', move: { text: '+1.2% today', tone: 'up' }, reasons: [],
+      risk: { fact: 'Its biggest fall in the past year was 23%.', from: 'US$212.40 on 14 July to US$163.50 on 9 Oct (Yahoo).' },
+      account: 'AUD', cash: 10_000, rate: { rate: 1.5385, day: '2026-12-11' }, oneCosts: 283, smallest: 500, sizes: [size],
+    };
+    const bodies: Array<{ action?: string; idea?: unknown }> = [];
+    vi.stubGlobal('fetch', vi.fn((address: string, init?: RequestInit) => {
+      if (address !== '/api/trading/paper-try') return answer({});
+      bodies.push(JSON.parse(String(init!.body)));
+      return answer(bodies.length === 1 ? offer : { ok: false, reason: 'Nothing was bought.' });
+    }));
+    fireEvent.click(shown(read)!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Buy 3 with pretend money' }));
+    await waitFor(() => expect(bodies[1]).toMatchObject({ action: 'buy', symbol: 'NVDA', quantity: 3, idea: { cameFrom: 'stock_page' } }));
+  });
+
+  it.each<[string, Partial<SignalRow>]>([
+    ['with no score', { score: Number.NaN }],
+    ['with no price', { close: Number.NaN }],
+    ['whose figures are a sample', { sample: true }],
+    ['priced in a currency Lyra cannot name', { symbol: 'VOD.L' }],
+  ])('is left off a stock %s, since it could only be refused', (_, over) => {
+    expect(shown({ ...read, ...over })).toBeNull();
+    // The other two stay.
+    expect(screen.getByRole('link', { name: 'Log a trade' })).toBeTruthy();
+  });
+
+  it('is there for an Australian share, and for one whose day change is not known', () => {
+    expect(shown({ ...read, symbol: 'BHP.AX', priceChange1d: Number.NaN })).toBeTruthy();
   });
 });
 

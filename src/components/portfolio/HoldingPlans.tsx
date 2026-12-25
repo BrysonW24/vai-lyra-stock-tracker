@@ -211,6 +211,8 @@ export function HoldingPlans({
   const form = (draft: Draft, currency?: string) => {
     const { symbol } = draft;
     const money = currency ? <span className="sr-only"> ({currency})</span> : null;
+    // The boxes are told apart by the holding's place, not its name: Vercel's page speeds send an element's id.
+    const place = holdings.findIndex((holding) => holding.symbol === symbol);
     return (
       <form
         noValidate
@@ -227,40 +229,40 @@ export function HoldingPlans({
         }}
       >
         <div>
-          <label htmlFor={`plan-reason-${symbol}`} className={fieldLabelClass}>
+          <label htmlFor={`plan-reason-${place}`} className={fieldLabelClass}>
             Why you own it
           </label>
           <textarea
-            id={`plan-reason-${symbol}`}
+            id={`plan-reason-${place}`}
             ref={firstField}
             className={`${field} block !h-auto min-h-11 py-[9px]`}
             // One line, as drawn, until there is more to read.
             rows={draft.reason.length > 34 || draft.reason.includes('\n') ? 3 : 1}
             maxLength={PLAN_REASON_MAX}
             aria-invalid={fieldErrors.reason ? true : undefined}
-            aria-describedby={fieldErrors.reason ? `plan-reason-${symbol}-error` : undefined}
+            aria-describedby={fieldErrors.reason ? `plan-reason-${place}-error` : undefined}
             value={draft.reason}
             onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
           />
           {fieldErrors.reason && (
-            <p id={`plan-reason-${symbol}-error`} role="alert" className={fieldError}>
+            <p id={`plan-reason-${place}-error`} role="alert" className={fieldError}>
               {fieldErrors.reason}
             </p>
           )}
         </div>
         <div className="grid grid-cols-2 items-start gap-[8px]">
           <div className="min-w-0">
-            <label htmlFor={`plan-level-${symbol}`} className={fieldLabelClass}>
+            <label htmlFor={`plan-level-${place}`} className={fieldLabelClass}>
               Your level{money}
             </label>
             <input
-              id={`plan-level-${symbol}`}
+              id={`plan-level-${place}`}
               className={field}
               type="number"
               inputMode="decimal"
               step="any"
               aria-invalid={fieldErrors.level ? true : undefined}
-              aria-describedby={fieldErrors.level ? `plan-level-${symbol}-error` : undefined}
+              aria-describedby={fieldErrors.level ? `plan-level-${place}-error` : undefined}
               value={draft.level}
               onPaste={(e) => {
                 const note = refusedPaste(e);
@@ -273,24 +275,24 @@ export function HoldingPlans({
               }}
             />
             {fieldErrors.level && (
-              <p id={`plan-level-${symbol}-error`} role="alert" className={fieldError}>
+              <p id={`plan-level-${place}-error`} role="alert" className={fieldError}>
                 {fieldErrors.level}
               </p>
             )}
           </div>
           <div className="min-w-0">
-            <label htmlFor={`plan-levelto-${symbol}`} className={fieldLabelClass}>
+            <label htmlFor={`plan-levelto-${place}`} className={fieldLabelClass}>
               Range to{money}
             </label>
             <input
-              id={`plan-levelto-${symbol}`}
+              id={`plan-levelto-${place}`}
               className={field}
               type="number"
               inputMode="decimal"
               step="any"
               placeholder="Optional"
               aria-invalid={fieldErrors.levelTo ? true : undefined}
-              aria-describedby={fieldErrors.levelTo ? `plan-levelto-${symbol}-error` : undefined}
+              aria-describedby={fieldErrors.levelTo ? `plan-levelto-${place}-error` : undefined}
               value={draft.levelTo}
               onPaste={(e) => {
                 const note = refusedPaste(e);
@@ -303,28 +305,28 @@ export function HoldingPlans({
               }}
             />
             {fieldErrors.levelTo && (
-              <p id={`plan-levelto-${symbol}-error`} role="alert" className={fieldError}>
+              <p id={`plan-levelto-${place}-error`} role="alert" className={fieldError}>
                 {fieldErrors.levelTo}
               </p>
             )}
           </div>
         </div>
         <div>
-          <label htmlFor={`plan-review-${symbol}`} className={fieldLabelClass}>
+          <label htmlFor={`plan-review-${place}`} className={fieldLabelClass}>
             Review date
           </label>
           <input
-            id={`plan-review-${symbol}`}
+            id={`plan-review-${place}`}
             className={field}
             type="date"
             min={todayIso || undefined}
             aria-invalid={fieldErrors.reviewDate ? true : undefined}
-            aria-describedby={fieldErrors.reviewDate ? `plan-review-${symbol}-error` : undefined}
+            aria-describedby={fieldErrors.reviewDate ? `plan-review-${place}-error` : undefined}
             value={draft.reviewDate}
             onChange={(e) => setDraft({ ...draft, reviewDate: e.target.value })}
           />
           {fieldErrors.reviewDate && (
-            <p id={`plan-review-${symbol}-error`} role="alert" className={fieldError}>
+            <p id={`plan-review-${place}-error`} role="alert" className={fieldError}>
               {fieldErrors.reviewDate}
             </p>
           )}

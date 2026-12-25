@@ -7,9 +7,6 @@ import {
   daysUntil,
   eventRiskForTicker,
   eventTypeLabel,
-  eventTypeClass,
-  eventTypeDot,
-  eventBadgeLabel,
   eventRiskClass,
   groupEventsByDate,
   namesItsCompany,
@@ -23,7 +20,7 @@ import { Action, GroupLabel, ListCard, Notice, PlainRow, SourceLine, TickerRow, 
 import { ChoiceList, OpeningRow, Sheet } from '@/components/ScreenKitForms';
 import { dayLabel, DEFAULT_DAY_ZONE } from '@/lib/local-day';
 import { eventInZone } from './event-time';
-import { KIND, SHEET_ORDER, TYPES, companyRowLine, marketRowLine, readWords, type CalendarNames } from './words';
+import { KIND, MONTH_WORD, SHEET_ORDER, TYPES, companyRowLine, marketRowLine, readWords, type CalendarNames } from './words';
 import { DataMark } from '@/components/phone/DataLabel';
 
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
@@ -47,6 +44,10 @@ interface CalendarViewProps {
   todayIso: string;
   /** Each market's own today, server-computed with todayIso: a date-only US row stays until New York's day ends. */
   marketToday?: MarketDays;
+  /** The stored calendar failed or is empty, and only the dates held in code are listed: an empty list is then not "nothing". */
+  partial?: boolean;
+  /** The held ABS dates cover the 30 days. Without them an empty Economy list says no date is held, not that nothing is due. */
+  economyCovered?: boolean;
 }
 
 /** The kit's chip. These are not the kit's `Chips`, which presses one at a time: My names holds beside a kind. */
@@ -89,7 +90,7 @@ function WeekStrip({ today, events, selected, onSelect }: {
   );
 }
 
-export function CalendarView({ signals, names, events: allEvents, source, updatedAt, todayIso, marketToday, ownSymbols, solo, zone, holdingSymbols, watchSymbols }: CalendarViewProps) {
+export function CalendarView({ signals, names, events: allEvents, source, updatedAt, todayIso, marketToday, ownSymbols, solo, zone, holdingSymbols, watchSymbols, partial = false, economyCovered = true }: CalendarViewProps) {
   const [month, setMonth] = useState(false);
   const [typesOpen, setTypesOpen] = useState(false);
   const [filterType, setFilterType] = useState<string>('');
@@ -154,8 +155,14 @@ export function CalendarView({ signals, names, events: allEvents, source, update
   const othersHave = showPortfolioOnly && listed.some((event) => (!filterType || event.type === filterType) && inWindow(event));
   // My names alone with nothing, as the render draws "Nothing coming": its words, and Show all events.
   const mineAlone = othersHave && !filterType;
+  // Economy alone with nothing is "nothing due" only when Lyra holds every date it would list.
+  const economyAlone = filterType === 'macro' && !othersHave;
   const emptyLine = selectedDay
     ? 'Nothing on this date'
+    : partial
+      ? `No ${typeWord} to show`
+    : economyAlone
+      ? economyCovered ? 'Nothing due in the next 30 days' : 'No economy dates held for all of the next 30 days'
     : mineAlone
       ? 'Nothing in the next 30 days'
       : othersHave
@@ -163,7 +170,8 @@ export function CalendarView({ signals, names, events: allEvents, source, update
         : filterType && windowHasEvents && !showPortfolioOnly
           ? `No ${typeWord} in the next 30 days`
           : 'Nothing in the next 30 days';
-  const emptySecond = selectedDay ? undefined
+  const emptySecond = selectedDay || partial ? undefined
+    : economyAlone && !economyCovered ? 'The ABS dates Lyra holds stop before then.'
     : mineAlone ? 'None of your names has a dated event.'
       : othersHave ? `Other names have ${typeWord} in this window.`
         : showPortfolioOnly ? 'No matching events for your names or the wider market.'
@@ -279,6 +287,8 @@ export function CalendarView({ signals, names, events: allEvents, source, update
   );
 }
 
+const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
+
 /**
  * Simple month grid with event dots.
  */
@@ -310,7 +320,8 @@ function MonthCalendar({
 
   // Get all days in the displayed month
   const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-  const firstDayOfMonth = new Date(currentYear, currentMonth, 1).getDay(); // 0 = Sunday
+  // The week starts on Monday, as the week strip's does.
+  const firstDayOfMonth = (new Date(currentYear, currentMonth, 1).getDay() + 6) % 7;
 
   // Create event map by date
   const eventsByDate = new Map<string, typeof events>();
@@ -333,47 +344,44 @@ function MonthCalendar({
   }
 
   return (
-    <section className="terminal-panel min-w-0 overflow-hidden rounded-panel">
-      <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">
-            Calendar grid
-            {source === 'sample' && (
-              <DataMark kind="sample" />
-            )}
-          </h2>
-          <p className="mt-0.5 font-mono text-xs text-ink-3">{monthLabel}</p>
-        </div>
+    // The week strip's parts, a month of them: the day's number, today in the blue tint, the amber dot on an event.
+    <section aria-label={`${monthLabel}, by day`} className="terminal-panel min-w-0 overflow-hidden rounded-panel">
+      <div className="flex items-center justify-between gap-2 px-[14px] pt-[8px]">
+        <h2 className="flex min-w-0 items-center gap-2 text-body font-semibold text-ink">
+          {monthLabel}
+          {source === 'sample' && (
+            <DataMark kind="sample" />
+          )}
+        </h2>
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => setMonthOffset((o) => Math.max(MIN_OFFSET, o - 1))}
             disabled={monthOffset <= MIN_OFFSET}
             aria-label="Previous month"
-            className="grid h-11 w-11 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink disabled:opacity-30 md:h-7 md:w-7 md:min-h-11 md:min-w-11"
+            className="grid h-11 w-11 place-items-center rounded-control text-ink-2 transition hover:bg-panel hover:text-ink disabled:opacity-30 md:h-7 md:w-7 md:min-h-11 md:min-w-11"
           >
-            <ChevronLeft size={15} />
+            <ChevronLeft size={18} />
           </button>
           <button
             type="button"
             onClick={() => setMonthOffset((o) => Math.min(MAX_OFFSET, o + 1))}
             disabled={monthOffset >= MAX_OFFSET}
             aria-label="Next month"
-            className="grid h-11 w-11 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink disabled:opacity-30 md:h-7 md:w-7 md:min-h-11 md:min-w-11"
+            className="grid h-11 w-11 place-items-center rounded-control text-ink-2 transition hover:bg-panel hover:text-ink disabled:opacity-30 md:h-7 md:w-7 md:min-h-11 md:min-w-11"
           >
-            <ChevronRight size={15} />
+            <ChevronRight size={18} />
           </button>
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] table-fixed text-xs">
-          <thead className="bg-chrome font-mono text-ink-3">
+      <div className="overflow-x-auto px-[8px] pb-[8px]">
+        <table className="w-full min-w-[560px] table-fixed text-xs xl:min-w-0">
+          <thead className="text-ink-3">
             <tr>
-              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
-                <th key={day} className="border-b border-line px-2 py-2 font-semibold">
-                  {day}
-                </th>
+              {WEEK_DAYS.map((day) => (
+                // The whole day's name is the label. Not a hidden span: one in a column scrolled out of the card makes a phone's page slide.
+                <th key={day} scope="col" abbr={day} aria-label={day} className="py-[5px] font-normal">{day[0]}</th>
               ))}
             </tr>
           </thead>
@@ -392,29 +400,24 @@ function MonthCalendar({
                       day === todayDay && currentMonth === todayMonthOneBased - 1 && currentYear === todayYear;
 
                     return (
-                      <td
-                        key={dayIndex}
-                        className={`border border-line-strong px-2 py-2 align-top ${
-                          day === null ? 'bg-chrome' : isToday ? 'bg-positive-tint' : 'bg-panel'
-                        }`}
-                      >
+                      <td key={dayIndex} aria-current={isToday ? 'date' : undefined} className="border-t border-line p-[1px] align-top">
                         {day && (
-                          <div>
-                            <div className={`font-mono font-semibold ${isToday ? 'text-positive' : 'text-ink'}`}>
+                          <div className={`min-h-[58px] rounded-control px-[1px] py-[5px] ${isToday ? 'bg-blue-tint' : ''}`}>
+                            <div className={`px-[6px] font-mono text-body font-semibold leading-none ${isToday ? 'text-blue-info' : 'text-ink'}`}>
                               {day}
                             </div>
                             {dayEvents && dayEvents.length > 0 && (
-                              <div className="mt-1 space-y-1">
+                              <div className="mt-1 space-y-[2px]">
                                 {(openDay === dateStr ? dayEvents : dayEvents.slice(0, 2)).map((event) => (
                                   <button
                                     type="button"
                                     key={event.id}
                                     onClick={() => onSelectEvent(event)}
-                                    className={`flex min-h-7 w-full items-center gap-1 break-all rounded border px-1 py-0.5 text-left text-xs font-semibold transition hover:brightness-125 max-md:min-h-11 max-md:px-2 max-md:text-xs pointer-coarse:min-h-11 ${eventTypeClass(event.type)}`}
+                                    className="flex min-h-7 w-full min-w-0 items-center gap-1 rounded-control px-1 py-0.5 text-left text-xs font-semibold text-ink transition hover:bg-panel max-md:min-h-11 max-md:px-2 max-md:text-xs pointer-coarse:min-h-11"
                                     title={`${event.title} - ${eventTypeLabel(event.type)}`}
                                   >
-                                    <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${eventTypeDot(event.type)}`} />
-                                    {eventBadgeLabel(event)}
+                                    <span className="h-[6px] w-[6px] shrink-0 rounded-full bg-accent" />
+                                    <span className="truncate">{event.ticker ?? MONTH_WORD[event.type]}</span>
                                   </button>
                                 ))}
                                 {dayEvents.length > 2 && (
@@ -422,7 +425,7 @@ function MonthCalendar({
                                     type="button"
                                     aria-expanded={openDay === dateStr}
                                     onClick={() => setOpenDay(openDay === dateStr ? null : dateStr)}
-                                    className="flex min-h-7 w-full items-center rounded px-1 text-left text-xs text-ink-3 transition hover:text-ink max-md:min-h-11 max-md:px-2 max-md:text-xs pointer-coarse:min-h-11"
+                                    className="flex min-h-7 w-full items-center rounded-control px-1 text-left text-xs text-ink-3 transition hover:text-ink max-md:min-h-11 max-md:px-2 max-md:text-xs pointer-coarse:min-h-11"
                                   >
                                     {openDay === dateStr ? 'Show fewer' : `+${dayEvents.length - 2} more`}
                                   </button>

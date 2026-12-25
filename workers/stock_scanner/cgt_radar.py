@@ -168,7 +168,11 @@ def send_cgt_notices(
         }
         if split_history:
             # The close is in today's shares: a lot from before a split would read as a loss, and get no notice.
-            positions = adjust_positions_for_splits(positions, latest_closes, split_history, now)
+            positions = [
+                position
+                for position in adjust_positions_for_splits(positions, latest_closes, split_history, now)
+                if not position.splits_unread
+            ]
         for notice in cgt_notices_for(positions, latest_closes, sydney_today):
             title, body = compose_cgt_notice(notice)
             result = dispatch_notification(
@@ -185,6 +189,7 @@ def send_cgt_notices(
                 payload={
                     "band": notice.band,
                     "anniversary": notice.anniversary.isoformat(),
+                    "days_left": notice.days_left,
                     "gain_pct": round(notice.gain_pct, 2),
                     # Per-position + per-band: each band fires exactly once per lot.
                     "dedupe_key": f"cgt_anniversary:{user_id}:{notice.position_id}:{notice.band}",

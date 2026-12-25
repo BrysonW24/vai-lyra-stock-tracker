@@ -16,7 +16,8 @@ const yahooBody = (symbol: string, price: number) =>
         {
           meta: {
             symbol,
-            currency: 'USD',
+            // As the source answers: an ASX listing is in Australian dollars.
+            currency: symbol.endsWith('.AX') ? 'AUD' : 'USD',
             exchangeName: 'NMS',
             regularMarketPrice: price,
             regularMarketTime: 1765414800,
@@ -43,6 +44,15 @@ describe('lookupMarketQuote cache integration', () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     resetCacheForTests();
+  });
+
+  it.each(['..', '.', '-'])('says %s is not a ticker, and asks no price source', async (symbol) => {
+    const fetchMock = vi.fn(async () => new Response(yahooBody('AAPL', 210)));
+    vi.stubGlobal('fetch', fetchMock);
+    for (const lookup of [lookupMarketQuote, lookupMarketQuoteUncached]) {
+      expect(await lookup(symbol)).toMatchObject({ valid: false, error: 'Enter a ticker symbol.' });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('caches a valid quote and short-circuits Yahoo on the second call', async () => {
@@ -100,7 +110,8 @@ describe('lookupMarketQuote cache integration', () => {
   });
 
   it('never asks Next to save the price: the request carries no-store and no revalidate window', async () => {
-    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit & { next?: { revalidate?: number } }) => new Response(yahooBody('NVDA', 141.22)));
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit & { next?: { revalidate?: number } }) =>
+      new Response(yahooBody(url.split('/chart/')[1]!.split('?')[0]!, 141.22)));
     vi.stubGlobal('fetch', fetchMock);
 
     await lookupMarketQuoteUncached('NVDA');
@@ -206,6 +217,78 @@ describe('lookupMarketQuote cache integration', () => {
       const quote = await lookupMarketQuote('NEWCO');
       expect(quote.valid).toBe(true);
       expect(quote.price).toBe(12);
+    });
+  });
+
+  describe('the answer must be for the stock that was asked', () => {
+    const LIVE_AT = Date.parse('2026-12-23T21:00:01Z') / 1000;
+    const answer = (meta: Record<string, unknown>, closes: Array<[number, number | null]> = []) =>
+      Response.json({ chart: { result: [{
+        meta: { currency: 'USD', exchangeTimezoneName: 'America/New_York', longName: 'Example Company', ...meta },
+        timestamp: closes.map(([at]) => at),
+        indicators: { quote: [{ close: closes.map(([, close]) => close) }] },
+      }] } });
+    /** Answers by symbol and by range, and keeps what was asked. */
+    const source = (reply: (symbol: string, range: string) => Response) => {
+      const asked: string[] = [];
+      vi.stubGlobal('fetch', async (url: string) => {
+        const { pathname, searchParams } = new URL(String(url));
+        const symbol = decodeURIComponent(pathname.split('/chart/')[1]!);
+        const range = searchParams.get('range')!;
+        asked.push(`${symbol} ${range}`);
+        return reply(symbol, range);
+      });
+      return asked;
+    };
+
+    it.each([429, 503])('a US ticker the source did not answer for (%i) never becomes the ASX company with the same code', async (status) => {
+      const asked = source((symbol) => (symbol === 'ALL.AX'
+        ? answer({ symbol: 'ALL.AX', currency: 'AUD', regularMarketPrice: 61, regularMarketTime: LIVE_AT })
+        : new Response('not now', { status })));
+      for (const lookup of [lookupMarketQuote, lookupMarketQuoteUncached]) {
+        expect(await lookup('ALL')).toMatchObject({ valid: false, symbol: 'ALL', price: null });
+      }
+      expect(asked.filter((ask) => ask.startsWith('ALL.AX'))).toEqual([]);
+    });
+
+    it('nor when the request timed out', async () => {
+      source((symbol) => {
+        if (symbol === 'ALL.AX') return answer({ symbol, currency: 'AUD', regularMarketPrice: 61, regularMarketTime: LIVE_AT });
+        throw new Error('The operation timed out.');
+      });
+      expect((await lookupMarketQuote('ALL')).valid).toBe(false);
+    });
+
+    it('refuses a price that comes back under another symbol, and does not keep it', async () => {
+      source(() => answer({ symbol: 'OTHER', regularMarketPrice: 12, regularMarketTime: LIVE_AT }));
+      const quote = await lookupMarketQuote('NEWCO');
+      expect(quote).toMatchObject({ valid: false, price: null });
+      expect(quote.notFound).toBeUndefined();
+      expect(await cacheGet('quote:NEWCO')).toBeFalsy();
+    });
+
+    it('refuses an ASX name priced in another currency', async () => {
+      source((symbol) => answer({ symbol, currency: 'USD', regularMarketPrice: 38, regularMarketTime: LIVE_AT }));
+      expect(await lookupMarketQuote('BHP.AX')).toMatchObject({ valid: false, price: null });
+    });
+
+    it('passes over a price stamped in the future for the last close that has happened', async () => {
+      const ahead = Date.now() / 1000 + 86_400;
+      source((symbol) => answer({ symbol, regularMarketPrice: 999, regularMarketTime: ahead }, [[LIVE_AT - 23_401, 104], [ahead, 999]]));
+      const quote = await lookupMarketQuote('NEWCO');
+      expect(quote).toMatchObject({ valid: true, price: 104, sessionDate: '2026-12-23' });
+    });
+
+    it('believes a price stamped a few seconds ahead of this clock', async () => {
+      source((symbol) => answer({ symbol, regularMarketPrice: 104, regularMarketTime: Math.floor(Date.now() / 1000) + 20 }));
+      expect(await lookupMarketQuote('NEWCO')).toMatchObject({ valid: true, price: 104 });
+    });
+
+    it('never tells a five-day chart\'s opening reference as yesterday\'s close', async () => {
+      // The one-day read failed. The five-day read's own reference is the close before all five days.
+      source((symbol, range) => (range === '1d' ? new Response('not now', { status: 429 })
+        : answer({ symbol, regularMarketPrice: 104, regularMarketTime: LIVE_AT, chartPreviousClose: 90 }, [[LIVE_AT - 109_801, 103], [LIVE_AT - 23_401, 104]])));
+      expect(await lookupMarketQuote('NEWCO')).toMatchObject({ valid: true, price: 104, previousClose: null, changePercent: null });
     });
   });
 });

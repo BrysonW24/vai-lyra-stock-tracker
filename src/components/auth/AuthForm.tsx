@@ -1,13 +1,18 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { forgetOwner } from '@/lib/device-owner';
+import { fillFromAccount } from '@/lib/own-from-account';
 import { emailProblem } from '@/components/forms/checks';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, Notice } from '@/components/ScreenKit';
 import { PageHeader, TextField } from '@/components/ScreenKitForms';
+import { comeAlongWords } from '@/lib/come-along';
+import { loadLocalHoldings } from '@/lib/local-portfolio';
+import { loadLocalWatchlist } from '@/lib/local-watchlist';
 
 /** The service's own words for the common failures, as a sentence that says what to do. */
 export function plainAuthError(message: string, mode: 'login' | 'signup'): string {
@@ -45,6 +50,12 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
   const [problems, setProblems] = useState<Partial<Record<'firstName' | 'lastName' | 'email' | 'pin', string>>>({});
   const form = useRef<HTMLFormElement>(null);
   const pinNote = useRef('');
+  // look-around-v3.html, frame 7: what a visitor kept on this device comes along. Read after the first
+  // paint, as the server cannot see the device.
+  const [brought, setBrought] = useState<ReturnType<typeof comeAlongWords>>(null);
+  useEffect(() => {
+    if (mode === 'signup' && !demo) setBrought(comeAlongWords(loadLocalHoldings().length, loadLocalWatchlist().length));
+  }, [mode, demo]);
 
   function check(): typeof problems {
     const found: typeof problems = {};
@@ -94,6 +105,8 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password: pin });
       if (signInError) setError({ box: 'pin', text: plainAuthError(signInError.message, 'login') });
       else {
+        forgetOwner();
+        void fillFromAccount();
         router.push('/');
         router.refresh();
       }
@@ -126,6 +139,7 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
         </>
       )}
       {showLinkProblem && linkProblem && <Notice kind="caution" headline={linkProblem[0]} lines={linkProblem.slice(1)} />}
+      {brought && !sentTo && <Notice headline={brought.headline} lines={[brought.line]} />}
 
       {demo ? null : sentTo ? (
         <>
