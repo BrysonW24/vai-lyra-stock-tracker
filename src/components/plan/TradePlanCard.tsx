@@ -507,11 +507,13 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   // A close is named once, in the source line ("Fri close"), as drawn. Words sit under the price only when they
   // add to that: an open session's time, a price with no day, or a close that is stale.
   // A looked-up price says its own time, as the name's page does.
+  // A scanned name's time while its session is open is when Lyra read it, never the price's own.
+  const readMark = ctx?.priceFinal === false ? 'read at ' : '';
   const priceWords = lookedUp
     ? lookedUp.sessionDate ? `Close, ${dayInWords(lookedUp.sessionDate)}` : lookedUp.asOf ? <LocalTime iso={lookedUp.asOf} /> : 'Price date unavailable'
-    : !mark ? 'scan price' : mark.label.startsWith('close, ') ? (mark.stale ? 'last close' : null) : mark.label;
+    : !mark ? 'scan price' : mark.label.startsWith('close, ') ? (mark.stale ? 'last close' : null) : `${readMark}${mark.label}`;
   const priceTime = ctx ? sourceTimeWords(stamp) : null;
-  const source = ctx ? `Prices: Yahoo Finance${priceTime ? `, ${priceTime}` : ''}` : lookedUp ? `Prices: ${lookedUp.source}` : SUMS;
+  const source = ctx ? `Prices: Yahoo Finance${priceTime ? `, ${readMark}${priceTime}` : ''}` : lookedUp ? `Prices: ${lookedUp.source}` : SUMS;
   const rateTime = audRate ? sourceTimeWords({ symbol: 'AUDUSD=X', priceDay: audRate.session, priceFinal: true }) : null;
   // The check before the trade. Size: this name in the account, counting what is already held of it. With the
   // example amount no holding is counted, as everywhere on this page, and the row says the account is an

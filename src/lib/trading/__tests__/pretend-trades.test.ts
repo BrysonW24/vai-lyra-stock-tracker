@@ -55,10 +55,12 @@ describe('the day a result is due', () => {
     const due = (price_day?: string | null) => {
       const bought = trade({ bought_at: '2026-12-07T14:00:00Z', paper_trades: { entry_price: 182, price_day, exit_time: null, exit_price: null } });
       expect(bought.boughtOn).toBe('2026-12-07');
-      return bought.steps[0].dueOn;
+      return bought;
     };
-    expect(due('2026-12-04')).toBe('2026-12-11');
-    for (const missing of [undefined, null, '', 'soon', '2026-99-99', '2026-12-09']) expect(due(missing)).toBe('2026-12-14');
+    expect(due('2026-12-04')).toMatchObject({ countedFrom: '2026-12-04', steps: [{ dueOn: '2026-12-11' }, {}, {}] });
+    for (const missing of [undefined, null, '', 'soon', '2026-99-99', '2026-12-09']) {
+      expect(due(missing)).toMatchObject({ countedFrom: '2026-12-07', steps: [{ dueOn: '2026-12-14' }, {}, {}] });
+    }
   });
 
   it('stays due for five days after its day, then is not read, and shows a figure that turns up later', () => {
