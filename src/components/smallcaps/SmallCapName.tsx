@@ -15,9 +15,10 @@ import type { SmallCapDetail } from '@/lib/small-caps-view';
 const DEFENSE_IS_LATE = 'Defense contracts are published about 90 days late.';
 
 /** A company's once-a-day read, or why there is none to show. */
-export type LatestRead = DailyScore | 'not yet' | 'not lately' | 'unavailable';
+export type LatestRead = DailyScore | 'none' | 'not lately' | 'unavailable';
 
-const NO_READ = { 'not yet': 'Not read yet', 'not lately': `No read in the last ${DAILY_SCORE_DAYS} days`, unavailable: 'Data unavailable' } as const;
+/** With no row at all, a job that never ran and one that stopped look the same, so 'none' is worded to be true of both. */
+const NO_READ = { none: 'No recent read', 'not lately': `No read in the last ${DAILY_SCORE_DAYS} days`, unavailable: 'Data unavailable' } as const;
 
 /** Said with every price here: a small company's price is never shown without its risk. */
 const PRICE_RISK = ['Shares in a company this small are easy to push up or down, and can be hard to sell.', 'The company may also issue more shares.'];

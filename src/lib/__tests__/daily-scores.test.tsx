@@ -92,13 +92,13 @@ describe('a small company read once a day', () => {
   });
 
   it('shows no price when there is none, and says why', () => {
-    expect(page('not yet')).toContain('Not read yet');
+    expect(page('none')).toContain('No recent read');
     expect(page('not lately')).toContain('No read in the last 6 days');
     expect(page('unavailable')).toContain('Data unavailable');
     const scoreOnly = page(daily('POWL'));
     expect(scoreOnly).toContain('Watchlist Setup');
     expect(scoreOnly).not.toContain('Latest close');
-    for (const html of [page('not yet'), scoreOnly]) expect(html).not.toContain('US$');
+    for (const html of [page('none'), scoreOnly]) expect(html).not.toContain('US$');
   });
 
   it('has no such card for a company in the scan', () => {
