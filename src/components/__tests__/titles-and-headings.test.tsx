@@ -149,9 +149,8 @@ describe('rows 599, 603, 604 and 606', () => {
     expect(Object.values(SURFACE_LABELS)).not.toContain('Command');
   });
 
-  it('the privacy page and the terms show one Last updated date; support, as support.html draws it, shows none', async () => {
+  it('the privacy page and the terms each show their own Last updated date; support, as support.html draws it, shows none', async () => {
     const { LEGAL_UPDATED, POLICY } = await import('@/app/privacy/policy-date');
-    expect(POLICY.updated).toBe(LEGAL_UPDATED);
     const shown: string[] = [];
     for (const load of [() => import('@/app/privacy/page'), () => import('@/app/terms/page'), () => import('@/app/support/page')]) {
       const page = (await load()) as unknown as { default: () => ReactNode | Promise<ReactNode> };
@@ -159,6 +158,6 @@ describe('rows 599, 603, 604 and 606', () => {
       shown.push(/Last updated ([^\n]*?\d{4})/.exec(view.container.textContent ?? '')?.[1] ?? 'none');
       view.unmount();
     }
-    expect(shown).toEqual([LEGAL_UPDATED, LEGAL_UPDATED, 'none']);
+    expect(shown).toEqual([POLICY.updated, LEGAL_UPDATED, 'none']);
   });
 });
