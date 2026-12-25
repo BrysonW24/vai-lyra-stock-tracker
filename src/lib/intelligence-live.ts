@@ -87,7 +87,7 @@ export function sourceTypeFor(category: IntelligenceCategory): IntelligenceItem[
   }
 }
 
-interface NewsRow {
+export interface NewsRow {
   headline?: string | null;
   summary?: string | null;
   source?: string | null;
@@ -148,6 +148,36 @@ export function endCutSummary(summary: string): string {
   return `${whole || summary}\u2026`;
 }
 
+/** A stored story as the screens take it; null for a row with no headline, source or time. */
+export function storyItem(row: NewsRow, tickers: string[]): IntelligenceItem | null {
+  if (!row.headline || !row.source || !row.published_at) return null;
+  const category = asCategory(row.category);
+  return {
+    id: slugId(row.headline, row.source),
+    tickers,
+    sourceType: sourceTypeFor(category),
+    sourceName: row.source,
+    ...(row.url ? { sourceUrl: row.url } : {}),
+    ...(row.updated_at ? { sourceReadAt: row.updated_at } : {}),
+    sourceDomain: row.source_domain || `${row.source.toLowerCase().replace(/[^a-z0-9]+/g, '')}.com`,
+    category,
+    headline: row.headline,
+    summary: row.summary ? endCutSummary(row.summary) : row.headline,
+    publishedAt: row.published_at,
+    sentiment: asSentiment(row.sentiment),
+    relevance: asRelevance(row.relevance),
+    // No live trend exists (the worker no longer writes one), so every live row is 'steady' and nothing shows it.
+    hypeImpact: 'steady',
+    // No confidence field: live rows carry no per-item scoring yet - the old
+    // hardcoded 'medium' rendered as a per-item measurement (2026-08-14 audit).
+  };
+}
+
+/** The newest stories the feed reads. Every scanned company's stories are stored, so this is about a day of them. */
+const FEED_STORIES = 240;
+/** Headlines asked about at a time, so no one address grows too long. */
+const HEADLINES_ASKED = 25;
+
 /** All intelligence for the feed. Rows with no ticker mapping are dropped (the feed is ticker-tagged). */
 export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
   const supabase = await createSupabaseServerClient();
@@ -156,7 +186,7 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
   try {
     const [snapshot, hype] = await Promise.all([
       supabase.from('news_tag_snapshot').select('articles').maybeSingle(),
-      supabase.from('hype_scores').select('ticker, recent_count, computed_at').order('recent_count', { ascending: false }).limit(50),
+      supabase.from('hype_scores').select('ticker, recent_count, computed_at').order('recent_count', { ascending: false }).limit(1000),
     ]);
     const articles = snapshot.data?.articles as SnapshotArticle[] | undefined;
     const tickersByKey = new Map<string, Set<string>>();
@@ -170,16 +200,16 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
     } else {
       // An absent table or row is expected during rollout. Other failures must stay visible.
       if (snapshot.error && !['42P01', 'PGRST205'].includes(snapshot.error.code)) return noRows('unavailable');
-      const news = await supabase.from('news_items').select('*').order('published_at', { ascending: false }).order('id').limit(120);
+      const news = await supabase.from('news_items').select('*').order('published_at', { ascending: false }).order('id').limit(FEED_STORIES);
       if (news.error) return noRows('unavailable');
       newsRows = (news.data ?? []) as NewsRow[];
       const keys = new Set(newsRows.flatMap((row) => row.headline && row.source ? [keyFor(row.headline, row.source)] : []));
       // Avoid one long URL and page every matching association in a stable order.
       const headlines = [...new Set(newsRows.flatMap((row) => row.headline ? [row.headline] : []))];
-      for (let offset = 0; offset < headlines.length; offset += 10) {
+      for (let offset = 0; offset < headlines.length; offset += HEADLINES_ASKED) {
         const { rows, complete } = await fetchAllRows<TickerMapRow>((from, to) =>
           supabase.from('ticker_news_map').select('ticker, headline, source')
-            .in('headline', headlines.slice(offset, offset + 10)).order('id').range(from, to),
+            .in('headline', headlines.slice(offset, offset + HEADLINES_ASKED)).order('id').range(from, to),
         );
         if (!complete) return noRows('unavailable');
         for (const row of rows) {
@@ -197,7 +227,8 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
     const hypeMap: Record<string, TickerHype> = {};
     if (!hype.error) {
       for (const row of (hype.data ?? []) as HypeRow[]) {
-        if (!row.ticker) continue;
+        // A company read and found with none is told on its own page, with the days read. Here it is not a count to rank.
+        if (!row.ticker || !Number(row.recent_count)) continue;
         hypeMap[row.ticker] = {
           ticker: row.ticker,
           recentCount: Math.round(Number(row.recent_count ?? 0)),
@@ -211,31 +242,11 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
     const listed = new Set<string>();
     for (const row of newsRows) {
       if (!row.headline || !row.source || !row.published_at) continue;
-      const id = slugId(row.headline, row.source);
-      if (listed.has(id)) continue;
       const tickers = [...(tickersByKey.get(keyFor(row.headline, row.source)) ?? [])].sort();
-      if (tickers.length === 0) continue; // ticker-tagged feed: skip unmapped rows
-      listed.add(id);
-      const category = asCategory(row.category);
-      feed.push({
-        id,
-        tickers,
-        sourceType: sourceTypeFor(category),
-        sourceName: row.source,
-        ...(row.url ? { sourceUrl: row.url } : {}),
-        ...(row.updated_at ? { sourceReadAt: row.updated_at } : {}),
-        sourceDomain: row.source_domain || `${row.source.toLowerCase().replace(/[^a-z0-9]+/g, '')}.com`,
-        category,
-        headline: row.headline,
-        summary: row.summary ? endCutSummary(row.summary) : row.headline,
-        publishedAt: row.published_at,
-        sentiment: asSentiment(row.sentiment),
-        relevance: asRelevance(row.relevance),
-        // No live trend exists (the worker no longer writes one), so every live row is 'steady' and nothing shows it.
-        hypeImpact: 'steady',
-        // No confidence field: live rows carry no per-item scoring yet - the old
-        // hardcoded 'medium' rendered as a per-item measurement (2026-08-14 audit).
-      });
+      const item = storyItem(row, tickers);
+      if (!item || listed.has(item.id) || tickers.length === 0) continue; // ticker-tagged feed: skip unmapped rows
+      listed.add(item.id);
+      feed.push(item);
     }
 
     if (feed.length === 0) return noRows('live');

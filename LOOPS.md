@@ -1223,10 +1223,10 @@ means no code reads it back. A pull request opened before this check is covered 
 | `company_events` | 7 |  |
 | `event_risks` | 7 | shown on /data (row 543) |
 | `fundamental_snapshots` | 7 |  |
-| `hype_scores` | 7 |  |
+| `hype_scores` | 7 | One row a scanned company: stories naming it in the 7 days read, 0 when it was read and none did. A stock page dates its "no story" line by it. |
 | `ipos` | 7 |  |
 | `news_items` | 7 |  |
-| `ticker_news_map` | 7 | Legacy lookup before the first published snapshot. |
+| `ticker_news_map` | 7 | Every scanned company a stored story names (`company_names.py`). The Telegram reads take only stories naming the 15 in `contracts/message-news-names.json`. |
 | `news_tag_snapshot` | 7 | Singleton latest 120 articles and ticker tags, published atomically by the opt-in intelligence worker. |
 | `valuation_metrics` | 7 | shown on /data (row 543) |
 | `chat_turns` | 8 |  |

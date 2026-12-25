@@ -1,0 +1,9 @@
+{
+  "title": "News for every company Lyra scans",
+  "highlights": [
+    "A stock page now shows news for every company Lyra scans. Before, only 15 of them could have any.",
+    "A story counts for a company only when it names that company, so an ordinary word such as Block or Snap is never enough.",
+    "When no story names the company, its page says so, with the seven days that were read."
+  ],
+  "bump": "minor"
+}

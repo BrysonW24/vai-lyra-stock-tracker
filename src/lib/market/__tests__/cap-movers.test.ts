@@ -13,7 +13,7 @@ function db(headlines: unknown[], newsError = false) {
     from() {
       const chain: Record<string, unknown> = {};
       for (const name of ['select', 'order', 'gte', 'lte']) chain[name] = () => chain;
-      chain.limit = async () => (newsError ? { data: null, error: { message: 'x' } } : { data: headlines, error: null });
+      chain.range = async () => (newsError ? { data: null, error: { message: 'x' } } : { data: headlines, error: null });
       return chain;
     },
   };

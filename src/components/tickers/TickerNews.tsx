@@ -26,12 +26,12 @@ export function newYorkTime(iso: string): string | null {
  * In the news on the stock page, as mockups/ticker-v3.html draws it (frame 1e): the three newest stories tagged
  * for the name, each with its outlet and when it came out in New York, each opening at the outlet. Only a real
  * web address is ever linked: a story stored with none, or with something that is not one, opens Lyra's own
- * story page instead. Lyra-comms ruling 8 (15 Dec 2026) holds: the card is not drawn when nothing is tagged for
- * the name or there is no live feed; when the read failed it says so in one line with Try again. Sample stories
+ * story page instead. A company whose news was read and has no story says so, with the days read; the card is not
+ * drawn for a name whose news was never read, or when there is no live feed; when the read failed it says so in one line with Try again. Sample stories
  * show only on the demo tour, each one marked; a live page never borrows them. The count of stories ("14 stories
  * today, usually 3") is not drawn: nothing keeps one yet.
  */
-export function TickerNews({ signal, news, newsSource, pageMode }: TickerIntelProps) {
+export function TickerNews({ signal, news, newsSource, newsReadAt, pageMode }: TickerIntelProps) {
   if (newsSource === 'unavailable') {
     return (
       <div data-testid="ticker-news">
@@ -49,7 +49,19 @@ export function TickerNews({ signal, news, newsSource, pageMode }: TickerIntelPr
     .filter((item) => item.tickers.includes(signal.symbol))
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .slice(0, MOST);
-  if (stories.length === 0) return null;
+  if (stories.length === 0) {
+    const read = newsReadAt && !sample ? newYorkTime(newsReadAt) : null;
+    if (!read) return null;
+    return (
+      <div data-testid="ticker-news">
+        <ListCard title={TITLE}>
+          <li className="py-[12px] text-sub text-ink-2">
+            No story Lyra read names {signal.symbol} in the 7 days to {read}, New York time. A story counts only when it names the company.
+          </li>
+        </ListCard>
+      </div>
+    );
+  }
   return (
     <div data-testid="ticker-news">
       <ListCard title={TITLE}>

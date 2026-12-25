@@ -181,6 +181,16 @@ describe('the In the news card', () => {
     expect(borrowed.innerHTML).toBe('');
   });
 
+  it('says no story names the company, with the days read, once its news has been read', () => {
+    // 23:40 UTC on 25 Dec is 6:40pm in New York.
+    render(<TickerNews signal={signal} news={[story('other', '2026-12-14T09:00:00Z', { tickers: ['AMD'] })]} newsSource="live" newsReadAt="2026-12-25T23:40:00Z" pageMode="supabase" />);
+    expect(screen.getByRole('listitem').textContent).toBe(`No story Lyra read names ${signal.symbol} in the 7 days to 25 Dec, 6:40pm, New York time. A story counts only when it names the company.`);
+    cleanup();
+    // A read time that cannot be read gives no days to name, so nothing is claimed.
+    const { container } = render(<TickerNews signal={signal} news={[]} newsSource="live" newsReadAt="not a time" pageMode="supabase" />);
+    expect(container.innerHTML).toBe('');
+  });
+
   it('marks each sample story on the demo tour', () => {
     render(<TickerNews signal={signal} news={[story('a', '2026-12-14T08:41:00Z')]} newsSource="sample" pageMode="demo" />);
     expect(within(screen.getByRole('region', { name: 'In the news' })).getByText(/sample/i)).toBeTruthy();

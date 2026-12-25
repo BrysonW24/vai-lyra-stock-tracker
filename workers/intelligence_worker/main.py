@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from workers.finnhub_http import skip_without_key
+from workers.intelligence_worker.company_names import MESSAGE_NAMES, SAME_COMPANY, Names, companies_from
 from workers.intelligence_worker.hype_engine import build_hype_map, compute_hype_per_ticker
 from workers.intelligence_worker.news_provider import create_news_provider
 from workers.intelligence_worker.relevance_engine import map_news_to_tickers
@@ -54,11 +55,13 @@ def run_intelligence_worker(settings: Settings, repo: SupabaseRepository) -> dic
 
         # Fetch news for each ticker
         all_news = []
+        answered: list[str] = []
         fetch_errors = 0
         for ticker in tickers:
             try:
                 news_items = provider.fetch_company_news(ticker.symbol, days=7)
                 all_news.extend(news_items)
+                answered.append(ticker.symbol)
                 logger.info(f"Fetched {len(news_items)} news items for {ticker.symbol}")
             except Exception as e:
                 logger.error(f"Failed to fetch news for {ticker.symbol}: {e}")
@@ -84,7 +87,8 @@ def run_intelligence_worker(settings: Settings, repo: SupabaseRepository) -> dic
             return summary
 
         # Score sentiment and relevance
-        scored_items = _score_news_items(all_news)
+        companies = companies_from(tickers)
+        scored_items = _score_news_items(all_news, companies)
 
         # Persist to Supabase ONLY when the source is live (mirror events_worker). The demo
         # provider (used when FINNHUB_API_KEY is unset) returns FABRICATED items; persisting
@@ -100,7 +104,7 @@ def run_intelligence_worker(settings: Settings, repo: SupabaseRepository) -> dic
                 save_failures.append("news tag snapshot kept: provider fetch incomplete")
             else:
                 persisted_count = _persist_news_to_supabase(repo, scored_items, save_failures, snapshot=snapshot_enabled)
-            hype_count = _compute_and_persist_hype(repo, all_news)
+            hype_count = _compute_and_persist_hype(repo, all_news, companies, answered)
         elif repo.enabled:
             logger.info("demo news provider (no FINNHUB_API_KEY) - fetched for shape, NOT persisted to live tables")
         summary["news_items_persisted"] = persisted_count
@@ -152,6 +156,7 @@ def run_intelligence_worker(settings: Settings, repo: SupabaseRepository) -> dic
 
 def _score_news_items(
     news_items: list,
+    companies: dict[str, Names] | None = None,
 ) -> list[dict[str, Any]]:
     """
     Score each news item: sentiment, relevance, mapping to tickers.
@@ -170,6 +175,7 @@ def _score_news_items(
             summary=item.summary,
             source_domain=item.source_domain,
             published_at=item.published_at,
+            companies=companies,
         )
 
         # Create a record for each ticker match
@@ -251,7 +257,9 @@ def _persist_news_to_supabase(
                 "relevance": item["relevance"],
                 "url": item["url"],
             }
-            articles[(item["headline"], item["source"])] = record
+            # A story tagged to a message name keeps the relevance that name gives it, whoever else it names.
+            if (item["headline"], item["source"]) not in articles or item["ticker"] in MESSAGE_NAMES:
+                articles[(item["headline"], item["source"])] = record
         records = list(articles.values())
 
         if snapshot:
@@ -312,9 +320,13 @@ def _persist_news_to_supabase(
 def _compute_and_persist_hype(
     repo: SupabaseRepository,
     news_items: list,
+    companies: dict[str, Names] | None = None,
+    answered: list[str] | None = None,
 ) -> int:
     """
     Count each ticker's relevant stories from this read and persist to Supabase (no score, trend or sentiment).
+    A company in `answered` with no story is written as nought, so an old count never stands for this read, and its
+    page can say which days were read.
 
     Returns count of hype scores computed.
     """
@@ -324,18 +336,26 @@ def _compute_and_persist_hype(
     try:
         # Group news by ticker
         ticker_to_items = {}
-        for item in news_items:
+        # A story Finnhub gave for several companies is one story, so it is counted once for each it names.
+        for item in {(item.headline, item.source): item for item in news_items}.values():
             # Map to all relevant tickers
             matches = map_news_to_tickers(
                 headline=item.headline,
                 summary=item.summary,
                 source_domain=item.source_domain,
                 published_at=item.published_at,
+                companies=companies,
             )
             for ticker, relevance, score in matches:
+                if ticker in SAME_COMPANY:
+                    continue  # one company is counted once
                 if ticker not in ticker_to_items:
                     ticker_to_items[ticker] = []
                 ticker_to_items[ticker].append((ticker, relevance, score))
+
+        for symbol in answered or []:
+            if symbol not in SAME_COMPANY:
+                ticker_to_items.setdefault(symbol, [])
 
         # Compute hype per ticker
         hype_map = build_hype_map(ticker_to_items)

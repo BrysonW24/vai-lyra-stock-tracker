@@ -29,6 +29,8 @@ export interface TickerIntelProps {
   /** Ticker-relevant news from the live tables, or the bundled sample feed. */
   news: IntelligenceItem[];
   newsSource: 'live' | 'sample' | 'unavailable';
+  /** When this company's own news was last read; that read covers seven days. Not given when it never was. */
+  newsReadAt?: string | null;
   /** The page's own data mode - sample content may only render on the demo tour. */
   pageMode: 'demo' | 'solo' | 'supabase';
 }

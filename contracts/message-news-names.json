@@ -1,0 +1,17 @@
+{
+  "NVDA": "NVIDIA",
+  "AMD": "AMD",
+  "MSFT": "MICROSOFT",
+  "GOOGL": "GOOGLE",
+  "SNOW": "SNOWFLAKE",
+  "CRWD": "CROWDSTRIKE",
+  "PANW": "PALO ALTO",
+  "AVGO": "BROADCOM",
+  "CRM": "SALESFORCE",
+  "NOW": "SERVICENOW",
+  "DDOG": "DATADOG",
+  "ADBE": "ADOBE",
+  "AAPL": "APPLE",
+  "AMZN": "AMAZON",
+  "META": "META"
+}

@@ -7,6 +7,7 @@
  * filings, and nothing else.
  */
 import { SYDNEY } from '@/lib/notifications/briefing-mode';
+import { storedForMessages } from '@/lib/news/message-news';
 import type { LiveFiling } from '@/lib/sec/filings-live';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import type { WorldSnapshot } from '@/lib/world/compute';
@@ -138,6 +139,14 @@ export function freshRanks(pulse: PulseInputs, world: WorldSnapshot | null, ms: 
   return asOf < floor ? { ...pulse, themeRanks: null } : pulse;
 }
 
+/** The newest stored stories of the last 30 hours that name one of the messages' own companies. */
+async function storedNews(client: SupabaseLike | null, ms: number) {
+  type Row = { title: string; source: string; url: string; published_at: string; created_at: string | null };
+  const since = new Date(ms - 30 * 3_600_000).toISOString();
+  const found = client ? await storedForMessages<Row>(client, 'title,source,url,published_at,created_at', since).catch(() => null) : null;
+  return (found ?? []).slice(0, 100);
+}
+
 /** The board, the news and the calendars: the same for every reader. */
 export async function marketInputs(io: LiveSources, ms: number): Promise<Omit<Inputs, 'previous' | 'scans'>> {
   const { client } = io;
@@ -145,14 +154,7 @@ export async function marketInputs(io: LiveSources, ms: number): Promise<Omit<In
     io.pulse ? io.pulse(ms).catch((): PulseInputs => ({})) : ({} as PulseInputs),
     io.world(ms).catch(() => null),
     io.headlines(ms).catch(() => []),
-    optional<{ title: string; source: string; url: string; published_at: string; created_at: string | null }>(client, (db) =>
-      db
-        .from('news_items')
-        .select('title,source,url,published_at,created_at')
-        .gte('published_at', new Date(ms - 30 * 3_600_000).toISOString())
-        .order('published_at', { ascending: false })
-        .limit(100),
-    ),
+    storedNews(client, ms),
     // The same stories with the companies named in them, as the news worker tagged them.
     optional<{ articles: Array<{ headline?: string; source?: string; url?: string; published_at?: string; tickers?: string[] }> | null }>(client, (db) =>
       db.from('news_tag_snapshot').select('articles').limit(1),
