@@ -12,6 +12,7 @@ import { dayInWords } from '@/lib/local-day';
 import { markPrice } from '@/lib/mark-price';
 import { moneyNamed } from '@/lib/money-named';
 import { priceDayOf, priceSources } from '@/lib/price-as-of';
+import { isKnown } from '@/lib/score-words';
 import { isStrongSetup } from '@/lib/strong-setups';
 import { readPracticeEvidence, type PracticeEvidence } from '@/lib/trading/practice-evidence';
 import { onesToWatch, watchReasons, WATCH_SHOWN } from '@/lib/watch-reasons';
@@ -24,7 +25,7 @@ export interface IdeaReply {
   said: string;
   idea: IdeaAnswer;
   suggestions: string[];
-  /** The first step under the answer: the pretend trade. Left out with no price, which a pretend trade needs. */
+  /** The first step under the answer: the pretend trade. Left out when the pretend trade would refuse the name. */
   tryStep?: { symbol: string; label: string };
   goStep: { label: string; href: string };
 }
@@ -81,8 +82,8 @@ async function ideaOf(signal: SignalRow, solo: boolean, note: string[]): Promise
   };
 }
 
-/** A sample row is not evidence of anything, and a row with no price cannot be tried. */
-const usable = (signal: SignalRow | undefined): signal is SignalRow => Boolean(signal && !signal.sample && markPrice(signal) > 0);
+/** A pretend trade needs a real row with a score, a price and a currency Lyra can name, as the stock page's own button does. */
+const usable = (signal: SignalRow | undefined): signal is SignalRow => Boolean(signal && !signal.sample && isKnown(signal.score) && markPrice(signal) > 0 && tradingCurrency(signal.symbol) !== null);
 
 const stepsFor = (symbol: string, label: string) => ({ tryStep: { symbol, label }, goStep: { label: `Open ${symbol}`, href: `/tickers/${symbol}` } });
 

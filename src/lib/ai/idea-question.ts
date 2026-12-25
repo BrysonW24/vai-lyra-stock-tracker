@@ -31,7 +31,7 @@ const ANOTHER_QUESTION = /\bhow (?:much|many)\b|\b(?:what|which)\b.{0,20}\b(?:sh
 
 const POLITE = String.raw`^\W*(?:(?:please|lyra|hey|ok|okay)[\s,]+)*`;
 /** What follows "buy" when it is not a thing to do: "buy signals", "buy side". */
-const NOT_AN_ORDER = String.raw`(?!\s+(?:signals?|setups?|zones?|ratings?|scores?|alerts?|side|backs?)\b)`;
+const NOT_AN_ORDER = String.raw`(?!\s+(?:signals?|setups?|zones?|ratings?|scores?|alerts?|side|backs?|prices?|the dip|and hold|now,? pay)\b)`;
 const ORDERS = [
   new RegExp(String.raw`${POLITE}(?:go ahead and\s+)?(?:buy|purchase)\b${NOT_AN_ORDER}\s+\S`, 'i'),
   new RegExp(String.raw`${POLITE}(?:place|submit|put in|make)\s+(?:an?\s+|the\s+)?(?:buy\s+|market\s+)?(?:order|trade)\s+(?:for|to buy|in)\b`, 'i'),
@@ -50,7 +50,16 @@ export function buyAsk(message: string): BuyAsk | null {
 }
 
 /** "it", "this one", or no name at all: the page the reader is on, or the last name they wrote, is what is meant. */
-const POINTS_BACK = /\b(?:it|this|that)\b|^\W*should i (?:buy|get in|invest)(?: now)?\W*$/i;
+const POINTS_BACK = new RegExp(
+  [
+    // "buy it", "invest in this one", "an order for that": it is the thing bought.
+    String.raw`\b(?:buy|buying|purchase|invest(?:ing)? in|get(?:ting)? in(?:to)?|top up(?: on)?|(?:order|trade) (?:for|in|to buy))\s+(?:(?:\d+|some|more)\s+(?:of\s+)?)?(?:it|this|that)(?:\s+(?:one|stock|share|company|name))?(?=\s*(?:$|[?.!,])|\s+(?:now|here|today|tomorrow|for|before|after|at|on|if|while|when|or|and|instead)\b)`,
+    // "is it a buy", "is this worth buying".
+    String.raw`\bis\s+(?:it|this|that)(?:\s+(?:one|stock|share|company|name))?\s+(?:still\s+)?(?:a\s+(?:good\s+|strong\s+)?(?:buy|investment)|worth\s+(?:buying|investing in))\b`,
+    String.raw`^\W*should i (?:buy|get in|invest)(?: now)?\W*$`,
+  ].join('|'),
+  'i',
+);
 
 /** The one scanned name a buy question is about. Null when it names none, or more than one. */
 export function buyName(signals: readonly Pick<SignalRow, 'symbol' | 'companyName'>[], turns: readonly string[], screen: string | null): string | null {
@@ -73,7 +82,7 @@ export function notScannedName(signals: Parameters<typeof buyName>[0], listed: P
 
 const ASKS_FOR_IDEAS = [
   /\bwhat(?:['\u2019]s| is| are)? new on (?:the |my )?radar\b/i,
-  /^\W*(?:(?:do you have|have you got|got|give me|show me|find me|are there|is there)\s+)?(?:any|a|an|some)\s+(?:(?:new|fresh|good|other|stock|share|trade|trading)\s+)*ideas?\b(?!\s+(?:how|what|why|when|where|whether|who|which|on|of|about|if))/i,
+  /^\W*(?:(?:do you have|have you got|got|give me|show me|find me|are there|is there)\s+)?(?:any|a|an|some)\s+(?:(?:new|fresh|good|other|stock|share|trade|trading)\s+)*ideas?\b(?!\s+(?:how|what|why|when|where|whether|who|which|on|in|of|about|if|for(?!\s+(?:me|us|today|tomorrow|this week)\b)))/i,
   /\b(?:any|show me|what are the) new names\b(?: (?:today|to (?:watch|look at)))?\W*$/i,
 ];
 

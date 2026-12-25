@@ -34,6 +34,14 @@ describe('an answer about one name', () => {
     expect(mocks.answerWith).not.toHaveBeenCalled();
   });
 
+  it('keeps the log step and drops the pretend trade for a name with no score yet', async () => {
+    const real = mocks.data as DashboardData;
+    mocks.data = { ...real, signals: real.signals.map((row) => ({ ...row, score: Number.NaN })) };
+    const reply = await ask('Should I buy NVDA?');
+    expect(reply).toMatchObject({ idea: { symbol: 'NVDA' }, logStep: { symbol: 'NVDA' } });
+    expect(reply.tryStep).toBeUndefined();
+  });
+
   it('says a listed name was not scanned, and offers only the reader\'s own trade', async () => {
     const reply = await ask('Should I buy SNOW?');
     expect(reply.text).toContain('Lyra has not scanned SNOW, so there is no evidence for or against it here.');

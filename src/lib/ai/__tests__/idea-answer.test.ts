@@ -72,6 +72,14 @@ describe('"Should I buy it?" and "Buy it for me"', () => {
     expect(reply?.goStep.label).toBe('Open NVDA');
   });
 
+  it('offer no pretend trade in a name with no score yet, and keep its evidence', async () => {
+    const reply = await buyReply('question', 'NVDA', data([row({ score: Number.NaN })]));
+    expect(group(reply, 'Against').length).toBeGreaterThan(0);
+    expect(reply?.idea.price).toBe('US$182.40');
+    expect(reply?.tryStep).toBeUndefined();
+    expect(reply?.goStep.label).toBe('Open NVDA');
+  });
+
   it('are nothing for a sample row, or a failed read', async () => {
     expect(await buyReply('question', 'NVDA', data([row({ sample: true })]))).toBeNull();
     expect(await buyReply('question', 'ZZZZ', data([row({})]))).toBeNull();
