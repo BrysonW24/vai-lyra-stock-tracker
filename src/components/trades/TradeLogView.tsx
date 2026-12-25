@@ -61,7 +61,7 @@ interface TradeLog {
   traded_on?: string | null;
   /** A brokerage fee the reader typed; already inside cash_delta. */
   fee?: number;
-  /** What the trade was priced in. Null on rows from before migration 027: the live database holds no account trade logs, so none is read as dollars. */
+  /** What the trade was priced in. An account's comes from /api/trades, 'unknown' where the saved one may have been filled in. */
   currency?: string | null;
   /** Device trades: what the trade moved the saved cash by, in the cash's currency, and the rate used. Null = left alone. */
   cash_moved?: number | null;

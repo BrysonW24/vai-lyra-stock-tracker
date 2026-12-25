@@ -1,7 +1,7 @@
 import { latestDayAnywhere } from '@/lib/latest-day-anywhere';
 import { EARLIEST_BUY_DAY, localDayIso, TOO_EARLY } from '@/lib/local-day';
 import { validTimezone } from '@/lib/timezone';
-import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
+import { accountTradeCurrency, normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 import { isTypedPair } from '@/lib/trading/trade-intent';
 import { NextRequest, NextResponse } from 'next/server';
 import { holdingSplit, knownSplits, longDate } from '@/lib/holding-splits';
@@ -95,7 +95,8 @@ export async function GET() {
       .limit(100);
     if (error) return NextResponse.json({ ok: false, error: error.message, logs: [] }, { status: 400 });
 
-    return NextResponse.json({ ok: true, logs: data ?? [] });
+    // Each trade goes out with the currency Lyra can stand behind, so every screen that lists them agrees. The row is left as saved.
+    return NextResponse.json({ ok: true, logs: (data ?? []).map((log) => ({ ...log, currency: accountTradeCurrency(log.symbol, log.currency) })) });
   } catch (err) {
     return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Unknown error', logs: [] }, { status: 500 });
   }

@@ -113,6 +113,8 @@ describe('what the shares did', () => {
     // More logged than is held, or bought before the path: the holding is counted whole.
     expect(whole({ buys: [{ ...buy, shares: 140 }] }).moved).toBe(800);
     expect(whole({ buys: [{ ...buy, day: '2026-06-24' }] }).moved).toBe(800);
+    // An old purchase the database filled in as US dollars is not the holding's money: its price is not used.
+    expect(whole({ buys: [{ ...buy, currency: 'USD' }] }).moved).toBe(800);
   });
 
   it.each([
