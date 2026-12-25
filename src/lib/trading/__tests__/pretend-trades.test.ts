@@ -10,6 +10,7 @@ const row = (over: Partial<IdeaRow> = {}): IdeaRow => ({
   paper_trade_id: '3f6f2a51-6a0e-4a4f-9f6d-0d1c6c1f0a01',
   symbol: 'NVDA',
   bought_at: '2026-11-23T15:04:05.123456+00:00',
+  reason: null,
   currency: 'USD',
   entry_price: 182,
   stop_price: null,
@@ -49,6 +50,17 @@ describe('the day a result is due', () => {
     expect(trade({ symbol: 'BHP.AX', bought_at: '2026-11-23T23:00:00Z' }).boughtOn).toBe('2026-11-24');
   });
 
+  it('counts from the day the price is from, and from the day of the buy when that is missing or cannot be right', () => {
+    // 9am on Monday 7 December in New York, before the open, at the close of Friday the 4th.
+    const due = (price_day?: string | null) => {
+      const bought = trade({ bought_at: '2026-12-07T14:00:00Z', paper_trades: { entry_price: 182, price_day, exit_time: null, exit_price: null } });
+      expect(bought.boughtOn).toBe('2026-12-07');
+      return bought.steps[0].dueOn;
+    };
+    expect(due('2026-12-04')).toBe('2026-12-11');
+    for (const missing of [undefined, null, '', 'soon', '2026-99-99', '2026-12-09']) expect(due(missing)).toBe('2026-12-14');
+  });
+
   it('stays due for five days after its day, then is not read, and shows a figure that turns up later', () => {
     // Bought Friday 11 December: the fifth trading day is Friday 18 December, which the job saves on Monday.
     const bought = row({ bought_at: '2026-12-11T15:00:00Z' });
@@ -64,6 +76,12 @@ describe('the day a result is due', () => {
 });
 
 describe('one pretend trade', () => {
+  it("keeps the reader's own reason, and none when they gave none", () => {
+    expect(trade({ reason: 'Data centre orders are growing' }).reason).toBe('Data centre orders are growing');
+    expect(trade().reason).toBeNull();
+    expect(trade({ reason: '  ' }).reason).toBeNull();
+  });
+
   it('shows the price paid and no result before the first one', () => {
     const fresh = trade({ symbol: 'AAPL', bought_at: '2026-12-21T15:00:00Z', entry_price: 198.4 });
     expect(fresh).toMatchObject({ boughtOn: '2026-12-21', boughtPrice: 198.4, latest: null, sold: null });

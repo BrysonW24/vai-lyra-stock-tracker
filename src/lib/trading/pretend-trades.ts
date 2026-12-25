@@ -19,12 +19,14 @@ export const RESULT_DAYS = [5, 20, 60] as const;
 export type ResultDays = (typeof RESULT_DAYS)[number];
 
 const COLUMNS =
-  'paper_trade_id, symbol, bought_at, currency, entry_price, stop_price, target_price, index_symbol, index_entry_price, index_exit_price, ' +
+  'paper_trade_id, symbol, bought_at, reason, currency, entry_price, stop_price, target_price, index_symbol, index_entry_price, index_exit_price, ' +
   'stop_reached_on, target_reached_on, levels_checked_to, return_5d, return_20d, return_60d, index_return_5d, index_return_20d, index_return_60d, ' +
-  'paper_trades(entry_price, exit_time, exit_price)';
+  'paper_trades(entry_price, price_day:signal_snapshot->>priceDay, exit_time, exit_price)';
 
 interface TradeRow {
   entry_price: number | null;
+  /** The day the price paid is from. Missing on a trade saved before it was kept. */
+  price_day?: string | null;
   exit_time: string | null;
   exit_price: number | null;
 }
@@ -34,6 +36,7 @@ export interface IdeaRow {
   paper_trade_id: string;
   symbol: string;
   bought_at: string;
+  reason: string | null;
   currency: string | null;
   entry_price: number | null;
   stop_price: number | null;
@@ -82,8 +85,10 @@ export interface Level {
 export interface PretendTrade {
   id: string;
   symbol: string;
+  /** Why they made it, in their own words. Null when they gave none. */
+  reason: string | null;
   currency: string | null;
-  /** The exchange's own day, which the result days are counted from. */
+  /** The exchange's own day. The result days are counted from the day the price is from, which can be earlier. */
   boughtOn: string;
   boughtPrice: number | null;
   indexSymbol: string | null;
@@ -143,6 +148,15 @@ export function tradingDayAfter(from: string, days: number, exchange: Exchange):
 
 const moved = (from: number | null, to: number | null): number | null => (from !== null && to !== null ? (to / from - 1) * 100 : null);
 
+/**
+ * The day results are counted from, by the same rule as the nightly job (paper_idea_outcomes.py): the day the price
+ * paid is from. A buy before Monday's open is at Friday's close, so Monday is its first day. The day of the buy
+ * stands when that was not kept or could not be right.
+ */
+function countedFrom(priceDay: string | null | undefined, boughtOn: string): string {
+  return priceDay && /^\d{4}-\d{2}-\d{2}$/.test(priceDay) && !Number.isNaN(Date.parse(priceDay)) && priceDay <= boughtOn ? priceDay : boughtOn;
+}
+
 function level(at: unknown, reachedOn: string | null, checkedTo: string | null): Level | null {
   const set = price(at);
   return set === null ? null : { price: set, reachedOn, checkedTo };
@@ -153,6 +167,7 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
   const exchange = exchangeOf(row.symbol);
   const today = exchangeDay(now, exchange);
   const boughtOn = exchangeDay(new Date(row.bought_at), exchange);
+  const from = countedFrom(row.paper_trades?.price_day, boughtOn);
   // Lyra's part is written just after the trade and can be missing. The trade itself always has the price paid.
   const boughtPrice = price(row.entry_price) ?? price(row.paper_trades?.entry_price);
 
@@ -163,7 +178,7 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
   };
   const steps = RESULT_DAYS.map((days): ResultStep => {
     const pct = number(results[days][0]);
-    const dueOn = tradingDayAfter(boughtOn, days, exchange);
+    const dueOn = tradingDayAfter(from, days, exchange);
     if (pct !== null) return { days, dueOn, state: 'in', move: { pct, indexPct: number(results[days][1]) } };
     return { days, dueOn, state: dueOn !== null && today > plusDays(dueOn, DAYS_TO_SAVE) ? 'not_read' : 'due', move: null };
   });
@@ -174,6 +189,7 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
   return {
     id: row.paper_trade_id,
     symbol: row.symbol,
+    reason: row.reason?.trim() || null,
     currency: row.currency,
     boughtOn,
     boughtPrice,

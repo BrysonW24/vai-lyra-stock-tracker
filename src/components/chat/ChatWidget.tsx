@@ -51,6 +51,8 @@ interface ProposedAction {
   /** set_level: the price Lyra checks, and the watch row it changes with the level it has now (absent: not watched yet). */
   level?: number;
   watch?: { id: string; level: number | null };
+  /** set_level: the reader's settings send no alert at it, so it is called a level, not an alert. */
+  silent?: boolean;
   /** The card's name row: company and industry, and the scan's score (null: not scored). */
   company?: string;
   score?: number | null;
@@ -886,7 +888,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
         <div className="space-y-3">
           <Notice
             kind={level ? 'trouble' : undefined}
-            headline={type === 'log_trade' ? `Could not log the ${symbol} trade.` : level ? `Could not set the ${symbol} alert.` : `Could not add ${symbol}.`}
+            headline={type === 'log_trade' ? `Could not log the ${symbol} trade.` : level ? `Could not set the ${symbol} ${action.silent ? 'level' : 'alert'}.` : `Could not add ${symbol}.`}
             lines={['Nothing changed.', m.actionError ?? 'Try again.']}
           />
           {m.actionLink ? (
@@ -913,7 +915,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
                     `${symbol} trade logged on this device. Holdings updated.`
                   : `${symbol} trade logged. Cash and holdings updated.`
                 : type === 'set_level'
-                  ? `Price alert set on ${symbol} at ${levelIn(action.level ?? 0, tradeCurrency(symbol))}.`
+                  ? `Price ${action.silent ? 'level saved' : 'alert set'} on ${symbol} at ${levelIn(action.level ?? 0, tradeCurrency(symbol))}.`
                   : `${symbol} is ${type === 'add_watchlist' ? 'on your watchlist' : 'in your portfolio'}.`}
               {m.recorded ? ` Recorded ${figure(m.recorded.shares, 4)} shares at ${priceIn(m.recorded.price, m.recorded.currency)}.` : ''}
               {m.actionNote ? ` ${m.actionNote}` : ''}
@@ -921,7 +923,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
             </p>
           ) : (
             <p className="min-w-0 flex-1 py-2.5 text-base font-semibold">
-              Undone. {type === 'log_trade' ? `The ${symbol} trade is reversed.` : type === 'set_level' && action.watch ? (action.watch.level ? `Your ${symbol} level is ${levelIn(action.watch.level, tradeCurrency(symbol))} again.` : `The ${symbol} price alert is off.`) : `${symbol} is off your ${type === 'add_portfolio' ? 'portfolio' : 'watchlist'}.`}
+              Undone. {type === 'log_trade' ? `The ${symbol} trade is reversed.` : type === 'set_level' && action.watch ? (action.watch.level ? `Your ${symbol} level is ${levelIn(action.watch.level, tradeCurrency(symbol))} again.` : `The ${symbol} price ${action.silent ? 'level' : 'alert'} is off.`) : `${symbol} is off your ${type === 'add_portfolio' ? 'portfolio' : 'watchlist'}.`}
               {m.undoNote ? ` ${m.undoNote}` : ''}
             </p>
           )}
@@ -991,7 +993,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
             <TickerRow symbol={symbol} company={action.company} note={<span className="block text-xs text-ink-3">no score yet</span>} />
           )}
         </ul>
-        <GroupLabel>{type === 'set_level' ? `${ACTION_LABEL[type]} · ${levelIn(action.level ?? 0, tradeCurrency(symbol))}` : ACTION_LABEL[type]}</GroupLabel>
+        <GroupLabel>{type === 'set_level' ? `${action.silent ? 'Save a price level' : ACTION_LABEL[type]} · ${levelIn(action.level ?? 0, tradeCurrency(symbol))}` : ACTION_LABEL[type]}</GroupLabel>
         {asksFigures && (
           <div className="grid grid-cols-2 gap-2">
             <TextField

@@ -49,6 +49,17 @@ for (const route of routes) {
     await page.waitForTimeout(1500);
     await expectNoCrash(page);
 
+    // Page speeds and error reports can name an element by its id or its classes, so neither may hold a share's name.
+    const { inspected, namedAfterShares } = await page.evaluate(() => {
+      const ofLinks = [...document.querySelectorAll('a[href^="/tickers/"]')].map((link) => decodeURIComponent(link.getAttribute('href')!.split(/[/?#]/)[2] ?? ''));
+      const names = new Set(['NVDA', ...ofLinks.filter((name) => name.length > 1)].flatMap((name) => [name, name.replace(/[^A-Za-z0-9]/g, '-')]));
+      const holds = (words: string) => [...names].some((name) => ` ${words.replace(/[^A-Za-z0-9.-]/g, ' ')} `.replace(/-/g, ' ').includes(` ${name.replace(/-/g, ' ')} `));
+      const all = [...document.querySelectorAll('[id], [class]')].flatMap((el) => [el.id, el.getAttribute('class') ?? '']).filter(Boolean);
+      return { inspected: all.length, namedAfterShares: [...new Set(all.filter(holds))] };
+    });
+    expect(inspected).toBeGreaterThan(0);
+    expect(namedAfterShares, 'an id or a class holds the name of a share: use a number or useId()').toEqual([]);
+
     const known = KNOWN_ERRORS[route];
     expect(problems.filter((problem) => !known?.test(problem))).toEqual([]);
 

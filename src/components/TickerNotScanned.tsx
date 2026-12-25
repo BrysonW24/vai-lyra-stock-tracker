@@ -4,8 +4,10 @@ import { ChevronRight } from 'lucide-react';
 import { TickerQuickSearch } from '@/components/TickerQuickSearch';
 import { TickerLogo } from '@/components/TickerLogo';
 import { LocalTime } from '@/components/LocalTime';
+import { Sentences } from '@/components/Sentences';
 import { SourceLink } from '@/components/SourceLink';
 import { HeadlineFigure, ICON, ListCard, PlainRow, SourceLine, kitLabelClass } from '@/components/ScreenKit';
+import { endedListing } from '@/lib/ended-listings';
 import { dayInWords } from '@/lib/local-day';
 import { formatCurrency } from '@/lib/format';
 import type { MarketQuote } from '@/lib/market/quote';
@@ -62,6 +64,8 @@ export function TickerNotScanned({
   const company = retired ? null : asxClose?.name ?? (priced ? priceRead?.name : null) ?? null;
   // The server asked the price source and it has nothing under this symbol: not a name whose price is late.
   const notFound = !retired && !priced && priceRead?.valid === false;
+  // What happened to a name Lyra stopped covering, where that has been checked: bought, or a new ticker.
+  const ended = retired ? endedListing(clean) : null;
   const heading = retired ? `Lyra no longer covers ${clean}` : notFound ? `No market listing found for ${clean}` : null;
   return (
     <div
@@ -99,7 +103,13 @@ export function TickerNotScanned({
             </>
           ) : (
             <p className={`${heading ? 'mt-1' : 'mt-[12px]'} text-sub leading-relaxed text-ink-2`}>
-              {retired ? (
+              {ended ? (
+                <Sentences
+                  plain
+                  headline={ended.sentence}
+                  lines={[ended.note, `No price, score or history is shown for ${clean}.`, 'A holding or watch you have under it is kept.']}
+                />
+              ) : retired ? (
                 <>
                   The company this symbol stood for is no longer tracked under it, so no price, score or
                   history is shown. A holding or watch you have under {clean} is kept.
@@ -111,6 +121,12 @@ export function TickerNotScanned({
               )}
             </p>
           )}
+          {ended?.now ? (
+            <ul className="mt-[4px]">
+              <PlainRow tall chevron name={`Open ${ended.now}`} href={`/tickers/${ended.now}`} />
+            </ul>
+          ) : null}
+          {ended ? <SourceLink name={ended.source.name} href={ended.source.url} className="-ml-2 flex" /> : null}
         </section>
         {!retired && <OwnedNotScored symbol={clean} accountLots={accountLots} />}
       </div>

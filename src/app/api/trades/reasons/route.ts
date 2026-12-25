@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readJsonCapped, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { buildLiveSignal } from '@/lib/live-signals';
 import { cleanReason, readingStillApplies, type TradeReason } from '@/lib/trade-journal';
@@ -52,7 +53,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const body = (await request.json().catch(() => null)) as { tradeLogId?: unknown; reason?: unknown } | null;
+  const { body, tooLarge } = await readJsonCapped<{ tradeLogId?: unknown; reason?: unknown }>(request, SETTINGS_SAVE_BYTES);
+  if (tooLarge) return refused('That is too much to save at once, so nothing was saved.', 413);
   const tradeLogId = typeof body?.tradeLogId === 'string' ? body.tradeLogId : '';
   const reason = cleanReason(body?.reason);
   if (!tradeLogId || !reason) return refused('A trade and a reason are required.', 400);
@@ -80,7 +82,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const body = (await request.json().catch(() => null)) as { tradeLogId?: unknown } | null;
+  const { body, tooLarge } = await readJsonCapped<{ tradeLogId?: unknown }>(request, SETTINGS_SAVE_BYTES);
+  if (tooLarge) return refused('That is too much to read at once, so nothing was removed.', 413);
   const tradeLogId = typeof body?.tradeLogId === 'string' ? body.tradeLogId : '';
   if (!tradeLogId) return refused('A trade is required.', 400);
   const { supabase, owner } = await session();

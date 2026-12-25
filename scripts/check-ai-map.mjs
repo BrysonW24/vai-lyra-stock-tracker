@@ -162,7 +162,7 @@ const CAN_DO_EVIDENCE = {
   'kept-ideas': { lacks: [/\/(kept|its)[-_]ideas?/i] },
   'your-confidence': { lacks: [/\/(how[-_]sure|your[-_]confidence)/i] },
   'price-alert': { has: [['src/lib/ai/alert-request.ts', /offer: \{ type: 'set_level'/], ['src/components/chat/ChatWidget.tsx', /onClick=\{\(\) => runAction\(i\)\}[^>]*>[\s\S]{0,120}Confirm/]] },
-  'pretend-trade': { has: [['src/lib/trading/paper-bot.ts', /await runTradeReadiness\(/]], lacks: [[CHAT, /paper[-_]?(bot|trade)/i]] },
+  'pretend-trade': { has: [['src/lib/trading/paper-bot.ts', /await runTradeReadiness\(/], ['src/components/TickerDetail.tsx', /<TryWithPretendMoney /], ['src/components/plan/TradePlanCard.tsx', /<TryWithPretendMoney /]], lacks: [[CHAT, /paper[-_]?(bot|trade)/i]] },
 };
 
 const GROUP = 'src/lib/circle/converse.ts';
@@ -173,6 +173,7 @@ const ENGINE = `${WORKERS}/alert_engine.py`;
 const SUMMARY = 'workers/filing_summaries/filing_summary.py';
 const NEWS = `${WORKERS}/free_evening_briefing.py`;
 const ARTICLE = `${WORKERS}/free_briefing.py`;
+const TRY = 'src/lib/trading/paper-try.ts';
 const TRADES = 'src/app/api/trades/route.ts';
 const NOT_HERE_YET = (name) => ({ lacks: name });
 
@@ -217,11 +218,14 @@ const ROUTE_EVIDENCE = {
     [`${FLOWS}/free-briefing.yml`, /cron: '20 9 \* \* 2-6'/], [NEWS, /def fetch_feeds\(/], [NEWS, /get_page: Callable\[\[str\], PageText \| None\] = fetch_page/], [ARTICLE, /screen\(/], [ARTICLE, /def write_item\(\s*article: Article/], [ARTICLE, /repeats_an_order\(/],
     [ARTICLE, /check_item\(/], ['src/app/api/updates/publish/route.ts', /checkBriefingItem/], ['src/app/updates/page.tsx', /readLatestBriefing\(/],
   ],
+  pretend: [
+    null, ['src/components/plan/TradePlanCard.tsx', /\{fits && ctx && <TryWithPretendMoney /], null, [TRY, /if \(!verifyClaim\([\s\S]*await executeBotRun\(/],
+    ['src/lib/trading/pretend-trades.ts', /RESULT_DAYS = \[5, 20, 60\]/], [`${WORKERS}/paper_idea_outcomes.py`, /index_return_/], ['src/components/track-record/TrackRecordView.tsx', /<PretendTrades/],
+  ],
   'speaks-first': [/\/(speaks?|asks?)[-_]first/i, [SEND, /goal-ideas|goal-note/]],
   'own-ideas': [/src\/.*\/idea[-_](outcome|result)/i, /\/own[-_]record/i],
   press: [/\/bad[-_]press/i],
   'how-sure': [/\/how[-_]sure/i],
-  pretend: [/components\/practice\/TryWithPretendMoney/],
 };
 
 /** Where the page shows each job a model does. */

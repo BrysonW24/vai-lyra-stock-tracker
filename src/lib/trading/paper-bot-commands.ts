@@ -15,7 +15,8 @@ import { tradingCurrency } from '@/lib/fx';
 import { moneyNamed, signedMoneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 import type { AiCreds } from '@/lib/ai/run-agent';
 import { aiFailureMessage, normaliseAiFailureReason } from '@/lib/ai/failures';
-import { proposeBotRun, executeBotRun, runClose } from './paper-bot';
+import { beforeCurrencyCostWords } from './currency-cost-words';
+import { proposeBotRun, executeBotRun, runClose, type PaperFill } from './paper-bot';
 import { getPaperAccountSummaryAuthAware as getPaperAccountSummary } from './paper-account-repo';
 import { listFlags } from './notifications-store';
 import { activeChannels } from './notify-delivery';
@@ -69,6 +70,10 @@ function readDraft(sent: unknown, identity: string): { intent: OrderIntent; stag
   if (verifyClaim(claimFor(intent, identity, 'proposed', false), draft.data.token)) return { intent, stage: 'proposed', tooOld };
   return null;
 }
+
+/** "fee $3.00, currency cost $0.80". A currency Lyra can't tell is said, never left as if there were no cost. */
+const costWords = (costs: Pick<PaperFill, 'simulatedFee' | 'currencyCost' | 'currency'>) =>
+  `fee ${moneyNamed(costs.simulatedFee, costs.currency)}${costs.currencyCost === null ? ', no currency cost counted' : costs.currencyCost > 0 ? `, currency cost ${moneyNamed(costs.currencyCost, costs.currency)}` : ''}`;
 
 const HELP: string[] = [
   'Commands:',
@@ -169,6 +174,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
           `${symbol}: paper-eligible (confidence ${Math.round((v?.confidence ?? 0) * 100)}%)`,
           ...(v?.reasons ?? []).slice(0, 2).map((r) => `  - ${r}`),
           `intent: ${run.intent?.side.toUpperCase()} ${run.intent?.quantity} ${symbol} · ${wholeMoneyNamed(run.intent?.notionalValue ?? 0, tradingCurrency(symbol))} · ${run.intent?.status}`,
+          ...(run.costs ? [`costs: ${costWords(run.costs)}`] : []),
           ...checkLines(run.report?.warnings),
           'Type `approve` then `execute` to simulate the fill.',
         ],
@@ -199,7 +205,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
         return { ok: false, kind: run.status, lines: [`Execution ${run.status.replace(/_/g, ' ')}${run.error ? `: ${run.error}` : ''}.`] };
       }
       const f = run.fill;
-      return { ok: true, kind: 'filled', lines: [`Paper filled ${f.side.toUpperCase()} ${f.quantity} ${f.symbol} @ ${moneyNamed(f.fillPrice, f.currency)} · notional ${moneyNamed(f.notional, f.currency)} (fee ${moneyNamed(f.simulatedFee, f.currency)}, slippage ${moneyNamed(f.simulatedSlippage, f.currency)}).`], draft: null };
+      return { ok: true, kind: 'filled', lines: [`Paper filled ${f.side.toUpperCase()} ${f.quantity} ${f.symbol} @ ${moneyNamed(f.fillPrice, f.currency)} · notional ${moneyNamed(f.notional, f.currency)} (${costWords(f)}, slippage ${moneyNamed(f.simulatedSlippage, f.currency)}).`], draft: null };
     }
 
     case 'close': {
@@ -209,7 +215,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
       if (run.status === 'no_position') return { ok: false, kind: 'no_position', lines: [`No open ${symbol} position to close.`] };
       if (run.status === 'blocked_by_risk') return { ok: false, kind: 'blocked', lines: [`Close blocked by the risk gate for ${symbol}.`] };
       if (run.status !== 'closed' || !run.fill) return { ok: false, kind: 'error', lines: (run.error ?? `Could not close ${symbol}.`).split('\n') };
-      return { ok: true, kind: 'closed', lines: [`Closed ${run.fill.quantity} ${symbol} @ ${moneyNamed(run.fill.fillPrice, run.fill.currency)} · realised P/L ${run.realisedPnl !== undefined ? signedMoneyNamed(run.realisedPnl, run.fill.currency) : 'n/a'}`] };
+      return { ok: true, kind: 'closed', lines: [`Closed ${run.fill.quantity} ${symbol} @ ${moneyNamed(run.fill.fillPrice, run.fill.currency)} · realised P/L ${run.realisedPnl !== undefined ? signedMoneyNamed(run.realisedPnl, run.fill.currency) : 'n/a'}${run.fill.currencyCost ? ` · currency cost ${moneyNamed(run.fill.currencyCost, run.fill.currency)}` : ''}`, ...(run.beforeCurrencyCost ? [beforeCurrencyCostWords(run.beforeCurrencyCost)] : [])] };
     }
 
     case 'flags':

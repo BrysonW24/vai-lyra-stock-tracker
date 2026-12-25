@@ -1,7 +1,0 @@
-{
-  "title": "Back works again after a jump within a page",
-  "highlights": [
-    "After Skip to content, or a link in the contents of Privacy, Terms or the Telegram guide, Back and Forward now show the right page. Before, the address changed but the old page stayed up."
-  ],
-  "bump": "patch"
-}

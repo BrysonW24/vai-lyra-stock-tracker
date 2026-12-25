@@ -68,10 +68,17 @@ async function review() {
 }
 
 describe('a paper fill by a reader who is not signed in, on a site with accounts', () => {
+  it('keeps an Australian account in Australian dollars', async () => {
+    serve({ ...empty, currency: 'AUD' });
+    render(<PaperBotView />);
+    expect(await screen.findByText('A$5,000')).toBeTruthy();
+  });
+
   it('is said before the tap that approves it, and again once it has filled', async () => {
-    serve({ ...empty, dataSource: 'demo', signedOut: true });
+    serve({ ...empty, dataSource: 'demo', currency: 'USD', signedOut: true });
     render(<PaperBotView guest />);
     await screen.findByText('No paper trades yet.');
+    expect(screen.getByText('US$5,000')).toBeTruthy();
     // The account page is as drawn: nothing about signing in until a trade is started.
     expect(page()).not.toContain('not signed in');
     fireEvent.click(button('Propose a paper trade'));
@@ -95,7 +102,7 @@ describe('a paper fill by a reader who is not signed in, on a site with accounts
   });
 
   it('is said when only the account reading knows nobody is signed in', async () => {
-    serve({ ...empty, dataSource: 'demo', signedOut: true });
+    serve({ ...empty, dataSource: 'demo', currency: 'USD', signedOut: true });
     await openForm(<PaperBotView />);
     expect(screen.getByText('You are not signed in.')).toBeTruthy();
     await review();
@@ -103,7 +110,7 @@ describe('a paper fill by a reader who is not signed in, on a site with accounts
   });
 
   it('is said at the command line, where a fill is typed and not tapped', async () => {
-    serve({ ...empty, dataSource: 'demo', signedOut: true });
+    serve({ ...empty, dataSource: 'demo', currency: 'USD', signedOut: true });
     render(<PaperBotView guest />);
     await screen.findByText('No paper trades yet.');
     fireEvent.click(button('How it works'));
