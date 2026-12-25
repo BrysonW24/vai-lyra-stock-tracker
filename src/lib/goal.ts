@@ -520,3 +520,6 @@ export function standingOn(plan: GoalPlan, day: string, currentValue: number): S
     ? { status: 'ahead', expected, difference, lines: [have, `${path}: ${money(difference)} ahead.`] }
     : { status: 'behind', expected, difference, lines: [have, `${path}: ${money(-difference)} behind.`] };
 }
+
+/** Where they stand on the path without "You have ...", for a card that already shows that figure. */
+export const pathLines = ({ status, lines }: Standing): string[] => (status === 'ahead' || status === 'behind' || status === 'on_path' ? lines.slice(1) : lines);
