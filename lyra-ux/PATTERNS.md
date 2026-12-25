@@ -438,6 +438,12 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   or under it. Real figures need a scale, so they never use it. `RangeBar`
   takes `positive` and `negative` fills, and `bare` when several bars share one key. An idea no chart can show is a
   `sketch` in the lesson's entry, drawn by `LessonSketch`: lessons only.
+- Check yourself answered with pictures (25 Dec, learn-lessons-new-instruments-b-v3.html): `LessonPictureAnswers`
+  (`src/components/education/LessonPictureAnswers.tsx`), lessons only. Two ways, from the question's own data. Pick a
+  picture: three tiles side by side, 88px or more tall, each a small shape with no words and a letter or a few words
+  under it. Tap on the picture: a see-through dashed ring, 44px, with a dot at the exact point, and a row under the
+  picture for an answer with no point. Ring centres sit at least 48px apart at 320. A tap leaves a tick or a cross and
+  the ring stays see-through; the reply card says "Right" or "Not this one" and why. The right tap ticks the lesson.
 - Learn home and a track (20 Dec, learn-home.html): `PlainRow progress` draws the share done (0 to 1)
   as an 8px round bar in the well under the second line, which says it in words ("2 of 5 lessons"),
   so the bar is not read out. `PlainRow tag` ends a row in a `Tag` in place of the arrow ("Done"

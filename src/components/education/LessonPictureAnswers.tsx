@@ -141,10 +141,11 @@ export function LessonPictureAnswers({
                     data-answer-spot={how}
                     style={plot ? { left: plot.left + (x / 100) * plot.width, top: plot.top + (y / 100) * plot.height } : { left: `${x}%`, top: `${y}%` }}
                     className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full outline-offset-2 ${RING} ${
-                      how === 'open' ? 'border-[1.5px] border-dashed border-blue bg-blue-tint/70' : how === 'right' ? 'bg-positive text-panel' : 'bg-negative text-panel'
+                      how === 'open' ? 'border-[1.5px] border-dashed border-blue bg-blue-tint/70' : how === 'right' ? 'border-2 border-positive bg-positive/[0.14]' : 'border-2 border-negative bg-negative/[0.14]'
                     }`}
                   >
-                    {how === 'open' ? <span aria-hidden className="h-[9px] w-[9px] rounded-full border-2 border-ink bg-panel" /> : how === 'right' ? <Check aria-hidden size={20} strokeWidth={3} /> : <X aria-hidden size={20} strokeWidth={3} />}
+                    {/* A tapped ring stays see-through: the redrawn picture marks the mistake at this very spot. */}
+                    {how === 'open' ? <span aria-hidden className="h-[9px] w-[9px] rounded-full border-2 border-ink bg-panel" /> : <Mark kind={how} />}
                   </button>
                 );
               })}
