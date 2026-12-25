@@ -10,10 +10,13 @@ import { HowItIsDoing } from '@/components/tickers/HowItIsDoing';
 import { WhatIsNew, WhatIsNewCard } from '@/components/tickers/WhatIsNew';
 import { whatIsNew, type NewReason } from '@/components/tickers/what-is-new';
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn(), quarters: vi.fn(), index: vi.fn(), closes: vi.fn() }));
+const mocks = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn(), quarters: vi.fn(), index: vi.fn(), later: vi.fn(), closes: vi.fn() }));
 vi.mock('@/lib/market/daily-closes', () => ({ readDailyCloses: mocks.closes }));
+// The candles have their own tests, in candles-card.test.tsx: here their read did not come back, so nothing leaves the machine.
+vi.mock('@/lib/market/day-bars', () => ({ readDayBars: async () => ({ status: 'unread' }) }));
 vi.mock('@/lib/ingestion/sourced-reasons', () => ({ readSourcedReasons: mocks.read }));
-vi.mock('@/lib/sec/read', () => ({ keptQuarters: mocks.quarters }));
+vi.mock('next/server', () => ({ after: mocks.later }));
+vi.mock('@/lib/sec/read', () => ({ keptQuarters: mocks.quarters, quartersAreDue: () => false, refreshQuarters: vi.fn() }));
 vi.mock('@/lib/sec/filings-live', () => ({ keptFilingIndex: mocks.index }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: mocks.client }));
 
@@ -45,7 +48,16 @@ describe('What is new, as drawn', () => {
 
   it('a contract says what was bought, in the words of its record', () => {
     render(<WhatIsNewCard items={whatIsNew([{ ...AWARD, purpose: 'Warehouse robots' }])} />);
-    expect(within(screen.getByTestId('ticker-what-is-new')).getByRole('listitem').textContent).toBe('Department of Defense, warehouse robotsContract · 11 SepUS$48mso far');
+    expect(within(screen.getByTestId('ticker-what-is-new')).getByRole('listitem').textContent).toBe('Warehouse robotsContract · Department of Defense · 11\u00a0SepUS$48m so far');
+  });
+
+  it('cuts no word of either line, with or without numbered dots', () => {
+    const items = whatIsNew([{ ...AWARD, purpose: 'Support the U.S. citizenship and immigration services\' (USCIS) office of information technology (OIT) office of the chief technology officer...' }]);
+    for (const numbers of [{}, { [items[0]!.id]: 1 }]) {
+      const { container, unmount } = render(<WhatIsNewCard items={items} numbers={numbers} />);
+      expect(container.querySelector('li')!.innerHTML).not.toMatch(/line-clamp|truncate/);
+      unmount();
+    }
   });
 
   it('a contract with no amount has no figure and no "so far": never a zero', () => {

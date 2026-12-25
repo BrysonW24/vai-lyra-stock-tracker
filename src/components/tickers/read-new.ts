@@ -1,9 +1,10 @@
+import { after } from 'next/server';
 import { cache } from 'react';
 import { resultsItem } from '@/components/tickers/results-item';
 import { whatIsNew, type NewItem, type NewReason } from '@/components/tickers/what-is-new';
 import { readSourcedReasons } from '@/lib/ingestion/sourced-reasons';
 import { keptFilingIndex } from '@/lib/sec/filings-live';
-import { keptQuarters } from '@/lib/sec/read';
+import { keptQuarters, quartersAreDue, refreshQuarters } from '@/lib/sec/read';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 /** How many of a name's newest items the page asks for, of each kind. */
@@ -20,9 +21,13 @@ export const readNew = cache(async (symbol: string): Promise<readonly NewReason[
   return found[symbol.toUpperCase()] ?? found[symbol] ?? [];
 });
 
-/** The name's latest results, from the accounts already kept: SEC is never asked here. None when they have not been read. */
+/**
+ * The name's latest results, from the accounts already kept, so the page never waits on SEC. When they are missing or a
+ * day old they are read once the page has answered, and the next view has them.
+ */
 const readResults = cache(async (symbol: string): Promise<NewItem | null> => {
   const [quarters, index] = await Promise.all([keptQuarters(symbol).catch(() => null), keptFilingIndex(symbol).catch(() => null)]);
+  if (quartersAreDue(quarters)) after(() => refreshQuarters(symbol));
   return resultsItem(quarters, index?.filings ?? [], new Date());
 });
 
