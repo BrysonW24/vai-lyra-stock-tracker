@@ -1,3 +1,4 @@
+import asxSessions from '../../contracts/asx-market-days.json';
 import sessions from '../../contracts/us-market-days.json';
 
 /**
@@ -12,6 +13,7 @@ import sessions from '../../contracts/us-market-days.json';
  * on 2026-12-21, which lists 2026 and 2027 only. ANZAC Day 2027 (Monday 26 April, the substitute) is OPEN there, and
  * ANZAC Day 2026 falls on a Saturday. Early closes (14:10 Sydney, 13:00 New York) are trading days.
  * Outside a list only weekends are skipped, so each list has an end past which it is not known.
+ * Both lists live in contracts/, where the nightly jobs read them too (workers/stock_scanner/trading_days.py).
  */
 
 /** Early closes (13:00 New York), same source and coverage as the holidays. */
@@ -39,15 +41,12 @@ export function closeOn(date: string): Date {
 
 export const US_MARKET_HOLIDAYS: ReadonlySet<string> = new Set(sessions.closed);
 
-export const ASX_MARKET_HOLIDAYS: ReadonlySet<string> = new Set([
-  '2026-01-01', '2026-01-26', '2026-04-03', '2026-04-06', '2026-06-08', '2026-12-25', '2026-12-28',
-  '2027-01-01', '2027-01-26', '2027-03-26', '2027-03-29', '2027-06-14', '2027-12-27', '2027-12-28',
-]);
+export const ASX_MARKET_HOLIDAYS: ReadonlySet<string> = new Set(asxSessions.closed);
 
 /** The last day each list is known for. Past it a holiday would count as a trading day. */
 export const US_MARKET_CALENDAR_START = sessions.start;
 export const US_MARKET_CALENDAR_END = sessions.end;
-export const ASX_MARKET_CALENDAR_END = '2027-12-31';
+export const ASX_MARKET_CALENDAR_END = asxSessions.end;
 
 export type Exchange = 'US' | 'ASX';
 

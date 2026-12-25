@@ -45,7 +45,10 @@ export interface WorldInstrument {
   themes?: readonly string[];
   /** Counted in its theme and answered about, but not on the regional board or in the tech pulse. */
   themeOnly?: boolean;
-  /** An index kept for the continent table: read and recorded, off the regional board, in no theme. */
+  /**
+   * Kept for one table or page alone: an index for the continent table, or a commodity future for the
+   * Commodities page. Read and recorded, off the regional board and the circle's reads, in no theme.
+   */
   offBoard?: boolean;
 }
 
@@ -59,6 +62,18 @@ export const BOARD_INSTRUMENTS: readonly WorldInstrument[] = WORLD_INSTRUMENTS.f
 
 /** Theme id -> the name a reader sees, in the order they are listed. */
 export const WORLD_THEMES: Readonly<Record<string, string>> = contract.themes;
+
+/**
+ * A theme's shorter name, for a place too narrow for its full one (a tile a third of a phone wide). By theme, beside
+ * the full names above, so every screen that needs the short one says the same word.
+ */
+export const WORLD_THEME_SHORT: Readonly<Record<string, string>> = { cybersecurity: 'Cyber' };
+
+/** A theme's label as a narrow place writes it: its shorter name when it has one, otherwise the label itself. */
+export function shortThemeLabel(label: string): string {
+  const theme = Object.keys(WORLD_THEMES).find((id) => WORLD_THEMES[id] === label);
+  return (theme && WORLD_THEME_SHORT[theme]) || label;
+}
 
 export const REGION_LABEL: Record<WorldRegion, string> = {
   asia: 'Asia',

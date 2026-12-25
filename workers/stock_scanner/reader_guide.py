@@ -42,6 +42,7 @@ from zoneinfo import ZoneInfo
 from workers.stock_scanner import morning_guide as mg
 from workers.stock_scanner.config import Settings, load_settings
 from workers.stock_scanner.daily_read import DEFAULT_TIMEZONE, NEW_YORK, _number, _parse_time, _truthy, build_facts, fmt_clock, fmt_pct, load_market_snapshot, load_universe, macro_for_session
+from workers.stock_scanner.ended_listings import retired_symbols
 from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Generation, prompt_version, record_generation
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
@@ -427,21 +428,25 @@ class _Market:
         self.client, self.settings, self.now = client, settings, now
         self.history = history or YahooSplits()
         self._quote_fn, self._earnings_fn = quote_fn, earnings_fn
+        self.retired = retired_symbols(client)  # never asked about: the letters may now be another security
         self._quotes: dict[str, mg.Quote | None] = {}
         self._earnings: dict[tuple[str, date], date | None] = {}
         rows = load_universe(client, settings.default_timeframe)
         self.universe = frozenset(str(r.get("symbol") or "").upper() for r in rows if r.get("symbol"))
+        self.companies = {str(r.get("symbol") or "").upper(): str(r.get("company_name") or "") for r in rows}
         self.facts = build_facts(rows, settings)
         if self.facts is not None:
             self.facts.macro = macro_for_session(load_market_snapshot(client), self.facts.session)
 
     def quotes(self, symbols: list[str]) -> dict[str, mg.Quote]:
+        symbols = [s for s in symbols if s not in self.retired]
         for symbol in symbols:
             if symbol not in self._quotes:
-                self._quotes[symbol] = self._quote_fn(symbol, self.now)
+                self._quotes[symbol] = mg.same_company(self._quote_fn(symbol, self.now), self.companies.get(symbol, ""))
         return {s: q for s in symbols if (q := self._quotes[s]) is not None}
 
     def earnings(self, symbols: list[str], from_day: date) -> dict[str, date]:
+        symbols = [s for s in symbols if s not in self.retired]
         for symbol in symbols:
             if (symbol, from_day) not in self._earnings:
                 self._earnings[(symbol, from_day)] = self._earnings_fn(symbol, from_day)
@@ -509,6 +514,7 @@ def build_message(market: _Market, repo: SupabaseRepository, reader: Reader, slo
         reader_zone=reader.zone,
         now=now,
         total_holdings=total,
+        retired=market.retired,
         universe=market.universe,
     )
     return compose_morning(inputs, other_currency)

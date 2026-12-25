@@ -11,6 +11,8 @@
  * not a reason to buy, and nothing here may say that it is.
  */
 import { MAX_AGE_DAYS } from '@/lib/sec/parse';
+import { secTicker } from '@/lib/sec/identity';
+import { tradeCurrency } from '@/lib/symbols';
 import type { AccountsHistory, YearFigures } from '@/lib/sec/history';
 
 export const ASSUMPTIONS = {
@@ -36,8 +38,8 @@ export const ASSUMPTIONS = {
 export const RATIOS = ['sales', 'profit', 'freeCash'] as const;
 export type Ratio = (typeof RATIOS)[number];
 
-/** Why there is no estimate at all. */
-export type NoEstimate = 'no_accounts' | 'stale' | 'foreign_report' | 'financial' | 'no_price' | 'share_count' | 'loss' | 'no_free_cash';
+/** Why there is no estimate at all. US stocks only: most Australian accounts need paid data, which the founder ruled out on 24 December 2026. */
+export type NoEstimate = 'australian' | 'not_us' | 'no_accounts' | 'stale' | 'foreign_report' | 'financial' | 'no_price' | 'share_count' | 'loss' | 'no_free_cash';
 /** Why one line has no range. */
 export type NoRange = 'little_history' | 'few_usable_years' | 'not_positive' | 'not_in_filing' | 'few_peers' | 'no_industry' | 'not_believable';
 
@@ -53,8 +55,8 @@ export interface DailyPrices {
 export interface CompanyInput {
   symbol: string;
   name: string;
-  /** The SEC's company number: two share classes of one company carry the same one. */
-  cik: number;
+  /** The SEC's company number: two share classes of one company carry the same one. Null for a company the SEC does not list. */
+  cik: number | null;
   /** The SEC's four-digit industry code; null when the SEC records none. Read it before asking: not read is not none. */
   industry: string | null;
   accounts: AccountsHistory | null;
@@ -135,9 +137,12 @@ export function closeOn({ dates, closes }: DailyPrices, day: string): number | n
   return close !== undefined && close > 0 && daysBetween(dates[at]!, day) <= MAX_CLOSED_DAYS ? close : null;
 }
 
-/** 2-for-1, 3-for-2, 1-for-10. A factor like 1.281 is a spin-off the price source wrote as a split: the share count did not change. */
+/**
+ * 2-for-1, 3-for-2, 1-for-10. A factor like 1.281 or 1.25 is read as a spin-off the price source wrote as a split, where the
+ * share count did not change. A real 5-for-4 split looks the same, so it gets no estimate rather than a wrong count.
+ */
 const isSplit = (factor: number) =>
-  [factor, 1 / factor].some((value) => value > 1 && [1, 2, 3, 4, 5].some((part) => Math.abs(value * part - Math.round(value * part)) < 1e-6));
+  [factor, 1 / factor].some((value) => value > 1 && [1, 2].some((part) => Math.abs(value * part - Math.round(value * part)) < 1e-6));
 
 /**
  * Each year's diluted shares in today's shares. Years before a jump no split explains (a listing, a merger, a split the
@@ -237,7 +242,7 @@ function cashFlow({ years, cash, debt }: AccountsHistory, shares: number, price:
 /** One company's ratios at its latest close, on its newest year that is not much later than `notAfter`. */
 function row(company: CompanyInput, today: string, notAfter: string | null): PeerRow | null {
   const { accounts, prices, splits, symbol, name } = company;
-  if (!accounts || !US_REPORTS.has(accounts.form)) return null;
+  if (!secTicker(symbol) || !accounts || !US_REPORTS.has(accounts.form)) return null;
   const counts = sharesToday(accounts.years, splits, today);
   const price = closeOn(prices, today);
   if (!counts || price === null) return null;
@@ -286,7 +291,9 @@ const recordedIndustry = (code: string | null) => (code !== null && /^\d{3,4}$/.
 
 /** `others` is every company Lyra covers; the ones in the same industry are picked here. `today` is YYYY-MM-DD. */
 export function fairValue(input: CompanyInput, others: CompanyInput[], today: string): FairValue {
-  const company = { ...input, industry: recordedIndustry(input.industry) };
+  // Some companies on the ASX file US accounts. Their price there is in Australian dollars, so the two never meet.
+  const isUs = secTicker(input.symbol) !== null;
+  const company = { ...input, industry: isUs ? recordedIndustry(input.industry) : null };
   const { accounts, prices, splits, industry } = company;
   const { comparison, rows } = comparePeers(company, others.map((other) => ({ ...other, industry: recordedIndustry(other.industry) })), today);
   const newest = accounts?.years.at(-1) ?? null;
@@ -301,6 +308,7 @@ export function fairValue(input: CompanyInput, others: CompanyInput[], today: st
   };
   const none = (reason: NoEstimate): FairValue => ({ ...head, state: 'none', reason });
 
+  if (!isUs) return none(tradeCurrency(input.symbol) === 'AUD' ? 'australian' : 'not_us');
   if (industry !== null && Number(industry) >= 6_000 && Number(industry) <= 6_799) return none('financial');
   if (!accounts || !newest) return none('no_accounts');
   // A foreign company's US share can stand for several of its own, or a part of one, and the filing's count is of its own.

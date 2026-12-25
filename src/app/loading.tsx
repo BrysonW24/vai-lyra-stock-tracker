@@ -34,8 +34,8 @@ export default function Loading() {
     // From 1280 up the frame leaves room for the shell's rail where the page will draw it.
     <RailRoom testId="app-loading" className="min-h-screen bg-ground text-ink">
       <div className="glass-chrome sticky top-0 z-20 border-b border-line" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-        {/* The daily view (no rail) keeps its 64px header from 1280 up, as the shell does. */}
-        <div className="flex h-[64px] items-center gap-[12px] px-[16px] sm:h-14 sm:px-3 md:px-5 xl:group-data-[rail=no]/rail:h-[64px] xl:group-data-[rail=no]/rail:px-[16px]">
+        {/* The daily view (no rail) keeps its 64px header from 1024 up, as the shell does. */}
+        <div className="flex h-[64px] items-center gap-[12px] px-[16px] sm:h-14 sm:px-3 md:px-5 lg:group-data-[rail=no]/rail:h-[64px] lg:group-data-[rail=no]/rail:px-[16px]">
           <BrandLogo size={32} />
           <Bar className="h-11 flex-1 rounded-control" />
           <Bar className="h-11 w-11 rounded-full" />

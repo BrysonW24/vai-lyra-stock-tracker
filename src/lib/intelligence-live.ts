@@ -240,11 +240,9 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
 
     if (feed.length === 0) return noRows('live');
 
-    const updatedAt =
-      [...newsRows.map((r) => r.updated_at ?? ''), ...(hype.error ? [] : ((hype.data ?? []) as HypeRow[]).map((r) => r.computed_at ?? ''))]
-        .filter(Boolean)
-        .sort()
-        .at(-1) ?? null;
+    // When the news was read. The talk counts are worked out on their own and carry their own time, so a fresh count
+    // never makes old news look freshly read.
+    const updatedAt = newsRows.map((r) => r.updated_at ?? '').filter(Boolean).sort().at(-1) ?? null;
 
     // Never mix provenance inside one dataset: an empty/errored hype read used to
     // substitute the DEMO hype map while source stayed 'live', so fabricated buzz

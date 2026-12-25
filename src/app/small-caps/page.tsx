@@ -28,7 +28,7 @@ export default async function SmallCapsPage() {
   const fundNote = unknown ? `${unknown.charAt(0).toUpperCase()}${unknown.slice(1)}` : undefined;
   return (
     <AppShell data={data}>
-      {view ? <SmallCapsList rows={view.rows} themes={view.themes} fundNote={fundNote} /> : <SmallCapsList rows={[]} themes={[]} failed />}
+      {view ? <SmallCapsList rows={view.rows} themes={view.themes} fundNote={fundNote} scan={view.scan} /> : <SmallCapsList rows={[]} themes={[]} failed />}
     </AppShell>
   );
 }

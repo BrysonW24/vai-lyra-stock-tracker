@@ -80,6 +80,9 @@ from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Gener
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.market_context import YAHOO_HEADERS, YAHOO_URL, _session_change, us_listed
 from workers.stock_scanner.models import PortfolioPosition, WatchlistItem
+from workers.stock_scanner.ended_listings import ended_words, retired_symbols
+from workers.stock_scanner.ticker_health import renamed_to
+from workers.stock_scanner.nyse_calendar import NYSE_EARLY_CLOSES, NYSE_HOLIDAYS
 from workers.stock_scanner.splits import YahooSplits, adjust_watchlist_for_splits, position_levels, quiet_source, split_note, unchecked_line, unread_line
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.scheduled_send import CAPPED, send_counted
@@ -110,21 +113,6 @@ QUOTE_TIMEOUT = 10
 LAYOUT = "morning-guide/2: greeting and what moved the book, priorities, today in the market, loose ends, coverage, US markets"
 PROMPT_VERSION = prompt_version(JOB_NAME, LAYOUT)
 
-# NYSE full closures and 1:00pm early closes, as nyse.com lists them (read 2026-10-13). Extend
-# the table each year; a date past its end is treated as an ordinary weekday.
-NYSE_HOLIDAYS: dict[date, str] = {
-    date(2026, 1, 1): "New Year's Day", date(2026, 1, 19): "Martin Luther King Jr. Day", date(2026, 2, 16): "Washington's Birthday",
-    date(2026, 4, 3): "Good Friday", date(2026, 5, 25): "Memorial Day", date(2026, 6, 19): "Juneteenth", date(2026, 7, 3): "Independence Day",
-    date(2026, 9, 7): "Labor Day", date(2026, 11, 26): "Thanksgiving", date(2026, 12, 25): "Christmas Day",
-    date(2027, 1, 1): "New Year's Day", date(2027, 1, 18): "Martin Luther King Jr. Day", date(2027, 2, 15): "Washington's Birthday",
-    date(2027, 3, 26): "Good Friday", date(2027, 5, 31): "Memorial Day", date(2027, 6, 18): "Juneteenth", date(2027, 7, 5): "Independence Day",
-    date(2027, 9, 6): "Labor Day", date(2027, 11, 25): "Thanksgiving", date(2027, 12, 24): "Christmas Day",
-    date(2028, 1, 17): "Martin Luther King Jr. Day", date(2028, 2, 21): "Washington's Birthday", date(2028, 4, 14): "Good Friday",
-    date(2028, 5, 29): "Memorial Day", date(2028, 6, 19): "Juneteenth", date(2028, 7, 4): "Independence Day", date(2028, 9, 4): "Labor Day",
-    date(2028, 11, 23): "Thanksgiving", date(2028, 12, 25): "Christmas Day",
-}
-NYSE_EARLY_CLOSES: set[date] = {date(2026, 11, 27), date(2026, 12, 24), date(2027, 11, 26), date(2028, 7, 3), date(2028, 11, 24)}
-
 AI_REASONS = {
     "billing": "the Anthropic credit balance is too low",
     "budget": "this month's AI budget is used up",
@@ -147,6 +135,8 @@ class Quote:
     session: date | None
     final: bool  # a closing quote, not a reading the feed may still revise
     fund: bool = False  # an ETF or fund: it has no earnings to report
+    name: str = ""  # what the price source calls these letters
+    other: bool = False  # that name is not the company Lyra holds, so there is no price here
 
 
 @dataclass(frozen=True)
@@ -158,6 +148,7 @@ class Holding:
     target_note: str = ""
     unchecked: tuple[str, ...] = ()  # one sentence for each level that cannot be checked
     lots: tuple[tuple[float, str], ...] = ()  # (shares today, the day they were bought or "")
+    undated: tuple[tuple[float, str], ...] = ()  # lots with no buy day: (shares today, New York's day when they were saved or "")
     uncounted: bool = False  # a lot's shares could not be read, so the holding is in no total
 
 
@@ -189,8 +180,17 @@ class GuideInputs:
     ai_last_night: dict[str, str]  # job -> reason, for the evening jobs that ran without the model
     reader_zone: ZoneInfo = field(default_factory=lambda: ZoneInfo(DEFAULT_TIMEZONE))
     total_holdings: int = 0  # the whole book; holdings is the part checked (at most MAX_HOLDINGS)
+    retired: frozenset[str] = frozenset()  # names nothing may price: bought, renamed or switched off
     universe: frozenset[str] = frozenset()  # every symbol the scanner scores, on this session or not
     now: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+def same_company(quote: Quote | None, company: str) -> Quote | None:
+    """The quote, or one with no price when the source's name for the letters is not the company we hold. The scan
+    refuses such a name before storing anything (ticker_health); a message must not price it either."""
+    if quote is None or not renamed_to(quote.symbol, company, quote.name):
+        return quote
+    return Quote(quote.symbol, None, None, None, False, name=quote.name, other=True)
 
 
 def quote_from_chart(symbol: str, result: dict[str, Any], now: datetime) -> Quote:
@@ -211,7 +211,7 @@ def quote_from_chart(symbol: str, result: dict[str, Any], now: datetime) -> Quot
         close_at = datetime.combine(session, clock_time(13, 0) if session in NYSE_EARLY_CLOSES else SESSION_CLOSE, tzinfo=NEW_YORK).timestamp()
         final = traded >= close_at - 60 and now.timestamp() >= close_at + FINAL_GRACE_SECONDS
     fund = str(meta.get("instrumentType") or "").upper() in ("ETF", "MUTUALFUND")
-    return Quote(symbol, _number(moved.get("price")), _number(moved.get("change_pct")), session, final, fund)
+    return Quote(symbol, _number(moved.get("price")), _number(moved.get("change_pct")), session, final, fund, str(meta.get("longName") or meta.get("shortName") or ""))
 
 
 def fetch_quote(symbol: str, now: datetime) -> Quote | None:
@@ -324,7 +324,7 @@ def priorities(inputs: GuideInputs) -> list[str]:
         setup = {
             "invalidated": "its strong setup failed during the session",
             "lost": f"its setup faded from strong to {_status_words(ticker.status) if ticker else 'a weaker reading'}",
-            "strong": "it turned into a strong setup, Lyra's highest early-turn reading",
+            "strong": "it turned into a strong setup, a beaten-down name turning up",
             "watch": "a setup started forming on it",
         }.get(label or "", "")
         if moved:
@@ -337,7 +337,7 @@ def priorities(inputs: GuideInputs) -> list[str]:
             sentence = {
                 "invalidated": f"{symbol}'s strong setup failed during the session.",
                 "lost": f"{symbol}'s setup faded from strong to {_status_words(ticker.status) if ticker else 'a weaker reading'}.",
-                "strong": f"{symbol} turned into a strong setup, Lyra's highest early-turn reading.",
+                "strong": f"{symbol} turned into a strong setup, a beaten-down name turning up.",
                 "watch": f"A setup started forming on {symbol}.",
             }[label]
         falling = label in ("invalidated", "lost") or (moved and change < 0)
@@ -407,8 +407,8 @@ def _next_us_session(now: datetime) -> date:
 def loose_ends(inputs: GuideInputs) -> list[str]:
     lines = []
     on_session = inputs.facts.symbols if inputs.facts else set()
-    unscanned = [h.symbol for h in inputs.holdings if h.symbol not in inputs.universe and h.symbol not in on_session]
-    lagging = [h.symbol for h in inputs.holdings if h.symbol in inputs.universe and h.symbol not in on_session]
+    unscanned = [h.symbol for h in inputs.holdings if h.symbol not in inputs.retired and h.symbol not in inputs.universe and h.symbol not in on_session]
+    lagging = [h.symbol for h in inputs.holdings if h.symbol not in inputs.retired and h.symbol in inputs.universe and h.symbol not in on_session]
     if unscanned:
         names = _join(unscanned)
         verb = "is" if len(unscanned) == 1 else "are"
@@ -416,7 +416,7 @@ def loose_ends(inputs: GuideInputs) -> list[str]:
     if lagging:
         verb = "is" if len(lagging) == 1 else "are"
         lines.append(f"{_join(lagging)} {verb} missing the session's final bar in Lyra's data, so the setup reading is not current.")
-    missing = [h.symbol for h in inputs.holdings if inputs.quotes.get(h.symbol) is None or inputs.quotes[h.symbol].price is None]
+    missing = [h.symbol for h in inputs.holdings if h.symbol not in inputs.retired and ((q := inputs.quotes.get(h.symbol)) is None or (q.price is None and not q.other))]
     if missing:
         lines.append(f"No quote came back for {_join(missing)} this morning.")
     if inputs.facts is not None:
@@ -461,6 +461,12 @@ def us_markets(inputs: GuideInputs) -> tuple[str, list[str]]:
     preliminary = []
     for holding in inputs.holdings:
         quote = inputs.quotes.get(holding.symbol)
+        if holding.symbol in inputs.retired:
+            rows.append(f"- {holding.symbol}: {ended_words(holding.symbol)}, so not priced")
+            continue
+        if quote is not None and quote.other:
+            rows.append(f"- {holding.symbol}: the price source now calls it {quote.name}, so not priced")
+            continue
         if quote is None or quote.price is None:
             rows.append(f"- {holding.symbol}: no quote this morning")
             continue
@@ -490,11 +496,25 @@ def us_markets(inputs: GuideInputs) -> tuple[str, list[str]]:
     return title, lines
 
 
+def _saved_day(created_at: Any) -> str:
+    """New York's day when a lot was saved, to set beside a US session; "" when the stamp cannot be read."""
+    try:
+        stamp = datetime.fromisoformat(str(created_at or "").replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    return (stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)).astimezone(ZoneInfo("America/New_York")).date().isoformat()
+
+
+def _day_unknown(holding: Holding, session: date) -> bool:
+    """Some of it has no buy day and was saved on the session's own day or since, so it may not have been held."""
+    return any(saved >= session.isoformat() for _, saved in holding.undated if saved)
+
+
 def _day_change(inputs: GuideInputs) -> tuple[date, dict[str, float], float, bool] | None:
     """(session, each US holding's dollar change in it, their value before it, every quote final).
 
     A lot bought on the session's own day was not held through the whole of it, so its change since
-    the close before is not the reader's. A quote from an older session is not in this one's total."""
+    the close before is not the reader's. A lot with no buy day counts when it was saved before that day. A quote from an older session is not in this one's total."""
     if inputs.total_holdings > len(inputs.holdings):
         return None  # a long book is quoted in part, and a total of part of it would mislead
     held = [(h, q) for h in inputs.holdings if not _NON_US.search(h.symbol) and (q := inputs.quotes.get(h.symbol)) and q.session]
@@ -507,6 +527,7 @@ def _day_change(inputs: GuideInputs) -> tuple[date, dict[str, float], float, boo
         if holding.uncounted or quote.session != session or not quote.price or quote.change_pct is None or quote.change_pct <= -100:
             continue
         shares = sum(count for count, bought in holding.lots if not bought or bought < session.isoformat())
+        shares += sum(count for count, saved in holding.undated if not saved or saved < session.isoformat())
         if shares <= 0:
             continue
         previous = quote.price / (1 + quote.change_pct / 100)
@@ -544,7 +565,10 @@ def portfolio_move(inputs: GuideInputs) -> str | None:
         against = min(points, key=lambda s: points[s] * total)
         if points[against] * total < 0 and abs(points[against]) >= max(FLAT_POINTS, abs(total) / 2):
             line += f" {against} {'took off' if total > 0 else 'added'} {abs(points[against]):.1f}."
-    left = sum(1 for h in inputs.holdings if not _NON_US.search(h.symbol) and h.symbol not in moves)
+    unknown = [h.symbol for h in inputs.holdings if not _NON_US.search(h.symbol) and _day_unknown(h, session)]
+    if unknown:
+        line += f" {_join(unknown)} {'has' if len(unknown) == 1 else 'have'} shares with no buy day saved, so they are not in this figure."
+    left = sum(1 for h in inputs.holdings if not _NON_US.search(h.symbol) and h.symbol not in moves and h.symbol not in unknown)
     if left:
         line += f" {left} holding{' is' if left == 1 else 's are'} not in this figure."
     return line
@@ -594,6 +618,7 @@ def load_holdings(client: Any, user_id: str, history: Any = None, today: date | 
         current = merged.get(symbol, Holding(symbol))
         stop, target = _number(row.get("stop_loss_price")), _number(row.get("take_profit_price"))
         shares = _number(row.get("quantity"))
+        bought = str(row.get("purchase_date") or "")[:10]
         notes, lost, factor = ("", ""), (), 1.0
         # Asked for every lot, not only one with a level: a count from before a split is the wrong
         # number of shares, and what moved the portfolio is weighed by it.
@@ -622,7 +647,8 @@ def load_holdings(client: Any, user_id: str, history: Any = None, today: date | 
         lowest = min(targets, default=(None, ""))
         merged[symbol] = replace(
             current, stop=highest[0], stop_note=highest[1], target=lowest[0], target_note=lowest[1], unchecked=current.unchecked + lost,
-            lots=current.lots + (((shares * factor, str(row.get("purchase_date") or "")[:10]),) if shares and factor else ()),
+            lots=current.lots + (((shares * factor, bought),) if shares and factor and bought else ()),
+            undated=current.undated + (((shares * factor, _saved_day(row.get("created_at"))),) if shares and factor and not bought else ()),
             uncounted=current.uncounted or not (shares and factor),
         )
     return sorted(merged.values(), key=lambda h: h.symbol)
@@ -768,9 +794,11 @@ def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quot
 
     total_holdings = len(holdings)
     holdings = holdings[:MAX_HOLDINGS]
-    symbols = sorted({h.symbol for h in holdings} | {w.symbol for w in watchlist if w.target})
-    quotes = {symbol: quote for symbol in symbols if (quote := quote_fn(symbol, now)) is not None}
-    earnings = {h.symbol: when for h in holdings if (when := earnings_fn(h.symbol, today)) is not None}
+    retired = retired_symbols(client)
+    companies = {str(row.get("symbol") or "").upper(): str(row.get("company_name") or "") for row in universe_rows}
+    symbols = sorted(({h.symbol for h in holdings} | {w.symbol for w in watchlist if w.target}) - retired)
+    quotes = {symbol: quote for symbol in symbols if (quote := same_company(quote_fn(symbol, now), companies.get(symbol, ""))) is not None}
+    earnings = {h.symbol: when for h in holdings if h.symbol not in retired and (when := earnings_fn(h.symbol, today)) is not None}
     try:
         events = load_events(client, today)
     except Exception as exc:  # noqa: BLE001 - the calendar is one section; the rest still stands
@@ -790,6 +818,7 @@ def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quot
         reader_zone=reader_zone,
         now=now,
         total_holdings=total_holdings,
+        retired=retired,
         universe=frozenset(str(row.get("symbol") or "").upper() for row in universe_rows if row.get("symbol")),
     )
     message = compose_guide(inputs)

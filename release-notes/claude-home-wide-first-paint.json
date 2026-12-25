@@ -1,0 +1,8 @@
+{
+  "title": "Home starts in two columns on a laptop",
+  "highlights": [
+    "On a laptop, after your first visit, Home opens in two columns straight away, so its cards are no longer drawn once and then drawn again.",
+    "To do that, Lyra keeps one small cookie that says only whether the screen was laptop width."
+  ],
+  "bump": "patch"
+}

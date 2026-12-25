@@ -40,6 +40,22 @@ describe('MarketStoryCard', () => {
     expect(container.textContent).toMatch(/times in \S+/);
   });
 
+  it('never gives a coming event\'s own date, or an article\'s publishing time, as when Lyra read it', async () => {
+    const event = { id: 'exa-q3', title: 'EXA earnings', date: '2026-12-16', dateConfidence: 'confirmed' as const, tickers: ['EXA'], category: 'earnings', dataSource: 'live' as const };
+    const coming = async (readAt: string | null) => {
+      serve({ ...base, held: ['EXA'], catalysts: [{ ...event, readAt }], headlines: [{ headline: 'Wall Street climbs as yields ease', source: 'Reuters', url: 'https://example.com/a', at: '2026-12-10T20:00:00Z' }] });
+      render(<MarketStoryCard full />);
+      return (await screen.findByText(/EXA earnings/)).parentElement!.textContent!;
+    };
+    expect(await coming('2026-12-09T20:00:00Z')).toMatch(/Lyra calendar · Read \w{3}, (9|10) Dec/);
+    const story = screen.getByText(/Wall Street climbs/).parentElement!.textContent!;
+    expect(story).toMatch(/Reuters · Published \w{3}, 1[01] Dec/);
+    expect(story).not.toContain('Read ');
+    cleanup();
+    // No read time stored: nothing is said, rather than a day that has not come.
+    expect(await coming(null)).toMatch(/Lyra calendar$/);
+  });
+
   it('says plainly what is empty and invents nothing for it', async () => {
     serve(base);
     const { container } = render(<MarketStoryCard full />);

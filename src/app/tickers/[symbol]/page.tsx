@@ -4,15 +4,33 @@ import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { TickerDetail } from '@/components/TickerDetail';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
+import { AskStock, AskStockLoading } from '@/components/tickers/AskStock';
+import { AheadOrBehind, AheadOrBehindLoading } from '@/components/tickers/AheadOrBehind';
 import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsDoing';
 import { YourBookOnName } from '@/components/YourBookOnName';
+import { WhatIsNew } from '@/components/tickers/WhatIsNew';
+import { WhatItDoes, WhatItDoesLoading } from '@/components/tickers/WhatItDoes';
+import { WhereItSits, WhereItSitsLoading } from '@/components/tickers/WhereItSits';
+import { WhoRunsIt, WhoRunsItLoading } from '@/components/tickers/WhoRunsIt';
+import { MoneyLoading, MoneyOnPage } from '@/components/tickers/MoneyOnPage';
+import { priceTime } from '@/lib/ticker-screen';
+import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
+import { SourcedSourceLine } from '@/components/tickers/SourcedSourceLine';
+import { SourcedWatchTags } from '@/components/tickers/SourcedWatchTags';
+import { WatchTags } from '@/components/tickers/WhyOneToWatch';
+import { scanReasons } from '@/components/tickers/scan-reasons';
+import { NameFallCard } from '@/components/portfolio/FallCards';
+import { YourPositionCard } from '@/components/tickers/YourPositionCard';
+import { closesOf, yourPosition } from '@/components/tickers/your-position';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
+import { tradingCurrency } from '@/lib/fx';
 import { isRetired } from '@/lib/retired-symbols';
 import { EODHD_ASX_SOURCE } from '@/lib/market/eodhd-asx';
 import { lookupMarketQuote } from '@/lib/market/quote';
+import { currencyOf } from '@/lib/portfolio-totals';
 
 interface TickerPageProps {
   params: Promise<{
@@ -32,7 +50,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const { view } = await searchParams;
   // The full setup (chart with every study on) now lives on More about; an old link lands there, open.
   if (view === 'setup') redirect(`/tickers/${encodeURIComponent(decodeURIComponent(symbol))}/more?view=setup`);
-  // The engine's own year of daily closes for this name, from the same read that scores it: the price card's chart.
+  // The engine's own year of daily closes for this name, from the same read that scores it: the price card's last month.
   const history: { series?: DailyPriceSeries } = {};
   const [data, intel] = await Promise.all([
     getDashboardData({ symbol: symbol.toUpperCase(), receive: (series) => { history.series = series; } }),
@@ -72,6 +90,12 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   }
 
   const watch = data.watchlist.find((row) => row.symbol.toUpperCase() === signal.symbol.toUpperCase());
+  const scan = scanReasons(signal, data.mode === 'solo');
+  const held = data.portfolio.filter((h) => h.symbol.toUpperCase() === signal.symbol.toUpperCase());
+  // An account's holdings arrive priced, so the card can draw their figures. A browser with no database, and
+  // a visitor's, keeps its lots on the device, unpriced and with their splits unread: it has the plain sentence for now.
+  const position = data.mode === 'supabase' ? yourPosition(held, signal.symbol, { signal, closes: closesOf(history.series, signal) }) : null;
+  const bookSentence = <YourBookOnName symbol={signal.symbol} mode={data.mode} lookAround={data.lookAround === true} heldLots={position ? 0 : held.length} watching={Boolean(watch)} />;
 
   return (
     <AppShell data={data}>
@@ -81,20 +105,92 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           signal={signal}
           watching={Boolean(watch)}
           series={history.series}
-          accountLevel={data.mode === 'supabase' && watch && !watch.levelUnchecked ? watch.targetBuyZone ?? undefined : undefined}
+          // With a position the card says what is held, and the sentence under it is left to the watch rule.
           book={
-            <YourBookOnName
-              symbol={signal.symbol}
-              mode={data.mode}
-              heldLots={data.portfolio.filter((h) => h.symbol.toUpperCase() === signal.symbol.toUpperCase()).length}
-              watching={Boolean(watch)}
-            />
+            position ? (
+              <div className="grid gap-[12px]">
+                <YourPositionCard symbol={signal.symbol} position={position} />
+                <NameFallCard symbol={signal.symbol} currency={currencyOf(held[0]!)} account />
+                {bookSentence}
+              </div>
+            ) : (
+              bookSentence
+            )
+          }
+          // The stored sentence from its annual report, and its accounts from the SEC: a sample row is not a real company's read.
+          whatItDoes={
+            data.mode === 'supabase' && signal.sample !== true ? (
+              // An ASX company seldom has a sentence yet, so its card isn't promised while the read is out.
+              <Suspense fallback={tradingCurrency(signal.symbol) === 'USD' ? <WhatItDoesLoading /> : null}>
+                <WhatItDoes symbol={signal.symbol} />
+              </Suspense>
+            ) : undefined
+          }
+          // US filings only: an ASX name has neither card, so it has no loading card either.
+          whoRunsIt={
+            data.mode === 'supabase' && signal.sample !== true && tradingCurrency(signal.symbol) === 'USD' ? (
+              <Suspense fallback={<WhoRunsItLoading />}>
+                <WhoRunsIt symbol={signal.symbol} companyName={signal.companyName} />
+              </Suspense>
+            ) : undefined
+          }
+          whereItSits={
+            data.mode === 'supabase' && signal.sample !== true && tradingCurrency(signal.symbol) === 'USD' ? (
+              <Suspense fallback={<WhereItSitsLoading />}>
+                <WhereItSits symbol={signal.symbol} exchange={signal.exchange} tickers={data.tickers} signals={data.signals} />
+              </Suspense>
+            ) : undefined
+          }
+          money={
+            data.mode === 'supabase' && signal.sample !== true && tradingCurrency(signal.symbol) === 'USD' ? (
+              <Suspense fallback={<MoneyLoading />}>
+                <MoneyOnPage symbol={signal.symbol} price={{ price: signal.close, stamp: signal.lastUpdated, symbol: signal.symbol, priceDay: signal.priceDay, priceFinal: signal.priceFinal }} />
+              </Suspense>
+            ) : undefined
           }
           // A sample row has no real closes to draw, so the card is left out there.
           doing={
             data.mode !== 'demo' && signal.sample !== true ? (
-              <Suspense fallback={<HowItIsDoingLoading />}>
-                <HowItIsDoing symbol={signal.symbol} />
+              <>
+                <Suspense fallback={<HowItIsDoingLoading />}>
+                  <HowItIsDoing symbol={signal.symbol} />
+                </Suspense>
+                <Suspense fallback={<AheadOrBehindLoading />}>
+                  <AheadOrBehind symbol={signal.symbol} />
+                </Suspense>
+              </>
+            ) : undefined
+          }
+          // Read from the stored filings and awards once the page is open, so the page never waits on it. A sample
+          // row is not a real name's read, and a copy with no database has nothing stored.
+          whatIsNew={
+            data.mode === 'supabase' && signal.sample !== true ? (
+              <Suspense fallback={null}>
+                <WhatIsNew symbol={signal.symbol} />
+              </Suspense>
+            ) : undefined
+          }
+          // The same read, once a page: the scan's own reasons show at once, and a contract or a purchase joins them.
+          watchTags={
+            data.mode === 'supabase' && scan.length > 0 ? (
+              <Suspense fallback={<WatchTags scan={scan} />}>
+                <SourcedWatchTags symbol={signal.symbol} scan={scan} />
+              </Suspense>
+            ) : undefined
+          }
+          // The same read again: which question the card can ask depends on whether results are held for this name.
+          ask={
+            data.mode === 'supabase' && signal.sample !== true ? (
+              <Suspense fallback={scan.length > 0 ? <AskStockLoading /> : null}>
+                <AskStock symbol={signal.symbol} mode={data.mode} reasons={scan.length > 0} />
+              </Suspense>
+            ) : undefined
+          }
+          // The same read again: the prices' source shows at once, and the rows' own sources join it.
+          sourceLine={
+            data.mode === 'supabase' && signal.sample !== true ? (
+              <Suspense fallback={<PriceSourceLine {...priceTime(signal, data.mode)} />}>
+                <SourcedSourceLine symbol={signal.symbol} {...priceTime(signal, data.mode)} />
               </Suspense>
             ) : undefined
           }

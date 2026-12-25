@@ -6,7 +6,9 @@ import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { HomeGradientProvider } from '@/components/GradientTaken';
+import { HomeCardsProvider, type HomeCards } from '@/components/HomeCard';
 import { gradientTaken, type GradientHolder } from '@/lib/home-gradient';
+import { HOME_WIDE_QUERY } from '@/lib/home-width';
 import { Sheet } from '@/components/ScreenKitForms';
 import { Action, EmptyState, ICON, IconTile, Notice } from '@/components/ScreenKit';
 import { HOME_WIDGET_TILES } from '@/components/home-widget-tiles';
@@ -16,13 +18,13 @@ import {
   addWidget,
   clearCommandLayout,
   defaultLayout,
-  homeStacks,
   inListOrder,
   isAustralianReader,
   loadCommandLayout,
   moveShown,
   removeWidget,
   saveCommandLayout,
+  stacksThenRest,
   widgetLabel,
   type CommandLayoutState,
 } from '@/lib/command-layout';
@@ -47,7 +49,8 @@ interface CommandLayoutProps {
   afterBook?: ReactNode;
   /**
    * A widget a link asked for ("/?goal=1" asks for the goal panel). Drawn first when the reader's
-   * layout has it off, for this visit only: their layout is never changed or saved by it.
+   * layout has it off, for this visit only: their layout is never changed or saved by it. When the reader adds it
+   * from the card itself, it stays where they pressed until they leave, and takes its own place on the next visit.
    */
   asked?: AskedWidget;
   /**
@@ -55,6 +58,11 @@ interface CommandLayoutProps {
    * on screen, a widget that offers its own ("Ask Lyra", the goal editor) draws it quiet.
    */
   gradientHolder?: GradientHolder;
+  /**
+   * The screen was laptop width when this device last drew Lyra (home-width.ts), so the first paint is the two
+   * columns and no card is rebuilt once the app starts. Only a start: the real width is still checked here.
+   */
+  startWide?: boolean;
 }
 
 /** A widget a link asked for, and what Home says when that widget has nothing to draw. */
@@ -63,8 +71,8 @@ export interface AskedWidget {
   missing: string;
 }
 
-// Home revision 3 groups the default cards into two stacks on a laptop (homeStacks). A saved
-// order always takes precedence, so a move in Customise has the same effect at every width.
+// Home revision 3 groups Lyra's cards into two stacks on a laptop (homeStacks). From the first card the reader
+// has moved or added, their own order takes precedence, so a move in Customise has the same effect at every width.
 
 // Remove and add carry the box, so they read as the action; up and down are quiet (home-customise.html).
 const ICON_BUTTON =
@@ -75,10 +83,10 @@ const QUIET_ICON_BUTTON =
 /**
  * Home's widget frame. The server page builds every widget; this draws the ones that are on, in
  * the reader's order, and opens Customise to add, remove and reorder them. The choices are saved
- * on this device. The first paint is the plain default (the same on the server); the reader's own
+ * on this device. The first paint is the plain default (the same on the server), in two columns where `startWide` says so; the reader's own
  * choices, and the Australia tape for a reader in Australia, apply after mount.
  */
-export function CommandLayout({ sections, leading, afterHeader, afterBook, asked, gradientHolder }: CommandLayoutProps) {
+export function CommandLayout({ sections, leading, afterHeader, afterBook, asked, gradientHolder, startWide = false }: CommandLayoutProps) {
   const knownIds = useMemo(() => sections.map((s) => s.id), [sections]);
   const byId = useMemo(() => new Map(sections.map((s) => [s.id, s.node])), [sections]);
   const knownKey = knownIds.join(',');
@@ -88,9 +96,9 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
   const close = () => setOpen(false);
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
-  const [laptop, setLaptop] = useState(false);
+  const [laptop, setLaptop] = useState(startWide);
   useEffect(() => {
-    const screen = window.matchMedia?.('(min-width: 1100px)');
+    const screen = window.matchMedia?.(HOME_WIDE_QUERY);
     if (!screen) return;
     const sync = () => setLaptop(screen.matches);
     sync();
@@ -158,20 +166,26 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
     const next = offInOrder[at + 1] ?? offInOrder[at - 1];
     setFocusAfter(next ? `add:${next}` : 'done');
   };
-  const askedHere = asked && byId.get(asked.id) && !shown.includes(asked.id) ? asked.id : null;
+  const [addedInPlace, setAddedInPlace] = useState<string | null>(null);
+  const cards: HomeCards = {
+    isOn: (id) => shown.includes(id),
+    show: (id) => {
+      if (!byId.has(id) || shown.includes(id)) return;
+      setAddedInPlace(id);
+      persist(addWidget(state, id));
+    },
+  };
+  const askedHere = asked && byId.get(asked.id) && (!shown.includes(asked.id) || addedInPlace === asked.id) ? asked.id : null;
+  // Drawn once: a card held at the top is not drawn again in its own place.
+  const inPlace = shown.filter((id) => id !== askedHere);
   // Asked for but unable to draw (its read failed): say so, never show nothing where the link pointed.
   const askedMissing = asked && byId.has(asked.id) && !byId.get(asked.id) ? asked.missing : null;
-  const defaultShown = knownIds.filter((id) => HOME_WIDGETS[id]?.on === true);
-  const useStacks = laptop && shown.includes('book') && shown.includes('watching')
-    && shown.filter((id) => id !== 'au-tape').join(',') === defaultShown.join(',')
-    && (!shown.includes('au-tape') || shown.at(-1) === 'au-tape');
-  // Every widget that is on has a place: a new default card joins its stack, never drops out on a laptop.
-  const stacks = homeStacks(shown);
-  const cell = (id: string) => shown.includes(id) ? (
+  const wide = laptop ? stacksThenRest(inPlace, knownIds) : null;
+  const cell = (id: string) => inPlace.includes(id) ? (
     <div
       key={id}
       data-widget={id}
-      className={`min-w-0 empty:hidden ${HOME_WIDGETS[id] && !HOME_WIDGETS[id].wide ? '' : 'min-[1100px]:col-span-2'}`}
+      className={`min-w-0 empty:hidden min-[1100px]:grow ${HOME_WIDGETS[id] && !HOME_WIDGETS[id].wide ? 'min-[1100px]:basis-[40%]' : 'min-[1100px]:col-span-2 min-[1100px]:basis-full'}`}
     >
       {/* One widget that fails to draw never takes the rest of Home with it. */}
       <CardErrorBoundary>{byId.get(id)}</CardErrorBoundary>
@@ -181,6 +195,7 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
 
   return (
     <HomeGradientProvider taken={gradientTaken(gradientHolder, shown)}>
+    <HomeCardsProvider value={cards}>
       <div className="flex items-center justify-end gap-2 min-[375px]:gap-3">
         {/* Keep the page heading inside the row so it doesn't add an extra stack gap. */}
         <h1 className="sr-only">Home</h1>
@@ -213,25 +228,34 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
         </div>
       ) : null}
 
-      {/* One column on a phone. Two from 1100px, where a tape or a wide board takes both. home.html's gaps, in px because the root font is 15px: 12 between cards and down a stack, 16 both ways on a laptop. */}
-      <div data-home-widgets data-home-wide={useStacks || undefined} className="grid grid-cols-1 gap-[12px] min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-[16px]">
-        {useStacks ? (
+      {/* One column on a phone. Two from 1100px, where a tape or a wide board takes both. home.html's gaps, in px because the root font is 15px: 12 between cards and down a stack, 16 both ways on a laptop.
+          Everything outside the stacks is in rows that wrap: two cards share a row, and one with no partner (the next is wide, or draws nothing) takes the whole row, never leaving half of it blank. */}
+      <div data-home-widgets data-home-wide={wide ? true : undefined} className="grid grid-cols-1 gap-[12px] min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-[16px] min-[1100px]:flex min-[1100px]:flex-wrap">
+        {wide ? (
           <>
-            {stacks.lead.length ? (
-              // Side by side, and one alone takes the row: Needs you draws nothing when nothing needs the reader.
-              <div data-home-lead className="flex min-w-0 flex-col gap-[12px] min-[1100px]:col-span-2 min-[1100px]:flex-row min-[1100px]:items-start min-[1100px]:gap-[16px] min-[1100px]:[&>*]:flex-1 min-[1100px]:[&>*]:basis-0">
-                {stacks.lead.map(cell)}
+            {wide.stacks.lead.length ? (
+              // Side by side, and one alone takes the row: Next for you draws nothing until there is something to say.
+              <div data-home-lead className="flex min-w-0 basis-full flex-col gap-[12px] min-[1100px]:col-span-2 min-[1100px]:flex-row min-[1100px]:items-start min-[1100px]:gap-[16px] min-[1100px]:[&>*]:flex-1 min-[1100px]:[&>*]:basis-0">
+                {wide.stacks.lead.map(cell)}
               </div>
             ) : null}
-            {stacks.top.map(cell)}
-            {(['left', 'right'] as const).map((side) => (
-              <div key={side} data-home-stack={side} className="grid min-w-0 gap-[12px]">
-                {stacks[side].map(cell)}
+            {wide.stacks.top.map(cell)}
+            {wide.pairs.map((pair) => (
+              // One whose partner is off, or draws nothing, takes the row. A pair that draws nothing at all goes, with its gap.
+              <div key={pair.join()} data-home-pair className="flex min-w-0 basis-full items-start gap-[16px] [&:not(:has(>:not(:empty)))]:hidden [&>*]:flex-1 [&>*]:basis-0">
+                {pair.map(cell)}
               </div>
             ))}
-            {stacks.bottom.map(cell)}
+            {wide.pairs.length ? null : (['left', 'right'] as const).map((side) => (
+              // A stack whose cards all draw nothing goes, and the other takes the row.
+              <div key={side} data-home-stack={side} className="grid min-w-0 grow basis-[40%] gap-[12px] [&:not(:has(>:not(:empty)))]:hidden">
+                {wide.stacks[side].map(cell)}
+              </div>
+            ))}
+            {wide.stacks.bottom.map(cell)}
+            {wide.rest.map(cell)}
           </>
-        ) : shown.map(cell)}
+        ) : inPlace.map(cell)}
       </div>
       {/* Everything removed: say so, and one tap opens the sheet to add a widget back (home-customise.html). */}
       {shown.length === 0 && !askedHere ? (
@@ -308,6 +332,7 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
           </div>
         </div>
       </Sheet>
+    </HomeCardsProvider>
     </HomeGradientProvider>
   );
 }

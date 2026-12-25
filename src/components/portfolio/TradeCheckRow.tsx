@@ -9,10 +9,11 @@ import { ClipboardCheck } from 'lucide-react';
 import { KeyValueLine } from '@/components/ScreenKit';
 import { Sentences } from '@/components/Sentences';
 import { Chips, OpeningRow, TextArea, TextField } from '@/components/ScreenKitForms';
-import { localDayIso } from '@/lib/local-day';
+import { dayLabel, localDayIso } from '@/lib/local-day';
 import { moneyNamed } from '@/lib/money-named';
-import { isPriced } from '@/lib/portfolio-totals';
+import { currencyOf, isPriced } from '@/lib/portfolio-totals';
 import type { OneNameLimit } from '@/lib/size-limit';
+import { takeHandOver } from '@/lib/hand-over';
 import { askedTradeCheck, checkTrade, plannedReason, savePlannedReason, type TradeCheck } from '@/lib/trade-check';
 import { REASON_MAX } from '@/lib/trade-journal';
 import { dayWords } from '@/lib/track-record';
@@ -47,32 +48,36 @@ export function TradeCheckRow({ holdings, base, limit }: { holdings: PortfolioHo
   const [reason, setReason] = useState('');
   const [kept, setKept] = useState<boolean | null>(null);
   const [rate, setRate] = useState<number | null | 'unread'>('unread');
+  /** The trading day of the rate, when the read gave one. */
+  const [rateDay, setRateDay] = useState<string | null>(null);
 
   const ticker = symbol.trim().toUpperCase();
   const [count, each] = [typed(shares), typed(price)];
   const ready = ticker !== '' && count !== null && each !== null;
 
-  // An address made by tradeCheckHref opens this row on one name, with the price Lyra last read for it.
+  // An address made by tradeCheckHref opens this row, on the name the link handed over, with the price Lyra last read for
+  // it. Opened in a new tab, no name comes with it: the row opens empty.
   const body = useRef<HTMLDivElement>(null);
   const held = useRef(holdings);
   held.current = holdings;
   useEffect(() => {
     const open = () => {
-      const asked = askedTradeCheck(window.location.hash);
+      const side = askedTradeCheck(window.location.hash);
       const row = body.current?.closest('details');
-      if (!asked || !row) return;
-      const holding = held.current.find((one) => one.symbol.toUpperCase() === asked.symbol);
-      setSide(asked.side);
-      setSymbol(asked.symbol);
+      if (!side || !row) return;
+      const name = takeHandOver('trade-check') ?? '';
+      const holding = held.current.find((one) => one.symbol.toUpperCase() === name);
+      setSide(side);
+      setSymbol(name);
       setShares('');
       setPrice(holding && isPriced(holding) && !holding.splitCheck ? String(Number(holding.currentPrice.toFixed(4))) : '');
-      setReason(plannedReason(asked.symbol));
+      setReason(name ? plannedReason(name) : '');
       setKept(null);
       row.open = true;
       // Used once: a refresh opens the page as usual. null, not the entry's own state, as the add form does it.
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
       row.scrollIntoView?.({ block: 'start' });
-      row.querySelector<HTMLInputElement>('input[name="check-shares"]')?.focus({ preventScroll: true });
+      row.querySelector<HTMLInputElement>(name ? 'input[name="check-shares"]' : 'input')?.focus({ preventScroll: true });
     };
     open();
     window.addEventListener('hashchange', open);
@@ -84,8 +89,12 @@ export function TradeCheckRow({ holdings, base, limit }: { holdings: PortfolioHo
     if (!ready || rate !== 'unread') return;
     let live = true;
     fetch('/api/portfolio/frame')
-      .then(async (res) => (await res.json()) as { audPerUsd?: number | null })
-      .then((body) => live && setRate(body?.audPerUsd ?? null))
+      .then(async (res) => (await res.json()) as { audPerUsd?: number | null; rateSession?: string | null })
+      .then((body) => {
+        if (!live) return;
+        setRate(body?.audPerUsd ?? null);
+        setRateDay(body?.rateSession ?? null);
+      })
       .catch(() => live && setRate(null));
     return () => {
       live = false;
@@ -93,6 +102,10 @@ export function TradeCheckRow({ holdings, base, limit }: { holdings: PortfolioHo
   }, [ready, rate]);
 
   const check = ready && rate !== 'unread' ? checkTrade({ side, symbol: ticker, shares: count, price: each, holdings, base, audPerUsd: rate, today: localDayIso(new Date()), limitPct: limit.pct }) : null;
+
+  // Said only when a figure shown was converted: the trade's own currency, or another holding's behind the share.
+  const converted = check !== null && typeof rate === 'number' && rate > 0
+    && ((check.cost !== null && check.currency !== base) || (check.share !== null && holdings.some((holding) => currencyOf(holding) !== base)));
 
   return (
     <OpeningRow name="Check a trade first" second="Its cost, its size and your tax date" icon={ClipboardCheck} chevron="right">
@@ -117,13 +130,14 @@ export function TradeCheckRow({ holdings, base, limit }: { holdings: PortfolioHo
         {check && (
           <section aria-label="What this trade would do" className="grid gap-[6px] text-sub text-ink">
             <KeyValueLine label={side === 'buy' ? 'You pay' : 'You get'} value={moneyNamed(check.amount, check.currency)} />
-            {check.cost && <KeyValueLine label="Cost to buy and sell" value={`About ${moneyNamed(check.cost.amount, base)}`} />}
+            {check.cost && <KeyValueLine label={side === 'buy' ? 'Cost to buy and sell' : 'Cost to sell'} value={`About ${moneyNamed(check.cost.amount, base)}`} />}
             {check.share && <KeyValueLine label={`${ticker} in your holdings`} value={`${percent(check.share.beforePct)} to ${percent(check.share.afterPct)}`} />}
-            {check.sale && check.sale.gain !== null && <KeyValueLine label={check.sale.gain < 0 ? 'Loss before tax' : 'Gain before tax'} value={moneyNamed(Math.abs(check.sale.gain), check.currency)} />}
+            {check.sale && check.sale.gain !== null && <KeyValueLine label={`${check.sale.gain < 0 ? 'Loss' : 'Gain'} ${check.sale.afterCosts ? 'after costs, before tax' : 'before costs and tax'}`} value={moneyNamed(Math.abs(check.sale.gain), check.currency)} />}
             {check.sale?.taxDate?.past && <KeyValueLine label="Held over 12 months" value="Yes" />}
             {checkLines(check, base, limit).map((line) => (
               <p key={line} className="text-ink-2">{line}</p>
             ))}
+            {converted && <p className="text-xs text-ink-3" data-rate-from>Converted at {rate} AUD per USD (Yahoo Finance{rateDay ? `, ${dayLabel(rateDay)}` : ''})</p>}
           </section>
         )}
         {ticker !== '' && (

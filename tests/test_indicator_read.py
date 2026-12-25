@@ -15,6 +15,7 @@ from workers.indicators.read_guard import (
     NameBook,
     Sentence,
     closing_line,
+    needed_for_a_read,
     facts_from_summary,
     keep,
     no_read_line,
@@ -209,6 +210,21 @@ def test_under_90_current_charts_no_model_is_asked():
     text, model, _ = job.write(summary(current=84), REGISTRY, CHAIN, ask)
     assert model is None
     assert text == "No read today: 84 of 100 charts were current at the Fri 11 Dec close, and a read needs 90."
+
+
+def test_a_source_that_could_not_be_read_is_named_in_the_read_and_on_a_day_without_one():
+    down = [{"source": "European Central Bank", "charts": 20, "set_aside": True}, {"source": "Norges Bank", "charts": 1, "set_aside": False}]
+    day = {**summary(), "charts": 200, "current": 177, "needed": 162, "sources_down": down}
+    assert closing_line(day).startswith(
+        "From 177 of 200 charts at the Fri 11 Dec close. Could not be read: European Central Bank (20 charts), Norges Bank (1 chart). A record")
+    assert no_read_line({**day, "current": 161}, "too_few_current") == (
+        "No read today: 161 of 200 charts were current at the Fri 11 Dec close, and a read needs 162. "
+        "Could not be read: European Central Bank (20 charts), Norges Bank (1 chart).")
+    assert "Could not be read" not in closing_line({**day, "sources_down": []})
+
+
+def test_the_charts_a_read_needs_grow_with_the_charts():
+    assert [needed_for_a_read(charts) for charts in (7, 100, 200, 201)] == [90, 90, 180, 181]
 
 
 class Table:

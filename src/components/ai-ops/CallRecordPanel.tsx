@@ -2,6 +2,7 @@
 import { Sentences } from '@/components/Sentences';
 import { summariseCalls, HORIZONS, type CallRow } from '@/lib/calls/summary';
 import { formatSignedPercent } from '@/lib/format';
+import { dayLabel } from '@/lib/local-day';
 
 const move = (value: number | string | null) => (value === null ? '-' : formatSignedPercent(Number(value)));
 
@@ -36,7 +37,7 @@ export function CallRecordPanel({ rows }: { rows: CallRow[] | null }) {
             <table className="w-full text-left text-xs tabular-nums">
               <thead className="text-xs text-ink-3">
                 <tr>
-                  {['Day', 'Name', 'Call', 'Price', ...HORIZONS.map((days) => `${days}d`)].map((heading) => (
+                  {['Called', 'Name', 'Call', 'Price', ...HORIZONS.map((days) => `${days}d`)].map((heading) => (
                     <th key={heading} className="py-1 pr-3 font-medium">{heading}</th>
                   ))}
                 </tr>
@@ -47,7 +48,7 @@ export function CallRecordPanel({ rows }: { rows: CallRow[] | null }) {
                     <td className="py-1 pr-3">{row.called_on}</td>
                     <td className="py-1 pr-3 text-ink">{row.symbol}</td>
                     <td className="py-1 pr-3">{row.call}</td>
-                    <td className="py-1 pr-3">{Number(row.price).toLocaleString('en-US', { maximumFractionDigits: 2 })} {row.currency ?? ''}</td>
+                    <td className="py-1 pr-3">{Number(row.price).toLocaleString('en-US', { maximumFractionDigits: 2 })} {row.currency ?? ''}{row.price_day ? `, ${dayLabel(row.price_day)}` : ''}</td>
                     <td className="py-1 pr-3">{move(row.return_5d)}</td>
                     <td className="py-1 pr-3">{move(row.return_20d)}</td>
                     <td className="py-1 pr-3">{move(row.return_60d)}</td>

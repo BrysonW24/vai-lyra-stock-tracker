@@ -36,6 +36,24 @@ describe('Gov Awards', () => {
     expect(rows[1].textContent).toContain('FEIM · Frequency Electronics · Power grid');
   });
 
+  it('says the date beside an award is the day its work begins, on its row and opened', () => {
+    render(<GovAwardsView awards={[award('usa-1'), award('usa-2', { date: '1970-01-01' })]} readStatus="complete" />);
+    const rows = within(screen.getByRole('region', { name: 'US government awards' })).getAllByRole('listitem');
+    expect(rows[0].textContent).toMatch(/Work from 24 Sept? 2025/);
+    expect(rows[1].textContent).toContain('Start date unavailable');
+    fireEvent.click(within(rows[0]).getByRole('button'));
+    expect(document.body.textContent).toMatch(/Contract · Work from 24 Sept? 2025/);
+  });
+
+  it('never says the work has started when its day is still to come', () => {
+    render(<GovAwardsView awards={[award('usa-1', { date: '2099-01-05' })]} readStatus="complete" />);
+    const row = within(screen.getByRole('region', { name: 'US government awards' })).getAllByRole('listitem')[0];
+    expect(row.textContent).toContain('Work from 5 Jan 2099');
+    fireEvent.click(within(row).getByRole('button'));
+    expect(document.body.textContent).toContain('Contract · Work from 5 Jan 2099');
+    expect(document.body.textContent).not.toMatch(/Started/i);
+  });
+
   it('heads the list with the page name, what it lists, and a back arrow', () => {
     render(<GovAwardsView awards={[award('usa-1')]} readStatus="complete" />);
     expect(screen.getAllByRole('heading', { level: 1 }).map((heading) => heading.textContent)).toEqual(['Government contracts']);
@@ -168,5 +186,32 @@ describe('award titles keep names and initials', () => {
     expect(rows[1].textContent).toContain('American Superconductor');
     fireEvent.click(screen.getByRole('button', { name: /US\$5M/ }));
     expect(screen.getByRole('heading', { level: 1, name: 'U.S. Army teaming with Lockheed Martin' })).toBeTruthy();
+  });
+});
+
+describe('a source that does not answer', () => {
+  it('shows the last good awards with the day they were read', () => {
+    render(<GovAwardsView awards={[award('usa-1')]} readStatus="complete" fetchedAt="2026-12-22T23:00:00Z" sourceSilent />);
+    const note = screen.getByRole('status');
+    expect(note.textContent).toContain('USAspending did not answer just now.');
+    expect(note.textContent).toContain('These awards were read');
+    expect(note.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-22T23:00:00Z');
+    expect(note.querySelector('time')?.textContent).toMatch(/2[23] Dec/);
+    expect(document.querySelector('[data-award="usa-1"]')).toBeTruthy();
+    expect(screen.queryByText('No live awards yet')).toBeNull();
+  });
+
+  it('with none kept, names the source that did not answer', () => {
+    render(<GovAwardsView readStatus="failed" fetchedAt="2026-12-22T23:00:00Z" />);
+    expect(screen.getByRole('alert').textContent!.replace(/\s+/g, ' ')).toContain('USAspending did not answer.');
+    expect(screen.queryByText('No live awards yet')).toBeNull();
+  });
+
+  it.each([[true, 'Still reading USAspending', '4 of 30 companies read so far.'], [false, 'Not every company could be read', 'The rest did not answer.']])('a part with no matches never says there are none (still reading: %s)', (stillReading, headline, line) => {
+    render(<GovAwardsView readStatus="partial" recipientsSucceeded={4} recipientsQueried={30} stillReading={stillReading} />);
+    expect(screen.getByText(headline)).toBeTruthy();
+    expect(document.body.textContent).toContain(line);
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.queryByText('No live awards yet')).toBeNull();
   });
 });

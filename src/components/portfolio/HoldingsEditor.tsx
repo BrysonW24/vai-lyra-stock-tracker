@@ -19,6 +19,7 @@ import { tradeCurrency, normaliseSymbol } from '@/lib/symbols';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
+import { takeHandOver } from '@/lib/hand-over';
 import type { DashboardData } from '@/types/scanner';
 
 /**
@@ -120,13 +121,13 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
     open({ name: 'form', editing: null });
   };
 
-  // Portfolio and Home link here as /holdings?date=AAPL when a split cannot be checked without the
-  // purchase date: open that holding's form with the date box showing. Once, when the rows are read.
+  // Portfolio, Home and the trade log hand over a holding whose purchase date is missing (hand-over.ts):
+  // open its form with the date box showing. Once, when the rows are read.
   const askedDate = useRef(false);
   useEffect(() => {
     if (!ready || askedDate.current) return;
     askedDate.current = true;
-    const wanted = normaliseSymbol(new URLSearchParams(window.location.search).get('date') ?? '');
+    const wanted = normaliseSymbol(takeHandOver('purchase-date') ?? '');
     // Only a name held as one row. A name bought more than once has no Edit in the list, because its
     // form saves one row in place of the name's whole record: the link must not go around that.
     const held = wanted ? rows.filter((candidate) => candidate.symbol === wanted) : [];
@@ -158,7 +159,8 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
 
   const fee = form.noCost || !form.fee.trim() ? 0 : toNumber(form.fee);
   const editing = screen.name === 'form' ? screen.editing : null;
-  const canSkipCost = editing ? !(editing.price > 0) : soloMode;
+  // A new holding may be saved with no cost where the book is kept on this device: Solo, and a visitor on Look around.
+  const canSkipCost = editing ? !(editing.price > 0) : soloMode || data.lookAround === true;
   const wait =
     !/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol) || /\s/.test(form.symbol.trim()) ? 'Type a ticker symbol, like NVDA, to go on.'
     : !editing && lots(symbol) > 0 ? `${symbol} is already in your holdings. Go back to the list and change it there.`

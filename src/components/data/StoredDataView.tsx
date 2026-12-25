@@ -136,7 +136,7 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {}, in
             <>
               <section className="terminal-panel rounded-panel p-4" aria-label={NEWEST[spec.table]}>
                 <HeadlineFigure label={NEWEST[spec.table]} value={newestDay ? SHORT.format(new Date(`${newestDay}T12:00:00Z`)) : '-'} />
-                {readAt && <p className="mt-1 text-xs text-ink-3">Read <LocalTime iso={readAt} /></p>}
+                {readAt && <p className="mt-1 text-xs text-ink-3">{/^\d{4}-\d{2}-\d{2}$/.test(readAt) ? 'The day Lyra stored it' : <>{spec.writtenWord} <LocalTime iso={readAt} /></>}</p>}
               </section>
               {orderedDays.map(([day, dayRows]) => (
                 <section key={day || 'undated'} className="space-y-2" aria-label={day ? DAY.format(new Date(`${day}T12:00:00Z`)) : 'Undated'}>
@@ -154,11 +154,14 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE, names = {}, in
                           <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : key)}
                             className="flex min-h-[52px] w-full items-center gap-3 py-2 text-left">
                             {group ? <IconTile icon={TrendingUp} row /> : names[ticker] ? <TickerLogo symbol={ticker} companyName={names[ticker]?.company ?? ticker} size={36} drawn /> : null}
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-body font-semibold text-ink">{say.title}</span>
-                              {say.support && <span className="block truncate text-xs text-ink-3">{say.support}</span>}
+                            {/* Nothing is cut: a long line wraps at its words, and a figure with no room beside them goes under. */}
+                            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+                              <span className="min-w-min flex-1">
+                                <span className="block text-body font-semibold text-ink">{say.title}</span>
+                                {say.support && <span className="block text-xs text-ink-3">{say.support}</span>}
+                              </span>
+                              <span className={`ml-auto shrink-0 font-mono text-body font-semibold ${say.tone === 'up' ? 'text-positive' : say.tone === 'down' ? 'text-negative' : 'text-ink'}`}>{say.value}</span>
                             </span>
-                            <span className={`shrink-0 font-mono text-body font-semibold ${say.tone === 'up' ? 'text-positive' : say.tone === 'down' ? 'text-negative' : 'text-ink'}`}>{say.value}</span>
                           </button>
                           {isOpen && (
                             <div className="space-y-1 pb-3 text-sub text-ink-2">

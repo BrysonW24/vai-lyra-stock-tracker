@@ -10,8 +10,10 @@ vi.mock('next/link', () => ({
     createElement('a', { href, 'data-prefetch': String(prefetch) }, children),
 }));
 import { ListRow } from '@/components/phone/ListRow';
-import { Action, TextAction } from '@/components/ScreenKit';
-import { ChipLinks, LinkChips, PageHeader } from '@/components/ScreenKitForms';
+import { Action, EmptyState, HeadlineRow, Notice, PlainRow, SourceLine, TextAction } from '@/components/ScreenKit';
+import { NextSteps, StatusCard } from '@/components/ScreenKitCards';
+import { MarketTiles, ThemeMap } from '@/components/ScreenKitCharts';
+import { BackRow, ChipLinks, LinkChips, PageHeader, StepHeader } from '@/components/ScreenKitForms';
 
 /**
  * A prefetched link sends its ticker in a web address before anyone chooses it. Links in lists built
@@ -21,6 +23,8 @@ const OWN: Record<string, number> = {
   // The who row opens More about the name on show, and Back on that screen returns to it: neither prefetches.
   // More about also draws the names Lyra scores now as link chips, for a name it does not score.
   'app/tickers/[symbol]/more/page.tsx': 2,
+  // Back on the full list of events returns to the name it is about.
+  'app/tickers/[symbol]/events/page.tsx': 1,
   // A story opened from the ticker page goes back to that name.
   'app/intelligence/[story]/page.tsx': 1,
   'components/TickerDetail.tsx': 1,
@@ -34,6 +38,9 @@ const OWN: Record<string, number> = {
   'components/GoalCockpit.tsx': 2,
   'components/HoldingsMomentumBoard.tsx': 1,
   'components/NextBestActions.tsx': 1,
+  // A sector's names, and the ones with no company value: the scan list again, so they can be the reader's own.
+  'components/market/SectorMap.tsx': 1,
+  'components/market/UnsizedNames.tsx': 1,
   // The scan list is the reader's to choose (Settings), so the names it ranks can be their own.
   'components/PrimeSetupsBoard.tsx': 1,
   'components/SignalDrawer.tsx': 2,
@@ -49,11 +56,12 @@ const OWN: Record<string, number> = {
   'components/portfolio/PortfolioView.tsx': 3,
   // Open on a name opened from the radar.
   'components/radar/WhyItScored.tsx': 1,
+  // Every name in the scan, as a row under its dot and in the list.
+  'components/radar/ScanDots.tsx': 1,
   // The row, and its Open.
   'components/research/ResearchQueueView.tsx': 2,
   // Rank and list the reader's own holdings and watchlist names on Home.
   'components/simple/SimpleCheckNext.tsx': 1,
-  'components/simple/SimpleNeedsYou.tsx': 1,
   // Your holdings in depth: the reader's own book.
   'components/simple/SimpleHoldings.tsx': 1,
   'components/simple/SimpleNearLevels.tsx': 1,
@@ -78,6 +86,8 @@ const PUBLIC: Record<string, number> = {
   'components/LiveWire.tsx': 1,
   // The chain's companies are written research, the same for everyone.
   'components/supply-chain/SupplyChainGraph.tsx': 1,
+  // Open on a company inside a theme: the same written research.
+  'components/themes/ThemeDossier.tsx': 1,
   'components/calendar/CalendarEventDrawer.tsx': 1,
   'components/education/EducationHub.tsx': 1,
   'components/models/lab/ResultsView.tsx': 1,
@@ -174,6 +184,35 @@ describe.each([
     expect(renderToStaticMarkup(draw('/portfolio'))).toContain('data-prefetch="undefined"');
     expect(renderToStaticMarkup(draw('/portfolio', false))).toContain('data-prefetch="false"');
     expect(renderToStaticMarkup(draw('/tickers/NVDA', true))).toContain('data-prefetch="true"');
+  });
+});
+
+describe.each([
+  ['PlainRow', (href: string) => createElement(PlainRow, { name: 'More about NWR', href })],
+  ['HeadlineRow', (href: string) => createElement(HeadlineRow, { title: 'Northwind wins a contract', href })],
+  ['Notice', (href: string) => createElement(Notice, { headline: 'Example notice.', link: { label: 'Open', href } })],
+  ['EmptyState', (href: string) => createElement(EmptyState, { line: 'Nothing here yet', link: { label: 'Open', href } })],
+  ['SourceLine', (href: string) => createElement(SourceLine, { source: 'Example source', href })],
+  ['BackRow', (href: string) => createElement(BackRow, { label: 'NWR', href })],
+  ['StepHeader', (href: string) => createElement(StepHeader, { step: 2, of: 3, backHref: href })],
+  ['StatusCard', (href: string) => createElement(StatusCard, { icon: null, title: 'Example card', line: 'Example line', link: { label: 'Manage', href } })],
+  ['NextSteps', (href: string) => createElement(NextSteps, { steps: [{ kind: 'go', label: 'Open', href }] })],
+  ['MarketTiles', (href: string) => createElement(MarketTiles, { label: 'Markets', tiles: [{ name: 'Example market', move: '+1.0%', tone: 'up', href }] })],
+  ['ThemeMap', (href: string) => createElement(ThemeMap, { label: 'Themes', blocks: [{ name: 'Example theme', weight: 1, move: 1, text: '+1.0%', href }] })],
+])('a kit <%s> with an address', (_name, draw) => {
+  // Every kit link that takes an address waits for the tap on a ticker page, as Action does: a screen
+  // that hands one a ticker address cannot send the name ahead by forgetting a prop.
+  it('draws a link to a ticker page with prefetch off', () => {
+    const html = renderToStaticMarkup(draw('/tickers/NVDA'));
+    expect(html).toContain('href="/tickers/NVDA"');
+    expect(html).toContain('data-prefetch="false"');
+    expect(html).not.toMatch(/data-prefetch="(true|undefined)"/);
+  });
+
+  it("keeps next/link's own default for any other page", () => {
+    const html = renderToStaticMarkup(draw('/portfolio'));
+    expect(html).toContain('href="/portfolio"');
+    expect(html).toContain('data-prefetch="undefined"');
   });
 });
 

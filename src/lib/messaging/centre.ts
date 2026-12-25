@@ -4,7 +4,8 @@
  * opens), under the reader's session so row access holds them to their own rows. Nothing is
  * inferred: a message with no delivery on record is left out, and a failed read is `unavailable`.
  */
-import { kindFromStored, reasonText } from '@/lib/notifications/delivery-kind';
+import { kindFromStored, reasonText, taggedKind } from '@/lib/notifications/delivery-kind';
+import { isReaderLevel } from '@/lib/notifications/router';
 import type { NotificationType } from '@/lib/notifications/types';
 
 /** One line per message type, in the words after "Why:". A new type will not compile without one. */
@@ -39,8 +40,12 @@ export const SENT_BY: Record<NotificationType, string> = {
   yearly_review: 'schedule - the yearly review',
   ai_briefing: 'schedule - the evening AI briefing',
   market_read: 'schedule - your morning and evening read',
+  goal_message: 'schedule - your goal, once a day',
   test_notification: 'you asked for a test message',
 };
+
+/** A level the reader set shares its type with other watchlist alerts, so it is told apart by its key. */
+const LEVEL_WHY = 'rule - a price crossed a level you set';
 
 /** `failed` was refused. `unconfirmed` may have arrived: nobody can say, so no screen may say it did not. */
 export type Outcome = 'sent' | 'waiting' | 'failed' | 'unconfirmed';
@@ -62,6 +67,8 @@ export interface SentMessage {
   channels: string[];
   /** Set when `unconfirmed`. The stored reason itself stays on the server. */
   doubt?: Doubt;
+  /** True only when the record shows one try and no other can follow it. */
+  notSentAgain?: boolean;
   opened: boolean;
 }
 
@@ -72,6 +79,7 @@ export interface EventRow {
   body: string;
   trigger_reason: string | null;
   created_at: string;
+  dedupe_key?: string | null;
 }
 
 export interface DeliveryRow {
@@ -80,6 +88,7 @@ export interface DeliveryRow {
   status: string;
   error_message?: string | null;
   idempotency_key?: string | null;
+  created_at?: string | null;
 }
 
 /**
@@ -111,7 +120,18 @@ export function doubtLine(doubt: Doubt | undefined, via: string): string {
 /** `router` and `held` are the router's own notes, not places a message can arrive. */
 const REAL = (channel: string) => channel !== 'router' && channel !== 'held';
 
-export function toMessages(events: EventRow[], deliveries: DeliveryRow[], openedIds: ReadonlySet<string>): SentMessage[] {
+/** The sweep tries a failed send once more, inside a day of that send (dispatch.ts), not of the message: quiet hours can hold one overnight. */
+const RETRY_DAY_MS = 24 * 60 * 60 * 1000;
+
+/** One try on each channel, and none to come: the kind says it is never sent again, or its day has passed. */
+function triedOnce(rows: DeliveryRow[], now: number): boolean {
+  const failed = rows.filter((row) => row.status === 'failed');
+  const again = rows.some((row) => row.status === 'retrying') || new Set(failed.map((row) => row.channel)).size < failed.length;
+  const over = (row: DeliveryRow) => now - Date.parse(row.created_at ?? '') > RETRY_DAY_MS;
+  return !again && failed.every((row) => over(row) || ['unknown', 'refused_final'].includes(taggedKind(row.error_message) ?? ''));
+}
+
+export function toMessages(events: EventRow[], deliveries: DeliveryRow[], openedIds: ReadonlySet<string>, now = Date.now()): SentMessage[] {
   const byEvent = new Map<string, DeliveryRow[]>();
   for (const row of deliveries) byEvent.set(row.event_id, [...(byEvent.get(row.event_id) ?? []), row]);
 
@@ -136,11 +156,12 @@ export function toMessages(events: EventRow[], deliveries: DeliveryRow[], opened
         at: event.created_at,
         title: event.title,
         body: event.body,
-        why: SENT_BY[event.type as NotificationType] ?? 'a Lyra alert',
+        why: isReaderLevel({ dedupeKey: event.dedupe_key ?? '' }) ? LEVEL_WHY : (SENT_BY[event.type as NotificationType] ?? 'a Lyra alert'),
         detail: reason && reason !== event.body.trim() ? reason : null,
         outcome,
         channels: outcome === 'sent' ? sent : outcome === 'failed' ? failed : outcome === 'unconfirmed' ? inDoubt : [],
         ...(outcome === 'unconfirmed' ? { doubt } : {}),
+        ...((outcome === 'failed' || outcome === 'unconfirmed') && triedOnce(rows, now) ? { notSentAgain: true } : {}),
         opened: openedIds.has(event.id),
       },
     ];
@@ -176,7 +197,7 @@ const missingTable = (code: string | undefined) => code === '42P01' || code === 
 export async function readSentMessages(client: MessageReader, userId: string): Promise<MessageRead> {
   const events = (await client
     .from('notification_events')
-    .select('id, type, title, body, trigger_reason, created_at')
+    .select('id, type, title, body, trigger_reason, created_at, dedupe_key')
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     .limit(MESSAGE_LIMIT)) as Result<EventRow>;
@@ -187,7 +208,7 @@ export async function readSentMessages(client: MessageReader, userId: string): P
 
   const ids = rows.map((row) => row.id);
   const [deliveries, opens] = (await Promise.all([
-    client.from('notification_deliveries').select('event_id, channel, status, error_message, idempotency_key').eq('user_id', userId).in('event_id', ids),
+    client.from('notification_deliveries').select('event_id, channel, status, error_message, idempotency_key, created_at').eq('user_id', userId).in('event_id', ids),
     client.from('notification_engagements').select('event_id').eq('user_id', userId).in('event_id', ids),
   ])) as [Result<DeliveryRow>, Result<{ event_id: string }>];
   if (deliveries.error) return { status: 'unavailable' };

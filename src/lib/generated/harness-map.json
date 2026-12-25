@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 45,
+    "sections": 46,
     "chains": 16,
     "gates": 12,
     "layers": 5
@@ -124,14 +124,17 @@
         "src/lib/day-move.ts",
         "src/lib/engine-read.ts",
         "src/lib/outcomes.ts",
+        "src/lib/signal-history.ts",
         "src/lib/prime-setups.ts",
         "src/lib/strong-setups.ts",
         "src/lib/setup-changes.ts",
         "src/lib/score-breakdown.ts",
+        "src/lib/score-label.ts",
         "src/lib/score-model.ts",
         "src/lib/track-record.ts",
         "src/lib/track-record-signals.ts",
         "src/lib/score-test.ts",
+        "src/lib/flag-calibration.ts",
         "src/lib/score-verdict.ts",
         "src/lib/signal-events.ts",
         "src/lib/signal-intelligence.ts",
@@ -143,7 +146,8 @@
         "src/lib/request-signal.ts",
         "src/lib/calls/",
         "src/lib/company-size.ts",
-        "src/lib/use-company-tiers.ts"
+        "src/lib/use-company-tiers.ts",
+        "src/lib/measured-win-rate.ts"
       ],
       "chains": [
         "signal-quality"
@@ -389,7 +393,9 @@
         "src/lib/local-portfolio.ts",
         "src/lib/holding-plans.ts",
         "src/lib/local-trades.ts",
+        "src/lib/account-trade.ts",
         "src/lib/demo-carryover.ts",
+        "src/lib/come-along.ts",
         "src/lib/activation/"
       ],
       "chains": [
@@ -443,10 +449,13 @@
         "src/lib/supabase/",
         "src/lib/merge-lots.ts",
         "src/lib/cache.ts",
+        "src/lib/done-within.ts",
         "src/lib/today-here.ts",
         "src/lib/data.ts",
         "src/lib/dashboard-columns.json",
+        "src/lib/new-this-week.ts",
         "src/lib/demo-data.ts",
+        "src/lib/sample-book.ts",
         "src/lib/ingestion/",
         "src/lib/market/",
         "src/lib/generated/",
@@ -454,6 +463,7 @@
         "src/lib/tradingview-symbol.ts",
         "src/lib/fx.ts",
         "src/lib/retired-symbols.ts",
+        "src/lib/ended-listings.ts",
         "src/lib/portfolio-totals.ts",
         "src/lib/cost-basis.ts",
         "src/lib/solo-trade-words.ts",
@@ -472,7 +482,9 @@
         "src/lib/reading-words.ts",
         "src/lib/solo-prices-reading.ts",
         "src/lib/bar-basis.ts",
-        "src/lib/portfolio-lines.ts"
+        "src/lib/portfolio-lines.ts",
+        "src/lib/steps.ts",
+        "src/lib/day-steps.ts"
       ],
       "chains": [
         "data-integrity"
@@ -513,6 +525,7 @@
         "src/lib/small-cap-research.ts",
         "src/lib/small-caps-view.ts",
         "src/lib/research-as-of.ts",
+        "src/lib/theme-facts/",
         "src/lib/smart-money.ts",
         "src/lib/smart-money-live.ts",
         "src/lib/transcripts.ts",
@@ -535,7 +548,9 @@
         "src/lib/request-holding-closes.ts",
         "src/lib/request-portfolio-frame.ts",
         "src/lib/portfolio-first-card.ts",
+        "src/lib/line-marks.ts",
         "src/lib/portfolio-figures.ts",
+        "src/lib/portfolio-tiles.ts",
         "src/lib/fair-value/"
       ],
       "chains": [
@@ -593,7 +608,8 @@
     {
       "section": "True return (what a sale sold and its tax dates, and the return with sold shares, dividends and currency counted)",
       "paths": [
-        "src/lib/true-return/"
+        "src/lib/true-return/",
+        "src/lib/saved-sales-client.ts"
       ],
       "chains": [
         "data-integrity"
@@ -615,12 +631,19 @@
       ]
     },
     {
-      "section": "Indicator layer (100 market charts and 60 funds as daily facts: the chart registry, the pure functions, the weekday job that compiles, stores and prunes them, and the daily read written from the summary by open models and held to it by a code guard - trend per frame, against the 50 and 200 day, from the high, new extremes, momentum turning, 20 session change, divergence, events and the strict track-record rule; no prose, no weights, no market score)",
+      "section": "Indicator layer (200 market charts and 60 funds as daily facts: the chart registry, the pure functions, the weekday job that compiles, stores and prunes them, and the daily read written from the summary by open models and held to it by a code guard - trend per frame, against the 50 and 200 day, from the high, new extremes, momentum turning, 20 session change, divergence, events and the strict track-record rule, plus how the charts connect and what tended to follow; no prose, no weights, no market score - and The world today at /world, which reads them through one function, counts by direction and says when a read failed, with How they connect and If this, then what under it)",
       "paths": [
         "workers/indicators/",
         "lyra-harness/indicators.json",
         ".github/workflows/indicators.yml",
-        "supabase/migrations/120_indicator_layer.sql"
+        "supabase/migrations/120_indicator_layer.sql",
+        "lyra-harness/connections.json",
+        "supabase/migrations/141_indicator_connections.sql",
+        "src/lib/world-today",
+        "src/components/world-today",
+        "src/lib/world-links",
+        "src/components/world-links",
+        "src/app/world"
       ],
       "chains": [
         "data-integrity",
@@ -640,6 +663,8 @@
         "supabase/migrations/101_crossover_signals.sql",
         "workers/insider_buys/",
         "supabase/migrations/125_insider_buys.sql",
+        "workers/company_value/",
+        "supabase/migrations/135_company_values.sql",
         "workers/company_measure/",
         ".github/workflows/company-facts-measure.yml"
       ],
@@ -668,6 +693,18 @@
         "src/lib/sec/filing-summaries.ts",
         "src/lib/sec/filing-accession.ts",
         "src/app/filings/[accession]/"
+      ],
+      "chains": [
+        "ai-quality",
+        "data-integrity"
+      ]
+    },
+    {
+      "section": "Company facts (what a company does, who runs it, where it sits, its insiders' year; for the stock page)",
+      "paths": [
+        "workers/company_facts/",
+        ".github/workflows/company-facts.yml",
+        "supabase/migrations/129_company_facts.sql"
       ],
       "chains": [
         "ai-quality",
@@ -725,6 +762,8 @@
         "src/lib/env.ts",
         "src/lib/ratelimit.ts",
         "src/lib/account.ts",
+        "src/lib/device-owner.ts",
+        "src/lib/own-from-account.ts",
         "src/lib/account-delete-prompt.ts",
         "src/lib/account-save.ts",
         "src/lib/goal-target-amount.ts",
@@ -744,11 +783,27 @@
         "src/lib/findings/",
         "src/lib/next-best-actions.ts",
         "src/lib/next-rows.ts",
+        "src/lib/next-away.ts",
+        "src/lib/next-reader.ts",
         "src/lib/goal.ts",
+        "src/lib/goal-input.ts",
+        "src/lib/goal-backwards.ts",
+        "src/lib/goal-deposits.ts",
+        "src/lib/goal-chart.ts",
+        "src/lib/goal-now.ts",
+        "src/lib/goal-saved.ts",
+        "src/lib/goal-setup.ts",
+        "src/app/goal/",
+        "src/lib/below-peak.ts",
+        "src/lib/fall-card.ts",
+        "src/lib/fall-limit.ts",
         "src/lib/portfolio-actions.ts",
         "src/lib/orientation.ts",
         "src/app/findings/",
-        "src/app/api/findings/"
+        "src/app/api/findings/",
+        "src/lib/goal-range.ts",
+        "src/lib/goal-road.ts",
+        "src/lib/goal-road-read.ts"
       ],
       "chains": [
         "logs-to-genui"
@@ -836,6 +891,7 @@
         "src/app/intelligence/",
         "src/app/investors/",
         "src/app/ipos/",
+        "src/app/market/",
         "src/app/paper/",
         "src/app/paper-bot/",
         "src/app/plan/",
@@ -878,10 +934,19 @@
         "src/lib/action-state-facts.ts",
         "src/lib/brand.ts",
         "src/lib/price-as-of.ts",
+        "src/lib/date-words.ts",
+        "src/lib/looking-around.ts",
+        "src/lib/looking-around-server.ts",
         "src/lib/price-range.ts",
+        "src/lib/portfolio-map.ts",
+        "src/lib/portfolio-look.ts",
+        "src/lib/tree-map.ts",
         "src/lib/market-calendar.ts",
         "src/lib/tape.ts",
         "src/lib/pasted-number.ts",
+        "src/lib/page-pattern.ts",
+        "src/lib/sentry-browser.ts",
+        "src/lib/counted-buttons.ts",
         "src/lib/use-device-currency.ts",
         "src/lib/use-one-name-limit.ts",
         "src/lib/use-watchlist-add.ts",
@@ -891,7 +956,9 @@
         "src/lib/command-layout.ts",
         "src/lib/home-account.ts",
         "src/lib/home-gradient.ts",
+        "src/lib/home-width.ts",
         "src/lib/home-words.ts",
+        "src/lib/watch-lines.ts",
         "src/lib/watch-reasons.ts",
         "src/lib/education.ts",
         "src/lib/lessons.ts",
@@ -934,7 +1001,9 @@
         "src/lib/group-names.ts",
         "src/lib/how-it-works-links.ts",
         "src/lib/ticker-screen.ts",
-        "src/lib/ticker-more.ts"
+        "src/lib/ticker-more.ts",
+        "src/lib/ones-to-watch-example.ts",
+        "src/lib/hand-over.ts"
       ],
       "chains": [
         "ux-surface"
@@ -1078,6 +1147,7 @@
         "Frontend/unit: Vitest - npm run test (tests/*.test.ts + colocated src/**/__tests__/). Route handlers get direct-invocation tests; Supabase is faked with thenable query fakes (see dispatch-sweep.test.ts for the pattern).",
         "Local runs share one slot: lanes share one Mac, and several full suites at once pushed its load to 40. npm run test:slot (scripts/test-slot.mjs) takes a machine-wide slot at ~/.cache/lyra/test-slot (a fixed path under the home folder, NOT the temp dir, so sandboxed lanes with their own TMPDIR still share it; LYRA_SLOT_DIR overrides), queues if another lane has it, caps vitest at 2 workers, and the holder beats every 20 s, a dead holder is cleared once its recorded command group has exited, and a silent (5 min) one only after two looks a few seconds apart (a Mac waking from sleep cannot make a live run look dead), while a long legitimate run keeps its slot. Clearing a dead holder is serialised, so two waiters can never both take the slot. Who holds it: cat ~/.cache/lyra/test-slot/info.json (pid, folder, command). Every run ends itself, because a hung vitest keeps the slot's heartbeat alive and the cap is the only thing that ends it: 5 minutes when the arguments name only test files, 15 for a directory or the whole suite, 30 for --cmd (--max-minutes <n> overrides, --max-minutes 0 lifts it). The run prints its cap when it starts and, when the cap fires, which command it ended (a hang, not slowness, is the likely cause). A waiting run prints its queue position and the holder's folder, age and command every 30 seconds. If the wrapper is killed or crashes, a separate watcher sends TERM to the command group and escalates to KILL after 5 seconds. Waiters keep the slot occupied until that group exits. Known limit: the command runs in its own process group, so if the wrapper and watcher are both killed, a closed terminal's hangup no longer reaches the command group. A recorded live group keeps the slot occupied. Find it with ps -eo pid,ppid,etime,command | grep -E 'vitest|tsc|pytest|next' and the lane's folder (lsof -a -d cwd -p <pid> prints a process's working folder), and kill that process group. Before starting a suite on a loaded machine, check ps aux | grep -E 'vitest|tsc|pytest' | grep -v grep. The default vitest path sets TZ=UTC itself. --max-minutes <n> (before --cmd) ends a held command and frees the slot (use 10 for a dev server); SIGINT/SIGTERM/SIGHUP end the command's whole process group, so a closed terminal does not leave a child running. Use -- --cmd <command> for tsc, pytest or a build. CI on the pull request remains the evidence for the full suite.",
         "Type-check in a lane worktree: npm run test:slot -- --cmd npm run type-check:app checks the app, scripts and unit tests with tsconfig.app.json (the main tsconfig minus tests/e2e and playwright.config.ts). Lane worktrees do not install @playwright/test, so the plain tsc --noEmit reports about 40 errors there, all in the e2e files, and a real error in src is easy to read past. CI still runs the full npm run type-check (everything, including e2e, with Playwright installed), so e2e typing is gated there. No installs in lane worktrees. type-check:app deliberately has NO content-build pre-step, so it writes nothing tracked (it reads the committed src/lib/generated/*); it leaves git status clean. The plain npm run type-check (and dev/build) DO run the content build first, which rewrites the tracked generated files (src/lib/generated/*, public/harness-map.html) whenever a reference doc changed: do not git add -A after them, commit those files only with a shippable change that carries a version.",
+        "No dead ends: tests/walk follows every link and presses every button, as a Look around visitor and as the made-up signed-in reader of tests/signed-in, at phone and laptop widths (no-dead-ends.yml, every night on the code that is live; the run's page holds the report). It is red on a page that errors or is not found, a button that does nothing, a link whose value the page ignores, a page that sends the reader away, and a page or sheet with no way back. A red is a fault on a screen and goes to the lane that owns it. tests/walk/rules.ts is for what is unsafe to press, never for what is broken; the one exception is the named buttons of /visual-library, and it ends the day a page of the app leads there. catches.walk.ts walks a made-up page with one fault of each kind on every run, so a walk that has stopped seeing faults is red too.",
         "Measured fit checks (labels and targets on a phone): tests/e2e/label-fit.ts measures in the page, inside <main>, every visible label and every button and link at 320 and 375px. Two measures, chosen by the box, so neither can hide a real cut: where the box hides what does not fit (truncate, text-overflow: ellipsis, a line clamp, or overflow other than visible) it compares scrollWidth with clientWidth (and a clamp's height), because the hidden text is the cut; where the box hides nothing it compares the text's own rectangle (a Range over its contents) with the box, because there scrollWidth also counts things that are not text, such as the 44px transparent hit area that globals.css adds to a narrow button under pointer: coarse. Targets are at least 44px high. CI runs these on Linux Chromium, whose fallback fonts are about 10 to 15 percent wider than a phone's or a Mac's, so a label that only just fits on a phone fails in CI: fix by layout (wrap, fewer columns), never by shrinking text. To see CI's result before pushing without Playwright: render the page with its real components in vitest and write the HTML out, compile the stylesheet (npx tailwindcss -i src/app/globals.css -o app.css) in the same slot job, then in that CSS replace @media (pointer: coarse) with @media all and put Verdana at the head of the sans stack and Menlo at the head of the mono stack; open it in headless Chrome at 320 and 375 and run measureFit from label-fit.ts (transpiled with typescript) in the page. On #445 this read 98px in 88px where CI read 99 in 90.",
         "Worker: pytest - npm run worker:test (via scripts/py.mjs, venv-aware). Engine logic is tested against fixed candle fixtures; repos are faked (FakeRepo pattern in test_outcome_job.py).",
         "Evals as tests: AI groundedness/quality gates and knowledge retrieval evals run inside the Vitest suite - eval regressions fail CI like any other red test.",

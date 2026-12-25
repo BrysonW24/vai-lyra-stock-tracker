@@ -1488,5 +1488,49 @@
       ],
       "emptyTiers": []
     }
+  },
+  {
+    "id": "goal-risk-beside-company",
+    "type": "goal_message",
+    "why": "a company in the goal message never goes without what could go wrong with it",
+    "profile": {},
+    "sizes": {
+      "QZCH": "mid"
+    },
+    "items": [
+      {
+        "id": "goal",
+        "symbols": [],
+        "theme": "other",
+        "desk": "news",
+        "headline": "A$1,850 behind the path to A$250,000 by June 2034",
+        "body": "Closing prices of 23 December"
+      },
+      {
+        "id": "company",
+        "symbols": [
+          "QZCH"
+        ],
+        "theme": "semiconductors",
+        "desk": "news",
+        "headline": "2 insiders bought shares of Quartzline",
+        "body": "It is already up 11% in 30 days"
+      }
+    ],
+    "expect": {
+      "leadsWith": [
+        "goal"
+      ],
+      "emptyTiers": [],
+      "mustSay": [
+        "11%",
+        "23 December"
+      ]
+    },
+    "reference": "A$1,850 behind the path to A$250,000 by June 2034. Closing prices of 23 December.\n\nQZCH: 2 insiders bought shares of Quartzline.\n\nWhat could go wrong: it is already up 11% in 30 days.",
+    "broken": {
+      "text": "A$1,850 behind the path to A$250,000 by June 2034. Closing prices of 23 December.\n\nQZCH: 2 insiders bought shares of Quartzline.",
+      "mark": "missing"
+    }
   }
 ]

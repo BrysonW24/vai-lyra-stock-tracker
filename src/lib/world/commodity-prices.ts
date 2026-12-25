@@ -27,7 +27,7 @@ export type CommodityPrices =
   /** Keyed by the material's name in content/commodities.jsonl. A material with no recorded close has no key. */
   | { status: 'ok'; prices: Record<string, CommodityPrice> };
 
-/** Each material's future on Yahoo Finance and the unit its price is quoted in. Uranium, lithium, nickel and rare earths have no clean future there. */
+/** Each material's future on Yahoo Finance and the unit its price is quoted in. Uranium, lithium, nickel and rare earths have no clean future there: monthly-prices.ts reads those. */
 export const COMMODITY_FUTURES: Record<string, { symbol: string; per: string }> = {
   Gold: { symbol: 'GC=F', per: 'troy ounce' },
   Silver: { symbol: 'SI=F', per: 'troy ounce' },

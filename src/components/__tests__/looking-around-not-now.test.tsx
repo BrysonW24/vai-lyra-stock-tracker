@@ -14,13 +14,12 @@ vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false }));
 
 beforeEach(() => {
   document.cookie = 'lyra_explore=1; path=/';
-  window.sessionStorage.clear();
   pathname = '/radar';
 });
 afterEach(() => {
   cleanup();
   document.cookie = 'lyra_explore=; path=/; max-age=0';
-  window.sessionStorage.clear();
+  document.cookie = 'lyra_looking_around_away=; path=/; max-age=0';
 });
 
 describe('the looking-around banner', () => {

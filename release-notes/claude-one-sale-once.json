@@ -1,0 +1,8 @@
+{
+  "title": "Lyra can tell when a sale was saved twice",
+  "highlights": [
+    "Lyra can now tell when one sale is listed twice: in two files, after you edit a file and import it again, or typed by hand as well.",
+    "Your return does not count saved sales yet. Nothing you saved was changed."
+  ],
+  "bump": "patch"
+}

@@ -25,7 +25,8 @@ class OutcomeResult:
     return_60d: float | None
     max_upside_pct: float | None
     max_drawdown_pct: float | None
-    sample_horizon_bars: dict[str, int]
+    # How the returns were measured. Hourly-bar counts on older rows; trading days since the day fix.
+    sample_horizon_bars: dict[str, Any]
     # The close the returns are measured from. Kept last and optional so older callers still build a result.
     entry_price: float | None = None
 

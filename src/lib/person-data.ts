@@ -44,6 +44,16 @@ export const PERSON_TABLES: readonly PersonTable[] = [
     'confirmed_changes',
     // Migration 123 (Your feedback), applied by hand; a missing table is skipped.
     'feedback_issues',
+    // Migration 128 (what an account has sold), applied by hand; a missing table is skipped.
+    'sold_lots',
+    // Migration 132 (the goal as a plan), applied by hand; a missing table is skipped.
+    'account_goals',
+    // Migration 133 (the monthly amount), applied by hand; a missing table is skipped.
+    'account_deposits',
+    // Migration 143 (the fall a reader would sit through), applied by hand; a missing table is skipped.
+    'account_fall_limits',
+    // Migration 134 (why a pretend trade was made), applied by hand; a missing table is skipped.
+    'paper_trade_ideas',
   ),
   // Migration 069, not applied yet; a missing table is skipped.
   { table: 'people', column: 'auth_user_id', erase: 'cascade' },
@@ -79,6 +89,10 @@ const NO_TABLE = new Set(['PGRST205', '42P01']);
 /** What each table is paged by: 'id', except where there is none - then columns that tell its rows apart. */
 const ORDER_COLUMNS: Record<string, string[]> = {
   preference_profiles: ['user_id'],
+  account_goals: ['user_id'],
+  account_deposits: ['month'],
+  account_fall_limits: ['user_id'],
+  paper_trade_ideas: ['paper_trade_id'],
   holding_plans: ['symbol'],
   trade_reasons: ['trade_log_id'],
   send_queue: ['kind', 'slot', 'slot_date'],

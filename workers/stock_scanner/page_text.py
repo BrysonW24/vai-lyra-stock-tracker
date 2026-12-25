@@ -23,6 +23,7 @@ MAX_BYTES = 2_000_000
 # Below this many characters of article text the page was not really read (a paywall stub, a
 # cookie wall, an index page) and the model must not write from it.
 MIN_TEXT_CHARS = 400
+MAX_TITLE_CHARS = 300
 
 # Elements whose text is never part of the article.
 _SKIP = frozenset({"script", "style", "noscript", "svg", "template", "iframe", "nav", "footer", "header", "aside", "form", "button", "select", "option", "figure"})
@@ -107,6 +108,11 @@ class _Extractor(HTMLParser):
             self.paragraphs.append(text)
 
 
+def one_line(title: str) -> str:
+    """A title as a title: one line, single spaces, and no longer than a headline can be."""
+    return " ".join(title.split())[:MAX_TITLE_CHARS].rstrip()
+
+
 def extract_text(markup: str) -> tuple[str, str]:
     """(title, text) for one HTML document. The title prefers og:title (the article's own) over
     the window title (which sites suffix with their name)."""
@@ -117,7 +123,7 @@ def extract_text(markup: str) -> tuple[str, str]:
     except Exception:  # noqa: BLE001 - a malformed page keeps what was parsed before the fault
         pass
     parser.finish()
-    title = _SPACE_RE.sub(" ", parser.og_title or parser.title).strip()
+    title = one_line(parser.og_title or parser.title)
     seen: set[str] = set()
     paragraphs = []
     for paragraph in parser.paragraphs:

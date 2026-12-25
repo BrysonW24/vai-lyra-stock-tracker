@@ -52,6 +52,18 @@ describe('LearningPath', () => {
     expect(glossary.textContent).toContain('A named range of scores: 60 or more is worth watching, 75 or more is a strong setup.');
   });
 
+  it('marks the walkthrough dot you are on, by dot, by Next and by Back', () => {
+    render(<EducationCarousel />);
+    const marked = () => screen.getAllByRole('button', { name: /^Go to slide / }).filter((dot) => dot.hasAttribute('aria-current')).map((dot) => `${dot.getAttribute('aria-label')} ${dot.getAttribute('aria-current')}`);
+    expect(marked()).toEqual(['Go to slide 1 step']);
+    fireEvent.click(screen.getByRole('button', { name: 'Go to slide 4' }));
+    expect(marked()).toEqual(['Go to slide 4 step']);
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(marked()).toEqual(['Go to slide 5 step']);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(marked()).toEqual(['Go to slide 4 step']);
+  });
+
   it('holds the new market terms, and searches them once the list is long', () => {
     render(<LyraGlossary />);
     for (const term of ['Global macro', 'Intermarket analysis', 'Money market', 'Liquidity', 'Central bank', 'Credit spread', 'Volatility', 'Positioning', 'Rate of change', 'Cyclical groups', 'Defensive groups', 'No better than usual']) {
@@ -83,6 +95,23 @@ describe('All topics', () => {
     expect(screen.getByRole('link', { name: /^RSI/ }).getAttribute('href')).toBe('/education/topics/rsi');
   });
 
+  it('draws Show all as the last row of the list, and takes it away once every topic shows', () => {
+    render(<EducationHub />);
+    const list = () => within(screen.getByRole('region', { name: 'Topics' })).getAllByRole('listitem');
+    expect(list().length).toBe(9);
+    expect(list()[8].textContent).toBe(`Show all ${EDUCATION_MODULES.length}`);
+    fireEvent.click(within(list()[8]).getByRole('button', { name: `Show all ${EDUCATION_MODULES.length}` }));
+    expect(list().length).toBe(EDUCATION_MODULES.length);
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+  });
+
+  it('has no Show all row when a category is chosen: the whole category is listed', () => {
+    render(<EducationHub />);
+    fireEvent.click(screen.getByRole('button', { name: 'Technical' }));
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Topics' })).getAllByRole('listitem').length).toBe(EDUCATION_MODULES.filter((m) => m.category === 'Technical').length);
+  });
+
   it('filters by category, with the count on All', () => {
     render(<EducationHub />);
     fireEvent.click(screen.getByRole('button', { name: 'Risk' }));
@@ -110,6 +139,13 @@ describe('One topic', () => {
     expect(screen.getByRole('link', { name: 'Open the Radar' }).getAttribute('href')).toBe('/radar');
   });
 
+  it('ends on the way to the Radar and the source line, with no Portfolio button', () => {
+    render(<TopicView module={getModule('rsi')!} example={null} />);
+    expect(screen.getByRole('link', { name: 'Open the Radar' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Portfolio' })).toBeNull();
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/radar', '/account/how-it-works']);
+  });
+
   it('shows no live example for a topic with no rule of its own, however many names are scanned', () => {
     const fcf = getModule('free-cash-flow')!;
     render(<TopicView module={fcf} example={liveExampleFor(fcf.id, [{ ...signal('ANY', 50), status: 'strong_setup' }])} />);
@@ -126,6 +162,19 @@ describe('One topic', () => {
     expect(screen.getByRole('link', { name: /LOW/ }).getAttribute('href')).toBe('/tickers/LOW');
     expect(screen.queryByText('HOT')).toBeNull();
     expect(screen.queryByText('Sample')).toBeNull();
+  });
+
+  it("says which close a live example's score is from, and names no source for a sample or a score with no day", () => {
+    const low = { ...signal('LOW', 30), scoredDay: '2026-12-11' };
+    const shown = (example: typeof low, sample = false) => {
+      const { unmount } = render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [example])} sample={sample} />);
+      const words = screen.getByRole('region', { name: 'Live example' }).textContent!.replace(/\u00a0/g, ' ');
+      unmount();
+      return words;
+    };
+    expect(shown(low)).toContain('At the Fri 11 Dec close, on Yahoo Finance prices.');
+    expect(shown(low, true)).not.toContain('Yahoo');
+    expect(shown({ ...low, scoredDay: undefined } as unknown as typeof low)).not.toContain('Yahoo');
   });
 
   it('marks an example from the built-in sample scan as a sample', () => {

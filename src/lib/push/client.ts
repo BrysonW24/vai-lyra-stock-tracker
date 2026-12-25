@@ -82,6 +82,22 @@ export async function subscribeToPush(publicKey = process.env.NEXT_PUBLIC_VAPID_
   });
 }
 
+/**
+ * For Sign out: this browser shows no more alerts, whether or not the server hears about it. Answers with the address
+ * the server knows it by, or null when it had none. Never registers anything, and never throws.
+ */
+export async function stopAlertsHere(): Promise<string | null> {
+  try {
+    if (!getPushSupportStatus().supported) return null;
+    const existing = await (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription();
+    if (!existing) return null;
+    await existing.unsubscribe().catch(() => false);
+    return existing.endpoint;
+  } catch {
+    return null;
+  }
+}
+
 export async function unsubscribeFromPush(): Promise<boolean> {
   const existing = await getExistingPushSubscription();
   if (!existing) return true;

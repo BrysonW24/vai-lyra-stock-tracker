@@ -189,8 +189,8 @@ export function RunTimeline({
         ? `${modelName} example run complete - every number below comes from the bundled example set, not from companies Lyra scanned.`
         : `${modelName} example run - stepping through stages already worked out on the bundled example set.`
       : finished
-        ? `${modelName} complete - every number below is from this run.`
-        : `${modelName} replay - stepping through stages already worked out on your latest scan.`;
+        ? `${modelName} complete - every number below is from ${run.summary.ranOn ? `the run on ${run.summary.ranOn}` : 'this run'}.`
+        : `${modelName} replay - stepping through stages already worked out ${run.summary.ranOn ? `in the run on ${run.summary.ranOn}` : 'on your latest scan'}.`;
 
   return (
     <section className="terminal-panel rounded-2xl p-4">

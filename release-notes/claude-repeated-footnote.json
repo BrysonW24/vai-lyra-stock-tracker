@@ -1,0 +1,8 @@
+{
+  "title": "The same footnote is said once",
+  "highlights": [
+    "When two people at a company filed the same trade, the stock page said the same line about its price twice.",
+    "It now says it once."
+  ],
+  "bump": "patch"
+}

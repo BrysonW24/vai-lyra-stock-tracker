@@ -1,7 +1,0 @@
-{
-  "title": "Look around keeps to the size limit you chose",
-  "highlights": [
-    "If you chose a maximum position size in setup without an account, Check a trade first now uses it. It used 20% before."
-  ],
-  "bump": "patch"
-}

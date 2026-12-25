@@ -10,6 +10,7 @@ import { SimpleSection } from '@/components/simple/SimpleSection';
 import { derivePrimeSetups, risingNote, type PrimeSetup } from '@/lib/prime-setups';
 import { changeText, isKnown, scoreText } from '@/lib/score-words';
 import { scanFreshness } from '@/lib/scan-freshness';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 
 /** Home shows the top few; the radar's Setups list has the rest. */
 const ROWS = 3;
@@ -121,6 +122,7 @@ export function PrimeSetupsBoard({
           <span className="block text-xs text-ink-3">Lyra does not force a setup.</span>
         </p>
       ) : null}
+      {total > 0 ? <ScoreLabel /> : null}
       {shownPrime.length > 0 ? (
         <>
           {groupLabel('Worth a look now')}

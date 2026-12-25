@@ -13,7 +13,7 @@ import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { SimpleHoldings } from '@/components/simple/SimpleHoldings';
 import { SimpleScores } from '@/components/simple/SimpleScores';
 import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
-import { SimpleNeedsYou } from '@/components/simple/SimpleNeedsYou';
+import { NextForYou } from '@/components/simple/NextForYou';
 import { SimpleNearLevels } from '@/components/simple/SimpleNearLevels';
 import {
   loadLocalHoldings,
@@ -32,7 +32,7 @@ import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
 import { SKELETON } from '@/components/phone/Figure';
-import { bookTotals, isPriced } from '@/lib/portfolio-totals';
+import { bookTotals, currencyNotSetLines, isPriced } from '@/lib/portfolio-totals';
 import { soloCurrency } from '@/lib/solo-currency';
 import {
   loadOnboardingSummary,
@@ -41,7 +41,6 @@ import {
 } from '@/lib/onboarding-summary';
 import { computeGoalProgress } from '@/lib/goal';
 import type { CalendarEvent } from '@/lib/calendar';
-import { latestSession } from '@/lib/home-words';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import type {
@@ -58,8 +57,14 @@ interface Props {
   afterBook?: ReactNode;
   /** The calendar's dates, or null when it was not read. */
   reportDates?: CalendarEvent[] | null;
+  /** The calendar was asked for and did not answer, which is not the same as an install that keeps none. */
+  calendarUnavailable?: boolean;
+  /** What this device put away on Next for you, as the page's first draw read it. */
+  nextAway?: string[];
   /** A widget a link asked for: see CommandLayout. */
   asked?: AskedWidget;
+  /** Start in two columns: see CommandLayout. */
+  startWide?: boolean;
 }
 
 /**
@@ -76,7 +81,10 @@ export function SoloCommandLayout({
   afterHeader,
   afterBook,
   reportDates = null,
+  calendarUnavailable = false,
+  nextAway = [],
   asked,
+  startWide,
 }: Props) {
   const [holdings, setHoldings] = useState<PortfolioHolding[]>([]);
   // The book lives in this browser: until it has been read, and its first prices have been read,
@@ -133,9 +141,8 @@ export function SoloCommandLayout({
   // One currency, priced holdings only; whatever that leaves out is said beside the total.
   // No saved currency means none: the notice says so and the cash is left out (never counted as US dollars).
   const baseCurrency = bookRead ? soloCurrency(summary) : (capital?.baseCurrency ?? null);
-  const currencyNotice = !baseCurrency && (
-    <CurrencyNotSet holdings={holdings} hasCash={(capital?.cashAvailable ?? 0) > 0} />
-  );
+  const hasCash = (capital?.cashAvailable ?? 0) > 0;
+  const currencyNotice = !baseCurrency && <CurrencyNotSet holdings={holdings} hasCash={hasCash} />;
   const book = bookTotals(holdings, baseCurrency, cashAvailable, sourceData.fx ?? null);
   const inBase = book.currency === baseCurrency;
   const equity = book.value + cashAvailable;
@@ -165,28 +172,36 @@ export function SoloCommandLayout({
     return row ?? { symbol: item.symbol };
   });
 
-  // "Today" for the Needs you card: the clock when this layout mounted (the page is reloaded to move on a day), never read during render.
+  // "Today" for Next for you: the clock when this layout mounted (the page is reloaded to move on a day), never read during render.
   const [nowIso] = useState(() => new Date().toISOString());
   const needsReading = !bookRead || (pricesReading && holdings.some((holding) => !isPriced(holding) && !holding.retired));
 
+  const needsYou = (
+    <NextForYou
+      key="solo-needs"
+      place="solo"
+      reader="device"
+      away={nextAway}
+      events={reportDates ?? []}
+      calendarSource={reportDates ? 'live' : 'sample'}
+      calendarUnavailable={calendarUnavailable}
+      mode="solo"
+      reading={needsReading}
+      holdings={holdings}
+      watchlist={watchRows}
+      watchedSymbols={localWatchlist.map((item) => item.symbol)}
+      signals={sourceData.signals}
+      fx={sourceData.fx}
+      riskComfort={summary?.riskComfort ?? null}
+      maxPositionPct={capital?.maxPositionSizePct ?? null}
+      nowIso={nowIso}
+    />
+  );
+  const saysCurrency = bookRead && !baseCurrency && currencyNotSetLines(holdings, hasCash).length > 0;
+
   const replacements = new Map<string, ReactNode>([
-    [
-      'needs-you',
-      <div key="solo-needs" className="space-y-3">
-        {bookRead && currencyNotice}
-        <SimpleNeedsYou
-          mode="solo"
-          reading={needsReading}
-          holdings={holdings}
-          watchlist={watchRows}
-          watchedSymbols={localWatchlist.map((item) => item.symbol)}
-          signals={sourceData.signals}
-          riskComfort={summary?.riskComfort ?? null}
-          maxPositionPct={capital?.maxPositionSizePct ?? null}
-          nowIso={nowIso}
-        />
-      </div>,
-    ],
+    // The box is only there with the notice in it: round nothing it is still a box, and Home then keeps half a row for it.
+    ['needs-you', saysCurrency ? <div key="solo-needs" className="space-y-3">{currencyNotice}{needsYou}</div> : needsYou],
     [
       'goal-cockpit',
       !bookRead || (pricesReading && holdings.some((holding) => !isPriced(holding) && !holding.retired)) ? (
@@ -223,7 +238,6 @@ export function SoloCommandLayout({
         portfolio={holdings}
         watchlist={allWatchItems}
         tickers={sourceData.tickers}
-        session={latestSession(sourceData)}
         events={reportDates}
       />,
     ],
@@ -251,6 +265,6 @@ export function SoloCommandLayout({
   }));
 
   return (
-    <CommandLayout sections={personalisedSections} leading={leading} afterHeader={afterHeader} afterBook={afterBook} asked={asked} />
+    <CommandLayout sections={personalisedSections} leading={leading} afterHeader={afterHeader} afterBook={afterBook} asked={asked} startWide={startWide} />
   );
 }

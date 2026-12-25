@@ -68,7 +68,7 @@ def test_priorities_rank_what_needs_attention_and_use_words_not_scores():
     amd = next(line for line in lines if line.startswith("AMD"))
     assert amd == "AMD fell 3.0% on the session, and its strong setup failed during the session."
     nvda_move = next(line for line in lines if line.startswith("NVDA rose"))
-    assert nvda_move.endswith("and it turned into a strong setup, Lyra's highest early-turn reading.")
+    assert nvda_move.endswith("and it turned into a strong setup, a beaten-down name turning up.")
     assert lines.index(amd) < lines.index(nvda_move), "a fall in the book outranks a rise"
     assert len(lines) <= mg.MAX_PRIORITIES and not any("score" in line for line in lines)
     quiet = mg.priorities(_inputs(holdings=[mg.Holding("QQQ")], watchlist=[], earnings={}))
@@ -383,3 +383,28 @@ def test_shares_are_counted_in_todays_shares_after_a_split():
     assert held["NVDA"].lots == ((50.0, "2026-01-05"), (7.0, "2026-08-03")) and not held["NVDA"].uncounted
     assert held["AMD"].lots == ((3.0, "2026-01-05"),)
     assert held["GONE"].uncounted and held["GONE"].lots == () and held["GONE"].unchecked == ()
+
+
+def test_shares_with_no_buy_day_count_only_when_they_were_saved_before_the_session():
+    quotes = {"AMD": (102.0, 2.0, SESSION, True), "NVDA": (110.0, 10.0, SESSION, True)}
+    amd = _held("AMD", 10)
+    before = mg.Holding("NVDA", undated=((10, "2026-10-05"),))
+    assert _moved([amd, before], quotes, facts=None).startswith("Your US holdings rose 6.0% on Tue 6 Oct.")
+    same_day = mg.Holding("NVDA", undated=((10, "2026-10-06"),))
+    assert _moved([amd, same_day], quotes, facts=None) == "Your US holdings rose 2.0% on Tue 6 Oct. NVDA has shares with no buy day saved, so they are not in this figure."
+    # The lot with a day still counts beside one without.
+    part = mg.Holding("NVDA", lots=((10, "2026-01-05"),), undated=((90, "2026-10-06"),))
+    said = _moved([amd, part], quotes, facts=None)
+    assert said.startswith("Your US holdings rose 6.0% on Tue 6 Oct.") and said.endswith("NVDA has shares with no buy day saved, so they are not in this figure.")
+
+
+def test_a_lot_with_no_buy_day_keeps_the_day_it_was_saved_in_new_york_and_is_given_none():
+    rows = [
+        {"symbol": "NVDA", "quantity": 5, "average_buy_price": 100.0, "purchase_date": None, "created_at": "2026-10-06T02:00:00+00:00"},
+        {"symbol": "NVDA", "quantity": 7, "average_buy_price": 100.0, "purchase_date": "2026-08-03", "created_at": "2026-10-06T02:00:00+00:00"},
+    ]
+    query = SimpleNamespace(execute=lambda: SimpleNamespace(data=rows))
+    query.select = query.eq = query.limit = lambda *a, **k: query
+    held = mg.load_holdings(SimpleNamespace(table=lambda name: query), "u")[0]
+    # 2am UTC on the 6th is still the evening of the 5th in New York, before the session of the 6th.
+    assert held.undated == ((5.0, "2026-10-05"),) and held.lots == ((7.0, "2026-08-03"),)

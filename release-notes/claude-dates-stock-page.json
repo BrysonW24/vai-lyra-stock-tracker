@@ -1,0 +1,8 @@
+{
+  "title": "The stock page gives a price its own day",
+  "highlights": [
+    "A price from a stored scan shows its own close or time, never as when it was read.",
+    "Company figures say the day Lyra stored them.",
+    "A sample score says it is a sample in words too."
+  ]
+}

@@ -293,7 +293,9 @@ def divergence(a: Series, a_unit: str, b: Series, b_unit: str, *, days: int = 27
     """Whether two usually-related charts moved against their usual relationship.
 
     Correlation of 5-session moves over the last year (one-day moves across time zones understate it:
-    copper against the Australian dollar is 0.02 on 1-day moves and 0.57 on 5-session moves). Diverging
+    copper against the Australian dollar is 0.02 on 1-day moves and 0.57 on 5-session moves), averaged over
+    all five sessions a run of 5-session moves can start from: read from one alone, the answer hangs on the
+    weekday, and over a year the same 86 pairs crossed the 0.3 line 1,755 times instead of 78. Diverging
     when the correlation is 0.3 or more either way, both 20-session moves are at least one standard
     deviation, and they went against that relationship.
     """
@@ -312,14 +314,15 @@ def divergence(a: Series, a_unit: str, b: Series, b_unit: str, *, days: int = 27
         return out
 
     last = len(shared) - 1
-    year_of_fives = range(last, last - CORRELATION_SESSIONS, -5)  # back from the latest, one move per 5 sessions
+    # Back from the latest session, and from each of the four before it: one move per 5 sessions.
+    years_of_fives = [range(last - start, last - start - CORRELATION_SESSIONS, -5) for start in range(5)]
     every_twenty = range(20, len(shared))
-    a5, b5 = moves(a_by, a_unit, year_of_fives, 5), moves(b_by, b_unit, year_of_fives, 5)
+    fives = [(moves(a_by, a_unit, year, 5), moves(b_by, b_unit, year, 5)) for year in years_of_fives]
     a20, b20 = moves(a_by, a_unit, every_twenty, 20), moves(b_by, b_unit, every_twenty, 20)
-    if not (a5 and b5 and a20 and b20):
+    if not (all(a5 and b5 for a5, b5 in fives) and a20 and b20):
         return None
     try:
-        correlation = statistics.correlation(a5, b5)
+        correlation = statistics.fmean(statistics.correlation(a5, b5) for a5, b5 in fives)
         a_z = a20[-1] / statistics.pstdev(a20)
         b_z = b20[-1] / statistics.pstdev(b20)
     except (statistics.StatisticsError, ZeroDivisionError):

@@ -44,6 +44,7 @@ import { ExploreMenu } from '@/components/ExploreMenu';
 import { menuPages, NAV_BUCKETS, NAV_ITEMS, type NavItem } from '@/lib/nav-pages';
 import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { DEFAULT_VIEW_MODE, SHORT_NAV_HREFS, VIEW_HINT_SLOT_ID, SHORT_NAV_NAMES, SIMPLE_NAV_HREFS, SIMPLE_NAV_NAMES, type ViewMode } from '@/lib/view-mode';
+import type { LookingAround } from '@/lib/looking-around';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { openLauncher } from '@/lib/launcher-events';
 import { briefingNavLabel } from '@/lib/nav-labels';
@@ -104,13 +105,15 @@ export interface AppShellProps {
   signedOut?: boolean;
   /** This page's own figures are among what Ask answers from (the economy pages), so Ask's source line names them. */
   pageFigures?: boolean;
+  /** Whether this request is a visitor looking around, from the server, so the note is in the first HTML. */
+  lookingAround?: LookingAround;
 }
 
 /**
  * The interactive shell. Render it through `AppShell` (the server wrapper in ./AppShell), which
  * resolves the view mode; import this directly only where there is no request to read (tests).
  */
-export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true, showYourFeedback = false, pageFigures = false }: AppShellProps) {
+export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true, showYourFeedback = false, pageFigures = false, lookingAround = null }: AppShellProps) {
   const ago = useRelativeTime();
   const pathname = usePathname();
   const isSimple = viewMode === 'simple';
@@ -319,6 +322,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             {short && (
               <button
                 type="button"
+                data-count="ask-open"
                 onClick={() => openLauncher('chat')}
                 aria-label="Ask Lyra"
                 aria-haspopup="dialog"
@@ -332,6 +336,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             <button
               type="button"
               data-tour="explore"
+              data-count="explore-open"
               onClick={() => setExploreOpen(true)}
               title={short ? exploreName : 'Explore everything'}
               aria-haspopup="dialog"
@@ -347,10 +352,12 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         </aside>
       )}
 
-      {/* Room under the page for the fixed tab bar, so the footer's Disclaimer and Support can be
+      {/* The daily view has one bar, words and all, from 1024 up; the bottom bar goes there too. Its search box is
+          251px wide at 1024 (measured 25 Dec). Full view and the short menu keep theirs until the rail, at 1280.
+          Room under the page for the fixed tab bar, so the footer's Disclaimer and Support can be
           reached at full scroll (walk 20 Dec: footer 718-812, bar from 740). The bar is its line (1)
-          + 6 above + the 51px tab + max(safe area, 14) below; from xl the rail replaces it. */}
-      <div className={`${daily ? '' : 'xl:pl-[72px] '}pb-[calc(58px+max(env(safe-area-inset-bottom),14px))] xl:pb-0`}>
+          + 6 above + the 51px tab + max(safe area, 14) below; from there on it is gone. */}
+      <div className={`pb-[calc(58px+max(env(safe-area-inset-bottom),14px))] ${daily ? 'lg:pb-0' : 'xl:pb-0 xl:pl-[72px]'}`}>
         <header
           className="glass-chrome sticky top-0 z-20 border-b border-line"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
@@ -358,25 +365,25 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           {/* Up to 1024px the header is tight: a tablet (768) left the search 1px wide (row 641), so the
                 compact logo, a smaller gap and the time alone in the scan chip make room for it. The
                 smaller gap starts at 640: signed in with touch, 640-767 had no room to spare. */}
-          <div className={`flex h-[64px] items-center gap-[12px] px-[16px] sm:h-14 sm:gap-3 sm:px-3 md:px-5 sm:max-lg:gap-2 ${daily ? 'xl:h-[64px] xl:gap-[12px] xl:px-[16px]' : ''}`}>
-            <Link href="/" aria-label="Lyra home" className={`hidden min-w-[150px] items-center lg:flex ${daily ? 'xl:hidden' : ''} ${TAP}`}>
+          <div className={`flex h-[64px] items-center gap-[12px] px-[16px] sm:h-14 sm:gap-3 sm:px-3 md:px-5 sm:max-lg:gap-2 ${daily ? 'lg:h-[64px] lg:gap-[12px] lg:px-[16px]' : ''}`}>
+            <Link href="/" aria-label="Lyra home" className={`hidden min-w-[150px] items-center ${daily ? '' : 'lg:flex'} ${TAP}`}>
               <BrandLogo size={26} showWordmark />
             </Link>
-            <Link href="/" aria-label="Lyra home" className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center max-sm:-mx-[6px] lg:hidden ${daily ? 'xl:-mx-[6px] xl:flex' : ''}`}>
-              <BrandLogo size={32} className="sm:max-xl:[&_svg]:size-[24px]" />
+            <Link href="/" aria-label="Lyra home" className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center max-sm:-mx-[6px] ${daily ? 'lg:-mx-[6px]' : 'lg:hidden'}`}>
+              <BrandLogo size={32} className="sm:max-lg:[&_svg]:size-[24px]" />
             </Link>
             <TickerQuickSearch daily={daily} />
             {daily && (
-              <nav aria-label="Sections" className="mx-[4px] hidden flex-1 items-center xl:flex">
+              <nav aria-label="Sections" className="mx-[4px] hidden flex-1 items-center lg:flex">
                 {phoneItems.map((item) => (
                   <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} className={desktopTab(isActive(item.href))}>
                     {item.short}
                   </Link>
                 ))}
-                <button type="button" aria-haspopup="dialog" aria-label="Ask Lyra" onClick={() => openLauncher('chat')} className={desktopTab(false)}>
+                <button type="button" aria-haspopup="dialog" aria-label="Ask Lyra" data-count="ask-open" onClick={() => openLauncher('chat')} className={desktopTab(false)}>
                   Ask
                 </button>
-                <button type="button" aria-haspopup="dialog" aria-expanded={exploreOpen} data-tour="explore" onClick={() => setExploreOpen(true)} className={desktopTab(phoneExploreActive)}>
+                <button type="button" aria-haspopup="dialog" aria-expanded={exploreOpen} data-tour="explore" data-count="explore-open" onClick={() => setExploreOpen(true)} className={desktopTab(phoneExploreActive)}>
                   Explore
                 </button>
               </nav>
@@ -445,7 +452,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
 
             {/* The one switch between the calm front door and the full desk. Hidden on the
                 narrowest screens where the header has no room - Settings carries it there. */}
-            <span className={`hidden sm:inline-flex ${daily ? 'xl:hidden' : ''}`}>
+            <span className={`hidden sm:inline-flex ${daily ? 'lg:hidden' : ''}`}>
               <ViewModeToggle mode={viewMode} />
             </span>
 
@@ -453,7 +460,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 Live Wire bell step out of the bar; the account menu carries both (its button opens on
                 the alert mode, and it lists Live Wire). */}
             {!signedOut && (
-              <span className={`hidden sm:contents ${daily ? 'xl:hidden' : ''}`}>
+              <span className={`hidden sm:contents ${daily ? 'lg:hidden' : ''}`}>
             <AlertStatusBadge />
 
             {/* Live Wire shortcut - the feed is one tap from anywhere. The icon has no
@@ -474,14 +481,15 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             {/* Megaphone -> in-product changelog (Wiz pattern). Amber dot = an UNSEEN release.
                 Not on a phone: the bar has no room for it there (it cut the search box to
                 "Search a"), and the account menu already carries "What's new" - with this dot on
-                its button there, so an unseen release is still signalled. Shown from 1024: at 768
+                its button there, so an unseen release is still signalled. Shown from 1024, but not in
+                the daily view, whose bar has no room for it at any width: at 768
                 to 1023 with touch it and Change my setup pushed the bar past the screen, and the
                 account menu carries both. */}
             <Link
               href="/whats-new"
               title="What's new"
               aria-label="What's new"
-              className={`relative hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink lg:grid ${daily ? 'xl:hidden' : ''} ${TAP}`}
+              className={`relative hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink ${daily ? '' : 'lg:grid'} ${TAP}`}
             >
               <Megaphone size={16} />
               {hasUnseenRelease && (
@@ -504,7 +512,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href={CHANGE_SETUP_HREF}
               title="Change my setup"
               aria-label="Change my setup"
-              className={`hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink lg:grid ${daily ? 'xl:hidden' : ''} ${TAP}`}
+              className={`hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink ${daily ? '' : 'lg:grid'} ${TAP}`}
             >
               <Wand2 size={16} />
             </Link>
@@ -517,7 +525,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
 
         {/* The Simple / Full note opens here, in the page's flow, so it never covers the page.
             Hidden below 640 with the switch itself. */}
-        <div id={VIEW_HINT_SLOT_ID} className={`hidden px-3 sm:block md:px-5 ${daily ? 'xl:hidden' : ''}`} />
+        <div id={VIEW_HINT_SLOT_ID} className={`hidden px-3 sm:block md:px-5 ${daily ? 'lg:hidden' : ''}`} />
 
         {data.generatedFrom === 'demo' && (
           <div className="flex items-center justify-center gap-1.5 border-b border-accent-border/50 bg-accent-tint/60 px-3 py-1.5 text-center text-xs text-accent md:px-5">
@@ -545,7 +553,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         {/* One page width for every page (walk 20 Dec: at 1280 the column sat at x 19, 58, 276, 366...):
             the laptop frames' column, 1120px centred with 24px inside, so pages start where Home does. */}
         <main id="main" tabIndex={-1} className="mx-auto min-h-[calc(100dvh-64px)] w-full max-w-[1120px] px-[16px] py-[12px] outline-none md:px-[24px] md:py-4">
-          <DemoConversionCta />
+          <DemoConversionCta start={lookingAround} />
           {data.unavailable && needsLiveData(pathname) ? <DataUnavailable what="your book and the latest scan" /> : children}
         </main>
 
@@ -556,7 +564,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
       </div>
 
       <nav
-        className="glass-chrome fixed bottom-0 left-0 right-0 z-30 border-t border-line xl:hidden"
+        className={`glass-chrome fixed bottom-0 left-0 right-0 z-30 border-t border-line ${daily ? 'lg:hidden' : 'xl:hidden'}`}
         style={{
           paddingBottom: 'max(env(safe-area-inset-bottom), 14px)',
           paddingLeft: 'env(safe-area-inset-left)',
@@ -580,6 +588,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           ))}
           <button
             type="button"
+            data-count="ask-open"
             onClick={() => openLauncher('chat')}
             aria-label="Ask Lyra"
             aria-haspopup="dialog"
@@ -591,6 +600,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           <button
             type="button"
             data-tour="explore"
+            data-count="explore-open"
             onClick={() => setExploreOpen(true)}
             aria-haspopup="dialog"
             aria-expanded={exploreOpen}

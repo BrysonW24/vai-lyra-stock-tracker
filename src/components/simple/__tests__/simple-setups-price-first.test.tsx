@@ -7,10 +7,15 @@
  * it; a tap on the row opens the stock; and the score is not on Home at all.
  */
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData, SignalRow } from '@/types/scanner';
+import type { WatchLines } from '@/lib/watch-lines';
+
+// A closed session goes by its weekday for a week and by its date after that, so these days are read soon after.
+beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-12-14T02:00:00Z'), toFake: ['Date'] }));
+afterEach(() => void vi.useRealTimers());
 
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 afterEach(cleanup);
@@ -22,8 +27,8 @@ const strong = (symbol: string, extra: Partial<SignalRow> = {}): SignalRow => ({
   priceFinal: true, priceDay: '2026-12-11', scoredOn: 'daily', volumeRatio: 2, distanceFromLow: 30, priceVsSma50: -4, ...extra,
 });
 const account = (signals: SignalRow[]): DashboardData => ({ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', signals, watchlist: [], portfolio: [] }) as DashboardData;
-/** The rows that are names, without the card's last row, which opens the radar. */
-const names = () => screen.getAllByRole('listitem').filter((row) => !within(row).queryByText('Open radar'));
+/** The rows that are names, without the card's last two rows, which open the radar and ask Lyra. */
+const names = () => screen.getAllByRole('listitem').filter((row) => !within(row).queryByText(/^(Open radar|Ask about this)$/));
 
 it('reads the price and the move on the day it closed, and no score anywhere on the card', () => {
   const { container } = render(<SimpleSetups data={account([strong('AAA')])} />);
@@ -85,12 +90,55 @@ it('keeps the order by score, highest first, though no row prints it', () => {
   expect(names().map((row) => within(row).getByRole('link').getAttribute('href'))).toEqual(['/tickers/TOP', '/tickers/MID', '/tickers/LOW']);
 });
 
-it('ends in a row that opens the radar, and says how many names Lyra scores', () => {
+it('ends its names in a row that opens the radar and says how many names Lyra scores, then asks about the first name', () => {
   render(<SimpleSetups data={account([strong('AAA'), strong('BBB'), { ...strong('CCC'), status: 'no_signal', score: 40 }])} />);
   const radar = screen.getByRole('link', { name: /Open radar/ });
   expect(radar.getAttribute('href')).toBe('/radar');
   expect(radar.textContent).toContain('All 3 names Lyra is watching');
-  // It is the last row, after the names.
+  // It comes after the names, and only Ask about this comes after it (ask-next-steps-v3.html, A2).
   const rows = screen.getAllByRole('listitem');
-  expect(rows[rows.length - 1]?.contains(radar)).toBe(true);
+  expect(rows[rows.length - 2]?.contains(radar)).toBe(true);
+  expect(rows[rows.length - 1]?.textContent).toContain('Why is AAA on this list?');
+});
+
+const day = (n: number, close: number | null) => ({ day: `2026-12-${String(n).padStart(2, '0')}`, close });
+
+it('draws a small line where the closes were read, and says once what span the lines show', () => {
+  const lines = { AAA: [day(1, 10), day(2, 11), day(3, 12)] };
+  const { container } = render(<SimpleSetups data={account([strong('AAA'), strong('BBB', { score: 80 })])} lines={lines} />);
+  const [first, second] = names();
+  expect(first?.querySelectorAll('svg path')).toHaveLength(1);
+  // A name whose closes could not be read keeps its row and has no line.
+  expect(second?.querySelector('svg path')).toBeNull();
+  expect(container.textContent?.match(/lines show 30 days/g)).toHaveLength(1);
+});
+
+it('says nothing about lines when none is drawn', () => {
+  const none: (WatchLines | undefined)[] = [undefined, {}, { AAA: [day(1, 10), day(2, null)] }];
+  for (const lines of none) {
+    const { container } = render(<SimpleSetups data={account([strong('AAA')])} lines={lines} />);
+    expect(container.textContent).not.toContain('lines show');
+    expect(names()[0]?.querySelector('svg path')).toBeNull();
+    cleanup();
+  }
+});
+
+it('breaks the line at a day with no close and never joins across it', () => {
+  render(<SimpleSetups data={account([strong('AAA')])} lines={{ AAA: [day(1, 10), day(2, 11), day(3, null), day(4, 12), day(7, 13)] }} />);
+  const path = names()[0]?.querySelector('svg path')?.getAttribute('d') ?? '';
+  // Two pieces: the pen is lifted once, over the missing day.
+  expect(path.match(/M/g)).toHaveLength(2);
+});
+
+it('puts a contract and an insider purchase before the reasons from its prices, three at most, on that name alone', () => {
+  const sourced = { AAA: [{ short: 'US Army contract, US$48m so far', long: 'US Army contract, signed 10 Dec, US$48m committed so far' }, { short: 'An officer bought US$1.0m', long: 'An officer bought US$1.0m of shares on 8 Dec' }] };
+  render(<SimpleSetups data={account([strong('AAA', { distanceFromLow: 4.2 }), strong('BBB', { score: 80 })])} sourced={sourced} />);
+  const drawn = names().map((row) => [...row.querySelectorAll('[data-reasons] [aria-hidden]')].map((tag) => tag.textContent));
+  expect(drawn).toEqual([['US Army contract, US$48m so far', 'An officer bought US$1.0m', 'Volume 2x usual'], ['Volume 2x usual']]);
+  expect(within(names()[0]!).getByRole('link', { name: /signed 10 Dec/ })).toBeTruthy();
+});
+
+it('never lists a name for a contract alone: which names are ones to watch does not change', () => {
+  render(<SimpleSetups data={account([strong('WHY'), strong('NONE', { volumeRatio: 1 })])} sourced={{ NONE: [{ short: 'US Army contract', long: 'US Army contract' }] }} />);
+  expect(names()).toHaveLength(1);
 });
