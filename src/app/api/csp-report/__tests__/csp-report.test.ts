@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
 import { resetRateLimits } from '@/lib/ratelimit';
 import { POST } from '../route';
 import { cspReportLine } from '../line';
 
-const post = (body: string) => POST(new Request('http://localhost/api/csp-report', { method: 'POST', body }));
+const post = (body: string, from = '203.0.113.7') =>
+  POST(new NextRequest('http://localhost/api/csp-report', { method: 'POST', body, headers: { 'x-real-ip': from } }));
 
 describe('where the page policy sends its reports', () => {
   afterEach(() => {
@@ -36,17 +38,27 @@ describe('where the page policy sends its reports', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('reads 60 reports a minute on one server and drops the rest unread, still with 204', async () => {
+  it('reads 20 reports a minute from one address and drops the rest unread, still with 204', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-25T10:00:00Z'));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const report = JSON.stringify({ 'csp-report': { 'effective-directive': 'img-src', 'blocked-uri': 'https://example.com/a.png' } });
-    for (let sent = 0; sent < 75; sent += 1) expect((await post(report)).status).toBe(204);
-    expect(warn).toHaveBeenCalledTimes(60);
-    // A minute on, the budget is back.
+    for (let sent = 0; sent < 30; sent += 1) expect((await post(report)).status).toBe(204);
+    expect(warn).toHaveBeenCalledTimes(20);
+    // Another address has its own budget.
+    await post(report, '198.51.100.9');
+    expect(warn).toHaveBeenCalledTimes(21);
+    // A minute on, the first one's budget is back.
     vi.setSystemTime(new Date('2026-12-25T10:01:00Z'));
     await post(report);
-    expect(warn).toHaveBeenCalledTimes(61);
+    expect(warn).toHaveBeenCalledTimes(22);
+  });
+
+  it('drops a body longer than 8 KB without a line', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const long = JSON.stringify({ 'csp-report': { 'effective-directive': 'img-src', 'blocked-uri': 'https://example.com/a.png', pad: 'x'.repeat(9_000) } });
+    expect((await post(long)).status).toBe(204);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('reads the newer list shape as well', () => {

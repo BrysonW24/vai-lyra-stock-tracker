@@ -769,6 +769,7 @@
         "src/lib/goal-target-amount.ts",
         "src/lib/sentry-scrub.ts",
         "src/app/api/account/",
+        "src/app/api/csp-report/",
         "SECURITY.md",
         "PRIVACY.md",
         "docs/security/"
