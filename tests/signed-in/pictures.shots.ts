@@ -74,7 +74,8 @@ const SCREENS: Screen[] = [
     // One reader has kept four pretend trades, the other none.
     name: 'track-record-pretend-trades', path: '/track-record',
     open: async (page) => {
-      await page.getByText('Your pretend trades', { exact: true }).click();
+      // The row itself is pressed, as phone-data.e2e.ts presses the rows beside it, and not the name inside it.
+      await page.locator('summary').filter({ hasText: 'Your pretend trades' }).click();
       await expect(page.getByText(/^(Against the index, same days|No pretend trades yet)$/)).toBeVisible();
     },
   },

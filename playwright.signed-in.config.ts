@@ -22,6 +22,8 @@ export default defineConfig({
   use: {
     ...devices['Desktop Chrome'],
     baseURL: `http://localhost:${PORT}`,
+    // A press that never lands says why, and does not use up the job's time: with no limit it waits for the whole test.
+    actionTimeout: 20_000,
     timezoneId: 'Australia/Sydney',
     locale: 'en-AU',
   },
