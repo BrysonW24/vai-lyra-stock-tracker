@@ -54,6 +54,24 @@ describe('an account watch row', () => {
     expect(sent[0].body).toMatchObject({ id: 'row-1', targetPrice: '120', notes: 'chips' });
   });
 
+  it('takes focus without moving the page, then brings the form to the top, once', async () => {
+    const steps: unknown[] = [];
+    const focus = vi.spyOn(HTMLInputElement.prototype, 'focus').mockImplementation(function (this: HTMLInputElement, how) { steps.push(['focus', this.name, how]); });
+    Element.prototype.scrollIntoView = function (this: Element, how) { steps.push(['scroll', this.id, how]); };
+    try {
+      render(page());
+      fireEvent.click(screen.getByRole('button', { name: 'NVDA details' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Edit watch rule for NVDA' }));
+      await waitFor(() => expect(steps).toEqual([
+        ['focus', 'targetPrice', { preventScroll: true }],
+        ['scroll', 'watch-rule', { block: 'start' }],
+      ]));
+    } finally {
+      focus.mockRestore();
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+
   it('removes by id and reads the page again', async () => {
     render(page());
     fireEvent.click(screen.getByRole('button', { name: 'NVDA details' }));

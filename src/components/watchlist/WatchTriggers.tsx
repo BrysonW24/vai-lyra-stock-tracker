@@ -134,11 +134,9 @@ function useTriggerRows({ rows, signals, soloMode }: Props): { rows: Row[]; item
   };
 }
 
-/** What Edit level hands the form: a device name, or an account row with its id. */
+/** What Edit level hands the form: a device name, or an account row with its id. The form brings itself into view. */
 function editItem(item: LocalWatchItem & { id?: string }) {
   window.dispatchEvent(new CustomEvent(WATCHLIST_EDIT_EVENT, { detail: item }));
-  // The form is under the list: its top goes under the page's top bar, so the bottom bar never covers its boxes.
-  document.getElementById('watch-rule')?.scrollIntoView?.({ block: 'start' });
 }
 
 /** Change or remove a watched name. */

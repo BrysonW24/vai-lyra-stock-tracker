@@ -81,7 +81,12 @@ export function AddWatchRuleForm({ scored, onTour = false }: { scored?: readonly
       if (item.notes || (item.targetSignalScore != null && item.targetSignalScore !== WATCH_SCORE)) setMore(true);
       setErrors({});
       setStatus({ type: 'idle' });
-      window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>('#watch-rule input[name="targetPrice"]')?.focus());
+      // The form is under the list. Focus moves nothing (Safari's own jump to a focused box stops a scroll already
+      // under way), then the form's top goes under the page's top bar, so the bottom bar never covers its boxes.
+      window.requestAnimationFrame(() => {
+        document.querySelector<HTMLInputElement>('#watch-rule input[name="targetPrice"]')?.focus({ preventScroll: true });
+        document.getElementById('watch-rule')?.scrollIntoView?.({ block: 'start' });
+      });
     };
     window.addEventListener(WATCHLIST_EDIT_EVENT, edit);
     return () => window.removeEventListener(WATCHLIST_EDIT_EVENT, edit);
