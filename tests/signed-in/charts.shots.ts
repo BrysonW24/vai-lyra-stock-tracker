@@ -41,6 +41,7 @@ const pressChip = async (page: Page, strip: string, symbol: string) => {
   await page.getByRole('group', { name: strip }).getByRole('button', { name: symbol, exact: true }).click();
   await expect(page.locator(`[data-picked="${symbol}"]`)).toBeVisible();
 };
+const themesCard = (page: Page) => page.locator('section').filter({ has: page.getByRole('list', { name: 'Themes this week' }) });
 const FRAMES: Frame[] = [
   { name: 'dots-one', path: '/radar', chart: main, open: toDots, noMap: true },
   { name: 'dots-another', path: '/radar', chart: main, open: async (page) => { await toDots(page); await pressDot(page, 'NFLX'); }, noMap: true },
@@ -57,7 +58,24 @@ const FRAMES: Frame[] = [
   { name: 'dots-states', path: '/visual-library', chart: (page) => page.locator('[data-dots-states]'), noMap: true },
 
   { name: 'heat-home', path: '/', chart: (page) => page.locator('[data-market-map]') },
-  { name: 'themes-home', path: '/', chart: (page) => page.getByRole('list', { name: 'Themes this week' }), noMap: true },
+  {
+    name: 'themes-home', path: '/', chart: (page) => themesCard(page), noMap: true,
+    // The header is as tall with its days in as while it reads, so nothing under the card moves when they arrive.
+    open: async (page) => {
+      const line = themesCard(page).getByText(/ or /).first();
+      await expect(line).toBeVisible();
+      const [read, reading] = await line.evaluate((el) => {
+        const tall = () => el.closest('section')!.firstElementChild!.getBoundingClientRect().height;
+        const words = el.textContent;
+        const drawn = tall();
+        el.textContent = 'Five sessions';
+        const before = tall();
+        el.textContent = words;
+        return [drawn, before];
+      });
+      expect(read).toBe(reading);
+    },
+  },
   { name: 'heat-sectors', path: '/market', chart: (page) => page.locator('main') },
   { name: 'heat-sector', path: '/market/technology', chart: (page) => page.locator('main') },
   { name: 'heat-sector-pressed', path: '/market/technology', chart: (page) => page.locator('main'), open: (page) => visibleTile(page, /^AVGO /).click() },

@@ -5,7 +5,7 @@ import { ThemeMap, type ThemeBlock } from '@/components/ScreenKitCharts';
 import { SKELETON } from '@/components/phone/Figure';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { TryAgain } from '@/components/TryAgain';
-import { sessionDayWords } from '@/lib/local-day';
+import { dayLabel, sessionDayWords, withinTheWeek } from '@/lib/local-day';
 import { formatMove } from '@/lib/updates/flat-band';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { readThemeRanks, type ThemeRanks } from '@/lib/world/theme-ranks';
@@ -33,10 +33,14 @@ export function themeBlocks(ranks: Extract<ThemeRanks, { status: 'ok' }>): Theme
   });
 }
 
-/** The day the five sessions end on: "Friday", or "Thursday or Friday" while New York's newest close is a day behind Asia's. */
-export function weekEnds({ asOf, usAsOf }: Extract<ThemeRanks, { status: 'ok' }>, now?: Date): string {
-  const last = sessionDayWords(asOf, now);
-  return usAsOf && usAsOf < asOf ? `${sessionDayWords(usAsOf, now)} or ${last}` : last;
+/**
+ * The day the five sessions end on: "Five sessions to Friday", or "to Thu or Fri" while New York's newest close is a day
+ * behind Asia's. Always short enough for one line on a 320 phone: a second line would push the rest of Home down.
+ */
+export function weekWords({ asOf, usAsOf }: Extract<ThemeRanks, { status: 'ok' }>, now?: Date): string {
+  if (!usAsOf || usAsOf >= asOf) return `Five sessions to ${sessionDayWords(asOf, now)}`;
+  const [us, last] = [dayLabel(usAsOf), dayLabel(asOf)];
+  return withinTheWeek(usAsOf, now) ? `Five sessions to ${us.slice(0, 3)} or ${last.slice(0, 3)}` : `To ${us} or ${last}`;
 }
 
 /** The card is one height in every state, so nothing under it on Home moves when the figures arrive. */
@@ -46,7 +50,7 @@ function Frame({ sub, children, foot = true }: { sub: string; children: ReactNod
       <div className="border-t border-line px-[16px] py-[12px]">
         <div className="h-[288px]">{children}</div>
         <p aria-hidden={foot ? undefined : true} className={`mt-[8px] text-small text-ink-2 ${foot ? '' : 'invisible'}`}>
-          The average move of the companies Lyra follows in each theme. A bigger block holds more of them.
+          The average move over five sessions of the companies Lyra follows in each theme. A bigger block holds more of them.
         </p>
       </div>
     </SimpleSection>
@@ -67,7 +71,7 @@ export function SimpleThemes({ ranks, now }: { ranks: ThemeRanks; now?: Date }) 
     );
   }
   return (
-    <Frame sub={`Five sessions to ${weekEnds(ranks, now)}`}>
+    <Frame sub={weekWords(ranks, now)}>
       <ThemeMap label="Themes this week" blocks={blocks} tall />
     </Frame>
   );

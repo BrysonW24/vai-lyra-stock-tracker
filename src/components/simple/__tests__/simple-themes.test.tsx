@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SimpleThemes, SimpleThemesPending, weekEnds } from '@/components/simple/SimpleThemes';
+import { SimpleThemes, SimpleThemesPending, weekWords } from '@/components/simple/SimpleThemes';
 import { HOME_WIDGETS, homeStacks } from '@/lib/command-layout';
 import { getTheme } from '@/lib/world-radar';
 import { wordsWidth } from '@/lib/tree-map';
@@ -53,7 +53,7 @@ describe('Themes this week on Home', () => {
     }
   });
 
-  it('gives every block room for a finger and its own name on a 320 phone', () => {
+  it('gives every block room for a finger, its name and its figure on a 320 phone', () => {
     render(<SimpleThemes ranks={ranksOf()} now={NOW} />);
     // The card's inside on a 320 phone, and the map's height. A block has 1px of gap on each side.
     for (const block of blocks()) {
@@ -61,7 +61,8 @@ describe('Themes this week on Home', () => {
       const height = (parseFloat(block.style.height) / 100) * 288 - 2;
       expect(width, block.dataset.themeBlock).toBeGreaterThanOrEqual(44);
       expect(height, block.dataset.themeBlock).toBeGreaterThanOrEqual(44);
-      expect(width - 12, block.dataset.themeBlock).toBeGreaterThanOrEqual(wordsWidth(block.dataset.themeBlock!));
+      // Its name, and under it the figure or "Not read", which the made-up closes behind the pictures never give. Two lines of 12px and the edges are 40 high.
+      for (const words of [block.dataset.themeBlock!, '-12.3%', 'Not read']) expect(width - 12, `${block.dataset.themeBlock}: ${words}`).toBeGreaterThanOrEqual(wordsWidth(words));
     }
     expect(screen.getByRole('list', { name: 'Themes this week' }).className).toContain('h-[288px]');
   });
@@ -76,10 +77,12 @@ describe('Themes this week on Home', () => {
     expect(place()).toEqual(usual);
   });
 
-  it('names both days while New York is a session behind', () => {
-    expect(weekEnds(ranksOf([], '2026-12-23'), NOW)).toBe('Wednesday or Thursday');
-    expect(weekEnds(ranksOf(), NOW)).toBe('Thursday');
-    expect(weekEnds(ranksOf(), new Date('2027-01-08T01:00:00Z'))).toBe('Thu 24 Dec');
+  it('names both days while New York is a session behind, on one line of a 320 phone', () => {
+    const later = new Date('2027-01-08T01:00:00Z');
+    const lines = [weekWords(ranksOf(), NOW), weekWords(ranksOf([], '2026-12-23'), NOW), weekWords(ranksOf(), later), weekWords(ranksOf([], '2026-12-23'), later)];
+    expect(lines).toEqual(['Five sessions to Thursday', 'Five sessions to Wed or Thu', 'Five sessions to Thu 24 Dec', 'To Wed 23 Dec or Thu 24 Dec']);
+    // No line is longer in letters than the longest single day, which fits. The pictures measure it.
+    for (const line of lines) expect(line.length, line).toBeLessThanOrEqual('Five sessions to Wed 24 Dec'.length);
   });
 
   it('says so when the closes could not be read, with a way to try again and no figure', () => {
