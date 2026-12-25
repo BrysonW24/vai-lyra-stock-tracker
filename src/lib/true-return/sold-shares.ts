@@ -17,6 +17,7 @@ import { holdingSplit, inNewShares, knownSplits, type SplitActions } from '@/lib
 import { localDayIso } from '@/lib/local-day';
 import type { LocalHolding } from '@/lib/local-portfolio';
 import { sameHolding, type LocalTradeLog } from '@/lib/local-trades';
+import type { FeeSold } from '@/lib/true-return/account-sales';
 import type { Repeat } from '@/lib/true-return/one-sale-once';
 import { tradeCurrency } from '@/lib/symbols';
 
@@ -97,6 +98,8 @@ export interface SoldShares {
    * holding the log no longer describes is one lot, with no day when its saved day is known to be another purchase's.
    */
   kept: Record<string, KeptLot[]>;
+  /** For an account, by the holding's row: the part of its buying fee counted with the shares sold (account-sales.ts). */
+  feesSold?: Record<string, FeeSold>;
 }
 
 interface Lot {

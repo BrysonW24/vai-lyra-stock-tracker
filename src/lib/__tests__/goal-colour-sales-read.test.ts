@@ -81,12 +81,16 @@ describe('the sales read for the goal card’s colour', () => {
     expect(db.asked).toHaveLength(2);
   });
 
-  it('reads from the day it is given, for a path that goes back further', async () => {
-    await readGoalSales(TODAY, readers(), '2025-03-01');
-    expect(db.asked).toEqual(expect.arrayContaining([
-      { table: 'sold_lots', filters: expect.arrayContaining(['sold_on>2025-03-01']) },
-      { table: 'user_trade_logs', filters: expect.arrayContaining(['created_at>=2025-02-28T00:00:00Z']) },
-    ]));
+  it('counts from the day it is given, for a path that goes back further', async () => {
+    db.tables.user_trade_logs = [{ ...log, traded_on: '2025-04-01', created_at: '2025-04-01T03:00:00Z' }];
+    const from = await readGoalSales(TODAY, readers(), '2025-03-01');
+    expect(db.asked).toEqual(expect.arrayContaining([{ table: 'sold_lots', filters: expect.arrayContaining(['sold_on>2025-03-01']) }]));
+    expect(from?.leftOut).toHaveLength(1);
+    expect(splitsAsked).toEqual([['TST9']]);
+    // Every sale in Ask is read, for its part of the buying fee. One from before the months is neither counted nor named, and no split is asked for.
+    splitsAsked.length = 0;
+    expect(await readGoalSales(TODAY, readers())).toEqual({ parcels: [], leftOut: [], kept: {} });
+    expect(splitsAsked).toEqual([]);
   });
 
   it('is no sales, and asks for no splits, when none is kept', async () => {
@@ -102,7 +106,7 @@ describe('the sales read for the goal card’s colour', () => {
     expect(splitsAsked).toEqual([['KEST.AX']]);
   });
 
-  it('leaves out a sale recorded in Ask, which does not say which purchase it used, and names it', async () => {
+  it('leaves out a sale recorded in Ask with nothing saved of the holding it came off, and names it', async () => {
     db.tables.user_trade_logs = [log];
     const sold = await readGoalSales(TODAY, readers());
     expect(sold?.parcels).toEqual([]);

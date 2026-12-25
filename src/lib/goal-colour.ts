@@ -1,5 +1,6 @@
 import { addDays, addMonths } from '@/lib/goal';
 import { BACKWARDS_MEANING, BACKWARDS_PCT, goingBackwards, type Backwards, type HeldLot, type PriceBook } from '@/lib/goal-backwards';
+import { datedByPurchase, tellableBuys, type LoggedBuy } from '@/lib/goal-lots';
 import { wholeMoneyNamed } from '@/lib/money-named';
 import { currencyOf } from '@/lib/portfolio-totals';
 import type { SoldShares } from '@/lib/true-return/sold-shares';
@@ -16,6 +17,7 @@ import type { PortfolioHolding } from '@/types/scanner';
  * still counts for the months it fell in, and the colour does not go because it was sold. The sales are the ones
  * main's own rule counts (`everySale`), read in goal-colour-read.ts. A sale in that time that cannot be counted
  * means no colour at all, and the share is named. A holding taken off by hand leaves no sale to read.
+ * A sale recorded in Ask comes off the holding's average, so that share's later purchases are told apart (goal-lots.ts).
  * A share Lyra no longer covers has no price to read and is left out.
  */
 
@@ -36,7 +38,11 @@ export function colourSales(sold: Pick<SoldShares, 'parcels' | 'leftOut'>, today
     if (parcel.soldOn <= since) continue;
     const shares = parcel.sharesToday;
     if (!(shares > 0) || !(parcel.cost > 0) || !(parcel.worth >= 0)) return { unread: parcel.symbol };
-    lots.push({ symbol: parcel.symbol, currency: parcel.currency, quantity: shares, boughtPrice: parcel.cost / shares, boughtOn: parcel.boughtOn, soldOn: parcel.soldOn, soldPrice: parcel.worth / shares });
+    lots.push({
+      symbol: parcel.symbol, currency: parcel.currency, quantity: shares, boughtPrice: parcel.cost / shares, boughtOn: parcel.boughtOn, soldOn: parcel.soldOn, soldPrice: parcel.worth / shares,
+      // Split since: its purchases were logged in the old shares, so they are not told apart.
+      ...(parcel.atAverage && shares === parcel.shares ? { atAverage: true } : {}),
+    });
   }
   return { lots };
 }
@@ -105,10 +111,10 @@ export function figureSince(state: 'amber' | 'red', today: string): string {
 }
 
 /** The colour for a book today. A share whose split could not be read has no count to trust, so there is no colour and it is named. */
-export function goalColour(holdings: PortfolioHolding[], closes: Record<string, CloseSeries | null | undefined>, rate: (currency: string) => number | null, today: string, /** Shares sold in the past months (`colourSales`). */ sold: readonly HeldLot[] = []): GoalColour {
+export function goalColour(holdings: PortfolioHolding[], closes: Record<string, CloseSeries | null | undefined>, rate: (currency: string) => number | null, today: string, /** Shares sold in the past months (`colourSales`). */ sold: readonly HeldLot[] = [], /** Purchases logged in that time, of the shares sold at an average. */ buys: readonly LoggedBuy[] = []): GoalColour {
   const unclear = holdings.find((holding) => counted(holding) && (holding.splitUnclear || holding.splitCheck));
   if (unclear) return { state: 'unreadable', symbol: unclear.symbol, missing: 'split' };
-  const lots = [...heldLots(holdings), ...sold];
+  const lots = datedByPurchase([...heldLots(holdings), ...sold], tellableBuys(buys, holdings), salesSince(today));
   if (lots.length === 0) return { state: 'neutral' };
   const result = goingBackwards(lots, priceBook(closes, rate), today);
   // A share bought during a month starts it at what was paid. With none saved, that is what is missing, not a price Lyra failed to read.

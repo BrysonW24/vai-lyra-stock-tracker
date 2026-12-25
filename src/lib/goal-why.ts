@@ -3,6 +3,7 @@ import type { HeldLot } from '@/lib/goal-backwards';
 import { closeOn, type CloseSeries } from '@/lib/goal-colour';
 import { depositToAsk, dueDay, type DepositMonth } from '@/lib/goal-deposits';
 import type { SavedGoal } from '@/lib/goal-input';
+import { datedByPurchase, tellableBuys, type LoggedBuy } from '@/lib/goal-lots';
 import { longDay, monthName, shortDay } from '@/lib/goal-monthly';
 import { currencyOf } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -113,14 +114,7 @@ export function firstLookOf(goal: SavedGoal, path: Pick<PathNow, 'firstLook'>): 
   return { added: goal.monthlyAddition, grew: by - goal.startAmount - goal.monthlyAddition };
 }
 
-/** A purchase logged since the path started. */
-export interface LoggedBuy {
-  symbol: string;
-  currency: string;
-  day: string;
-  shares: number;
-  price: number;
-}
+export type { LoggedBuy };
 
 /** Shares held or sold since the path started, with what one is worth today or went for. */
 interface WhyLot extends HeldLot {
@@ -150,28 +144,15 @@ export interface SharesMoved {
 }
 export type SharesSince = SharesMoved | { unread: WhyUnread };
 
-const TINY = 1e-6;
 /** A holding that can be in the total: held, and still covered. */
 const inTotal = (holding: PortfolioHolding) => holding.quantity > 0 && !holding.retired;
 /** The shares whose past closes the page needs. */
 export const whySymbols = (holdings: readonly PortfolioHolding[], sold: readonly HeldLot[]): string[] => [...new Set([...holdings.filter(inTotal), ...sold].map(({ symbol }) => symbol))];
 
-/**
- * A holding keeps one day and one average price, so a share bought more of since then would all count from the first
- * day. The purchases logged since are taken out as shares of their own, each from the price paid. Only where they
- * can be told apart: one holding of that share, no split since, and no more logged than is held.
- */
-function lotsOf(holding: PortfolioHolding, holdings: readonly PortfolioHolding[], buys: readonly LoggedBuy[], startDate: string): WhyLot[] {
-  const whole: WhyLot = {
-    symbol: holding.symbol, currency: currencyOf(holding), quantity: holding.quantity, boughtPrice: holding.averagePrice,
-    boughtOn: holding.purchaseDate ? holding.purchaseDate.slice(0, 10) : null, now: Number.isFinite(holding.currentPrice) ? holding.currentPrice : null,
-  };
-  if (whole.boughtOn === null || whole.boughtOn > startDate || holding.splitNote || holdings.filter((other) => other.symbol === holding.symbol).length > 1) return [whole];
-  const since = buys.filter((buy) => buy.symbol === whole.symbol && buy.currency === whole.currency && buy.day > startDate && buy.shares > 0 && buy.price > 0);
-  const left = whole.quantity - since.reduce((sum, buy) => sum + buy.shares, 0);
-  if (left < -TINY) return [whole];
-  return [...(left > TINY ? [{ ...whole, quantity: left }] : []), ...since.map((buy) => ({ ...whole, quantity: buy.shares, boughtPrice: buy.price, boughtOn: buy.day }))];
-}
+const heldLot = (holding: PortfolioHolding): WhyLot => ({
+  symbol: holding.symbol, currency: currencyOf(holding), quantity: holding.quantity, boughtPrice: holding.averagePrice,
+  boughtOn: holding.purchaseDate ? holding.purchaseDate.slice(0, 10) : null, now: Number.isFinite(holding.currentPrice) ? holding.currentPrice : null,
+});
 
 /**
  * What each share did since the path started, read as goal-backwards.ts reads a month: from its close on that day, or
@@ -192,7 +173,8 @@ export function sharesSince({ holdings, sold, buys, closes, rate, startDate }: {
   const unread = (symbol: string, missing: WhyMissing): SharesSince => ({ unread: { symbol, missing } });
   const unclear = held.find((holding) => holding.splitUnclear || holding.splitCheck);
   if (unclear) return unread(unclear.symbol, 'split');
-  const lots: WhyLot[] = [...held.flatMap((holding) => lotsOf(holding, held, buys, startDate)), ...sold.map((lot) => ({ ...lot, now: lot.soldPrice ?? null }))];
+  // A share bought more of since then would all count from the first day, so each purchase logged since is counted from its own price.
+  const lots = datedByPurchase<WhyLot>([...held.map(heldLot), ...sold.map((lot) => ({ ...lot, now: lot.soldPrice ?? null }))], tellableBuys(buys, held), startDate);
   let moved = 0;
   let basis = 0;
   const bySymbol = new Map<string, ShareMove>();

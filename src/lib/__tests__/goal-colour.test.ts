@@ -318,6 +318,28 @@ describe('the read before Home is drawn', () => {
     expect(asked).toEqual(['TST2', 'TST1.AX']);
   });
 
+  it('reads the purchases beside a sale at an average, so shares sold and bought back are not there twice', async () => {
+    const fall = fallingFor(40);
+    const own = { ...input, holdings: [holding()] };
+    const read = reads({ 'TST1.AX': fall });
+    const asks: string[] = [];
+    // 100 sold ten days ago at 94, and 100 bought back five days ago at 93.
+    const back = { symbol: 'TST1.AX', currency: 'AUD', day: addDays(TODAY, -5)!, shares: 100, price: 93 };
+    const readBuys = async (since: string) => (asks.push(since), [back]);
+    const readSales = async () => sold([parcel(10, fall, { atAverage: true })]);
+    const found = await readGoalColour(own, { read, readSales, readBuys });
+    // From 98.2 a month ago: 100 x (94 - 98.2), then 100 x (92 - 93), on 9,820 and 9,300. It is 520 lost on 19,120.
+    expect(found).toMatchObject({ state: 'amber', withSold: true });
+    expect((found as { changePct: number }).changePct).toBeCloseTo((-520 / 19_120) * 100, 6);
+    expect(asks).toEqual([salesSince(TODAY)]);
+    // Purchases that could not be read are never none.
+    expect(await readGoalColour(own, { read, readSales, readBuys: async () => null })).toBeNull();
+    // With no such sale nothing more is asked for.
+    await readGoalColour(own, { read, readSales: async () => sold([parcel(10, fall)]), readBuys });
+    await readGoalColour(own, { read, readSales: noSales, readBuys });
+    expect(asks).toHaveLength(1);
+  });
+
   it('gives no colour and asks for no closes when a sale in that time cannot be counted, or the sales could not be read', async () => {
     asked.length = 0;
     const falling = reads({ 'TST1.AX': fallingFor(120), TST2: flat });

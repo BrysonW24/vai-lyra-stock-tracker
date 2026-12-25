@@ -23,6 +23,8 @@ export interface HeldLot {
   boughtOn: string | null;
   soldOn?: string | null;
   soldPrice?: number | null;
+  /** Sold off a holding that keeps one average price and its first purchase day (goal-lots.ts). */
+  atAverage?: boolean;
 }
 
 export interface PriceBook {
