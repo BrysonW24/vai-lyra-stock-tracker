@@ -28,6 +28,8 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     timezoneId: 'Australia/Sydney',
     locale: 'en-AU',
+    // A press that cannot land says why in 20 seconds, and not after the test's whole two minutes.
+    actionTimeout: 20_000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
