@@ -1379,9 +1379,9 @@ const CELL_TINT: Partial<Record<keyof typeof TONE, string>> = { up: 'bg-positive
  * while the names scroll sideways on a phone. The caller formats every figure.
  *
  * `tight` is for short columns that must all show at once, as the four spans of kit-charts-lyra-draw-1-v3.html ("1D",
- * "1W", "1M", "3M"): the columns shrink to their figures and the words are 12px. Four figures of up to six characters
- * ("+12.4%") fit a 320 phone. The names take the room that is left: one as long as "Semiconductors" is whole from 360
- * wide and goes on to a second line at 320. Longer figures still scroll.
+ * "1W", "1M", "3M"): the columns shrink to their figures, and the words are 14px, or 12px under 375 wide. Four figures
+ * of up to six characters ("+12.4%") fit a 320 phone. The names take the room that is left, so a word as long as
+ * "Semiconductors" beside four such figures can go on to a second line. Longer figures still scroll.
  *
  * `tinted` fills the cell in place of colouring the figure, as New or lasting is drawn on the same sheet: green where the
  * price rose, red where it fell, the figure in ink. The tint says which way and never how far, so every figure keeps its
@@ -1413,7 +1413,7 @@ export function CompareTable({
   const shown = names.slice(0, 6);
   return (
     <div className="overflow-x-auto">
-      <table data-tight={tight || undefined} className={`w-full border-collapse ${tight ? 'text-small' : 'text-sm'}`}>
+      <table data-tight={tight || undefined} className={`w-full border-collapse ${tight ? 'text-small min-[375px]:text-sub' : 'text-sm'}`}>
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
