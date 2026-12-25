@@ -31,7 +31,10 @@ function database(tables: Record<string, Row[] | 'broken'>) {
       const stored = tables[table] ?? [];
       let rows = stored === 'broken' ? [] : stored;
       const query: Row = {
-        select: () => query, order: () => query,
+        select: () => query,
+        not: (column: string) => ((rows = rows.filter((row) => row[column] !== null)), query),
+        // Newest first, with a missing day before every other, as Postgres orders them.
+        order: (column: string) => ((rows = [...rows].sort((a, b) => (a[column] === null ? -1 : b[column] === null ? 1 : String(b[column]).localeCompare(String(a[column]))))), query),
         eq: (column: string, value: unknown) => ((rows = rows.filter((row) => row[column] === value)), query),
         overlaps: (column: string, values: string[]) => ((rows = rows.filter((row) => (row[column] as string[]).some((one) => values.includes(one)))), query),
         limit: (count: number) => ((rows = rows.slice(0, count)), query),
@@ -67,6 +70,13 @@ describe('what the list reads', () => {
     expect((await eventsFor(database({}), 'NVDA', NOW)).failed).toEqual(['results']);
     kept.quarters.mockResolvedValue({ cik: 1, newestEnd: null, quarters: [] });
     expect((await eventsFor(database({}), 'NVDA', NOW)).failed).toEqual([]);
+  });
+
+  it('keeps every dated contract when many are stored with no day', async () => {
+    const undated = Array.from({ length: MOST_OF_A_KIND }, (_, n) => award('', 100 + n, { award_date: null }));
+    const read = await eventsFor(database({ gov_awards: [...undated, award('2026-01-15', 1), award('2025-01-15', 2)] }), 'NWR', NOW);
+    expect(read.items.map((item) => item.day)).toEqual(['2026-01-15', '2025-01-15']);
+    expect(read.cut).toBe(false);
   });
 
   it('asks nothing for an ASX company, and says when a kind was cut short', async () => {

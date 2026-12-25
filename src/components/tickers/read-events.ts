@@ -26,6 +26,7 @@ interface Query extends PromiseLike<{ data: unknown; error: unknown }> {
   eq(column: string, value: unknown): Query;
   in(column: string, values: readonly string[]): Query;
   overlaps(column: string, values: string[]): Query;
+  not(column: string, operator: string, value: unknown): Query;
   order(column: string, options: { ascending: boolean }): Query;
   limit(count: number): Query;
 }
@@ -59,7 +60,8 @@ export async function eventsFor(db: Db | null, symbol: string, now = new Date())
       .eq('symbol', name).eq('planned', false).order('filed_on', { ascending: false }).limit(MOST_OF_A_KIND)),
     db && rowsOf(() => table('gov_awards')
       .select('kind, agency, recipient, tickers, amount_usd, award_date, summary, source_url, read_at')
-      .overlaps('tickers', [name]).order('award_date', { ascending: false }).limit(MOST_OF_A_KIND)),
+      // A contract can be stored with no day, and those come first in this order: they would use up the limit.
+      .overlaps('tickers', [name]).not('award_date', 'is', null).order('award_date', { ascending: false }).limit(MOST_OF_A_KIND)),
     keptQuarters(name).catch(() => null),
     keptFilingIndex(name).catch(() => null),
   ]);
