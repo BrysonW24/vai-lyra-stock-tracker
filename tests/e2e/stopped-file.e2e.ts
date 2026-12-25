@@ -65,6 +65,26 @@ test('a visit that never happens leaves the page up, and it says a file did not 
   expect(seen).toEqual(['/watchlist', '/portfolio']);
 });
 
+test('a page that lost a file to a bad connection, and is not being left, still says so', async ({ page }) => {
+  await asReturningVisitor(page);
+  const seen = visits(page);
+  // The connection drops this one file. The server still has it.
+  await page.route((url) => url.searchParams.has('lost'), (route) => (route.request().method() === 'HEAD' ? route.continue() : route.abort('connectionreset')));
+  await page.goto('/watchlist');
+  await page.evaluate(() => {
+    const own = document.querySelector<HTMLScriptElement>('script[src*="/_next/static/chunks/"]')!;
+    const file = document.createElement('script');
+    file.src = `${own.src.split('?')[0]}?lost`;
+    document.head.append(file);
+  });
+
+  const bar = page.locator('#lyra-updated');
+  await expect(bar).toContainText('Lyra could not load part of this page', { timeout: 30_000 });
+  expect(seen, 'it never reloads by itself for a file the server still has').toEqual(['/watchlist']);
+  await bar.getByRole('button', { name: 'Reload', exact: true }).click();
+  await expect.poll(() => seen).toEqual(['/watchlist', '/watchlist']);
+});
+
 test('a page file that has gone after a release still reloads the page once', async ({ page }) => {
   await asReturningVisitor(page);
   const seen = visits(page);
