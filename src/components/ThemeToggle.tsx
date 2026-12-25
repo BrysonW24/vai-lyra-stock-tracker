@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Chips } from "@/components/ScreenKitForms";
+import { PicturePair, ThemePicture } from "@/components/account/PicturePair";
 import { getStoredTheme, setTheme, type Theme } from "@/lib/theme";
 
 /**
- * The Theme choice on Account > Appearance, as the kit's chips: Light, then Dark. Lyra is light until a
+ * The Theme choice on Account > Appearance, as two small pictures: Light, then Dark. Lyra is light until a
  * reader chooses otherwise. Reads the stored theme on mount (the no-FOUC script already applied it to
- * <html>), and writes both localStorage (`lyra-theme`) and the <html> attribute on change. Neither chip
+ * <html>), and writes both localStorage (`lyra-theme`) and the <html> attribute on change. Neither
  * is pressed until the saved theme is read, so a reader who saved Dark never sees Light pressed first.
  */
 export function ThemeToggle() {
@@ -23,14 +23,13 @@ export function ThemeToggle() {
   }
 
   return (
-    <Chips
+    <PicturePair
       label="Theme"
-      even
       value={theme}
       onChange={choose}
       options={[
-        { value: "light", label: "Light" },
-        { value: "dark", label: "Dark" },
+        { value: "light", label: "Light", picture: <ThemePicture theme="light" /> },
+        { value: "dark", label: "Dark", picture: <ThemePicture theme="dark" /> },
       ]}
     />
   );

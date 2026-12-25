@@ -49,7 +49,7 @@ import { HOME_WIDE_COOKIE, parseHomeWide } from '@/lib/home-width';
 import { getDashboardData, getSampleBook, getSampleWatchlist } from '@/lib/data';
 import { TOUR_BOOK_COOKIE, TOUR_NAMES_COOKIE, tourShown } from '@/lib/looking-around';
 import { TourHomeBook, TourHomeDate, TourHomeFoot, TourHomeNext, TourHomeSwitch, TourHomeWatching } from '@/components/simple/TourHome';
-import { getMarketContextLive, getMacroContextLive, getFxRatesLive } from '@/lib/market-context-live';
+import { getMarketContextLive, getMacroContextLive } from '@/lib/market-context-live';
 import { getSetupStatus } from '@/lib/setup-status';
 import { onTourNow } from '@/lib/looking-around-server';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
@@ -69,7 +69,7 @@ import { MarketMapLoader } from '@/components/market/MarketMapLoader';
 import { MarketMapPending } from '@/components/market/MarketMapCard';
 import { SimpleNewThisWeek, SimpleNewThisWeekLoader } from '@/components/simple/SimpleNewThisWeek';
 import { SimpleThemesLoader, SimpleThemesPending } from '@/components/simple/SimpleThemes';
-import { HomeWorld } from '@/components/simple/SimpleWorld';
+import { HomeMarkets } from '@/components/simple/SimpleMarkets';
 import { governmentBackedCount } from '@/lib/small-cap-lifecycle';
 import { leadingThemes } from '@/lib/world-radar';
 
@@ -103,9 +103,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // so the server render waits on the slowest, not the sum.
   const dashboard = getDashboardData();
   const goalRead = readSavedGoal();
-  const rates = getFxRatesLive().catch(() => null);
   const money = getUserConstraints().catch(() => null);
-  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, fx, account, savedGoal, next, watchReasons, goalMonths, goalColour] = await Promise.all([
+  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, account, savedGoal, next, watchReasons, goalMonths, goalColour] = await Promise.all([
     dashboard,
     getMarketContextLive(),
     getMacroContextLive(),
@@ -119,8 +118,6 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     // demo feed, which may only render on the demo tour - never against a real book.
     getIntelligenceLive().catch(() => null),
     getSessionUser().catch(() => null),
-    // The day's AUD/USD, so a book in two currencies has one total (row 297); null keeps them beside it.
-    rates,
     getHomeAccount(),
     goalRead,
     getNextReader(),
@@ -129,9 +126,9 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     // What the reader said about their monthly amount, so the goal card's one question is in the page as drawn.
     readGoalMonths(),
     // Amber or red in the goal card, read before the page is drawn so the card holds still. Only for a reader's own book with a goal saved.
-    // It starts as soon as the holdings and the goal are read: the sales and the closes need neither the rate nor the settings.
+    // It starts as soon as the holdings and the goal are read, with the day's rate that read carries (the one the totals use): the sales and the closes do not wait for the settings.
     Promise.all([dashboard, goalRead]).then(([read, saved]) =>
-      saved.state === 'saved' && read.mode === 'supabase' && !read.unavailable ? readGoalColour({ holdings: read.portfolio, fx: rates, baseCurrency: money.then((own) => own?.baseCurrency ?? null), today: localDayIso(new Date()) }) : null,
+      saved.state === 'saved' && read.mode === 'supabase' && !read.unavailable ? readGoalColour({ holdings: read.portfolio, fx: read.fx ?? null, baseCurrency: money.then((own) => own?.baseCurrency ?? null), today: localDayIso(new Date()) }) : null,
     ),
   ]);
   // Only a visitor on Look around has these: their Home opens on the sample.
@@ -151,7 +148,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const currencyNotice = baseCurrency === null && (
     <CurrencyNotSet holdings={data.portfolio} hasCash={(constraints?.cashAvailable ?? 0) > 0} />
   );
-  const book = bookTotals(data.portfolio, baseCurrency, cashAvailable, fx);
+  // The same day's rate as the first card's total (`data.fx`), so the two figures on this page agree.
+  const book = bookTotals(data.portfolio, baseCurrency, cashAvailable, data.fx ?? null);
   const inBase = book.currency === baseCurrency;
   const goalCurrency = savedGoal.state === 'saved' ? savedGoal.goal.currency : baseCurrency;
   const equity = book.value + cashAvailable;
@@ -276,6 +274,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     // A public scan may be available even when the reader has no account.
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },
     calmWidget('setups'),
+    // Third on Home, as home-v3.html draws it. The closes are recorded in the database, so Solo and the sample have none.
+    { id: 'world', node: data.mode === 'supabase' ? <HomeMarkets /> : null },
     calmWidget('movers'),
     // Counted from Lyra's own stored reads, so only an account that has them gets the card.
     { id: 'new-this-week', node: data.mode === 'supabase' ? <Suspense fallback={<SimpleNewThisWeek />}><SimpleNewThisWeekLoader data={data} /></Suspense> : null },
@@ -296,7 +296,6 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'date-weather', node: <SimpleDateWeather /> },
     { id: 'daily-brief', node: <DailyBriefCard data={data} market={marketContext} events={reportDates} /> },
     { id: 'market-story', node: <MarketStoryCard /> },
-    { id: 'world', node: <HomeWorld /> },
     calmWidget('economy'),
     { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} tickers={data.tickers} events={reportDates} /> },
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} run={data.latestRun} demo={data.mode === 'demo'} /> },

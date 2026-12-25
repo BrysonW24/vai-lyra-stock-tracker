@@ -279,8 +279,15 @@ describe("Solo's first card, before the app starts", () => {
     expect(after).toEqual(before);
   });
 
-  it('keeps no room for a chart it will not draw, for someone who owns something listed outside the US', () => {
+  it('keeps the chart, from the first drawing, for someone who owns US and Australian shares: both go in one line', () => {
     store.set('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 }, { symbol: 'BHP.AX', quantity: 1, averageBuyPrice: 40 }]));
+    const { before, after } = card();
+    expect(before).toEqual(['1W', '1M', '1Y', 'Since bought', 'row', '/portfolio']);
+    expect(after).toEqual(before);
+  });
+
+  it('keeps no room for a chart it will not draw, for someone who owns nothing listed in the US', () => {
+    store.set('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'BHP.AX', quantity: 1, averageBuyPrice: 40 }, { symbol: 'CBA.AX', quantity: 1, averageBuyPrice: 150 }]));
     expect(card()).toEqual({ before: ['/portfolio'], after: ['/portfolio'] });
   });
 

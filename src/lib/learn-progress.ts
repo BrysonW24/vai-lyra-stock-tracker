@@ -50,6 +50,18 @@ export function loadLearnProgress(store: Storage | null = storage()): LearnProgr
   }
 }
 
+/** Whether this device's progress is out of reach: its store is blocked, or what it holds is not readable. Nothing kept yet is not that. */
+export function learnProgressUnread(store: Storage | null = storage()): boolean {
+  if (!store) return true;
+  try {
+    const raw = store.getItem(LEARN_PROGRESS_KEY);
+    if (raw) JSON.parse(raw);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 /** Mark a lesson finished today. The one write: called when a lesson reaches its win card. */
 export function markLessonDone(trackId: string, n: number, now: Date = new Date(), store: Storage | null = storage()): LearnProgress {
   const progress = loadLearnProgress(store);
@@ -108,4 +120,24 @@ export function thisWeek(progress: LearnProgress, now: Date = new Date()): Array
     const date = localDay(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + index));
     return { day, date, learned: finished.has(date) };
   });
+}
+
+/**
+ * How many written lessons were done by the end of each day, from the day before the first one to today, or
+ * null until lessons were finished on two different days. A lesson taken again counts from its latest day,
+ * the only one kept. A day later than today (a clock put back) counts as today.
+ */
+export function lessonsOverTime(progress: LearnProgress, now: Date = new Date()): Array<{ date: string; learned: number }> | null {
+  const today = localDay(now);
+  const finished = TRACKS.flatMap((track) => track.lessons.map((_, index) => progress.done[lessonKey(track.id, index + 1)]))
+    .filter((day): day is string => Boolean(day))
+    .map((day) => (day > today ? today : day));
+  if (new Set(finished).size < 2) return null;
+  const [year, month, day] = finished.reduce((least, each) => (each < least ? each : least)).split('-').map(Number) as [number, number, number];
+  const days: Array<{ date: string; learned: number }> = [];
+  for (let step = -1; ; step += 1) {
+    const date = localDay(new Date(year, month - 1, day + step));
+    days.push({ date, learned: finished.filter((each) => each <= date).length });
+    if (date >= today) return days;
+  }
 }

@@ -1,0 +1,7 @@
+{
+  "title": "Edit on a holding opens that holding",
+  "highlights": [
+    "Tapping Edit on a holding you have opened in Portfolio now opens that holding's own form, with its shares, price and purchase date filled in. Before, it opened your whole list and you had to find the company and tap Edit again.",
+    "A company you bought more than once still opens your list."
+  ]
+}

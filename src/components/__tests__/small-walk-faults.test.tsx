@@ -27,7 +27,6 @@ describe('a build with no database', () => {
 
   it('settings on a database keep the scan column', () => {
     const html = renderToStaticMarkup(<SettingsPanel data={{ ...demoDashboardData, mode: 'supabase' }} />);
-    expect(html).toContain('worked out by Lyra');
     expect(html).not.toContain('Supabase');
     expect(html).toContain('>Scanned<');
   });

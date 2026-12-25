@@ -10,7 +10,7 @@ import { formatNumber } from '@/lib/format';
 import { DEFAULT_DAY_ZONE, dayLabel } from '@/lib/local-day';
 import { NEAR_LOW_PCT, RSI_BAND } from '@/lib/reading-words';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
-import { MIN_SAMPLE_FOR_CONFIDENCE, WIN_THRESHOLD_PCT, dateWithAge, type TrackRecordGroup } from '@/lib/track-record';
+import { MIN_SAMPLE_FOR_CONFIDENCE, WIN_THRESHOLD_PCT, dateWithAge, roseCount, type TrackRecordGroup } from '@/lib/track-record';
 import type { ScoreBreakdown, SignalRow, SignalStatus } from '@/types/scanner';
 import { FIRST_SCAN, isKnown, NO_CHANGE, STATUS_WORD } from '@/lib/score-words';
 import { readBasis, sinceRead } from '@/components/tickers/ScanDeltaPanel';
@@ -119,7 +119,8 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
     if (record.kind === 'error') return { second: 'Lyra could not read the track record.', value: 'Data unavailable' };
     if (!counted) return { second: `No ${plural} have a 20-day result yet.` };
     // The render's own words. How many results stand behind the rate is one tap deeper, under How this is counted.
-    return { second: 'Over 20 days · Track Record', value: rate === null ? 'Too few to judge' : `${rate} of 100 rose` };
+    // Under the minimum the count itself is said, "4 of 6 rose": a rate made of a handful would read as a result.
+    return { second: 'Over 20 days · Track Record', value: rate === null ? `${formatNumber(roseCount(counted) ?? 0, 0)} of ${count} rose` : `${rate} of 100 rose` };
   };
   return (
     <ListCard title={isSetup ? 'How this setup has done' : 'How names like this have done'}>
@@ -133,7 +134,9 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
         <OpeningRow name="How this is counted">
           <div className="space-y-[8px]">
             {rate === null ? (
-              <p>Only {count} {counted.n === 1 ? `${plural.slice(0, -1)} has` : `${plural} have`} a 20-day result so far.</p>
+              <p>
+                {formatNumber(roseCount(counted) ?? 0, 0)} of the {count} with a 20-day result rose more than {WIN_THRESHOLD_PCT}%.
+              </p>
             ) : (
               <>
                 <p>

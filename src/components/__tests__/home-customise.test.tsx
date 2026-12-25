@@ -48,7 +48,7 @@ describe('Customise Home', () => {
     fireEvent.click(screen.getByText('Customise'));
     const names = (group: string) => [...document.querySelectorAll(`[data-widget-group="${group}"] [data-off-widget] > span:not([aria-hidden])`)].map((name) => name.textContent).filter(Boolean);
     expect(names('markets')).toEqual([
-      'Australia tape', 'World marketsBy region', 'Evening briefing', "Today's market story", "Australia's economy", 'Countdown to big dates',
+      'Australia tape', 'Evening briefing', "Today's market story", "Australia's economy", 'Countdown to big dates',
       'Government money and themes', 'Daily brief',
     ]);
     expect(names('money')).toEqual(['Your goal and cash', 'Your holdings in depthTrend and spread', 'Names near your price levels', 'What to check next']);
@@ -107,8 +107,8 @@ describe('Customise Home', () => {
     const { container } = render(<CommandLayout sections={ids.map((id) => ({ id, node: <p>{id}</p> }))} />);
     const stack = (id: string) => Array.from(container.querySelector(`[data-widget="${id}"]`)!.parentElement!.children)
       .map((cell) => cell.getAttribute('data-widget'));
-    expect(stack('book')).toEqual(['book', 'setups', 'coming-up', 'alerts']);
-    expect(stack('watching')).toEqual(['watching', 'telegram', 'movers']);
+    expect(stack('book')).toEqual(['book', 'telegram', 'setups', 'coming-up', 'alerts']);
+    expect(stack('watching')).toEqual(['watching', 'movers']);
     fireEvent.click(screen.getByText('Customise'));
     fireEvent.click(button('Move Names you watch up'));
     expect(drawn().slice(0, 4)).toEqual(['markets-tape', 'watching', 'book', 'telegram']);

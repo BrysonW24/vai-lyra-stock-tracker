@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react';
 import { Fingerprint } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { Action, EmptyState, ListCard, PlainRow, SourceLine, Tag } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { getDashboardData } from '@/lib/data';
+import { MIN_TWIN_EVENTS } from '@/lib/twin/model';
 import { loadTwinReflection } from '@/lib/twin/repo';
 import type { TwinReflection } from '@/lib/twin/reflect';
 
@@ -92,8 +94,10 @@ export default async function TwinPage() {
     ? 'Your watchlist stays on this device'
     : twin?.hasEnoughData ? 'Private to you · From your watchlist and practice trades' : 'Private to you';
   const watch = <Action href="/watchlist" className="min-h-[44px]">Add a name to watch</Action>;
-  const empty = twin
-    ? { line: 'Lyra is still learning how you trade', action: watch }
+  // The reading is held back under the minimum (one watch would read as "100% of your activity"); how many it has is said.
+  const soFar = twin && twin.interactions > 0 ? `${twin.interactions} ${twin.interactions === 1 ? 'thing' : 'things'} so far, and it takes ${MIN_TWIN_EVENTS}.` : undefined;
+  const empty: { line: string; second?: string; action: ReactNode } = twin
+    ? { line: 'Lyra is still learning how you trade', second: soFar, action: watch }
     : !accounts
       ? { line: 'Trading profiles need an account', action: watch }
       : signedIn
@@ -105,7 +109,7 @@ export default async function TwinPage() {
         <PageHeader title="How you trade" sub="Learned from what you watch and practise" backHref="/" />
         {twin?.hasEnoughData ? <Reflection twin={twin} /> : (
           <section className="terminal-panel rounded-panel">
-            <EmptyState icon={Fingerprint} group="research" line={empty.line} action={empty.action} />
+            <EmptyState icon={Fingerprint} group="research" line={empty.line} second={empty.second} action={empty.action} />
           </section>
         )}
         <SourceLine source={source} />

@@ -92,6 +92,11 @@ describe('a book in two currencies with the day\'s exchange rate', () => {
   const holdings = buildLocalPortfolioHoldings(local, signals, { 'BHP.AX': { price: 45, currency: 'AUD' } });
   const fx = fxFromAudUsd(0.65, '10 Dec');
 
+  it('names who published the rate beside its day, when the rates say', () => {
+    const book = bookTotals(holdings, 'AUD', 0, { ...fx!, source: 'European Central Bank, worked out by Lyra from euro rates' });
+    expect(book.note).toContain('converted at 1.5385 AUD per USD (10 Dec, European Central Bank, worked out by Lyra from euro rates).');
+  });
+
   it('is one total in the account currency, and says the rate and the day', () => {
     const book = bookTotals(holdings, 'AUD', 0, fx);
     expect(book.currency).toBe('AUD');
