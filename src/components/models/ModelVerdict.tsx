@@ -69,6 +69,19 @@ function champion(verdicts: EvidenceVerdict[]): EvidenceVerdict | undefined {
   );
 }
 
+/** What the ranges on the verdict chart show. The figures are rewritten by each eval run, so words they no longer bear out are left off. */
+function rangeWords(verdicts: EvidenceVerdict[]): string[] {
+  const champions = verdicts.filter((v) => v.model === 'champion');
+  const references = verdicts.filter((v) => v.model === 'reference_scorecard');
+  const crossing = references.filter((v) => v.ci90[1] > CHANCE_LIFT);
+  return [
+    ...(champions.length > 0 && champions.every((v) => v.ci90[0] > CHANCE_LIFT) ? ["The champion's whole range is above 1.0."] : []),
+    ...(references.length === 2 && references.every((v) => v.lift < CHANCE_LIFT) && crossing.length === 1
+      ? ["The reference scorecard's two results are below it, though one range crosses the line."]
+      : []),
+  ];
+}
+
 /* --------------------------------- small UI atoms --------------------------------- */
 
 function Chip({ colour, rgb, children }: { colour: string; rgb: string; children: React.ReactNode }) {
@@ -98,18 +111,14 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
  */
 function ChartFrame({ width, most, children }: { width: number; /** The widest it may grow, for a small drawing in a wide card. */ most?: number; children: React.ReactNode }) {
   return (
-    <div className="w-full overflow-x-auto" data-chart-frame>
-      <div className="mx-auto" style={{ minWidth: width, maxWidth: most }}>{children}</div>
-    </div>
-  );
-}
-
-/** Under a drawing wider than a phone's card, so a part that is off the side is not taken for missing. */
-function WideChart({ children }: { children: React.ReactNode }) {
-  return (
     <div className="[container-type:inline-size]">
-      {children}
-      <p className="mt-2 text-xs text-ink-3 [@container(min-width:720px)]:hidden">Slide the chart sideways to see all of it.</p>
+      <div className="w-full overflow-x-auto" data-chart-frame>
+        <div className="mx-auto" style={{ minWidth: width, maxWidth: most }}>{children}</div>
+      </div>
+      {/* No height at all once the card (100cqw) is as wide as the drawing, whatever that width is. */}
+      <div data-slides-under={width} className="overflow-hidden" style={{ maxHeight: `calc((${width}px - 100cqw) * 999)` }}>
+        <p className="pt-2 text-xs text-ink-3">Slide the chart sideways to see all of it.</p>
+      </div>
     </div>
   );
 }
@@ -180,7 +189,7 @@ function PrecisionBars({ verdicts }: { verdicts: EvidenceVerdict[] }) {
   const bars = raw.filter((b): b is Bar => b !== null);
   const base = ch?.baseRate ?? null;
   if (!bars.length) return null;
-  const W = 256;
+  const W = 240;
   const H = 218;
   const padT = 24;
   const padB = 30;
@@ -219,7 +228,7 @@ function PrecisionBars({ verdicts }: { verdicts: EvidenceVerdict[] }) {
 
 function CalibrationChart({ bins }: { bins: CalibrationBin[] }) {
   if (bins.length < 2) return null;
-  const W = 256;
+  const W = 240;
   const H = 210;
   const pad = 32;
   const hi = Math.max(0.28, ...bins.map((b) => Math.max(b.predicted, b.actual))) * 1.05;
@@ -273,7 +282,7 @@ function CohortTimeline({ cohorts }: { cohorts: { dev: CohortRow[]; holdout: Coh
   const grid = [0, 0.2, 0.4].filter((g) => g <= ymax);
   const bx = padL + cohorts.dev.length * colW;
   return (
-    <div className="w-full overflow-x-auto">
+    <ChartFrame width={W}>
       <svg viewBox={`0 0 ${W} ${H}`} width={W} className="block h-auto font-mono" role="img" aria-label="Per-quarter precision against the chance null, dev walk-forward then one-shot holdout">
         {grid.map((g) => (
           <g key={`g${g}`}>
@@ -304,7 +313,7 @@ function CohortTimeline({ cohorts }: { cohorts: { dev: CohortRow[]; holdout: Coh
           );
         })}
       </svg>
-    </div>
+    </ChartFrame>
   );
 }
 
@@ -504,7 +513,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
       <div className="mt-4">
         <Eyebrow>The verdict {'–'} lift over chance, with uncertainty</Eyebrow>
         <div className="terminal-panel rounded-panel p-4">
-          <WideChart><VerdictChart verdicts={evidence.verdict} /></WideChart>
+          <VerdictChart verdicts={evidence.verdict} />
           <div className="mt-3 flex flex-wrap gap-4 font-mono text-xs text-ink-2">
             <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: C.champion }} />champion</span>
             <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: C.challenger }} />challenger</span>
@@ -513,8 +522,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
           </div>
         </div>
         <p className="mt-2 font-mono text-xs leading-relaxed text-ink-2">
-          Right of the chance line beats random selection. The champion clears 1.0 on both splits; both reference
-          incumbents sit fully below it {'–'} their top picks contain fewer winners than random.
+          {['Right of the chance line beats random selection.', ...rangeWords(evidence.verdict)].map((line) => <span key={line} className="block">{line}</span>)}
         </p>
       </div>
 
@@ -540,7 +548,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
         <div className="mt-4">
           <Eyebrow>Regime honesty {'–'} precision quarter by quarter</Eyebrow>
           <div className="terminal-panel rounded-panel p-4">
-            <WideChart><CohortTimeline cohorts={evidence.cohorts} /></WideChart>
+            <CohortTimeline cohorts={evidence.cohorts} />
             <div className="mt-3 flex flex-wrap gap-4 font-mono text-xs text-ink-2">
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: C.nul, opacity: 0.55 }} />dev walk-forward</span>
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: C.champion }} />one-shot holdout</span>
@@ -557,7 +565,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
         <div className="mt-4">
           <Eyebrow>What real data taught the model</Eyebrow>
           <div className="terminal-panel rounded-panel p-4">
-            <WideChart><WeightFlip weights={evidence.weights} /></WideChart>
+            <WeightFlip weights={evidence.weights} />
             <div className="mt-3 flex flex-wrap gap-4 font-mono text-xs text-ink-2">
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: C.champion }} />learned {'·'} helps</span>
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: C.refuted }} />learned {'·'} hurts</span>
@@ -577,7 +585,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
         <div className="mt-4">
           <Eyebrow>How the number was earned</Eyebrow>
           <div className="terminal-panel rounded-panel p-4">
-            <WideChart><LeakageChart steps={evidence.leakage} /></WideChart>
+            <LeakageChart steps={evidence.leakage} />
             <p className="mt-3 border-l-2 border-positive pl-3 font-mono text-xs leading-relaxed text-ink-2">
               <strong className="text-ink">Standing rule:</strong> any lift above ~2{'×'} from this feature set
               triggers a mandatory leakage decomposition before the number is reported anywhere.
