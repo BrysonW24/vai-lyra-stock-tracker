@@ -95,6 +95,33 @@ describe('where the prices under a total of holdings are from', () => {
     expect(heldPriceWords([held('NVDA', { priceAsOf: '2026-12-23T17:00:00Z' })], new Date('2026-12-23T17:20:00Z'))).toBe('Share prices: Yahoo Finance, session open');
     expect(heldPriceWords([held('NVDA', { priceBarDay: '2026-12-23', priceFinal: false })], new Date('2026-12-23T17:20:00Z'))).toBe('Share prices: Yahoo Finance, session open');
   });
+  it('calls a session open only until its exchange shuts, by its own hours', () => {
+    const at = (symbol: string, priceAsOf: string, read: string, over: Partial<PortfolioHolding> = {}) => heldPriceWords([held(symbol, { priceAsOf, ...over })], new Date(read));
+    // 4:10pm in Sydney on Wednesday, read at 8pm.
+    expect(at('BHP.AX', '2026-12-23T05:10:00Z', '2026-12-23T09:00:00Z')).toBe("Share prices: Yahoo Finance, Wednesday's close");
+    // The scan's last bar of the day in New York is stamped 3:30pm, when it opened, and ends at the close.
+    expect(at('NVDA', '2026-12-23T20:30:00Z', '2026-12-23T20:45:00Z')).toBe('Share prices: Yahoo Finance, session open');
+    expect(at('NVDA', '2026-12-23T20:30:00Z', '2026-12-23T21:30:00Z')).toBe("Share prices: Yahoo Finance, Wednesday's close");
+    // New York shut at 1pm on Christmas Eve.
+    expect(at('NVDA', '2026-12-24T17:30:00Z', '2026-12-24T18:30:00Z')).toBe("Share prices: Yahoo Finance, Thursday's close");
+  });
+  it('never calls a price from the middle of a session its close', () => {
+    // Noon in New York on Wednesday, read after the close and again on Friday.
+    const noon = held('NVDA', { priceAsOf: '2026-12-23T17:00:00Z' });
+    expect(heldPriceWords([noon], new Date('2026-12-23T21:30:00Z'))).toBe("Share prices: Yahoo Finance, some from before Wednesday's close");
+    expect(words(noon)).toBe("Share prices: Yahoo Finance, some from before Wednesday's close");
+    expect(words(noon, held('AMD', { priceBarDay: '2026-12-24', priceFinal: true }))).toBe('Share prices: Yahoo Finance, from Wednesday to Thursday, some from before the close');
+    // 11am in New York on Thursday, with another share read in that open session.
+    expect(heldPriceWords([noon, held('AMD', { priceAsOf: '2026-12-24T15:55:00Z' })], new Date('2026-12-24T16:00:00Z'))).toBe('Share prices: Yahoo Finance, session open, the oldest from Wednesday');
+    // A scan row still marked open, read after its session ended.
+    expect(words(held('NVDA', { priceBarDay: '2026-12-23', priceFinal: false, priceAsOf: '2026-12-23T17:00:00Z' }))).toBe("Share prices: Yahoo Finance, some from before Wednesday's close");
+  });
+  it('does not call an exchange open when Lyra does not hold its hours', () => {
+    // Noon in London on Wednesday, read twenty minutes later and again on Friday.
+    const london = held('VOD.L', { priceAsOf: '2026-12-23T12:00:00Z' });
+    expect(heldPriceWords([london], new Date('2026-12-23T12:20:00Z'))).toBe('Share prices: Yahoo Finance, the day was not read for every price');
+    expect(words(london)).toBe("Share prices: Yahoo Finance, Wednesday's close");
+  });
   it('says so when one price has no day, gives both ends of two days, and leaves out what has no price', () => {
     const nvda = held('NVDA', { priceBarDay: '2026-12-24', priceFinal: true });
     expect(words(nvda, held('AMD'))).toBe('Share prices: Yahoo Finance, the day was not read for every price');

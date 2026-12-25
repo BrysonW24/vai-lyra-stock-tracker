@@ -1,7 +1,7 @@
 import { marketSessions, type MarketSession, type MoveSource } from '@/lib/home-words';
 import { localDayIso, sessionDayWords } from '@/lib/local-day';
 import { isPriced } from '@/lib/portfolio-totals';
-import { listingOf, priceAsOf, priceDayOf, priceSources } from '@/lib/price-as-of';
+import { lastFinishedSession, listingOf, priceAsOf, priceDayOf, priceSources } from '@/lib/price-as-of';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 
 /**
@@ -19,7 +19,7 @@ export function markPrice(signal: { close?: number | null; sample?: boolean } | 
  * An exchange's session, with the day of the oldest marked price when its marked prices are not all from one day, and
  * `undated` when one of them carries no day at all (`day` is then '' if none does).
  */
-export type MarkSession = MarketSession & { oldest?: string; undated?: boolean };
+export type MarkSession = MarketSession & { oldest?: string; undated?: boolean; /** The session is over, and a price in it is from before its close. */ early?: boolean };
 
 /**
  * The session each marked name's scan price is from, one for each exchange, so a screen that values shares at the mark
@@ -32,9 +32,12 @@ export function markSessions(data: Pick<DashboardData, 'signals' | 'unavailable'
   return sessionsBehind(data.signals.filter((signal) => marked.has(signal.symbol) && markPrice(signal) > 0));
 }
 
-function sessionsBehind(signals: readonly MoveSource[]): MarkSession[] {
+type DatedPrice = MoveSource & { early?: boolean };
+
+function sessionsBehind(signals: readonly DatedPrice[]): MarkSession[] {
   const oldest = new Map<string, string>();
   const undated = new Set<string>();
+  const early = new Set<string>();
   for (const signal of signals) {
     const [one] = marketSessions({ signals: [signal] });
     if (!one) {
@@ -42,30 +45,39 @@ function sessionsBehind(signals: readonly MoveSource[]): MarkSession[] {
       undated.add(listing.sessions ?? listing.place);
       continue;
     }
+    if (signal.early) early.add(one.market);
     const known = oldest.get(one.market);
     if (!known || one.day < known) oldest.set(one.market, one.day);
   }
   const dated = marketSessions({ signals }).map((session): MarkSession => {
     const first = oldest.get(session.market);
-    const range = first && first < session.day ? { ...session, oldest: first } : session;
+    const range = { ...session, ...(first && first < session.day ? { oldest: first } : {}), ...(early.has(session.market) ? { early: true } : {}) };
     return undated.has(session.market) ? { ...range, undated: true } : range;
   });
   const seen = new Set(dated.map((session) => session.market));
   return [...dated, ...[...undated].filter((market) => !seen.has(market)).sort().map((market): MarkSession => ({ market, open: false, day: '', undated: true }))];
 }
 
-/** A holding's price with the day it is from. Known by its stamp alone, it is from an open session only while `priceAsOf` gives it a time. */
-function heldPrice(holding: PortfolioHolding, now?: Date): MoveSource {
-  const { symbol, priceAsOf: stamp } = holding;
-  if (holding.priceBarDay) return { symbol, sessionDate: holding.priceBarDay, priceFinal: holding.priceFinal };
+/** The scan stamps an hourly bar with the time it opened, so the bar that ends at the close is stamped up to an hour before. */
+const BAR_MS = 3_600_000;
+
+/**
+ * A holding's price with the day it is from. Its session is open only until the exchange shuts, by its own hours. Once
+ * it has shut, a price that does not reach the close is `early`, never the close. An exchange whose hours Lyra does not
+ * hold is never called open.
+ */
+function heldPrice(holding: PortfolioHolding, now: Date = new Date()): DatedPrice {
+  const { symbol, priceAsOf: stamp, priceBarDay: barDay } = holding;
+  if (barDay && holding.priceFinal !== false) return { symbol, sessionDate: barDay };
   if (holding.priceSessionDate) return { symbol, sessionDate: holding.priceSessionDate };
-  const read = priceAsOf(stamp, symbol, now);
-  if (!stamp || !read) return { symbol };
+  const at = stamp ? Date.parse(stamp) : Number.NaN;
   const { sessions, zone } = listingOf(symbol);
-  const readOn = localDayIso(new Date(stamp), zone);
-  // A stamp from a weekend or a holiday is when Lyra read the price, which is the close before it.
-  const day = sessions ? (priceDayOf({ symbol, lastUpdated: stamp }) ?? readOn) : readOn;
-  return { symbol, sessionDate: day, priceFinal: read.label.startsWith('close, ') || day !== readOn };
+  if (!sessions) return priceAsOf(stamp, symbol, now)?.label.startsWith('close, ') ? { symbol, sessionDate: localDayIso(new Date(at), zone) } : { symbol };
+  const day = barDay ?? priceDayOf({ symbol, lastUpdated: stamp });
+  if (!day) return { symbol };
+  if (lastFinishedSession(symbol, now) < day) return { symbol, sessionDate: day, priceFinal: false };
+  const reachesClose = Number.isFinite(at) && lastFinishedSession(symbol, new Date(at + BAR_MS)) >= day;
+  return { symbol, sessionDate: day, early: !reachesClose };
 }
 
 /**
@@ -85,6 +97,8 @@ export function markSourceWords(sessions: readonly MarkSession[], now?: Date, fr
   const day = (iso: string) => sessionDayWords(iso, now);
   const when = (session: MarkSession) => {
     if (session.undated) return 'the day was not read for every price';
+    if (session.early && session.open) return session.oldest ? `session open, the oldest from ${day(session.oldest)}` : 'session open';
+    if (session.early) return session.oldest ? `from ${day(session.oldest)} to ${day(session.day)}, some from before the close` : `some from before ${day(session.day)}'s close`;
     if (session.oldest) return session.open ? `session open, the oldest from ${day(session.oldest)}'s close` : `closes from ${day(session.oldest)} to ${day(session.day)}`;
     return session.open ? 'session open' : `${day(session.day)}'s close`;
   };
