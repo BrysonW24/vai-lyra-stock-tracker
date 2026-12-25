@@ -144,7 +144,7 @@ function IdeaRow({ trade, now }: { trade: PretendTrade; now: Date }) {
   return (
     <TickerRow
       symbol={trade.symbol}
-      company={latest ? `${latest.days} days from ${dayOf(trade.boughtOn, now)}` : waitingWords(trade.steps, now)}
+      company={latest ? `${latest.days} days from ${dayOf(trade.countedFrom, now)}` : waitingWords(trade.steps, now)}
       value={result ? result.text : paid}
       tone={result?.tone}
       sub={latest ? indexWords(latest) : `Bought ${dayOf(trade.boughtOn, now)}`}

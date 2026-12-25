@@ -104,7 +104,7 @@ export function CapitalFlowsView({
                                 <span className={`block text-body font-semibold ${tx.side === 'buy' ? 'text-positive' : 'text-negative-soft'}`}>
                                   US{formatCompactCurrency(tx.value_usd)}
                                 </span>
-                                <span className="block font-sans text-xs text-ink-3">{day.format(new Date(tx.filed))}</span>
+                                <span className="block font-sans text-xs text-ink-3">Filed {day.format(new Date(tx.filed))}</span>
                               </span>
                             </div>
                             <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3 group-open:rotate-180" />

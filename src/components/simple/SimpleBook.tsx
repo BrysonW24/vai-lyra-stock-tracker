@@ -1,5 +1,6 @@
 'use client';
 
+import { dayLabel } from '@/lib/local-day';
 import { HandsOver } from '@/components/HandsOver';
 import { endedListing } from '@/lib/ended-listings';
 import type { MarketContextSnapshot } from '@/lib/market-context';
@@ -146,11 +147,14 @@ function datedQuote(symbol: string, quote?: LocalQuotes[string]): PriorQuote | n
  * read counts: the bundled example figures show on the demo tour alone, and say they are a sample.
  * Null is "not known", which the card says in words: never a zero standing in for it.
  */
-export function indexMove(market: Pick<MarketContextSnapshot, 'sp500ChangePct' | 'source'> | undefined, demo: boolean): { pct: number; sample: boolean } | null {
+export function indexMove(market: Pick<MarketContextSnapshot, 'sp500ChangePct' | 'source' | 'days' | 'movingAt'> | undefined, demo: boolean): { pct: number; sample: boolean; day?: string } | null {
   if (!market || market.source === 'unavailable') return null;
   if (market.source === 'sample' && !demo) return null;
   const pct = market.sp500ChangePct;
-  return typeof pct === 'number' && Number.isFinite(pct) ? { pct, sample: market.source === 'sample' } : null;
+  return typeof pct === 'number' && Number.isFinite(pct)
+    // Its own trading day, once that session has closed. While it is moving, no day is claimed.
+    ? { pct, sample: market.source === 'sample', ...(market.days?.sp500 && !market.movingAt?.sp500 ? { day: market.days.sp500 } : {}) }
+    : null;
 }
 
 export function SimpleBook({ data, market }: { data: DashboardData; /** The page's market read, for the S&P 500's move beside the book's. */ market?: MarketContextSnapshot }) {
@@ -326,7 +330,7 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
           lines={[
             // The figure leads; then how much of the book it covers and what was not read. A long list is counted, not named.
             ...(part ? [{ figure: `${part.read} of ${part.of} holdings`, tone: 'flat' as const, words: `· no move read for ${part.unread.length > MAX_NAMED ? `${part.unread.length} holdings` : part.unread.join(', ')}${oneDay ? ` ${when}` : ''}` }] : []),
-            ...(index ? [{ figure: formatSignedPercent(index.pct, 2), tone: indexSide === 'up' ? ('up' as const) : indexSide === 'down' ? ('down' as const) : ('flat' as const), words: `S&P 500, its latest session${index.sample ? ' (sample)' : ''}` }] : []),
+            ...(index ? [{ figure: formatSignedPercent(index.pct, 2), tone: indexSide === 'up' ? ('up' as const) : indexSide === 'down' ? ('down' as const) : ('flat' as const), words: `S&P 500, ${index.day ? dayLabel(index.day) : 'its latest session'}${index.sample ? ' (sample)' : ''}` }] : []),
           ]}
           note={index ? undefined : 'S&P 500 move not known'}
         />

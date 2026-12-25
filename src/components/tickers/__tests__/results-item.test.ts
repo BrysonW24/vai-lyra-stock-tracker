@@ -22,8 +22,8 @@ const LATEST = figure(412_000_000, '2026-11-12');
 const title = (latest: number, earlier: number) => resultsItem(kept(figure(latest, '2026-11-12'), figure(earlier, '2025-11-13')), [], NOW)?.title;
 
 describe('the results row', () => {
-  it('reads as drawn: sales against a year earlier, the day the report was filed, and the sales', () => {
-    expect(resultsItem(kept(LATEST), [], NOW)).toMatchObject({ kind: 'results', title: 'Sales up 22% on a year earlier', meta: 'Results · filed 12 Nov', value: 'US$412m', day: '2026-11-12' });
+  it('reads as drawn: sales against a year earlier, the day the quarter ended, the day the report was filed, and the sales', () => {
+    expect(resultsItem(kept(LATEST), [], NOW)).toMatchObject({ kind: 'results', title: 'Sales up 22% on a year earlier', meta: 'Results to 30 Sep · filed 12 Nov', value: 'US$412m', day: '2026-11-12' });
   });
 
   it('says a fall as a fall, and no change to speak of as about the same', () => {

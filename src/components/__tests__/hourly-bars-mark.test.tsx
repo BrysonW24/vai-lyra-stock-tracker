@@ -63,6 +63,15 @@ describe('the hourly bars mark (row 589)', () => {
     expect(marked(render(<RadarDetail s={stored} />).container)).toBe(false);
   });
 
+  it("gives a score the close it counts to, never the time Lyra read it", () => {
+    const text = (signal: Parameters<typeof RadarDetail>[0]['s']) => render(<RadarDetail s={signal} />).container.textContent;
+    const read = { lastUpdated: '2026-12-11T20:45:00Z' };
+    expect(text({ ...daily, ...read, scoredDay: '2026-12-10' })).toContain('Scored at the Thu 10 Dec close.');
+    cleanup();
+    expect(text({ ...stored, ...read, scoredDay: undefined })).toContain('Scored on the bar at ');
+    expect(document.body.textContent).not.toMatch(/Last updated|2026-12-11T/);
+  });
+
   it('the Solo flag overrides an unset scoredOn', () => {
     expect(isStoredRead({ scoredOn: undefined }, true)).toBe(false);
     expect(isStoredRead({ scoredOn: undefined }, false)).toBe(true);

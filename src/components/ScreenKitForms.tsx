@@ -228,10 +228,10 @@ export function SwitchRow(props: { name: string; second?: string; icon?: LucideI
 }
 
 /** Ties a box to the line under it, for a screen reader. */
-const noteId = (id: string, error?: string, hint?: string) => (error ? `${id}-error` : hint ? `${id}-hint` : undefined);
+const noteId = (id: string, error?: ReactNode, hint?: ReactNode) => (error ? `${id}-error` : hint ? `${id}-hint` : undefined);
 
 /** The one line under a box: what is wrong with it, or else its hint. */
-function FieldNote({ id, error, hint }: { id: string; error?: string; hint?: string }) {
+function FieldNote({ id, error, hint }: { id: string; error?: ReactNode; hint?: ReactNode }) {
   if (error) return <span id={noteId(id, error)} role="alert" className={ERROR}>{error}</span>;
   return hint ? <span id={noteId(id, error, hint)} className={HINT}>{hint}</span> : null;
 }
@@ -274,9 +274,10 @@ export function TextField({
   label: ReactNode;
   value: string;
   onChange: (value: string) => void;
-  hint?: string;
+  /** Two sentences go in as `<Sentences>`, one to a line. */
+  hint?: ReactNode;
   /** What is wrong with this box. It takes the hint's place. */
-  error?: string;
+  error?: ReactNode;
   type?: 'text' | 'email' | 'number' | 'search' | 'password';
   inputMode?: 'text' | 'decimal' | 'numeric' | 'email';
   placeholder?: string;

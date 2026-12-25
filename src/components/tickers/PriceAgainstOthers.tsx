@@ -11,7 +11,7 @@ export async function PriceAgainstOthers({ symbol }: { symbol: string }) {
   return (
     <section aria-label="Price against other names" className="mt-3 text-sub text-ink-2" data-testid="price-against-others">
       <Sentences headline={headline} lines={lines} headlineClassName="text-ink" />
-      {from ? <p className="mt-1 text-xs text-ink-3">{from}</p> : null}
+      {from ? <p className="mt-1 text-xs text-ink-3">{from}; the other names as last stored</p> : null}
     </section>
   );
 }
