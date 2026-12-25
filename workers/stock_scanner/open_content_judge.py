@@ -175,7 +175,7 @@ def judge(content: Content, targets: list[Target], **call: Any) -> OpenVerdict:
 
 def fetch_latest_read(base_url: str, *, get: Any = requests.get) -> dict[str, Any] | None:
     """The newest published market read, or None when there is none. Raises AppError when the app
-    does not answer."""
+    does not answer, or answers with its saved copy because its store is away."""
     try:
         response = get(f"{base_url.rstrip('/')}/api/updates/latest", timeout=TIMEOUT_SECONDS)
     except requests.RequestException as exc:
@@ -186,6 +186,9 @@ def fetch_latest_read(base_url: str, *, get: Any = requests.get) -> dict[str, An
         payload = response.json()
     except ValueError as exc:
         raise AppError("unparsable", response.status_code) from exc
+    # The app's store is away and this is its saved copy of an earlier read: not known to be the newest.
+    if isinstance(payload, dict) and payload.get("saved"):
+        raise AppError("saved_copy", response.status_code)
     read = payload.get("read") if isinstance(payload, dict) else None
     return read if isinstance(read, dict) and read.get("prose") else None
 
