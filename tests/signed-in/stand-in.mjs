@@ -8,7 +8,7 @@
  *
  * It answers three things:
  *   - who the reader is (/auth/v1/user), from the made-up session the test puts in a cookie
- *   - table reads (/rest/v1/<table>), from rows.json, world-rows.mjs, goal-rows.mjs and company-rows.mjs, with the plain filters the app uses
+ *   - table reads (/rest/v1/<table>), from rows.json, world-rows.mjs and goal-rows.mjs, with the plain filters the app uses
  *   - everything else with an empty answer, so a write or an unknown call does nothing
  * It keeps three kinds of write for as long as it runs: a pretend buy and Lyra's note on it (pretend-trade.shots.ts
  * buys one and then looks for it on Track Record), a goal set, changed or cleared (goal-setup.shots.ts), and a buy the
@@ -20,9 +20,9 @@ import { createServer } from 'node:http';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { companyRows } from './company-rows.mjs';
 import { goalRows } from './goal-rows.mjs';
 import { worldRows } from './world-rows.mjs';
+import { companyRows } from './company-rows.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const STAND_IN_PORT = 54399;
@@ -166,6 +166,7 @@ export function openScan(tables, scan, now) {
       });
     }
   }
+  Object.assign(tables, companyRows(scan, now));
   tables.company_values = scan.names.map(([symbol, , price, , , worth, perDollar]) => {
     const shares = (worth ?? 100) * 1e9 / price;
     const loss = perDollar === 'loss';
@@ -225,7 +226,6 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     });
     if (rows.scan) openScan(rows.tables, rows.scan, started);
     Object.assign(rows.tables, worldRows(started));
-    if (rows.scan) Object.assign(rows.tables, companyRows(rows.scan, started));
     for (const [table, more] of Object.entries(goalRows(started))) rows.tables[table] = [...(rows.tables[table] ?? []), ...more];
     return rows;
   };
