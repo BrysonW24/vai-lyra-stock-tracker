@@ -23,7 +23,7 @@ import {
   withoutAiKey,
 } from '@/lib/account';
 import { DELETE_ACCOUNT_ASK, DELETE_ACCOUNT_LEAVES, DELETE_ACCOUNT_LOSS } from '@/lib/account-delete-prompt';
-import { DATA_HANDLING_HREF, DATA_HANDLING_LABEL } from '@/components/account/DataHandling';
+import { DATA_HANDLING_HREF, DATA_HANDLING_LABEL, PRIVATE_TO_YOU } from '@/components/account/DataHandling';
 import { KeepActivitySwitch } from '@/components/account/KeepActivitySwitch';
 import { AdvancedSettings } from '@/components/account/AdvancedSettings';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -774,8 +774,8 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
             </fieldset>
           </form>
         </Sheet>
-        {/* Lyra-comms, 24 Dec: the foot says "Private to you." and makes no "never sold" promise. */}
-        <SourceLine words="Private to you." href={DATA_HANDLING_HREF} linkLabel={DATA_HANDLING_LABEL} />
+        {/* Lyra-comms, 24 Dec: the foot makes no "never sold" promise. */}
+        <SourceLine words={PRIVATE_TO_YOU} href={DATA_HANDLING_HREF} linkLabel={DATA_HANDLING_LABEL} />
         </>
         )}
       </div>

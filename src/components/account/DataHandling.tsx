@@ -10,6 +10,12 @@ export const DATA_HANDLING_HREF = '/account/data/handling';
 export const DATA_HANDLING_LABEL = 'How Lyra handles your data';
 
 /**
+ * The one promise about who sees a reader's data, said the same way everywhere (Lyra-comms, 24 and 25 Dec):
+ * Data and privacy's foot, How Lyra handles your data, and the last step of setup.
+ */
+export const PRIVATE_TO_YOU = 'Private to you.';
+
+/**
  * The privacy words, whole: what is kept on the device, what is saved to the account and what is sent
  * to an AI model. They are a privacy statement, so they are not shortened here. One sentence to a
  * part, so each is drawn on its own line.
@@ -24,7 +30,8 @@ export function dataHandlingWords(solo: boolean): string[] {
       ]
     : [
         'On this device, Lyra keeps your profile, preferences, board layout and any AI key in local storage.',
-        'When you are signed in, your profile, settings, watchlist and paper-trade history are also saved to your private Lyra account so they follow you across devices - never sold.',
+        'When you are signed in, your profile, settings, watchlist and paper-trade history are also saved to your private Lyra account so they follow you across devices.',
+        PRIVATE_TO_YOU,
       ];
 }
 
