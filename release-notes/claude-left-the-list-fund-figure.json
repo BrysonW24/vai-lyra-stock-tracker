@@ -1,0 +1,7 @@
+{
+  "title": "A result that comes in after a stock leaves the list is compared with the fund too",
+  "highlights": [
+    "When a stock has come off Lyra's list and one more of its results comes in, that result is now set beside the index fund and the average stock, like every other. Results saved before this stay as they were."
+  ],
+  "bump": "patch"
+}
