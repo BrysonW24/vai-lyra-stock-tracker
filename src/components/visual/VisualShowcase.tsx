@@ -4,14 +4,14 @@ import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { Suspense, useEffect, useState } from 'react';
 import { BookOpen, Briefcase, Compass, Eye, GraduationCap, Link2, PenLine, Smartphone, Sparkles, Star, TrendingUp } from 'lucide-react';
 import { openLauncher } from '@/lib/launcher-events';
-import { Action, AlertBell, AlertsLine, AppHeader, AskRow, CompareTable, EmptyState, EndsLine, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, KeyValueRow, ListCard, Notice, PlainRow, ReasonTags, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
-import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SheetHead, SpanSwitch, StaticChips, StepHeader, SwitchRow, TextArea, TextField, TickRow, Trail } from '@/components/ScreenKitForms';
+import { Action, AlertBell, AlertsLine, AppHeader, AskRow, CompareTable, EmptyState, EndsLine, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, KeyValueRow, ListCard, NewsTag, Notice, PlainRow, ReasonTags, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
+import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SheetHead, SpanSwitch, StaticChips, StepHeader, StepStrip, SwitchRow, TextArea, TextField, TickRow, Trail } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
 import { SimpleBiggestMoves } from '@/components/simple/SimpleBiggestMoves';
 import { demoDashboardData } from '@/lib/demo-data';
 import { AskAboutAtFoot } from '@/components/chat/AskAbout';
 import { StepsCard } from '@/components/charts/StepBars';
-import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, KeptRoom, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
+import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, KeptRoom, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, RiskCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
 import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
 import { MarketMapFailed, MarketMapPending } from '@/components/market/MarketMapCard';
@@ -27,6 +27,7 @@ import { ProgressTrack, TrackKey, TradeBar } from '@/components/ScreenKitTracks'
 import { PixelChart } from '@/components/ScreenKitPixels';
 import { MarkedChart } from '@/components/ScreenKitMarked';
 import { PriceChart } from '@/components/ScreenKitPrice';
+import { RsiReading } from '@/components/ScreenKitLevel';
 import { GitHubMark } from '@/components/GitHubMark';
 import { LogoTile } from '@/components/LogoTile';
 import { TelegramLogo } from '@/components/TelegramLogo';
@@ -414,6 +415,18 @@ export function VisualShowcase() {
               </>
             )}
           </PixelChart>
+        </div>
+      </div>)}
+      {frame('What could go wrong, alerts shaded on a price, an RSI reading, a run that stopped, news against usual', <div className="grid gap-3">
+        <RiskCard risks={[{ fact: 'Example: EXA reports in 5 days', from: 'You hold it · Results calendar', href: '/visual-library' }, { fact: 'Example: EXB is 26% of your money', from: 'Your own limit is 20%.' }]} />
+        <div className="terminal-panel rounded-panel p-4">
+          <PriceChart points={[172, 176, 174, 181, 186, 190, 189]} marks={[210, 200, 190, 180, 170, 160]} markWords={(mark) => `$${mark}`} levels={[{ price: 189, name: '+5%' }, { price: 180, name: 'Added' }, { price: 171, name: '-5%' }]} alerts={[{ side: 'above', price: 189 }, { side: 'below', price: 171 }]} days={['24 Nov', '23 Dec']} label="Example price from $172 to $189, with alerts from $189 up and from $171 down" />
+        </div>
+        <div className="terminal-panel rounded-panel p-4"><RsiReading reading={38} name="Example RSI reading" /></div>
+        <div className="terminal-panel grid gap-3 rounded-panel p-4">
+          <StepStrip done={2} of={6} label="Example run, going" />
+          <StepStrip done={2} of={6} stopped label="Example run, stopped" />
+          <NewsTag count={9} usual={3} from="Example, Thu 24 Dec" />
         </div>
       </div>)}
       {frame('Empty state as drawn, own source words', <div className="grid gap-3"><EmptyState line="Example: no holdings yet." second="Add one to see what it is worth." action={<Action wide>Add holding</Action>} link={{ label: 'Import from a broker', href: '/visual-library' }} /><SourceLine words="Example prices at the last close, Fri 11 Dec." /></div>)}

@@ -177,7 +177,7 @@ export function RangeBar({ fills, mark, label, bare = false }: { fills: RangeFil
   const marked = shown.length > 0 && mark && Number.isFinite(mark.at) && mark.at >= 0 && mark.at <= 1 ? mark : null;
   return (
     <div data-range-bar>
-      <div role="img" aria-label={label} className="relative h-[8px] rounded-full bg-well">
+      <div role="img" aria-label={label} className="relative h-[8px] rounded-full bg-track">
         {placed.map((fill, order) => (
           <span
             key={fill.name}
