@@ -1,6 +1,6 @@
 # Post-deploy smoke gate: after every push of shippable code to main, wait for the live
-# site to serve THIS commit's version, then probe the public surfaces. CI proves the
-# build - this proves the DEPLOYMENT. Six live-only bugs once shipped behind green CI;
+# site to serve THIS commit's version, then probe the public surfaces and open the pages
+# a reader lands on in a real browser. CI proves the build - this proves the DEPLOYMENT. Six live-only bugs once shipped behind green CI;
 # a deploy nobody verifies is a deploy that fails silently.
 #
 # Race-safe by design: the version check passes on >= this commit's version, so when a
@@ -55,6 +55,17 @@ jobs:
         env:
           APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL || 'https://vai-lyra-stock-tracker.vercel.app' }}
         run: node scripts/check-deploy-health.mjs --timeout 600 --grace 2700 --interval 15
+
+      # The step above proves the version and that three addresses answer. This one opens the pages a reader lands on
+      # in a real browser, signed out and in Look around, and fails on an error page or an error boundary: a page can
+      # answer 200 and still draw "This page hit a problem" once its own code runs. No account and no secret.
+      - uses: ./.github/actions/setup-app
+      - name: Install the browser (version pinned by @playwright/test)
+        run: npx playwright install --with-deps chromium
+      - name: Open Home, Updates, Portfolio and a stock page
+        env:
+          APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL || 'https://vai-lyra-stock-tracker.vercel.app' }}
+        run: node scripts/check-deploy-pages.mjs
 
       - name: Notify on failure
         if: failure()
