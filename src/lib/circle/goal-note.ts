@@ -146,6 +146,8 @@ export interface GoalSet {
     dayChange: number | null;
     /** They hold no shares: the total is only the cash they entered, so it rests on no closing price. */
     cashOnly?: boolean;
+    /** They have saved no cash figure, so the total is of their shares alone. A saved nought is a figure. */
+    noCash?: true;
     /** How much of an amount goal they have, in percent, for a goal with no path to stand against. */
     progress?: number;
   }) | null;
@@ -245,6 +247,8 @@ interface GoalLine {
   text: string;
   /** What follows it, when there is more to say. */
   then: string;
+  /** Said on a line of its own when the total is of shares alone. */
+  shares?: string;
   /** The closing prices it rests on, when it states a standing. */
   close: Dated | null;
   /** The same standing for a picture, when it rests on closing prices. */
@@ -279,7 +283,7 @@ function goalLine(goal: GoalSet | { state: 'unread' }, date: string): GoalLine {
   // Once a day's close has been told it is not told again: over a weekend the last close is not news.
   const moved = finite(s.dayChange) && Math.abs(s.dayChange) >= 1 && age(s.on, date) <= 1;
   if (s.cashOnly) return only(text, 'That counts only the cash you entered, as you have no shares saved.');
-  return { text, then: moved ? `${s.dayChange! > 0 ? 'Up' : 'Down'} ${money(Math.abs(s.dayChange!), goal.currency)} on the day.` : '', close: s, drawn };
+  return { text, then: moved ? `${s.dayChange! > 0 ? 'Up' : 'Down'} ${money(Math.abs(s.dayChange!), goal.currency)} on the day.` : '', ...(s.noCash ? { shares: 'You have no cash saved, so this counts only your shares.' } : null), close: s, drawn };
 }
 
 /** Null when the quarter it is for makes no sense. */
@@ -492,7 +496,7 @@ export function composeGoalNote(input: GoalNoteInput, app: string, practice: Pra
   const closes: Dated[] = [standing.close, price, ...(pick?.wrong ?? []).filter((l) => l.close).map((l) => l.from)].filter((d): d is Dated => Boolean(d));
   const one = new Set(closes.map((d) => `${d.source.trim()}/${d.on}`)).size === 1;
   const closeOf = (d: Dated | null) => (d && !one ? ` (${esc(d.source.trim())}, ${short(d.on)} close)` : '');
-  const top = [head, [`${standing.text}${closeOf(standing.close)}.`, standing.then].filter(Boolean).join(' ')];
+  const top = [head, [`${standing.text}${closeOf(standing.close)}.`, standing.then].filter(Boolean).join(' '), ...(standing.shares ? [standing.shares] : [])];
   const owed = depositLines(input.deposit, date);
   // The score is the hourly scan's, and its stock page shows one from daily prices.
   const scores = pick?.why.some((l) => l.text.startsWith('Lyra score ')) ? [SCORE_FROM_HOURLY] : [];
@@ -525,7 +529,7 @@ export function composeGoalNote(input: GoalNoteInput, app: string, practice: Pra
   const others = picture?.setups ? wrong.filter((l) => l.bars !== 'worst') : wrong;
   const under = picture
     ? said([
-        [head, ...(standing.then ? [standing.then.replace(/\.$/, '')] : [])],
+        [head, ...(standing.then ? [standing.then.replace(/\.$/, '')] : []), ...(standing.shares ? [standing.shares] : [])],
         ...owed,
         [`${nameLine(pick, date, '💡 ')}${closeOf(price)}`, ...tie, ...why.map(briefly)],
         [`⚖️ ${bold('What could go wrong')}`, ...(others.length || salesUnknown ? others : wrong).map(line), ...(salesUnknown ? ['• Lyra could not check its latest sales'] : [])],
