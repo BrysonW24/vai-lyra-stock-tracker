@@ -64,6 +64,11 @@ describe('defaultLayout', () => {
     expect(defaultLayout(HOME, true).hidden).toEqual(['goal-cockpit', 'prime', 'scores']);
   });
 
+  it('turns on a card that is on for this reader, such as the goal card for a reader with a goal', () => {
+    expect(defaultLayout(HOME, false, ['goal-cockpit']).hidden).toEqual(['au-tape', 'prime', 'scores']);
+    expect(defaultLayout(HOME, true, ['goal-cockpit']).hidden).toEqual(['prime', 'scores']);
+  });
+
   it('hides nothing it does not know: a new card is never silently lost', () => {
     expect(defaultLayout(['goal', 'something-new']).hidden).toEqual([]);
   });
@@ -89,6 +94,13 @@ describe('what is saved on the device', () => {
     expect(loaded.order.slice(0, 3)).toEqual(['watching', 'book', 'markets-tape']);
     // What the reader chose stands: they turned the book off and everything else on.
     expect(loaded.hidden).toEqual(['book']);
+  });
+
+  it('shows the goal card to a reader with a goal who has saved nothing, and leaves a saved Home as it was saved', () => {
+    expect(loadCommandLayout(HOME, false, ['goal-cockpit']).hidden).toEqual(['au-tape', 'prime', 'scores']);
+    // They turned the goal card off, or saved their Home while it was off: either way it is their saved choice.
+    saveCommandLayout({ order: ['watching', 'book', 'markets-tape', 'au-tape', 'goal-cockpit', 'prime', 'scores'], hidden: ['au-tape', 'goal-cockpit', 'prime', 'scores'] });
+    expect(loadCommandLayout(HOME, false, ['goal-cockpit']).hidden).toEqual(['au-tape', 'goal-cockpit', 'prime', 'scores']);
   });
 
   it('starts a widget added since the last save in its default state', () => {

@@ -31,6 +31,7 @@ vi.mock('@/lib/supabase/server', () => ({ getSessionUser: async () => ({ id: 're
 vi.mock('@/lib/home-account', () => ({ getHomeAccount: async () => ({ telegramConnected: false, telegramSummary: null, alerts: null }) }));
 vi.mock('@/lib/investor-filings', () => ({ getStoredFundMoves: async () => [] }));
 
+import { CommandLayout } from '@/components/CommandLayout';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
 
 function goalCard(node: unknown, seen = new Set<unknown>()): ReactElement | null {
@@ -42,6 +43,20 @@ function goalCard(node: unknown, seen = new Set<unknown>()): ReactElement | null
     if (found) return found;
   }
   return null;
+}
+
+/** What Home hands its layout: the cards that are on for this reader before they have chosen. */
+async function alsoOn(): Promise<unknown> {
+  const page = (await import('@/app/page')) as unknown as { default: (props: object) => Promise<ReactNode> };
+  const seen = new Set<unknown>();
+  const all: unknown[] = [await page.default({ searchParams: Promise.resolve({}) })];
+  for (const node of all) {
+    if (!node || typeof node !== 'object' || seen.has(node)) continue;
+    seen.add(node);
+    if (isValidElement(node) && node.type === CommandLayout) return (node.props as { alsoOn?: unknown }).alsoOn ?? null;
+    all.push(...Object.values(isValidElement(node) ? (node.props as object) : node));
+  }
+  throw new Error('no layout on Home');
 }
 
 async function cardText(): Promise<string> {
@@ -62,6 +77,14 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+describe('the goal card on Home by default', () => {
+  it('is on for a reader with a goal, and stays off by default for a reader with none', async () => {
+    expect(await alsoOn()).toEqual(['goal-cockpit']);
+    at.saved = { state: 'none' };
+    expect(await alsoOn()).toBeNull();
+  });
 });
 
 describe("Home's goal card with a saved goal", () => {

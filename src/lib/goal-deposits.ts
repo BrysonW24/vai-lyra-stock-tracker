@@ -31,6 +31,9 @@ export interface DepositMonth {
   answeredOn: string | null;
   /** What they said they added, when it was not the agreed amount (migration 146). Null or left out: the agreed amount. */
   addedAmount?: number | null;
+  /** Where their path started before this month's answer started it again (migration 148). Left out: this month did not move the path. */
+  pathStartAmount?: number;
+  pathStartOn?: string;
 }
 
 /** An amount that is or was due: the usual one, or twice it after "We'll double it next month". */
@@ -45,6 +48,8 @@ export interface DepositDue {
 export const DEPOSIT_COLUMNS = 'month, agreed_amount, currency, due_on, asked_on, answer, reason, answered_on';
 /** With the amount they gave (migration 146). Until that is applied the select fails, and the months are read without it. */
 export const DEPOSIT_COLUMNS_WITH_AMOUNT = `${DEPOSIT_COLUMNS}, added_amount`;
+/** With where the path started before (migration 148). Until that is applied the months are read without it, and no path is started again. */
+export const DEPOSIT_COLUMNS_WITH_PATH = `${DEPOSIT_COLUMNS_WITH_AMOUNT}, path_start_amount, path_start_on`;
 /** Postgres and PostgREST's ways of saying a column is not there. */
 export const columnMissing = (code: string | undefined): boolean => code === '42703' || code === 'PGRST204';
 export const MAX_DEPOSIT = 2_000_000_000_000;
@@ -57,6 +62,8 @@ const Row = z.object({
   month,
   agreed_amount: stored,
   added_amount: stored.nullable().optional(),
+  path_start_amount: z.union([z.number(), z.string().trim().min(1)]).pipe(z.coerce.number().finite().min(0)).nullable().optional(),
+  path_start_on: day.nullable().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/),
   due_on: day,
   asked_on: day,
@@ -79,6 +86,7 @@ export function monthsFromRows(rows: unknown): DepositMonth[] | null {
     reason: row.reason,
     answeredOn: row.answered_on,
     ...(row.added_amount != null ? { addedAmount: row.added_amount } : {}),
+    ...(row.path_start_amount != null && row.path_start_on != null ? { pathStartAmount: row.path_start_amount, pathStartOn: row.path_start_on } : {}),
   }));
 }
 
@@ -86,7 +94,8 @@ export function monthsFromRows(rows: unknown): DepositMonth[] | null {
 export const AskedInput = z.object({ today: day, month }).strict();
 /**
  * What a screen sends with an answer. A reason goes only with a skipped month, and is never required. An amount
- * goes only with "I did add it", when it was not the agreed one: above zero, in whole cents.
+ * goes only with "I did add it", when it was not the agreed one: above zero, in whole cents. What they have today
+ * goes only with a skipped or doubled month, from the question: it is where their path starts again.
  */
 export const AnswerInput = z
   .object({
@@ -95,10 +104,12 @@ export const AnswerInput = z
     answer: answerKind,
     reason: z.string().trim().max(MAX_REASON).optional(),
     amount: z.number().finite().positive().max(MAX_DEPOSIT).refine((value) => Math.abs(Math.round(value * 100) - value * 100) < 1e-6).optional(),
+    amountNow: z.number().finite().min(0).max(MAX_DEPOSIT).optional(),
   })
   .strict()
   .refine((sent) => !sent.reason || sent.answer === 'skipped')
-  .refine((sent) => sent.amount === undefined || sent.answer === 'added');
+  .refine((sent) => sent.amount === undefined || sent.answer === 'added')
+  .refine((sent) => sent.amountNow === undefined || sent.answer !== 'added');
 
 /** The month `count` months after this one, as its first day. */
 function monthAfter(from: string, count: number): string {
@@ -117,7 +128,7 @@ export function dueDay(inMonth: string, additionDay: number): string {
  * had not already gone by when they said it. So an old month answered late doubles the next amount still
  * to come, never one that has passed.
  */
-function doubledMonth(kept: DepositMonth, additionDay: number): string | null {
+export function doubledMonth(kept: Pick<DepositMonth, 'month' | 'answer' | 'answeredOn'>, additionDay: number): string | null {
   if (kept.answer !== 'double_next' || !kept.answeredOn) return null;
   const answeredIn = `${kept.answeredOn.slice(0, 7)}-01`;
   const next = monthAfter(kept.month, 1);
