@@ -12,7 +12,8 @@ test('at 320 the Australia tape shows each label and its figure whole, standing 
   await page.addInitScript(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
   await page.goto('/');
   const tape = page.locator('.tape[data-tape="Australia"]');
-  await tape.scrollIntoViewIfNeeded();
+  // To the middle of the screen: scrolled only as far as needed, it can sit under the fixed bottom bar.
+  await tape.evaluate((box) => box.scrollIntoView({ block: 'center' }));
   const figures = tape.getByRole('list', { name: 'Australia figures' }).getByRole('link');
   await expect(figures).toHaveCount(2);
 
@@ -20,29 +21,38 @@ test('at 320 the Australia tape shows each label and its figure whole, standing 
     tape.evaluate((box) => {
       const frame = box.getBoundingClientRect();
       const row = box.querySelector('ul')!;
-      const whole = (part: Element) => {
+      // Whole: inside the tape and the screen, and the top thing at its own two ends, so nothing lies over it.
+      // Says what is wrong, or nothing.
+      const fault = (part: Element): string => {
         const at = part.getBoundingClientRect();
-        // Whole: inside the tape and the screen, and the top thing at its own two ends, so nothing lies over it.
-        const onTop = (x: number) => {
-          const hit = document.elementFromPoint(x, at.y + at.height / 2);
-          return hit !== null && (part === hit || part.contains(hit) || hit.contains(part));
-        };
-        return at.width > 0 && at.left >= frame.left && at.right <= frame.right && at.right <= window.innerWidth && onTop(at.left + 1) && onTop(at.right - 1);
+        const words = `"${(part.textContent ?? '').trim() || part.tagName.toLowerCase()}"`;
+        const span = `${Math.round(at.left)} to ${Math.round(at.right)}`;
+        if (at.left < frame.left || at.right > frame.right) return `${words} (${span}) runs outside the tape (${Math.round(frame.left)} to ${Math.round(frame.right)})`;
+        if (at.right > window.innerWidth) return `${words} (${span}) runs off the screen`;
+        const y = at.y + at.height / 2;
+        for (const x of [at.left + 1, at.right - 1]) {
+          const hit = document.elementFromPoint(x, y);
+          if (hit !== null && (part === hit || part.contains(hit) || hit.contains(part))) continue;
+          const over = hit === null ? 'nothing (off the screen)' : `<${hit.tagName.toLowerCase()}${typeof hit.className === 'string' && hit.className ? ` class="${hit.className.slice(0, 60)}"` : ''}> "${(hit.textContent ?? '').trim().slice(0, 40)}"`;
+          return `${words} is under ${over} at ${Math.round(x)},${Math.round(y)}`;
+        }
+        return '';
       };
+      // A part that draws: the empty turn that ends a figure's first line has a width and no height.
+      const drawn = (part: Element) => part.getBoundingClientRect().width > 0 && part.getBoundingClientRect().height > 0;
       const hold = box.querySelector('button[aria-pressed]');
       return {
         height: frame.height,
         faded: [getComputedStyle(row).maskImage, getComputedStyle(row).webkitMaskImage].some((mask) => mask !== 'none' && mask !== ''),
         holdShown: hold !== null && getComputedStyle(hold).display !== 'none',
         sideways: document.documentElement.scrollWidth > window.innerWidth,
-        title: whole(box.querySelector('a[href="/economy"]')!),
+        title: fault(box.querySelector('a[href="/economy"]')!),
         figures: [...row.querySelectorAll('li a')].map((link) => {
           const name = link.querySelector('span')!;
           const value = link.querySelector('b')!;
-          const parts = [...link.children].filter((part) => part.getBoundingClientRect().width > 0);
           return {
             name: name.textContent,
-            whole: parts.every(whole),
+            faults: [...link.children].filter(drawn).map(fault).filter(Boolean),
             oneLineEach: name.getBoundingClientRect().height < 24 && value.getBoundingClientRect().height < 24,
             nameAbove: name.getBoundingClientRect().bottom <= value.getBoundingClientRect().top + 1,
             press: link.getBoundingClientRect().height,
@@ -53,12 +63,12 @@ test('at 320 the Australia tape shows each label and its figure whole, standing 
     });
 
   const first = await read();
-  expect(first.title, 'the tape name is cut').toBe(true);
+  expect(first.title, 'the tape name is cut or covered').toBe('');
   expect(first.faded, 'the row is faded at an edge').toBe(false);
   expect(first.holdShown, 'a hold button on a tape that does not move').toBe(false);
   expect(first.sideways, 'the page scrolls sideways').toBe(false);
   for (const figure of first.figures) {
-    expect(figure.whole, `${figure.name} is cut or covered`).toBe(true);
+    expect(figure.faults, `${figure.name} is cut or covered`).toEqual([]);
     expect(figure.nameAbove, `${figure.name} is not above its figure`).toBe(true);
     expect(figure.oneLineEach, `${figure.name} wraps`).toBe(true);
     expect(figure.press, `${figure.name} press area`).toBeGreaterThanOrEqual(44);
@@ -79,7 +89,8 @@ test('at 375 the Australia tape is still one row beside its name', async ({ page
   await page.addInitScript(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
   await page.goto('/');
   const tape = page.locator('.tape[data-tape="Australia"]');
-  await tape.scrollIntoViewIfNeeded();
+  // To the middle of the screen: scrolled only as far as needed, it can sit under the fixed bottom bar.
+  await tape.evaluate((box) => box.scrollIntoView({ block: 'center' }));
   const shape = await tape.evaluate((box) => ({
     height: box.getBoundingClientRect().height,
     nameBesideRow: box.querySelector('a[href="/economy"]')!.getBoundingClientRect().width < box.getBoundingClientRect().width / 2,
