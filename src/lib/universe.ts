@@ -14,6 +14,8 @@ export interface UniverseTicker {
   name: string;
   /** From the reference list only: in millions of the listing currency. */
   marketCapM?: number | null;
+  /** The same size in US dollars, only where that is known: the one figure two companies may be ordered by. */
+  marketCapUsdM?: number | null;
   /** From the reference list only: the company's website host, for its logo. */
   domain?: string | null;
   exchange?: string | null;
@@ -87,6 +89,22 @@ export const UNIVERSE_TICKERS: UniverseTicker[] = [
   { symbol: 'ZS', name: 'Zscaler' },
 ];
 
+/** Where a match stands among equals: a size known in US dollars, then one in another currency, then no size. */
+const sizeGroup = (t: UniverseTicker): 0 | 1 | 2 => (t.marketCapUsdM ? 0 : t.marketCapM && t.currency ? 1 : 2);
+
+/**
+ * Biggest company first among equal matches, never by comparing two currencies: the raw figure put yen and rupiah
+ * companies above larger US ones. Sizes in another currency follow, each currency by itself, and names with no size last.
+ */
+function bySize(a: UniverseTicker, b: UniverseTicker): number {
+  const group = sizeGroup(a);
+  if (group !== sizeGroup(b)) return group - sizeGroup(b);
+  const bySymbol = a.symbol.localeCompare(b.symbol);
+  if (group === 0) return b.marketCapUsdM! - a.marketCapUsdM! || bySymbol;
+  if (group === 1) return a.currency!.localeCompare(b.currency!) || b.marketCapM! - a.marketCapM! || bySymbol;
+  return bySymbol;
+}
+
 /**
  * Type-ahead search, relevance-ranked so the obvious pick is first:
  *   exact symbol > symbol prefix (shorter wins) > name starts > name word-start > symbol/name contains.
@@ -117,7 +135,7 @@ export function rankTickers(list: UniverseTicker[], query: string, limit = 7): U
     return { t, score };
   })
     .filter((x) => x.score >= 0)
-    .sort((a, b) => b.score - a.score || (b.t.marketCapM ?? 0) - (a.t.marketCapM ?? 0) || a.t.symbol.localeCompare(b.t.symbol));
+    .sort((a, b) => b.score - a.score || bySize(a.t, b.t));
   return scored.slice(0, limit).map((x) => x.t);
 }
 

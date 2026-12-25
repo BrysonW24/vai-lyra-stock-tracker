@@ -1,0 +1,8 @@
+{
+  "title": "Stock search puts bigger companies first",
+  "bump": "patch",
+  "highlights": [
+    "Stock search could list companies in yen or rupiah above larger US ones, because it compared the figures without their currencies.",
+    "It now sorts by size in US dollars, ASX companies included, and lists the rest after."
+  ]
+}

@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { env } from '@/lib/env';
 import { asxFeedEnabled, canReadAsxFeed, readAsxDirectory } from '@/lib/market/eodhd-asx';
-import { sizeOf, type CompanySize, type UsdRates } from '@/lib/company-size';
+import { sizeOf, toUsdM, type CompanySize, type UsdRates } from '@/lib/company-size';
 import { rankTickers, SEED_ASX_TICKERS, UNIVERSE_TICKERS, type UniverseTicker } from '@/lib/universe';
 
 export const runtime = 'nodejs';
@@ -21,6 +21,13 @@ interface Row {
 /** Strips what a typed symbol may carry that the table does not. Letters, digits, dot, dash and space only. */
 function clean(raw: string): string {
   return raw.trim().replace(/^\$/, '').replace(/[^A-Za-z0-9.\- ]/g, '').slice(0, 40);
+}
+
+/** US dollars for one Australian dollar, from the newest saved market read. Empty when there is none. */
+async function usdRates(supabase: Pick<SupabaseClient, 'from'>): Promise<UsdRates> {
+  const { data } = await supabase.from('market_context_snapshots').select('payload').order('captured_at', { ascending: false }).limit(1).maybeSingle();
+  const audusd = Number((data?.payload as Record<string, unknown> | null)?.audusd_price);
+  return Number.isFinite(audusd) && audusd > 0 ? { AUD: audusd } : {};
 }
 
 /**
@@ -44,10 +51,11 @@ async function sizesFor(raw: string): Promise<NextResponse> {
   if (url && key && symbols.length > 0) {
     try {
       const supabase = createClient(url, key, { auth: { persistSession: false } });
-      const [caps, fx] = await Promise.all([
+      const [caps, read] = await Promise.all([
         supabase.from('reference_stocks').select('symbol,market_cap_m,currency').in('symbol', symbols),
-        supabase.from('market_context_snapshots').select('payload').order('captured_at', { ascending: false }).limit(1).maybeSingle(),
+        usdRates(supabase),
       ]);
+      rates = read;
       if (!caps.error && caps.data) {
         for (const row of caps.data as Array<{ symbol: string; market_cap_m: number | null; currency: string | null }>) {
           if (row.market_cap_m === null) continue;
@@ -55,8 +63,6 @@ async function sizesFor(raw: string): Promise<NextResponse> {
           currencies[row.symbol.toUpperCase()] = row.currency;
         }
       }
-      const audusd = Number((fx.data?.payload as Record<string, unknown> | null)?.audusd_price);
-      if (Number.isFinite(audusd) && audusd > 0) rates = { AUD: audusd };
     } catch {
       /* the starter list already answered what it could */
     }
@@ -96,17 +102,25 @@ export async function GET(request: NextRequest) {
   if (!url || !key) return seed();
   try {
     const supabase = createClient(url, key, { auth: { persistSession: false } });
-    const { data, error } = await supabase
+    const matches = () => supabase
       .from('reference_stocks')
       .select('symbol,name,exchange,currency,market_cap_m,domain')
-      .or(`symbol.ilike.${q}%,name.ilike.%${q}%`)
-      .order('market_cap_m', { ascending: false, nullsFirst: false })
-      .limit(40);
-    if (error || !data || data.length === 0) return seed();
-    const listed = (data as Row[]).map(
-      (row): UniverseTicker => ({ symbol: row.symbol, name: row.name, exchange: row.exchange, currency: row.currency, marketCapM: row.market_cap_m, domain: row.domain }),
-    );
-    // The rank puts the obvious pick first; size breaks ties, because the list arrives biggest first.
+      .or(`symbol.ilike.${q}%,name.ilike.%${q}%`);
+    // Asked for apart, so the big raw figures of a yen or rupiah company cannot use up the rows a US one needs.
+    const [near, far, rates] = await Promise.all([
+      matches().in('currency', ['USD', 'AUD']).order('market_cap_m', { ascending: false, nullsFirst: false }).limit(80),
+      matches().or('currency.is.null,currency.not.in.(USD,AUD)').order('market_cap_m', { ascending: false, nullsFirst: false }).limit(40),
+      usdRates(supabase).catch((): UsdRates => ({})),
+    ]);
+    if (near.error || far.error) return seed();
+    const rows = [...(near.data ?? []), ...(far.data ?? [])] as Row[];
+    if (rows.length === 0) return seed();
+    const listed = rows.map((row): UniverseTicker => ({
+      symbol: row.symbol, name: row.name, exchange: row.exchange, currency: row.currency, marketCapM: row.market_cap_m, domain: row.domain,
+      // Only an ASX listing's Australian dollars are turned over: elsewhere the label is not always the figure's currency.
+      marketCapUsdM: toUsdM(row.market_cap_m, row.currency, row.symbol.toUpperCase().endsWith('.AX') ? rates : {}),
+    }));
+    // The rank puts the obvious pick first; a size in US dollars breaks ties.
     const stocks = merge([...SEED_ASX_TICKERS.filter((seed) => !listed.some((row) => row.symbol === seed.symbol)), ...listed]);
     return NextResponse.json({ stocks, source: asxMatches.length ? 'reference+eodhd-asx' : 'reference' }, { headers: { 'cache-control': asxFeedEnabled() ? 'private, no-store' : 'public, s-maxage=3600, stale-while-revalidate=86400' } });
   } catch {
