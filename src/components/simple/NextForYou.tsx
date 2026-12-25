@@ -74,7 +74,7 @@ export function NextForYou({ reader, away, nowIso, reading = false, saidElsewher
   const next = nextRows(input);
   const { rows } = next;
   const notNow = (row: NextRow) => {
-    setMarks(putAwayNow(reader, row.key));
+    setMarks(putAwayNow(reader, ...(row.covers ?? [row.key])));
     setRemoved((count) => count + 1);
   };
 

@@ -401,6 +401,7 @@ describe("a pretend trade's result", () => {
     const next = nextRows(input(tests(...two)));
     expect(next.rows).toEqual([{
       key: 'test:b@5,aaaa-1@20',
+      covers: ['test:b:5', 'test:aaaa-1:20'],
       kind: 'look',
       text: '2 results are in from your pretend trades',
       detail: 'Pretend money · KSL day 5, NWR day 20',
@@ -408,6 +409,17 @@ describe("a pretend trade's result", () => {
       action: { label: 'Open your tests', href: '/track-record#pretend-trades' },
     }]);
     expect(first(tests(...two, test({ id: 'c' }), test({ id: 'd' })))?.detail).toBe('Pretend money · KSL day 5, NWR day 20, NWR day 20 and 1 more');
+  });
+  it('stays away once put away, whatever else comes or goes, and only a new result is shown', () => {
+    const older = test();
+    const newer = test({ id: 'b', symbol: 'KSL', days: 5, day: '2026-12-23' });
+    const putAway = new Set(nextRows(input(tests(newer, older))).rows[0]!.covers);
+    const after = (...left: TestResult[]) => nextRows(input({ ...tests(...left), putAway }));
+    expect(after(newer, older)).toMatchObject({ rows: [], putAway: 1, quiet: false });
+    // The older one is no longer news. The newer one was put away with it, and does not come back alone.
+    expect(after(newer)).toMatchObject({ rows: [], putAway: 1 });
+    const fresh = test({ id: 'c', symbol: 'HGD.AX', days: 60, day: '2026-12-22' });
+    expect(after(newer, fresh, older).rows.map((row) => row.text)).toEqual(['Your HGD.AX test, day 60: 1.7 points ahead of the Nasdaq-100 fund']);
   });
   it('comes after a line reached and before a date coming, and "Not now" puts it away', () => {
     const over = { ...tests(test()), events: [results('BHP.AX', '2026-12-29')], watchlist: [watch('BHP.AX', 120, 110)] };

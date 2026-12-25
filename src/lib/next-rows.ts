@@ -45,6 +45,8 @@ export interface NextRow {
   date: string | null;
   /** `handsOver`: the name the link passes on through HandsOver, where its address doesn't say it. */
   action: { label: string; href: string; handsOver?: { to: HandOver; symbol: string } };
+  /** The keys of the facts a row stands for, when it is more than one. "Not now" puts each away, so none comes back in another row. */
+  covers?: string[];
 }
 
 export interface NextInput extends TodayInput {
@@ -244,8 +246,11 @@ function reachedRows(input: NextInput, sizes: boolean): NextRow[] {
 
 const signed = (pct: number) => `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;
 
+const testKey = ({ id, days }: TestResult): string => `test:${id}:${days}`;
+
 /** One pretend trade against the fund it is measured by, in the words the review page gave it. A loss is worded as a gain is. */
-function testRow({ id, symbol, days, day, pct, fundPct, fund }: TestResult): NextRow {
+function testRow(result: TestResult): NextRow {
+  const { id, symbol, days, day, pct, fundPct, fund } = result;
   const name = fund ?? 'index fund';
   // Taken from the two figures under it, so the three add up.
   const points = fundPct === null ? null : Number((pct - fundPct).toFixed(1));
@@ -254,7 +259,7 @@ function testRow({ id, symbol, days, day, pct, fundPct, fund }: TestResult): Nex
     : points === 0 ? `level with the ${name}`
     : `${Math.abs(points).toFixed(1)} points ${points > 0 ? 'ahead of' : 'behind'} the ${name}`;
   return {
-    key: `test:${id}:${days}`,
+    key: testKey(result),
     kind: 'look',
     text: `Your ${symbol} test, day ${days}: ${how}`,
     detail: `Pretend money · ${fundPct === null ? `no price for the ${name}` : `test ${signed(pct)}, fund ${signed(fundPct)}`} · ${dayInWords(day)}`,
@@ -263,14 +268,20 @@ function testRow({ id, symbol, days, day, pct, fundPct, fund }: TestResult): Nex
   };
 }
 
-/** One row, however many came in: three pretend results must not push out a fact about real money. */
-function testRows(results: readonly TestResult[]): NextRow[] {
+/**
+ * One row, however many came in: three pretend results must not push out a fact about real money. A result put away
+ * stays away, so a new one comes without it. When all are put away the row still stands for them, to be counted as such.
+ */
+function testRows(all: readonly TestResult[], putAway: NextInput['putAway']): NextRow[] {
+  const fresh = all.filter((result) => !putAway?.has(testKey(result)));
+  const results = fresh.length > 0 ? fresh : all;
   const [newest] = results;
   if (!newest) return [];
   if (results.length === 1) return [testRow(newest)];
   const names = results.slice(0, 3).map(({ symbol, days }) => `${symbol} day ${days}`).join(', ');
   return [{
     key: `test:${results.map(({ id, days }) => `${id}@${days}`).join(',')}`,
+    covers: results.map(testKey),
     kind: 'look',
     text: `${results.length} results are in from your pretend trades`,
     detail: `Pretend money · ${names}${results.length > 3 ? ` and ${results.length - 3} more` : ''}`,
@@ -423,7 +434,7 @@ export function nextRows(input: NextInput): NextRows {
   const all: NextRow[] = [
     ...(failed ? [failedRow(failed)] : []),
     ...(own ? reachedRows(input, false) : []),
-    ...(place === 'account' ? testRows(account?.testResults ?? []) : []),
+    ...(place === 'account' ? testRows(account?.testResults ?? [], input.putAway) : []),
     ...dated,
     ...(own ? doubtRows(input) : []),
     ...setupRows(input),
@@ -431,7 +442,7 @@ export function nextRows(input: NextInput): NextRows {
 
   const past = pastLimit(input);
   const here = all.filter((row) => !input.saidElsewhere?.has(row.key) && !input.saidElsewhere?.has(row.key.split(':')[0]!));
-  const kept = here.filter((row) => !input.putAway?.has(row.key));
+  const kept = here.filter((row) => !(row.covers ?? [row.key]).every((key) => input.putAway?.has(key)));
   const facts: [string, boolean][] = [
     ['your holdings', !input.unavailable],
     ['your watchlist', !input.unavailable],

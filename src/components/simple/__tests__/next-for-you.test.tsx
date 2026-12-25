@@ -186,4 +186,19 @@ describe('Next for you on Home', () => {
     rerender(<NextForYou {...props({ account: { ...account, testResults: null } })} />);
     expect(screen.getByText('Lyra could not read your pretend trades just now.')).toBeTruthy();
   });
+
+  it('Not now on a row of several results puts each of them away', () => {
+    const result = (id: string, day: string) => ({ id, symbol: 'NWR', days: 5 as const, day, pct: 3.1, fundPct: 1.4, fund: 'Nasdaq-100 fund' });
+    const [newer, older] = [result('b', '2026-12-04'), result('a', '2026-12-01')];
+    const given = (...testResults: ReturnType<typeof result>[]) => props({ account: { telegramConnected: true, setupDone: true, failedMessage: 'none', testResults } });
+    render(<NextForYou {...given(newer, older)} />);
+    expect(facts()).toEqual(['2 results are in from your pretend trades']);
+    fireEvent.click(screen.getByRole('button', { name: /^Not now/ }));
+    expect(facts()).toEqual([]);
+    cleanup();
+    // A later visit, when only the newer one is still news.
+    const away = marksIn(document.cookie.split('; ').find((part) => part.startsWith(`${NEXT_AWAY_COOKIE}=`))?.split('=')[1]);
+    render(<NextForYou {...given(newer)} away={away} />);
+    expect(facts()).toEqual([]);
+  });
 });
