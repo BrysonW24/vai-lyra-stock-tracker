@@ -55,7 +55,8 @@ const show = (how: 'read' | 'lost' | 'waits') => async (page: Page) => {
     expect.soft([rose.length, fell.length], 'one fill each way').toEqual([1, 1]);
     expect.soft(rose[0], 'a rise and a fall look different').not.toBe(fell[0]);
     expect.soft(rest, 'no fill where nothing moved or nothing was read').toEqual(['rgba(0, 0, 0, 0)']);
-    expect.soft(cells.filter(({ out }) => out).map(({ figure }) => figure), 'a figure runs out of its fill').toEqual([]);
+    // Figures only: a dash carries hidden words for a screen reader, which take no room.
+    expect.soft(cells.filter(({ figure, out }) => out && /\d/.test(figure)).map(({ figure }) => figure), 'a figure runs out of its fill').toEqual([]);
   }
   await grid.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 };
