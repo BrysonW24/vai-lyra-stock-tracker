@@ -102,6 +102,8 @@ describe('the question in the goal card', () => {
     expect(sent('PUT')[0]!.body).toEqual({ today: TODAY, month: '2026-12-01', answer: 'skipped', reason: 'car repairs' });
     cleanup();
     calls.length = 0;
+    // Another device: this one remembers the month it answered, and would not ask again.
+    window.sessionStorage.clear();
     render(<MonthlyQuestion monthly={asking()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Had to skip the month' }));
     fireEvent.click(screen.getByRole('button', { name: 'No reason' }));
