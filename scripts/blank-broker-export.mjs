@@ -16,7 +16,7 @@
  */
 import { randomInt } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 
@@ -1203,6 +1203,7 @@ export function blankFile(path, { pick, say = console.log } = {}) {
     say('');
     say('The share codes and dates are your real ones.');
     say(LOOK);
+    say(`If you find a name or anything else private in it, do not share it. Delete this file yourself, as running this again does not: ${resolve(out)}`);
     return out;
   }
   throw new BlankError('There are too many blanked-export files in that folder. Move some and try again.');

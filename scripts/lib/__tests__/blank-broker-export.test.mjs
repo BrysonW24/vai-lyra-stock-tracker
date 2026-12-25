@@ -266,6 +266,19 @@ describe('run on a file', () => {
     expect(readFileSync(join(folder, 'blanked-export.csv'), 'utf8')).not.toMatch(/Share codes kept/);
   });
 
+  it('names the very file to delete if a name is found, on a second run too, and deletes nothing', () => {
+    folder = mkdtempSync(join(tmpdir(), 'blank-broker-'));
+    const real = join(folder, 'export.csv');
+    writeFileSync(real, 'Trade Date,Symbol,Side,Units,Price\n2025-02-03,CBA,Buy,10,100');
+    for (const name of ['blanked-export.csv', 'blanked-export-2.csv']) {
+      const said = [];
+      blankFile(real, { say: (line) => said.push(line) });
+      expect(said.at(-1)).toMatch(/do not share it\. Delete this file/);
+      expect(said.at(-1).endsWith(join(folder, name))).toBe(true);
+    }
+    expect(readdirSync(folder).sort()).toEqual(['blanked-export-2.csv', 'blanked-export.csv', 'export.csv']);
+  });
+
   it('refuses a PDF, and says why', () => {
     folder = mkdtempSync(join(tmpdir(), 'blank-broker-'));
     expect(() => blankFile(join(folder, 'note.pdf'))).toThrow(/PDF has your name and address/);
