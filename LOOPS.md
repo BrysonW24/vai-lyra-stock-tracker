@@ -698,6 +698,10 @@ NOTICE (every night)
   |   theme, kept for good. Numbers only. No row = the    run marks who answered, the
   |   feed was not read, never a quiet day                nightly counts the last 7 days)
   |
+  +-> scout_company_days: stories that name a company,    company_days.py (the same 4 feeds
+  |   per feed per day, kept for good. Numbers only.      and the same days; the nightly
+  |   Read by "News this week" on a stock's page          counts the last 7 days)
+  |
   v
   14-day unmapped window (5,000 cap, saturation-loud)
   -> cluster: >=3 items from >=2 sources, stoplist-aware  cluster.py
@@ -1189,7 +1193,9 @@ means no code reads it back. A pull request opened before this check is covered 
 | `scout_items` | 5 |  |
 | `scout_runs` | 5 |  |
 | `scout_source_scores` | 5 |  |
+| `scout_company_days` | 5 | stories that name a company, per feed per day; read by News this week on a stock's page (migration 150, hand-applied) |
 | `scout_stoplist` | 5 |  |
+| `scout_story_companies` | 5 | which companies a stored story names, read by the week's list of stories; goes with the story at 90 days (migration 150, hand-applied) |
 | `scout_story_feeds` | 5, 5b | which counted feeds listed a story, read by the nightly count (migration 140, hand-applied) |
 | `scout_theme_days` | 5, 5b | open half: nothing reads it back yet. It waits for the founder's yes to the theme page (migration 140, hand-applied) |
 | `market_calendar_events` | 6 |  |

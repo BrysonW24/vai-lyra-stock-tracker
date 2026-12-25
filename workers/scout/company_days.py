@@ -1,0 +1,136 @@
+"""A daily count of the stories that name a company, by feed, kept after the stories are deleted
+(scout_company_days): numbers only. It is what "News 3x usual" is worked from.
+
+Only the feeds theme_days counts are counted, and only days scout_theme_days says a feed was read and counted: a day a
+feed was not read has no row here either, so it can never pass for a quiet day. A story counts for a company when its
+headline, or the opening of its summary, names it; once for each feed that lists it, and once in the day's total.
+Only companies on the themes' own list are looked for, by the name a headline prints (attach.headline_name), and only
+those listed in the United States: the four feeds are three US agencies and a robotics site, so a name listed elsewhere
+is said to be not counted, never shown as nought.
+
+scout_story_companies holds which companies each stored story names, so a page can list the week's stories. It is
+deleted with the story.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+from collections import Counter
+from collections.abc import Iterable
+from datetime import date, timedelta
+from functools import lru_cache
+from typing import Any
+
+from postgrest.types import ReturnMethod
+
+from workers.scout import theme_days as td
+from workers.scout.attach import _CLAIM_ADVERT, SUMMARY_CHARS, _load, _pattern, _plain, _without_ordinary_phrases, detect_symbols, headline_name
+from workers.stock_scanner.supabase_repo import every_row
+
+logger = logging.getLogger(__name__)
+
+TABLE = "scout_company_days"
+STORIES = "scout_story_companies"
+MIGRATION = "150"
+# Goes up when the rule below changes what counts as naming a company.
+NAMING_RULE = 1
+
+
+# The first word of these names is an everyday word or a place ("Constellation", "Texas", "International"), which
+# files a story under a theme harmlessly and would count it against a company wrongly. They are looked for by the
+# fuller names a story prints. Counting too few is the safe side: a story that only says "Arm" is not counted.
+OWN_NAMES: dict[str, tuple[str, ...]] = {
+    "ARM": ("Arm Holdings",),
+    "CEG": ("Constellation Energy",),
+    "COHR": ("Coherent Corp",),
+    "CRS": ("Carpenter Technology",),
+    "GEV": ("GE Vernova",),
+    "IBM": ("IBM",),
+    "QUBT": ("Quantum Computing Inc",),
+    "RRX": ("Regal Rexnord",),
+    "SCCO": ("Southern Copper",),
+    "SERV": ("Serve Robotics",),
+    "TSM": ("TSMC", "Taiwan Semiconductor"),
+    "TXN": ("Texas Instruments",),
+}
+
+
+@lru_cache(maxsize=1)
+def company_names() -> dict[str, tuple[str, ...]]:
+    """Symbol -> the names a story prints, for each company counted: on the themes' list and listed in the US."""
+    return {
+        c["symbol"].upper(): OWN_NAMES.get(c["symbol"].upper(), (headline_name(c),))
+        for c in _load("theme-companies.json")
+        if "." not in c["symbol"]
+    }
+
+
+def named(title: str, summary: str) -> tuple[str, ...]:
+    """The counted companies a story names, in order of symbol. A law firm's advert for a shareholder claim names a
+    company and reports nothing about it, so it names none here."""
+    headline = _plain(title)
+    if _CLAIM_ADVERT.search(headline):
+        return ()
+    text = _without_ordinary_phrases(f"{headline} / {_plain(summary).replace(headline, ' ').strip()[:SUMMARY_CHARS]}")
+    names = company_names()
+    found = {symbol for symbol, known in names.items() if any(_pattern(name).search(text) for name in known)}
+    return tuple(sorted(found | {symbol for symbol in detect_symbols(text) if symbol in names}))
+
+
+def version(exceptions: Iterable[tuple[str, str]] = frozenset()) -> str:
+    """The rule's number and a fingerprint of the names it looks for and of the lists that decide which days count."""
+    read = [td.lists_version(exceptions), sorted(company_names().items())]
+    return f"c{NAMING_RULE}-{hashlib.sha256(json.dumps(read).encode()).hexdigest()[:10]}"
+
+
+def counted_rows(
+    days: Iterable[tuple[str, str]], stories: Iterable[dict[str, Any]], listed: dict[str, set[str]], lists: str
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """A row for each (day, feed) in `days`, the days' totals included, and a row for each story that counted somewhere,
+    with the companies it names. A story from a day its feed was not counted is left out, as theme_days leaves it."""
+    days = set(days)
+    companies: dict[tuple[str, str], Counter[str]] = {key: Counter() for key in days}
+    told: list[dict[str, Any]] = []
+    for story in stories:
+        day = td._utc_day(story["published_at"]).isoformat()
+        feeds = {feed for feed in {story["source_id"], *listed.get(story["id"], ())} if feed in td.COUNTED and (day, feed) in days}
+        if not feeds:
+            continue
+        names = named(story["title"], story.get("summary") or "")
+        told.append({"story_id": story["id"], "symbols": list(names), "lists": lists})
+        for feed in (*feeds, td.ALL_FEEDS):
+            if (day, feed) in days:
+                companies[day, feed].update(names)
+    rows = [
+        {"day": day, "source_id": source, "companies": dict(sorted(companies[day, source].items())), "lists": lists}
+        for day, source in sorted(days)
+    ]
+    return rows, told
+
+
+def record(client: Any, today: date, *, held_days: int, exceptions: Iterable[tuple[str, str]] = frozenset()) -> int | str:
+    """Count the last week by company, after theme_days has counted it. The first night, and the first under a changed
+    list, goes back over every story still stored. Returns the day rows written, or why none were."""
+    lists = version(exceptions)
+    since = (today - timedelta(days=td.WINDOW_DAYS - 1)).isoformat()
+    try:
+        if not client.table(TABLE).select("day").eq("lists", lists).lt("day", since).limit(1).execute().data:
+            since = (today - timedelta(days=held_days - 1)).isoformat()
+        counted = every_row(
+            lambda: client.table(td.TABLE).select("day,source_id,stories").gte("day", since).order("day").order("source_id")
+        )
+        days = {(row["day"], row["source_id"]) for row in counted if row["stories"] is not None}
+        stories, listed = td.stored_stories(client, since)
+        rows, told = counted_rows(days, stories, listed, lists)
+        for start in range(0, len(rows), 500):
+            client.table(TABLE).upsert(rows[start : start + 500], on_conflict="day,source_id", returning=ReturnMethod.minimal).execute()
+        for start in range(0, len(told), 500):
+            client.table(STORIES).upsert(told[start : start + 500], on_conflict="story_id", returning=ReturnMethod.minimal).execute()
+    except Exception as exc:  # noqa: BLE001 - only "no such table" means "not applied yet"
+        if getattr(exc, "code", "") == "PGRST205":
+            logger.warning("%s is not there yet (migration %s): nothing counted by company", TABLE, MIGRATION)
+            return f"waiting for migration {MIGRATION}"
+        raise
+    return len(rows)

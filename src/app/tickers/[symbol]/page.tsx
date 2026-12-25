@@ -7,6 +7,8 @@ import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { AskStock, AskStockLoading } from '@/components/tickers/AskStock';
 import { AheadOrBehind, AheadOrBehindLoading } from '@/components/tickers/AheadOrBehind';
 import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsDoing';
+import { NewsAgainstUsual, NewsAgainstUsualLoading } from '@/components/tickers/NewsAgainstUsual';
+import { isCounted } from '@/lib/news/against-usual';
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { WhatIsNew } from '@/components/tickers/WhatIsNew';
 import { WhatItDoes, WhatItDoesLoading } from '@/components/tickers/WhatItDoes';
@@ -159,6 +161,14 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
                   <AheadOrBehind symbol={signal.symbol} />
                 </Suspense>
               </>
+            ) : undefined
+          }
+          // Counted from the settled feeds' stored days. Only a counted name waits for it: any other has no card and no waiting shape.
+          newsUsual={
+            data.mode === 'supabase' && signal.sample !== true && isCounted(signal.symbol) ? (
+              <Suspense fallback={<NewsAgainstUsualLoading />}>
+                <NewsAgainstUsual symbol={signal.symbol} />
+              </Suspense>
             ) : undefined
           }
           // Read from the stored filings and awards once the page is open, so the page never waits on it. A sample

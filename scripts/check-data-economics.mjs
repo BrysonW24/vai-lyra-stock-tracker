@@ -142,6 +142,11 @@ const MONITORED = [
   { table: 'scout_theme_days', ageColumn: 'day', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'nothing yet - whether a theme is louder than usual, once the theme page is approved' },
   // Two ids a row, one for each counted feed that listed a story; goes with the story at 90 days (on delete cascade).
   { table: 'scout_story_feeds', ageColumn: 'listed_at', horizonDays: 90, budgetMb: 5, prunedBy: 'worker (scout nightly prune, with its story)', awaitingApply: true, feeds: 'the nightly count per feed (scout_theme_days)' },
+  // Stories that name a company, per counted feed per day (migration 150, applied by hand): up to 5 rows a day, each a
+  // small map of symbol to count, ~1,800 a year (under 2 MB). Kept: the usual week is worked from it, and it outlives the stories.
+  { table: 'scout_company_days', ageColumn: 'day', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'News this week on a stock page: this week against the usual week' },
+  // One row a counted story: the companies it names. Goes with the story at 90 days (on delete cascade).
+  { table: 'scout_story_companies', ageColumn: 'counted_at', horizonDays: 90, budgetMb: 5, prunedBy: 'worker (scout nightly prune, with its story)', awaitingApply: true, feeds: "the week's list of stories under News this week" },
   // KEEP (audited - no safe finite horizon): findings/graph project events with no age bound,
   // and portfolio/watchlist threshold dedupe keys are date-less and holding-lifetime. Held
   // deliveries must live until released. All three are tiny.

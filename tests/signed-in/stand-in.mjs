@@ -24,6 +24,7 @@ import { goalRows } from './goal-rows.mjs';
 import { themeRows } from './theme-rows.mjs';
 import { worldRows } from './world-rows.mjs';
 import { companyRows } from './company-rows.mjs';
+import { newsRows } from './news-rows.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // Under 32768: Linux and macOS give the ports above it to any program that asks for a free one.
@@ -74,7 +75,7 @@ function list(text) {
   return text.replace(/^\(|\)$/g, '').split(',').map((item) => item.replace(/^"|"$/g, ''));
 }
 
-/** One PostgREST filter, such as eq.5, in.(a,b), is.null, not.is.null, gte.2026-01-01. */
+/** One PostgREST filter, such as eq.5, in.(a,b), is.null, not.is.null, gte.2026-01-01, cs.{a,b} (a list that holds each). */
 function passes(cell, filter) {
   const negate = filter.startsWith('not.');
   const [op, ...rest] = (negate ? filter.slice(4) : filter).split('.');
@@ -88,6 +89,7 @@ function passes(cell, filter) {
   else if (op === 'gte') ok = compare(cell, text) >= 0;
   else if (op === 'lt') ok = compare(cell, text) < 0;
   else if (op === 'lte') ok = compare(cell, text) <= 0;
+  else if (op === 'cs') ok = Array.isArray(cell) && text.replace(/^\{|\}$/g, '').split(',').map((item) => item.replace(/^"|"$/g, '')).every((item) => cell.includes(item));
   return negate ? !ok : ok;
 }
 
@@ -254,6 +256,7 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     if (rows.scan) openScan(rows.tables, rows.scan, started);
     Object.assign(rows.tables, worldRows(started), themeRows(started));
     for (const [table, more] of Object.entries(goalRows(started))) rows.tables[table] = [...(rows.tables[table] ?? []), ...more];
+    for (const [table, more] of Object.entries(newsRows(started))) rows.tables[table] = [...(rows.tables[table] ?? []), ...more];
     return rows;
   };
   let data = sample();
