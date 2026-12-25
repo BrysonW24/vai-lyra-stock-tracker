@@ -173,6 +173,72 @@ describe('typed roughly, imported, then edited in the file', () => {
   });
 });
 
+describe('a whole order and its parts', () => {
+  const whole = { shares: 100, price: 150.4 };
+  const parts = [sale({ shares: 60, price: 150 }), sale({ shares: 40, price: 151 })];
+  const other = sale({ shares: 20, price: 140 });
+  const sharesOf = (answer: ReturnType<typeof soldFromLots>) => counted(answer).map(([, shares]) => shares).sort();
+
+  it.each<[string, Parameters<typeof typed>[0][number]]>([
+    ['the next day', { ...whole, on: '2026-05-05' }],
+    ['with no day, a week later', { ...whole, loggedOn: '2026-05-11' }],
+  ])('counts once when the whole was typed %s', (_when, byHand) => {
+    const answer = all(typed([byHand], 200), saved(parts));
+    expect(sharesOf(answer)).toEqual([40, 60]);
+    expect(answer.leftOut.map(({ shares, reason }) => [shares, reason])).toEqual([[100, 'twice']]);
+  });
+
+  it('counts once when one file has the parts on the day of the sale and the other the whole on the day the money moved', () => {
+    const late = [sale({ ...whole, soldOn: '2026-05-06' })];
+    expect(sharesOf(read(saved(parts, late)))).toEqual([100]);
+    expect(sharesOf(read(saved(late, parts)))).toEqual([40, 60]);
+  });
+
+  it('counts once, and the other sale of that day too, whichever file has the other', () => {
+    for (const kept of [saved([sale(whole)], [...parts, other]), saved([sale(whole), other], parts), saved([...parts, other], [sale(whole)]), saved(parts, [sale(whole), other])]) {
+      expect(counted(read(kept)).reduce((sum, [, shares]) => sum + Number(shares), 0)).toBe(120);
+      expect(named(read(kept)).reduce((sum, [, shares]) => sum + Number(shares), 0)).toBe(100);
+    }
+  });
+
+  it('keeps a typed sale of its own beside one that is in the file in parts', () => {
+    const answer = all(typed([{ ...whole, on: '2026-05-04' }, { shares: 20, price: 140, on: '2026-05-04' }], 200), saved(parts));
+    expect(sharesOf(answer)).toEqual([20, 40, 60]);
+    expect(named(answer)).toEqual([['2026-05-04', 100, 'twice']]);
+  });
+
+  it('counts once when the parts are in one file, the whole in the next, and both were typed or typed in parts', () => {
+    const files = [saved(parts, [sale(whole)]), saved([sale(whole)], parts)];
+    for (const kept of files) {
+      const inParts = all(typed([{ shares: 60, price: 150, on: '2026-05-04' }, { shares: 40, price: 151, on: '2026-05-04' }], 200), kept);
+      const atOnce = all(typed([{ ...whole, on: '2026-05-04' }], 200), kept);
+      for (const answer of [inParts, atOnce]) expect(counted(answer).reduce((sum, [, shares]) => sum + Number(shares), 0)).toBe(100);
+    }
+  });
+
+  it('does not take sales for parts when their prices do not come to the order\'s', () => {
+    expect(sharesOf(read(saved([sale(whole)], [sale({ shares: 60, price: 190 }), sale({ shares: 40, price: 195 })])))).toEqual([100, 40, 60]);
+  });
+});
+
+it('counts once a sale that a file gives again in the shares after a split', () => {
+  const answer = read(saved([sale()], [sale({ shares: 100, price: 15 })]));
+  expect(counted(answer)).toEqual([['2026-05-04', 100, 1500]]);
+  expect(named(answer)).toEqual([['2026-05-04', 10, 'twice']]);
+});
+
+it('counts each once when two sales of one day were edited, whichever is like which', () => {
+  const answer = read(saved([sale(), sale({ price: 160 })], [sale({ price: 165 }), sale({ shares: 12 })]));
+  expect(counted(answer).map(([, shares]) => shares).sort()).toEqual([10, 12]);
+  expect(answer.leftOut).toHaveLength(2);
+});
+
+it('does not take two edited sales for the parts of a third', () => {
+  const before = [27, 35, 20, 10].map((shares, i) => sale({ shares, price: 100 + i / 100 }));
+  const after = [30, 35, 23, 13].map((shares, i) => sale({ shares, price: shares === 35 ? 105 : 100 + i / 100 }));
+  expect(counted(read(saved(before, after))).map(([, shares]) => shares).sort()).toEqual([13, 23, 30, 35]);
+});
+
 describe('sales that are really two', () => {
   it('counts both when they were saved together', () => {
     expect(counted(read(saved([sale(), sale(), sale({ price: 155 }), sale({ soldOn: '2026-05-05' })])))).toHaveLength(4);

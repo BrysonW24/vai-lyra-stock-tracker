@@ -236,7 +236,12 @@ export function soldFromLots(lots: ReadLot[], splits: Record<string, SplitAction
  * file has. This is what a return or a tax figure reads, never `soldShares` and `soldFromLots` side by side: a sale
  * typed by hand and then imported is in both.
  * Nothing calls this yet, and SoldSharesView tells the reader so before they remove a sale. Change those words with
- * whatever calls it first. One case is still open: a purchase can be counted for two different sales when two brokers'
+ * whatever calls it first.
+ * Where the rows cannot tell, a real sale may be left out. It is named as `twice` when a file with no trade numbers
+ * was imported at noon and again after another sale of the same count or price that day, and when a typed sale is of a
+ * day a file has another sale of the share. It is left out with no word when it is typed with the very day, count and
+ * price of one in a file, made at a second broker.
+ * One case is still open: a purchase can be counted for two different sales when two brokers'
  * files are saved together and then one of them alone. The rows do not say which broker a purchase was made at, so it
  * cannot be told here.
  */
