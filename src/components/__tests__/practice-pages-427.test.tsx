@@ -110,7 +110,7 @@ describe('Government awards (V4-065)', () => {
   it('lists only the live awards, never the examples (V4-059)', () => {
     const { container } = render(<GovAwardsView awards={awards} source="mixed" fetchedAt="2026-12-10T00:00:00Z" liveAwardCount={1} />);
     const text = container.textContent ?? '';
-    expect(text).toContain('Awards on record');
+    expect(text).toContain('On record, small companies');
     expect(text).toContain('United States, active in the last two years');
     expect(text).toContain('Live agency');
     expect(text).not.toContain('AU example agency');
@@ -125,7 +125,7 @@ describe('Government awards (V4-065)', () => {
 
   it('with no live rows shows the empty state instead of examples', () => {
     const { container } = render(<GovAwardsView awards={awards.slice(1)} source="sample" />);
-    expect(container.textContent).not.toContain('Awards on record');
+    expect(container.textContent).not.toContain('On record, small companies');
     expect(container.textContent).not.toContain('example agency');
     expect(container.textContent).toContain('No live awards yet');
   });
