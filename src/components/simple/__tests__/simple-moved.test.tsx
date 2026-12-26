@@ -234,6 +234,20 @@ describe('what moved your portfolio, where only this browser knows what is owned
     expect(seen.tall).toBe(seen.waiting);
   });
 
+  it.each([
+    ['one of seven has no move', 7, { GGG: read('GGG', null) }, 'GGG: no move read', /^3 others/],
+    ['one of six has no move', 6, { FFF: read('FFF', null) }, 'FFF: no move read', /^2 others/],
+    ['the splits of one of seven were not checked', 7, { GGG: { ...read('GGG'), splitsRead: 'failed' as const } }, 'GGG: splits not checked', /^4 others/],
+  ])('does not grow when %s: the line that says so takes the last row\'s room', async (_, count, over, says, last) => {
+    const names = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'GGG'].slice(0, count);
+    const seen = await waitThen(names, { ...Object.fromEntries(names.map((name) => [name, read(name)])), ...over });
+    expect(foot().at(-1)).toBe(says);
+    expect(bars()).toHaveLength(MOVED_ROWS - 1);
+    expect(bars().at(-1)).toMatch(last);
+    expect(seen.waiting).toBe(180);
+    expect(seen.tall).toBe(seen.waiting);
+  });
+
   it('is as short as what it says when no move could be read', async () => {
     await waitThen(['NVDA', 'AMD', 'TSLA'], { NVDA: read('NVDA', null), AMD: read('AMD', null), TSLA: read('TSLA', null) });
     expect(screen.getByText('No move was read for your holdings.')).toBeTruthy();

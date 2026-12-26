@@ -137,7 +137,10 @@ export function SimpleMoved({ data, now }: { data: DashboardData; /** The moment
   }
 
   const slots = seriesSlots(names);
-  const { own: bars, rest } = barsThatFit(moves, MOVED_ROWS);
+  // In a book of more names than rows, the line that says who has no bar takes the last row's room, so the card stays as
+  // tall as it waited. An account waited for nothing and has all its rows.
+  const oneFewer = !serverIsTruth && missing !== null && names.length > MOVED_ROWS;
+  const { own: bars, rest } = barsThatFit(moves, oneFewer ? MOVED_ROWS - 1 : MOVED_ROWS);
   // Grey, as the first card's figure is: a move that prints as nought, and one whose share count was not checked against splits.
   const plain = (money: number, symbols: string[]) => Math.round(money) === 0 || symbols.some((symbol) => doubted.includes(symbol));
   const rows: MoveBar[] = bars.map(({ symbol, money }) => ({ name: symbol, value: money, text: signedMoney(money, book.currency), slot: slots.get(symbol), plain: plain(money, [symbol]) }));
