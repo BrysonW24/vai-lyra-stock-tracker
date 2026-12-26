@@ -71,7 +71,8 @@ function TheIdea({ idea, twoTaps, trying, cannotTry }: { idea: LoopIdea } & TryP
         {idea.sources.map(ideaSource).map((line) => <li key={line} className="break-words">{line}</li>)}
       </ul>
       {trying ? (
-        <Action quiet wide href="/track-record#pretend-trades">See your pretend trade in it</Action>
+        // Every open position is there. Track Record lists only trades kept with an idea, and one made on the practice page has none.
+        <Action quiet wide href="/paper-bot">See your pretend trade in it</Action>
       ) : trying === null ? (
         <>
           <p className="text-sub text-ink-2">Lyra could not check whether you are trying it already.</p>

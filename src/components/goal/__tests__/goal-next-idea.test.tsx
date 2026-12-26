@@ -79,7 +79,7 @@ describe('the goal card’s one idea', () => {
     draw(idea(), { trying: true });
     expect(part().textContent).toContain('TOP');
     expect(within(part()).queryByRole('button')).toBeNull();
-    expect(within(part()).getByRole('link', { name: 'See your pretend trade in it' }).getAttribute('href')).toBe('/track-record#pretend-trades');
+    expect(within(part()).getByRole('link', { name: 'See your pretend trade in it' }).getAttribute('href')).toBe('/paper-bot');
   });
 
   it('offers no trade when the practice account could not be read, since it may be one already being tried', () => {
