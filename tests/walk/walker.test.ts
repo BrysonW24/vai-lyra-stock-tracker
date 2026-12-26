@@ -14,7 +14,11 @@ describe('what stopped a press', () => {
     expect(stoppedBy(error('element is outside of the viewport'))).toBe('element is outside of the viewport');
   });
 
-  it('gives the first line when the browser gave no reason', () => {
-    expect(stoppedBy(error('waiting for locator'))).toBe('Error: locator.click: Timeout 3000ms exceeded.');
+  it('says how far the press got when the browser gave no reason', () => {
+    expect(stoppedBy(error('waiting for locator', 'scrolling into view if needed', 'performing click action', ''))).toBe('performing click action');
+  });
+
+  it('gives the only line there is when the browser wrote no more', () => {
+    expect(stoppedBy(new Error('Target page has been closed'))).toBe('Error: Target page has been closed');
   });
 });
