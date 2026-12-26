@@ -16,7 +16,7 @@ for (const width of [320, 375, 1280]) {
       await serve(pricesWait)(page);
       await page.goto(PATH);
 
-      const points = page.getByRole('list', { name: 'Points against the fund' });
+      const points = page.getByRole('region', { name: 'Points against the fund' });
       const place = () => points.evaluate((list) => Math.round(list.getBoundingClientRect().top + window.scrollY));
       await expect(page.getByText('Reading the daily prices')).toBeAttached({ timeout: 30_000 });
       await page.evaluate(() => document.fonts.ready);

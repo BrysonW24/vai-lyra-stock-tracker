@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 import { ProgressTrack, TradeBar } from '@/components/ScreenKitTracks';
-import { Action, EmptyState, HeadlineFigure, KeyValueLine, ListCard, SourceLine, Tag, kitLabelClass } from '@/components/ScreenKit';
+import { Action, EmptyState, GroupLabel, HeadlineFigure, KeyValueLine, ListCard, SourceLine, Tag } from '@/components/ScreenKit';
+import { StatTiles, type StatTile } from '@/components/ScreenKitCards';
 import { AgainstIndexChart, ChartKeys, PinKeys, type ChartKey, type ChartPin } from '@/components/ScreenKitCharts';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { SKELETON } from '@/components/phone/Figure';
@@ -12,12 +13,12 @@ import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { tradeCurrency } from '@/lib/symbols';
 import { didItPay, drawnLines, type DrawnLines, type PointsAgainst } from '@/lib/trading/did-it-pay';
-import type { Level, Move, PretendTrade } from '@/lib/trading/pretend-trades';
-import { PRETEND_TRADES_ID, dayOf, indexNames, moveWords, stepWords } from './PretendTrades';
+import type { Level, Move, PretendTrade, ResultStep } from '@/lib/trading/pretend-trades';
+import { PRETEND_TRADES_ID, dayOf, indexNames, moveWords } from './PretendTrades';
 
 /**
  * "Did it pay?": one pretend trade as its own page, as practice-track-record-did-it-pay-v3.html draws it. The
- * answer first, then what the same money did in the index fund, the share against the fund a trading day at a
+ * amount it became first, with a yes or no beside it, then what the same money did in the index fund, the share against the fund a trading day at a
  * time, then the idea: the reason tags kept at the buy, what was bought, and the stop and target.
  *
  * One trade is one trade: the page says so, and gives no average, no win rate and no verdict on the reason.
@@ -98,26 +99,35 @@ export function useTradePrices(id: string, wanted: boolean): PricesState {
 
 const signed = (points: number): string => `${points > 0 ? '+' : ''}${points.toFixed(1)}`;
 
-/** The three small figures: the share less the fund, in points, at each check. A check still to come gives its day. */
+/** A check with no figure, in a box: "Due" and its day under it, or that nothing was read. */
+function noFigure(step: ResultStep | null, now: Date): { figure: string; second: string } {
+  if (!step) return { figure: 'None', second: 'No index price' };
+  if (step.state === 'not_read') return { figure: 'None', second: 'Not read yet' };
+  if (!step.dueOn) return { figure: 'Due', second: 'Day not known' };
+  return { figure: 'Due', second: `${step.late ? 'since ' : ''}${dayOf(step.dueOn, now)}` };
+}
+
+/** Three small boxes under the answer, as drawn: one for each check, or for the sale. */
+function Boxes({ title, tiles }: { title: string; tiles: StatTile[] }) {
+  return (
+    <section aria-label={title} className="space-y-[8px]">
+      <GroupLabel>{title}</GroupLabel>
+      <StatTiles tiles={tiles} />
+    </section>
+  );
+}
+
+/** The share less the fund, in points, at each check. A check still to come gives its day. */
 function Points({ points, now }: { points: PointsAgainst[]; now: Date }) {
   return (
-    <div>
-      <p className={kitLabelClass}>Points against the fund</p>
-      <ul aria-label="Points against the fund" className="mt-[4px] flex gap-[12px]">
-        {points.map((each) => (
-          <li key={each.name} className="min-w-0 flex-1">
-            {each.points !== null ? (
-              <span className={`block font-mono text-body font-semibold tabular-nums ${each.points > 0 ? 'text-positive' : each.points < 0 ? 'text-negative-soft' : 'text-ink'}`}>
-                {signed(each.points)}
-              </span>
-            ) : (
-              <span className="block text-sub text-ink-2">{each.step ? stepWords(each.step, now) : 'No index price'}</span>
-            )}
-            <span className="block text-xs text-ink-3">{each.name}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <Boxes
+      title="Points against the fund"
+      tiles={points.map((each) =>
+        each.points === null
+          ? { label: each.name, ...noFigure(each.step, now) }
+          : { label: each.name, figure: signed(each.points), tone: each.points > 0 ? 'up' : each.points < 0 ? 'down' : undefined },
+      )}
+    />
   );
 }
 
@@ -226,6 +236,7 @@ function Result({ read, prices, now }: { read: Ready; prices: PricesState; now: 
   const pay = didItPay(trade, read.shares);
   const money = (value: number) => moneyNamed(value, trade.currency ?? tradeCurrency(trade.symbol));
   const whole = (value: number) => wholeMoneyNamed(value, trade.currency ?? tradeCurrency(trade.symbol));
+  const said = pay.answer === 'yes' ? 'Yes.' : pay.answer === 'no' ? 'No.' : 'Level.';
   const fundName = trade.indexSymbol ? indexNames([trade]).replace(/^the /, '') : null;
   const fund = fundName ? `${fundName[0].toUpperCase()}${fundName.slice(1)}` : null;
   // The picture ends where the answer does: at Lyra's latest check. After a sale it runs on, to show what came after.
@@ -241,8 +252,8 @@ function Result({ read, prices, now }: { read: Ready; prices: PricesState; now: 
       <section aria-label="Did it pay?" className="terminal-panel space-y-[12px] rounded-panel p-4">
         {pay.state === 'result' && pay.move ? (
           <HeadlineFigure
-            value={pay.answer === 'yes' ? 'Yes.' : pay.answer === 'no' ? 'No.' : 'Level.'}
-            sub={pay.put !== null && pay.became !== null ? `${whole(pay.put)} became ${whole(pay.became)}` : undefined}
+            // The amount is the big figure, with the yes or no beside what was put in. With no amount known, the yes or no is.
+            {...(pay.put !== null && pay.became !== null ? { label: `${said} ${whole(pay.put)} became`, value: whole(pay.became) } : { value: said })}
             change={`${moveWords(pay.move.pct).text} ${pay.over}`}
             tone={moveWords(pay.move.pct).tone}
             note={
@@ -288,25 +299,14 @@ function Result({ read, prices, now }: { read: Ready; prices: PricesState; now: 
         ) : null}
         {pay.after !== null ? <p className="text-sub text-ink-2">After you sold, the share went on to {moveWords(pay.after).text} by Lyra&apos;s latest check.</p> : null}
         {pay.state === 'result' ? <p className="text-xs text-ink-3">{ONE_TRADE}</p> : null}
-        {pay.state === 'result' && pay.move?.indexPct === null ? null : pay.state === 'result' ? (
-          <Points points={pay.points} now={now} />
-        ) : pay.state === 'sold_no_price' ? (
-          // The checks kept before the sale are still theirs; nothing is called due on a trade that was sold.
-          pay.points.length ? <Points points={pay.points} now={now} /> : null
-        ) : (
-          <div>
-            <p className={kitLabelClass}>When Lyra checks it</p>
-            <ul aria-label="When Lyra checks it" className="mt-[4px] flex gap-[12px]">
-              {trade.steps.map((step) => (
-                <li key={step.days} className="min-w-0 flex-1">
-                  <span className="block text-sub text-ink-2">{stepWords(step, now).replace(/^Due /, '')}</span>
-                  <span className="block text-xs text-ink-3">Day {step.days}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </section>
+
+      {pay.state === 'waiting' ? (
+        <Boxes title="When Lyra checks it" tiles={trade.steps.map((step) => ({ label: `Day ${step.days}`, ...noFigure(step, now) }))} />
+      ) : (pay.state === 'result' && pay.move?.indexPct === null) || !pay.points.length ? null : (
+        // After a sale whose price is missing, the checks kept before it are still theirs, and nothing is called due.
+        <Points points={pay.points} now={now} />
+      )}
 
       <ListCard title="The idea you tried">
         <li className="space-y-[8px] pb-[12px]">
@@ -389,7 +389,8 @@ export function DidItPayView({ read, prices, onRetry, now = new Date() }: { read
           <p role="status" className="sr-only">
             Reading your pretend trade
           </p>
-          <span aria-hidden className={`block h-[40px] w-[96px] ${SKELETON}`} />
+          <span aria-hidden className={`block h-[16px] w-[140px] ${SKELETON}`} />
+          <span aria-hidden className={`block h-[36px] w-[160px] ${SKELETON}`} />
           <span aria-hidden className={`block h-[20px] w-[220px] max-w-full ${SKELETON}`} />
           <span aria-hidden className={`block h-[168px] w-full ${SKELETON}`} />
         </section>
