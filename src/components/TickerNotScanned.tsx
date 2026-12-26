@@ -16,6 +16,7 @@ import type { MarketQuote } from '@/lib/market/quote';
 import { OwnedNotScored, type OwnedLine } from '@/components/OwnedNotScored';
 import { NotScannedPrice, type Lookup } from '@/components/NotScannedPrice';
 import { ScoreLabel } from '@/components/track-record/ScoreLabel';
+import { getSmallCapCompanies } from '@/lib/world-radar';
 
 /** The price card's figure when the server read one: the exchange's own quote, never a score. */
 interface KnownPrice {
@@ -73,6 +74,8 @@ export function TickerNotScanned({
   const notFound = !retired && !priced && !daily && priceRead?.valid === false;
   // What happened to a name Lyra stopped covering, where that has been checked: bought, or a new ticker.
   const ended = retired ? endedListing(clean) : null;
+  // The Small Caps page's own list, so the row never opens a page that is not there. Not for a ticker that ended: it may be another company's now.
+  const researched = !retired && getSmallCapCompanies().some((small) => small.symbol === clean);
   const heading = retired ? `Lyra no longer covers ${clean}` : notFound ? `No market listing found for ${clean}` : null;
   return (
     <div
@@ -136,6 +139,11 @@ export function TickerNotScanned({
           {ended?.now ? (
             <ul className="mt-[4px]">
               <PlainRow tall chevron name={`Open ${ended.now}`} href={`/tickers/${ended.now}`} />
+            </ul>
+          ) : null}
+          {researched ? (
+            <ul className="mt-[4px]">
+              <PlainRow tall chevron name="Small company research" href={`/small-caps/${encodeURIComponent(clean)}`} />
             </ul>
           ) : null}
           {ended ? <SourceLink name={ended.source.name} href={ended.source.url} className="-ml-2 flex" /> : null}
