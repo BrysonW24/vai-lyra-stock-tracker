@@ -18,7 +18,7 @@ const PAGES = [
   '/simulation', '/small-caps', '/small-caps/[symbol]', '/smart-money', '/story', '/strategy-lab', '/subscribe', '/supply-chain', '/supply-chain/how-to-read',
   '/supply-chain/[link]', '/support', '/telegram', '/terms', '/test-an-idea', '/themes', '/themes/[slug]', '/themes/[slug]/idea', '/themes/[slug]/[part]', '/themes/[slug]/[part]/all', '/tickers/[symbol]', '/tickers/[symbol]/events', '/tickers/[symbol]/more', '/today', '/track-record', '/track-record/trade/[id]',
   '/trades', '/trading', '/transparency', '/transparency/helpers', '/transparency/measures', '/twin', '/updates', '/updates/read', '/usage', '/visual-library',
-  '/visual-library/calendar', '/visual-library/market-mood', '/visual-library/markets', '/visual-library/new-this-week', '/visual-library/ones-to-watch', '/visual-library/pretend-trade', '/visual-library/test-an-idea', '/watchlist', '/welcome', '/whats-new', '/wire', '/visual-library/goal-why',
+  '/visual-library/calendar', '/visual-library/market-mood', '/visual-library/markets', '/visual-library/new-this-week', '/visual-library/ones-to-watch', '/visual-library/pretend-trade', '/visual-library/test-an-idea', '/visual-library/this-weeks-contracts', '/watchlist', '/welcome', '/whats-new', '/wire', '/visual-library/goal-why',
   '/world', '/world/changed', '/world/links', '/world/mood', '/world/then', '/world/[chart]', '/world/then/[route]',
 ];
 

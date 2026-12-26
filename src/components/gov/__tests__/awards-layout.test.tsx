@@ -57,7 +57,7 @@ describe('Gov Awards', () => {
   it('heads the list with the page name, what it lists, and a back arrow', () => {
     render(<GovAwardsView awards={[award('usa-1')]} readStatus="complete" />);
     expect(screen.getAllByRole('heading', { level: 1 }).map((heading) => heading.textContent)).toEqual(['Government contracts']);
-    expect(screen.getByText('Contracts that name scanned companies')).toBeTruthy();
+    expect(screen.getByText('US contracts to companies Lyra follows')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/');
   });
 
@@ -121,7 +121,7 @@ describe('Gov Awards', () => {
     // explore-awards.html "Could not load": the header says so, one red notice, Try again, and the source that failed.
     expect(screen.getAllByRole('heading', { level: 1 }).map((heading) => heading.textContent)).toEqual(['Government contracts']);
     expect(screen.getByText('Could not load')).toBeTruthy();
-    expect(screen.queryByText('Contracts that name scanned companies')).toBeNull();
+    expect(screen.queryByText('US contracts to companies Lyra follows')).toBeNull();
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/');
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain('This page did not load.');

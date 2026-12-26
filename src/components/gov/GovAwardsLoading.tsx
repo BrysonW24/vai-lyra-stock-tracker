@@ -5,12 +5,18 @@ import { AWARDS_SUB } from '@/components/gov/awards-words';
 const CHIPS = ['w-[74px]', 'w-[78px]', 'w-[92px]', 'w-[70px]'] as const;
 const ROWS = ['w-[170px]', 'w-[140px]', 'w-[186px]', 'w-[152px]'] as const;
 
-/** Government contracts while USAspending is read: the real header, then the count, the chips and four rows in grey. */
+/** Government contracts while USAspending is read: the real header, then this week's card, the count, the chips and four rows in grey. */
 export function GovAwardsLoading({ title }: { title: string }) {
   return (
     <section className="grid min-w-0 grid-cols-1 gap-[12px]">
       <PageHeader title={title} sub={AWARDS_SUB} backHref="/" />
       <LoadingPart words="Reading USAspending">
+        <div aria-hidden className="terminal-panel rounded-panel p-[16px]">
+          <LoadingBar className="h-[14px] w-[110px]" />
+          <LoadingBar className="mt-[10px] h-3 w-[170px]" />
+          <LoadingBar className="mt-[24px] h-[34px] w-full" />
+          <LoadingBar className="mt-[24px] h-[36px] w-full" />
+        </div>
         <div aria-hidden className="terminal-panel rounded-card p-[16px]">
           <LoadingBar className="h-3 w-[110px]" />
           <LoadingBar className="mt-[10px] h-[34px] w-[70px]" />

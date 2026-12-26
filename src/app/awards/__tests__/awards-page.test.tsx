@@ -33,7 +33,7 @@ describe('/awards', () => {
     render(await GovAwardsRead({ title: menuName, data: await getDashboardData() }));
     expect(menuName).toBe('Government contracts');
     expect(screen.getAllByRole('heading', { level: 1 }).map((heading) => heading.textContent)).toEqual([menuName]);
-    expect(screen.getByText('Contracts that name scanned companies')).toBeTruthy();
+    expect(screen.getByText('US contracts to companies Lyra follows')).toBeTruthy();
     // The view draws the header and the page under it; this read found nothing.
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/');
     expect(screen.getByText('No live awards yet')).toBeTruthy();

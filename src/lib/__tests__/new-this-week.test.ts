@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { StrongDay } from '@/lib/live-signals';
-import { readNewThisWeek } from '@/lib/new-this-week';
+import { readNewThisWeek, readWeekContracts } from '@/lib/new-this-week';
 import type { ThemeRanks } from '@/lib/world/theme-ranks';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 
@@ -80,6 +80,31 @@ describe('readNewThisWeek', () => {
     const old = '2026-12-12T00:00:00Z';
     const stopped = { ...good, gov_awards: { data: [contract('A', ['LEU'], old)], error: null } };
     expect(await readNewThisWeek(db(stopped), account(SIGNALS.map((row) => ({ ...row, scoredDay: '2026-12-10' }))), { now: NOW, strongDays: days(), ranks: ranks('2026-12-10') })).toMatchObject({ smallCaps: null, contracts: null, themes: null });
+  });
+
+  it('gives the contracts page the same ones Home counted, with the week and the newest read', async () => {
+    const replies = { gov_awards: { data: [contract('A', ['LEU']), contract('B', [], '2026-12-17T21:00:00Z'), contract('C', ['XYZ'])], error: null } };
+    const asked: Asked = {};
+    const week = await readWeekContracts(db(replies, asked), { now: NOW });
+    const askedByHome: Asked = {};
+    const home = await readNewThisWeek(db(replies, askedByHome), account(SIGNALS), { now: NOW, strongDays: days(), ranks: ranks() });
+    expect(week?.contracts.map(({ id, awardedOn }) => [id, awardedOn])).toEqual([['A', '2026-12-15'], ['C', '2026-12-15']]);
+    expect(week).toMatchObject({ since: home.since, to: '2026-12-18', readAt: '2026-12-17T21:00:00Z' });
+    expect(week?.contracts.length).toBe(home.contracts);
+    expect(asked).toEqual(askedByHome);
+  });
+
+  it('keeps the week in UTC, so a Sydney morning shows the days Home counted', async () => {
+    // 8am on Sat 19 Dec in Sydney is still Fri 18 Dec in UTC.
+    expect(await readWeekContracts(db(good), { now: Date.parse('2026-12-18T21:00:00Z') })).toMatchObject({ since: '2026-12-11', to: '2026-12-18' });
+  });
+
+  it('gives the page an empty week only when it looked, and null when it could not', async () => {
+    expect(await readWeekContracts(db({ gov_awards: { data: [contract('B', [])], error: null } }), { now: NOW })).toMatchObject({ contracts: [] });
+    expect(await readWeekContracts(null, { now: NOW })).toBeNull();
+    expect(await readWeekContracts(db({ gov_awards: { data: null, error: { message: 'no' } } }), { now: NOW })).toBeNull();
+    expect(await readWeekContracts(db({ gov_awards: { data: [contract('A', ['LEU'], '2026-12-12T00:00:00Z')], error: null } }), { now: NOW })).toBeNull();
+    expect(await readWeekContracts(db({ gov_awards: new Promise<Reply>(() => {}) }), { now: NOW, waitMs: 20 })).toBeNull();
   });
 
   it('waits no longer than it is given', async () => {
