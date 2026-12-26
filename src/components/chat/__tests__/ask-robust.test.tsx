@@ -83,6 +83,9 @@ describe('an answer that never comes', () => {
     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
     type('Which names are strongest?');
     expect(await screen.findByText('This device is offline.')).toBeTruthy();
+    expect(screen.queryByText('Lyra could not answer just now.')).toBeNull();
+    // No page would open either.
+    expect(screen.queryByText('Still open')).toBeNull();
     expect(screen.getByText('Your question is kept.')).toBeTruthy();
   });
 

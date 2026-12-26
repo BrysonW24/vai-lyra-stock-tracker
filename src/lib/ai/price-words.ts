@@ -15,8 +15,8 @@ export interface PriceWords {
   from?: string;
 }
 
-/** "on Wednesday" as a row has room for it beside a name at 320: "Wed". An older day keeps its date, "Fri 11 Dec". */
-const shortDay = (when: string | null) => when?.replace(/^on /, '').replace(/^(\w{3})\w*day$/, '$1') ?? null;
+/** "on Wednesday" as a row has room for it beside a name at 320: "Wed". An older day is its date alone, "11 Dec". */
+const shortDay = (when: string | null) => when?.replace(/^on /, '').replace(/^(\w{3})\w*day$/, '$1').replace(/^\w{3} (?=\d)/, '') ?? null;
 
 export function priceWords(signal: SignalRow, now?: Date): PriceWords {
   const move = signal.priceChange1d;

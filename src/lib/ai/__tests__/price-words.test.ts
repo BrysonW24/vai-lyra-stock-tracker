@@ -18,8 +18,8 @@ describe('the day beside a move', () => {
     expect(move({ priceDay: '2026-12-24', priceFinal: false })).toBe('+0.7% today');
   });
 
-  it('keeps the date once the weekday could be read as this week', () => {
-    expect(move({ priceDay: '2026-12-11' })).toBe('+0.7% Fri 11 Dec');
+  it('gives the date alone once the weekday could be read as this week', () => {
+    expect(move({ priceDay: '2026-12-11' })).toBe('+0.7% 11 Dec');
   });
 
   it('says so when no day came with it', () => {

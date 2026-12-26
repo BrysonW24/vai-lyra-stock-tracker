@@ -75,7 +75,7 @@ export function aiFailureMessage(reason: AiFailureReason): string {
     case 'free_pool_exhausted':
       return "Lyra's free answers are busy or used up for the moment. Try again in a few minutes - the daily allowance resets at 11am Sydney time (10am in winter). Your own model key in AI settings has no such limit.";
     case 'free_limit':
-      return "You have used your free answers for now. A few more open up each minute, and the day's allowance resets at 11am Sydney time (10am in winter). Add your own model key in AI settings for more.";
+      return "You have used your free answers for now. Try again in a minute, or after 11am Sydney time (10am in winter) if the day's share is used up. Add your own model key in AI settings for more.";
     case 'budget':
       return "The shared AI allowance for today is used up. Add your own model key in AI settings for unlimited use, or try again tomorrow.";
     case 'failed_check':

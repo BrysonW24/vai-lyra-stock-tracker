@@ -1,0 +1,11 @@
+{
+  "title": "Ask says what you can still do",
+  "highlights": [
+    "When Ask can't answer, it now offers Today's scan and Updates, which need no AI.",
+    "If you use up your free answers, Ask no longer promises more each minute when it may be the day's share that is used.",
+    "With no connection, Ask says so first.",
+    "An older price in an answer shows its date alone, so longer tickers fit on a small phone.",
+    "A trade you log at $182.4 now reads $182.40 before you confirm it."
+  ],
+  "bump": "patch"
+}

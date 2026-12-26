@@ -17,7 +17,7 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { Action, GroupLabel, ICON, IconTile, ListCard, Notice, PlainRow, TextAction, TickerRow, kitLabelClass } from '@/components/ScreenKit';
 import { PageHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
-import { useKeyboard } from '@/components/practice/PinnedFoot';
+import { useKeyboardSize } from '@/components/practice/PinnedFoot';
 import { loadAi, loadProfile, loadAgent, type AiSettings } from '@/lib/account';
 import { addLocalWatchItem, loadLocalWatchlist, removeLocalWatchItem } from '@/lib/local-watchlist';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/local-portfolio';
@@ -107,6 +107,8 @@ const LOG_LABEL = 'Log a trade I made';
 const UNDO_UNCONFIRMED = ["Lyra couldn't confirm the undo.", 'Check your trade log.'].join(' ');
 
 const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFractionDigits: digits });
+/** Dollars in a sentence: whole as typed, "$180", and with its cents in full once it has any, "$182.40". */
+const dollars = (n: number) => `$${Number.isInteger(n) ? figure(n) : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
 /** A recorded price with its currency named: "US$180", "A$40.5", "70 GBP", or no symbol when Lyra could not tell the currency. */
 const priceIn = (n: number, currency?: string) =>
   currency === 'USD' ? `US$${figure(n)}`
@@ -134,10 +136,10 @@ export function willRecord(action: ProposedAction, held?: { purchaseDate?: strin
     if (!(shares && price && isTypedPair(shares, price))) return 'Enter the shares you sold and the price of each before confirming.';
     const fee = action.typedFee ? `, less a $${figure(action.typedFee, 2)} fee` : '';
     const day = action.typedDate ? `dated ${dayInWords(action.typedDate)}` : "with today's date";
-    return `Records a sale of ${figure(shares, 4)} shares at $${figure(price)}${fee}, ${day}: a sale you made, and no order is placed.`;
+    return `Records a sale of ${figure(shares, 4)} shares at ${dollars(price)}${fee}, ${day}: a sale you made, and no order is placed.`;
   }
   if (shares && price && isTypedPair(shares, price)) {
-    const base = `Records ${figure(shares, 4)} shares at $${figure(price)}`;
+    const base = `Records ${figure(shares, 4)} shares at ${dollars(price)}`;
     // The trade row is always written with the TYPED day; a held name keeps the EARLIER of its own day and the typed one, or none when it has none (migration 131).
     const keepsHeld = Boolean(held?.purchaseDate && action.typedDate && action.typedDate > held.purchaseDate);
     const day = action.typedDate ? `dated ${dayInWords(action.typedDate)}` : "with today's date";
@@ -441,7 +443,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
   const [queued, setQueued] = useState<string | null>(null);
   /** Typing on the Ask page: a phone's keyboard may cover the bottom of it. */
   const [typing, setTyping] = useState(false);
-  const covered = useKeyboard(onPage && typing);
+  const { covered, height: keyboard } = useKeyboardSize(onPage && typing);
 
   /** Clears the conversation. What the reader is typing is left alone. */
   const startOver = () => {
@@ -552,7 +554,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
   }, [onPage]);
 
   // With the keyboard up on a phone the bar at the top steps aside too: the one at the bottom is behind the keyboard.
-  const keyboardUp = covered > 120;
+  // By its height, not by what it covers: Safari's view can slide until little is covered, with the keyboard still open.
+  const keyboardUp = keyboard > 120;
   useEffect(() => {
     if (!keyboardUp) return;
     document.documentElement.dataset.asking = '';
@@ -563,11 +566,13 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
 
   // The keyboard takes half of a small phone. What was said last comes up with the box, so a follow-up is written with it
   // in view. Again if the keyboard grows, as one that opens in steps does, and never when it shrinks: the reader may be scrolling.
-  const mostCovered = useRef(0);
+  // Safari also slides its view over the page as the reader scrolls, which changes what is covered and not the keyboard's
+  // height. So it is the height that is compared, or scrolling up would throw the reader back down.
+  const tallest = useRef(0);
   useEffect(() => {
-    if (!keyboardUp) mostCovered.current = 0;
-    if (covered <= mostCovered.current || !keyboardUp) return;
-    mostCovered.current = covered;
+    if (!keyboardUp) tallest.current = 0;
+    if (keyboard <= tallest.current || !keyboardUp) return;
+    tallest.current = keyboard;
     const bringUp = () => {
       const said = [...(scrollRef.current?.querySelectorAll('[data-answer]') ?? [])].pop()?.getBoundingClientRect();
       const box = dockRef.current?.getBoundingClientRect();
@@ -577,7 +582,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
     // The bar at the top has just gone, and a browser may move the page to make up for it.
     const next = requestAnimationFrame(bringUp);
     return () => cancelAnimationFrame(next);
-  }, [covered, keyboardUp]);
+  }, [keyboard, keyboardUp]);
 
   // Dialog lifecycle (shared with every other panel that covers the page): focus moves in on
   // open and back to the launcher on close, Tab stays inside the sheet, Escape closes, and the
@@ -1614,7 +1619,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                       <Action quiet href="/auth/login">Sign in</Action>
                     </div>
                   )}
-                  {bookChoice && <ListCard label="Your book">{bookSwitch}</ListCard>}
+                  {bookChoice && <ListCard label="Your portfolio">{bookSwitch}</ListCard>}
                 </>
               )}
               {fromBefore && !held && !empty && (
@@ -1647,7 +1652,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                       </Link>
                     </p>
                   )}
-                  {bookChoice && <ListCard label="Your book">{bookSwitch}</ListCard>}
+                  {bookChoice && <ListCard label="Your portfolio">{bookSwitch}</ListCard>}
                 </div>
               )}
 
@@ -1764,12 +1769,13 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                     {stillOpen}
                   </div>
                 ) : errorReason === 'free_limit' ? (
-                  // The reader's own share, not Lyra's fault: it is the headline, and there is something to do about it.
+                  // The reader's own share, not Lyra's fault: it is the headline, and there is something to do about it. The reply
+                  // does not say whether the minute's share or the day's is used, so these words are true of both.
                   <div className="space-y-3">
                     <Notice
                       kind="caution"
                       headline="You have used your free answers for now"
-                      lines={['A few more open up each minute.', 'Your question is kept.', `Your daily count starts again at ${backAt} ${zone ? `${zonePlace(zone)} time` : 'your time'}.`]}
+                      lines={['Your question is kept.', 'Try again in a minute.', `If today's share is used up, it starts again at ${backAt} ${zone ? `${zonePlace(zone)} time` : 'your time'}.`]}
                     />
                     {lastQuestion && (
                       <Action quiet wide onClick={() => retry()}>
@@ -1783,10 +1789,10 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                   <div className="space-y-3">
                     <Notice
                       kind="trouble"
-                      headline="Lyra could not answer just now."
+                      headline={errorReason === 'offline' ? failureLines('offline')[0]! : 'Lyra could not answer just now.'}
                       lines={[
                         // Only what the reader can act on, such as a key that was refused.
-                        ...failureLines(errorReason),
+                        ...failureLines(errorReason).slice(errorReason === 'offline' ? 1 : 0),
                         'Your question is kept.',
                         'Nothing was changed.',
                       ]}
@@ -1802,6 +1808,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                           <RotateCcw size={ICON.small} /> Try again
                         </Action>
                       ))}
+                    {/* No page opens with no connection, and a question that is too long only needs changing. */}
+                    {errorReason !== 'offline' && errorReason !== 'too_long' && stillOpen}
                   </div>
                 ))}
 
