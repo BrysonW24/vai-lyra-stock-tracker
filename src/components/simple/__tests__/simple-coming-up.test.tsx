@@ -39,6 +39,26 @@ describe('Simple Home next event for a saved name', () => {
     expect(screen.getByRole('link', { name: 'Open calendar' }).getAttribute('href')).toBe('/calendar');
   });
 
+  it('opens the place to add a name for an account that holds and watches nothing', () => {
+    store();
+    render(<SimpleComingUp data={{ ...solo, mode: 'supabase', generatedFrom: 'supabase' }} events={[event]} source="live" />);
+    expect(screen.getByText('Add a name to see its next date')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Add a name to watch' }).getAttribute('href')).toBe('/watchlist#watch-rule');
+    expect(screen.queryByRole('link', { name: 'Open calendar' })).toBeNull();
+  });
+
+  it('asks for no name, and links nowhere, when the calendar or the account was not read', () => {
+    store();
+    const account = { ...solo, mode: 'supabase' as const, generatedFrom: 'supabase' as const };
+    render(<SimpleComingUp data={account} events={[]} source="live" unavailable />);
+    expect(screen.getByText('The calendar could not be read just now.')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    cleanup();
+    render(<SimpleComingUp data={{ ...account, unavailable: true }} events={[event]} source="live" />);
+    expect(screen.getByText('Your dates did not load.')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   it('unfolds only confirmed sends and keeps alert settings reachable', () => {
     const sent = { ...demoDashboardData.alerts[0], symbol: 'TXN', sentAt: '2026-12-11T19:00:00Z', sentStatus: 'sent', alertType: 'reader_level_below' };
     const alerts = [sent, { ...sent, symbol: 'MSFT', sentStatus: 'failed' }];

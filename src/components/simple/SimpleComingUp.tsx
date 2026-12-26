@@ -80,13 +80,16 @@ export function SimpleComingUp({ data, events, source, unavailable = false }: {
           ? 'No live dates just now'
           : comingUpLine(names, events, today);
 
+  // With no names there is no date of theirs to open. When the line asks for a name, the arrow goes to where one is added.
+  const noNames = names?.length === 0;
+  const asksForName = noNames && !data.unavailable && !soloNoCalendar && !unavailable;
+
   return (
     <SimpleSection
       title="Coming up"
       icon={CalendarDays}
-      // With no names there is no date of theirs to open, so the line carries no arrow (revision 3, First day).
-      href={names?.length === 0 ? undefined : '/calendar'}
-      linkLabel="Open calendar"
+      href={asksForName ? '/watchlist#watch-rule' : noNames ? undefined : '/calendar'}
+      linkLabel={asksForName ? 'Add a name to watch' : 'Open calendar'}
       sub={data.unavailable ? undefined : line}
       expandable={nextDates.length > 0}
       rows={nextDates.length > 0}
