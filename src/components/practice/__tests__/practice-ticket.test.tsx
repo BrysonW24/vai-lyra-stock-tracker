@@ -53,7 +53,7 @@ const button = (name: string | RegExp) => screen.queryByRole('button', { name })
 const tries = () => sent.filter(({ address }) => address === '/api/trading/paper-try').map(({ body }) => body);
 const openTicket = async () => {
   render(<PaperBotView />);
-  await screen.findByText('No practice trades yet.');
+  await screen.findByText('No pretend trades yet');
   fireEvent.click(button('Propose a practice trade')!);
 };
 const pick = async (...given: Answer[]) => {
@@ -102,6 +102,12 @@ describe('buying', () => {
     await pick({ body: OFFER });
     for (const words of ['Northwind Robotics', 'US$190.00', 'Buys 5 shares', 'With the fee', 'US$953.95']) expect(screen.getByText(words)).toBeTruthy();
     expect(document.querySelector('[data-price-from]')!.textContent).toMatch(/^Prices: Yahoo Finance, .*(8 Dec|Tuesday).*close$/);
+    // It warns as much as the two-tap sheet: the fact against the trade, whose it is, and how big it would be.
+    const risk = within(screen.getByRole('region', { name: 'What could go wrong' }));
+    expect(risk.getByText('Its biggest fall in the past year was 23%.')).toBeTruthy();
+    expect(risk.getByText('Yahoo')).toBeTruthy();
+    expect(document.querySelector('[data-account-share]')!.textContent).toBe('NWR would be 9% of your practice account.');
+    expect(screen.getByText('Buys now, at the latest price.')).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: 'US$2,000' }));
     expect(screen.getByText('US$1,904.90')).toBeTruthy();
     expect(button('Buy 10 with pretend money')).toBeTruthy();
@@ -192,8 +198,17 @@ describe('when it cannot be bought', () => {
     expect(screen.getByRole('textbox', { name: 'Which company?' })).toBeTruthy();
   });
 
+  it('gives the server\'s reason and both ways on when the price may be there a moment later', async () => {
+    await pick({ body: { ok: false, reason: 'Lyra has no price for NWR right now.' } });
+    expect(screen.getByText('Lyra has no price for NWR right now.')).toBeTruthy();
+    expect(button('Try again')).toBeTruthy();
+    fireEvent.click(button('Change company')!);
+    expect(screen.getByRole('textbox', { name: 'Which company?' })).toBeTruthy();
+  });
+
   it('offers the amount that buys one share when the picked amount buys none', async () => {
     await pick({ body: { ...OFFER, oneCosts: 1406.2, sizes: [size(500, 0, 0), size(1000, 0, 0), size(2000, 1, 1406.2)] } });
+    expect(document.body.textContent!.replace(/\s+/g, ' ')).toContain('One share costs US$1,406. That is more than US$1,000, so this buys nothing.');
     expect(button(/^Buy /)).toBeNull();
     fireEvent.click(button('Use US$2,000 instead')!);
     expect(button('Buy 1 with pretend money')).toBeTruthy();

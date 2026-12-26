@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CURRENCY_SETUP_HREF, CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { LoadingBar } from '@/components/LoadingBars';
-import { Bought, breakBeforeDay, NAME_WHOLE, post, rateWords, sharesWords, TooDear, type Refused } from '@/components/practice/PretendTradeSheet';
+import { Bought, breakBeforeDay, NAME_WHOLE, percentWords, post, rateWords, sharesWords, TooDear, WhatCouldGoWrong, type Refused } from '@/components/practice/PretendTradeSheet';
 import { Action, KeyValueRow, ListCard, Notice, PlainRow, Tag, TextAction, TickerRow } from '@/components/ScreenKit';
 import { PageHeader, Segmented, TextField } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -204,6 +204,8 @@ function Order({ symbol, buying, setBuying, onChange, onClose }: { symbol: strin
           : step.needsCurrency ? <Action block href={CURRENCY_SETUP_HREF}>Set your currency</Action>
           : step.wait ? <Action block quiet onClick={onChange}>Pick another company</Action>
           : <Action block quiet onClick={again}>Try again</Action>}
+        {/* A reason of Lyra's own may still be there next time, so another company is always a way on. */}
+        {step.unread || step.signIn || step.needsCurrency || step.wait ? null : <TextAction label="Change company" onClick={onChange} />}
       </>
     );
   }
@@ -235,10 +237,13 @@ function Order({ symbol, buying, setBuying, onChange, onClose }: { symbol: strin
         </ListCard>
       </div>
       {trouble?.look ? null : <TextAction label="Change company" onClick={onChange} disabled={buying} />}
+      <WhatCouldGoWrong risk={offer.risk} />
+      <Market />
       {size ? (
         <div>
           <p className="mb-1 text-sub font-medium text-ink">How much pretend money</p>
           <Segmented label="How much pretend money" value={String(size.amount)} onChange={(amount) => pick(Number(amount))} options={offer.sizes.map(({ amount }) => ({ value: String(amount), label: whole(amount ?? 0) }))} />
+          {size.accountShare === null ? null : <p data-account-share className="mt-2 text-xs text-ink-3">{offer.symbol} would be {percentWords(size.accountShare)} of your practice account.</p>}
         </div>
       ) : (
         <Notice
@@ -264,6 +269,25 @@ function Order({ symbol, buying, setBuying, onChange, onClose }: { symbol: strin
         </Action>
       )}
     </>
+  );
+}
+
+/** The one kind of order there is so far, with its picture: the order fills at the last price on the line. */
+function Market() {
+  return (
+    <ListCard label="The kind of order">
+      <li className="flex min-h-[88px] items-center gap-3 py-2">
+        <svg aria-hidden width="108" height="72" viewBox="0 0 108 72" className="shrink-0">
+          <path d="M4 50 24 42 44 52 66 36 86 38" fill="none" className="stroke-series-1" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+          <circle cx="86" cy="38" r="6" className="fill-ink stroke-panel" strokeWidth={2} />
+          <text x="86" y="22" textAnchor="middle" className="fill-ink-2 text-small">Now</text>
+        </svg>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] font-semibold leading-6 text-ink">Market</span>
+          <span className="block text-sub text-ink-2">Buys now, at the latest price.</span>
+        </span>
+      </li>
+    </ListCard>
   );
 }
 

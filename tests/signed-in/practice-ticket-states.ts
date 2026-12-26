@@ -13,7 +13,7 @@ const size = (amount: number, shares: number, over: object = {}) => ({
 const OFFER = {
   ok: true, id: 'intent_NWR_1', symbol: 'NWR', company: 'Northwind Robotics', price: 190, priceFrom: 'Yahoo Finance', currency: 'USD',
   from: { sessions: [{ market: 'US', open: false, day: '2026-12-08' }] },
-  move: { text: '+0.8% on Tuesday', tone: 'up' }, reasons: [], risk: { fact: '', from: '' }, account: 'USD', cash: 10_000, rate: null, oneCosts: 193.19, smallest: 500,
+  move: { text: '+0.8% on Tuesday', tone: 'up' }, reasons: [], risk: { fact: 'Its biggest fall in the past year was 23%.', from: 'Yahoo Finance daily closes' }, account: 'USD', cash: 10_000, rate: null, oneCosts: 193.19, smallest: 500,
   sizes: [size(500, 2), size(1000, 5), size(2000, 10)],
 };
 const aud = (amount: number, shares: number) => size(amount, shares, { cost: shares * 293.2 + 5, currencyCost: shares * 0.58 });
@@ -50,6 +50,8 @@ export const PRACTICE_TICKET_STATES = [
   { ...at, name: 'practice-ticket-aud', before: answers(IN_AUD), open: show('Buys 3 shares') },
   { ...at, name: 'practice-ticket-reading', before: answers(null), open: show('Reading the price and your practice cash...') },
   { ...at, name: 'practice-ticket-no-price', before: answers({ ok: false }, 502), open: show('Lyra could not read a price just now.') },
+  { ...at, name: 'practice-ticket-no-score', before: answers({ ok: false, wait: true, reason: 'NWR has no score yet, so there is nothing to check it on.' }), open: show('NWR has no score yet, so there is nothing to check it on.') },
+  { ...at, name: 'practice-ticket-too-dear', before: answers({ ...OFFER, price: 1400, oneCosts: 1404.4, sizes: [size(500, 0), size(1000, 0), size(2000, 1, { cost: 1404.4, costOwn: 1404.4 })] }), open: show('Use US$2,000 instead') },
   {
     ...at, name: 'practice-ticket-bought', before: answers(OFFER),
     open: async (page: Page) => {

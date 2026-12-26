@@ -81,7 +81,7 @@ it('uses the replacement review for approval and waits for the approved intent a
   );
   expect(button(approve)).toBeTruthy();
   fireEvent.click(button('Cancel'));
-  await screen.findByText('No practice trades yet.');
+  await screen.findByText('No pretend trades yet');
   expect(screen.queryByText(/Check the practice account before trying again/)).toBeNull();
   cleanup();
   render(<PaperBotView start={{ symbol: 'MSFT', quantity: 10 }} />);

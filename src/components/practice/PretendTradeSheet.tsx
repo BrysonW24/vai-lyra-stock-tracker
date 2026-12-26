@@ -384,11 +384,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
       </ul>
       <p data-price-from className="text-xs text-ink-3">Price from {offer.priceFrom}.</p>
       <ReasonTags reasons={offer.reasons} />
-      <section aria-label="What could go wrong" className="rounded-card bg-well px-[16px] py-[12px]">
-        <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">What could go wrong</h3>
-        <p className="mt-1 text-sub font-semibold text-ink">{offer.risk.fact}</p>
-        <p className="mt-[2px] text-xs text-ink-3">{offer.risk.from}</p>
-      </section>
+      <WhatCouldGoWrong risk={offer.risk} />
       {shares ? (
         <div data-field>
           <TextField
@@ -455,7 +451,18 @@ function LevelField({ label, side, typed, onType, price }: { label: string; side
 }
 
 /** "19%". A small part is never called 0%. */
-const percentWords = (percent: number) => (percent < 1 ? 'less than 1%' : `${Math.round(percent)}%`);
+/** The one fact against the trade, and where it is from. The practice ticket shows the same. */
+export function WhatCouldGoWrong({ risk }: { risk: PaperTryOffer['risk'] }) {
+  return (
+    <section aria-label="What could go wrong" className="rounded-card bg-well px-[16px] py-[12px]">
+      <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">What could go wrong</h3>
+      <p className="mt-1 text-sub font-semibold text-ink">{risk.fact}</p>
+      <p className="mt-[2px] text-xs text-ink-3">{risk.from}</p>
+    </section>
+  );
+}
+
+export const percentWords = (percent: number) => (percent < 1 ? 'less than 1%' : `${Math.round(percent)}%`);
 
 /** One share costs more than the amount: said plainly. The smallest amount that does buy one is the button below. */
 export function TooDear({ offer, amount, whole }: { offer: PaperTryOffer; amount: number; whole: (amount: number) => string }) {
