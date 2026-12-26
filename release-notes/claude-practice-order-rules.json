@@ -1,0 +1,9 @@
+{
+  "title": "The rules for practice orders that wait for a price",
+  "highlights": [
+    "The practice account is getting orders that wait: a limit, a stop and a stop-limit. This adds the rules for when one fills and at what price. There is nothing new to press yet.",
+    "An order only fills at a price the day reached. If a share jumps past your stop overnight, the rules sell at the open, which can be lower than your stop.",
+    "An order that has not filled ends after 90 days, and its practice cash comes back."
+  ],
+  "bump": "patch"
+}
