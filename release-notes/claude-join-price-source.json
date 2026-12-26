@@ -1,0 +1,7 @@
+{
+  "title": "Joining Lyra says where a price came from",
+  "highlights": [
+    "When you type a holding while joining, its price now has its day, and a line under the list names who the prices came from."
+  ],
+  "bump": "patch"
+}
