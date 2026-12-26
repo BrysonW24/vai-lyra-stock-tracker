@@ -46,7 +46,7 @@ const standing = ({ client }: { client: SupabaseClient }, userId: string, change
   readStanding({ client, card: (id) => goalCard(client, id, { ...deps, ...change }) }, userId, goal, DATE, 'yfinance');
 /** What the message says for a standing. */
 const told = (read: GoalSet['standing']) =>
-  visibleText(composeGoalNote({ goal: { state: 'set', kind: 'amount', target: 10_000, currency: 'AUD', by: null, standing: read }, ideas: [], watched: [], held: [], shown: [], date: DATE, appUrl: 'https://lyra.test' } as never)!.text);
+  visibleText(composeGoalNote({ goal: { state: 'set', kind: 'amount', target: 10_000, currency: 'AUD', by: null, standing: read }, ideas: [], watched: [], held: [], shown: [], date: DATE } as never, 'https://lyra.test', () => null)!.text);
 
 describe('a holding a person added themselves', () => {
   it('counts at the close in their own row, beside the shared prices', async () => {
