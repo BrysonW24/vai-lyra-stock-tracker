@@ -45,7 +45,7 @@ for (const width of [320, 375, 430]) {
     await expect(main).not.toContainText('Solo');
     await shot('setup-last');
 
-    // Home's own "Set your goal and risk": someone new is asked about risk, and Home counts it, also after a reload.
+    // Home's own "Set your experience and risk": someone new is asked about risk, and Home counts it, also after a reload.
     await asReturningVisitor(page);
     await page.goto('/onboarding?beat=profile&only=1');
     for (const name of ["No, I'm new to this", 'Build long-term wealth', 'Starting from scratch', 'Check in now and then', 'Explain things in plain English', 'Not sure yet']) {

@@ -503,6 +503,18 @@ describe('a practice account that cannot be read', () => {
     expect(db.tables.paper_accounts).toMatchObject([{ currency: 'USD', starting_cash: 5000, current_cash: 5000 }]);
   });
 
+  it.each([['AUD', 300], ['AUD', 499], ['JPY', 40_000]])('is opened at 5,000 US dollars when their saved cash could never buy the smallest amount: %s %d', async (base_currency, cash_available) => {
+    db.tables.profiles = [{ id: 'reader-a', base_currency }];
+    db.tables.operator_profiles = [{ user_id: 'reader-a', cash_available }];
+    expect(await getPaperAccountSummaryAuthAware()).toMatchObject({ currency: 'USD', startingEquity: 5000 });
+  });
+
+  it('is opened with their own cash from the smallest amount up', async () => {
+    db.tables.profiles = [{ id: 'reader-a', base_currency: 'AUD' }];
+    db.tables.operator_profiles = [{ user_id: 'reader-a', cash_available: 500 }];
+    expect(await getPaperAccountSummaryAuthAware()).toMatchObject({ currency: 'AUD', startingEquity: 500 });
+  });
+
   it('is asked about, and nothing is bought, when they saved cash but no currency, and the same order fills once they have', async () => {
     db.tables.operator_profiles = [{ user_id: 'reader-a', cash_available: 10_000 }];
     db.tables.profiles = [{ id: 'reader-a', base_currency: null }];

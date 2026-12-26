@@ -44,7 +44,7 @@ afterEach(() => {
 const NEW_ANSWERS = ['Build long-term wealth', 'Starting from scratch', 'Check in now and then', 'Explain things in plain English', 'Not sure yet'];
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
-/** Home's "Set your goal and risk", answered by someone who has never traded. */
+/** Home's "Set your experience and risk", answered by someone who has never traded. */
 async function answerAsNew() {
   window.history.replaceState(null, '', '/onboarding?beat=profile&only=1');
   render(<OnboardingPage />);
@@ -52,7 +52,7 @@ async function answerAsNew() {
   NEW_ANSWERS.forEach(press);
 }
 
-describe('"Set your goal and risk", with no account', () => {
+describe('"Set your experience and risk", with no account', () => {
   it('asks someone new about risk before it can be saved', async () => {
     await answerAsNew();
     expect(screen.getByRole('button', { name: 'Answer 1 more to continue' })).toHaveProperty('disabled', true);
@@ -84,7 +84,7 @@ describe('"Set your goal and risk", with no account', () => {
       cleanup();
       render(<SimpleSetup status={NOBODY} visitor />);
       expect(await screen.findByText('1 of 3 done'), visit).toBeTruthy();
-      expect(screen.queryByRole('link', { name: /Set your goal and risk/ }), visit).toBeNull();
+      expect(screen.queryByRole('link', { name: /Set your experience and risk/ }), visit).toBeNull();
     }
   });
 
@@ -100,7 +100,7 @@ describe('"Set your goal and risk", with no account', () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
     cleanup();
     render(<SimpleSetup status={{ ...NOBODY, signedIn: true }} />);
-    expect(await screen.findByRole('link', { name: /Set your goal and risk/ })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: /Set your experience and risk/ })).toBeTruthy();
   });
 });
 

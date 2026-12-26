@@ -273,6 +273,17 @@
         ]
       }
     ],
+    "stock_signals": [
+      { "only_for": "00000000-0000-4000-8000-0000000100b5", "symbol": "NWRB", "timeframe": "1h", "candle_time": "2026-12-22T20:30:00Z", "signal_score": 76, "signal_status": "watchlist_setup", "raw_payload": { "close": 83.2 } },
+      { "only_for": "00000000-0000-4000-8000-0000000100b5", "symbol": "NWRB", "timeframe": "1h", "candle_time": "2026-12-23T20:30:00Z", "signal_score": 80, "signal_status": "strong_setup", "raw_payload": { "close": 84.1 } }
+    ],
+    "stock_candles": [
+      { "only_for": "00000000-0000-4000-8000-0000000100b5", "symbol": "NWRB", "timeframe": "1h", "candle_time": "2026-11-23T20:30:00Z", "close": 97.6, "source": "yfinance" },
+      { "only_for": "00000000-0000-4000-8000-0000000100b5", "symbol": "NWRB", "timeframe": "1h", "candle_time": "2026-12-23T20:30:00Z", "close": 84.1, "source": "yfinance" }
+    ],
+    "signal_outcomes": [
+      { "only_for": "00000000-0000-4000-8000-0000000100b5", "id": 1, "symbol": "NWRB", "signal_status": "watchlist_setup", "signal_candle_time": "2026-12-22T20:30:00Z", "return_1d": null, "return_5d": null, "return_20d": null, "return_60d": null, "scan_return_20d": null, "index_return_20d": null, "created_at": "2026-12-23T22:00:00Z" }
+    ],
     "paper_accounts": [
       { "id": "00000000-0000-4000-8000-00000000accb", "user_id": "00000000-0000-4000-8000-0000000100f5", "name": "Lyra Paper", "starting_cash": 10000, "current_cash": 10000, "currency": "USD", "created_at": "2026-11-20T00:00:00Z" },
       { "id": "00000000-0000-4000-8000-00000000acc7", "user_id": "00000000-0000-4000-8000-0000000100b5", "name": "Lyra Paper", "starting_cash": 10000, "current_cash": 10000, "currency": "AUD", "created_at": "2026-11-20T00:00:00Z" },

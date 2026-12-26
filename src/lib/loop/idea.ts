@@ -1,6 +1,6 @@
 /**
  * Today's idea as the Test an idea page draws it: the company, its price, the past setups one by one, and the short
- * words for why it is worth a look and what could go wrong. Pure. The choosing is `pickIdea`'s, the same rule the
+ * words for why it is worth a look and what could go wrong. Pure. The choosing is `pickIdeas`', the same rule the
  * evening message uses; this only turns what it chose into what a card can show. Evidence and risk, never an instruction.
  */
 import type { Dated, Pick, SetupRecord } from '@/lib/circle/goal-note';
@@ -57,6 +57,12 @@ export type TodaysIdea =
   | { state: 'none' }
   /** Some part could not be read, so no company is shown. */
   | { state: 'failed' };
+
+/** "23 Jun": the day and month of a YYYY-MM-DD day, whatever the reader's zone. */
+export const shortDay = (day: string): string => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+export const signedPct = (n: number): string => `${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(n).toFixed(1)}%`;
+/** Where one figure is from and its day, as a card writes it under the figures. */
+export const ideaSource = (each: LoopSource): string => `${each.about}: ${each.source}, ${shortDay(each.on)}${each.close ? ' close' : ''}`;
 
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 const pct = (n: number) => `${Math.abs(n).toFixed(Math.abs(n) < 10 ? 1 : 0).replace(/\.0$/, '')}%`;

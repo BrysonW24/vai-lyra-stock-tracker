@@ -75,6 +75,13 @@ describe('PaperAccountPanel figures', () => {
     expect(words).toContain('US$4,998.00-US$2.00 since you started');
   });
 
+  it('says why an account starts at US$5,000 and not at the cash saved, and only for one that did', () => {
+    const line = (over: Partial<Account>) => render(<PaperAccountPanel account={{ ...australian, ...over }} {...props} />).container.querySelector('[data-opening-cash]')?.textContent ?? null;
+    expect(line({})).toBe('A practice account starts at US$5,000 when you have no cash saved, or less than the smallest pretend trade.');
+    expect(line({ startingEquity: 10_000 })).toBeNull();
+    expect(line({ currency: 'AUD' })).toBeNull();
+  });
+
   it('does not show a fees-only loss as a measured P/L when there is no price', () => {
     render(<PaperAccountPanel account={account} {...props} />);
     expect(screen.getByText('No price yet')).toBeTruthy();
