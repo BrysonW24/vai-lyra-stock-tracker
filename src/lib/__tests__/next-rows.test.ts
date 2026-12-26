@@ -130,7 +130,7 @@ describe('the rows as drawn', () => {
 
   it('no alert on the largest holding, for an account and a name Lyra scans', () => {
     const watchlist = [watch('KSL', 5, 12)];
-    expect(first({ watchlist })).toMatchObject({ key: 'no-level:BHP.AX', kind: 'setup', text: 'No price alert on BHP.AX', detail: 'Your largest holding has no level set', date: null });
+    expect(first({ watchlist })).toMatchObject({ key: 'no-level:BHP.AX', kind: 'setup', text: 'No price alert on BHP.AX', detail: 'Your largest holding has no level set', date: null, action: { href: '/watchlist#watch-rule', handsOver: { to: 'price-level', symbol: 'BHP.AX' } } });
     expect(said({ watchlist, holdings: [...BOOK.slice(1), holding('BHP.AX', 18, { scanned: false })] })).toEqual([]);
     // Nothing is sent without an account, so nothing is missing there.
     expect(said({ watchlist, place: 'solo', mode: 'solo' })).toEqual([]);

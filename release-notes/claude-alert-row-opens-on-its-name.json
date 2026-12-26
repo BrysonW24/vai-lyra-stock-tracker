@@ -1,0 +1,8 @@
+{
+  "title": "Set an alert opens on the right company",
+  "highlights": [
+    "Set an alert on Home now opens the watchlist form with that company already filled in.",
+    "If you already watch the company, your saved note and score are kept."
+  ],
+  "bump": "patch"
+}

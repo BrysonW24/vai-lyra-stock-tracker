@@ -325,7 +325,7 @@ function largest(input: NextInput): PortfolioHolding | null {
 }
 
 function setupRows(input: NextInput): NextRow[] {
-  const setup = (key: string, text: string, detail: string, label: string, href: string): NextRow => ({ key, kind: 'setup', text, detail, date: null, action: { label, href } });
+  const setup = (key: string, text: string, detail: string, label: string, href: string, handsOver?: NextRow['action']['handsOver']): NextRow => ({ key, kind: 'setup', text, detail, date: null, action: { label, href, ...(handsOver ? { handsOver } : {}) } });
   const { place, account } = input;
   if (place === 'sample') {
     return [
@@ -346,7 +346,7 @@ function setupRows(input: NextInput): NextRow[] {
   // Only an account is sent alerts, and only on names Lyra scans.
   const top = place === 'account' ? largest(input) : null;
   if (top && top.scanned !== false && !input.watchlist.some((w) => w.symbol === top.symbol && (w.targetBuyZone ?? 0) > 0)) {
-    rows.push(setup(`no-level:${top.symbol}`, `No price alert on ${top.symbol}`, 'Your largest holding has no level set', 'Set an alert', '/watchlist#watch-rule'));
+    rows.push(setup(`no-level:${top.symbol}`, `No price alert on ${top.symbol}`, 'Your largest holding has no level set', 'Set an alert', '/watchlist#watch-rule', { to: 'price-level', symbol: top.symbol }));
   }
   return rows;
 }
