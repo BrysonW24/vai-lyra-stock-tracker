@@ -1,0 +1,9 @@
+{
+  "title": "More companies can be found by name",
+  "bump": "patch",
+  "highlights": [
+    "A listed US company that our source holds no details for can now be found in search by name.",
+    "Its page says that its size, industry and website are not known.",
+    "The weekly company list no longer asks for those companies again every week, so it fills in sooner."
+  ]
+}

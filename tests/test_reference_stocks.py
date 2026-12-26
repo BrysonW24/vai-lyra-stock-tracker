@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from workers.finnhub_http import FinnhubError
-from workers.reference_stocks.main import asx_listed, domain_of, listed, row_from_profile, run, symbol_of
+from workers.reference_stocks.main import asx_listed, domain_of, listed, order, row_from_profile, run, symbol_of
 
 NOW = datetime(2026, 12, 10, tzinfo=timezone.utc)
 
@@ -88,6 +88,32 @@ def test_known_names_go_first_then_never_profiled_then_stalest():
     assert [row["symbol"] for row in client.t.written] == ["CBA.AX"]
 
 
+def test_every_scanned_name_is_read_before_the_rest_of_the_alphabet():
+    from workers.reference_stocks.main import known_symbols
+
+    class Scanned(Table):
+        """The scan list as stored: one page of 1000 rows at a time, and only the rows the filters keep."""
+
+        def eq(self, column, value):
+            return Scanned([row for row in self.rows if row[column] == value])
+
+    on = {"is_active": True, "scan_enabled": True}
+    rows = [{"symbol": f"Z{n:04d}", **on} for n in range(1200)]
+    rows += [{"symbol": "HAND", "is_active": True, "scan_enabled": False}, {"symbol": "GONE", "is_active": False, "scan_enabled": True}]
+    asked = []
+
+    class Database:
+        def table(self, name):
+            asked.append(name)
+            return Scanned(rows)
+
+    known = known_symbols(Database())
+    assert {"Z0000", "Z1199", "NVDA"} <= known
+    assert not {"HAND", "GONE"} & known  # a name a reader added by hand, and one no longer scanned
+    assert set(asked) == {"stock_tickers"}
+    assert order({"AAAA": "", "Z1199": "", "HAND": ""}, {}, known) == ["Z1199", "AAAA", "HAND"]
+
+
 def test_the_stored_list_is_read_in_pages_so_past_1000_rows_nobody_looks_new():
     stored = [{"symbol": f"S{n:04d}", "profiled_at": "2026-12-09"} for n in range(2500)]
     stored += [{"symbol": "NVDA", "profiled_at": "2026-12-09"}]
@@ -103,6 +129,105 @@ def test_a_failed_call_never_overwrites_a_name_profiled_before():
     counts = run(client, "k", {"NVDA"}, get=finnhub(profile_fails_for={"NVDA"}), batch=1, now=NOW)
     assert client.t.written == []
     assert counts["failed"] == 1 and counts["skipped"] == 1
+
+
+class Dated(Table):
+    """The table, with the one change that is not a whole row: the date a name was last asked for."""
+
+    def __init__(self, rows):
+        super().__init__(rows)
+        self.moved = []
+
+    def update(self, values):
+        self.values = values
+        return self
+
+    def eq(self, column, value):
+        self.moved.append((column, value, self.values))
+        return self
+
+
+def no_profile_for(symbol, fails=()):
+    answers = finnhub(profile_fails_for=fails)
+    return lambda path, params, key, **kw: {} if path == "stock/profile2" and params["symbol"] == symbol else answers(path, params, key, **kw)
+
+
+def test_a_name_with_no_profile_is_stored_by_name_alone_and_then_waits_its_turn():
+    client = Client()
+    counts = run(client, "k", set(), get=no_profile_for("NVDA"), batch=10, now=NOW)
+    row = {row["symbol"]: row for row in client.t.written}["NVDA"]
+    assert row["name"] == "Nvidia Corp" and row["exchange"] == "" and row["profiled_at"] == NOW.isoformat()
+    assert [row[key] for key in ("currency", "country", "market_cap_m", "domain", "industry")] == [None] * 5
+    assert counts["written"] == 2 and counts["skipped"] == 0
+    assert order({"NVDA": "Nvidia", "ZZ": "Never asked"}, {"NVDA": row["profiled_at"]}, set()) == ["ZZ", "NVDA"]
+
+
+def test_an_empty_profile_keeps_what_is_saved_and_moves_only_the_date():
+    client = Client()
+    client.t = Dated([{"symbol": "NVDA", "profiled_at": "2026-11-01"}])
+    counts = run(client, "k", {"NVDA"}, get=no_profile_for("NVDA"), batch=1, now=NOW)
+    assert client.t.written == []
+    assert client.t.moved == [("symbol", "NVDA", {"profiled_at": NOW.isoformat()})]
+    assert counts["skipped"] == 1 and counts["failed"] == 0
+
+
+STORED_NVDA = {"symbol": "NVDA", "profiled_at": "2026-11-01", "domain": "old.example", "industry": "Chips"}
+
+
+def nvda_without(*left_out):
+    answers = finnhub()
+
+    def get(path, params, key, **kw):
+        reply = answers(path, params, key, **kw)
+        return {name: value for name, value in reply.items() if name not in left_out} if path == "stock/profile2" else reply
+
+    return get
+
+
+def test_a_saved_website_and_industry_stay_when_the_answer_leaves_them_out():
+    client = Client(stored=[STORED_NVDA])
+    run(client, "k", {"NVDA"}, get=nvda_without("weburl", "finnhubIndustry"), batch=1, now=NOW)
+    [row] = client.t.written
+    assert (row["domain"], row["industry"]) == ("old.example", "Chips")
+    assert (row["market_cap_m"], row["currency"], row["profiled_at"]) == (4500000.0, "USD", NOW.isoformat())
+
+
+def test_a_new_website_and_industry_replace_the_saved_ones():
+    client = Client(stored=[STORED_NVDA])
+    run(client, "k", {"NVDA"}, get=finnhub(), batch=1, now=NOW)
+    [row] = client.t.written
+    assert (row["domain"], row["industry"]) == ("nvidia.com", "Semiconductors")
+
+
+def test_a_size_left_out_goes_blank_with_its_currency():
+    client = Client(stored=[{**STORED_NVDA, "market_cap_m": 4400000.0, "currency": "USD"}])
+    run(client, "k", {"NVDA"}, get=nvda_without("marketCapitalization"), batch=1, now=NOW)
+    [row] = client.t.written
+    assert row["market_cap_m"] is None and row["currency"] is None
+    assert (row["domain"], row["country"]) == ("nvidia.com", "US")
+
+
+def test_nothing_is_written_when_the_saved_rows_cannot_be_read():
+    import pytest
+
+    class Unreadable(Table):
+        def execute(self):
+            raise RuntimeError("the table could not be read")
+
+    client = Client()
+    client.t = Unreadable([])
+    with pytest.raises(RuntimeError, match="could not be read"):
+        run(client, "k", {"NVDA"}, get=nvda_without("weburl"), batch=1, now=NOW)
+    assert client.t.written == []
+
+
+def test_a_failed_call_saves_nothing_for_a_new_us_name_or_a_stored_one():
+    for stored in ([], [{"symbol": "NVDA", "profiled_at": "2026-11-01"}]):
+        client = Client()
+        client.t = Dated(stored)
+        counts = run(client, "k", {"NVDA"}, get=finnhub(profile_fails_for={"NVDA"}), batch=1, now=NOW)
+        assert client.t.written == [] and client.t.moved == []
+        assert counts["failed"] == 1 and counts["skipped"] == 1
 
 
 ASX_CSV = (
