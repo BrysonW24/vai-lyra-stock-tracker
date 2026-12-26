@@ -1,64 +1,42 @@
 import { devices } from '@playwright/test';
-import { expect, stubTickerLookup, test } from './support';
+import { expect, started, stubTickerLookup, test } from './support';
 
 test.use({ ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
 
-test('desktop setup reserves one action baseline and lets long questions scroll', async ({ page }) => {
+test('desktop setup has the words and buttons on the left and the picture on the right', async ({ page }) => {
   await stubTickerLookup(page);
   await page.goto('/onboarding?resume=1');
   const main = page.getByRole('main');
-  const progress = main.getByRole('progressbar', { name: 'Question' });
-  const action = main.locator('footer').getByRole('button', { name: /^(Continue|Finish)$/ });
-  const skip = main.getByRole('button', { name: 'Skip', exact: true });
-
-  // Single-choice answers advance immediately. The three multi-entry screens share a footer.
-  for (let step = 1; step <= 5; step++) {
-    await expect(progress).toHaveAttribute('aria-valuenow', String(step));
-    await expect(action).toHaveCount(0);
-    await skip.click();
-  }
-
-  const position = async () => {
-    await expect(action).toHaveCount(1);
-    await expect(action).toBeVisible();
-    const box = (await action.boundingBox())!;
-    const skipBox = (await skip.boundingBox())!;
-    expect(skipBox.y + skipBox.height).toBeLessThanOrEqual(box.y);
-    const content = (await main.locator('section').boundingBox())!;
-    expect(content.y + content.height).toBeLessThanOrEqual(box.y + 1);
-    // Measure in document coordinates even when adding another holding scrolled the window.
-    return box.y + await page.evaluate(() => window.scrollY);
+  const button = (name: string) => main.getByRole('button', { name, exact: true });
+  /** The picture starts right of everything the reader presses, level with the title, and the page never scrolls sideways. */
+  const twoColumns = async (picture: string, title: RegExp, action: string) => {
+    const right = (await main.getByRole('region', { name: picture }).boundingBox())!;
+    const heading = (await main.getByRole('heading', { level: 1, name: title }).boundingBox())!;
+    const press = (await button(action).boundingBox())!;
+    expect(heading.x + heading.width, `${title} beside ${picture}`).toBeLessThanOrEqual(right.x);
+    expect(press.x + press.width, `${action} beside ${picture}`).toBeLessThanOrEqual(right.x);
+    expect(press.y).toBeGreaterThan(heading.y);
+    expect(Math.abs(right.y - heading.y)).toBeLessThan(60);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await expect(button(action)).toBeInViewport({ ratio: 1 });
   };
 
-  let baseline = 0;
-  for (const [step, title] of [[6, /Which company sizes/], [7, /What will you watch/], [8, /What do you own/]] as const) {
-    await expect(main.getByRole('heading', { level: 1, name: title })).toBeFocused();
-    await expect(progress).toHaveAttribute('aria-valuenow', String(step));
-    await expect(action).toHaveAccessibleName(step === 8 ? 'Finish' : 'Continue');
-    const top = await position();
-    if (step === 6) baseline = top;
-    expect(top, `${title} action jumped above the shared baseline`).toBeGreaterThanOrEqual(baseline - 3);
-    if (top > baseline + 3) {
-      expect(await page.evaluate(() => document.documentElement.scrollHeight), `${title} grew without a scrollable page`).toBeGreaterThan(800);
-    }
-    await action.scrollIntoViewIfNeeded();
-    await expect(action).toBeInViewport({ ratio: 1 });
-    if (step < 8) await action.click();
-  }
-
-  // Force genuine growth so the long-page assertion cannot silently go unexercised.
+  await expect(main.getByRole('heading', { level: 1, name: /What do you own/ })).toBeVisible();
+  await twoColumns('What you get', /What do you own/, 'Load your CommSec file');
+  await started(button('Type a holding'));
+  await button('Type a holding').click();
   for (const symbol of ['AMD', 'NVDA', 'MSFT', 'AAPL']) {
-    if (symbol !== 'AMD') await main.getByRole('button', { name: 'Add another' }).click();
+    if (symbol !== 'AMD') await button('Add another').click();
     await main.getByRole('textbox', { name: 'Ticker or company name' }).fill(symbol);
-    await main.getByRole('button', { name: 'Add', exact: true }).click();
+    await button('Add').click();
     await main.getByRole('textbox', { name: `Shares of ${symbol}` }).fill('1');
   }
-  expect(await position()).toBeGreaterThan(baseline + 3);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(800);
-  await action.scrollIntoViewIfNeeded();
-  await expect(action).toBeInViewport({ ratio: 1 });
-  await action.click();
-  await expect(main.getByRole('heading', { name: /Solo cannot message you/ })).toBeVisible();
+  // Four typed holdings make a long picture. The button stays at the top beside it.
+  await button('These are mine').scrollIntoViewIfNeeded();
+  await button('These are mine').click();
+  await expect(main.getByRole('heading', { level: 1, name: /Your 4 holdings are in/ })).toBeFocused();
+  await button('Open Home').scrollIntoViewIfNeeded();
+  await expect(button('Open Home')).toBeInViewport({ ratio: 1 });
 });
 
 test('desktop money setup keeps an invalid amount and its error above Continue', async ({ page }) => {

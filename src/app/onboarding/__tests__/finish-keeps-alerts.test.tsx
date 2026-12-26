@@ -15,6 +15,8 @@ vi.mock('@/lib/supabase/client', () => ({
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 
 import OnboardingPage from '@/app/onboarding/page';
+import { createInitialOnboardingState } from '@/lib/onboarding';
+import { saveOnboardingProgress } from '@/lib/onboarding-progress';
 
 let kept: string | null = null;
 let calls: { url: string; method: string; body: Record<string, unknown> }[];
@@ -55,15 +57,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Skips to the alerts question, answers "My names only", then finishes on the channels screen. */
+/** A setup left on its channels question, before setup was five screens: "My names only" was already answered. */
 async function finishWithNamesOn() {
+  const blank = createInitialOnboardingState('full_setup');
+  saveOnboardingProgress({
+    state: { ...blank, firstQuestion: 9, completedSteps: [8], alerts: { ...blank.alerts!, portfolioRiskAlerts: true, watchlistTriggerAlerts: true, strongSetupAlerts: false, pushEnabled: false } },
+    currentStep: 8, phase: 'questionnaire', savedAt: '2026-12-20T00:00:00Z',
+  });
+  await finish();
+}
+async function finish() {
   render(<OnboardingPage />);
-  for (let i = 0; i < 12 && !screen.queryByRole('radio', { name: /My names only/ }); i += 1) {
-    fireEvent.click(await screen.findByRole('button', { name: 'Skip' }));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  }
-  fireEvent.click(await screen.findByRole('radio', { name: /My names only/ }));
-  fireEvent.click(await screen.findByRole('button', { name: /^(Continue|Not now)$/ }));
+  await screen.findByRole('heading', { level: 1, name: 'What do you own?' });
+  for (const name of ['Skip', 'Skip', 'Open Home']) fireEvent.click(screen.getByRole('button', { name }));
 }
 
 describe('finishing setup over a saved alert choice', () => {
@@ -89,6 +95,14 @@ describe('finishing setup over a saved alert choice', () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
     expect(screen.queryByText(/as you left them|as you set them/)).toBeNull();
     expect(window.localStorage.getItem('lyra.alertPrefs') ?? '').toContain('live');
+  });
+
+  it('a new setup asks nothing about alerts, so it sends no choice and changes none', async () => {
+    kept = 'Alerts off';
+    await finish();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(calls.filter((call) => 'alerts' in call.body || 'firstAlerts' in call.body)).toEqual([]);
+    expect(window.localStorage.getItem('lyra.alertPrefs')).toBeNull();
   });
 });
 

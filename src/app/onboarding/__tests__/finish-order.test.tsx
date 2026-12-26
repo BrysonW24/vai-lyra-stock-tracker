@@ -38,6 +38,8 @@ function memoryStorage(): Storage {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
   Object.defineProperty(window, 'localStorage', { value: memoryStorage(), configurable: true });
   calls.length = 0;
   updateUser.mockClear();
@@ -71,8 +73,10 @@ afterEach(() => {
 
 async function save() {
   render(<OnboardingPage />);
-  // By text, not role: jsdom's computed-style walk chokes on this screen's env() padding.
-  fireEvent.click(await screen.findByText(/save to my account/i));
+  // What came along is checked, the goal is skipped, and the last screen saves everything.
+  fireEvent.click(await screen.findByRole('button', { name: 'Skip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Home' }));
 }
 
 describe('onboarding finish', () => {

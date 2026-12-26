@@ -86,10 +86,14 @@ describe('after signing up', () => {
     type('Email', 'ana@example.com');
     type(/PIN/, '123456');
     submit();
-    expect(await screen.findByText('Check your email.')).toBeTruthy();
-    expect(document.body.textContent).toContain('ana@example.com');
-    expect(screen.getByText('Check your email.').closest('[role="status"]')!.className).toContain('bg-positive-tint');
-    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
+    // The second of five (join-in-five-v3.html, frame 2).
+    expect(await screen.findByRole('heading', { level: 1, name: 'Check your email' })).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('2 of 5');
+    const said = document.body.textContent?.replace(/\s+/g, ' ') ?? '';
+    for (const words of ['Tap the link we sent', 'It went to ana@example.com.', 'Open it on this device, in this browser.', 'Then you sign in with your PIN.']) expect(said).toContain(words);
+    // Nothing is done yet, so nothing is green.
+    expect(document.querySelector('[class*="bg-positive"]')).toBeNull();
+    expect(screen.getByRole('link', { name: 'I opened it somewhere else' }).getAttribute('href')).toBe('/auth/login');
     expect(document.querySelector('form')).toBeNull();
     // One thing to do: the line under the form goes with it.
     expect(screen.queryByRole('link', { name: 'How it works' })).toBeNull();
@@ -165,14 +169,11 @@ describe('sign in', () => {
   });
 });
 
-describe('as the renders draw it (auth-sign-in.html, auth-sign-up.html)', () => {
-  it.each([
-    ['login', 'Sign in', 'Create an account'],
-    ['signup', 'Create your account', 'I have an account'],
-  ] as const)('%s: back and the mark in a row, the name on its own line at 34px, both buttons 52px', (mode, title, other) => {
-    render(<AuthForm mode={mode} />);
+describe('as the renders draw it (auth-sign-in.html; join-in-five-v3.html, frame 1)', () => {
+  it('login: back and the mark in a row, the name on its own line at 34px, both buttons 52px', () => {
+    render(<AuthForm mode="login" />);
     const heading = screen.getByRole('heading', { level: 1 });
-    expect(heading.textContent).toBe(title);
+    expect(heading.textContent).toBe('Sign in');
     expect(heading.className).toContain('text-figure');
     // The back arrow sits in the row above the name, not beside it.
     const back = screen.getByRole('link', { name: 'Back' });
@@ -180,6 +181,16 @@ describe('as the renders draw it (auth-sign-in.html, auth-sign-up.html)', () => 
     expect(back.parentElement!.contains(heading)).toBe(false);
     const main = document.querySelector('button[type="submit"]')!;
     expect(main.className).toContain('min-h-[52px]');
-    expect(screen.getByRole('link', { name: other }).className).toContain('min-h-[52px]');
+    expect(screen.getByRole('link', { name: 'Create an account' }).className).toContain('min-h-[52px]');
+  });
+
+  it('signup: the first of five, with a way back, a way to sign in and a labelled example', () => {
+    render(<AuthForm mode="signup" />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Create your account');
+    expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('1 of 5');
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/welcome');
+    expect(screen.getByRole('link', { name: 'I have an account' }).getAttribute('href')).toBe('/auth/login');
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+    expect(screen.getByText('Example, not yours')).toBeTruthy();
   });
 });

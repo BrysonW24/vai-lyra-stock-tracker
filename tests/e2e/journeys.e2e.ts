@@ -1,4 +1,4 @@
-import { asReturningVisitor, expect, expectNoCrash, readLocal, stubTickerLookup, test } from './support';
+import { asReturningVisitor, expect, expectNoCrash, readLocal, started, stubTickerLookup, test } from './support';
 
 type Holding = { symbol: string; quantity: number; averageBuyPrice: number };
 type Watch = { symbol: string; targetBuyPrice?: number };
@@ -14,80 +14,48 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
 
   const main = page.getByRole('main');
   const button = (name: string) => main.getByRole('button', { name, exact: true });
-  const heading = (name: RegExp) => expect(main.getByRole('heading', { level: 1, name })).toBeFocused();
-  const progress = main.getByRole('progressbar', { name: 'Question' });
-  const search = main.getByRole('textbox', { name: 'Ticker or company name' });
+  const heading = (name: RegExp) => main.getByRole('heading', { level: 1, name });
+  const progress = main.getByRole('progressbar', { name: 'Setup' });
 
-  // A keyboard user can explore the choices without committing one or advancing.
-  await heading(/How experienced are you/);
-  await expect(progress).toHaveAttribute('aria-valuemax', '8');
-  const experience = main.getByRole('radiogroup', { name: /How experienced are you/ });
-  await expect(experience.getByRole('radio', { checked: true })).toHaveCount(0);
-  await page.keyboard.press('Tab');
-  await expect(experience.getByRole('radio', { name: /^New to this/ })).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  await expect(experience.getByRole('radio', { name: 'Intermediate' })).toBeFocused();
-  await expect(experience.getByRole('radio', { checked: true })).toHaveCount(0);
-  await page.keyboard.press('Enter');
-  await heading(/What is your style/);
-  await button('Back').click();
-  await expect(experience.getByRole('radio', { name: 'Intermediate' })).toBeChecked();
-  await experience.getByRole('radio', { name: 'Intermediate' }).click();
-  for (const answer of [/^Long-term investor/, /^Grow my portfolio/, /^Weekly$/, /^Balanced/]) {
-    await expect(main.getByRole('radio', { checked: true })).toHaveCount(0);
-    await main.getByRole('radio', { name: answer }).click();
-  }
-  await heading(/Which company sizes/);
-  const mega = main.getByRole('checkbox', { name: /^Mega/ });
-  const small = main.getByRole('checkbox', { name: /^Small/ });
-  await mega.click();
-  await small.click();
-  await expect(mega).toBeChecked();
-  await expect(small).toBeChecked();
-  await button('Continue').click();
-
-  await heading(/What will you watch/);
-  await search.fill('AMD');
-  await button('Add').click();
-  await expect(button('Remove AMD')).toBeVisible();
-  await button('Continue').click();
-
-  await heading(/What do you own/);
-  await expect(progress).toHaveAttribute('aria-valuenow', '8');
-  await search.fill('NVDA');
+  // Setup is two screens with no account (join-in-five-v3.html): what you own, then your line.
+  await expect(heading(/What do you own/)).toBeVisible();
+  await expect(progress).toHaveAttribute('aria-valuetext', '1 of 2');
+  await started(button('Type a holding'));
+  await button('Type a holding').click();
+  await main.getByRole('textbox', { name: 'Ticker or company name' }).fill('NVDA');
   await button('Add').click();
   const quantity = main.getByRole('textbox', { name: 'Shares of NVDA' });
   const price = main.getByRole('textbox', { name: 'Average price paid for NVDA' });
   await quantity.fill('0');
-  await button('Finish').click();
+  await button('This is mine').click();
   await expect(main.getByRole('alert')).toContainText('Enter how many shares you hold');
   await expect(quantity).toHaveValue('0');
   await quantity.fill('10');
   await price.fill('-100');
-  await button('Finish').click();
-  await expect(main.getByRole('alert')).toContainText('needs a positive price or a blank box');
+  await button('This is mine').click();
+  await expect(main.getByRole('alert')).toContainText('Enter a price above zero');
   await expect(price).toHaveValue('-100');
   expect(await readLocal<Holding[]>(page, 'lyra.portfolio.holdings') ?? []).toEqual([]);
   await price.fill('100');
-  await button('Finish').click();
+  await button('This is mine').click();
 
-  // Solo explains the account-only channels without asking the reader to subscribe.
-  await heading(/Solo cannot message you/);
+  // The next screen is read from its name. With no account it says what alerts need, and asks for nothing.
+  await expect(heading(/Your first holding is in/)).toBeFocused();
+  await expect(progress).toHaveAttribute('aria-valuetext', '2 of 2');
+  await expect(main.getByText('Alerts need an account.')).toBeVisible();
   await expect(button('Skip')).toHaveCount(0);
   await expect(main.getByRole('switch')).toHaveCount(0);
-  await button('Finish').click();
+  await button('Open Home').click();
   await expect(page).toHaveURL(/localhost:\d+\/$/);
   await expect(page.getByRole('heading', { name: /Review your notification options/ })).toHaveCount(0);
   const summary = await readLocal<{ skipped: string[] }>(page, 'lyra.onboarding.summary');
-  expect(summary).toMatchObject({ onboarded: true, experienceLevel: 'intermediate', riskComfort: 'balanced' });
-  expect(summary?.skipped).toEqual(expect.arrayContaining(['strategy', 'capital']));
+  expect(summary).toMatchObject({ onboarded: true, portfolioCount: 1 });
+  // What setup no longer asks waits on Home.
+  expect(summary?.skipped).toEqual(expect.arrayContaining(['profile', 'markets', 'watchlist', 'strategy', 'capital']));
+  expect(summary?.skipped).not.toContain('holdings');
   expect(summary).not.toHaveProperty('capital');
   expect(await readLocal<Holding[]>(page, 'lyra.portfolio.holdings')).toEqual([
     expect.objectContaining({ symbol: 'NVDA', quantity: 10, averageBuyPrice: 100 }),
-  ]);
-  expect(await readLocal<Watch[]>(page, 'lyra.watchlist.items')).toEqual([
-    expect.objectContaining({ symbol: 'AMD' }),
   ]);
   await expectNoCrash(page);
   expect(problems).toEqual([]);

@@ -1,6 +1,6 @@
 'use client';
 
-import { FirstAnswers } from '@/components/onboarding/FirstAnswers';
+import { JoinSteps } from '@/components/onboarding/JoinSteps';
 import { AlertsKeptNotice } from '@/components/onboarding/AlertsKeptNotice';
 
 import { Fragment, useEffect, useRef, useState } from 'react';
@@ -19,6 +19,7 @@ import {
 import { accountSave, onDemoTour } from '@/lib/account-save';
 import { hasNewAmount, openMoneyFresh, openMoneyOn, savedCurrencyOf } from '@/lib/money-currency';
 import { loadSavedProfile, loadSavedSetup, type SavedAnswer } from '@/lib/saved-profile';
+import { holdTimeOf } from '@/lib/hold-time';
 import { getPushSupportStatus } from '@/lib/push/client';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
 import { saveLocalHoldings, loadLocalHoldings } from '@/lib/local-portfolio';
@@ -27,6 +28,8 @@ import { hasStoredAlertPrefs, saveAlertPrefsOnDevice, saveAlertPrefsWithStatus, 
 import {
   alertsAnswered,
   alreadyHeldNotice,
+  heldGoOnNotice,
+  notWatchedNotice,
   answeredProfile,
   capitalAnswered,
   classifySaveResponse,
@@ -43,7 +46,7 @@ import {
   clearedFigures,
   notCleared,
 } from '@/lib/onboarding-save';
-import { merged, saveOnboardingBeat, type Beat } from '@/lib/onboarding-beat';
+import { answeredBeats, LAST_AT, merged, OWN_AT, placeOf, saveOnboardingBeat, type Beat } from '@/lib/onboarding-beat';
 import { loadOnboardingSummary, markSetupAnswered, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { markProductTourSeen } from '@/lib/product-tour';
 import Link from 'next/link';
@@ -67,8 +70,6 @@ import { StrategyPicker, type StrategyValue } from '@/components/onboarding/Stra
 import { SceneSlider } from '@/components/activation/SceneSlider';
 import { SetupCompleteBeat } from '@/components/activation/SetupCompleteBeat';
 import { AddToHomeScreenStep } from '@/components/onboarding/AddToHomeScreenStep';
-import { DemoCarryoverConfirm } from '@/components/onboarding/DemoCarryoverConfirm';
-import { BroughtSetup, answeredBeats } from '@/components/onboarding/BroughtSetup';
 import { addDeviceLists, clearDemoCarryover, haveFromDevice, loadDemoCarryover, saveDemoCarryover, withDeviceLists } from '@/lib/demo-carryover';
 
 /** Fire-and-forget activation beacon (closed slug set; not sent without an account, server no-ops anon). */
@@ -127,6 +128,9 @@ interface OpenedAnswer {
   /** The saved currency could not be read: none is shown, and an amount typed here waits for one. */
   currencyUnread?: boolean;
 }
+
+/** What was not saved, and how to try it again. */
+const notSaved = (what: string[], how: string) => `We could not save ${what.join(', ')}. Your entries are kept - check your connection and ${how}.`;
 
 const UNREAD_SAVED = 'Could not read your saved answers. Try again.';
 
@@ -276,7 +280,7 @@ export default function OnboardingPage() {
   const router = useRouter();
   const [state, setState] = useState<OnboardingState | null>(null);
   const [currentStep, setCurrentStep] = useState<number>(FIRST_QUESTION);
-  const [phase, setPhase] = useState<'questionnaire' | 'homescreen' | 'complete' | 'carryover' | 'brought'>('questionnaire');
+  const [phase, setPhase] = useState<'questionnaire' | 'homescreen' | 'complete'>('questionnaire');
   const [isSaving, setIsSaving] = useState(false);
   // Set when the save met an alert choice the reader already made and left it alone: the finish says so before Home.
   const [alertsKept, setAlertsKept] = useState<string | null>(null);
@@ -285,6 +289,8 @@ export default function OnboardingPage() {
   const goToNotifications = useRef(() => router.replace('/account/notifications'));
   const [hydrated, setHydrated] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  /** Names the watchlist turned down that the reader has been told about, so the next press goes on without them. */
+  const saidLeftOut = useRef(new Set<string>());
   /**
    * Single-beat mode: the user came from the Simple-view setup checklist to answer ONE
    * thing, not to replay the whole flow (founder brief 2026-09-09 - stop front-loading;
@@ -444,36 +450,44 @@ export default function OnboardingPage() {
       if (finishedPhase) clearOnboardingProgress();
       const steps = setupQuestionStepsFor(saved.state.path, saved.state.profile?.tradedBefore === 'no', !isSupabaseConfigured());
       const step = finishedPhase ? steps[0] : saved.currentStep === OLD_SUMMARY_STEP ? OLD_SUMMARY_STEP : resumeSetupQuestionStep(saved.currentStep, steps);
-      setState(onAccount ? addDeviceLists(saved.state) : saved.state);
-      setCurrentStep(step);
-      setPhase(saved.phase === 'brought' ? 'brought' : 'questionnaire');
+      const answers = onAccount ? addDeviceLists(saved.state) : saved.state;
+      const left = saved.state.firstQuestion;
+      if (left === undefined) {
+        setState(answers);
+        setCurrentStep(step);
+      } else {
+        // Setup is what you own, the goal and your line now. One left at another question opens on what you own with its
+        // answers kept, and so does one that came along to a new account, which has not saved those holdings yet.
+        setState({ ...answers, firstQuestion: saved.phase === 'brought' ? OWN_AT : placeOf(left, onAccount) });
+        setCurrentStep(BEAT_STEPS.holdings);
+      }
+      setPhase('questionnaire');
     } else if (carried) {
-      // Post-signup demo carryover: the visitor built a FULL setup in the read-only demo tour.
-      // Rehydrate all of it and fast-path - skip the reveal + primer they already saw and land on
-      // a one-tap "save your demo setup to your account" confirmation, instead of replaying the
-      // whole questionnaire from scratch.
-      // Its amounts were typed beside its own currency, which they keep whatever the account holds.
+      // A setup finished on Look around, then an account (join-in-five-v3.html, "Arriving from Look around with holdings"):
+      // it opens on what you own, as every new account does, with each answer kept. Nothing is saved before the reader
+      // presses, and finishing saves all of it. Its amounts keep the currency they were typed beside.
       const setup = onAccount ? withDeviceLists(carried) : carried;
-      setState(setup.capital ? openMoneyFresh(setup) : setup);
-      setPhase('carryover');
+      setState({ ...(setup.capital ? openMoneyFresh(setup) : setup), firstQuestion: OWN_AT });
+      setCurrentStep(BEAT_STEPS.holdings);
       logActivation('demo_carryover_resumed');
     } else {
       // A visitor who kept holdings or names without running setup: they are in the lists, so finishing saves them.
       // look-around-v3.html, frame 8: what came from the device is not asked for again.
       const blank = createInitialOnboardingState('full_setup');
       const fresh = onAccount ? haveFromDevice(addDeviceLists(blank)) : blank;
-      if (isSupabaseConfigured() && !onAccount) {
+      if (!onAccount) {
         const localHoldings = loadLocalHoldings();
         if (localHoldings.length > 0) {
           fresh.portfolio = localHoldings.map((holding) => ({
             symbol: holding.symbol,
             quantity: holding.quantity,
             averageBuyPrice: holding.averageBuyPrice,
+            brokerageFee: holding.brokerageFee,
             purchaseDate: holding.purchaseDate,
             notes: holding.notes,
           }));
         }
-        const localWatch = loadLocalWatchlist();
+        const localWatch = isSupabaseConfigured() ? loadLocalWatchlist() : [];
         if (localWatch.length > 0) {
           fresh.watchlist = localWatch.map((item) => ({
             symbol: item.symbol,
@@ -483,9 +497,9 @@ export default function OnboardingPage() {
           }));
         }
       }
-      fresh.firstQuestion = 0;
+      fresh.firstQuestion = OWN_AT;
       setState(fresh);
-      if (fresh.have) setPhase('brought');
+      setCurrentStep(BEAT_STEPS.holdings);
       logActivation('onboarding_started');
     }
     setHydrated(true);
@@ -509,14 +523,10 @@ export default function OnboardingPage() {
     };
   }, [onMoneyStep]);
 
-  // Checkpoint progress on every change so it's resumable; cleared on completion. The 'carryover'
-  // fast-path is deliberately NOT checkpointed - its source of truth is the demo-carryover snapshot
-  // (which drives the branch on mount), so persisting it to the resume checkpoint would be redundant
-  // and could resurrect the confirm screen after the user has moved into the questionnaire.
+  // Checkpoint progress on every change so it's resumable; cleared on completion.
   useEffect(() => {
-    if (hydrated && state && phase !== 'complete' && phase !== 'carryover') {
-      // The screen that says what setup already has is shown once; a reload opens the questions.
-      saveOnboardingProgress({ state, currentStep, phase: phase === 'brought' ? 'questionnaire' : phase, savedAt: new Date().toISOString() });
+    if (hydrated && state && phase !== 'complete') {
+      saveOnboardingProgress({ state, currentStep, phase, savedAt: new Date().toISOString() });
     }
   }, [hydrated, state, currentStep, phase]);
 
@@ -627,24 +637,12 @@ export default function OnboardingPage() {
     void handleFinish(skippedState);
   };
 
-  /**
-   * What this device already had is kept when setup is skipped: it was never a question in this run. So is each question
-   * answered before the account was made, from the screen that lists them.
-   */
-  const notHad = (beats: Beat[]) => {
-    const had: Beat[] = phase === 'brought' ? answeredBeats(state) : state.have ?? [];
-    return beats.filter((beat) => !had.includes(beat));
-  };
-
   /** "Skip setup": leave now. This question and every unanswered one after it wait on home. */
   const handleSkipSetup = () => {
     if (isSaving) return;
     const steps = setupQuestionStepsFor(state.path, state.profile?.tradedBefore === 'no', !isSupabaseConfigured());
     const left = steps.slice(steps.indexOf(currentStep)).filter((step) => step === currentStep || !state.completedSteps.includes(step));
-    const skippedState = state.firstQuestion === undefined
-      ? skipBeats(left.flatMap((step) => STEP_BEAT[step] ?? []))
-      : skipBeats(notHad(['profile', 'markets', 'watchlist', 'holdings', 'strategy', 'capital',
-        ...(isSupabaseConfigured() && !onDemoTour() ? ['alerts' as const] : [])]));
+    const skippedState = skipBeats(left.flatMap((step) => STEP_BEAT[step] ?? []));
     setState(skippedState);
     logActivation('step_skipped', { step: currentStep, path: state.path });
     void handleFinish(skippedState);
@@ -666,7 +664,7 @@ export default function OnboardingPage() {
     }
   };
 
-  const markOnboarded = async (demoTour: boolean): Promise<boolean> => {
+  const markOnboarded = async (demoTour: boolean, again = 'Continue'): Promise<boolean> => {
     if (!isSupabaseConfigured() || demoTour) return true;
     let markError: string | null = null;
     try {
@@ -678,7 +676,7 @@ export default function OnboardingPage() {
     }
     if (markError) {
       console.warn('Failed to mark account onboarded:', markError);
-      setSaveError('Your setup saved, but we could not mark it complete. Tap Continue to retry.');
+      setSaveError(`Your setup saved, but we could not mark it complete. Tap ${again} to retry.`);
       return false;
     }
     return true;
@@ -764,10 +762,119 @@ export default function OnboardingPage() {
     }
   };
 
+  /**
+   * Adds these holdings to the book, an account's or this device's. A name already held is left alone and named back.
+   * `failures` says what was not saved, in the words shown to the reader.
+   */
+  const addToBook = async (portfolio: OnboardingState['portfolio'], demoTour: boolean, localMode: boolean) => {
+    const failures: string[] = [];
+    let leftAlone: string[] = [];
+    // Submit the typed holdings. The endpoint only adds: it never drops a holding that was not
+    // typed here and never changes one already held. An empty list is not sent at all.
+    // Skipped on the session-less demo tour (would 401); saveLocalHoldings below is its truth.
+    // A ticker already held is not sent: setup only adds, and the endpoint leaves a held ticker
+    // alone as well, naming it back when this page did not know it was held.
+    const notHeld = holdingsToAdd(portfolio, heldTickers, addedHoldings.current);
+    // A row with no share count is not saved and is named, never saved as one share.
+    const { ready: readyHoldings, noCount } = holdingsToSave(notHeld);
+    failures.push(...noCountFailure(noCount));
+    if (readyHoldings.length > 0 && !demoTour) {
+      try {
+        const res = await accountSave('/api/portfolio', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            holdings: readyHoldings.map(h => ({
+              symbol: h.symbol,
+              quantity: h.quantity,
+              // A blank price is sent as no price, never as 0: the account keeps the holding with
+              // no cost saved. (It used to send 0, which the API refused as a free position.)
+              averageBuyPrice: h.averageBuyPrice && h.averageBuyPrice > 0 ? h.averageBuyPrice : null,
+              brokerageFee: h.brokerageFee,
+              purchaseDate: h.purchaseDate,
+              notes: h.notes,
+            })),
+          }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (classifySaveResponse({ ok: res.ok, body }) === 'failed') {
+          console.error('Failed to save holdings:', body?.error || `HTTP ${res.status}`);
+          failures.push('your portfolio holdings');
+        } else {
+          for (const symbol of Array.isArray(body.added) ? (body.added as string[]) : []) addedHoldings.current.add(symbol.toUpperCase().trim());
+          if (Array.isArray(body.alreadyHeld) && body.alreadyHeld.length > 0) {
+            leftAlone = (body.alreadyHeld as string[]).map((symbol) => symbol.toUpperCase().trim());
+            setHeldTickers((known) => new Set([...(known ?? []), ...leftAlone]));
+          }
+          if (Array.isArray(body.skipped) && body.skipped.length > 0) {
+            // The server saved the rest; these never landed, so say which.
+            failures.push(`holdings for ${body.skipped.join(', ')} (check the ticker, quantity and price)`);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to save holdings:', error);
+        failures.push('your portfolio holdings');
+      }
+    }
+
+    // Demo mode has no DB, so /api/portfolio above no-ops. Persist the entered holdings
+    // locally so the command centre surfaces the user's real book, not the demo one.
+    // They are ADDED to the book on this device (a ticker already on it is left alone); nothing
+    // typed means nothing written. This used to write the questionnaire's list as the whole book,
+    // so finishing with nothing typed emptied a saved book.
+    const typedHoldings = readyHoldings.map((holding) => ({
+      symbol: holding.symbol,
+      quantity: holding.quantity,
+      // On this device 0 is how a holding with no cost is stored (Portfolio reads it as "No cost saved").
+      averageBuyPrice: holding.averageBuyPrice || 0,
+      purchaseDate: holding.purchaseDate,
+      notes: holding.notes,
+    }));
+    if (localMode && typedHoldings.length > 0) {
+      // Read again at the moment of saving: a ticker put on this device since the step was drawn
+      // (another tab) is left alone too, and named before finishing like one on an account.
+      const book = loadLocalHoldings();
+      const onDevice = heldOnDevice(book);
+      const fresh = typedHoldings.filter((holding) => !onDevice.has(holding.symbol.toUpperCase().trim()));
+      const kept = typedHoldings.filter((holding) => onDevice.has(holding.symbol.toUpperCase().trim())).map((holding) => holding.symbol.toUpperCase().trim());
+      if (kept.length > 0) {
+        leftAlone = [...leftAlone, ...kept];
+        setHeldTickers((known) => new Set([...(known ?? []), ...kept]));
+      }
+      if (fresh.length > 0) {
+        if (saveLocalHoldings(merged(book, fresh))) for (const holding of fresh) addedHoldings.current.add(holding.symbol.toUpperCase().trim());
+        else failures.push('your portfolio on this device');
+      }
+    }
+    return { failures, leftAlone };
+  };
+
+  /** "These are mine": the holdings are saved there and then, so the last screen shows what is really in the book. */
+  const saveHoldings = async (portfolio: OnboardingState['portfolio']): Promise<boolean> => {
+    if (isSaving) return false;
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      const demoTour = onDemoTour();
+      const { failures, leftAlone } = await addToBook(portfolio, demoTour, !isSupabaseConfigured() || demoTour);
+      if (failures.length > 0) setSaveError(notSaved(failures, 'try again'));
+      else if (leftAlone.length > 0) setSaveError(heldGoOnNotice(leftAlone));
+      return failures.length === 0 && leftAlone.length === 0;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const onScreen = state;
-  /** `given`: the answers as they stand after a skip, which this render's state does not hold yet. */
-  const handleFinish = async (given?: OnboardingState) => {
+  /**
+   * `given`: the answers as they stand after a skip, which this render's state does not hold yet. `to` is where the reader
+   * goes once everything is saved, and `then` runs just before that.
+   */
+  const handleFinish = async (given?: OnboardingState, to = '/', then?: () => void) => {
     const run = given ?? onScreen;
+    // The button a failed save is tried again with.
+    const onLast = run.firstQuestion === LAST_AT;
+    const again = onLast ? 'Open Home' : 'Continue';
     if (isSaving) return;
     setIsSaving(true);
     setSaveError(null);
@@ -795,6 +902,10 @@ export default function OnboardingPage() {
     // ({demo:true}) responses are expected and never count as failures.
     const realFailures: string[] = [];
 
+    // The last screen has no list of names to change, so one the server refuses for good there is said once and then
+    // left out. A failed read or lookup, a lost sign-in or a server fault still stops the finish, as anywhere else.
+    const turnedDown: string[] = [];
+
     // Post one watchlist item; returns 'ok' | 'demo' | 'failed'. Demo never blocks completion.
     const postWatchlist = async (item: WatchlistItem): Promise<'ok' | 'demo' | 'failed'> => {
       if (demoTour) return 'demo'; // session-less tour: the local watchlist below is the truth
@@ -815,6 +926,10 @@ export default function OnboardingPage() {
         const outcome = classifySaveResponse({ ok: res.ok, body, duplicatePattern: /already in your watchlist/i });
         if (outcome === 'failed') {
           console.error(`Failed to add ${item.symbol} to watchlist:`, body?.error || `HTTP ${res.status}`);
+          if (onLast && body?.refused === true) {
+            turnedDown.push(item.symbol);
+            return 'ok';
+          }
         }
         return outcome;
       } catch (error) {
@@ -911,84 +1026,9 @@ export default function OnboardingPage() {
         realFailures.push(`${customFailures} typed ${customFailures === 1 ? 'ticker' : 'tickers'}`);
       }
 
-      // Submit the typed holdings. The endpoint only adds: it never drops a holding that was not
-      // typed here and never changes one already held. An empty list is not sent at all.
-      // Skipped on the session-less demo tour (would 401); saveLocalHoldings below is its truth.
-      // A ticker already held is not sent: setup only adds, and the endpoint leaves a held ticker
-      // alone as well, naming it back when this page did not know it was held.
-      const notHeld = holdingsToAdd(state.portfolio, heldTickers, addedHoldings.current);
-      // A row with no share count is not saved and is named, never saved as one share.
-      const { ready: readyHoldings, noCount } = holdingsToSave(notHeld);
-      realFailures.push(...noCountFailure(noCount));
-      let leftAlone: string[] = [];
-      if (readyHoldings.length > 0 && !demoTour) {
-        try {
-          const res = await accountSave('/api/portfolio', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              holdings: readyHoldings.map(h => ({
-                symbol: h.symbol,
-                quantity: h.quantity,
-                // A blank price is sent as no price, never as 0: the account keeps the holding with
-                // no cost saved. (It used to send 0, which the API refused as a free position.)
-                averageBuyPrice: h.averageBuyPrice && h.averageBuyPrice > 0 ? h.averageBuyPrice : null,
-                brokerageFee: h.brokerageFee,
-                purchaseDate: h.purchaseDate,
-                notes: h.notes,
-              })),
-            }),
-          });
-          const body = await res.json().catch(() => ({}));
-          if (classifySaveResponse({ ok: res.ok, body }) === 'failed') {
-            console.error('Failed to save holdings:', body?.error || `HTTP ${res.status}`);
-            realFailures.push('your portfolio holdings');
-          } else {
-            for (const symbol of Array.isArray(body.added) ? (body.added as string[]) : []) addedHoldings.current.add(symbol.toUpperCase().trim());
-            if (Array.isArray(body.alreadyHeld) && body.alreadyHeld.length > 0) {
-              leftAlone = (body.alreadyHeld as string[]).map((symbol) => symbol.toUpperCase().trim());
-              setHeldTickers((known) => new Set([...(known ?? []), ...leftAlone]));
-            }
-            if (Array.isArray(body.skipped) && body.skipped.length > 0) {
-              // The server saved the rest; these never landed, so say which.
-              realFailures.push(`holdings for ${body.skipped.join(', ')} (check the ticker, quantity and price)`);
-            }
-          }
-        } catch (error) {
-          console.error('Failed to save holdings:', error);
-          realFailures.push('your portfolio holdings');
-        }
-      }
-
-      // Demo mode has no DB, so /api/portfolio above no-ops. Persist the entered holdings
-      // locally so the command centre surfaces the user's real book, not the demo one.
-      // They are ADDED to the book on this device (a ticker already on it is left alone); nothing
-      // typed means nothing written. This used to write the questionnaire's list as the whole book,
-      // so finishing with nothing typed emptied a saved book.
-      const typedHoldings = readyHoldings.map((holding) => ({
-        symbol: holding.symbol,
-        quantity: holding.quantity,
-        // On this device 0 is how a holding with no cost is stored (Portfolio reads it as "No cost saved").
-        averageBuyPrice: holding.averageBuyPrice || 0,
-        purchaseDate: holding.purchaseDate,
-        notes: holding.notes,
-      }));
-      if (localMode && typedHoldings.length > 0) {
-        // Read again at the moment of saving: a ticker put on this device since the step was drawn
-        // (another tab) is left alone too, and named before finishing like one on an account.
-        const book = loadLocalHoldings();
-        const onDevice = heldOnDevice(book);
-        const fresh = typedHoldings.filter((holding) => !onDevice.has(holding.symbol.toUpperCase().trim()));
-        const kept = typedHoldings.filter((holding) => onDevice.has(holding.symbol.toUpperCase().trim())).map((holding) => holding.symbol.toUpperCase().trim());
-        if (kept.length > 0) {
-          leftAlone = [...leftAlone, ...kept];
-          setHeldTickers((known) => new Set([...(known ?? []), ...kept]));
-        }
-        if (fresh.length > 0) {
-          if (saveLocalHoldings(merged(book, fresh))) for (const holding of fresh) addedHoldings.current.add(holding.symbol.toUpperCase().trim());
-          else realFailures.push('your portfolio on this device');
-        }
-      }
+      const book = await addToBook(state.portfolio, demoTour, localMode);
+      realFailures.push(...book.failures);
+      const { leftAlone } = book;
 
       // Same demo fallback for the watchlist (including typed universe tickers) - without
       // this, /api/watchlist answered {demo:true} and DROPPED every item while the banner
@@ -1053,21 +1093,22 @@ export default function OnboardingPage() {
       // checkpoint. Surface an inline retry message so the user can press Continue again - their
       // entered data is still in state and still checkpointed.
       if (shouldBlockCompletion(realFailures)) {
-        setSaveError(
-          `We could not save ${realFailures.join(', ')}. Your entries are kept - check your connection and tap Continue to retry.`,
-        );
+        setSaveError(notSaved(realFailures, `tap ${again} to retry`));
         return;
       }
       // The book could not be read when the holdings were typed, so the reader was never told a ticker
       // was already held. Say it once before finishing; the next tap does not send it again.
-      if (leftAlone.length > 0) {
-        setSaveError(`${alreadyHeldNotice(leftAlone)} Everything else is saved - tap Continue to carry on.`);
+      const news = turnedDown.filter((symbol) => !saidLeftOut.current.has(symbol));
+      for (const symbol of news) saidLeftOut.current.add(symbol);
+      const toSay = [...(leftAlone.length ? [alreadyHeldNotice(leftAlone)] : []), ...(news.length ? [notWatchedNotice(news)] : [])];
+      if (toSay.length > 0) {
+        setSaveError(`${toSay.join(' ')} Everything else is saved - tap ${again} to carry on.`);
         return;
       }
 
       // Mark the account onboarded LAST: this releases the mandatory-onboarding gate, so it must
       // only happen once the profile, watchlist and portfolio have all landed.
-      if (!(await markOnboarded(demoTour))) return;
+      if (!(await markOnboarded(demoTour, again))) return;
 
       // Snapshot the choices so the command centre personalises (no perpetual "New here?").
       // On a second run the saved snapshot is the base, and this run's answers go over it.
@@ -1081,7 +1122,7 @@ export default function OnboardingPage() {
         onboarded: true,
         tradedBefore: profileNow?.tradedBefore ? (profileNow.tradedBefore === 'no' ? 'no' : 'yes') : (kept?.tradedBefore ?? 'yes'),
         // The book is added to, so on this device the count is what is now saved.
-        portfolioCount: localMode ? loadLocalHoldings().length : Math.max(kept?.portfolioCount ?? 0, state.portfolio.length),
+        portfolioCount: localMode ? loadLocalHoldings().length : Math.max(kept?.portfolioCount ?? 0, new Set(state.portfolio.map((item) => item.symbol.toUpperCase().trim())).size),
         watchlistCount: localMode ? loadLocalWatchlist().length : Math.max(kept?.watchlistCount ?? 0, typedWatchCount),
         experienceLevel: profileNow?.experienceLevel ?? kept?.experienceLevel,
         riskComfort: profileNow?.riskComfort ?? kept?.riskComfort,
@@ -1093,13 +1134,14 @@ export default function OnboardingPage() {
         skipped: Array.from(
           new Set([
             ...(kept?.skipped ?? []).filter((beat) => !state.completedSteps.includes(BEAT_STEPS[beat])),
-            ...skipped,
+            // The joining screens ask only what you own, so a question answered on an earlier run is not put back on the list.
+            ...[...skipped].filter((beat) => !kept || state.firstQuestion !== LAST_AT || kept.skipped?.includes(beat)),
           ]),
         ),
       });
       if (localMode && !summarySaved) {
         setSaveError(
-          'We could not save your setup summary on this device. Your entries are kept - check browser storage permissions and tap Continue to retry.',
+          `We could not save your setup summary on this device. Your entries are kept - check browser storage permissions and tap ${again} to retry.`,
         );
         return;
       }
@@ -1147,46 +1189,16 @@ export default function OnboardingPage() {
       // Saves done: straight home, which shows the names they chose (rows 514, 523, 451). Add to
       // Home Screen is offered where push needs it - the alerts question and notification settings -
       // not as a lesson after the last question.
+      then?.();
       if (keptAlertChoice) {
         setAlertsKept(keptWord);
       } else {
-        router.replace('/');
+        router.replace(to);
       }
     } finally {
       setIsSaving(false);
     }
   };
-
-  // Fast-path for a post-signup demo visitor: one tap saves the setup they built in the demo to
-  // their new account, no questionnaire replay. Rendered here (after handleFinish is defined)
-  // because it wires straight into it; "Review & edit" drops into the normal prefilled flow.
-  if (phase === 'carryover') {
-    return (
-      <DemoCarryoverConfirm
-        state={state}
-        saving={isSaving}
-        error={saveError}
-        onSave={() => void handleFinish()}
-        onReview={() => {
-          setCurrentStep(FIRST_QUESTION);
-          setPhase('questionnaire');
-        }}
-      />
-    );
-  }
-
-  // look-around-v3.html, frame 8: a new account after a look around sees what setup already has, and the rest.
-  if (phase === 'brought') {
-    return (
-      <BroughtSetup
-        state={state}
-        busy={isSaving}
-        error={saveError ? <p role="alert" className="text-sub text-negative-soft">{saveError}</p> : undefined}
-        onAnswer={() => setPhase('questionnaire')}
-        onSkip={handleSkipSetup}
-      />
-    );
-  }
 
   const renderStep = () => {
     switch (currentStep) {
@@ -1198,6 +1210,7 @@ export default function OnboardingPage() {
             onNext={handleNext}
             nextLabel={singleBeat ? 'Save answers' : undefined}
             revisiting={singleBeat === 'profile'}
+            holdPictures
           />
         );
 
@@ -1220,6 +1233,7 @@ export default function OnboardingPage() {
             hasSavedStrategy={opened.current?.beat === 'strategy' && !opened.current.firstAnswer}
             saving={isSaving}
             riskComfort={state.profile?.riskComfort}
+            hold={holdTimeOf(state.profile)}
             value={state.strategy! as StrategyValue}
             onChange={(strategy) => setState({ ...state, strategy })}
             onNext={handleNext}
@@ -1348,36 +1362,36 @@ export default function OnboardingPage() {
   }
 
   if (!singleBeat && state.firstQuestion !== undefined && phase === 'questionnaire') {
-    const device = !isSupabaseConfigured() || onDemoTour();
-    const update = (next: OnboardingState) => {
-      const question = next.firstQuestion ?? 0;
-      const step = question < 5 ? 2 : question === 5 ? 3 : question === 6 ? 4 : question === 7 || question === 10 ? 5 : device ? 4 : 8;
-      if (currentStep !== step && next.completedSteps.includes(currentStep)) {
-        logActivation('step_completed', { step: currentStep, path: next.path });
-      }
-      setSaveError(null);
-      setState(next);
-      setCurrentStep(step);
-    };
+    const account = isSupabaseConfigured() && !onDemoTour();
     return (
-      <FirstAnswers
+      <JoinSteps
         state={state}
-        device={device}
-        visitor={unsavedNotice}
+        account={account}
         held={heldTickers}
+        saved={(symbol) => Boolean(heldTickers?.has(symbol) || addedHoldings.current.has(symbol))}
         busy={isSaving}
         notice={unsavedNotice ? <NotSignedInNotice /> : undefined}
         error={error}
-        back={() => router.push('/welcome')}
-        update={update}
-        skipSetup={handleSkipSetup}
-        finish={next => {
-          const deferred = new Set<Beat>(next.skipped ?? []);
-          deferred.add('strategy');
-          deferred.add('capital');
-          const final = { ...next, skipped: [...deferred], capital: undefined, strategy: undefined };
+        update={(next) => {
+          if (state.firstQuestion === OWN_AT && next.firstQuestion !== OWN_AT) {
+            logActivation(next.portfolio.length ? 'step_completed' : 'step_skipped', { step: currentStep, path: next.path });
+          }
+          setSaveError(null);
+          setState(next);
+        }}
+        saveHoldings={saveHoldings}
+        fileSaved={(symbols) => {
+          for (const symbol of symbols) addedHoldings.current.add(symbol.toUpperCase().trim());
+        }}
+        finish={(to, then) => {
+          // The questions setup no longer asks wait on Home, under "Finish setting up". One already answered does not.
+          const had = answeredBeats(state);
+          const asks: Beat[] = ['profile', 'markets', 'watchlist', 'holdings', 'strategy', 'capital', ...(isSupabaseConfigured() ? ['alerts' as const] : [])];
+          const left = skipBeats(asks.filter((beat) => !had.includes(beat)));
+          // Skipped on an earlier run and answered since: it is saved, and not asked for again. What you own was asked just now.
+          const final = { ...left, skipped: left.skipped?.filter((beat) => beat === 'holdings' || !had.includes(beat)) };
           setState(final);
-          void handleFinish(final);
+          void handleFinish(final, to, then);
         }}
       />
     );

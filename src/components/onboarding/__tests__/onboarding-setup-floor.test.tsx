@@ -16,7 +16,6 @@ import { SetupSummaryCard } from '@/components/onboarding/SetupSummaryCard';
 import { TickerLookupInput } from '@/components/onboarding/TickerLookupInput';
 import { AddToHomeScreenStep } from '@/components/onboarding/AddToHomeScreenStep';
 import { CapitalContextForm } from '@/components/onboarding/CapitalContextForm';
-import { DemoCarryoverConfirm } from '@/components/onboarding/DemoCarryoverConfirm';
 import { OnboardingShell } from '@/components/onboarding/OnboardingShell';
 import { SetupCompleteBeat } from '@/components/activation/SetupCompleteBeat';
 import { LyraIdle } from '@/components/onboarding/LyraIdle';
@@ -99,21 +98,6 @@ describe('setup screens', () => {
   it('Capital: its laptop-sized boxes stay at 32px with a mouse', () => {
     const { container } = render(<CapitalContextForm capital={{} as never} onChange={() => {}} onNext={() => {}} />);
     expect(floor(container)).toEqual(CLEAR);
-  });
-
-  it('Keep what you tried', () => {
-    const { container } = render(
-      <DemoCarryoverConfirm state={{ watchlist: [{ symbol: 'NVDA' }], portfolio: [{ symbol: 'AAPL' }] } as never} saving={false} error={null} onSave={() => {}} onReview={() => {}} />,
-    );
-    expect(floor(container)).toEqual(CLEAR);
-  });
-
-  it('The last step of setup promises only what Data and privacy does', () => {
-    const { container, getByText } = render(
-      <DemoCarryoverConfirm state={{ watchlist: [], portfolio: [] } as never} saving={false} error={null} onSave={() => {}} onReview={() => {}} />,
-    );
-    expect(getByText('Private to you.')).toBeTruthy();
-    expect(container.textContent).not.toMatch(/never sold/i);
   });
 
   it('The setup frame, the finish beat and the idle mark', () => {

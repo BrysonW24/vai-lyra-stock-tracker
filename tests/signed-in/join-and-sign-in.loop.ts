@@ -12,6 +12,8 @@ test.beforeEach(startAgain);
 
 const PIN = '246813';
 const box = (page: Page, name: string) => page.locator(`input[name="${name}"]`);
+/** The bar across the five joining screens (join-in-five-v3.html). */
+const bar = (page: Page) => page.getByRole('progressbar', { name: 'Setup' });
 /** Who the app's server says is signed in, asked with this browser's own cookies. Nobody: null. */
 async function signedInAs(page: Page): Promise<string | null> {
   const answer = await page.request.get('/api/account');
@@ -31,7 +33,8 @@ test('a new reader joins through the form, opens the emailed link once, and sign
   await box(page, 'email').fill(email);
   await box(page, 'pin').fill(PIN);
   await create.click();
-  await expect(page.getByText('Check your email.').first()).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+  await expect(bar(page)).toHaveAttribute('aria-valuetext', '2 of 5');
   // Joining alone signs nobody in.
   expect(await signedInAs(page)).toBeNull();
 
@@ -41,6 +44,18 @@ test('a new reader joins through the form, opens the emailed link once, and sign
   // A new account has not set up yet, so it is taken to setup. A visitor would be sent to the welcome page.
   await expect(page).toHaveURL(/\/onboarding/);
   expect(await signedInAs(page)).toBe(email);
+
+  // Setup goes on from there: what you own, the goal, and the last screen, where nothing has been finished yet.
+  await expect(page.getByRole('heading', { level: 1, name: 'What do you own?' })).toBeVisible();
+  await expect(bar(page)).toHaveAttribute('aria-valuetext', '3 of 5');
+  const nothing = page.getByRole('button', { name: /^I own nothing yet/ });
+  await started(nothing);
+  await nothing.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your goal' })).toBeVisible();
+  await expect(bar(page)).toHaveAttribute('aria-valuetext', '4 of 5');
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await expect(bar(page)).toHaveAttribute('aria-valuetext', '5 of 5');
+  await expect(page.getByRole('button', { name: 'Open Home', exact: true })).toBeVisible();
 
   // Signed out of this browser, the same link does not work a second time, and says so where they can sign in.
   await page.context().clearCookies();

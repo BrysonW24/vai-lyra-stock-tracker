@@ -101,6 +101,14 @@ describe('a small chart for each holding', () => {
     expect(await tiles()).toHaveLength(6);
   });
 
+  it('draws every one from the start where each is there to be checked, as setup asks', async () => {
+    const many = Array.from({ length: 8 }, (_, i) => held({ symbol: `TST${i}`, marketValue: 1000 - i }));
+    closes.mockResolvedValue(Object.fromEntries(many.map(({ symbol }) => [symbol, on([95, 100, 130, 144, 146, 148, 150])])));
+    render(<HoldingTilesCard whole title="Are these right?" holdings={many} span="Bought" moveOf={() => null} whenOf={() => null} pricedOn={() => null} companyOf={() => undefined} />);
+    expect(await tiles()).toHaveLength(8);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('is an outline while the daily prices are read, and keeps every price when they could not be', async () => {
     let answer: (read: null) => void = () => undefined;
     closes.mockReturnValue(new Promise((resolve) => { answer = resolve; }));

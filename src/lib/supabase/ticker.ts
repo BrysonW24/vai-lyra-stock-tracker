@@ -1,16 +1,18 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { saveRefused } from '@/lib/api/save-refused';
 import { lookupMarketQuote } from '@/lib/market/quote';
+import { isTickerSymbol } from '@/lib/recent-tickers';
 import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 
 /**
  * Ensures a stock ticker exists in the `stock_tickers` table, using the service client to bypass RLS.
  * It first checks if the symbol exists via the service client.
  * If not, it fetches quote metadata from Yahoo Finance and inserts a new ticker record.
+ * `refused`: Lyra will never take this name, so asking again cannot help. Not set when a read or a lookup only failed.
  */
 export async function ensureTickerExists(
   symbol: string,
-): Promise<{ ok: true; symbol: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; symbol: string } | { ok: false; error: string; refused?: true }> {
   const admin = createSupabaseServiceClient();
   if (!admin) {
     return { ok: false, error: 'Supabase service client is not configured (demo mode fallback active).' };
@@ -18,7 +20,7 @@ export async function ensureTickerExists(
 
   const cleanedSymbol = normaliseSymbol(symbol);
   if (!cleanedSymbol) {
-    return { ok: false, error: 'Ticker symbol cannot be empty.' };
+    return { ok: false, error: 'Ticker symbol cannot be empty.', refused: true };
   }
 
   // 1. Check if the ticker already exists
@@ -39,7 +41,7 @@ export async function ensureTickerExists(
   const quote = await lookupMarketQuote(cleanedSymbol);
   
   if (!quote.valid) {
-    return { ok: false, error: quote.error || `Could not find market data for "${cleanedSymbol}". Please enter a valid stock symbol.` };
+    return { ok: false, error: quote.error || `Could not find market data for "${cleanedSymbol}". Please enter a valid stock symbol.`, ...(quote.notFound || quote.retired || !isTickerSymbol(cleanedSymbol) ? { refused: true as const } : {}) };
   }
 
   // 3. Upsert ticker into database using service-role client

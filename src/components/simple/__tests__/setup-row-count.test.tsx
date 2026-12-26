@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
+import { FINISH_SETUP_HREF, FINISH_SETUP_ID } from '@/lib/onboarding-beat';
 
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => true }));
 
@@ -11,6 +12,23 @@ const signedIn = { signedIn: true, profileComplete: false, hasPortfolio: false, 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+describe('the setup row', () => {
+  const open = () => {
+    const summary = JSON.stringify({ onboarded: true, tradedBefore: 'yes', portfolioCount: 1, watchlistCount: 0, skipped: ['profile', 'markets', 'alerts'] });
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'lyra.onboarding.summary' ? summary : null), setItem: () => {}, removeItem: () => {} });
+    render(<SimpleSetup status={{ ...signedIn, hasPortfolio: true }} />);
+    return document.getElementById(FINISH_SETUP_ID) as HTMLDetailsElement;
+  };
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('is open for someone setup sent to it, and closed for anyone else', () => {
+    expect(open().open).toBe(false);
+    cleanup();
+    window.history.replaceState(null, '', FINISH_SETUP_HREF);
+    expect(open().open).toBe(true);
+  });
 });
 
 describe('the setup count draws once for a signed-in reader', () => {

@@ -124,9 +124,9 @@ describe('"Change my setup" rows (V5B-122)', () => {
   it('How you pick a name opens the strategy question and saves the chosen answer to the account', async () => {
     configured = true;
     load('/onboarding?beat=strategy&only=1');
-    expect(await screen.findByRole('heading', { level: 1, name: 'How often will you trade?' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'How long do you hold?' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Change my setup' })).toBeNull();
-    for (const answer of ['Weekly', 'Ride momentum', 'Some']) fireEvent.click(screen.getByRole('button', { name: answer }));
+    for (const answer of [/^A few months/, 'Some']) fireEvent.click(screen.getByRole('button', { name: answer }));
     expect(screen.getByRole('heading', { name: 'Oversold Recovery' })).toBeTruthy();
     expect(bodies).toEqual([]);
     await saved('Use this');
