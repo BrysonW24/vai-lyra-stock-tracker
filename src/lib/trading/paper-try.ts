@@ -18,7 +18,7 @@ import { tradingCurrency } from '@/lib/fx';
 import { moveDayWords } from '@/lib/home-words';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 import { localDayIso } from '@/lib/local-day';
-import { markPrice } from '@/lib/mark-price';
+import { markPrice, orderPriceFrom, type OrderPriceFrom } from '@/lib/mark-price';
 import { exchangeOf } from '@/lib/market-calendar';
 import { priceDayOf, priceSources } from '@/lib/price-as-of';
 import { onesToWatch, type WatchReason } from '@/lib/watch-reasons';
@@ -78,6 +78,8 @@ export interface PaperTryOffer {
   price: number;
   /** Where the price came from, in the words the rest of the app uses. It is a price of Lyra's own scan, which names no other source, so today this is always "Yahoo Finance". */
   priceFrom: string;
+  /** The session that price is from, so the practice ticket can name its day. */
+  from?: OrderPriceFrom;
   /** The share's own currency. */
   currency: 'USD' | 'AUD';
   move: { text: string; tone: 'up' | 'down' | 'flat' };
@@ -220,6 +222,7 @@ export async function offerPaperTry(input: { symbol: string; shares?: number; ca
     company: signal.companyName,
     price,
     priceFrom: priceSources([{}]),
+    from: orderPriceFrom({ signals: [signal] }, intent.symbol),
     currency,
     move: known ? { text: `${formatSignedPercent(move)} ${moveDayWords([signal], now)}`, tone: move > 0 ? 'up' : move < 0 ? 'down' : 'flat' } : { text: 'Move not read', tone: 'flat' },
     reasons: reasonsShown(signal),

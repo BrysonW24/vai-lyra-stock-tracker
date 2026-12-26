@@ -102,15 +102,15 @@ describe('the Paper Bot opened from a link that names a company', () => {
     expect(readPaperBotStart(paramsOf(notOffered!.paperBot.route))).toBeNull();
   });
 
-  it('opens as it always has with no name in the address: the account first, then a draft on NVDA and 10', () => {
+  it('opens as it always has with no name in the address: the account first, then the ticket with no company picked', () => {
     serve();
     render(<PaperBotView start={readPaperBotStart(paramsOf('/paper-bot?quantity=500')) ?? undefined} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Practice account' })).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: 'Ticker' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Propose a practice trade/ }));
-    expect(field('Ticker').value).toBe('NVDA');
-    expect(field('Shares').value).toBe('10');
+    expect(field('Which company?').value).toBe('');
+    expect(screen.queryByRole('textbox', { name: 'Shares' })).toBeNull();
   });
 
   it('lets the person go back from a draft the link opened to their account', () => {

@@ -11,6 +11,7 @@ import { orderPriceWords, type OrderPriceFrom } from '@/lib/mark-price';
 import { wholeMoneyNamed } from '@/lib/money-named';
 import { PaperAccountPanel, cashText, hasPaperTrades, sharePrice } from './PaperAccountPanel';
 import { loadAi } from '@/lib/account';
+import { PracticeTicket } from '@/components/practice/PracticeTicket';
 import { PaperTickerInput } from './PaperTickerInput';
 import { Insight } from '@/components/Insight';
 import { HowItWorksPanel } from './HowItWorksPanel';
@@ -72,6 +73,8 @@ export function PaperBotView({ isTour, guest = false, start }: {
   const [alertsOn, setAlertsOn] = useState(true);
   const [tour, setTour] = useState(false);
   const [form, setForm] = useState(Boolean(start));
+  /** "Propose a practice trade" opens the ticket, which asks no AI. The form is for the tour and for a link that names a company. */
+  const [ticket, setTicket] = useState(false);
   const [loading, setLoading] = useState(true);
   /** The last read of the account failed: the figures on screen are an earlier reading. */
   const [stale, setStale] = useState(false);
@@ -284,6 +287,13 @@ export function PaperBotView({ isTour, guest = false, start }: {
   const verdict = run?.verdict;
   const gate = run?.report;
 
+  // Closing it reads the account again, since a trade may have been bought.
+  const closeTicket = () => {
+    setTicket(false);
+    void loadAccount();
+  };
+  if (ticket) return <div className="mx-auto max-w-xl pb-8"><PracticeTicket onClose={closeTicket} signedOut={unsaved} needsCurrency={needsCurrency} /></div>;
+
   return <div className="mx-auto max-w-xl space-y-3 pb-8">
     <PageHeader title={form ? 'Practice trade' : 'Practice account'} onBack={form ? exit : undefined} />
     {form ? <>
@@ -350,7 +360,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
       {!filled && <Action block quiet onClick={exit} disabled={!!busy}>Cancel</Action>}
     </> : <>
       {closeError && <Notice kind="trouble" headline={closeError} />}
-      <PaperAccountPanel account={account} loading={loading} stale={stale} onPropose={() => setForm(true)} closing={closing} onClosePosition={closePosition}>
+      <PaperAccountPanel account={account} loading={loading} stale={stale} onPropose={() => setTicket(true)} closing={closing} onClosePosition={closePosition}>
         <OpeningRow name="Position alerts" icon={Bell} group="practice" second={alertsOn ? 'On' : 'Off'}>
           <FlagsPanel flags={flags} channels={channels} alertsOn={alertsOn} onToggleAlerts={() => setAlertsOn(a => !a)} />
         </OpeningRow>

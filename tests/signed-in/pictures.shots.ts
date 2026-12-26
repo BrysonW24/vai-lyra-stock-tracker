@@ -22,6 +22,7 @@ import { reader, signIn, type SampleUser } from './session';
 import { HOW_IT_WORKS_STATES } from './how-it-works-states';
 import { smallTargets } from './tap-sizes';
 import { PRACTICE_STATES } from './practice-states';
+import { PRACTICE_TICKET_STATES } from './practice-ticket-states';
 import { BODY_FLOOR_PX, CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX, TEXT_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
 import { VERDICT_STATES } from './verdict-states';
 
@@ -272,6 +273,8 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   ...MOOD_STATES,
   // A past setup on Practice, before and after a choice.
   ...PRACTICE_STATES,
+  // The practice ticket: a company, the price, the wait, no price, and bought.
+  ...PRACTICE_TICKET_STATES,
 ];
 
 /** A finger needs 44px. */

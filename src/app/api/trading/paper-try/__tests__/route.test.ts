@@ -155,6 +155,15 @@ describe('two taps', () => {
     });
   });
 
+  it('names the day its price is from, and keeps a buy from the practice ticket as the reader\'s own idea', async () => {
+    const first = await offer();
+    expect(first).toMatchObject({ ok: true, from: { sessions: [{ market: 'US', day: '2026-12-24' }] } });
+    const size = first.sizes.find((one) => one.token)!;
+    expect(await ask({ action: 'buy', id: first.id, symbol: first.symbol, quantity: size.shares, token: size.token, upTo: size.costOwn, idea: { cameFrom: 'own_idea' } })).toMatchObject({ ok: true });
+    expect(db.saves).toHaveLength(1);
+    expect(db.saves[0]).toMatchObject({ p_quantity: size.shares, p_idea: { came_from: 'own_idea', reason: null, stop_price: null, target_price: null } });
+  });
+
   it('keeps with the trade the reason tags the sheet showed, worked out from the scan at the buy', async () => {
     const first = await check();
     const shown = (first as unknown as { reasons: Array<{ short: string; long: string }> }).reasons;

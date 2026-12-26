@@ -50,12 +50,12 @@ type Step =
   | { at: 'ready'; offer: PaperTryOffer }
   | { at: 'done'; shares: number; symbol: string; checks: PaperTryChecks | null };
 
-type Refused = Partial<PaperTryNoOffer> & { ok: false; signIn?: boolean };
+export type Refused = Partial<PaperTryNoOffer> & { ok: false; signIn?: boolean };
 
 const Small = ({ children }: { children: ReactNode }) => <p className="text-center text-xs text-ink-3">{children}</p>;
 
 /** "7 shares", "1 share", "1,200 shares". */
-const sharesWords = (count: number) => `${count.toLocaleString('en-AU')} ${count === 1 ? 'share' : 'shares'}`;
+export const sharesWords = (count: number) => `${count.toLocaleString('en-AU')} ${count === 1 ? 'share' : 'shares'}`;
 /** "23 Dec". */
 const dayAndMonth = (day: string) => dayInWords(day).replace(/^\S+ /, '');
 
@@ -69,7 +69,7 @@ function countOf(text: string): number | null {
 }
 
 /** Null when no answer came back. One that is not Lyra's own, or was cut off, has no reason in it. */
-async function post<T>(body: unknown): Promise<{ status: number; answer: T | Refused } | null> {
+export async function post<T>(body: unknown): Promise<{ status: number; answer: T | Refused } | null> {
   try {
     const response = await fetch(ADDRESS, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     return { status: response.status, answer: ((await response.json().catch(() => null)) ?? { ok: false }) as T | Refused };
@@ -228,14 +228,14 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
  * The share's code and each word of the company's name stay whole. Where the move does not fit beside them its day goes
  * to a second line, and on the narrowest phones it always does, so the name has the room.
  */
-const NAME_WHOLE = '[&_.flex-1]:min-w-min [&_.text-right]:min-w-min [&_.text-right]:shrink max-[374px]:[&_.text-right]:w-min';
+export const NAME_WHOLE = '[&_.flex-1]:min-w-min [&_.text-right]:min-w-min [&_.text-right]:shrink max-[374px]:[&_.text-right]:w-min';
 /** Breaks only before the day: "+0.4%" then "on Wednesday". "+0.4% today" stays together. */
-const breakBeforeDay = (move: string) => move.replace(/ (?!on |last )/g, '\u00a0');
+export const breakBeforeDay = (move: string) => move.replace(/ (?!on |last )/g, '\u00a0');
 
 /** The words on the left never squeeze a figure or a day onto two lines. */
 const WHOLE_FIGURES = '[&_[data-key-value]>b]:shrink-0 [&_[data-key-value]>b]:whitespace-nowrap';
 
-function Bought({ shares, symbol, checks }: { shares: number; symbol: string; checks: PaperTryChecks | null }) {
+export function Bought({ shares, symbol, checks }: { shares: number; symbol: string; checks: PaperTryChecks | null }) {
   const fund = checks?.index ? FUND[checks.index] : null;
   return (
     <>
@@ -457,7 +457,7 @@ function LevelField({ label, side, typed, onType, price }: { label: string; side
 const percentWords = (percent: number) => (percent < 1 ? 'less than 1%' : `${Math.round(percent)}%`);
 
 /** One share costs more than the amount: said plainly. The smallest amount that does buy one is the button below. */
-function TooDear({ offer, amount, whole }: { offer: PaperTryOffer; amount: number; whole: (amount: number) => string }) {
+export function TooDear({ offer, amount, whole }: { offer: PaperTryOffer; amount: number; whole: (amount: number) => string }) {
   // To the cent when whole dollars would read as the same figure twice.
   const one = Math.round(offer.oneCosts) > amount ? whole(offer.oneCosts) : moneyNamed(offer.oneCosts, offer.account);
   return <Notice kind="caution" headline={`One share costs ${one}.`} lines={[`That is more than ${whole(amount)}, so this buys nothing.`]} />;
@@ -472,7 +472,7 @@ const currencyNamed = (currency: string, count: 'one' | 'many' = 'many') => CURR
 /** What goes in front of an amount in this currency: "A$", "US$". */
 const signOf = (currency: string) => moneyNamed(0, currency).replace(/0.*$/, '');
 /** The rate to the four places the buy uses, so the figure shown is the figure used: "US$1 = A$1.5385". */
-const rateWords = (offer: PaperTryOffer, rate: number) => `${signOf(offer.currency)}1 = ${signOf(offer.account)}${rate.toFixed(4)}`;
+export const rateWords = (offer: PaperTryOffer, rate: number) => `${signOf(offer.currency)}1 = ${signOf(offer.account)}${rate.toFixed(4)}`;
 /** To the cent, with a half always up: 876.945 is 876.95, though a computer holds it a hair under. */
 const toCent = (value: number) => Math.round(value * 100 + 1e-6) / 100;
 
