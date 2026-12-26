@@ -57,6 +57,11 @@ describe('findingFromEvent', () => {
     expect(f.actions.every((a) => a.label.toLowerCase() !== 'buy' && a.kind !== ('buy' as never))).toBe(true);
   });
 
+  it('offers only an action that opens something, or Ask Lyra', () => {
+    expect(f.actions.map((a) => [a.label, a.href])).toEqual([['Open your watchlist', '/watchlist'], ['Ask Lyra', undefined]]);
+    expect(findingFromEvent({ ...baseEvent, symbol: null }).actions.map((a) => a.kind)).toEqual(['ask_lyra']);
+  });
+
   it('does NOT promote relevance_score to the headline total (no fake 100), keeps it as confidence', () => {
     // relevance_score DB-defaults to 100; surfacing it as total would make every non-scanner finding
     // read as a max-confidence setup. With no real composite in the payload, total is 0 (-> "NR").

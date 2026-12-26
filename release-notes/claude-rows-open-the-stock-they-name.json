@@ -2,7 +2,7 @@
   "title": "Rows on Well-known investors open the stock they name",
   "highlights": [
     "On Well-known investors, tap a stock Lyra scans to open its page.",
-    "On What Lyra found, the button to your watchlist now says it opens your watchlist.",
+    "An opened finding no longer shows buttons that did nothing, and its links say where they go.",
     "Rising names no longer offers a run log that was not there."
   ],
   "bump": "patch"

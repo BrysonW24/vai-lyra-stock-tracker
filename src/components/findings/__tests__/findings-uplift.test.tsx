@@ -92,7 +92,7 @@ describe('Findings, as drawn', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(screen.getByText(`Found ${new Date(finding.createdAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'Australia/Sydney' })}`)).toBeTruthy();
     for (const ev of finding.evidence) expect(screen.getByText(ev.summary)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'See it on the connections map' }).getAttribute('href')).toBe('/graph');
+    expect(screen.getByRole('link', { name: 'Open the connections map' }).getAttribute('href')).toBe('/graph');
     expect(screen.getByRole('link', { name: `Open ${finding.symbol}` }).getAttribute('href')).toBe(`/tickers/${finding.symbol}`);
   });
 
@@ -108,7 +108,7 @@ describe('Findings, as drawn', () => {
 
   it('does not link the connections map to itself', () => {
     open(finding, false);
-    expect(screen.queryByText('See it on the connections map')).toBeNull();
+    expect(screen.queryByText('Open the connections map')).toBeNull();
   });
 
   it('keeps every line at 12px or more, with the rows open', () => {
@@ -223,6 +223,19 @@ describe('An opened finding as explore-findings.html draws it', () => {
     const timeline = row(more, 'Timeline');
     expect(timeline.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     expect(timeline.textContent).toContain(day(finding.timeline[0]!.date));
+  });
+
+  it('heads its shortcuts only where one opens a page', () => {
+    const event = { id: 'e1', type: 'signal_alert', title: 'A setup', body: 'b', created_at: '2026-12-10T02:00:00Z' };
+    const shown = (f: Finding) => {
+      render(<InvestigationDrawerStack finding={f} stack={first(f)} onPush={() => {}} onBack={() => {}} onClose={() => {}} />);
+      return row(document.body, 'Actions');
+    };
+    const named = shown(findingFromEvent({ ...event, symbol: 'XAAA1' }));
+    expect(named.textContent).toContain('Research shortcuts');
+    expect(within(named).getByText('Open your watchlist').getAttribute('href')).toBe('/watchlist');
+    cleanup();
+    expect(shown(findingFromEvent({ ...event, symbol: null })).textContent).not.toContain('Research shortcuts');
   });
 
   it('keeps Generate a view under Actions, where it opens the generated view', () => {
