@@ -47,6 +47,12 @@ def _inputs(**overrides):
     return mg.GuideInputs(**base)
 
 
+def test_a_guide_that_names_no_setup_does_not_speak_of_the_score():
+    message = mg.compose_guide(_inputs(holdings=[mg.Holding("QQQ")], watchlist=[]))
+    assert "<b>Your priorities</b>\n- Nothing in your book needs attention this morning." in message
+    assert "A reading list" not in message
+
+
 def test_the_guide_keeps_the_founders_layout_section_by_section():
     message = mg.compose_guide(_inputs())
     sections = message.split("\n\n")
@@ -57,6 +63,7 @@ def test_the_guide_keeps_the_founders_layout_section_by_section():
     assert "- AMD: $97.00, -3.0% · closing quote" in sections[5] and "- NVDA: $104.00, about +4.0% · preliminary" in sections[5]
     assert "- QQQ: $745.98, -0.7% · closing quote" in sections[5] and "S&amp;P 500 +0.6% · Nasdaq +0.4% · VIX 15.0" in sections[5]
     assert sections[-1] == "Lyra's engine, no AI · Research, not advice."
+    assert sections[-2] == "A reading list: not yet shown to beat the average stock."
     assert "—" not in message and "–" not in message
 
 

@@ -8,6 +8,7 @@
  * Doctrine unchanged: every value below comes straight off the deterministic event -
  * this module formats numbers, it never creates them. AI is not involved.
  */
+import { scoreCaution } from './score-caution';
 import type { NotificationEvent, NotificationSeverity, NotificationType, VoiceId } from './types';
 import { RESEARCH_SUFFIX, withoutResearchLine } from './templates';
 import { renderVoiceFraming } from './voice';
@@ -197,12 +198,14 @@ export function buildSlackTextForEvent(
     grains.push(`> *Evidence:* ${event.evidenceRefs.length} linked item${event.evidenceRefs.length === 1 ? '' : 's'}`);
   }
 
+  const { body: told, caution } = scoreCaution(event);
   const lines = [
     header,
     framing ? `_${framing}_` : '',
     `*${event.title.trim()}*`,
-    SIGNAL_LIKE_TYPES.has(event.type) ? withoutResearchLine(event.body) : event.body.trim(),
+    SIGNAL_LIKE_TYPES.has(event.type) ? withoutResearchLine(told) : told.trim(),
     ...grains,
+    caution,
     actionLine(event),
     event.url ? `<${event.url}|Open in Lyra>` : '',
     SIGNAL_LIKE_TYPES.has(event.type) ? `_${RESEARCH_SUFFIX}_` : '',

@@ -1,0 +1,9 @@
+{
+  "title": "Messages call a score a reading list",
+  "highlights": [
+    "A message that gives a score or a strong setup now says it is a reading list, not yet shown to beat the average stock.",
+    "It is said once, in the Telegram reads and alerts, Slack, phone alerts, the morning guide and the bot's answers.",
+    "The example signals in the tour and the recovery score's sheet on the front page say it too."
+  ],
+  "bump": "patch"
+}

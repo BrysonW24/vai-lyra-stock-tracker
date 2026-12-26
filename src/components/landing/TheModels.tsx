@@ -2,6 +2,7 @@ import { BrandHeroGlass } from '@/components/BrandHeroGlass';
 import { DataMark } from '@/components/phone/DataLabel';
 import type { EngineRunState } from '@/lib/emerging-winner/load';
 import { championRead } from '@/lib/models/champion';
+import { STRONG_LIST_UNTESTED } from '@/lib/score-words';
 import { FullSizePicture } from './FullSizePicture';
 import { OpensSheet } from './OpensSheet';
 import {
@@ -86,6 +87,7 @@ export function TheModels({ run }: { run: EngineRunState }) {
                   'Every stock Lyra scans gets a recovery score from 0 to 100.',
                   `Five checks add up to it: ${scoreWeightsInWords()}.`,
                   'A high score means a stock that fell is starting to turn up, not that it will keep rising.',
+                  STRONG_LIST_UNTESTED,
                   `The ${EXAMPLE_SCORE} on the page is an example with made-up figures.`,
                 ]}
               />

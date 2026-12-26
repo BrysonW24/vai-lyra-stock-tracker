@@ -27,6 +27,7 @@ import { countAiOutcome } from '@/lib/ai/usage';
 import { composeSystem, LYRA_GUARDRAILS, LYRA_IDENTITY } from '@/lib/ai/system-prompt';
 import { demoDashboardData } from '@/lib/demo-data';
 import { buildLiveSignal } from '@/lib/live-signals';
+import { STRONG_LIST_UNTESTED } from '@/lib/score-words';
 import { loadLatestRead, type PublishedRead } from '@/lib/updates/store';
 import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import { describeHoldings, getWorldSnapshot, YAHOO_SUFFIXES } from '@/lib/world/fetch';
@@ -210,6 +211,9 @@ export function figuresOnly(
   return figuresCard(about.length ? about : read(held), why);
 }
 
+/** An answer that gives Lyra's score, or calls a name a setup. */
+const SAYS_SCORE = /\bscor(?:e|es|ed|ing)\b|\bset-?ups?\b|\/100\b/i;
+
 function clock(): number {
   return Date.now();
 }
@@ -320,5 +324,8 @@ export async function converse(
       model: completion.model,
     };
   }
-  return { text: guarded.text.trim(), outcome: 'answered', model: completion.model };
+  // Code says what the score is worth, whichever model wrote the answer, and only where a score was there to be told.
+  const text = guarded.text.trim();
+  const tellsScore = engineReads.some(Boolean) && SAYS_SCORE.test(text);
+  return { text: tellsScore ? `${text}\n\n${STRONG_LIST_UNTESTED}` : text, outcome: 'answered', model: completion.model };
 }
