@@ -1,0 +1,7 @@
+{
+  "title": "The goal message calls a score a reading list",
+  "highlights": [
+    "When the daily goal message gives a score as its reason, it says the list is not yet shown to beat the average stock."
+  ],
+  "bump": "patch"
+}
