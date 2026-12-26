@@ -32,7 +32,7 @@ describe('ChatWidget first-run surface, book kept on the device', () => {
     const { container } = render(<ChatWidget open onClose={() => {}} />);
     expect(await screen.findByText("Answers come from today's scan")).toBeTruthy();
     expect(screen.getByText(/A free open-source model answers\./)).toBeTruthy();
-    expect(container.textContent).toMatch(/Your book stays on this device unless you tick Include my book/);
+    expect(container.textContent).toMatch(/Your portfolio stays on this device unless you tick Include my portfolio/);
     // Book-free starters, none about "my" book.
     expect(screen.getByText('Start here')).toBeTruthy();
     expect(screen.queryByText('Watchlist')).toBeNull();

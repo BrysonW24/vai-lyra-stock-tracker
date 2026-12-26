@@ -20,7 +20,7 @@ describe('the Solo trade log', () => {
     const note = more.textContent ?? '';
     expect(note).toContain("To price a trade, Lyra's server is sent the ticker.");
     expect(note).toContain("A trade you log in the chat is sent to Lyra's server, where code tries to read it.");
-    expect(note).toContain('If it can, the trade goes to an AI model only if you use your own key or turn on Include my book.');
+    expect(note).toContain('If it can, the trade goes to an AI model only if you use your own key or turn on Include my portfolio.');
     expect(note).toContain('Anything else you type in the chat, including a trade the code cannot read, is a message to the AI.');
     expect(note).not.toContain('nothing leaves');
     expect(container.textContent).not.toContain('Solo mode');

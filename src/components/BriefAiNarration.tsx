@@ -21,7 +21,7 @@ type Phase = 'idle' | 'loading' | 'offer' | 'unavailable';
  * spent on a page view: the route answers `on_request`, and this shows a button instead. One tap
  * writes the brief.
  *
- * A tap is answered by the free model, so it honours the reader's "Include my book" choice: with
+ * A tap is answered by the free model, so it honours the reader's "Include my portfolio" choice: with
  * no account and the choice off, only `marketBrief` - the same brief built without their holdings
  * or watchlist - is sent, and the caption under the button says which it will be.
  */

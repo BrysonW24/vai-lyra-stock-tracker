@@ -335,12 +335,12 @@ describe('the empty screen', () => {
     expect(screen.queryByText(/A free open-source model answers/)).toBeNull();
   });
 
-  it('gives Include my book its own row under the starters, off to begin with', async () => {
+  it('gives Include my portfolio its own row under the starters, off to begin with', async () => {
     hoisted.accounts = false;
     boot([], { authenticated: false });
     render(<ChatWidget open onClose={() => {}} />);
-    const row = await screen.findByText('Include my book');
-    expect(screen.getByText('Off: your book stays on this device.')).toBeTruthy();
+    const row = await screen.findByText('Include my portfolio');
+    expect(screen.getByText('Off: your portfolio stays on this device.')).toBeTruthy();
     const starters = screen.getByText('What moved the market today?').closest('ul')!;
     expect(starters.nextElementSibling?.contains(row)).toBe(true);
   });

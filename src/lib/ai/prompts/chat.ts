@@ -186,7 +186,7 @@ export function parseChatReply(text: string, actionsEnabled: boolean, allowedSym
 
 export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
   feature: 'chat',
-  promptVersion: 'chat-answer-v10',
+  promptVersion: 'chat-answer-v12',
   agent: 'portfolio_assistant',
   words: {
     conversation: 'reader',

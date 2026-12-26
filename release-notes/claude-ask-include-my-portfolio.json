@@ -1,0 +1,8 @@
+{
+  "title": "Ask's switch says portfolio",
+  "highlights": [
+    "Without an account, the switch in Ask that shares your holdings is now called Include my portfolio. It works as before, and is still off until you turn it on.",
+    "Lyra's answers, Settings and the privacy page use the new name too."
+  ],
+  "bump": "patch"
+}

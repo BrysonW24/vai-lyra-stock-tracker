@@ -36,7 +36,7 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
         </ListCard>
         <Sheet open={dataOpen} title="Where your data lives" onClose={() => setDataOpen(false)}>
           <p className="text-sub text-ink-2">
-            {"This build has no database. Your holdings and watchlist are saved in this browser only. Lyra looks up prices and splits by ticker symbol. If you add the Daily brief to Home, it sends our server a short summary of your book when it opens. When you ask the AI a question, your book goes with it if you use your own key; with Lyra's free model it goes only after you tick Include my book, which is off until you do. A trade you type into the chat is sent to our server to be read."}
+            {"This build has no database. Your holdings and watchlist are saved in this browser only. Lyra looks up prices and splits by ticker symbol. If you add the Daily brief to Home, it sends our server a short summary of your book when it opens. When you ask the AI a question, your book goes with it if you use your own key; with Lyra's free model it goes only after you tick Include my portfolio, which is off until you do. A trade you type into the chat is sent to our server to be read."}
           </p>
           <p className="mt-[8px] text-sub text-ink-2">
             Your name, AI key and notifications are in{' '}

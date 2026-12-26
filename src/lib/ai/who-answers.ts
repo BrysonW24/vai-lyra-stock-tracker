@@ -3,7 +3,7 @@
  * from what GET /api/ai/status reports and the provider they have selected in settings.
  *
  * It exists so the UI can say truthfully, BEFORE anything is sent, where a question will go: the
- * chat sheet shows the free-model disclosure (and, without an account, the "Include my book"
+ * chat sheet shows the free-model disclosure (and, without an account, the "Include my portfolio"
  * choice) only when the free pool is the one that answers. It must therefore agree with the
  * resolver that actually decides (resolveAiCredentials, src/lib/ai/credentials.ts) case for case -
  * including the one a per-deployment flag gets wrong: the house holds a key for ONE provider, the

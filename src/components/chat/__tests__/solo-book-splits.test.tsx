@@ -34,7 +34,7 @@ describe('ChatWidget and a pre-split holding', () => {
     }));
 
     render(<ChatWidget open onClose={() => {}} />);
-    await screen.findByText('Include my book');
+    await screen.findByText('Include my portfolio');
     const box = screen.getByPlaceholderText(/Ask a /);
     fireEvent.change(box, { target: { value: 'How is my book?' } });
     fireEvent.keyDown(box, { key: 'Enter' });
