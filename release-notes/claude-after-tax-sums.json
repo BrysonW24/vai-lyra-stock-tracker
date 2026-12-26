@@ -1,0 +1,7 @@
+{
+  "title": "The sums behind what you would keep after tax",
+  "bump": "patch",
+  "highlights": [
+    "Lyra can now work out an estimate of Australian capital gains tax on shares you sold and shares you hold, from a tax rate you give it. Nothing on screen has changed yet."
+  ]
+}

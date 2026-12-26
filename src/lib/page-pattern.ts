@@ -14,7 +14,7 @@ const PAGES = [
   '/education', '/education/glossary', '/education/lesson/[track]/[n]', '/education/path', '/education/practice', '/education/progress', '/education/topics',
   '/education/topics/[id]', '/education/tracks', '/education/tracks/[track]', '/emerging-winners', '/emerging-winners/[symbol]', '/feedback', '/filings', '/filings/[accession]',
   '/findings', '/flows', '/fundamentals', '/goal', '/goal/pictures', '/goal/set', '/graph', '/holdings', '/intelligence', '/intelligence/[story]', '/investors', '/ipos', '/ipos/[symbol]', '/market', '/market/[sector]', '/models', '/goal/why',
-  '/onboarding', '/onboarding/activation', '/paper', '/paper-bot', '/plan', '/portfolio', '/portfolio/sold', '/privacy', '/radar', '/saved', '/settings', '/settings/rules',
+  '/onboarding', '/onboarding/activation', '/paper', '/paper-bot', '/plan', '/portfolio', '/portfolio/after-tax', '/portfolio/sold', '/privacy', '/radar', '/saved', '/settings', '/settings/rules',
   '/simulation', '/small-caps', '/small-caps/[symbol]', '/smart-money', '/story', '/strategy-lab', '/subscribe', '/supply-chain', '/supply-chain/how-to-read',
   '/supply-chain/[link]', '/support', '/telegram', '/terms', '/test-an-idea', '/themes', '/themes/[slug]', '/themes/[slug]/idea', '/themes/[slug]/[part]', '/themes/[slug]/[part]/all', '/tickers/[symbol]', '/tickers/[symbol]/events', '/tickers/[symbol]/more', '/today', '/track-record', '/track-record/trade/[id]',
   '/trades', '/trading', '/transparency', '/transparency/helpers', '/transparency/measures', '/twin', '/updates', '/updates/read', '/usage', '/visual-library',

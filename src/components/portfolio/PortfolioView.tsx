@@ -35,6 +35,8 @@ import { firstSpan } from '@/lib/portfolio-first-card';
 import type { LineSpan } from '@/lib/portfolio-lines';
 import { HoldingsMapCard, HoldingsMapPending } from '@/components/portfolio/HoldingsMapCard';
 import { holdingsMap } from '@/lib/portfolio-map';
+import { AfterTaxRow } from '@/components/portfolio/AfterTaxRow';
+import { SoldEverything } from '@/components/portfolio/SoldEverything';
 import { SoldSharesRow } from '@/components/portfolio/SoldSharesRow';
 import { NeedsALookCard } from '@/components/portfolio/NeedsALookCard';
 import type { AccountLimits } from '@/lib/next-reader';
@@ -873,8 +875,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           </ListCard>
         </>
       )}
-      {/* A person who has sold everything can still see and remove their saved sales. */}
-      {empty && !adding && salesKept && <ul className="terminal-panel rounded-card px-4 empty:hidden"><SoldSharesRow /></ul>}
+      {/* A person who has sold everything still has their return, and can see and remove their saved sales. */}
+      {empty && !adding && !readOnly && <SoldEverything account={data.mode === 'supabase'} salesKept={salesKept} base={baseCurrency} />}
       {/* What it is worth and the day's move lead the page; the gap to the index comes second, over its chart
           (review fix list, row 19). The order changed and nothing was added. */}
       {bookRead && !empty && !adding && !opened && !mineWaits && (
@@ -1355,6 +1357,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               {convertedTotal?.rateNote && <p data-gain-rate className="mt-2 text-xs leading-5 text-ink-2">{convertedTotal.rateNote}</p>}
             </OpeningRow>
           )}
+          {!pricesPending && !readOnly && <AfterTaxRow />}
           {!pricesPending && !readOnly && <TradeCheckRow holdings={holdings} base={baseCurrency === 'USD' ? 'USD' : 'AUD'} limit={sizeLimit} />}
           {showDividends && (
             <OpeningRow name="Dividends" icon={Coins} group="discover" chevron="right">
