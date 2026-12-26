@@ -10,13 +10,13 @@ const below = standingOf([jumped]);
 describe('where the loss on a pretend short comes from', () => {
   it('uses the money set aside, then practice cash, then goes below nought', () => {
     // Started with US$1,100.00 and shorted 20 for US$1,998.00: US$999.00 set aside, US$101.00 free.
-    expect(afterShort({ free: 101, waiting: 0, setAside: 999, lost: 1211.4 })).toEqual({ cash: -111.4, pastSetAside: 212.4, cancelsWaiting: false, below: true });
-    expect(afterShort({ free: 4500.5, waiting: 0, setAside: 499.5, lost: 608.6 })).toEqual({ cash: 4391.4, pastSetAside: 109.1, cancelsWaiting: false, below: false });
+    expect(afterShort({ free: 101, waiting: 0, setAside: 999, lost: 1211.4, alreadyBelow: false })).toEqual({ cash: -111.4, pastSetAside: 212.4, cancelsWaiting: false, below: true });
+    expect(afterShort({ free: 4500.5, waiting: 0, setAside: 499.5, lost: 608.6, alreadyBelow: false })).toEqual({ cash: 4391.4, pastSetAside: 109.1, cancelsWaiting: false, below: false });
   });
 
   it('never goes below nought when it closes at its own price or better', () => {
     for (const lost of [-993, 0, 250.25, 499.49, 499.5]) {
-      const after = afterShort({ free: 0, waiting: 0, setAside: 499.5, lost });
+      const after = afterShort({ free: 0, waiting: 0, setAside: 499.5, lost, alreadyBelow: false });
       expect(after.below).toBe(false);
       expect(after.cash).toBeCloseTo(499.5 - lost, 2);
       expect(after.pastSetAside).toBe(0);
@@ -24,14 +24,20 @@ describe('where the loss on a pretend short comes from', () => {
   });
 
   it('cancels waiting buys before it goes below nought, and only when their money is needed', () => {
-    expect(afterShort({ free: 101, waiting: 500, setAside: 999, lost: 1211.4 })).toEqual({ cash: 388.6, pastSetAside: 212.4, cancelsWaiting: true, below: false });
-    expect(afterShort({ free: 300, waiting: 500, setAside: 999, lost: 1211.4 })).toMatchObject({ cash: 87.6, cancelsWaiting: false });
-    expect(afterShort({ free: 101, waiting: 50, setAside: 999, lost: 1211.4 })).toMatchObject({ cash: -61.4, cancelsWaiting: true, below: true });
+    expect(afterShort({ free: 101, waiting: 500, setAside: 999, lost: 1211.4, alreadyBelow: false })).toEqual({ cash: 388.6, pastSetAside: 212.4, cancelsWaiting: true, below: false });
+    expect(afterShort({ free: 300, waiting: 500, setAside: 999, lost: 1211.4, alreadyBelow: false })).toMatchObject({ cash: 87.6, cancelsWaiting: false });
+    expect(afterShort({ free: 101, waiting: 50, setAside: 999, lost: 1211.4, alreadyBelow: false })).toMatchObject({ cash: -61.4, cancelsWaiting: true, below: true });
   });
 
   it('does not count a move in an exchange rate as money lost on the short', () => {
-    expect(afterShort({ free: -89.8, waiting: 0, setAside: 499.5, lost: 499.5 })).toMatchObject({ cash: 0, below: false });
-    expect(afterShort({ free: -89.8, waiting: 0, setAside: 499.5, lost: 510 })).toMatchObject({ cash: -10.5, below: true });
+    expect(afterShort({ free: -89.8, waiting: 0, setAside: 499.5, lost: 499.5, alreadyBelow: false })).toMatchObject({ cash: 0, below: false });
+    expect(afterShort({ free: -89.8, waiting: 0, setAside: 499.5, lost: 510, alreadyBelow: false })).toMatchObject({ cash: -10.5, below: true });
+  });
+
+  it('keeps what an earlier short already owes when a second one closes', () => {
+    const second = { free: -111.4, waiting: 0, setAside: 499.5, alreadyBelow: true };
+    expect(afterShort({ ...second, lost: 519.5 })).toEqual({ cash: -131.4, pastSetAside: 20, cancelsWaiting: false, below: true });
+    expect(afterShort({ ...second, lost: -50 })).toEqual({ cash: 438.1, pastSetAside: 0, cancelsWaiting: false, below: false });
   });
 });
 

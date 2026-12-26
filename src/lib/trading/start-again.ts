@@ -21,10 +21,15 @@ export interface ShortClosed {
   setAside: number;
   /** What it lost, with both fees. Under zero when it gained. */
   lost: number;
+  /** Whether an earlier short had already taken this account below nought (`standingOf`). */
+  alreadyBelow: boolean;
 }
 
 export interface AfterShort {
-  /** What is free now. Under zero only when the account is below nought. */
+  /**
+   * What is free now. Under zero only when the account is below nought. Kept to tell that, and not to show as the
+   * practice cash: the account's own figure moves with the exchange rate, and this one leaves that move out.
+   */
   cash: number;
   /** How much of the loss was more than the money set aside. */
   pastSetAside: number;
@@ -36,9 +41,10 @@ export interface AfterShort {
  * Where a short's loss comes from: the money set aside, then free cash, then the cash held for waiting buys, which are
  * all cancelled. Only what is left after those is below nought.
  */
-export function afterShort({ free, waiting, setAside, lost }: ShortClosed): AfterShort {
+export function afterShort({ free, waiting, setAside, lost, alreadyBelow }: ShortClosed): AfterShort {
   // A holding's cost counted at today's exchange rate can put free cash a little under zero. That is no loss of theirs.
-  const had = Math.max(0, free);
+  // Once an earlier short has taken the account below nought it is a real one, and stays counted.
+  const had = alreadyBelow ? free : Math.max(0, free);
   const before = round2(had + setAside - lost);
   const cancelsWaiting = before < 0 && waiting > 0;
   const cash = cancelsWaiting ? round2(before + waiting) : before;
@@ -60,7 +66,8 @@ export type Standing =
 
 /**
  * Whether new practice trades have stopped. It goes by the moment a short closed and not by the cash there is now, so
- * selling a share afterwards does not lift it, and a move in an exchange rate cannot cause it.
+ * selling a share afterwards does not lift it, and a move in an exchange rate cannot cause it. Give it the current
+ * account's shorts only: one from an account that has ended would stop the new one.
  */
 export function standingOf(shorts: readonly ShortOnRecord[]): Standing {
   const below = shorts
