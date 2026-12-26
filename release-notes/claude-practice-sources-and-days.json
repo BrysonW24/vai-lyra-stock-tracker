@@ -1,8 +1,9 @@
 {
-  "title": "Practice figures say where they are from",
+  "title": "Practice and goal figures say where they are from",
   "highlights": [
     "Each practice alert now shows when it was made.",
     "Typing status, positions or pnl in practice trading names the prices' source and day.",
-    "How the dollar changes a pretend trade now names the share price's source and day."
+    "How the dollar changes a pretend trade now names the share price's source and day.",
+    "Your goal pictures name the days of your share prices when they differ."
   ]
 }

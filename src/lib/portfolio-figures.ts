@@ -139,6 +139,9 @@ export function dayParts(
   return { figure, pushes: pushes.pushes };
 }
 
+/** What `worthWhen` says of prices from different sessions. */
+export const MIXED_DAYS = 'Each at its latest price';
+
 /**
  * When the prices behind a total are from: 'now' only while every one of them is a fresh price from a session still
  * open, else the day they share ("At the Thu 24 Dec close"). A scanned name's time while its session is open is when
@@ -157,7 +160,7 @@ export function worthWhen(prices: readonly PriceStamp[], now: Date = new Date())
   });
   if (read.every((label) => label === undefined)) return undefined;
   const [label] = read;
-  if (!label || read.some((other) => other !== label)) return 'Each at its latest price';
+  if (!label || read.some((other) => other !== label)) return MIXED_DAYS;
   return label;
 }
 

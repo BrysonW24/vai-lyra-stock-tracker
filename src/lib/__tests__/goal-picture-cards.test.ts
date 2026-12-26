@@ -185,8 +185,9 @@ describe('where the prices behind the reader\'s parts came from, and their day',
     expect(more).toEqual([]);
   });
 
-  it('prices from different days are said to be, and a price with no day says the day is not known', () => {
-    expect(holdingsPriceLines([held('NVDA', 'USD'), held('MSFT', 'USD', { priceBarDay: '2026-12-23' })], null, now)).toEqual(['Prices: Yahoo Finance, each at its latest price']);
+  it('prices from different days name those days, and a price with no day says the day is not known', () => {
+    expect(holdingsPriceLines([held('NVDA', 'USD'), held('MSFT', 'USD', { priceBarDay: '2026-12-23' })], null, now)).toEqual(['Share prices: Yahoo Finance, closes from Wednesday to Thursday']);
+    expect(holdingsPriceLines([held('NVDA', 'USD', { priceBarDay: '2026-12-23' }), held('CBA.AX', 'AUD')], null, now)).toEqual(["Share prices: Yahoo Finance, US Wednesday's close, ASX Thursday's close"]);
     expect(holdingsPriceLines([held('NVDA', 'USD', { priceBarDay: null, priceFinal: undefined })], null, now)).toEqual(['Prices: Yahoo Finance, day not known']);
   });
 

@@ -2,7 +2,8 @@ import type { Column, ColumnTone, FootWord } from '@/components/ScreenKitColumns
 import { displaySymbol, formatWholeCurrency } from '@/lib/format';
 import { formatRate } from '@/lib/goal';
 import { roundly } from '@/lib/goal-chart';
-import { worthWhen } from '@/lib/portfolio-figures';
+import { heldPriceWords } from '@/lib/mark-price';
+import { MIXED_DAYS, worthWhen } from '@/lib/portfolio-figures';
 import type { FxRates } from '@/lib/portfolio-totals';
 import { currencyOf } from '@/lib/portfolio-totals';
 import { priceSources, priceStampOf } from '@/lib/price-as-of';
@@ -137,13 +138,14 @@ export function feesCard(plan: PicturePlan): PictureCard {
 /**
  * Where the prices behind the reader's parts came from and which day they are from, as the foot of a card writes it:
  * "Prices: Yahoo Finance, at the Thu 24 Dec close". A part is a price times a share count, so it is as old as its
- * price, and is never called today's. With no day read, it says so. Holdings in two currencies were put together at an
+ * price, and is never called today's. Prices from different days name them, as the goal page does. With no day read, it says so. Holdings in two currencies were put together at an
  * exchange rate, so its day and who published it follow on a line of their own. Nothing is said for no holdings.
  */
 export function holdingsPriceLines(holdings: readonly PortfolioHolding[], fx: FxRates | null, now: Date = new Date()): string[] {
   if (holdings.length === 0) return [];
   const when = worthWhen(holdings.map(priceStampOf), now);
-  const prices = `Prices: ${priceSources(holdings)}, ${when ? `${when.charAt(0).toLowerCase()}${when.slice(1)}` : 'day not known'}`;
+  const mixedDays = when === MIXED_DAYS ? heldPriceWords(holdings, now) : null;
+  const prices = mixedDays ?? `Prices: ${priceSources(holdings)}, ${when ? `${when.charAt(0).toLowerCase()}${when.slice(1)}` : 'day not known'}`;
   const mixed = new Set(holdings.map((holding) => currencyOf(holding))).size > 1;
   return mixed && fx ? [prices, `Exchange rate: ${[fx.asOf, fx.source].filter(Boolean).join(', ')}`] : [prices];
 }
