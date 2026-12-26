@@ -8,7 +8,7 @@ interface MockUser {
 
 const hoisted = vi.hoisted(() => ({
   client: null as null | {
-    auth: { getUser: () => Promise<{ data: { user: MockUser | null } }> };
+    auth: { getUser: () => Promise<{ data: { user: MockUser | null }; error?: { name: string; status?: number } }> };
     from?: (table: string) => unknown;
   },
   freePool: false,
@@ -73,6 +73,14 @@ describe('GET /api/ai/status', () => {
     hoisted.client = { auth: { getUser: async () => ({ data: { user: null } }) } };
     const response = await GET();
     expect(await response.json()).toEqual({ hostedAvailable: true, freeAvailable: false, authenticated: false });
+  });
+
+  it('does not call a reader signed out when the sign-in service gave no answer', async () => {
+    hoisted.freePool = true;
+    hoisted.client = { auth: { getUser: async () => ({ data: { user: null }, error: { name: 'AuthRetryableFetchError', status: 0 } }) } };
+    expect(await (await GET()).json()).toEqual({ hostedAvailable: true, freeAvailable: true });
+    hoisted.client = { auth: { getUser: async () => { throw new Error('no connection'); } } };
+    expect(await (await GET()).json()).toEqual({ hostedAvailable: true, freeAvailable: true });
   });
 
   it('does NOT treat profiles.ai_included as the owner grant - a user can write their own profile row', async () => {

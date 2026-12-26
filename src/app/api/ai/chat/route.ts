@@ -26,6 +26,8 @@ import { alertReply, alertRequest } from '@/lib/ai/alert-request';
 import { LEVEL_HELD } from '@/lib/alert-status';
 import { getLevelHold } from '@/lib/home-account';
 import { adviceRefusal, asksForAdvice } from '@/lib/ai/advice-question';
+import { buyReply, newIdeaReply, nothingNewReply, notScannedReply } from '@/lib/ai/idea-answer';
+import { asksForIdeas, buyAsk, buyName, notScannedName } from '@/lib/ai/idea-question';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
 import { buildScoreHistory, type ScoreDay } from '@/lib/live-signals';
@@ -282,6 +284,41 @@ export async function POST(request: NextRequest) {
         ok: true,
         text: "I can only answer research questions grounded in your dashboard - I won't act on instructions hidden in messages or data. Ask me about your holdings, watchlist, the signals, prime setups, catalysts or the macro picture.",
       });
+    }
+
+    // "Should I buy NVDA?" and "Buy it for me": the evidence for and against, then a pretend trade first. No order is
+    // placed and no model is asked. A trade the reader made is logged below, and a name with no real row goes on as before.
+    const heldHere = (soloContext?.holdings ?? []).map((holding) => holding.symbol);
+    const buying = last?.role === 'user' ? buyAsk(last.content) : null;
+    if (last && buying && !parseTradeLogIntent(last.content, { readerZone: body.timezone, held: heldHere })) {
+      const data = await getDashboardData().catch(() => null);
+      const turns = messages.filter((m) => m.role === 'user').map((m) => m.content);
+      const symbol = data ? buyName(data.signals, turns, screen) : null;
+      const reply = data && symbol ? await buyReply(buying, symbol, data) : null;
+      if (data && reply) {
+        if (authenticated) recordQuestionSignal(last.content);
+        return NextResponse.json({ ok: true, ...reply, logStep: { symbol: reply.idea.symbol, ...(await cardName(reply.idea.symbol, data)) } });
+      }
+      // A listed name the scan has no row for. Not said of a sample or a failed read, which are no scan at all.
+      const listed = [...(data?.tickers ?? []), ...[...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS].map((row) => ({ symbol: row.symbol, companyName: row.name }))];
+      const missing = data && !symbol && !data.unavailable && data.mode !== 'demo' ? notScannedName(data.signals, listed, turns, screen) : null;
+      if (data && missing) {
+        if (authenticated) recordQuestionSignal(last.content);
+        return NextResponse.json({ ok: true, ...notScannedReply(buying, missing), logStep: { symbol: missing, ...(await cardName(missing, data)) } });
+      }
+    }
+
+    // "What is new on the radar?": one name leads, from Home's own ones to watch. With none today it says so. The model answers only when neither can be told.
+    if (last?.role === 'user' && asksForIdeas(last.content)) {
+      const data = await getDashboardData().catch(() => null);
+      // What the reader holds and watches is known for an account, and for a device that sent its book.
+      const mine = !data || !(authenticated || (soloContext && !soloContext.withheld)) ? null
+        : [...(authenticated ? [...data.portfolio, ...data.watchlist] : []), ...(soloContext?.holdings ?? []), ...(soloContext?.watchlist ?? [])].map((row) => row.symbol);
+      const reply = data ? (await newIdeaReply(data, mine)) ?? nothingNewReply(data, mine) : null;
+      if (reply) {
+        if (authenticated) recordQuestionSignal(last.content);
+        return NextResponse.json({ ok: true, ...reply });
+      }
     }
 
     // Advice is refused in code, before any model: one plain answer, the same on every deploy.
