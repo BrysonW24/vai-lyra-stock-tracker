@@ -13,7 +13,7 @@ import { nextAbsRelease, nextRbaDecision } from '@/lib/economy/release-dates';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { escapeHtml as esc, visibleText } from '@/lib/notifications/telegram-templates';
 import { SYDNEY } from '@/lib/notifications/briefing-mode';
-import { SCORE_FROM_HOURLY } from '@/lib/score-words';
+import { SCORE_FROM_HOURLY, STRONG_LIST_UNTESTED } from '@/lib/score-words';
 import { tradeCurrency } from '@/lib/symbols';
 import { dayChangeSince, type InstrumentMove, type TechPulse, type WorldSnapshot } from '@/lib/world/compute';
 import type { WorldRegion } from '@/lib/world/instruments';
@@ -367,7 +367,7 @@ function economy(indicators: readonly EconomyIndicator[] | undefined): Section |
 function pack(parts: Section[][], intro: string): Array<Section[]> {
   const size = (sections: Section[]) => visibleText(sections.map(render).join('\n\n')).length;
   // The heading, the opening words, the line about the scores and the footer, whichever message they land in.
-  const room = NOTE_CHARS - visibleText(intro).length - FOOTER.length - SCORE_FROM_HOURLY.length - 62;
+  const room = NOTE_CHARS - visibleText(intro).length - FOOTER.length - SCORE_FROM_HOURLY.length - STRONG_LIST_UNTESTED.length - 63;
   const all = parts.flat();
   if (size(all) <= room) return [all];
   return parts.flatMap((sections) => {
@@ -391,6 +391,8 @@ function split(section: Section, room: number): Section[] {
 /** The sections as messages: the title and the opening words on the first, the link and the footer on the last. */
 /** " · score 71", as scored(), standing() and the setup rows print it. Every one is the hourly scan's. */
 const SCORED = / · score \d/;
+/** "a strong setup", "Setups at the close": a pick by the score, said with or without its figure. */
+const PICKED = /\bsetups?\b/i;
 
 export function inMessages(name: string, emoji: string, date: string, intro: string, parts: Section[][], app: string): MorningNote {
   const messages = pack(parts, intro);
@@ -402,7 +404,7 @@ export function inMessages(name: string, emoji: string, date: string, intro: str
       [
         [messages.length > 1 && i > 0 ? `${title} · ${i + 1} of ${messages.length}` : title, i === 0 ? intro : ''].filter(Boolean).join('\n'),
         ...sections.map(render),
-        ...(sections.some((s) => s.lines.some((line) => SCORED.test(line))) ? [esc(SCORE_FROM_HOURLY)] : []),
+        ...aboutScores(sections),
         ...(i === messages.length - 1 ? [open] : []),
       ].join('\n\n'),
     ),
@@ -410,6 +412,13 @@ export function inMessages(name: string, emoji: string, date: string, intro: str
   };
 }
 const render = (s: Section) => [s.head, ...s.lines].join('\n');
+/** Once a message, in one paragraph: which prices its scores are from, and that a name picked by one is on a reading list. */
+function aboutScores(sections: Section[]): string[] {
+  const scored = sections.some((s) => s.lines.some((line) => SCORED.test(line)));
+  const picked = sections.some((s) => PICKED.test(s.head) || s.lines.some((line) => PICKED.test(line)));
+  const lines = [...(scored ? [SCORE_FROM_HOURLY] : []), ...(scored || picked ? [STRONG_LIST_UNTESTED] : [])];
+  return lines.length ? [esc(lines.join('\n'))] : [];
+}
 
 export function composeMorning(date: string, ms: number, raw: MorningInputs, app: string): MorningNote | null {
   const { input, world, allowed } = forReader(raw, ms);

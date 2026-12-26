@@ -15,6 +15,7 @@
  */
 import { SCORE_FROM_HOURLY } from '@/lib/score-words';
 import { isReaderLevel } from './router';
+import { SCANNED_TYPES, scoreCaution } from './score-caution';
 import type { NotificationEvent, NotificationSeverity, NotificationType, VoiceId } from './types';
 import { RESEARCH_SUFFIX, withoutResearchLine } from './templates';
 import { renderVoiceFraming } from './voice';
@@ -224,9 +225,6 @@ function actionLine(event: NotificationEvent): string {
   }
 }
 
-/** The scanner's own messages, whose scores come from the hourly scan. A practice order's figures are the app's. */
-const SCANNED_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>(['signal_alert', 'signal_followup', 'daily_digest', 'weekly_report']);
-
 /** "78/100" or "score 78", in the words the message prints. */
 const printsScore = (event: NotificationEvent): boolean =>
   SCANNED_TYPES.has(event.type) && /\b\d{1,3}\/100\b|\bscore:? \d/i.test(`${event.title}\n${event.body}`);
@@ -244,6 +242,7 @@ const printsScore = (event: NotificationEvent): boolean =>
  *   <code>███████░░░</code> 71/100    <- relevance, made visual
  *
  *   Scores here are from hourly prices...  <- once, where a scanned score is printed
+ *   A reading list: ...       <- once, where a score or a strong setup is given
  *
  *   💡 <b>Why</b>                     <- provenance, always present
  *   trigger reason
@@ -309,7 +308,8 @@ export function buildTelegramTextForEvent(
   const action = actionLine(event);
   const url = safeUrl(event.url);
   const link = url ? `🔗 <a href="${escapeHtml(url)}">Open in Lyra</a>` : '';
-  const hourly = printsScore(event) ? escapeHtml(SCORE_FROM_HOURLY) : '';
+  const { body: told, caution } = scoreCaution(event);
+  const scores = [printsScore(event) ? SCORE_FROM_HOURLY : '', caution].filter(Boolean).map(escapeHtml).join('\n');
   const suffix = SIGNAL_LIKE_TYPES.has(event.type) ? `<i>${RESEARCH_SUFFIX}</i>` : '';
 
   // Blockquote gives the provenance a real indent bar - it reads as a citation, which is
@@ -320,17 +320,17 @@ export function buildTelegramTextForEvent(
   const footer = [evidence, link].filter(Boolean).join('  ·  ');
 
   // Everything except the body is fixed cost; the body gets whatever budget is left.
-  const fixed = [head, title, framingLine, meter, hourly, why, footer, action, suffix].filter(Boolean);
+  const fixed = [head, title, framingLine, meter, scores, why, footer, action, suffix].filter(Boolean);
   const fixedLength = fixed.reduce((sum, block) => sum + block.length + 2, 0);
   const bodyBudget = TELEGRAM_MESSAGE_LIMIT - fixedLength;
-  const rawBody = suffix ? withoutResearchLine(event.body) : event.body.trim();
+  const rawBody = suffix ? withoutResearchLine(told) : told.trim();
   const body = bodyBudget > 16 && rawBody ? escapeHtml(clamp(rawBody, bodyBudget)) : '';
 
   const blocks = [
     [head, title, framingLine].filter(Boolean).join('\n'),
     meter,
     body,
-    hourly,
+    scores,
     why,
     action,
     [footer, suffix].filter(Boolean).join('\n'),

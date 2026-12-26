@@ -83,6 +83,7 @@ from workers.stock_scanner.models import PortfolioPosition, WatchlistItem
 from workers.stock_scanner.ended_listings import ended_words, retired_symbols
 from workers.stock_scanner.ticker_health import renamed_to
 from workers.stock_scanner.nyse_calendar import NYSE_EARLY_CLOSES, NYSE_HOLIDAYS
+from workers.stock_scanner.score_label import SCORE_UNTESTED
 from workers.stock_scanner.splits import YahooSplits, adjust_watchlist_for_splits, position_levels, quiet_source, split_note, unchecked_line, unread_line
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.scheduled_send import CAPPED, send_counted
@@ -582,13 +583,16 @@ def compose_guide(inputs: GuideInputs) -> str:
     greeting = f"Morning, {inputs.first_name}." if inputs.first_name else "Morning."
     title, market_lines = us_markets(inputs)
     moved = portfolio_move(inputs)
+    urgent = priorities(inputs)
     sections = [
         f"☀️ <b>{_h(greeting)}</b> {_h(long_day(inputs.today))}, {_h(str(inputs.reader_zone.key).rsplit('/', 1)[-1].replace('_', ' '))} time." + (f"\n{_h(moved)}" if moved else ""),
-        "<b>Your priorities</b>\n" + "\n".join("- " + _h(line) for line in priorities(inputs)),
+        "<b>Your priorities</b>\n" + "\n".join("- " + _h(line) for line in urgent),
         "<b>Today in the market</b>\n" + "\n".join("- " + _h(line) for line in market_today(inputs)),
         "<b>Loose ends</b>\n" + "\n".join("- " + _h(line) for line in loose_ends(inputs)),
         f"<i>{_h(coverage_line(inputs))}</i>",
         f"<b>{_h(title)}</b>\n" + "\n".join(_h(line) for line in market_lines),
+        # A setup is read from the score, so a guide that names one says what the score is worth.
+        *([_h(SCORE_UNTESTED)] if any("setup" in line for line in urgent) else []),
         "Lyra's engine, no AI · Research, not advice.",
     ]
     return "\n\n".join(sections)

@@ -8,6 +8,7 @@
  * "Research, not advice." suffix. AI may rephrase a payload elsewhere; this module
  * is the no-LLM fallback and the canonical wire format.
  */
+import { scoreCaution } from './score-caution';
 import type { NotificationEvent, NotificationType } from './types';
 
 export const RESEARCH_SUFFIX = 'Research, not advice.';
@@ -132,6 +133,7 @@ function typeExtraLine(event: NotificationEvent): string {
  *   body (clamped to the remaining budget)
  *   Why: triggerReason
  *   <per-type action/context line>
+ *   A reading list: ...     (where the scanner's score is given)
  *   Research, not advice.   (signal-like types only)
  *
  * The body absorbs all truncation pressure so the trigger reason, action line,
@@ -143,14 +145,15 @@ export function renderNotificationText(event: NotificationEvent): string {
   const extra = typeExtraLine(event);
   const suffix = SIGNAL_LIKE_TYPES.has(event.type) ? RESEARCH_SUFFIX : '';
 
-  const fixedLines = [header, why, extra, suffix].filter((line) => line.length > 0);
+  const { body: told, caution } = scoreCaution(event);
+  const fixedLines = [header, why, extra, caution, suffix].filter((line) => line.length > 0);
   // +1 newline per fixed line covers the joins, including the body's own join.
   const fixedLength = fixedLines.reduce((sum, line) => sum + line.length, 0) + fixedLines.length;
   const bodyBudget = MAX_MESSAGE_LENGTH - fixedLength;
-  const rawBody = suffix ? withoutResearchLine(event.body) : event.body.trim();
+  const rawBody = suffix ? withoutResearchLine(told) : told.trim();
   const body = bodyBudget > 8 ? clamp(rawBody, bodyBudget) : '';
 
-  const lines = [header, body, why, extra, suffix].filter((line) => line.length > 0);
+  const lines = [header, body, why, extra, caution, suffix].filter((line) => line.length > 0);
   return clamp(lines.join('\n'), MAX_MESSAGE_LENGTH);
 }
 
@@ -164,11 +167,12 @@ export function renderNotificationPushBody(event: NotificationEvent): string {
   const why = clamp(`Why: ${event.triggerReason}`, REASON_BUDGET);
   const extra = typeExtraLine(event);
   const suffix = SIGNAL_LIKE_TYPES.has(event.type) ? RESEARCH_SUFFIX : '';
-  const fixedLines = [why, extra, suffix].filter((line) => line.length > 0);
+  const { body: told, caution } = scoreCaution(event);
+  const fixedLines = [why, extra, caution, suffix].filter((line) => line.length > 0);
   const fixedLength = fixedLines.reduce((sum, line) => sum + line.length, 0) + fixedLines.length;
   const bodyBudget = MAX_MESSAGE_LENGTH - fixedLength;
-  const rawBody = suffix ? withoutResearchLine(event.body) : event.body.trim();
+  const rawBody = suffix ? withoutResearchLine(told) : told.trim();
   const body = bodyBudget > 8 ? clamp(rawBody, bodyBudget) : '';
-  const lines = [body, why, extra, suffix].filter((line) => line.length > 0);
+  const lines = [body, why, extra, caution, suffix].filter((line) => line.length > 0);
   return clamp(lines.join('\n'), MAX_MESSAGE_LENGTH);
 }
