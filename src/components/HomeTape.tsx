@@ -79,8 +79,9 @@ function Item({ href, label, copy, wraps, stack, children }: { href: string; lab
   // The loop's copy is only for the moving run: under reduced motion each entry shows once.
   const plain = copy ? `${ITEM} motion-reduce:hidden` : wraps ? `${ITEM} ${FIGURE_ITEM}` : ITEM;
   const look = stack && !copy ? `${plain} ${STACKED.item}` : plain;
+  // Two copies of twelve stories: none is fetched before it is chosen.
   return href.startsWith('/') ? (
-    <Link href={href} className={look} {...hidden}>
+    <Link href={href} prefetch={false} className={look} {...hidden}>
       {children}
     </Link>
   ) : (

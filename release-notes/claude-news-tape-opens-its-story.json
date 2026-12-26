@@ -1,0 +1,7 @@
+{
+  "title": "A headline on Home opens its story",
+  "highlights": [
+    "Tap a headline on Home's News tape and that story opens. Before, it opened the list of all the news."
+  ],
+  "bump": "patch"
+}
