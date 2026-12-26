@@ -14,7 +14,8 @@ export interface Hold<T> {
 
 const storeSet = (): boolean => Boolean(process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL);
 
-export function createHold<T>(): Hold<T> {
+/** `most`: how many answers are held at once. Past it the oldest goes, so a long list of names cannot fill the memory. */
+export function createHold<T>(most = Infinity): Hold<T> {
   const held = new Map<string, { value: T; until: number }>();
   holds.push(held);
   return {
@@ -25,7 +26,10 @@ export function createHold<T>(): Hold<T> {
       return undefined;
     },
     set(key, value, seconds) {
-      if (storeSet() && seconds > 0) held.set(key, { value, until: Date.now() + seconds * 1000 });
+      if (!storeSet() || seconds <= 0) return;
+      held.delete(key);
+      held.set(key, { value, until: Date.now() + seconds * 1000 });
+      if (held.size > most) held.delete(held.keys().next().value!);
     },
   };
 }
