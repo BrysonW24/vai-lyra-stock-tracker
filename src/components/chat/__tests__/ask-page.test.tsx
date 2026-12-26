@@ -450,20 +450,36 @@ describe('with a phone\'s keyboard up', () => {
   it('leaves the box alone at the foot, brings the end of the answer above it, and puts the rest back after', async () => {
     const view = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0, scale: 1 });
     vi.stubGlobal('visualViewport', view);
-    const moved = vi.fn();
-    vi.stubGlobal('scrollBy', moved);
     await chatted('How is NVDA?', 'NVDA scores 61.');
     const fold = screen.getByText('How it works').closest('details')!;
     expect(fold.hidden).toBe(false);
     const at = (element: Element, top: number, bottom: number) => { element.getBoundingClientRect = () => ({ top, bottom }) as DOMRect; };
-    at(document.querySelector('[data-answer]')!, 100, 400);
-    at(fold.parentElement!, 200, 268);
+    let end = 400;
+    const place = () => at(document.querySelector('[data-answer]')!, end - 300, end);
+    const moved = vi.fn((_x: number, by: number) => { end -= by; place(); });
+    vi.stubGlobal('scrollBy', moved);
+    const cover = async (px: number, top: number) => {
+      at(fold.parentElement!, top, top + 68);
+      await act(async () => {
+        view.height = window.innerHeight - px;
+        view.dispatchEvent(new Event('resize'));
+        await new Promise((done) => requestAnimationFrame(done));
+      });
+    };
+    place();
     act(() => box().focus());
-    act(() => { view.height = window.innerHeight - 300; view.dispatchEvent(new Event('resize')); });
+    await cover(200, 300);
     expect(fold.hidden).toBe(true);
-    expect(moved.mock.calls).toEqual([[0, 208]]);
-    act(() => { view.height = window.innerHeight; view.dispatchEvent(new Event('resize')); });
+    expect(moved.mock.calls).toEqual([[0, 108]]);
+    // It opens in two steps, then is a little smaller: only growing brings the answer up again.
+    await cover(300, 200);
+    expect(moved.mock.calls).toEqual([[0, 108], [0, 100]]);
+    end = 500;
+    place();
+    await cover(280, 220);
+    expect(moved).toHaveBeenCalledTimes(2);
+    await cover(0, 500);
     expect(fold.hidden).toBe(false);
-    expect(moved).toHaveBeenCalledTimes(1);
+    expect(moved).toHaveBeenCalledTimes(2);
   });
 });

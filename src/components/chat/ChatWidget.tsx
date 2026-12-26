@@ -561,13 +561,23 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
     };
   }, [keyboardUp]);
 
-  // The keyboard takes half of a small phone. What was said last comes up with the box, so a follow-up is written with it in view.
+  // The keyboard takes half of a small phone. What was said last comes up with the box, so a follow-up is written with it
+  // in view. Again if the keyboard grows, as one that opens in steps does, and never when it shrinks: the reader may be scrolling.
+  const mostCovered = useRef(0);
   useEffect(() => {
-    if (!keyboardUp) return;
-    const said = [...(scrollRef.current?.querySelectorAll('[data-answer]') ?? [])].pop()?.getBoundingClientRect();
-    const box = dockRef.current?.getBoundingClientRect();
-    if (said && box && said.bottom + 8 > box.top) window.scrollBy(0, said.bottom + 8 - box.top);
-  }, [keyboardUp]);
+    if (!keyboardUp) mostCovered.current = 0;
+    if (covered <= mostCovered.current || !keyboardUp) return;
+    mostCovered.current = covered;
+    const bringUp = () => {
+      const said = [...(scrollRef.current?.querySelectorAll('[data-answer]') ?? [])].pop()?.getBoundingClientRect();
+      const box = dockRef.current?.getBoundingClientRect();
+      if (said && box && said.bottom + 8 > box.top) window.scrollBy(0, said.bottom + 8 - box.top);
+    };
+    bringUp();
+    // The bar at the top has just gone, and a browser may move the page to make up for it.
+    const next = requestAnimationFrame(bringUp);
+    return () => cancelAnimationFrame(next);
+  }, [covered, keyboardUp]);
 
   // Dialog lifecycle (shared with every other panel that covers the page): focus moves in on
   // open and back to the launcher on close, Tab stays inside the sheet, Escape closes, and the
@@ -1464,7 +1474,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
 
   /** What Ask sits in: a page's column, as tall as the screen so that the box is at its foot, or the panel over a page. */
   const frame = (inside: ReactNode) => onPage ? (
-    <div ref={sheetRef} className="mx-auto flex min-h-[calc(100dvh-88px)] w-full max-w-[720px] flex-col">
+    <div
+      ref={sheetRef}
+      // A keyboard lies over the page and does not make it longer. Without this room the page ends before the last answer is clear of the box.
+      style={keyboardUp ? { paddingBottom: `max(0px, calc(${covered}px - var(--lyra-bar, 0px)))` } : undefined}
+      className="mx-auto flex min-h-[calc(100dvh-88px)] w-full max-w-[720px] flex-col"
+    >
       {inside}
     </div>
   ) : (
