@@ -29,7 +29,7 @@ export function salesSteps(year: Known): StepRow[] {
   const parts = costs(year);
   const added = addUp(parts.map(({ value }) => value), year.profit, size * part, year.sales);
   if (!added) return [];
-  const words = (units: number, step = false) => `${units < 0 ? '-' : step && units > 0 ? '+' : ''}$${(Math.abs(units) * part).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}${mark}`;
+  const words = (units: number, step = false) => `${units < 0 ? '-' : step && units > 0 ? '+' : ''}US$${(Math.abs(units) * part).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}${mark}`;
   const sales = Math.round(year.sales / (size * part));
   return [
     { name: 'Sales', value: sales, text: words(sales), total: true },

@@ -67,6 +67,56 @@ describe('Needs a look on Portfolio', () => {
     expect(container.textContent).toBe("Needs a lookReading the month's prices");
   });
 
+  it('says in words that it is reading, with no bar standing in for them', () => {
+    at.wait = true;
+    const { container } = render(<NeedsALookCard {...props()} />);
+    expect(screen.getByText("Reading the month's prices").closest('.sr-only')).toBeNull();
+    expect(container.querySelector('[data-skeleton]')).toBeNull();
+  });
+
+  describe('the room it holds while it reads', () => {
+    const room = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-look-room]')!.style.minHeight;
+    /** Reads the holdings once at this width, with the answer this tall, then starts a second read that waits. */
+    const readThenWait = async (height: number, again: Partial<ComponentProps<typeof NeedsALookCard>> = {}, width = 320) => {
+      tall.mockReturnValue(height);
+      const first = render(<NeedsALookCard {...props()} />);
+      await screen.findByText('BHP.AX is down 8.0% over a month');
+      first.unmount();
+      at.wait = true;
+      window.innerWidth = width;
+      return render(<NeedsALookCard {...props(again)} />).container;
+    };
+    const tall = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get');
+    beforeEach(() => {
+      window.sessionStorage.clear();
+      window.innerWidth = 320;
+    });
+
+    it('takes no room it has no reason for the first time these holdings are read', () => {
+      at.wait = true;
+      const { container } = render(<NeedsALookCard {...props()} />);
+      expect(room(container)).toBe('');
+    });
+
+    it('takes the height its answer had last time, from the start, so the page under it holds still', async () => {
+      expect(room(await readThenWait(212))).toBe('212px');
+    });
+
+    it('holds no room for other holdings, or at another width', async () => {
+      expect(room(await readThenWait(212, { holdings: book.slice(0, 2) }))).toBe('');
+      cleanup();
+      at.wait = false;
+      expect(room(await readThenWait(212, {}, 430))).toBe('');
+    });
+
+    it('lets go of the room once the answer is drawn', async () => {
+      tall.mockReturnValue(212);
+      const { container } = render(<NeedsALookCard {...props()} />);
+      await screen.findByText('BHP.AX is down 8.0% over a month');
+      expect(room(container)).toBe('');
+    });
+  });
+
   it('prices that could not be read are said, and never "nothing"', async () => {
     at.closes = null;
     const { container } = render(<NeedsALookCard {...props()} />);

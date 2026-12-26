@@ -53,7 +53,7 @@ function BigInvestors({ rows, failed }: BigInvestorsRead) {
   if (rows.length === 0) return null;
   return (
     <ul aria-label="Big investors">
-      {rows.map(({ id, title, meta, value, href }) => <HeadlineRow key={id} whole title={title} meta={meta} value={value} href={href} external />)}
+      {rows.map(({ id, title, meta, value, href }) => <HeadlineRow key={id} whole wholeWords valueUnder title={title} meta={meta} value={value} href={href} external />)}
     </ul>
   );
 }
