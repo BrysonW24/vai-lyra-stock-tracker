@@ -1,0 +1,8 @@
+{
+  "title": "Stocks named on Track Record open their own page",
+  "highlights": [
+    "Press a stock in the list of every signal, or behind a bar of the score chart, to open its page.",
+    "While no flag is old enough to count, the button now says See today's scan, which is what it opens."
+  ],
+  "bump": "patch"
+}
