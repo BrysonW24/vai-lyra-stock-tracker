@@ -132,15 +132,29 @@ export function PaperBotView({ isTour, guest = false, start }: {
     }
   }, []);
 
-  // Poll account + flags so the equity curve grows and new flags surface while the page is open.
+  // Read the account and flags every 15 seconds while the page is on screen. A hidden tab asks nothing, and asks
+  // once when it is looked at again if a turn was missed.
   useEffect(() => {
-    loadAccount();
-    loadNotifications();
-    const id = setInterval(() => {
+    let missed = false;
+    const read = () => {
+      missed = false;
       loadAccount();
       loadNotifications();
-    }, 15000);
-    return () => clearInterval(id);
+    };
+    const turn = () => {
+      if (document.visibilityState === 'hidden') missed = true;
+      else read();
+    };
+    const seen = () => {
+      if (missed && document.visibilityState === 'visible') read();
+    };
+    read();
+    const id = setInterval(turn, 15000);
+    document.addEventListener('visibilitychange', seen);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', seen);
+    };
   }, [loadAccount, loadNotifications]);
 
   // Follow the newest answer once a command has run. The command line sits in the page inside a closed

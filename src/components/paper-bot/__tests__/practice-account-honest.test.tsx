@@ -96,3 +96,41 @@ describe('a read of the practice account that fails after one has worked', () =>
     expect(await screen.findByText(STALE)).toBeTruthy();
   });
 });
+
+describe('a practice account left open in a hidden tab', () => {
+  const show = (state: 'visible' | 'hidden') => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    fireEvent(document, new Event('visibilitychange'));
+  };
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'visibilityState');
+  });
+
+  it('asks for nothing while hidden, and once when it is looked at again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let asked = 0;
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      if (String(input) === '/api/trading/paper-account') {
+        asked += 1;
+        return Response.json(account);
+      }
+      return Response.json({ flags: [], channels: [] });
+    }));
+    render(<PaperBotView />);
+    await screen.findByText('$5,199');
+    expect(asked).toBe(1);
+
+    show('hidden');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(asked).toBe(1);
+    show('visible');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked).toBe(2);
+    // A quick look away misses no turn, so coming back asks for nothing extra.
+    show('hidden');
+    show('visible');
+    expect(asked).toBe(2);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(asked).toBe(3);
+  });
+});
