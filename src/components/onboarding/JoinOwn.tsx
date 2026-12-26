@@ -13,7 +13,7 @@ import { Chips, TextField } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { formatShares } from '@/lib/format';
 import { longDate } from '@/lib/holding-splits';
-import { dayOfMove, moveWithDay } from '@/lib/home-words';
+import { DAY_NOT_KNOWN, dayOfMove, moveWithDay } from '@/lib/home-words';
 import { dayMove } from '@/lib/day-move';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import type { OnboardingState } from '@/lib/onboarding';
@@ -21,8 +21,10 @@ import { moneyNamed } from '@/lib/money-named';
 import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
 import type { Market } from '@/lib/portfolio-import/parse';
 import { signedPct } from '@/lib/portfolio-first-card';
+import { priceSources } from '@/lib/price-as-of';
 import { tradeCurrency } from '@/lib/symbols';
 import { HowItWorks, JoinLayout } from './JoinLayout';
+import { pricedFrom, rowPriceDay } from './row-price';
 import { TickerLookupInput, type TickerLookup } from './TickerLookupInput';
 import { lotsOf, useHoldingRows, useMoves } from './use-holding-rows';
 import { WhatYouGet } from './WhatYouGet';
@@ -99,6 +101,11 @@ export function JoinOwn({ state, update, held, saved, account, step, of, notice,
   // One price read for the names on the typed screen, not one for each digit.
   const asked = useMemo(() => (view === 'typed' ? typed.map(({ symbol }) => ({ symbol, quantity: 1, averageBuyPrice: 0 })) : []), [view, typed]);
   const typedRead = useHoldingRows(asked);
+  /** The price a typed row shows, with its own day and source: the one just read, else the one it was added with. */
+  const shownPrice = (holding: Portfolio[number]) => {
+    const quote = typedRead?.quotes[holding.symbol];
+    return quote?.price ? { symbol: holding.symbol, lastPrice: quote.price, priceAsOf: quote.asOf ?? undefined, priceSessionDate: quote.sessionDate, priceSource: quote.source } : holding;
+  };
 
   const outcome = file.outcome;
   const kept = useMemo(() => {
@@ -138,8 +145,7 @@ export function JoinOwn({ state, update, held, saved, account, step, of, notice,
       ...state,
       typedHere: [...typedHere, ticker.symbol],
       portfolio: [...portfolio, {
-        symbol: ticker.symbol, name: ticker.name ?? undefined, lastPrice: ticker.price ?? undefined,
-        currency: ticker.currency ?? undefined, priceAsOf: ticker.asOf ?? undefined,
+        symbol: ticker.symbol, name: ticker.name ?? undefined, ...pricedFrom(ticker),
       }],
     });
     setMore(false);
@@ -373,15 +379,17 @@ export function JoinOwn({ state, update, held, saved, account, step, of, notice,
 
   if (view === 'typed') {
     const adding = !typed.length || more;
+    const priced = typed.map(shownPrice).filter(({ lastPrice }) => lastPrice);
     return (
       <JoinLayout
         {...screen} title="Type a holding" sub={<Sentences plain headline="One now." lines={['The rest can wait.']} />} onBack={() => show('start')}
         picture={typed.length ? (
-          <ListCard label="What you typed" actions={more ? undefined : <Action wide quiet onClick={() => setMore(true)}>Add another</Action>}>
+          <ListCard label="What you typed" foot={priced.length ? [`Prices: ${priceSources(priced)}`] : undefined} actions={more ? undefined : <Action wide quiet onClick={() => setMore(true)}>Add another</Action>}>
             {typed.map((holding) => {
               const { symbol, name } = holding;
               const quote = typedRead?.quotes[symbol];
-              const price = quote?.price ?? holding.lastPrice;
+              const from = shownPrice(holding);
+              const price = from.lastPrice;
               const currency = tradeCurrency(symbol, quote?.currency ?? holding.currency);
               const move = dayMove(symbol, { quote });
               const said = move ? moveWithDay(signedPct(move.pct), dayOfMove(move.day)) : null;
@@ -390,7 +398,7 @@ export function JoinOwn({ state, update, held, saved, account, step, of, notice,
               return (
                 <TickerRow
                   key={symbol} symbol={symbol} company={name}
-                  value={price ? moneyNamed(price, currency) : 'No price'} sub={said?.text}
+                  value={price ? moneyNamed(price, currency) : 'No price'} sub={said?.text ?? (price ? rowPriceDay(from) || DAY_NOT_KNOWN : undefined)}
                   subTone={said?.known ? (move!.pct > 0 ? 'up' : move!.pct < 0 ? 'down' : 'flat') : undefined}
                   below={(
                     <div className="grid gap-[8px] pb-[8px]">
