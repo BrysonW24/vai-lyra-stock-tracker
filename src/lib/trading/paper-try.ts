@@ -26,6 +26,7 @@ import type { SignalRow } from '@/types/scanner';
 import { whyNotTry } from './can-try';
 import { signClaim, verifyClaim, type IntentClaim } from './intent-signing';
 import { buildPaperOrderIntent } from './order-intent-builder';
+import { orderSaved } from './paper-account-repo';
 import { PAPER_BOT_MAX_SHARES } from './paper-bot-link';
 import { checkPracticeBuy, executeBotRun, NO_CURRENCY, readRoom, simulatePaperFill, snapshotOf, type BotRun, type PaperFill } from './paper-fills';
 import { indexFor, type PaperIdea } from './paper-idea';
@@ -149,6 +150,7 @@ async function buildOrder(symbol: string, quantity: number, orderedAt: Date, now
   const name = symbol.trim().toUpperCase();
   const history: { prices: DailyPriceSeries | null } = { prices: null };
   const data = await getDashboardData({ symbol: name, receive: (series) => { history.prices = series; } });
+  if (data.unavailable) return 'Lyra could not read its scan just now, so try again.';
   const signal = data.signals.find((row) => row.symbol === name);
   const why = whyNotTry(signal, name, now);
   // A price missing just now, or a scan that was not read, can be there a moment later. The rest wait for the next scan.
@@ -238,6 +240,16 @@ export async function offerPaperTry(input: { symbol: string; shares?: number; ca
   };
 }
 
+/**
+ * Whether an order the browser has no answer for was bought. It buys nothing. `notYours`: the order was not checked for
+ * this reader, as when someone else has signed in since, so it says nothing about their account.
+ */
+export async function wasBought(input: { id: string; symbol: string; quantity: number; token: unknown; caller: string }): Promise<{ ok: true; bought: boolean } | { ok: false; reason: string; notYours?: true }> {
+  if (!verifyClaim(claimOf(input, input.caller), input.token)) return { ok: false, notYours: true, reason: 'This order was not checked, so nothing was bought.' };
+  const saved = await orderSaved(input.id);
+  return saved === 'unread' ? { ok: false, reason: 'Lyra could not check your last buy just now.' } : { ok: true, bought: saved };
+}
+
 /** The second tap: the same order, checked again and filled on paper, with the idea kept beside it. */
 export async function fillPaperTry(input: { id: string; symbol: string; quantity: number; token: unknown; caller: string; idea: PaperIdea; /** The most it may cost with its fee and currency cost, in the share's own currency. */ upTo?: number; now?: Date }): Promise<PaperTryFill> {
   const checkedAt = Number(/_(\d{13})$/.exec(input.id)?.[1]);
@@ -263,7 +275,7 @@ export async function fillPaperTry(input: { id: string; symbol: string; quantity
   }
 
   // No owner is passed for alerts: the reader is looking at the answer, and nothing is sent anywhere.
-  const run = await executeBotRun({ ...built.intent, reasonCode: 'paper_try', status: 'approved' }, null, input.idea);
+  const run = await executeBotRun({ ...built.intent, reasonCode: 'paper_try', status: 'approved' }, null, input.idea, built.price);
   if (run.status === 'blocked_by_risk') return { ok: false, reason: 'This order did not pass the checks.', blocking: run.report?.blocking };
   if (run.status !== 'paper_executed' || !run.fill) return { ok: false, reason: run.error ?? 'Nothing was bought.', ...(run.saved ? { saved: run.saved } : {}) };
   const { fill } = run;

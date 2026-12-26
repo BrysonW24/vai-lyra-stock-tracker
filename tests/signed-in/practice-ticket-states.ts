@@ -20,6 +20,11 @@ const aud = (amount: number, shares: number) => size(amount, shares, { cost: sha
 const IN_AUD = { ...OFFER, account: 'AUD', rate: { rate: 1.5385, day: '2026-12-08' }, sizes: [aud(500, 1), aud(1000, 3), aud(2000, 6)] };
 const BOUGHT = { ok: true, order: { symbol: 'NWR', quantity: 5 }, checks: { index: 'QQQ', days: [{ days: 5, on: '2026-12-15' }, { days: 20, on: '2027-01-07' }, { days: 60, on: '2027-03-08' }] } };
 
+const SIGNED_OUT = {
+  positions: [], totalInvested: 0, marketValue: 0, unrealisedPnl: 0, unrealisedPnlPct: 0, openPositions: 0, fillCount: 0, startingEquity: 5000, equity: 5000, equityCurve: [5000],
+  realisedPnl: 0, closedTrades: 0, winRate: 0, avgWin: 0, avgLoss: 0, expectancy: 0, dataSource: 'demo', currency: 'USD', signedOut: true,
+};
+
 /** `offer` null: the price never arrives. */
 const answers = (offer: object | null, status = 200) => async (page: Page) => {
   await page.route('**/api/reference/stocks*', (route) => route.fulfill({ json: { stocks: [{ symbol: 'NWR', name: 'Northwind Robotics' }, { symbol: 'NWRX', name: 'Northwind Exploration and Minerals Holdings' }] } }));
@@ -52,6 +57,16 @@ export const PRACTICE_TICKET_STATES = [
   { ...at, name: 'practice-ticket-no-price', before: answers({ ok: false }, 502), open: show('Lyra could not read a price just now.') },
   { ...at, name: 'practice-ticket-no-score', before: answers({ ok: false, wait: true, reason: 'NWR has no score yet, so there is nothing to check it on.' }), open: show('NWR has no score yet, so there is nothing to check it on.') },
   { ...at, name: 'practice-ticket-too-dear', before: answers({ ...OFFER, price: 1400, oneCosts: 1404.4, sizes: [size(500, 0), size(1000, 0), size(2000, 1, { cost: 1404.4, costOwn: 1404.4 })] }), open: show('Use US$2,000 instead') },
+  {
+    ...at, name: 'practice-ticket-signed-out',
+    // The account reading of someone whose sign-in has ended.
+    before: (page: Page) => page.route('**/api/trading/paper-account', (route) => route.fulfill({ json: SIGNED_OUT })),
+    open: async (page: Page) => {
+      await page.getByRole('button', { name: 'Propose a practice trade' }).click();
+      await expect(page.getByRole('button', { name: 'See an example trade' })).toBeVisible();
+      await fits(page);
+    },
+  },
   {
     ...at, name: 'practice-ticket-bought', before: answers(OFFER),
     open: async (page: Page) => {

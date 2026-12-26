@@ -234,11 +234,14 @@ function checkAtFill(intent: OrderIntent): PreTradeReport {
 /**
  * EXECUTE: re-run the risk gate at execution time (a passed proposal can be blocked if conditions
  * changed), then simulate the paper fill. Only an already-approved intent should reach here.
+ *
+ * `checkedPrice` is the scan's price the order was just built from. The fill is then at that price, and the scan is not
+ * read again: a second reading can hold a newer price than the day, the score and the checks kept with the trade.
  */
-export async function executeBotRun(intent: OrderIntent, owner: string | null, idea?: PaperIdea): Promise<BotRun> {
-  const data = await getDashboardData();
-  const signal = data.signals.find((s) => s.symbol === intent.symbol);
-  const referencePrice = signal?.close ?? intent.notionalValue / Math.max(1, intent.quantity);
+export async function executeBotRun(intent: OrderIntent, owner: string | null, idea?: PaperIdea, checkedPrice?: number): Promise<BotRun> {
+  const data = checkedPrice === undefined ? await getDashboardData() : null;
+  const signal = data?.signals.find((s) => s.symbol === intent.symbol);
+  const referencePrice = checkedPrice ?? signal?.close ?? intent.notionalValue / Math.max(1, intent.quantity);
 
   const report = checkAtFill(intent);
   if (!report.passed) return { status: 'blocked_by_risk', intent: { ...intent, status: 'blocked' }, report };
@@ -256,7 +259,7 @@ export async function executeBotRun(intent: OrderIntent, owner: string | null, i
   // The session store is shared by everyone on this server, so it is only for a site with no accounts.
   if (!kept && !siteHasAccounts()) recordPaperFill({ symbol: fill.symbol, side: fill.side, quantity: fill.quantity, fillPrice: fill.fillPrice, simulatedFee: fill.simulatedFee });
   recordFlag(owner, { kind: 'fill', symbol: fill.symbol, message: `Paper filled ${fill.side.toUpperCase()} ${fill.quantity} ${fill.symbol} @ ${moneyNamed(fill.fillPrice, fill.currency)} (notional ${moneyNamed(fill.notional, fill.currency)})` });
-  return { status: 'paper_executed', intent: { ...intent, status: 'paper_executed' }, report, fill, ...(signal ? { price: orderPriceFrom(data, intent.symbol) } : {}) };
+  return { status: 'paper_executed', intent: { ...intent, status: 'paper_executed' }, report, fill, ...(data && signal ? { price: orderPriceFrom(data, intent.symbol) } : {}) };
 }
 
 export interface CloseRun {

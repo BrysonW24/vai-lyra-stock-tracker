@@ -158,6 +158,8 @@ export const dueLine = (kept: DepositMonth): string => `${money(kept.agreedAmoun
 
 /** The words when an answer could not be kept, as drawn. */
 export const ANSWER_NOT_SAVED = { headline: 'Your answer was not saved.', lines: ['Pick it again, or answer later on Your goal.'] } as const;
+/** The words when no answer came back: it may have been kept before the connection went. */
+export const ANSWER_UNSURE = { headline: 'No answer came back.', lines: ["Lyra can't tell whether that saved.", 'Check your months before you answer again.'] } as const;
 /** The words when the months could not be read, as drawn. */
 export const MONTHS_NOT_LOADED = { headline: 'Your months did not load.', lines: ['Nothing is shown in their place.'] } as const;
 /** A month Lyra is asking about now, as it is listed before its row is kept: not answered. */

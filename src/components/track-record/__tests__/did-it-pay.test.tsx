@@ -323,6 +323,11 @@ describe('the idea', () => {
     expect(page()).toContain('Tried from your plan');
   });
 
+  it.each([['message', 'Test an idea'], ['ask', 'Ask'], ['goal_card', 'your goal card']])('names the page a trade kept as %s was tried on', (cameFrom, place) => {
+    show(ready(TXN, { cameFrom }));
+    expect(page()).toContain(`Tried from ${place}`);
+  });
+
   it('says only that no tags were shown when the kept list is empty, never that there was nothing to flag', () => {
     show(ready({ ...TXN, paper_trades: { entry_price: 170, price_day: '2026-09-28', reasons: [], exit_time: null, exit_price: null } }));
     expect(page()).toContain('No tags were shown');

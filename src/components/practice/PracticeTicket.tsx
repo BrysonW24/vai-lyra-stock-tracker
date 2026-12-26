@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CURRENCY_SETUP_HREF, CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { LoadingBar } from '@/components/LoadingBars';
-import { Bought, breakBeforeDay, NAME_WHOLE, percentWords, post, rateWords, sharesWords, TooDear, WhatCouldGoWrong, type Refused } from '@/components/practice/PretendTradeSheet';
+import { ANSWER_LIMIT_MS, Bought, breakBeforeDay, NAME_WHOLE, percentWords, post, rateWords, sharesWords, TooDear, whatBecameOf, WhatCouldGoWrong, type Refused } from '@/components/practice/PretendTradeSheet';
+import { forgetBuy, keepBuy, unansweredBuy, untilSettled } from '@/components/practice/unanswered-buy';
 import { Action, KeyValueRow, ListCard, Notice, PlainRow, Tag, TextAction, TickerRow } from '@/components/ScreenKit';
 import { PageHeader, Segmented, TextField } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -33,16 +34,20 @@ interface Said {
 }
 type Step =
   | { at: 'reading' }
+  /** A buy of this company sent from here before has no end the reader was told of, so that is found out first. */
+  | { at: 'settling' }
   /** `unread`: no answer of Lyra's own came back. `wait`: trying again now cannot help. */
   | { at: 'stopped'; said: Said; unread?: boolean; signIn?: boolean; needsCurrency?: boolean; wait?: boolean }
   | { at: 'ready'; offer: PaperTryOffer }
-  | { at: 'done'; shares: number; symbol: string; checks: PaperTryChecks | null };
+  | { at: 'done'; shares: number; symbol: string; checks?: PaperTryChecks | null };
 
 const NoRealMoney = () => <p className="text-center text-xs text-ink-3">No real money and no real order.</p>;
 
-export function PracticeTicket({ onClose, signedOut = false, needsCurrency = false }: {
+export function PracticeTicket({ onClose, onExample, signedOut = false, needsCurrency = false }: {
   /** Back to the practice account, which reads itself again: a trade may have been bought. */
   onClose: () => void;
+  /** The tour's example trade, for someone with no account to keep one in. */
+  onExample: () => void;
   /** A pretend trade is kept in an account, so without one there is nothing to buy into. */
   signedOut?: boolean;
   /** The practice account is kept in the reader's own currency, and they have not saved one. */
@@ -67,6 +72,7 @@ export function PracticeTicket({ onClose, signedOut = false, needsCurrency = fal
           <>
             <Notice kind="caution" headline="Sign in to keep a pretend trade." />
             <Action block href="/auth/login">Sign in</Action>
+            <Action block quiet onClick={onExample}>See an example trade</Action>
           </>
         ) : needsCurrency ? (
           <CurrencyNotSet leftOut="Your practice account is kept in your own currency, so set it first." />
@@ -128,10 +134,25 @@ function Order({ symbol, buying, setBuying, onChange, onClose }: { symbol: strin
   /** What the last press of buy came to, when it bought nothing. `look`: it may have, so buying again is not offered. */
   const [trouble, setTrouble] = useState<{ said: Said; look?: boolean } | null>(null);
   const asked = useRef(0);
+  /** The ticket is still up, so what comes back is seen. */
+  const here = useRef(true);
   const done = useRef<HTMLDivElement>(null);
 
   const read = useCallback(async () => {
     const turn = ++asked.current;
+    const sent = unansweredBuy(symbol);
+    if (sent) {
+      // It may have been saved with its answer lost, so nothing new is offered until that is known.
+      setStep({ at: 'settling' });
+      await untilSettled(sent);
+      if (turn !== asked.current) return;
+      const became = await whatBecameOf(sent);
+      if (turn !== asked.current) return;
+      if (became.end === 'not known') return setStep({ at: 'stopped', signIn: became.signIn, said: became.said });
+      if (became.end !== 'not yours') forgetBuy(symbol);
+      if (became.end === 'bought') return setStep({ at: 'done', shares: sent.quantity, symbol });
+      setStep({ at: 'reading' });
+    }
     const reply = await post<PaperTryOffer>({ action: 'offer', symbol });
     if (turn !== asked.current) return;
     if (reply?.answer.ok) return setStep({ at: 'ready', offer: reply.answer });
@@ -140,12 +161,16 @@ function Order({ symbol, buying, setBuying, onChange, onClose }: { symbol: strin
     const unread = !refused?.reason || reply?.status === 500;
     setStep({
       at: 'stopped', unread, signIn: refused?.signIn, needsCurrency: refused?.needsCurrency, wait: refused?.wait,
-      said: unread ? { headline: 'Lyra could not read a price just now.', lines: [NOTHING] } : { headline: refused!.reason! },
+      said: unread ? { headline: 'Lyra could not read a price just now.', lines: [NOTHING] } : { headline: refused!.reason!, lines: refused!.signIn || refused!.needsCurrency || refused!.wait ? undefined : [NOTHING] },
     });
   }, [symbol]);
   useEffect(() => {
+    here.current = true;
     void read();
-    return () => void (asked.current += 1);
+    return () => {
+      here.current = false;
+      asked.current += 1;
+    };
   }, [read]);
   useEffect(() => {
     if (step.at === 'done') done.current?.focus();
@@ -162,23 +187,31 @@ function Order({ symbol, buying, setBuying, onChange, onClose }: { symbol: strin
     asked.current += 1;
     setBuying(true);
     setTrouble(null);
-    const reply = await post<Extract<PaperTryFill, { ok: true }>>({
-      action: 'buy', id: offer.id, symbol: offer.symbol, quantity: size.shares, token: size.token,
+    const order = { id: offer.id, symbol: offer.symbol, quantity: size.shares, token: size.token };
+    const answer = post<Extract<PaperTryFill, { ok: true }>>({
+      action: 'buy', ...order,
       // Never more than the amount picked, or the cost shown where that is higher.
       upTo: size.amount === null ? size.costOwn : Math.max(size.costOwn, size.amount / (offer.rate?.rate ?? 1)),
       idea: { cameFrom: 'own_idea' },
     });
+    // Kept until the reader has been told how it ended, so the ticket opened again never buys it a second time.
+    keepBuy({ ...order, settledAt: Date.now() + ANSWER_LIMIT_MS }, answer);
+    const reply = await answer;
+    if (!here.current) return;
     if (reply?.answer.ok) {
+      forgetBuy(offer.symbol);
       setStep({ at: 'done', shares: reply.answer.order.quantity, symbol: reply.answer.order.symbol, checks: reply.answer.checks });
     } else if (!reply || !(reply.answer as Refused).reason) {
       // Without words of Lyra's own it may have been saved: a timeout can come after the save.
       setTrouble({ look: true, said: { headline: 'Lyra did not get an answer.', lines: ['Check your practice account before you try again.'] } });
     } else {
       const refused = reply.answer as Extract<PaperTryFill, { ok: false }> & Refused;
+      const look = (reply.status >= 500 && reply.status !== 503) || refused.saved === 'unsure';
+      if (!look) forgetBuy(offer.symbol);
       const said = { headline: refused.reason!, lines: refused.blocking?.map((check) => check.detail) };
       if (refused.signIn) setStep({ at: 'stopped', signIn: true, said });
       else {
-        setTrouble({ said, look: (reply.status >= 500 && reply.status !== 503) || refused.saved === 'unsure' || refused.saved === 'already_filled' });
+        setTrouble({ said, look: look || refused.saved === 'already_filled' });
         // The price has moved, or the check is old: the same ticket with today's figures, to look at again.
         if (refused.checkAgain) await read();
       }
@@ -186,13 +219,13 @@ function Order({ symbol, buying, setBuying, onChange, onClose }: { symbol: strin
     setBuying(false);
   };
 
-  if (step.at === 'reading') {
+  if (step.at === 'reading' || step.at === 'settling') {
     return (
       <div aria-busy="true" className="space-y-3">
         <LoadingBar className="h-[72px] w-full" />
         <LoadingBar className="h-[52px] w-full" />
         <LoadingBar className="h-[60px] w-full" />
-        <p role="status" className="text-center text-sub text-ink-3">Reading the price and your practice cash...</p>
+        <p role="status" className="text-center text-sub text-ink-3">{step.at === 'settling' ? 'Checking what became of your last buy...' : 'Reading the price and your practice cash...'}</p>
       </div>
     );
   }

@@ -6,10 +6,12 @@ import { Action, Notice, TextAction, kitLabelClass } from '@/components/ScreenKi
 import { TextField } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { DEPOSIT_ANSWERS, MAX_REASON, type DepositAnswer } from '@/lib/goal-deposits';
-import { ANSWER_NOT_SAVED, RESTART_AHEAD, answeredNote, askLabel, monthName, typedAmount, type MonthlyNow } from '@/lib/goal-monthly';
+import { ANSWER_NOT_SAVED, ANSWER_UNSURE, RESTART_AHEAD, answeredNote, askLabel, monthName, typedAmount, type MonthlyNow } from '@/lib/goal-monthly';
 
 const ROUTE = '/api/account/goal/deposits';
 const JSON_HEAD = { 'content-type': 'application/json' };
+/** An answer slower than this is told as one that never came. */
+const ANSWER_LIMIT_MS = 20_000;
 /** Where the months are kept, on Your goal. */
 export const MONTHS_HREF = '/goal#months';
 const PART = 'mt-[4px] grid gap-[12px] border-t border-line pt-[12px]';
@@ -65,7 +67,8 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
   const [step, setStep] = useState<'ask' | 'why' | DepositAnswer>('ask');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  /** `unsure`: no answer came back, so it may have been kept. */
+  const [failed, setFailed] = useState<false | 'refused' | 'unsure'>(false);
   /** What the route said when it started the path again: the lines for the note. */
   const [restarted, setRestarted] = useState<string[]>([]);
   /** The amount given in place of the agreed one, and the box it is typed in. */
@@ -125,10 +128,11 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
   if (!ask || gone) return null;
   const part = card ? CARD_PART : PART;
 
-  /** Sends an answer. What the route kept, or null when it kept nothing. */
+  /** Sends an answer. What the route kept, or null when it kept nothing. It throws when no whole answer came back. */
   const put = async (body: unknown): Promise<{ restarted?: unknown } | null> => {
-    const sent = await fetch(ROUTE, { method: 'PUT', headers: JSON_HEAD, body: JSON.stringify(body) });
+    const sent = await fetch(ROUTE, { method: 'PUT', headers: JSON_HEAD, body: JSON.stringify(body), signal: AbortSignal.timeout(ANSWER_LIMIT_MS) });
     const kept = (await sent.json().catch(() => null)) as { ok?: boolean; restarted?: unknown } | null;
+    if (sent.ok && !kept) throw new Error('the answer was cut off');
     return sent.ok && kept?.ok === true ? kept : null;
   };
   async function keep(answer: DepositAnswer, why = '') {
@@ -137,19 +141,20 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
     try {
       // With a skipped or doubled month goes what the reader has today: the route starts the path again from it.
       const kept = await put({ today, month, answer, ...(why.trim() ? { reason: why.trim() } : {}), ...(answer !== 'added' && monthly.restart ? { amountNow: monthly.restart.amountNow } : {}) });
-      if (!kept) throw new Error('not kept');
+      if (!kept) return setFailed('refused');
       if (Array.isArray(kept.restarted)) setRestarted(kept.restarted.filter((line): line is string => typeof line === 'string'));
       if (month) rememberAnswered(month);
       setStep(answer);
       // The other place that asks, the path line, and any copy of this page the browser keeps are read again.
       router.refresh();
     } catch {
-      setFailed(true);
+      setFailed('unsure');
     } finally {
       setBusy(false);
     }
   }
-  const trouble = failed ? <Notice kind="trouble" headline={ANSWER_NOT_SAVED.headline} lines={[...ANSWER_NOT_SAVED.lines]} /> : null;
+  const words = failed === 'unsure' ? ANSWER_UNSURE : ANSWER_NOT_SAVED;
+  const trouble = failed ? <Notice kind="trouble" headline={words.headline} lines={[...words.lines]} link={failed === 'unsure' ? { label: 'See your months', href: MONTHS_HREF } : undefined} /> : null;
   // Said before an answer is given, wherever a skipped or doubled month would move the path.
   const ahead = monthly.restart ? <p className="text-small text-ink-3">{RESTART_AHEAD}</p> : null;
 
@@ -171,13 +176,13 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
       setBusy(true);
       setFailed(false);
       try {
-        if (!(await put({ today, month, answer: 'added', amount }))) throw new Error('not kept');
+        if (!(await put({ today, month, answer: 'added', amount }))) return setFailed('refused');
         setGiven(amount);
         setDiffering(false);
         // Your months, on this page or a kept copy, list the amount and the total as they now are.
         router.refresh();
       } catch {
-        setFailed(true);
+        setFailed('unsure');
       } finally {
         setBusy(false);
       }
@@ -195,7 +200,7 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
               }}
             >
               <TextField label={`What you added for ${monthName(ask.month)}`} value={typed} onChange={setTyped} inputMode="decimal" placeholder="e.g. 350" error={badAmount ? 'Enter an amount above zero.' : undefined} input={{ enterKeyHint: 'done', maxLength: 16 }} />
-              {failed ? <p role="alert" className="text-sub text-ink-2">Lyra could not keep that amount.</p> : null}
+              {failed ? <p role="alert" className="text-sub text-ink-2">{failed === 'unsure' ? "No answer came back, so Lyra can't tell whether that amount saved." : 'Lyra could not keep that amount.'}</p> : null}
               <div className="grid grid-cols-2 gap-[8px]">
                 <Action type="submit" quiet wide disabled={busy}>Save</Action>
                 <Action quiet wide disabled={busy} onClick={() => { setDiffering(false); setFailed(false); setBadAmount(false); }}>Cancel</Action>

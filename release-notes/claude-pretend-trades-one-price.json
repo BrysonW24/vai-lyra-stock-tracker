@@ -1,0 +1,8 @@
+{
+  "title": "A pretend trade keeps the price it was checked at",
+  "highlights": [
+    "A pretend trade is bought at the same price that was checked, and that price's own day is kept with it.",
+    "Did it pay says Test an idea when that is where you started the trade."
+  ],
+  "bump": "patch"
+}

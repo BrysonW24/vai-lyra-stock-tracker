@@ -31,6 +31,7 @@ let answers: Answer[];
 let sent: Array<{ address: string; body?: Record<string, unknown> }>;
 let account: Record<string, unknown>;
 beforeEach(() => {
+  window.sessionStorage.clear();
   answers = [];
   sent = [];
   account = ACCOUNT;
@@ -46,6 +47,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -166,6 +168,62 @@ describe('buying', () => {
   });
 });
 
+describe('opened again after a buy with no answer', () => {
+  /** Buys, hears nothing, goes back to the account and picks the same company again. */
+  const buyAndComeBack = async (asked: Answer, ...then: Answer[]) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await pick({ body: OFFER }, 'lost');
+    fireEvent.click(button('Buy 5 with pretend money')!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to your practice account' }));
+    fireEvent.click(button('Propose a practice trade')!);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Which company?' }), { target: { value: 'north' } });
+    fireEvent.click(button(/Northwind Robotics/)!);
+    expect(await screen.findByText('Checking what became of your last buy...')).toBeTruthy();
+    // It may still be on its way, so nothing is asked and nothing can be bought until its time has passed.
+    expect(tries()).toHaveLength(2);
+    expect(button(/^Buy /)).toBeNull();
+    answers.push(asked, ...then);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(36_000)));
+  };
+
+  it('says it was bought when it was, and sends no second buy', async () => {
+    await buyAndComeBack({ body: { ok: true, bought: true } });
+    expect(await screen.findByText('5 NWR bought with pretend money')).toBeTruthy();
+    expect(tries().map((body) => body!.action)).toEqual(['offer', 'buy', 'bought']);
+    // The same order is asked about, by its own id.
+    expect(tries()[2]).toEqual({ action: 'bought', id: OFFER.id, symbol: 'NWR', quantity: 5, token: 'token-5' });
+  });
+
+  it('offers a new buy once the server says nothing was bought', async () => {
+    await buyAndComeBack({ body: { ok: true, bought: false } }, { body: OFFER });
+    expect(await screen.findByRole('button', { name: 'Buy 5 with pretend money' })).toBeTruthy();
+    expect(tries().map((body) => body!.action)).toEqual(['offer', 'buy', 'bought', 'offer']);
+  });
+
+  it('offers no buy while it cannot tell', async () => {
+    await buyAndComeBack('lost');
+    expect(await screen.findByText('Lyra could not check your last buy just now.')).toBeTruthy();
+    expect(screen.getByText('Check your practice account before you try again.')).toBeTruthy();
+    expect(screen.queryByText('Nothing was bought and no new order was placed.')).toBeNull();
+    expect(button(/^Buy /)).toBeNull();
+  });
+});
+
+describe('someone not signed in', () => {
+  it('is asked to sign in, and can see an example trade without an account', async () => {
+    account = { ...ACCOUNT, dataSource: 'demo', signedOut: true };
+    render(<PaperBotView guest />);
+    await screen.findByText('No pretend trades yet');
+    fireEvent.click(button('Propose a practice trade')!);
+    expect(screen.getByText('Sign in to keep a pretend trade.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
+    fireEvent.click(button('See an example trade')!);
+    expect(screen.getByText('Practice tour.')).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Ticker' })).toHaveProperty('value', 'AAPL');
+    expect(tries()).toEqual([]);
+  });
+});
+
 describe('an Australian account', () => {
   it('keeps the total in Australian dollars, says the currency cost is in it, and names the rate and its day', async () => {
     account = { ...ACCOUNT, currency: 'AUD' };
@@ -201,6 +259,7 @@ describe('when it cannot be bought', () => {
   it('gives the server\'s reason and both ways on when the price may be there a moment later', async () => {
     await pick({ body: { ok: false, reason: 'Lyra has no price for NWR right now.' } });
     expect(screen.getByText('Lyra has no price for NWR right now.')).toBeTruthy();
+    expect(screen.getByText('Nothing was bought and no new order was placed.')).toBeTruthy();
     expect(button('Try again')).toBeTruthy();
     fireEvent.click(button('Change company')!);
     expect(screen.getByRole('textbox', { name: 'Which company?' })).toBeTruthy();
