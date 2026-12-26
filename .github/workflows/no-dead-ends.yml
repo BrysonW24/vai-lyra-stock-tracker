@@ -1,5 +1,7 @@
 name: No Dead Ends
 
+# THROWAWAY BRANCH, NEVER MERGED: /visual-library alone, phone Safari alone, five ways, four times for each reader.
+
 # Follows every link and presses every button in the app, as a visitor in Look around and as a signed-in reader, at
 # phone and laptop widths, in Chromium and in WebKit (Safari's engine). It fails on a page that errors or is not found, a button that does nothing, a link whose
 # value the page it opens ignores, a page or sheet with no way back, and a part that did not visit every page.
@@ -15,15 +17,7 @@ name: No Dead Ends
 # A live version from before the walk ran in Safari's engine has no Safari parts to run. On such a night the four
 # Safari parts walk nothing and say so on the run's page. Chromium's parts are never passed over.
 on:
-  schedule:
-    - cron: '10 16 * * *'   # 3:10am Sydney (2:10am in winter), after the evening's deploy
   workflow_dispatch:
-  pull_request:
-    branches: [main]
-    paths:
-      - '.github/workflows/no-dead-ends.yml'
-      - 'playwright.walk.config.ts'
-      - 'tests/walk/**'
 
 permissions:
   contents: read
@@ -54,15 +48,15 @@ jobs:
 
   walk:
     needs: [which]
-    name: ${{ matrix.reader }}, ${{ matrix.width }}, ${{ matrix.engine }}
+    name: ${{ matrix.way }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        reader: [look around, signed in]
-        width: [phone, laptop]
-        engine: [chromium, webkit]
+        way: [as it is, no smooth scrolling, journey still, less motion, no chart frame]
+        width: [phone]
+        engine: [webkit]
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       NEXT_PUBLIC_SUPABASE_ANON_KEY: sample-anon-key
@@ -106,40 +100,22 @@ jobs:
       - name: Build (against the stand-in)
         if: steps.part.outputs.walks == 'true'
         run: npm run build
-      # The made-up page with one fault of each kind goes with every part, so each run proves it can still see them.
-      - name: Follow every link and press every button
-        if: steps.part.outputs.walks == 'true'
+      - name: Walk the page of sample parts
         env:
-          READER: ${{ matrix.reader }}
+          VARIANT: ${{ matrix.way }}
           PROJECT: ${{ steps.part.outputs.project }}
-        run: npx playwright test -c playwright.walk.config.ts --project "$PROJECT" --grep "^(.* )?(made-up|$READER:) "
-      - name: Report
-        if: always() && steps.part.outputs.walks != 'false'
-        env:
-          WALKED: ${{ needs.which.outputs.walked }}
-        run: node tests/walk/report.mjs >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          set -o pipefail
+          npx playwright test -c playwright.walk.config.ts --project "$PROJECT" --repeat-each 4 --timeout 1500000 --reporter list --grep ": /visual-library$" 2>&1 | tee walk.log
+      - name: What was printed
+        if: always()
+        run: grep -oE "(SWITCH|PRESS|WALK) \{.*" walk.log > walk-said.txt || true; cat walk-said.txt
       - uses: actions/upload-artifact@v4
         if: always() && steps.part.outputs.walks != 'false'
         with:
           name: no-dead-ends-${{ strategy.job-index }}
           path: |
-            walk-report/REPORT.md
+            walk-said.txt
             walk-report/pages
           if-no-files-found: warn
           retention-days: 14
-
-  notify:
-    needs: [which, walk]
-    # Anything but a pass, so a part that is stopped at its time limit pages too.
-    if: always() && github.event_name == 'schedule' && (needs.which.result != 'success' || needs.walk.result != 'success')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/notify-failure
-        with:
-          title: "Lyra's nightly walk for dead ends is RED"
-          detail: "${{ needs.which.outputs.walked || 'The live version could not be found.' }} The run's page names each dead end and the path to it, or shows the step that failed."
-          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
-          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
-          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}

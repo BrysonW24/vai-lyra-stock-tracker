@@ -181,6 +181,28 @@ export function stoppedBy(error: unknown): string {
   return (said.at(-1) ?? lines.at(-1) ?? '').slice(0, 240);
 }
 
+// THROWAWAY, never merged: what is printed about every press, for one run of /visual-library in Safari's engine.
+export const pressTimes = new Map<string, { name: string; hover: number; press: number }[]>();
+const within = <T>(work: Promise<T>, ms: number): Promise<T | string> => Promise.race([work.catch((error) => `failed: ${String(error).split('\n')[0].slice(0, 120)}`), new Promise<string>((done) => setTimeout(() => done(`no answer in ${ms} ms`), ms))]);
+const lastLines = (error: unknown) => String(error).replace(/\u001b\[[0-9;]*m/g, '').split('\n').map((line) => line.trim()).filter(Boolean).slice(-6);
+/** How the page is just after a failed press: whether it answers, draws, moves, and what lies where the button is. */
+const pageNow = (page: Page, id: number) => within(page.evaluate(async (wanted) => {
+  const target = document.querySelector(`[data-walk="${wanted}"]`);
+  const top = () => (target ? Math.round(target.getBoundingClientRect().top) : null);
+  const before = { scroll: Math.round(window.scrollY), top: top() };
+  let frames = 0;
+  const from = performance.now();
+  await new Promise<void>((done) => { const tick = () => { frames += 1; if (performance.now() - from > 500) done(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+  const box = target?.getBoundingClientRect();
+  const hit = box ? document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) : null;
+  return {
+    stillMarked: Boolean(target), marks: document.querySelectorAll('[data-walk]').length, before, after: { scroll: Math.round(window.scrollY), top: top() }, frames,
+    height: document.documentElement.scrollHeight, screen: window.innerHeight, sideways: Math.round(window.scrollX),
+    running: document.getAnimations().filter((one) => one.playState === 'running').length,
+    under: hit ? (target!.contains(hit) ? 'itself' : hit.outerHTML.slice(0, 120)) : 'nothing',
+  };
+}, id), 5_000);
+
 /** Whether the place a skip link names has the keyboard. A place that is not on the page is named as that fault instead. */
 const hasTheKeyboard = (page: Page, id: string) =>
   page.waitForFunction((wanted) => {
@@ -339,12 +361,17 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
     const from = page.url();
     const wrote = walk.writes.length;
     let pressedAt = Date.now();
+    let hoverTook = 0;
+    let hoverSaid: string[] = [];
+    const timed = () => { const all = pressTimes.get(walk.width) ?? []; all.push({ name: label(control), hover: hoverTook, press: Date.now() - pressedAt }); pressTimes.set(walk.width, all); };
     const popup = () => did.push('opened a new tab');
     const native = (box: { dismiss: () => Promise<void> }) => { did.push('asked first'); void box.dismiss().catch(() => undefined); };
     const file = () => did.push('gave a file');
     page.on('popup', popup).on('dialog', native).on('download', file).on('filechooser', file);
     try {
-      await target.hover({ timeout: 3_000 }).catch(() => undefined);
+      const hoverFrom = Date.now();
+      await target.hover({ timeout: 3_000 }).catch((error) => { hoverSaid = lastLines(error); });
+      hoverTook = Date.now() - hoverFrom;
       await page.evaluate(startWatching, 250);
       pressedAt = Date.now();
       if (control.role === 'combobox') {
@@ -360,8 +387,12 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
         // The box itself is often drawn by its label, which is what a finger lands on.
         await target.locator('xpath=ancestor::label[1]').click({ timeout: 3_000 });
       } else await target.click({ timeout: 3_000 });
+      timed();
     } catch (error) {
       stopped = stoppedBy(error);
+      timed();
+      const pressTook = Date.now() - pressedAt;
+      console.log(`PRESS ${JSON.stringify({ walk: `${walk.as}, ${walk.width}`, button: label(control), said: stopped, hoverTook, hoverSaid, pressTook, log: lastLines(error), page: await pageNow(page, control.id) })}`);
       return null;
     } finally {
       let until = Date.now() + 2_000;
