@@ -6,8 +6,9 @@ import { Notice } from '@/components/ScreenKit';
 import { TryAgain } from '@/components/TryAgain';
 import { groupsBySymbol } from '@/lib/group-names';
 import { getInvestorsRead } from '@/lib/investor-filings';
+import { retiredAmong } from '@/lib/retired-symbols';
+import { tickerPageState } from '@/lib/scan-coverage';
 import { getSmallCapCompanies, getThemeCompanies, getThemes } from '@/lib/world-radar';
-import { tickerPagesFor } from '../themes/[slug]/ticker-pages';
 
 export const metadata = { title: 'Well-known investors' };
 
@@ -28,8 +29,9 @@ export default async function InvestorsPage() {
   for (const { symbol, name } of getThemeCompanies()) if (listed.has(symbol)) companies[symbol] = name;
   for (const { symbol, companyName } of tickers) if (companyName && companyName !== symbol) companies[symbol] = companyName;
   // A row opens its stock's page only for a name the scan carries.
-  const pages = await tickerPagesFor([...listed].filter(Boolean), data);
-  const opens = Object.keys(pages).filter((symbol) => pages[symbol] === 'scanned');
+  const scanned = [...listed].filter((symbol) => symbol && tickerPageState(symbol, data) === 'scanned');
+  const retired = await retiredAmong(scanned);
+  const opens = scanned.filter((symbol) => !retired.has(symbol));
 
   return (
     <AppShell data={data}>
