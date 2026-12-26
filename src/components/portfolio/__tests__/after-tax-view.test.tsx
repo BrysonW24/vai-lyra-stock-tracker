@@ -176,8 +176,12 @@ describe('with no answer to give', () => {
     await typeRate('32');
     expect(screen.getByRole('region', { name: 'Sold today, you keep about' }).textContent).toContain('A sale kept at an average price is not in this');
     expect(screen.getByRole('region', { name: 'Not counted' }).textContent).toContain('WESKept at an average price');
+    // Nothing counted was sold, so the answer and the sums name the year themselves.
     expect(screen.queryByRole('region', { name: /^Sold this tax year/ })).toBeNull();
+    expect(text()).toContain('For the tax year 2026-27');
     press('How the tax is worked out');
+    expect(text()).toContain('For the tax year 2026-27');
+    expect(text()).toContain('12-month discount, 50%');
     expect(text()).toContain('A sale kept at an average price is not in this');
   });
 

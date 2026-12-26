@@ -6,7 +6,7 @@ import { Action, CompareTable, HeadlineFigure, IconTile, ListCard, NOTICE_LINK, 
 import { TextField } from '@/components/ScreenKitForms';
 import type { AfterTax } from '@/lib/true-return/after-tax';
 import {
-  aud, BOUGHT_BACK, ESTIMATE, HIGHER_RATE, heldCard, lessSold, lossesTyped, ONE_HOLDING, openedRules, rateTyped, ruleSource, soldCard, sumSteps, sumTable,
+  aud, BOUGHT_BACK, ESTIMATE, forTaxYear, HIGHER_RATE, heldCard, lessSold, lossesTyped, ONE_HOLDING, openedRules, rateTyped, ruleSource, soldCard, sumSteps, sumTable,
 } from '@/lib/true-return/after-tax-words';
 
 /** The cards of portfolio-after-tax-v3.html. Each is given its figures: none works one out, and none keeps what is typed. */
@@ -84,6 +84,7 @@ export function AnswerCard({ answer, missing }: { answer: AfterTax; /** What is 
         <Bar keptPct={card.keptPct} />
         <Keys tax={card.tax} />
         <p className={`mt-[4px] ${LINE}`}>Worth today {aud(card.whole)}</p>
+        <p className={`mt-[4px] ${LINE}`}>{forTaxYear(answer)}</p>
         {card.off > 0 ? <p className={`mt-[4px] ${LINE}`}>Would take about {aud(card.off)} off this year&apos;s tax</p> : null}
         {card.lossesLeft > 0 ? <p className={`mt-[4px] ${LINE}`}>{aud(card.lossesLeft)} of losses left to use in a later year</p> : null}
         {missing.map((line) => <p key={line} className={`mt-[4px] ${LINE}`}>{line}</p>)}
@@ -205,6 +206,7 @@ export function SumsCard({ answer, typed, missing }: { answer: AfterTax; typed: 
       <div>
         <h2 className="text-body font-[650] text-ink">How the tax is worked out</h2>
         <p className={LINE}>{answer.held ? 'If you sold everything today, an estimate' : 'On what you sold this tax year, an estimate'}</p>
+        <p className={LINE}>{forTaxYear(answer)}</p>
       </div>
       <ul className="grid gap-[8px]">
         {sumSteps(year, typed.rate, typed.losses).map(({ label, value, from, length, off }) => (

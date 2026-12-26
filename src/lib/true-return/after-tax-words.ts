@@ -10,7 +10,7 @@ import { dayInWords, localDayIso, writtenDay } from '@/lib/local-day';
 import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 import { nameList } from '@/lib/portfolio-first-card';
 import { closeDayOf, listingOf, priceSources, priceStampOf } from '@/lib/price-as-of';
-import { AFTER_TAX_LEAVES_OUT, AFTER_TAX_RULES, type AfterTax, type TaxRule, type TaxSum } from '@/lib/true-return/after-tax';
+import { AFTER_TAX_LEAVES_OUT, AFTER_TAX_RULES, DISCOUNT, type AfterTax, type TaxRule, type TaxSum } from '@/lib/true-return/after-tax';
 import { taxYearOf } from '@/lib/true-return/sold-shares';
 import type { Parcels } from '@/lib/true-return/true-return';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -88,7 +88,7 @@ export function sumSteps(year: TaxSum, taxPct: number, earlierLosses: number): S
   return [
     { label: 'Gains', value: aud(gains), from: 0, length: pct(gains), off: false },
     { label: lossesLabel(earlierLosses), value: minus(losses), from: pct(gains - losses), length: pct(losses), off: true },
-    { label: '12-month discount', value: minus(discount), from: pct(taxable), length: pct(discount), off: true },
+    { label: `12-month discount, ${DISCOUNT * 100}%`, value: minus(discount), from: pct(taxable), length: pct(discount), off: true },
     { label: 'Gain that is taxed', value: aud(taxable), from: 0, length: pct(taxable), off: false },
     { label: `Tax at ${taxPct}%`, value: aud(tax), from: 0, length: pct(tax), off: false },
   ];
@@ -171,6 +171,8 @@ export function notCounted(book: Parcels, leftOut: AfterTax['leftOut']): Array<{
 const said = (start: string) => AFTER_TAX_LEAVES_OUT.filter((line) => line.startsWith(start));
 
 export const ESTIMATE = 'An estimate, not tax advice';
+/** Said on the answer and on its sums, so that a reader who sold nothing sees the year too. */
+export const forTaxYear = ({ taxYear }: AfterTax) => `For the tax year ${taxYear}`;
 export const ONE_HOLDING = said('Shares saved as one holding')[0]!;
 export const HIGHER_RATE = said('A large gain')[0]!;
 

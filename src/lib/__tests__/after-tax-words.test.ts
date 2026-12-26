@@ -28,7 +28,7 @@ describe('the cards', () => {
     expect(soldCard(read)).toMatchObject({ kept: 6176, tax: 224, whole: 6400 });
     expect(lessSold(read)).toBe('A$1,440 less A$224 on shares already sold is A$1,216.');
     expect(sumSteps(read.held!.year, 32, 0).map(({ label, value }) => `${label} ${value}`)).toEqual([
-      'Gains A$7,800', 'Losses taken off -A$400', '12-month discount -A$2,900', 'Gain that is taxed A$4,500', 'Tax at 32% A$1,440',
+      'Gains A$7,800', 'Losses taken off -A$400', '12-month discount, 50% -A$2,900', 'Gain that is taxed A$4,500', 'Tax at 32% A$1,440',
     ]);
     const { names, rows } = sumTable(read, 32, 0);
     expect(names).toEqual(['Sold', 'With all']);

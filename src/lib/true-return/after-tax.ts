@@ -13,7 +13,7 @@ import { soldTax, taxYearOf } from '@/lib/true-return/sold-shares';
 import type { Parcel, Parcels, ReturnLeftOut } from '@/lib/true-return/true-return';
 
 /** The part of a gain left out of tax after 12 months, for an Australian resident, on gain made before CGT_CHANGE_DAY. */
-const DISCOUNT = 0.5;
+export const DISCOUNT = 0.5;
 
 export interface AfterTaxInput {
   book: Parcels;
