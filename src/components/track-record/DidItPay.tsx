@@ -41,7 +41,8 @@ const CAME_FROM: Record<string, string> = {
   radar: 'the radar',
   small_caps: 'small caps',
   ask: 'Ask',
-  message: 'a message',
+  // Only Test an idea keeps this one: its idea is the evening message's (LoopTry.tsx).
+  message: 'Test an idea',
   plan: 'your plan',
   own_idea: 'your own idea',
   goal_card: 'your goal card',

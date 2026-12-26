@@ -272,7 +272,7 @@ export async function fillPaperTry(input: { id: string; symbol: string; quantity
   }
 
   // No owner is passed for alerts: the reader is looking at the answer, and nothing is sent anywhere.
-  const run = await executeBotRun({ ...built.intent, reasonCode: 'paper_try', status: 'approved' }, null, input.idea);
+  const run = await executeBotRun({ ...built.intent, reasonCode: 'paper_try', status: 'approved' }, null, input.idea, built.price);
   if (run.status === 'blocked_by_risk') return { ok: false, reason: 'This order did not pass the checks.', blocking: run.report?.blocking };
   if (run.status !== 'paper_executed' || !run.fill) return { ok: false, reason: run.error ?? 'Nothing was bought.', ...(run.saved ? { saved: run.saved } : {}) };
   const { fill } = run;
