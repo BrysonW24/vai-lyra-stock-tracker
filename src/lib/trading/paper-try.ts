@@ -26,6 +26,7 @@ import type { SignalRow } from '@/types/scanner';
 import { whyNotTry } from './can-try';
 import { signClaim, verifyClaim, type IntentClaim } from './intent-signing';
 import { buildPaperOrderIntent } from './order-intent-builder';
+import { orderSaved } from './paper-account-repo';
 import { PAPER_BOT_MAX_SHARES } from './paper-bot-link';
 import { checkPracticeBuy, executeBotRun, NO_CURRENCY, readRoom, simulatePaperFill, snapshotOf, type BotRun, type PaperFill } from './paper-fills';
 import { indexFor, type PaperIdea } from './paper-idea';
@@ -234,6 +235,16 @@ export async function offerPaperTry(input: { symbol: string; shares?: number; ca
       ? [sizeOf(input.shares, null, built, room, input.caller)]
       : amountsIn(room.currency).filter((amount) => amount <= room.cash).map((amount) => sizeOf(sharesFor(amount, built, room), amount, built, room, input.caller)),
   };
+}
+
+/**
+ * Whether an order the browser has no answer for was bought. It buys nothing. `notYours`: the order was not checked for
+ * this reader, as when someone else has signed in since, so it says nothing about their account.
+ */
+export async function wasBought(input: { id: string; symbol: string; quantity: number; token: unknown; caller: string }): Promise<{ ok: true; bought: boolean } | { ok: false; reason: string; notYours?: true }> {
+  if (!verifyClaim(claimOf(input, input.caller), input.token)) return { ok: false, notYours: true, reason: 'This order was not checked, so nothing was bought.' };
+  const saved = await orderSaved(input.id);
+  return saved === 'unread' ? { ok: false, reason: 'Lyra could not check your last buy just now.' } : { ok: true, bought: saved };
 }
 
 /** The second tap: the same order, checked again and filled on paper, with the idea kept beside it. */

@@ -432,6 +432,20 @@ export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent, 
   return outcome;
 }
 
+/** Whether the signed-in reader's order was saved. A save of it still being made here is waited for. Never throws. */
+export async function orderSaved(orderId: string): Promise<boolean | 'unread'> {
+  try {
+    const writer = await resolveWriter();
+    // With no account to look in, a pretend trade may still be in this server's memory, so "not bought" is not known.
+    if (!writer || writer === 'not_saved') return 'unread';
+    await fillSaves.get(`${writer.userId}:${orderId}`);
+    const { data, error } = await writer.supabase.from('paper_trades').select('id').eq('user_id', writer.userId).eq('source_order_id', orderId).limit(1);
+    return error || !data ? 'unread' : data.length > 0;
+  } catch {
+    return 'unread';
+  }
+}
+
 /**
  * A buy must fit the cash the account has now, not when it was proposed. Null: it does. An order that was
  * saved before is let through, because its own cost is what used the cash, and the save adds nothing for it.

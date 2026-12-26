@@ -25,6 +25,8 @@ const db = vi.hoisted(() => ({
   rate: 1.5 as number | null,
   /** The scan could not be read, or the read itself broke. */
   scan: 'read' as 'read' | 'unread' | 'broken',
+  /** The reader's saved trades with an order's id. */
+  trades: [{ id: 'trade-1' }] as Array<{ id: string }> | null,
   /** The day of the name's results. */
   results: null as string | null,
   year: { currency: 'USD', points: [{ date: '2025-12-26', value: 100 }, { date: '2026-07-14', value: 120 }, { date: '2026-10-09', value: 90 }, { date: '2026-12-23', value: 110 }] },
@@ -45,6 +47,7 @@ function client(log: Call[], failure: () => { code: string } | null) {
         log.push(call);
         if (failure()) return { data: null, error: failure() };
         if (table === 'company_events') return { data: db.results && db.results >= days.from && db.results <= days.to ? [{ event_date: db.results, source_name: 'Finnhub' }] : [], error: null };
+        if (table === 'paper_trades' && 'source_order_id' in call.where) return { data: db.trades, error: db.trades ? null : { code: '57014' } };
         const account = { id: 'acct', starting_cash: db.cash, currency: db.currency };
         return { data: table === 'paper_accounts' ? (one ? account : [account]) : one ? null : [], error: null };
       };
@@ -126,7 +129,7 @@ const outside = vi.fn(() => Promise.reject(new Error('the network was used')));
 
 beforeEach(() => {
   visit += 1;
-  Object.assign(db, { user: `reader-${visit}`, scan: 'read', signInError: null, cash: 5000, signInsLeft: Infinity, saves: [], own: [], service: [], serviceError: null, currency: 'USD', scanned: '2026-12-24T18:00:00Z', rate: 1.5, results: null, indexCloses: { '2026-12-23': 600, '2026-12-24': 612.5 }, answer: { data: [{ saved_trade_id: 'trade-1', already_saved: false }], error: null } });
+  Object.assign(db, { user: `reader-${visit}`, scan: 'read', signInError: null, cash: 5000, trades: [{ id: 'trade-1' }], signInsLeft: Infinity, saves: [], own: [], service: [], serviceError: null, currency: 'USD', scanned: '2026-12-24T18:00:00Z', rate: 1.5, results: null, indexCloses: { '2026-12-23': 600, '2026-12-24': 612.5 }, answer: { data: [{ saved_trade_id: 'trade-1', already_saved: false }], error: null } });
   model.mockClear();
   outside.mockClear();
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
@@ -137,6 +140,37 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+});
+
+describe('what became of a buy with no answer', () => {
+  const became = async (over: object = {}) => {
+    const { order, token } = await check();
+    db.own = [];
+    return ask({ action: 'bought', ...order, token, ...over });
+  };
+
+  it('says whether that order was saved for this reader, and buys nothing', async () => {
+    expect(await became()).toMatchObject({ ok: true, bought: true });
+    expect(db.own.find((call) => call.table === 'paper_trades')?.where).toMatchObject({ user_id: db.user, source_order_id: expect.stringContaining(`intent_${NAME}_`) });
+    db.trades = [];
+    expect(await became()).toMatchObject({ ok: true, bought: false });
+    expect(db.saves).toEqual([]);
+  });
+
+  it('never says "not bought" when the trades could not be read', async () => {
+    db.trades = null;
+    const answer = await became();
+    expect(answer).toMatchObject({ ok: false, reason: 'Lyra could not check your last buy just now.' });
+    expect(answer).not.toHaveProperty('bought');
+  });
+
+  it("says nothing of an order that was checked for someone else", async () => {
+    const { order, token } = await check();
+    db.user = `other-${visit}`;
+    const answer = await ask({ action: 'bought', ...order, token });
+    expect(answer).toMatchObject({ ok: false, notYours: true });
+    expect(answer).not.toHaveProperty('bought');
+  });
 });
 
 describe('two taps', () => {
