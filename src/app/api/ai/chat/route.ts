@@ -251,7 +251,7 @@ export async function POST(request: NextRequest) {
     const last = messages[messages.length - 1];
     const inputHash = hashInput({ messages, profile, soloContext });
     // Without an account and without their own key, a model sees the reader's trades only when they
-    // sent their device book ("Include my book"). Decided here as well as in the browser.
+    // sent their device book ("Include my portfolio"). Decided here as well as in the browser.
     const tradesShared = authenticated || creds.source === 'user' || Boolean(soloContext && !soloContext.withheld);
     // Screen EVERY turn that will enter the prompt, not just the final message - an attacker
     // can otherwise bury injected instructions in an earlier or forged 'assistant' turn (only

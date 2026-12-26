@@ -1,7 +1,7 @@
 /**
  * whoAnswers - the browser's account of who will answer a reader with no key of their own.
  *
- * The chat sheet shows the free-model disclosure, and a no-account reader's "Include my book"
+ * The chat sheet shows the free-model disclosure, and a no-account reader's "Include my portfolio"
  * choice, only when this says 'free'. If it ever said 'hosted' while the server sent the question
  * to the free pool, a reader's book would go to Cloudflare or Groq with no notice. So it is pinned
  * to the resolver that actually decides, across every combination of session, entitlement,

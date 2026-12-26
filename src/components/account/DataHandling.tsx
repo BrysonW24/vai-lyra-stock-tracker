@@ -40,7 +40,7 @@ export function dataHandlingWords(solo: boolean): string[] {
         'Solo keeps your profile, preferences, board layout, watchlist, portfolio, trade log and any AI key in this browser.',
         'It has no account or cloud copy.',
         SOLO_TRADE_SENT,
-        'Your book is sent to an AI model only when you ask about it with your own key, or with Include my book switched on in Ask Lyra, and it is never stored.',
+        'Your book is sent to an AI model only when you ask about it with your own key, or with Include my portfolio switched on in Ask Lyra, and it is never stored.',
       ]
     : [
         'On this device, Lyra keeps your profile, preferences, board layout and any AI key in local storage.',

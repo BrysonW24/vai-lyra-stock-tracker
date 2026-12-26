@@ -47,7 +47,7 @@ describe('Solo device grounding', () => {
 
     expect(result).toContain('has NOT shared them with you');
     expect(result).toContain('You cannot see their book');
-    expect(result).toContain('Include my book');
+    expect(result).toContain('Include my portfolio');
     // "None added" would be a statement about the reader's book, and a false one.
     expect(result).not.toContain('none added');
     expect(result).not.toContain('NVDA');

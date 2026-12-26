@@ -861,7 +861,7 @@ seven, and the first failure of a day is sent once to the operator's ops chat wh
 What a free model is shown: the question, the conversation, the scan, and a one-line tone
 instruction derived from the experience and risk comfort the reader entered. A no-account reader's
 own book (holdings, watchlist, cash and goal settings, all held in the browser) is sent only while
-they have "Include my book" ticked in the chat (`src/lib/ai/share-book.ts`); otherwise the request
+they have "Include my portfolio" ticked in the chat (`src/lib/ai/share-book.ts`); otherwise the request
 says `withheld` and the model is told it cannot see the book, and the brief card's "plain English"
 button sends the market lines of the brief only. Unticking it starts a new chat, because earlier
 turns travel with every question. The UI decides whether to show the free-model disclosure with

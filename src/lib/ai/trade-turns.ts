@@ -3,7 +3,7 @@
  *
  * A reader logs a trade by telling the chat, and earlier turns travel with every later question.
  * Without an account and without a key of their own, a model sees their trades only when they have
- * switched "Include my book" on. The chat on screen keeps every turn; only the request changes.
+ * switched "Include my portfolio" on. The chat on screen keeps every turn; only the request changes.
  * The browser and the route both apply it, so one function decides.
  */
 import { detectPriceWithoutAmount, detectSellLogIntent, parseTradeLogIntent } from '@/lib/trading/trade-intent';

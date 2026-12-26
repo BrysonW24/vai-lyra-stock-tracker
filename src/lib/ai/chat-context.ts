@@ -222,7 +222,7 @@ export interface SoloDeviceContext {
 
 /**
  * Browser-local Solo state, forwarded for this one request and never stored: always with the
- * reader's own key, and with Lyra's free model only when they have switched on "include my book"
+ * reader's own key, and with Lyra's free model only when they have switched on "include my portfolio"
  * (otherwise the request says `withheld` and carries none of it). The hosted demo dataset is still
  * useful for signal maths, catalysts and macro, but it must not impersonate the user's own book.
  * This block is appended after scan grounding so its precedence is explicit to the model.
@@ -231,7 +231,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
   if (context.withheld) {
     return [
       "SOLO DEVICE DATA: this reader keeps their holdings, watchlist and cash on their own device and has NOT shared them with you. You cannot see their book. Any HOLDINGS, WATCHLIST or cash figures above are not theirs - ignore them.",
-      'If they ask about their own holdings, positions, profit or cash, say plainly that you cannot see their book in this chat, and that they can switch on "Include my book" under the message box, or add their own key in AI settings. Then answer from the scan what you can. If they describe a trade they made, send them to the trade log (Trades page), which takes a fee and a date - never leave them at "I cannot see the details".',
+      'If they ask about their own holdings, positions, profit or cash, say plainly that you cannot see their book in this chat, and that they can switch on "Include my portfolio" under the message box, or add their own key in AI settings. Then answer from the scan what you can. If they describe a trade they made, send them to the trade log (Trades page), which takes a fee and a date - never leave them at "I cannot see the details".',
     ].join('\n');
   }
   const sigBy = new Map(data.signals.map((signal) => [signal.symbol, signal]));

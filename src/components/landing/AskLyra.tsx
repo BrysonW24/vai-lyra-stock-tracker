@@ -147,7 +147,7 @@ export function AskLyra({ free, ownKey, checks, safetyTests, modelsCompared, sol
               <Row icon={SlidersHorizontal} tint="w-tint">Your setup answers</Row>
               {soloMode ? null : <Row icon={Bookmark} tint="w-tint">What you ask it to remember</Row>}
             </ul>
-            {soloMode ? <p className={`mt-[10px] text-[13px] ${INK_2}`}>Your book stays on this device unless you tick Include my book.</p> : null}
+            {soloMode ? <p className={`mt-[10px] text-[13px] ${INK_2}`}>Your portfolio stays on this device unless you tick Include my portfolio.</p> : null}
           </div>
 
           <div className={PANEL}>

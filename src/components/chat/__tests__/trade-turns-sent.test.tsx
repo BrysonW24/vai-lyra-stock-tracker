@@ -39,7 +39,7 @@ async function say(text: string, reply: string) {
 
 async function converse() {
   render(<ChatWidget open onClose={() => {}} />);
-  await screen.findByText('Include my book');
+  await screen.findByText('Include my portfolio');
   await say('I bought $731 of ZZZQ', 'Reply 1.');
   await say('What is the market doing?', 'Reply 2.');
   return posted[1].messages.map((m) => m.content);

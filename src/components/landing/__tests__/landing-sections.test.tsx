@@ -196,7 +196,7 @@ describe('Ask Lyra', () => {
   it('leaves memory out of Solo and says the book stays on the device', () => {
     render(ask({ soloMode: true }));
     expect(text()).not.toContain('What you ask it to remember');
-    expect(text()).toContain('Your book stays on this device unless you tick Include my book.');
+    expect(text()).toContain('Your portfolio stays on this device unless you tick Include my portfolio.');
   });
 });
 
