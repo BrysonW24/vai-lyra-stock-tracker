@@ -28,12 +28,15 @@ let holdings: Sent[] | null;
 let names: Sent[];
 /** Codes the account turns down, as it does one it cannot find. */
 let refused: string[];
+/** Codes it could not look up just now: the same answer, with no word that it is a refusal. */
+let failing: string[];
 
 beforeEach(() => {
   installMemoryStorage();
   holdings = null;
   names = [];
   refused = [];
+  failing = [];
   updateUser.mockClear();
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
@@ -42,7 +45,8 @@ beforeEach(() => {
     if (url === '/api/portfolio' && init?.method === 'PUT') holdings = body.holdings;
     if (url === '/api/watchlist' && init?.method === 'POST') names.push(body);
     if (url === '/api/portfolio' && !init?.method) return { ok: true, status: 200, json: async () => ({ ok: true, held: [] }) };
-    if (url === '/api/watchlist' && refused.includes(body.symbol)) return { ok: false, status: 400, json: async () => ({ ok: false, error: 'Not found.' }) };
+    if (url === '/api/watchlist' && refused.includes(body.symbol)) return { ok: false, status: 400, json: async () => ({ ok: false, error: 'Not found.', refused: true }) };
+    if (url === '/api/watchlist' && failing.includes(body.symbol)) return { ok: false, status: 400, json: async () => ({ ok: false, error: 'Lyra could not look up that name, try again.' }) };
     const asked: string[] = url === '/api/portfolio' ? body.holdings.map((sent: Sent) => sent.symbol) : [];
     const [skipped, added] = [asked.filter((symbol) => refused.includes(symbol)), asked.filter((symbol) => !refused.includes(symbol))];
     return { ok: true, status: 200, json: async () => ({ ok: true, profile: null, baseCurrency: null, skipped, added, alreadyHeld: [] }) };
@@ -109,9 +113,14 @@ describe('a new account with holdings and names kept on this device', () => {
     press('Skip');
     press('Skip');
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    // Skip has sent nothing, so nothing is said to be in.
+    expect(screen.getByRole('heading', { level: 1 }).textContent?.replace(/\u00a0/g, ' ')).toBe('Your 4 holdings');
+    await waitFor(() => expect(page()).toContain('Not saved yet'));
     press('Open Home');
     expect((await screen.findByRole('alert')).textContent).toContain('BBB.AX');
     expect(updateUser).not.toHaveBeenCalled();
+    // The other three are in.
+    await waitFor(() => expect(page()).toContain('1 not saved yet'));
     press('Back');
     press('Fix one');
     press('Remove BBB.AX');
@@ -119,6 +128,28 @@ describe('a new account with holdings and names kept on this device', () => {
     press('Skip');
     press('Open Home');
     await waitFor(() => expect(updateUser).toHaveBeenCalled());
+  });
+
+  it('a watched name that could not be looked up is never dropped: the finish waits, and sends it again', async () => {
+    failing = ['EEE'];
+    render(<OnboardingPage />);
+    await screen.findByRole('heading', { level: 1, name: '4 holdings found' });
+    press('These are mine');
+    await waitFor(() => expect(bar()).toBe('4 of 5'));
+    press('Skip');
+    for (const press1 of [1, 2]) {
+      names = [];
+      press('Open Home');
+      await waitFor(() => expect(names.map((sent) => sent.symbol)).toContain('EEE'));
+      const said = (await screen.findByRole('alert')).textContent;
+      expect(said, `press ${press1}`).toContain('We could not save 1 watchlist ticker.');
+      expect(said).not.toContain('left out');
+      expect(updateUser).not.toHaveBeenCalled();
+    }
+    failing = [];
+    press('Open Home');
+    await waitFor(() => expect(updateUser).toHaveBeenCalled());
+    expect(names.map((sent) => sent.symbol)).toContain('EEE');
   });
 
   it('a watched name the account refuses is said once, and the next press goes on without it', async () => {

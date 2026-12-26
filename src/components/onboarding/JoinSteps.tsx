@@ -14,7 +14,7 @@ import { GOAL_AT, LAST_AT, OWN_AT } from '@/lib/onboarding-beat';
  * itself in the two before them, so its bar goes on from there. With no account there are two and the bar says so: a
  * goal is kept in an account.
  */
-export function JoinSteps({ state, update, held, saved, account, busy, error, notice, saveHoldings, fileSaved, finish }: {
+export function JoinSteps({ state, update, held: book, saved, account, busy, error, notice, saveHoldings, fileSaved, finish }: {
   state: OnboardingState;
   update: (state: OnboardingState) => void;
   /** What the book already holds; null until it is read. */
@@ -62,6 +62,9 @@ export function JoinSteps({ state, update, held, saved, account, busy, error, no
     });
   };
   const go = (to: number) => update({ ...state, firstQuestion: to });
+  // On the last screen, what was saved on this visit is in the book too.
+  const added = state.portfolio.map(({ symbol }) => symbol).filter(saved);
+  const held = at !== LAST_AT || (!book && added.length < state.portfolio.length) ? book : new Set([...(book ?? []), ...added]);
 
   return (
     <main ref={page} className="min-h-[100dvh] bg-[var(--lyra-ground)] text-ink">

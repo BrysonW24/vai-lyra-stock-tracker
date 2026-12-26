@@ -37,4 +37,16 @@ describe('ensureTickerExists', () => {
     expect(await ensureTickerExists(typed)).toEqual({ ok: true, symbol: 'CBA.AX' });
     expect(lookupMarketQuote).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['the source has nothing under it', 'ZZZZ', { notFound: true }, true],
+    ['Lyra no longer covers it', 'ZZZZ', { retired: true }, true],
+    ['it is no ticker', '!!!', {}, true],
+    ['the source did not answer', 'ZZZZ', {}, undefined],
+  ])('says it is refused for good only when it is: %s', async (_why, typed, more, refused) => {
+    lookupMarketQuote.mockResolvedValue({ valid: false, symbol: typed, error: 'No price.', ...more });
+    const answer = await ensureTickerExists(typed);
+    expect(answer.ok).toBe(false);
+    expect('refused' in answer ? answer.refused : undefined).toBe(refused);
+  });
 });

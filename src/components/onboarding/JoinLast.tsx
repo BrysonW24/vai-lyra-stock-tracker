@@ -23,6 +23,8 @@ import { WhatYouGet } from './WhatYouGet';
 export type Finish = (to: string, then?: () => void) => void;
 
 const holdingsIn = (count: number) => (count === 1 ? 'Your first holding is in' : `Your ${count} holdings are in`);
+/** The same, before they are all in the book: Skip brings them here, and finishing is what saves them. */
+const holdingsNamed = (count: number) => (count === 1 ? 'Your first holding' : `Your ${count} holdings`);
 const toneOf = (amount: number) => (amount > 0 ? 'up' : amount < 0 ? 'down' : 'flat');
 
 /** One row a name: a share bought on several days is one holding. */
@@ -83,7 +85,10 @@ export function JoinLast({ state, held, account, of, notice, error, onBack, fini
   const { moveOf, whenOf } = useMoves(read?.quotes);
   const [drawn, setDrawn] = useState(false);
 
-  const count = new Set(lots.map(({ symbol }) => symbol)).size;
+  const names = [...new Set(lots.map(({ symbol }) => symbol))];
+  const count = names.length;
+  /** Not in the book yet. Null while the book has not been read: then neither is claimed. */
+  const unsaved = held ? names.filter((symbol) => !held.has(symbol)) : null;
   const rows = read?.rows ?? null;
   const unpriced = rows ? byName(rows).filter(([row]) => !Number.isFinite(row.currentPrice)).map(([row]) => row.symbol) : [];
   const undated = lots.filter(({ purchaseDate }) => !purchaseDate).map(({ symbol }) => symbol);
@@ -115,7 +120,7 @@ export function JoinLast({ state, held, account, of, notice, error, onBack, fini
               <TickerRow
                 key={row.symbol} symbol={row.symbol} company={`${formatShares(sharesOf(held))} shares`}
                 value={priced ? moneyNamed(row.currentPrice, currencyOf(row)) : 'No price'}
-                sub={priced ? move?.text : 'Saved'} subTone={priced && move?.known ? toneOf(pct!) : undefined}
+                sub={priced ? move?.text : !unsaved ? undefined : unsaved.includes(row.symbol) ? 'Not saved yet' : 'Saved'} subTone={priced && move?.known ? toneOf(pct!) : undefined}
               />
             );
           })}
@@ -124,11 +129,11 @@ export function JoinLast({ state, held, account, of, notice, error, onBack, fini
     ) : lined ? <AgainstIndexCard holdings={rows} account={account} plain onDrawn={setDrawn} />
     : <SoFar rows={rows} />;
 
-  const title = count > 0 ? (lined && drawn ? 'Your line is ready' : holdingsIn(count)) : held?.size ? holdingsIn(held.size) : 'You are set up';
+  const title = count > 0 ? (lined && drawn ? 'Your line is ready' : unsaved?.length === 0 ? holdingsIn(count) : holdingsNamed(count)) : held?.size ? holdingsIn(held.size) : 'You are set up';
   return (
     <JoinLayout
       step={of} of={of} title={title} onBack={error ? onBack : undefined} notice={notice} error={error} picture={picture}
-      sub={count === 0 && !held?.size ? 'Your line starts with your first holding' : undefined}
+      sub={count === 0 && !held?.size ? 'Your line starts with your first holding' : unsaved?.length ? (unsaved.length === count ? 'Not saved yet' : `${unsaved.length} not saved yet`) : undefined}
     >
       {allPriced && askDay ? (
         <ListCard label="Add the day you bought">

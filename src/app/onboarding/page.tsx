@@ -902,8 +902,8 @@ export default function OnboardingPage() {
     // ({demo:true}) responses are expected and never count as failures.
     const realFailures: string[] = [];
 
-    // The last screen has no list of names to change, so one the server turns down there is said once and then left
-    // out. A failed read, a lost sign-in or a server fault still stops the finish, as anywhere else.
+    // The last screen has no list of names to change, so one the server refuses for good there is said once and then
+    // left out. A failed read or lookup, a lost sign-in or a server fault still stops the finish, as anywhere else.
     const turnedDown: string[] = [];
 
     // Post one watchlist item; returns 'ok' | 'demo' | 'failed'. Demo never blocks completion.
@@ -926,7 +926,7 @@ export default function OnboardingPage() {
         const outcome = classifySaveResponse({ ok: res.ok, body, duplicatePattern: /already in your watchlist/i });
         if (outcome === 'failed') {
           console.error(`Failed to add ${item.symbol} to watchlist:`, body?.error || `HTTP ${res.status}`);
-          if (onLast && res.status === 400) {
+          if (onLast && body?.refused === true) {
             turnedDown.push(item.symbol);
             return 'ok';
           }

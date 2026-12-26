@@ -106,7 +106,8 @@ for (const width of [320, 375, 1280]) {
     await expect(bar).toHaveAttribute('aria-valuetext', '4 of 5');
     await skip.click();
     await expect(bar).toHaveAttribute('aria-valuetext', '5 of 5');
-    await expect(page.getByRole('heading', { level: 1, name: /^Your (4 holdings are in|line is ready)$/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /^Your (4 holdings|line is ready)$/ })).toBeVisible();
+    await expect(page.getByText('Not saved yet').first()).toBeVisible();
     await shot('setup-brought-last');
   });
 }

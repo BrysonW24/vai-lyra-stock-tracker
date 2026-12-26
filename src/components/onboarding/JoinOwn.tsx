@@ -122,10 +122,11 @@ export function JoinOwn({ state, update, held, saved, account, step, of, notice,
   });
 
   /** On with nothing more: what was typed and not saved goes, what was here before setup stays. */
+  const stays = portfolio.filter(({ symbol, quantity }) => saved(symbol) || (!typedHere.has(symbol) && Boolean(quantity && quantity > 0)));
   const skip = () => {
     if (file.saving) return;
     file.reset();
-    settled(portfolio.filter(({ symbol, quantity }) => saved(symbol) || (!typedHere.has(symbol) && Boolean(quantity && quantity > 0))));
+    settled(stays);
   };
   const show = (next: View) => {
     setProblem(null);
@@ -397,8 +398,8 @@ export function JoinOwn({ state, update, held, saved, account, step, of, notice,
                         <p className="text-sub text-ink-2"><Sentences plain headline="Already held." lines={['Your saved figures will stay as they are.']} /></p>
                       ) : (
                         <div className="grid grid-cols-2 items-start gap-[12px]">
-                          <TextField label={<>Shares<span className="sr-only"> of {symbol}</span></>} inputMode="decimal" value={amount('quantity')} onChange={(raw) => edit(symbol, 'quantity', raw)} error={wrong('quantity')} />
-                          <TextField label={<>Average price paid<span className="sr-only"> for {symbol}</span></>} inputMode="decimal" placeholder={currency} value={amount('averageBuyPrice')} onChange={(raw) => edit(symbol, 'averageBuyPrice', raw)} error={wrong('averageBuyPrice')} />
+                          <TextField label={<>Shares <span className="sr-only">of {symbol}</span></>} inputMode="decimal" value={amount('quantity')} onChange={(raw) => edit(symbol, 'quantity', raw)} error={wrong('quantity')} />
+                          <TextField label={<>Average price paid <span className="sr-only">for {symbol}</span></>} inputMode="decimal" placeholder={currency} value={amount('averageBuyPrice')} onChange={(raw) => edit(symbol, 'averageBuyPrice', raw)} error={wrong('averageBuyPrice')} />
                         </div>
                       )}
                       <RowActions><TextAction label="Remove" ariaLabel={`Remove ${symbol}`} onClick={() => remove(symbol)} /></RowActions>
@@ -424,9 +425,12 @@ export function JoinOwn({ state, update, held, saved, account, step, of, notice,
         <Action wide onClick={choose}>Load your CommSec file</Action>
         <Action wide quiet onClick={typeOne}>Type a holding</Action>
       </div>
-      <ListCard label="I own nothing yet">
-        <PlainRow tall chevron icon={Sprout} group="discover" name="I own nothing yet" second="Go on without a holding" onClick={skip} />
-      </ListCard>
+      {/* Not beside holdings that going on would keep: it would say the opposite of what it does. */}
+      {stays.length ? null : (
+        <ListCard label="I own nothing yet">
+          <PlainRow tall chevron icon={Sprout} group="discover" name="I own nothing yet" second="Go on without a holding" onClick={skip} />
+        </ListCard>
+      )}
       {savedLine}
     </JoinLayout>
   );

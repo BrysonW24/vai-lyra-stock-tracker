@@ -134,7 +134,8 @@ describe('a broker file', () => {
     open();
     give(TRADES);
     await waitFor(() => expect(title()).toBe('2 holdings found'));
-    expect((await screen.findByRole('region', { name: 'Are these right?' })).textContent).toBe('CBA.AX BHP.AX');
+    // The card is there at once, reading its prices.
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Are these right?' }).textContent).toBe('CBA.AX BHP.AX'));
     expect(posted).toEqual([]);
     expect(now.portfolio).toEqual([]);
     press('These are mine');
@@ -248,13 +249,21 @@ describe('a holding typed in', () => {
     press('Skip');
     expect(now.portfolio).toEqual([DATED]);
   });
+
+  it('one brought from this device takes "I own nothing yet" away, since going on would keep it', () => {
+    open({ portfolio: [DATED] });
+    press('Back');
+    expect(title()).toBe('What do you own?');
+    expect(screen.queryByRole('button', { name: /^I own nothing yet/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Skip' })).toBeTruthy();
+  });
 });
 
 it('holdings brought from a look around are checked before they are saved', async () => {
   open({ portfolio: [DATED, { symbol: 'MSFT', quantity: 2, averageBuyPrice: 300 }] });
   expect(title()).toBe('2 holdings found');
   expect(page()).toContain('From your look around');
-  expect((await screen.findByRole('region', { name: 'Are these right?' })).textContent).toBe('NVDA MSFT');
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Are these right?' }).textContent).toBe('NVDA MSFT'));
   press('These are mine');
   await waitFor(() => expect(bar()).toBe('4 of 5'));
   expect(saveHoldings).toHaveBeenCalledTimes(1);
@@ -272,7 +281,7 @@ it('the goal is the fourth of five: Skip goes on, Back returns to what you own',
 });
 
 describe('the last screen', () => {
-  const last = (portfolio: OnboardingState['portfolio'], how?: Parameters<typeof open>[1]) => open({ firstQuestion: LAST_AT, portfolio }, how);
+  const last = (portfolio: OnboardingState['portfolio'], how?: Parameters<typeof open>[1]) => open({ firstQuestion: LAST_AT, portfolio }, { held: portfolio.map(({ symbol }) => symbol), ...how });
 
   it('calls the line ready once it is drawn, and Open Home finishes', async () => {
     last([DATED]);
@@ -312,6 +321,26 @@ describe('the last screen', () => {
     last([], { held: ['NVDA', 'MSFT'] });
     expect(title()).toBe('Your 2 holdings are in');
     expect(screen.queryByText('Example, not yours')).toBeNull();
+  });
+
+  it('says "in" and "Saved" only of what is in the book', async () => {
+    const TXN = { symbol: 'TXN', quantity: 15, averageBuyPrice: 150, purchaseDate: '2025-02-03' };
+    prices.of = {};
+    last([DATED, TXN], { held: [] });
+    // The line under the title, and each row once the prices are read.
+    await waitFor(() => expect(screen.getAllByText('Not saved yet').length).toBe(3));
+    expect(title()).toBe('Your 2 holdings');
+    expect(screen.queryByText('Saved')).toBeNull();
+    cleanup();
+    last([DATED, TXN], { held: ['NVDA'] });
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect([title(), screen.getAllByText('Not saved yet').length]).toEqual(['Your 2 holdings', 1]);
+    expect(screen.getByText(/^1 not saved/)).toBeTruthy();
+    cleanup();
+    last([DATED, TXN]);
+    expect((await screen.findAllByText('Saved')).length).toBe(2);
+    expect(title()).toBe('Your 2 holdings are in');
+    expect(page()).not.toContain('ot saved yet');
   });
 
   it('says what waits on Home, and that alerts need an account where there is none', () => {
