@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { CannotTry } from '@/components/practice/CannotTry';
 import { TryWithPretendMoney } from '@/components/practice/TryWithPretendMoney';
-import { Action, TickerRow, kitLabelClass } from '@/components/ScreenKit';
+import { Action, Tag, TickerRow, kitLabelClass } from '@/components/ScreenKit';
 import { Sentences } from '@/components/Sentences';
 import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { TryAgain } from '@/components/TryAgain';
@@ -57,15 +57,18 @@ function TheIdea({ idea, twoTaps, trying, cannotTry }: { idea: LoopIdea } & TryP
       </ul>
       {record ? (
         <p data-goal-next-facts className="text-sub text-ink-2">
-          <span className="block">{`${record.rose} of ${record.of} setups like this rose after costs in ${record.days} trading days`}</span>
-          <span className="block">{LIMIT_WORDS[record.mark]}</span>
+          <span className="block font-semibold text-ink">{`${record.rose} of ${record.of} setups like this rose after costs in ${record.days} trading days`}</span>
+          {/* The card's last line already says a past that held up promises nothing. */}
+          {record.mark === 'passed' ? null : <span className="block">{LIMIT_WORDS[record.mark]}</span>}
         </p>
       ) : null}
       {/* The name can be from the Strong list and the count is a rise rate: both carry the one line on what the score is worth. Outside the row, since it is a link. */}
       <ScoreLabel />
-      <div data-goal-next-risk className="text-sub text-ink-2">
-        <p className="font-semibold text-ink">What could go wrong</p>
-        {[...idea.risks, ...idea.cautions].map((risk) => <p key={risk}>{risk}</p>)}
+      <div data-goal-next-risk className="grid gap-[8px]">
+        <p className="text-sub font-semibold text-ink">What could go wrong</p>
+        <p className="flex flex-wrap gap-[8px]">
+          {[...idea.risks, ...idea.cautions].map((risk) => <Tag key={risk} kind="caution">{risk}</Tag>)}
+        </p>
       </div>
       <ul data-goal-next-sources className="grid gap-[2px] text-small text-ink-3">
         {idea.sources.map(ideaSource).map((line) => <li key={line} className="break-words">{line}</li>)}
@@ -96,8 +99,8 @@ function TheIdea({ idea, twoTaps, trying, cannotTry }: { idea: LoopIdea } & TryP
  * button then leads to that trade. With `twoTaps` the button's first tap opens the sheet and the second buys with
  * pretend money. A day without an idea says which kind of day it is. No order is placed either way.
  */
-export function GoalNextIdea({ read, reached = false, ...tryIt }: { read: CardIdea; /** The goal is met, so nothing is next for it: the name is only one to watch. */ reached?: boolean } & TryProps) {
-  const heading = reached ? 'One to watch' : 'Next for your goal';
+export function GoalNextIdea({ read, reached = false, ...tryIt }: { read: CardIdea; /** The goal is met, so nothing is next for it: it is called what Test an idea calls the same company. */ reached?: boolean } & TryProps) {
+  const heading = reached ? "Today's idea" : 'Next for your goal';
   const radar = <Action quiet href="/radar">Open radar</Action>;
   return (
     <section aria-label={heading} data-goal-next={read.state} className="mt-[12px] grid gap-[8px] border-t border-line pt-[12px]">

@@ -45,9 +45,17 @@ describe('the goal card’s one idea', () => {
     expect(said.compareDocumentPosition(within(part()).getByRole('button')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('is only one to watch once the goal is met', () => {
+  it('leaves out the limit line for a record that held up, since the last line says it', () => {
+    const read = idea();
+    if (read.state !== 'idea' || !read.idea.record) throw new Error('the sample idea has a count');
+    draw({ ...read, idea: { ...read.idea, record: { ...read.idea.record, mark: 'passed' } } });
+    expect([...part().querySelectorAll('[data-goal-next-facts] > span')].map((line) => line.textContent)).toEqual(['41 of 58 setups like this rose after costs in 20 trading days']);
+    expect(part().textContent!.match(/Past results do not predict/g)).toHaveLength(1);
+  });
+
+  it('is called Today\'s idea once the goal is met, as Test an idea calls it', () => {
     draw(idea(), { reached: true });
-    expect(screen.getByRole('region', { name: 'One to watch' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: "Today's idea" })).toBeTruthy();
     expect(screen.queryByText('Next for your goal')).toBeNull();
   });
 
