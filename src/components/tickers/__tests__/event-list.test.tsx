@@ -54,15 +54,19 @@ describe('deals and funding in the list', () => {
     const read = await eventsFor(database({ insider_buys: [buy('2026-12-10')] }), 'NVDA', NOW);
     expect(read).toMatchObject({ items: [{ kind: 'funding', day: '2026-12-02' }], filings: 'read' });
     render(<EventList symbol="NVDA" {...read} />);
-    expect(document.body.textContent).toContain('Deals and funding are from the last 30 days of SEC filings only.');
+    expect(document.body.textContent).toContain('Deals and funding are from SEC filings in the last 30 days only.');
   });
 
-  it('says they are missing when the filings were not read, and nothing for a company Lyra never reads them for', async () => {
+  it('says they are missing when the filings were not read, and that Lyra does not read them for a company it does not scan', async () => {
     const read = await eventsFor(database({}), 'NVDA', NOW);
     expect(read.filings).toBe('unread');
     render(<EventList symbol="NVDA" {...read} />);
     expect(document.body.textContent).toContain('Deals and funding are missing here');
-    expect(await eventsFor(database({}), 'NWR', NOW)).not.toHaveProperty('filings');
+    cleanup();
+    const outside = await eventsFor(database({}), 'NWR', NOW);
+    expect(outside).not.toHaveProperty('filings');
+    render(<EventList symbol="NWR" {...outside} />);
+    expect(document.body.textContent).toContain("Lyra does not read this company's filings for deals or funding.");
   });
 });
 

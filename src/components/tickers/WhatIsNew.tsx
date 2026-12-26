@@ -1,8 +1,9 @@
 import { Suspense } from 'react';
 import { HeadlineRow, ListCard } from '@/components/ScreenKit';
+import type { FiledNote } from '@/components/tickers/filed-items';
 import { dotsFor, readDoing } from '@/components/tickers/read-doing';
 import { eventsNow, readEvents, type EventsRead } from '@/components/tickers/read-events';
-import { readNewRows, readNoneFiled, readRowsWithResults, resultsMayCome } from '@/components/tickers/read-new';
+import { readFiledNote, readNewRows, readRowsWithResults, resultsMayCome } from '@/components/tickers/read-new';
 import type { NewItem } from '@/components/tickers/what-is-new';
 
 /**
@@ -38,12 +39,11 @@ export function WhatIsNewCard({ items, numbers = {}, olderHref, foot }: { items:
  * A name whose accounts were not kept shows its other rows at once, and its results join them when the page has read them.
  */
 export async function WhatIsNew({ symbol }: { symbol: string }) {
-  const [items, more, all, none] = await Promise.all([readNewRows(symbol), resultsMayCome(symbol), readEvents(symbol).catch(() => null), readNoneFiled(symbol)]);
-  const foot = none ? [none] : undefined;
+  const [items, more, all, note] = await Promise.all([readNewRows(symbol), resultsMayCome(symbol), readEvents(symbol).catch(() => null), readFiledNote(symbol)]);
   const olderHref = olderPage(symbol, items, all);
   const numbers = items.length ? dotsFor(symbol, await readDoing(symbol), items).rows : {};
-  const card = <WhatIsNewCard items={items} numbers={numbers} olderHref={olderHref} foot={foot} />;
-  return more ? <Suspense fallback={card}><WithResults symbol={symbol} numbers={numbers} olderBefore={olderHref} foot={foot} /></Suspense> : card;
+  const card = <WhatIsNewCard items={items} numbers={numbers} olderHref={olderHref} foot={under(note, items, olderHref)} />;
+  return more ? <Suspense fallback={card}><WithResults symbol={symbol} numbers={numbers} olderBefore={olderHref} note={note} /></Suspense> : card;
 }
 
 /**
@@ -51,12 +51,17 @@ export async function WhatIsNew({ symbol }: { symbol: string }) {
  * them, so the full list is looked at again. When that second look fails, in whole or in part, the first answer stands:
  * the row never goes away because a read did not come back.
  */
-async function WithResults({ symbol, numbers, olderBefore, foot }: { symbol: string; numbers: Record<string, number>; olderBefore?: string; foot?: string[] }) {
+async function WithResults({ symbol, numbers, olderBefore, note }: { symbol: string; numbers: Record<string, number>; olderBefore?: string; note: FiledNote | null }) {
   const items = await readRowsWithResults(symbol);
   const all = await eventsNow(symbol).catch(() => null);
   const sure = all !== null && all.failed.length === 0 && !all.old;
-  return <WhatIsNewCard items={items} numbers={numbers} olderHref={olderPage(symbol, items, all) ?? (sure ? undefined : olderBefore)} foot={foot} />;
+  const olderHref = olderPage(symbol, items, all) ?? (sure ? undefined : olderBefore);
+  return <WhatIsNewCard items={items} numbers={numbers} olderHref={olderHref} foot={under(note, items, olderHref)} />;
 }
+
+/** The note goes under the card's rows. Only "none found" is worth a card with no row in it. */
+const under = (note: FiledNote | null, items: readonly NewItem[], olderHref: string | undefined) =>
+  note && (note.alone || items.length > 0 || olderHref) ? note.lines : undefined;
 
 /** The page of every event, when it has something this card does not. */
 function olderPage(symbol: string, items: readonly NewItem[], all: EventsRead | null): string | undefined {

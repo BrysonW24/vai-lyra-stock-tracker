@@ -20,6 +20,13 @@ export function byYear(items: readonly NewItem[]): { year: string; items: NewIte
 const joined = (kinds: readonly string[]) => [kinds.slice(0, -1).join(', '), kinds.at(-1)].filter(Boolean).join(' and ');
 const listed = (kinds: readonly string[]) => joined(kinds).replace(/^./, (c) => c.toUpperCase());
 
+/** Why the list has the deals and funding it has, or none. */
+const FILINGS_SAID = {
+  read: 'Deals and funding are from SEC filings in the last 30 days only.',
+  unread: 'Deals and funding are missing here: Lyra has no list of its SEC filings to hand.',
+  never: "Lyra does not read this company's filings for deals or funding.",
+};
+
 /** What did not load, and Try again, which asks for the whole page again, so the page needs it once. */
 function Trouble({ headline, line, again = true }: { headline: string; line: string; again?: boolean }) {
   return (
@@ -52,7 +59,7 @@ export function EventList({ symbol, items, failed, old: oldKinds = [], cut, fili
       {oldDay && (missing.length === 0 || onlyResults) ? <LastGood headline={oldHeadline} day={dayWords(oldDay)} /> : null}
       {oldDay && missing.length > 0 && !onlyResults ? <p className="px-[4px] text-xs text-ink-3">{`${oldHeadline} The ones here were read on ${dayWords(oldDay)}.`}</p> : null}
       {items.length === 0 && missing.length === 0 && !old && !oldDay && !waiting ? (
-        <EmptyState line={`Nothing stored about ${symbol} yet`} second="Lyra lists insider purchases, US government contracts, results, deals and funding here." />
+        <EmptyState line={`Nothing stored about ${symbol} yet`} second="Lyra lists insider purchases, US government contracts and results here." />
       ) : null}
       {byYear(items).map(({ year, items: rows }) => (
         <ListCard key={year} title={year}>
@@ -65,7 +72,7 @@ export function EventList({ symbol, items, failed, old: oldKinds = [], cut, fili
       {onlyResults ? trouble : null}
       {old && missing.length === 0 ? <Trouble headline="The newest results did not load." line={old} again={!oldDay} /> : null}
       {old && missing.length > 0 ? <p className="px-[4px] text-xs text-ink-3">{old}</p> : null}
-      {filings ? <p className="px-[4px] text-xs text-ink-3">{filings === 'read' ? 'Deals and funding are from the last 30 days of SEC filings only.' : 'Deals and funding are missing here: Lyra has no list of its SEC filings to hand.'}</p> : null}
+      <p className="px-[4px] text-xs text-ink-3">{FILINGS_SAID[filings ?? 'never']}</p>
       {cut ? <p className="px-[4px] text-xs text-ink-3">Only the newest of each kind are listed.</p> : null}
       <SourceLine source={sources.length > 0 ? sources.join(' · ') : undefined} />
     </>
