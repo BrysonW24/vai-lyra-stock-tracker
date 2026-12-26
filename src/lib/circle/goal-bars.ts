@@ -12,13 +12,16 @@ export interface BarsInput {
   height: number;
 }
 
+/** "rose" is above the cost, "fell" is below nothing, "flat" is between the two: up, but not by more than it costs. */
+export type SetupKind = 'rose' | 'fell' | 'flat';
+export const setupKind = (move: number, cost: number): SetupKind => (move > cost ? 'rose' : move < 0 ? 'fell' : 'flat');
+
 export interface Bar {
   x: number;
   y: number;
   width: number;
   height: number;
-  /** "rose" is above the cost, "fell" is below nothing, "flat" is between the two: up, but not by more than it costs. */
-  kind: 'rose' | 'fell' | 'flat';
+  kind: SetupKind;
   move: number;
 }
 
@@ -54,7 +57,7 @@ export function barsLayout({ moves, cost, width, height }: BarsInput): BarsLayou
       y: move >= 0 ? Math.max(0, zero - tall) : zero,
       width: barWidth,
       height: tall,
-      kind: move > cost ? 'rose' : move < 0 ? 'fell' : 'flat',
+      kind: setupKind(move, cost),
       move,
     };
   });

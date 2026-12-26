@@ -1,0 +1,8 @@
+{
+  "title": "Test an idea is easier to read at a glance",
+  "highlights": [
+    "Past setups that rose are now green and stand above the line, and those that fell are red and hang below it.",
+    "Your goal's bar is now blue, as it is on your goal page."
+  ],
+  "bump": "patch"
+}
