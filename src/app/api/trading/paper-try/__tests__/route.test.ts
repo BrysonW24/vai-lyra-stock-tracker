@@ -401,7 +401,7 @@ describe('what each amount buys', () => {
   it("is worked out in the account's own currency, at a rate with its day", async () => {
     db.currency = 'AUD';
     const answer = await offer();
-    expect(answer).toMatchObject({ account: 'AUD', currency: 'USD', priceFrom: 'Yahoo Finance', rate: { rate: 1.5, day: '2026-12-23' } });
+    expect(answer).toMatchObject({ account: 'AUD', currency: 'USD', priceFrom: 'Yahoo Finance', priceDay: '2026-12-24', rate: { rate: 1.5, day: '2026-12-23' } });
     for (const size of answer.sizes) {
       expect(size.cost).toBeLessThanOrEqual(size.amount!);
       expect(size.cost).toBeCloseTo(size.costOwn * 1.5, 1);

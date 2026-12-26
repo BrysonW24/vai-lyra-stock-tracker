@@ -4,7 +4,7 @@
     "Each alert on Practice trading says when it was raised.",
     "The status, positions and pnl commands name the source of their prices and the day they are from.",
     "The goal pictures say which close your share prices are from.",
-    "The dollar view of a pretend trade says where the share price came from."
+    "A pretend trade and its dollar view name the source and day of the share price."
   ],
   "bump": "patch"
 }
