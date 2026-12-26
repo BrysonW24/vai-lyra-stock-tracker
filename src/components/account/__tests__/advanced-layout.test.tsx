@@ -88,8 +88,9 @@ describe('Advanced layout', () => {
     expect(within(sheet).getByRole('alert').textContent).toBe('PINs do not match.');
     fireEvent.change(within(sheet).getByLabelText('Confirm PIN'), { target: { value: '1234' } });
     await act(async () => fireEvent.click(within(sheet).getByRole('button', { name: 'Turn on lock' })));
+    // The PIN is hashed off the main thread, so the page is waited for here and in the test that cannot save.
+    expect((await screen.findByRole('status')).textContent).toBe('Lock is on Lyra asks for this PIN when it opens on this device.');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('status').textContent).toBe('Lock is on Lyra asks for this PIN when it opens on this device.');
     const lock = screen.getByRole('button', { name: 'Device lock' });
     expect(document.getElementById((lock.getAttribute('aria-describedby') ?? '').split(' ')[0])?.textContent).toBe('On');
     // Open again: the sheet now offers the one way back, and no PIN boxes.
@@ -128,13 +129,13 @@ describe('Advanced layout', () => {
     };
     Object.defineProperty(window.localStorage, 'setItem', { configurable: true, writable: true, value: refuse });
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Turn on lock' })));
-    expect(screen.getByRole('alert').textContent).toBe('Not saved Check browser storage permissions and try again.');
+    expect((await screen.findByRole('alert')).textContent).toBe('Not saved Check browser storage permissions and try again.');
     expect(screen.getByText('Nothing was changed.')).toBeTruthy();
     expect((screen.getByLabelText('Set PIN') as HTMLInputElement).value).toBe('1234');
     Object.defineProperty(window.localStorage, 'setItem', { configurable: true, writable: true, value: keep });
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
+    expect((await screen.findByRole('status')).textContent).toContain('Lock is on');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('status').textContent).toContain('Lock is on');
   });
 
   it('takes the tour the way the account menu does', async () => {
