@@ -226,13 +226,13 @@ export function LiveWire({
       {empty ? (
         unread.length > 0 ? (
           <>
-            <Notice kind="trouble" headline="The wire could not be read just now" />
+            <Notice kind="trouble" headline="Latest news could not be read just now" />
             <TryAgain />
           </>
         ) : solo ? (
-          <Notice headline="Nothing on the wire" lines={['Solo keeps no history of signal changes and has no news feed.', 'Coming dates are in Calendar.']} />
+          <Notice headline="Nothing here" lines={['Solo keeps no history of signal changes and has no news feed.', 'Coming dates are in Calendar.']} />
         ) : (
-          <Notice headline="Nothing on the wire yet" lines={['Signal changes appear after the next scan.', 'Headlines and dates appear as Lyra reads them.']} />
+          <Notice headline="Nothing here yet" lines={['Signal changes appear after the next scan.', 'Headlines and dates appear as Lyra reads them.']} />
         )
       ) : failedTab ? (
         <>
@@ -243,7 +243,7 @@ export function LiveWire({
         <>
           {mine
             ? <Notice headline={names.length > 0 ? 'No matching items for your names.' : 'You have no names here yet'} lines={names.length > 0 ? undefined : ['Names you watch or hold appear here.']} />
-            : <Notice headline="Nothing of this kind on the wire." />}
+            : <Notice headline="Nothing of this kind yet" />}
           {mine && <Action quiet wide onClick={() => setScope('all')}>Show everything</Action>}
         </>
       ) : (

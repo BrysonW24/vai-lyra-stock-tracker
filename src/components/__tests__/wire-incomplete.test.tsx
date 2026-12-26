@@ -44,7 +44,7 @@ describe('a wire with rows and a failed read', () => {
     expect(failed.textContent).toContain('Events unavailable');
     expect(failed.textContent!.replace(/\s+/g, ' ')).toContain('Lyra could not read the calendar. Signals and news are still shown under All.');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
-    expect(screen.queryByText('Nothing of this kind on the wire.')).toBeNull();
+    expect(screen.queryByText('Nothing of this kind yet')).toBeNull();
   });
 
   it('names both when two reads failed', async () => {

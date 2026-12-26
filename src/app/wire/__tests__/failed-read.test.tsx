@@ -22,7 +22,7 @@ afterEach(cleanup);
 describe('an empty wire', () => {
   it('says nothing is there yet when every read worked', async () => {
     render(await WirePage());
-    expect(screen.getByText('Nothing on the wire yet')).toBeTruthy();
+    expect(screen.getByText('Nothing here yet')).toBeTruthy();
   });
 
   it.each([
@@ -32,7 +32,7 @@ describe('an empty wire', () => {
   ])('says it could not be read when the %s read failed', async (_what, broken) => {
     Object.assign(reads, broken);
     render(await WirePage());
-    expect(screen.getByText(/The wire could not be read just now/)).toBeTruthy();
-    expect(screen.queryByText('Nothing on the wire yet')).toBeNull();
+    expect(screen.getByText(/Latest news could not be read just now/)).toBeTruthy();
+    expect(screen.queryByText('Nothing here yet')).toBeNull();
   });
 });

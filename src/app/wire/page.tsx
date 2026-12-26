@@ -81,7 +81,7 @@ export default async function WirePage() {
 
   return (
     <AppShell data={data}>
-      <div className="mb-3"><PageHeader title="Latest news" sub="Signal changes and headlines, newest first" /></div>
+      <div className="mb-3"><PageHeader title="Latest news" sub="Signal changes, headlines and events, newest first" /></div>
       <div className="pb-28 xl:pb-6">
         <LiveWire
           book={bookFor(data)}

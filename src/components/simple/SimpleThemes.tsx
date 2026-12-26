@@ -8,7 +8,7 @@ import { SimpleSection } from '@/components/simple/SimpleSection';
 import { TryAgain } from '@/components/TryAgain';
 import { dayLabel, sessionDayWords, withinTheWeek } from '@/lib/local-day';
 import { formatMove } from '@/lib/updates/flat-band';
-import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
+import { WORLD_INSTRUMENTS, WORLD_THEMES } from '@/lib/world/instruments';
 import { readThemeRanksOrLast, type ThemeRanks } from '@/lib/world/theme-ranks';
 
 /**
@@ -22,6 +22,13 @@ const THEMES = [
   { id: 'cybersecurity', name: 'Cyber', slug: 'cybersecurity' },
   { id: 'quantum', name: 'Quantum', slug: 'quantum-computing' },
 ] as const;
+
+/** The page that holds a theme, by the label the ranks give it. A step of the AI chain is part of AI's page. */
+export function themePage(label: string): string {
+  const id = Object.keys(WORLD_THEMES).find((theme) => WORLD_THEMES[theme] === label);
+  const theme = THEMES.find((each) => each.id === id || (each.id === 'ai' && id?.startsWith('ai-')));
+  return theme ? `/themes/${theme.slug}` : '/themes';
+}
 
 /**
  * Where the card's figures are from, said on the card: the closes Lyra's own job records each market day from Yahoo

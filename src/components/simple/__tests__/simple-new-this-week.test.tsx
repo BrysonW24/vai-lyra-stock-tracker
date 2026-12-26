@@ -3,6 +3,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { newThemeLabel, SimpleNewThisWeek, themeInWords } from '@/components/simple/SimpleNewThisWeek';
+import { getSmallCapCompanies, getThemes } from '@/lib/world-radar';
 import { shortThemeLabel, WORLD_THEME_SHORT, WORLD_THEMES } from '@/lib/world/instruments';
 
 afterEach(cleanup);
@@ -11,7 +12,7 @@ const names = () => screen.getAllByRole('link').map((link) => link.getAttribute(
 
 it('draws the three counts in the drawn words, with the day they count from and their sources', () => {
   render(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps: ['AAA', 'BBB', 'CCC'], contracts: 2, themes: ['Quantum'] }} />);
-  expect(tiles()).toEqual([['3', 'Small caps turning up', '/small-caps'], ['2', 'Government contracts', '/awards'], ['1', 'New theme: quantum', '/themes']]);
+  expect(tiles()).toEqual([['3', 'Small caps turning up', '/small-caps'], ['2', 'Government contracts', '/awards'], ['1', 'New theme: quantum', '/themes/quantum-computing']]);
   expect(names()).toEqual(['3 small companies newly turning up: AAA, BBB, CCC', "2 new US government contracts to companies Lyra follows, among the week's largest", '1 theme new in the top five by price: quantum']);
   expect(screen.getByText('Since Fri 11 Dec')).toBeTruthy();
   expect(screen.getByText('Scan and themes: Lyra · Contracts: USAspending')).toBeTruthy();
@@ -41,7 +42,7 @@ it('offers Try again only when something did not load, or the themes are from an
   expect(again()).toBeTruthy();
   rerender(<SimpleNewThisWeek week={{ ...week, themesTo: '2026-12-17' }} />);
   expect(again()).toBeTruthy();
-  expect(tiles()[2]).toEqual(['1', 'New themes to Thu 17 Dec', '/themes']);
+  expect(tiles()[2]).toEqual(['1', 'New themes to Thu 17 Dec', '/themes/quantum-computing']);
   expect(names()[2]).toBe('1 theme new in the top five by price, to Thu 17 Dec: quantum');
 });
 
@@ -70,6 +71,28 @@ it('names every theme Lyra has today on its tile, in words the tile can hold', (
   expect(Object.keys(WORLD_THEME_SHORT).filter((theme) => !WORLD_THEMES[theme])).toEqual([]);
   expect(shortThemeLabel('Cybersecurity')).toBe('Cyber');
   expect(shortThemeLabel('Quantum')).toBe('Quantum');
+});
+
+it('opens the page of the one small company turning up, and the list for none, several or a failed read', () => {
+  const opens = (smallCaps: string[] | null) => {
+    render(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps, contracts: 0, themes: [] }} />);
+    const page = tiles()[0]![2];
+    cleanup();
+    return page;
+  };
+  const [one, two] = getSmallCapCompanies().map((company) => company.symbol);
+  expect(opens([one!])).toBe(`/small-caps/${one}`);
+  expect([opens([]), opens([one!, two!]), opens(null)]).toEqual(['/small-caps', '/small-caps', '/small-caps']);
+});
+
+it('opens the page of the one new theme, for every theme Lyra ranks', () => {
+  for (const label of Object.values(WORLD_THEMES)) {
+    render(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps: [], contracts: 0, themes: [label] }} />);
+    const page = tiles()[2]![2]!;
+    expect(getThemes().map((theme) => `/themes/${theme.slug}`), label).toContain(page);
+    if (label.startsWith('AI')) expect(page).toBe('/themes/agi-infrastructure');
+    cleanup();
+  }
 });
 
 it('leaves a later theme with a word too long for the tile to the figure, and still says it', () => {
