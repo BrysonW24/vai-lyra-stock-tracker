@@ -63,14 +63,14 @@ describe('a read of the practice account that fails after one has worked', () =>
       return new Response(null, { status: 404 });
     }));
     render(<PaperBotView />);
-    await screen.findByText('$5,199');
+    await screen.findByText('$5,199.00');
     expect(screen.queryByText(STALE)).toBeNull();
 
     works = false;
     await vi.advanceTimersByTimeAsync(15_000);
     expect((await screen.findByText(STALE)).getAttribute('role')).toBe('status');
     // The last reading is still there to read.
-    expect(screen.getByText('$5,199')).toBeTruthy();
+    expect(screen.getByText('$5,199.00')).toBeTruthy();
 
     works = true;
     await vi.advanceTimersByTimeAsync(15_000);
@@ -90,7 +90,7 @@ describe('a read of the practice account that fails after one has worked', () =>
       return new Response(null, { status: 404 });
     }));
     render(<PaperBotView />);
-    await screen.findByText('$5,199');
+    await screen.findByText('$5,199.00');
     works = false;
     await vi.advanceTimersByTimeAsync(15_000);
     expect(await screen.findByText(STALE)).toBeTruthy();
@@ -117,7 +117,7 @@ describe('a practice account left open in a hidden tab', () => {
       return Response.json({ flags: [], channels: [] });
     }));
     render(<PaperBotView />);
-    await screen.findByText('$5,199');
+    await screen.findByText('$5,199.00');
     expect(asked).toBe(1);
 
     show('hidden');

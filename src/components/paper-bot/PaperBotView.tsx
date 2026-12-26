@@ -3,7 +3,7 @@
 import { quoteWhen, quoteWhenWords } from '@/lib/price-as-of';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, Terminal } from 'lucide-react';
-import { Action, KeyValueLine, ListCard, Notice } from '@/components/ScreenKit';
+import { Action, KeyValueLine, ListCard, Notice, Tag } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { formatSignedPercent } from '@/lib/format';
@@ -300,6 +300,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
 
   return <div className="mx-auto max-w-xl space-y-3 pb-8">
     <PageHeader title={form ? 'Practice trade' : 'Practice account'} onBack={form ? exit : undefined} />
+    <p className="px-1"><Tag>Pretend money</Tag></p>
     {form ? <>
       {tour && <Notice headline="Practice tour." lines={["The price and checks are examples.", "No fill is saved."]} />}
       {unsaved && <Notice kind="caution" headline={NOT_SAVED.headline} lines={NOT_SAVED.lines} link={NOT_SAVED.link} />}
@@ -375,7 +376,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
         )}
       </PaperAccountPanel>
     </>}
-    <p className="text-center text-xs text-ink-3">Pretend money, real prices. No broker, no real orders.{' '}
+    <p className="text-center text-xs text-ink-3">No real money and no real order.{' '}
       <button className="min-h-[44px] text-blue-info underline" type="button" onClick={() => setShowHow(true)}>How it works</button></p>
     <Sheet open={showHow} title="How it works" onClose={() => setShowHow(false)}>
       <div className="space-y-3">

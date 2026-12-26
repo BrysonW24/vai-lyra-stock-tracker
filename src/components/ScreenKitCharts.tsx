@@ -303,13 +303,13 @@ export type SplitPart = { name: string; share: number; tone: SeriesSlot | 'posit
  * that did not pass: it differs by shape, never by red, the founder, 24 Dec 2026). 8px high, 2px between
  * parts. The bar names nothing itself, so the rows under it carry the names and figures; `label` says the
  * same to a screen reader ("NVDA 34%, BHP.AX 27%, ..." or "Passes 4 of 5 checks"). A part with no share is
- * left out.
+ * left out. `tall` is 18px, where the bar is a card's own picture (practice-account-orders-v3.html).
  */
-export function SplitBar({ parts, label }: { parts: SplitPart[]; label: string }) {
+export function SplitBar({ parts, label, tall = false }: { parts: SplitPart[]; label: string; tall?: boolean }) {
   const shown = parts.filter((part) => Number.isFinite(part.share) && part.share > 0);
   if (shown.length === 0) return null;
   return (
-    <div role="img" aria-label={label} className="flex h-[8px] gap-[2px] overflow-hidden rounded-full">
+    <div role="img" aria-label={label} className={`flex gap-[2px] overflow-hidden ${tall ? 'h-[18px] rounded-[4px]' : 'h-[8px] rounded-full'}`}>
       {shown.map(({ name, share, tone }) => {
         const fill = tone === 'off' ? 'border-2 border-line-strong' : tone === 'positive' ? 'bg-positive' : tone === 'ink' ? 'bg-ink-2' : look(tone).bg;
         return <span key={name} data-part={name} className={`block min-w-[2px] basis-0 ${fill}`} style={{ flexGrow: share }} />;

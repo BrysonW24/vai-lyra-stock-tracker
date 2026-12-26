@@ -40,7 +40,7 @@ async function openDraft(...responses: (BotRun | Promise<Response>)[]) {
     return next instanceof Promise ? next : Response.json(next);
   });
   render(<PaperBotView />);
-  await screen.findByText('No practice trades yet.');
+  await screen.findByText('No pretend trades yet');
   expect(screen.queryByText(/Check the practice account before trying again/)).toBeNull();
   fireEvent.click(button('Propose a practice trade'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Ticker' }), { target: { value: 'msft' } });
