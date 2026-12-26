@@ -54,10 +54,12 @@ const button = (name: string) => screen.getByRole('button', { name });
 const words = (node: Element = document.body) => (node.textContent ?? '').replace(/\s+/g, ' ');
 const page = () => words();
 
+/** What a link that names a company opens the draft on. */
+const DRAFT = { symbol: 'NVDA', quantity: 10 };
+
 async function openForm(view: ReactElement) {
   render(view);
-  await screen.findByText('No pretend trades yet');
-  fireEvent.click(button('Propose a practice trade'));
+  await screen.findByRole('heading', { level: 1, name: 'Practice trade' });
 }
 
 async function review() {
@@ -79,11 +81,19 @@ describe('a practice fill by a reader who is not signed in, on a site with accou
     render(<PaperBotView guest />);
     await screen.findByText('No pretend trades yet');
     expect(screen.getByText('US$5,000.00')).toBeTruthy();
-    // The account page is as drawn: nothing about signing in until a trade is started.
-    expect(page()).not.toContain('not signed in');
+    // The account page says whose account this is, with the one place to go.
+    expect(screen.getByText('You are not signed in.')).toBeTruthy();
+    expect(page()).toContain('This is an example practice account.');
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
+    expect(page()).not.toContain('You are signed out.');
+    // The ticket keeps every trade, so it asks for the sign-in before a company is picked.
     fireEvent.click(button('Propose a practice trade'));
+    expect(screen.getByText('Sign in to keep a pretend trade.')).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    cleanup();
 
-    // As the form opens, with the one place to go.
+    // As the draft opens from a link that names a company, with the one place to go.
+    await openForm(<PaperBotView guest start={DRAFT} />);
     const notice = screen.getByText('You are not signed in.').closest('p')!;
     expect(words(notice)).toContain('A practice fill is saved to an account.');
     expect(words(notice)).toContain('A fill made now is not saved, and the practice account does not change.');
@@ -103,8 +113,15 @@ describe('a practice fill by a reader who is not signed in, on a site with accou
 
   it('is said when only the account reading knows nobody is signed in', async () => {
     serve({ ...empty, dataSource: 'demo', currency: 'USD', signedOut: true });
-    await openForm(<PaperBotView />);
-    expect(screen.getByText('You are not signed in.')).toBeTruthy();
+    render(<PaperBotView />);
+    // No account is drawn: the starting money is nobody's.
+    await screen.findByText('You are signed out.');
+    expect(page()).not.toMatch(/US\$5,000|No pretend trades yet/);
+    fireEvent.click(button('Propose a practice trade'));
+    expect(screen.getByText('Sign in to keep a pretend trade.')).toBeTruthy();
+    cleanup();
+    await openForm(<PaperBotView start={DRAFT} />);
+    expect(await screen.findByText('You are not signed in.')).toBeTruthy();
     await review();
     expect(page()).toContain('This fill will not be saved: you are not signed in.');
   });
@@ -122,7 +139,7 @@ describe('a practice fill by a reader who is not signed in, on a site with accou
 describe('a practice fill by a reader whose fills are kept', () => {
   it('says nothing about signing in or saving, from the form to the fill', async () => {
     serve(empty);
-    await openForm(<PaperBotView />);
+    await openForm(<PaperBotView start={DRAFT} />);
     expect(page()).not.toMatch(/not signed in|not saved/);
     const approve = await review();
     expect(page()).not.toMatch(/not signed in|not saved/);

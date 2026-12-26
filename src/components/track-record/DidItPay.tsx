@@ -41,11 +41,15 @@ const CAME_FROM: Record<string, string> = {
   radar: 'the radar',
   small_caps: 'small caps',
   ask: 'Ask',
-  message: 'a message',
+  // Only Test an idea keeps this one: its idea is the evening message's (LoopTry.tsx).
+  message: 'Test an idea',
   plan: 'your plan',
   own_idea: 'your own idea',
   goal_card: 'your goal card',
 };
+
+/** A read slower than this is told as a failed one. */
+const READ_LIMIT_MS = 20_000;
 
 /** Reads one trade once, and again on Try again. A reply that is not a whole one is a failed read. */
 export function useDidItPay(id: string): { read: DidItPayState; retry: () => void } {
@@ -53,7 +57,7 @@ export function useDidItPay(id: string): { read: DidItPayState; retry: () => voi
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
-    fetch(`/api/trading/pretend-trades/${encodeURIComponent(id)}`, { cache: 'no-store' })
+    fetch(`/api/trading/pretend-trades/${encodeURIComponent(id)}`, { cache: 'no-store', signal: AbortSignal.timeout(READ_LIMIT_MS) })
       .then((response) => response.json() as Promise<PretendTradeReply>)
       .then((reply) => {
         if (!live) return;
@@ -80,7 +84,7 @@ export function useTradePrices(id: string, wanted: boolean): PricesState {
   useEffect(() => {
     if (!wanted) return;
     let live = true;
-    fetch(`/api/trading/pretend-trades/${encodeURIComponent(id)}/prices`, { cache: 'no-store' })
+    fetch(`/api/trading/pretend-trades/${encodeURIComponent(id)}/prices`, { cache: 'no-store', signal: AbortSignal.timeout(READ_LIMIT_MS) })
       .then((response) => response.json() as Promise<TradePricesReply>)
       .then((reply) => {
         if (live) setPrices(reply?.state === 'ready' && reply.share && reply.index ? reply : { state: 'failed' });

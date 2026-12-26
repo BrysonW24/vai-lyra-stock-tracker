@@ -39,10 +39,9 @@ async function openDraft(...responses: (BotRun | Promise<Response>)[]) {
     if (!next) throw new Error('Unexpected paper request');
     return next instanceof Promise ? next : Response.json(next);
   });
-  render(<PaperBotView />);
-  await screen.findByText('No pretend trades yet');
+  // The draft opens from a link that names a company. The button opens the ticket (practice-ticket.test.tsx).
+  render(<PaperBotView start={{ symbol: 'NVDA', quantity: 10 }} />);
   expect(screen.queryByText(/Check the practice account before trying again/)).toBeNull();
-  fireEvent.click(button('Propose a practice trade'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Ticker' }), { target: { value: 'msft' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Shares' }), { target: { value: '3' } });
   expect(requests).toEqual([]);
@@ -82,7 +81,10 @@ it('uses the replacement review for approval and waits for the approved intent a
   );
   expect(button(approve)).toBeTruthy();
   fireEvent.click(button('Cancel'));
-  fireEvent.click(button('Propose a practice trade'));
+  await screen.findByText('No pretend trades yet');
+  expect(screen.queryByText(/Check the practice account before trying again/)).toBeNull();
+  cleanup();
+  render(<PaperBotView start={{ symbol: 'MSFT', quantity: 10 }} />);
   fireEvent.change(screen.getByRole('textbox', { name: 'Shares' }), { target: { value: '4' } });
   fireEvent.click(button('Review practice trade'));
   const consent = await screen.findByRole('button', { name: approve });

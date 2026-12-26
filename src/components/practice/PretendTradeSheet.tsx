@@ -7,6 +7,7 @@ import { DoneLine, Segmented, Sheet, TextField } from '@/components/ScreenKitFor
 import { levelOf, levelWrong, moreCouldFix, type LevelSide } from '@/components/practice/level';
 import { PinnedFoot } from '@/components/practice/PinnedFoot';
 import type { PlanToTry } from '@/components/practice/TryWithPretendMoney';
+import { forgetBuy, keepBuy, unansweredBuy, untilSettled, type SentBuy } from '@/components/practice/unanswered-buy';
 import { dayInWords } from '@/lib/local-day';
 import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 import type { DollarLine } from '@/lib/trading/paper-dollar';
@@ -45,17 +46,20 @@ interface Said {
 }
 type Step =
   | { at: 'reading' }
+  /** A buy sent from here before has no end the reader was told of, so that is found out first. */
+  | { at: 'settling' }
   /** What to press next: sign in, set a currency, or nothing but close when trying again now cannot help. */
   | { at: 'stopped'; said: Said; signIn?: boolean; needsCurrency?: boolean; wait?: boolean }
   | { at: 'ready'; offer: PaperTryOffer }
-  | { at: 'done'; shares: number; symbol: string; checks: PaperTryChecks | null };
+  /** `checks` left out: it was bought before the sheet was opened again. */
+  | { at: 'done'; shares: number; symbol: string; checks?: PaperTryChecks | null };
 
-type Refused = Partial<PaperTryNoOffer> & { ok: false; signIn?: boolean };
+export type Refused = Partial<PaperTryNoOffer> & { ok: false; signIn?: boolean };
 
 const Small = ({ children }: { children: ReactNode }) => <p className="text-center text-xs text-ink-3">{children}</p>;
 
 /** "7 shares", "1 share", "1,200 shares". */
-const sharesWords = (count: number) => `${count.toLocaleString('en-AU')} ${count === 1 ? 'share' : 'shares'}`;
+export const sharesWords = (count: number) => `${count.toLocaleString('en-AU')} ${count === 1 ? 'share' : 'shares'}`;
 /** "23 Dec". */
 const dayAndMonth = (day: string) => dayInWords(day).replace(/^\S+ /, '');
 
@@ -68,14 +72,43 @@ function countOf(text: string): number | null {
   return count >= 1 && count <= PAPER_BOT_MAX_SHARES ? count : null;
 }
 
-/** Null when no answer came back. One that is not Lyra's own, or was cut off, has no reason in it. */
-async function post<T>(body: unknown): Promise<{ status: number; answer: T | Refused } | null> {
+/** Longer than the server's own 30 seconds (the route's `maxDuration`): a buy it is still saving is never given up on. */
+export const ANSWER_LIMIT_MS = 35_000;
+
+/** Null when no answer came back, or none came in time. One that is not Lyra's own, or was cut off, has no reason in it. */
+export async function post<T>(body: unknown): Promise<{ status: number; answer: T | Refused } | null> {
   try {
-    const response = await fetch(ADDRESS, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const response = await fetch(ADDRESS, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ANSWER_LIMIT_MS) });
     return { status: response.status, answer: ((await response.json().catch(() => null)) ?? { ok: false }) as T | Refused };
   } catch {
     return null;
   }
+}
+
+/**
+ * What became of a buy whose end the reader was not told. Ask once it can no longer be on its way (`untilSettled`).
+ * "not yours" is kept all the same: the reader who made it may only be signed out for now.
+ */
+export async function whatBecameOf(sent: SentBuy): Promise<{ end: 'bought' | 'nothing' | 'not yours' } | { end: 'not known'; signIn?: boolean; said: Said }> {
+  const reply = await post<{ ok: true; bought: boolean }>({ action: 'bought', id: sent.id, symbol: sent.symbol, quantity: sent.quantity, token: sent.token });
+  if (reply?.answer.ok) return { end: reply.answer.bought ? 'bought' : 'nothing' };
+  const refused = reply?.answer as (Refused & { notYours?: boolean }) | undefined;
+  if (refused?.notYours) return { end: 'not yours' };
+  return {
+    end: 'not known', signIn: refused?.signIn,
+    said: { headline: refused?.reason ?? 'Lyra could not check your last buy just now.', lines: refused?.signIn ? undefined : ['Check your practice account before you try again.'] },
+  };
+}
+
+/**
+ * Whether a reply to a buy says for certain how it ended. One with no words of Lyra's own does not, since a timeout can
+ * come after the save, and nor does a failure part way or a save Lyra is not sure of.
+ */
+export function saysHowItEnded(reply: { status: number; answer: Extract<PaperTryFill, { ok: true }> | Refused } | null): boolean {
+  if (!reply) return false;
+  if (reply.answer.ok) return true;
+  const refused = reply.answer as Extract<PaperTryFill, { ok: false }> & Refused;
+  return Boolean(refused.reason) && (reply.status < 500 || reply.status === 503) && refused.saved !== 'unsure';
 }
 
 export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol: string; cameFrom: PaperIdea['cameFrom']; plan?: PlanToTry; onClose: () => void }) {
@@ -92,20 +125,40 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
   /** What the last press of buy came to, when it bought nothing. `look`: it may have, so buying again is not offered. */
   const [trouble, setTrouble] = useState<{ said: Said; look?: boolean } | null>(null);
   const asked = useRef(0);
+  /** The sheet is still up, so what comes back is seen. */
+  const here = useRef(true);
   const done = useRef<HTMLDivElement>(null);
   const said = useRef<HTMLDivElement>(null);
 
   const planned = plan?.shares !== undefined;
   const count = countOf(typed);
 
+  /** What became of a buy sent before. True: nothing was bought, so a new one can be offered. */
+  const settle = useCallback(async (sent: SentBuy, turn: number): Promise<boolean> => {
+    setStep({ at: 'settling' });
+    await untilSettled(sent);
+    if (turn !== asked.current) return false;
+    const became = await whatBecameOf(sent);
+    if (turn !== asked.current) return false;
+    if (became.end === 'not known') setStep({ at: 'stopped', signIn: became.signIn, said: became.said });
+    else if (became.end !== 'not yours') forgetBuy(sent.symbol);
+    if (became.end === 'bought') setStep({ at: 'done', shares: sent.quantity, symbol: sent.symbol });
+    return became.end === 'nothing' || became.end === 'not yours';
+  }, []);
+
   const read = useCallback(async (shares: number | null) => {
     const turn = ++asked.current;
+    const sent = unansweredBuy(symbol);
+    if (sent) {
+      if (!(await settle(sent, turn))) return;
+      setStep({ at: 'reading' });
+    }
     const reply = await post<PaperTryOffer>({ action: 'offer', symbol, ...(shares === null ? {} : { shares }) });
     if (turn !== asked.current) return;
     if (reply?.answer.ok) return setStep({ at: 'ready', offer: reply.answer });
     const refused = reply?.answer as Refused | undefined;
     setStep({ at: 'stopped', signIn: refused?.signIn, needsCurrency: refused?.needsCurrency, wait: refused?.wait, said: { headline: refused?.reason ?? 'Lyra could not read a price just now, so try again.' } });
-  }, [symbol]);
+  }, [symbol, settle]);
 
   // The first tap, and again when the number of shares is changed, once the typing rests.
   const first = useRef(true);
@@ -115,16 +168,19 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
     const timer = setTimeout(() => void read(planned ? count : null), wait);
     return () => clearTimeout(timer);
   }, [read, planned, count]);
-  useEffect(() => () => void (asked.current += 1), []);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+      asked.current += 1;
+    };
+  }, []);
 
   // The button that was pressed has gone, so a keyboard and a screen reader go to what took its place.
   useEffect(() => {
     if (step.at === 'done') done.current?.focus();
   }, [step.at]);
 
-  const close = () => {
-    if (!buying) onClose();
-  };
   /** Nothing is changed while it is buying, nor once it may have bought: a new check would offer to buy again. */
   const change = (make: () => void) => {
     if (buying || trouble?.look) return;
@@ -146,26 +202,32 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
     setTrouble(null);
     const [stopPrice, targetPrice] = [levelOf(stop), levelOf(target)];
     const perUnit = offer.rate?.rate ?? 1;
-    const reply = await post<Extract<PaperTryFill, { ok: true }>>({
+    const { id, symbol: name } = offer;
+    const order = { id, symbol: name, quantity: size.shares, token: size.token };
+    const answer = post<Extract<PaperTryFill, { ok: true }>>({
       action: 'buy',
-      id: offer.id,
-      symbol: offer.symbol,
-      quantity: size.shares,
-      token: size.token,
+      ...order,
       upTo: size.amount === null ? size.costOwn : Math.max(size.costOwn, size.amount / perUnit),
       idea: { cameFrom, ...(stopPrice ? { stopPrice } : {}), ...(targetPrice ? { targetPrice } : {}) },
     });
+    keepBuy({ ...order, settledAt: Date.now() + ANSWER_LIMIT_MS }, answer.then(saysHowItEnded));
+    const reply = await answer;
+    // Closed before the answer: nobody saw it, so the sheet finds out when it is opened again.
+    if (!here.current) return;
     if (reply?.answer.ok) {
+      forgetBuy(name);
       setStep({ at: 'done', shares: reply.answer.order.quantity, symbol: reply.answer.order.symbol, checks: reply.answer.checks });
     } else if (!reply || !(reply.answer as Refused).reason) {
       // Without words of Lyra's own it may have been saved: a timeout can come after the save.
       setTrouble({ look: true, said: { headline: 'Lyra did not get an answer.', lines: ['Check your practice account before you try again.'] } });
     } else {
       const refused = reply.answer as Extract<PaperTryFill, { ok: false }> & Refused;
+      const look = !saysHowItEnded(reply);
+      if (!look) forgetBuy(name);
       const said = { headline: refused.reason!, lines: refused.blocking?.map((check) => check.detail) };
       if (refused.signIn) setStep({ at: 'stopped', signIn: true, said });
       else {
-        setTrouble({ said, look: reply.status >= 500 && reply.status !== 503 || refused.saved === 'unsure' || refused.saved === 'already_filled' });
+        setTrouble({ said, look: look || refused.saved === 'already_filled' });
         // The price has moved, or the check is old: the same sheet with today's figures, to look at again.
         if (refused.checkAgain) await read(planned ? count : null);
       }
@@ -176,7 +238,7 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
   // One answer for the title and the body, so the second view's title is never over the trade.
   const second = dollar ? dollarOf(step, picked) : null;
   return (
-    <Sheet open title={second ? DOLLAR_TITLE : TITLE} onClose={close}>
+    <Sheet open title={second ? DOLLAR_TITLE : TITLE} onClose={onClose}>
       {second ? (
         <DollarView
           offer={second.offer}
@@ -189,6 +251,8 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
         />
       ) : step.at === 'reading' ? (
         <p role="status" className="py-3 text-sub text-ink-3">Reading the price and your practice cash...</p>
+      ) : step.at === 'settling' ? (
+        <p role="status" className="py-3 text-sub text-ink-3">Checking what became of your last buy...</p>
       ) : step.at === 'stopped' ? (
         <div className="space-y-3">
           <Notice kind="caution" headline={step.said.headline} lines={step.said.lines} />
@@ -228,19 +292,21 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
  * The share's code and each word of the company's name stay whole. Where the move does not fit beside them its day goes
  * to a second line, and on the narrowest phones it always does, so the name has the room.
  */
-const NAME_WHOLE = '[&_.flex-1]:min-w-min [&_.text-right]:min-w-min [&_.text-right]:shrink max-[374px]:[&_.text-right]:w-min';
+export const NAME_WHOLE = '[&_.flex-1]:min-w-min [&_.text-right]:min-w-min [&_.text-right]:shrink max-[374px]:[&_.text-right]:w-min';
 /** Breaks only before the day: "+0.4%" then "on Wednesday". "+0.4% today" stays together. */
-const breakBeforeDay = (move: string) => move.replace(/ (?!on |last )/g, '\u00a0');
+export const breakBeforeDay = (move: string) => move.replace(/ (?!on |last )/g, '\u00a0');
 
 /** The words on the left never squeeze a figure or a day onto two lines. */
 const WHOLE_FIGURES = '[&_[data-key-value]>b]:shrink-0 [&_[data-key-value]>b]:whitespace-nowrap';
 
-function Bought({ shares, symbol, checks }: { shares: number; symbol: string; checks: PaperTryChecks | null }) {
+export function Bought({ shares, symbol, checks }: { shares: number; symbol: string; checks?: PaperTryChecks | null }) {
   const fund = checks?.index ? FUND[checks.index] : null;
   return (
     <>
       <DoneLine>{shares.toLocaleString('en-AU')} {symbol} bought with pretend money</DoneLine>
-      {checks ? (
+      {checks === undefined ? (
+        <Action block href={RESULTS}>See it in Track Record</Action>
+      ) : checks ? (
         <>
           <div className={WHOLE_FIGURES}>
             <ListCard title="Lyra checks it for you">
@@ -384,11 +450,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
       </ul>
       <p data-price-from className="text-xs text-ink-3">Price from {offer.priceFrom}.</p>
       <ReasonTags reasons={offer.reasons} />
-      <section aria-label="What could go wrong" className="rounded-card bg-well px-[16px] py-[12px]">
-        <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">What could go wrong</h3>
-        <p className="mt-1 text-sub font-semibold text-ink">{offer.risk.fact}</p>
-        <p className="mt-[2px] text-xs text-ink-3">{offer.risk.from}</p>
-      </section>
+      <WhatCouldGoWrong risk={offer.risk} />
       {shares ? (
         <div data-field>
           <TextField
@@ -455,10 +517,21 @@ function LevelField({ label, side, typed, onType, price }: { label: string; side
 }
 
 /** "19%". A small part is never called 0%. */
-const percentWords = (percent: number) => (percent < 1 ? 'less than 1%' : `${Math.round(percent)}%`);
+/** The one fact against the trade, and where it is from. The practice ticket shows the same. */
+export function WhatCouldGoWrong({ risk }: { risk: PaperTryOffer['risk'] }) {
+  return (
+    <section aria-label="What could go wrong" className="rounded-card bg-well px-[16px] py-[12px]">
+      <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">What could go wrong</h3>
+      <p className="mt-1 text-sub font-semibold text-ink">{risk.fact}</p>
+      <p className="mt-[2px] text-xs text-ink-3">{risk.from}</p>
+    </section>
+  );
+}
+
+export const percentWords = (percent: number) => (percent < 1 ? 'less than 1%' : `${Math.round(percent)}%`);
 
 /** One share costs more than the amount: said plainly. The smallest amount that does buy one is the button below. */
-function TooDear({ offer, amount, whole }: { offer: PaperTryOffer; amount: number; whole: (amount: number) => string }) {
+export function TooDear({ offer, amount, whole }: { offer: PaperTryOffer; amount: number; whole: (amount: number) => string }) {
   // To the cent when whole dollars would read as the same figure twice.
   const one = Math.round(offer.oneCosts) > amount ? whole(offer.oneCosts) : moneyNamed(offer.oneCosts, offer.account);
   return <Notice kind="caution" headline={`One share costs ${one}.`} lines={[`That is more than ${whole(amount)}, so this buys nothing.`]} />;
@@ -473,7 +546,7 @@ const currencyNamed = (currency: string, count: 'one' | 'many' = 'many') => CURR
 /** What goes in front of an amount in this currency: "A$", "US$". */
 const signOf = (currency: string) => moneyNamed(0, currency).replace(/0.*$/, '');
 /** The rate to the four places the buy uses, so the figure shown is the figure used: "US$1 = A$1.5385". */
-const rateWords = (offer: PaperTryOffer, rate: number) => `${signOf(offer.currency)}1 = ${signOf(offer.account)}${rate.toFixed(4)}`;
+export const rateWords = (offer: PaperTryOffer, rate: number) => `${signOf(offer.currency)}1 = ${signOf(offer.account)}${rate.toFixed(4)}`;
 /** To the cent, with a half always up: 876.945 is 876.95, though a computer holds it a hair under. */
 const toCent = (value: number) => Math.round(value * 100 + 1e-6) / 100;
 

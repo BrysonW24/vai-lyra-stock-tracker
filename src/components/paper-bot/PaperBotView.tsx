@@ -12,6 +12,7 @@ import { orderPriceWords, type OrderPriceFrom } from '@/lib/mark-price';
 import { wholeMoneyNamed } from '@/lib/money-named';
 import { PaperAccountPanel, cashText, hasPaperTrades, sharePrice } from './PaperAccountPanel';
 import { loadAi } from '@/lib/account';
+import { PracticeTicket } from '@/components/practice/PracticeTicket';
 import { PaperTickerInput } from './PaperTickerInput';
 import { PracticeApprove, PracticeStopped, ReadLines } from './PracticeApprove';
 import { levelOf, levelWrong } from '@/components/practice/level';
@@ -38,6 +39,20 @@ const NOT_SAVED = {
   lines: ['A practice fill is saved to an account.', 'A fill made now is not saved, and the practice account does not change.'],
   link: { label: 'Sign in', href: '/auth/login' },
 };
+
+/** The account itself, for a reader whose sign-in has ended. A visitor who never signed in is told `VISITOR` instead. */
+const SIGNED_OUT = {
+  headline: 'You are signed out.',
+  link: { label: 'Sign in', href: '/auth/login' },
+};
+/** The account itself, for a visitor: the starting money on it is nobody's. */
+const VISITOR = {
+  headline: 'You are not signed in.',
+  lines: ['This is an example practice account.', 'Sign in to keep a pretend trade.'],
+  link: { label: 'Sign in', href: '/auth/login' },
+};
+/** Under the 15 seconds between reads, and over the server's own limit of eight. */
+const READ_LIMIT_MS = 14_000;
 
 /** The same, where a fill is typed and not tapped. */
 const CLI_NOT_SAVED = 'You are not signed in, so a fill made here is not saved.';
@@ -78,9 +93,13 @@ export function PaperBotView({ isTour, guest = false, start }: {
   const [alertsOn, setAlertsOn] = useState(true);
   const [tour, setTour] = useState(false);
   const [form, setForm] = useState(Boolean(start));
+  /** "Propose a practice trade" opens the ticket, which asks no AI. The form is for the tour and for a link that names a company. */
+  const [ticket, setTicket] = useState(false);
   const [loading, setLoading] = useState(true);
   /** The last read of the account failed: the figures on screen are an earlier reading. */
   const [stale, setStale] = useState(false);
+  /** The last read of the account said nobody is signed in. */
+  const [signedOut, setSignedOut] = useState(false);
   const [closeError, setCloseError] = useState('');
   const [details, setDetails] = useState(false);
   const [attempt, setAttempt] = useState(false);
@@ -110,8 +129,13 @@ export function PaperBotView({ isTour, guest = false, start }: {
 
   const loadAccount = useCallback(async () => {
     try {
-      const res = await fetch('/api/trading/paper-account');
-      if (res.ok) setAccount((await res.json()) as Account);
+      const res = await fetch('/api/trading/paper-account', { signal: AbortSignal.timeout(READ_LIMIT_MS) });
+      if (res.ok) {
+        const read = (await res.json()) as Account;
+        setSignedOut(read.signedOut === true);
+        // Signed out is answered with the starting money. It never takes the place of the reader's own figures.
+        setAccount((shown) => (read.signedOut && shown && !shown.signedOut ? shown : read));
+      }
       // A failed read keeps the last reading on screen, and the page says that is what it is.
       setStale(!res.ok);
     } catch {
@@ -126,7 +150,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
   const loadNotifications = useCallback(async () => {
     if (noAlerts.current) return;
     try {
-      const res = await fetch('/api/trading/notifications');
+      const res = await fetch('/api/trading/notifications', { signal: AbortSignal.timeout(READ_LIMIT_MS) });
       if (res.status === 401) noAlerts.current = true;
       if (res.ok) {
         const d = (await res.json()) as { flags: Flag[]; channels: string[] };
@@ -292,7 +316,10 @@ export function PaperBotView({ isTour, guest = false, start }: {
   }
 
   // The page knows at first paint (guest); the account reading says it too, in case the page could not tell.
-  const unsaved = !tour && (guest || account?.signedOut === true);
+  const unsaved = !tour && (guest || signedOut);
+  const ended = signedOut && !guest;
+  // The starting money of an account nobody is signed in to is not this reader's, so it is not drawn.
+  const notTheirs = ended && account?.signedOut === true;
   const estimate = liveQuote?.price && quantity ? liveQuote.price * quantity : null;
   // With a share in no total, or a sale whose result is not known, what is free is not known.
   const free = account && !account.notCounted ? account.equity - account.marketValue : null;
@@ -308,6 +335,22 @@ export function PaperBotView({ isTour, guest = false, start }: {
   const error = run && (!run.ok || run.status === 'error');
   const verdict = run?.verdict;
   const gate = run?.report;
+
+  /** An example trade with made-up answers, which needs no account. */
+  const startTour = () => {
+    setShowHow(false);
+    setTicket(false);
+    setTour(true);
+    setSymbol('AAPL');
+    setQuantityInput('10');
+    setForm(true);
+  };
+  // Closing it reads the account again, since a trade may have been bought.
+  const closeTicket = () => {
+    setTicket(false);
+    void loadAccount();
+  };
+  if (ticket) return <div className="mx-auto max-w-xl pb-8"><PracticeTicket onClose={closeTicket} onExample={startTour} signedOut={unsaved} needsCurrency={needsCurrency} /></div>;
 
   return <div className="mx-auto max-w-xl space-y-3 pb-8">
     <PageHeader title={form ? 'Practice trade' : 'Practice account'} onBack={form ? exit : undefined} />
@@ -377,7 +420,9 @@ export function PaperBotView({ isTour, guest = false, start }: {
       {!filled && <Action block quiet onClick={exit} disabled={!!busy}>Cancel</Action>}
     </> : <>
       {closeError && <Notice kind="trouble" headline={closeError} />}
-      <PaperAccountPanel account={account} loading={loading} stale={stale} onPropose={() => setForm(true)} closing={closing} onClosePosition={closePosition}>
+      {guest && <Notice headline={VISITOR.headline} lines={VISITOR.lines} link={VISITOR.link} />}
+      {ended && <Notice kind="caution" headline={SIGNED_OUT.headline} lines={[notTheirs ? 'Sign in to see your practice account.' : 'These figures are from the last reading.']} link={SIGNED_OUT.link} />}
+      {notTheirs ? <Action wide onClick={() => setTicket(true)}>Propose a practice trade</Action> : <PaperAccountPanel account={account} loading={loading} stale={stale} onPropose={() => setTicket(true)} closing={closing} onClosePosition={closePosition}>
         <OpeningRow name="Position alerts" icon={Bell} group="practice" second={alertsOn ? 'On' : 'Off'}>
           <FlagsPanel flags={flags} channels={channels} alertsOn={alertsOn} onToggleAlerts={() => setAlertsOn(a => !a)} />
         </OpeningRow>
@@ -386,14 +431,14 @@ export function PaperBotView({ isTour, guest = false, start }: {
           <CliPanel log={cliLog} input={cliInput} onInputChange={setCliInput} busy={cliBusy} onRun={runCli} endRef={cliEndRef} note={unsaved ? CLI_NOT_SAVED : undefined} />
         </OpeningRow>
         )}
-      </PaperAccountPanel>
+      </PaperAccountPanel>}
     </>}
     <p className="text-center text-xs text-ink-3">No real money and no real order.{' '}
       <button className="min-h-[44px] text-blue-info underline" type="button" onClick={() => setShowHow(true)}>How it works</button></p>
     <Sheet open={showHow} title="How it works" onClose={() => setShowHow(false)}>
       <div className="space-y-3">
         <HowItWorksPanel open={details} onToggle={() => setDetails(v => !v)} />
-        {!form && <Action block quiet onClick={() => { setShowHow(false); setTour(true); setSymbol('AAPL');setQuantityInput('10');setForm(true); }}>Restart tour</Action>}
+        {!form && <Action block quiet onClick={startTour}>Restart tour</Action>}
         {/* The page draws the command line only once there are trades. Before that it is here, one tap deeper. */}
         {!form && (!hasPaperTrades(account) || typedInSheet) && <ListCard label="More ways in">
           <OpeningRow name="Command line" icon={Terminal} group="practice" second="For people who type commands">

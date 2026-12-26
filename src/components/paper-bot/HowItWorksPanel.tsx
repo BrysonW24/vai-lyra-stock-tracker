@@ -31,9 +31,12 @@ export function HowItWorksPanel({ open, onToggle }: { open: boolean; onToggle: (
       </button>
       {open && (
         <>
-          <p className="mt-2 text-xs leading-relaxed text-ink-2">
-            Practice trading runs the <span className="text-ink-title">exact AI-explained, risk-gated pipeline</span> a real bot would - but fills are <span className="text-positive">simulated</span>, with pretend money and real prices. The point: build an honest track record and trust the system <span className="text-ink-title">before any real money is ever involved</span>. Below, propose a trade and watch each step; filled trades become positions with live P/L in your practice account.
-          </p>
+          <div className="mt-2 space-y-1 text-xs leading-relaxed text-ink-2">
+            <p>Practice trading is pretend money at real prices, so you can build a track record <span className="text-ink-title">before any real money is involved</span>.</p>
+            <p>&quot;Propose a practice trade&quot; opens a short ticket that asks no AI, and the risk checks run before it buys.</p>
+            <p>The tour, and a link that names a company, go through every step below.</p>
+            <p>What you buy becomes a position in your practice account, with its gain or loss.</p>
+          </div>
           <ol className="mt-3 space-y-1.5">
             {HOW_IT_WORKS.map((step, i) => {
               const Icon = step.icon;

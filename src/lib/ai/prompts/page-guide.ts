@@ -78,8 +78,8 @@ export function pageGuide(path: string, reader: PageReader): [label: string, fac
       return ['Live trading', 'Live trading is off. The example blocked order uses a made-up ticker. Safety switches are display only. There is no activation control and no broker execution. Open the Paper Bot leads to simulated practice only. Never offer to enable trading or place an order.'];
     case '/paper-bot':
       return ['Paper Bot', [
-        'Simulated practice with pretend money, on a page headed Practice account. Propose a practice trade starts a draft. Review practice trade shows the evidence, code-built order and risk checks. A blocked order cannot be approved. An eligible draft still needs the reader to tap Approve practice fill. Tour fills are examples and leave the practice account unchanged. There are no real orders.',
-        ...(visitor ? ['A visitor is not signed in, so a fill made now is not saved. Saving one needs an account.'] : []),
+        'Simulated practice with pretend money, on a page headed Practice account. Propose a practice trade opens a ticket: pick a company Lyra scores, pick an amount, and Buy with pretend money buys at the latest price. No AI is asked, and it only buys. A link that names a company opens a draft instead, where Review practice trade shows the evidence, code-built order and risk checks. A blocked order cannot be approved. An eligible draft still needs the reader to tap Approve practice fill. Tour fills are examples and leave the practice account unchanged. There are no real orders.',
+        ...(visitor ? ['A visitor is not signed in, so the ticket asks them to sign in. In a draft or the command line a fill made now is not saved. Saving one needs an account.'] : []),
         ...(solo ? ['Solo keeps practice fills only while its server is running, so they can disappear.'] : []),
       ].join(' ')];
     case '/holdings':
