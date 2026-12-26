@@ -5,9 +5,9 @@
  * work" and "How the score works"), and the empty state with an icon at the renders' sizes (K8: a 36px
  * tile, a 16px line and a 12px line under it, as system-states.html and account-usage.html draw it).
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Briefcase } from 'lucide-react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Action, EmptyState, SourceLine } from '@/components/ScreenKit';
 
 afterEach(cleanup);
@@ -31,6 +31,17 @@ describe('a source line with its own link (K7)', () => {
   it('stays How it works without it', () => {
     render(<SourceLine source="Prices: Yahoo Finance" />);
     expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/account/how-it-works');
+  });
+
+  it('is a button that opens the screen\'s own sheet when asked to be', () => {
+    const open = vi.fn();
+    render(<><SourceLine source="Prices: Yahoo Finance" /><SourceLine source="Prices: Yahoo Finance" linkLabel="How it is counted" onOpen={open} /></>);
+    const button = screen.getByRole('button', { name: 'How it is counted' });
+    expect([button.getAttribute('type'), button.getAttribute('aria-haspopup')]).toEqual(['button', 'dialog']);
+    // The link and the button look the same.
+    expect(button.className).toBe(screen.getByRole('link', { name: 'How it works' }).className);
+    fireEvent.click(button);
+    expect(open).toHaveBeenCalledOnce();
   });
 });
 

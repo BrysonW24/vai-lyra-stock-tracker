@@ -28,6 +28,7 @@ import { howItWorks } from '@/lib/how-it-works-links';
 import { barPriceAsOf, closeDayOf, lastCloseWords, priceSources, priceStampOf, sharedCloseDay } from '@/lib/price-as-of';
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
+import { TogetherCards } from '@/components/portfolio/TogetherCards';
 import { FallCards, NameFallPage, fallKey, fallSymbol, type NameNow } from '@/components/portfolio/FallCards';
 import { BookFigures } from '@/components/portfolio/BookFigures';
 import { HoldingTilesCard } from '@/components/portfolio/HoldingTilesCard';
@@ -925,6 +926,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
             nowOf={nowOf}
             onOpen={(symbol) => openHolding(fallKey(symbol))}
           />
+          <TogetherCards holdings={holdings} account={data.mode === 'supabase'} />
         </>
       )}
       {bookRead && !empty && !adding && !opened && !mineWaits && (

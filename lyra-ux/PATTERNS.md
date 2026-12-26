@@ -100,6 +100,7 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
   With `lines` it is a few short lines, each one line at 320 (about 40 letters), then the research line: for a screen
   with several things to say that must stay one height in every state, as Home's foot does.
+  With `onOpen` and its own `linkLabel` the link is a button that opens a sheet on the same page ("How it is counted").
   The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
   ("How alerts work", "How the score works", "AI system card" to /transparency).
 - `ScoreHead` (`ScreenKitCards.tsx`): an opened name's score at 34px bold, one 14px ink-3 line beside it
@@ -341,6 +342,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - `SplitBar`: one 8px bar in named parts. A book by holding takes each holding's colour; health
   checks take `positive` for a pass and `off`, a hollow part, for one that did not pass. A part
   that did not pass differs by shape, never by red (the founder, 24 Dec 2026).
+  `size` is for a card whose picture is the bar itself: `tall` is 32px high, `upright` is 72px wide with its first
+  part at the top and fills its parent, so the screen gives it a height (portfolio-move-together-v3.html).
 - Home's pictures (home-v3.html), same file. `AgainstIndexChart`: your line in ink against the
   dashed index, the space between washed green where you are ahead and red where you are behind;
   the wash breaks at a day with no figure, as the lines do.
