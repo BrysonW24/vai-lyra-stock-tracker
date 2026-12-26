@@ -33,6 +33,14 @@ describe('your goal', () => {
     expect(within(goal).getByRole('link').getAttribute('href')).toBe('/goal');
   });
 
+  it("fills the bar in the goal page's blue, ahead or behind", () => {
+    for (const goal of [LOOP_EXAMPLE_GOAL.ahead, LOOP_EXAMPLE_GOAL.behind]) {
+      render(<LoopGoalCard goal={goal} />);
+      expect(card('goal').querySelector('[data-range-fill="What you have"]')!.className).toContain('bg-blue');
+      cleanup();
+    }
+  });
+
   it('draws behind exactly as it draws ahead', () => {
     const ahead = render(<LoopGoalCard goal={LOOP_EXAMPLE_GOAL.ahead} />);
     const aheadShape = shape(card('goal'));
@@ -75,6 +83,25 @@ describe("today's idea", () => {
     expect(words(idea)).toContain('Up 11% in 30 days');
     expect(within(idea).getAllByRole('button')).toHaveLength(1);
     expect(within(idea).getByRole('button').textContent).toContain('VRT');
+  });
+
+  it('stands a setup that rose in green and hangs one that fell in red, as many green as the count says', () => {
+    render(<LoopIdeaCard read={LOOP_EXAMPLE_IDEA} trying={false} action={tryIt} />);
+    const columns = [...card('idea').querySelectorAll<HTMLElement>('[data-tone]')];
+    expect(columns.map((column) => column.dataset.tone)).toEqual([...Array(3).fill('negative'), ...Array(6).fill('positive')]);
+    // Never by colour alone: every fall starts at the line where every gain ends.
+    const line = parseFloat(columns[0]!.style.top);
+    for (const column of columns.slice(0, 3)) expect(parseFloat(column.style.top)).toBeCloseTo(line, 5);
+    for (const column of columns.slice(3)) expect(parseFloat(column.style.top) + parseFloat(column.style.height)).toBeCloseTo(line, 5);
+    expect(words(card('idea'))).not.toContain('Up, but not past its costs');
+  });
+
+  it('draws a setup that went up by less than its costs in grey, and says what grey means', () => {
+    const { idea } = LOOP_EXAMPLE_IDEA as Extract<TodaysIdea, { state: 'idea' }>;
+    render(<LoopIdeaCard read={{ state: 'idea', idea: { ...idea, cost: 0.3, record: { ...idea.record!, rose: 1, of: 3, moves: [-2, 0.2, 5] } } }} trying={false} action={tryIt} />);
+    expect(words(card('idea'))).toContain('1 of 3 rose');
+    expect([...card('idea').querySelectorAll<HTMLElement>('[data-tone]')].map((column) => column.dataset.tone)).toEqual(['negative', 'quiet', 'positive']);
+    expect(words(card('idea'))).toContain('Up, but not past its costs');
   });
 
   it('has no line that tells the reader to buy', () => {

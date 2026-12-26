@@ -9,10 +9,11 @@ import type { ReactNode } from 'react';
 import { NoGoalYet } from '@/components/goal/NoGoal';
 import { Action, EndsLine, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, Notice, Tag, TickerRow, type TagKind, type TileGroup } from '@/components/ScreenKit';
 import { AgainstIndexChart } from '@/components/ScreenKitCharts';
-import { ColumnsChart } from '@/components/ScreenKitColumns';
+import { ColumnKeys, ColumnsChart } from '@/components/ScreenKitColumns';
 import { RangeBar } from '@/components/ScreenKitPlan';
 import { ProgressTrack, TrackKey } from '@/components/ScreenKitTracks';
 import { TryAgain } from '@/components/TryAgain';
+import { setupKind } from '@/lib/circle/goal-bars';
 import type { GoalSource, LoopGoal } from '@/lib/loop/goal';
 import { LIMIT_WORDS, type LoopSource, type TodaysIdea } from '@/lib/loop/idea';
 import { CHECK_MARKS, type PaidResult, type TryingRow } from '@/lib/loop/trades';
@@ -109,13 +110,16 @@ export function LoopGoalCard({ goal }: { goal: LoopGoal }) {
         <div className={PAD}>
           <HeadlineFigure label={goal.label} value={goal.figure} />
           <EndsLine left={`Since ${shortDay(goal.since.day)}`} right={goal.since.change} />
-          {goal.bar ? <RangeBar fills={[{ name: 'What you have', share: goal.bar.have, tone: 'quiet' }]} mark={{ at: goal.bar.path, name: 'Your path' }} label={goal.says} /> : null}
+          {goal.bar ? <RangeBar fills={[{ name: 'What you have', share: goal.bar.have, tone: 'blue' }]} mark={{ at: goal.bar.path, name: 'Your path' }} label={goal.says} /> : null}
           <Sources lines={goal.sources.map(goalSource)} />
         </div>
       )}
     </section>
   );
 }
+
+/** A setup's colour, by the rule that counts how many rose: up, but not past its costs, did not. */
+const SETUP_TONE = { rose: 'positive', fell: 'negative', flat: 'quiet' } as const;
 
 /**
  * Today's idea: the company and its price, then what setups like it did, one column for each, worst to best. Under it
@@ -145,6 +149,7 @@ export function LoopIdeaCard({ read, trying, action }: { read: TodaysIdea; tryin
   const { idea } = read;
   const { record } = idea;
   const moves = record?.moves ?? null;
+  const setups = (moves ?? []).map((move) => ({ value: move, tone: SETUP_TONE[setupKind(move, idea.cost ?? 0)] }));
   return (
     <section className={CARD} data-loop-card="idea">
       <Head step={1} href={`/tickers/${idea.symbol}`} />
@@ -170,12 +175,13 @@ export function LoopIdeaCard({ read, trying, action }: { read: TodaysIdea; tryin
               <HeadlineFigure label="Setups like this" value={`${record.rose} of ${record.of} rose`} note={`In ${record.days} trading days, after ${idea.cost !== null ? `${idea.cost}% ` : ''}costs`} />
               {moves ? (
                 <ColumnsChart
-                  columns={moves.map((move, i) => ({ name: `Setup ${i + 1}`, value: move, tone: 'ink' as const }))}
+                  columns={setups.map((setup, i) => ({ name: `Setup ${i + 1}`, ...setup }))}
                   label={`The ${moves.length} past setups, worst to best: ${moves.map(signedPct).join(', ')}`}
                   format={(value) => `${value}%`}
                   foot={[{ says: 'Worst', edge: 0 }, { says: 'Best', edge: moves.length }]}
                 />
               ) : null}
+              {setups.some(({ tone }) => tone === 'quiet') ? <ColumnKeys label="What grey means" keys={[{ tone: 'quiet', says: 'Up, but not past its costs' }]} /> : null}
               <p className="text-small text-ink-2">{LIMIT_WORDS[record.mark]}</p>
             </>
           ) : null}
