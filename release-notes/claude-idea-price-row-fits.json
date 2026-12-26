@@ -1,0 +1,7 @@
+{
+  "title": "Longer tickers fit beside a price in Ask",
+  "highlights": [
+    "On a small phone, an answer about one stock now gives the day of its move in short, so longer tickers such as GOOGL have room."
+  ],
+  "bump": "patch"
+}
