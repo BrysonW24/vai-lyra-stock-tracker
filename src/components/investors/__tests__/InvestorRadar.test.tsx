@@ -102,6 +102,30 @@ describe('InvestorRadar - read from the filing', () => {
   });
 });
 
+describe('InvestorRadar - a row opens the stock it names', () => {
+  const both = [
+    read('a', [{ symbol: 'AAA', name: 'Triple A', action: 'new', weightPct: 2 }, { symbol: 'BBB', name: 'Triple B', action: 'new', weightPct: 1 }]),
+    read('b', [{ symbol: 'AAA', name: 'Triple A', action: 'increase' }, { symbol: 'BBB', name: 'Triple B', action: 'increase' }]),
+  ];
+  const links = (within_: HTMLElement) => within(within_).queryAllByRole('link').map((link) => link.getAttribute('href')).filter((href) => href?.startsWith('/tickers/'));
+
+  it('in Held by several, for a name with a page and no other', () => {
+    render(<InvestorRadar investors={both} themesBySlug={{}} smallCapSymbols={[]} opens={['AAA']} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Held by several' }));
+    const list = screen.getByRole('region', { name: 'Held by several managers' });
+    expect(links(list)).toEqual(['/tickers/AAA']);
+    expect(within(list).getByText('BBB').closest('a')).toBeNull();
+  });
+
+  it('in an opened manager, under Moves and under Top holdings', () => {
+    render(<InvestorRadar investors={both} themesBySlug={{}} smallCapSymbols={[]} opens={['AAA']} />);
+    open('Manager a');
+    expect(links(screen.getByRole('dialog'))).toEqual(['/tickers/AAA']);
+    topHoldings();
+    expect(links(screen.getByRole('dialog'))).toEqual(['/tickers/AAA']);
+  });
+});
+
 describe('InvestorRadar - a line that is not common shares', () => {
   it('says so beside the issuer ticker', () => {
     const inv: Investor = {

@@ -146,7 +146,7 @@ export const DEMO_FINDINGS: Finding[] = [
     ],
     actions: [
       { kind: 'research', label: 'Open research' },
-      { kind: 'watch', label: 'Add to watchlist', href: '/watchlist' },
+      { kind: 'watch', label: 'Open your watchlist', href: '/watchlist' },
       { kind: 'compare', label: 'Compare', href: '/comparison' },
       { kind: 'ask_lyra', label: 'Ask Lyra' },
       { kind: 'paper_bot', label: 'Paper Bot review', href: '/paper-bot' },
@@ -215,7 +215,7 @@ export const DEMO_FINDINGS: Finding[] = [
     ],
     actions: [
       { kind: 'research', label: 'Open research' },
-      { kind: 'watch', label: 'Add to watchlist', href: '/watchlist' },
+      { kind: 'watch', label: 'Open your watchlist', href: '/watchlist' },
       { kind: 'ask_lyra', label: 'Ask Lyra' },
       { kind: 'review_risk', label: 'Review risk' },
       { kind: 'dismiss_noise', label: 'Dismiss as noise' },
