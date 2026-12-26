@@ -60,7 +60,7 @@ export default async function WatchlistPage() {
           names={watchlist}
           foot={
             <section id="watch-rule" data-holds-place className="scroll-mt-20 rounded-panel border border-line bg-panel px-[12px] pb-[2px] pt-[12px]">
-              <AddWatchRuleForm scored={soloMode ? scoredNames(data.signals) : undefined} />
+              <AddWatchRuleForm scored={soloMode ? scoredNames(data.signals) : undefined} watched={watchlist} />
             </section>
           }
         >
