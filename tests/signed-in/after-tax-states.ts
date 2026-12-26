@@ -22,7 +22,7 @@ const fits = async (page: Page, ...says: Array<string | RegExp>) => {
 };
 const work = async (page: Page, rate: string, losses = '') => {
   await screen(page).getByRole('textbox', { name: 'Your tax rate' }).fill(rate, { timeout: 45_000 });
-  if (losses) await screen(page).getByRole('textbox', { name: 'Losses from earlier years, if any' }).fill(losses);
+  if (losses) await screen(page).getByRole('textbox', { name: 'Losses from earlier years in A$, if any' }).fill(losses);
   await screen(page).getByRole('button', { name: 'Work it out' }).click();
 };
 const answered = (then?: string, ...says: Array<string | RegExp>) => async (page: Page) => {

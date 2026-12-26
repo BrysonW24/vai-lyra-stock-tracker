@@ -66,46 +66,79 @@ export interface SumRow {
   off: boolean;
 }
 
-/** The sums as steps, each in whole dollars, the discount taking up the rounding so that the steps add up. */
-export function sumSteps(year: TaxSum, taxPct: number): SumRow[] {
+/**
+ * One year's sums in whole dollars that add up: the gains, less the losses, less the discount, is what is taxed. The
+ * discount takes up the rounding, or the losses do when there is no discount, so nothing is shown that is not there.
+ */
+function inWhole(year: TaxSum) {
   const gains = Math.round(year.shortGains + year.longGains);
-  const losses = Math.round(year.lossesUsed);
+  const short = Math.round(year.shortGains);
   const taxable = Math.round(year.taxable);
-  const discount = Math.max(0, gains - losses - taxable);
-  const tax = Math.round(year.tax);
+  const discount = year.discount > 0 ? Math.max(0, gains - Math.round(year.lossesUsed) - taxable) : 0;
+  return { gains, short, long: gains - short, losses: gains - discount - taxable, discount, taxable, tax: Math.round(year.tax) };
+}
+
+const lossesLabel = (earlierLosses: number) => (earlierLosses > 0 ? 'Losses taken off, with earlier years' : 'Losses taken off');
+
+/** The sums as steps, the same whole dollars as the table under them. */
+export function sumSteps(year: TaxSum, taxPct: number, earlierLosses: number): SumRow[] {
+  const { gains, losses, discount, taxable, tax } = inWhole(year);
   const pct = (part: number) => (gains > 0 ? (part / gains) * 100 : 0);
   const minus = (value: number) => (value > 0 ? `-${aud(value)}` : aud(0));
   return [
     { label: 'Gains', value: aud(gains), from: 0, length: pct(gains), off: false },
-    { label: 'Losses taken off', value: minus(losses), from: pct(gains - losses), length: pct(losses), off: true },
+    { label: lossesLabel(earlierLosses), value: minus(losses), from: pct(gains - losses), length: pct(losses), off: true },
     { label: '12-month discount', value: minus(discount), from: pct(taxable), length: pct(discount), off: true },
     { label: 'Gain that is taxed', value: aud(taxable), from: 0, length: pct(taxable), off: false },
     { label: `Tax at ${taxPct}%`, value: aud(tax), from: 0, length: pct(tax), off: false },
   ];
 }
 
-/** "A$1,440 less A$224 on shares already sold is A$1,216." Null when nothing was sold or nothing is held. */
+/** "A$1,440 less A$224 on shares already sold is A$1,216." A tax is never shown below zero. Null when nothing was sold or nothing is held. */
 export function lessSold(read: AfterTax): string | null {
   if (!read.held || !read.sold) return null;
   const more = added(read);
-  return `${aud(Math.round(read.held.year.tax))} less ${aud(Math.round(read.sold.tax))} on shares already sold is ${more < 0 ? '-' : ''}${aud(Math.abs(more))}.`;
+  const [all, sold] = [aud(Math.round(read.held.year.tax)), aud(Math.round(read.sold.tax))];
+  return more < 0 ? `${all} is ${aud(-more)} less than the ${sold} on shares already sold.` : `${all} less ${sold} on shares already sold is ${aud(more)}.`;
 }
 
 export function sumTable({ sold, held }: AfterTax, taxPct: number, earlierLosses: number): { names: string[]; rows: Array<{ measure: string; values: Array<{ text: string }> }> } {
-  const years = [...(sold ? [{ name: 'Sold', year: sold as TaxSum }] : []), ...(held ? [{ name: sold ? 'With all' : 'If sold', year: held.year }] : [])];
-  const row = (measure: string, of: (year: TaxSum) => number) => ({ measure, values: years.map(({ year }) => ({ text: aud(Math.round(of(year))) })) });
+  const years = [...(sold ? [{ name: 'Sold', year: inWhole(sold) }] : []), ...(held ? [{ name: sold ? 'With all' : 'If sold', year: inWhole(held.year) }] : [])];
+  const row = (measure: string, of: (year: ReturnType<typeof inWhole>) => number) => ({ measure, values: years.map(({ year }) => ({ text: aud(of(year)) })) });
   return {
     names: years.map(({ name }) => name),
     rows: [
-      row('Gains, held 12 months or less', (year) => year.shortGains),
-      row('Gains, held over 12 months', (year) => year.longGains),
-      row(earlierLosses > 0 ? 'Losses taken off, with earlier years' : 'Losses taken off', (year) => year.lossesUsed),
+      row('Gains, held 12 months or less', (year) => year.short),
+      row('Gains, held over 12 months', (year) => year.long),
+      row(lossesLabel(earlierLosses), (year) => year.losses),
       row('12-month discount', (year) => year.discount),
       row('Gain that is taxed', (year) => year.taxable),
       row(`Tax at ${taxPct}%`, (year) => year.tax),
     ],
   };
 }
+
+type Sold = Parcels['parcels'][number] & { atAverage?: boolean };
+
+/**
+ * The book without the sales kept at an average price, and those sales. What an average cost is worth to the tax
+ * office depends on the shares all being bought on one day, which the record does not show, so such a sale is named
+ * and not counted.
+ */
+export function withoutAverage(book: Parcels): { book: Parcels; average: Sold[] } {
+  const atAverage = (parcel: Sold) => Boolean(parcel.soldOn && parcel.atAverage);
+  return { book: { ...book, parcels: book.parcels.filter((parcel) => !atAverage(parcel)) }, average: book.parcels.filter(atAverage) };
+}
+
+export const averageThisYear = (average: Sold[], today: string) => average.filter(({ soldOn }) => soldOn && taxYearOf(soldOn) === taxYearOf(today));
+
+/** The same sales as rows of "Not counted", each once. */
+export const averageRows = (average: Sold[]) => [
+  ...new Map(average.map(({ symbol, soldOn }) => [`${symbol} ${soldOn}`, { name: displaySymbol(symbol), why: `Kept at an average price, sold ${writtenDay(soldOn!)}` }])).values(),
+];
+
+export const AVERAGE_LEFT_OUT = "A sale kept at an average price is not in this, so this year's tax may differ.";
+export const SALES_LEFT_OUT = 'Your saved sales could not be read, so they are not in this.';
 
 const WHY: Record<AfterTax['leftOut'][number]['reason'], string> = {
   unclear: 'Share count unclear after a split',
@@ -155,17 +188,18 @@ const YOU = ['It is for a person', 'It uses one tax rate', 'A large gain', 'It c
 const FIRST_SOLD = ['It takes the first shares', 'You may be able to choose'].flatMap(said);
 const COUNTED = ['Shares saved as one holding', 'It leaves out brokerage', 'It leaves out tax on dividends'].flatMap(said);
 const US_DOLLARS = ['US dollars are changed', 'The tax office uses Reserve Bank'].flatMap(said);
-const AT_AVERAGE = ['A sale you recorded in Ask is counted at the average price you paid.', 'Its 12 months are counted from your first purchase of that share.'];
 
 /**
- * What the estimate leaves out, in the drawing's two groups. Which shares count as sold is said by how each sale was
- * kept: a sale recorded in Ask to an account is at the average, so "first bought, first sold" would be untrue of it.
+ * What the estimate leaves out, in the drawing's two groups. A sale recorded in Ask to an account is kept at the
+ * average, so it is said not to be counted, and that what is still held of that share keeps the same average.
  */
-export function leavesOut(book: Parcels): { you: string[]; shares: string[] } {
-  const sales = book.parcels.filter(({ soldOn }) => soldOn) as Array<Parcels['parcels'][number] & { atAverage?: boolean }>;
-  const average = sales.some(({ atAverage }) => atAverage);
-  const oldest = !average || sales.some(({ atAverage }) => !atAverage);
-  return { you: YOU, shares: [...(oldest ? FIRST_SOLD : []), ...(average ? AT_AVERAGE : []), ...COUNTED, ...(hasUsd(book) ? US_DOLLARS : [])] };
+export function leavesOut(book: Parcels, average: Sold[]): { you: string[]; shares: string[] } {
+  const stillHeld = average.some(({ symbol }) => book.parcels.some((parcel) => parcel.symbol === symbol && !parcel.soldOn));
+  const atAverage = [
+    ...(average.length ? ['A sale you recorded in Ask is kept at the average price you paid, so it is not counted.'] : []),
+    ...(stillHeld ? ['What you still hold of that share is counted at the same average, which may not be what those shares cost.'] : []),
+  ];
+  return { you: YOU, shares: [...FIRST_SOLD, ...atAverage, ...COUNTED, ...(hasUsd(book) ? US_DOLLARS : [])] };
 }
 
 /** Only a rule whose page a person has opened. */

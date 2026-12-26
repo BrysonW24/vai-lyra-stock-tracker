@@ -28,7 +28,7 @@ const text = () => document.querySelector('[data-after-tax]')!.textContent!;
 async function typeRate(rate: string, losses = '') {
   await screen.findByRole('button', { name: 'Work it out' });
   fireEvent.change(box('Your tax rate'), { target: { value: rate } });
-  if (losses) fireEvent.change(box('Losses from earlier years, if any'), { target: { value: losses } });
+  if (losses) fireEvent.change(box('Losses from earlier years in A$, if any'), { target: { value: losses } });
   press('Work it out');
 }
 
@@ -155,6 +155,30 @@ describe('with no answer to give', () => {
     expect(text()).not.toContain('Sold today, you keep about');
     press('Try again');
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('a sale left out is named while the sales card gives tax, though the exchange rates did not load', async () => {
+    vi.mocked(fetch).mockImplementation(async (url) => (url === '/api/portfolio/sold' ? new Response(JSON.stringify(sales.body)) : new Response('{}', { status: 503 })));
+    sold([SOLD[0], { ...sale('NVDA', '2026-07-03', '2026-10-01', 2000, 2600), currency: 'USD' }]);
+    render(<AfterTaxView data={data([holding('MSFT', 100, 140, '2024-02-01', { currency: 'USD' })])} />);
+    expect(await screen.findByText('The exchange rates could not be read')).toBeTruthy();
+    await typeRate('32');
+    expect(text()).toContain('Received A$4,800');
+    const left = screen.getByRole('region', { name: 'Not counted' }).textContent;
+    expect(left).toContain('NVDANo exchange rate for a day it needs, sold 1 Oct 2026');
+    // The shares held are what could not be read, and the notice says that.
+    expect(left).not.toContain('MSFT');
+  });
+
+  it('a sale kept at an average price is named, not taxed, and said beside the answer and the sums', async () => {
+    sold([{ ...SOLD[0]!, atAverage: true }]);
+    render(<AfterTaxView data={data(HELD)} />);
+    await typeRate('32');
+    expect(screen.getByRole('region', { name: 'Sold today, you keep about' }).textContent).toContain('A sale kept at an average price is not in this');
+    expect(screen.getByRole('region', { name: 'Not counted' }).textContent).toContain('WESKept at an average price');
+    expect(screen.queryByRole('region', { name: /^Sold this tax year/ })).toBeNull();
+    press('How the tax is worked out');
+    expect(text()).toContain('A sale kept at an average price is not in this');
   });
 
   it('no share that can be counted', async () => {

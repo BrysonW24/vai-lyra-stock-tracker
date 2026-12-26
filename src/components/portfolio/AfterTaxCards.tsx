@@ -75,7 +75,7 @@ export function BoughtBack() {
   );
 }
 
-export function AnswerCard({ answer, salesUnread }: { answer: AfterTax; salesUnread: boolean }) {
+export function AnswerCard({ answer, missing }: { answer: AfterTax; /** What is not in the figures, a line each. */ missing: string[] }) {
   const card = heldCard(answer)!;
   return (
     <section aria-label="Sold today, you keep about" data-after-tax-answer className={`${CARD} grid gap-[12px] p-4`}>
@@ -86,7 +86,7 @@ export function AnswerCard({ answer, salesUnread }: { answer: AfterTax; salesUnr
         <p className={`mt-[4px] ${LINE}`}>Worth today {aud(card.whole)}</p>
         {card.off > 0 ? <p className={`mt-[4px] ${LINE}`}>Would take about {aud(card.off)} off this year&apos;s tax</p> : null}
         {card.lossesLeft > 0 ? <p className={`mt-[4px] ${LINE}`}>{aud(card.lossesLeft)} of losses left to use in a later year</p> : null}
-        {salesUnread ? <p className={`mt-[4px] ${LINE}`}>Your saved sales could not be read, so they are not in this.</p> : null}
+        {missing.map((line) => <p key={line} className={`mt-[4px] ${LINE}`}>{line}</p>)}
       </div>
       {card.off > 0 ? <BoughtBack /> : null}
       <Caveats higher={card.off === 0} />
@@ -95,7 +95,7 @@ export function AnswerCard({ answer, salesUnread }: { answer: AfterTax; salesUnr
 }
 
 /** This tax year's sales. With no rate typed it says what came in and no tax. */
-export function SoldCard({ answer, taxed }: { answer: AfterTax; taxed: boolean }) {
+export function SoldCard({ answer, taxed, missing }: { answer: AfterTax; taxed: boolean; missing: string[] }) {
   const card = soldCard(answer)!;
   return (
     <section aria-label={`Sold this tax year, ${answer.taxYear}`} data-after-tax-sold className={`${CARD} p-4`}>
@@ -104,6 +104,7 @@ export function SoldCard({ answer, taxed }: { answer: AfterTax; taxed: boolean }
       {taxed ? <Keys kept={card.kept} tax={card.tax} /> : null}
       <p className={`mt-[4px] ${LINE}`}>Received {aud(card.whole)}</p>
       {taxed ? null : <p className={`mt-[4px] ${LINE}`}>Type your tax rate to see the tax on it.</p>}
+      {missing.map((line) => <p key={line} className={`mt-[4px] ${LINE}`}>{line}</p>)}
     </section>
   );
 }
@@ -148,11 +149,10 @@ export function RateForm({ typed, onWork }: { typed: Typed | null; onWork: (type
         error={asked && rateRead === null ? wrong('Type a number from 0 to 100.', rateHint) : undefined}
       />
       <TextField
-        label="Losses from earlier years, if any"
+        label="Losses from earlier years in A$, if any"
         value={losses}
         onChange={setLosses}
         inputMode="decimal"
-        placeholder="A$"
         input={{ autoComplete: 'off', maxLength: 20 }}
         hint={lossesHint}
         error={asked && lossesRead === null ? wrong('Type an amount, A$0 or more.', lossesHint) : undefined}
@@ -195,7 +195,7 @@ export function NotCountedCard({ rows }: { rows: Array<{ name: string; why: stri
   );
 }
 
-export function SumsCard({ answer, typed }: { answer: AfterTax; typed: Typed }) {
+export function SumsCard({ answer, typed, missing }: { answer: AfterTax; typed: Typed; missing: string[] }) {
   const year = answer.held?.year ?? answer.sold;
   if (!year) return null;
   const less = lessSold(answer);
@@ -207,7 +207,7 @@ export function SumsCard({ answer, typed }: { answer: AfterTax; typed: Typed }) 
         <p className={LINE}>{answer.held ? 'If you sold everything today, an estimate' : 'On what you sold this tax year, an estimate'}</p>
       </div>
       <ul className="grid gap-[8px]">
-        {sumSteps(year, typed.rate).map(({ label, value, from, length, off }) => (
+        {sumSteps(year, typed.rate, typed.losses).map(({ label, value, from, length, off }) => (
           <li key={label}>
             <span className="flex items-baseline justify-between gap-[12px] text-sub text-ink-2">
               <span className="min-w-0">{label}</span>
@@ -220,6 +220,7 @@ export function SumsCard({ answer, typed }: { answer: AfterTax; typed: Typed }) 
         ))}
       </ul>
       {less ? <p className={LINE}>{less}</p> : null}
+      {missing.map((line) => <p key={line} className={LINE}>{line}</p>)}
       <CompareTable tight caption="The sums for this tax year" names={names} rows={rows} />
     </section>
   );

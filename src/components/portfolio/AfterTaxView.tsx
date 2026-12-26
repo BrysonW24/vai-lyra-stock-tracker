@@ -11,7 +11,9 @@ import {
 import { useAfterTaxBook } from '@/components/portfolio/use-after-tax-book';
 import { CGT_CHANGE_DAY } from '@/lib/cgt';
 import { afterTax, type AfterTax } from '@/lib/true-return/after-tax';
-import { leavesOut, NEW_RULE_SOURCE, notCounted, soldThisYear, sourceLines, TAX_RULE_LINE } from '@/lib/true-return/after-tax-words';
+import {
+  AVERAGE_LEFT_OUT, averageRows, averageThisYear, leavesOut, NEW_RULE_SOURCE, notCounted, SALES_LEFT_OUT, soldThisYear, sourceLines, TAX_RULE_LINE, withoutAverage,
+} from '@/lib/true-return/after-tax-words';
 import type { DashboardData } from '@/types/scanner';
 
 const TITLE = 'What you would keep after tax';
@@ -50,11 +52,12 @@ export function AfterTaxView({ data }: { data: DashboardData }) {
   // At a rate of zero it gives what is held, sold and left out, which no rate changes. Only the answer uses the rate.
   const sums = useMemo(() => {
     if (!read) return null;
+    const { book, average } = withoutAverage(read.book);
     const at = (taxPct: number, earlierLosses: number): AfterTax | null => {
-      const answer = afterTax({ book: read.book, taxPct, earlierLosses, rates: read.rates, today: read.today });
+      const answer = afterTax({ book, taxPct, earlierLosses, rates: read.rates, today: read.today });
       return 'reason' in answer ? null : answer;
     };
-    return { plain: at(0, 0), answer: typed ? at(typed.rate, typed.losses) : null };
+    return { book, average, plain: at(0, 0), answer: typed ? at(typed.rate, typed.losses) : null };
   }, [read, typed]);
 
   const frame = (children: ReactNode, back?: () => void) => (
@@ -87,15 +90,17 @@ export function AfterTaxView({ data }: { data: DashboardData }) {
     );
   }
 
-  const { book, holdings, rates, salesUnread, bookUnread, pricesUnread } = read;
-  const { plain, answer } = sums;
+  const { holdings, rates, salesUnread, bookUnread, pricesUnread } = read;
+  const { book, average, plain, answer } = sums;
+  const averaged = averageThisYear(average, read.today);
+  const missing = [...(salesUnread ? [SALES_LEFT_OUT] : []), ...(averaged.length ? [AVERAGE_LEFT_OUT] : [])];
   const sources = [...sourceLines({ book, holdings, rates, today: read.today }), TAX_RULE_LINE];
   const back = () => go(() => setPage(null));
 
   if (page && answer && typed) {
-    const { you, shares } = leavesOut(book);
+    const { you, shares } = leavesOut(book, average);
     const other = (name: string, to: Page) => <ListCard><PlainRow name={name} icon={to === 'you' ? CircleMinus : PieChart} chevron onClick={() => go(() => setPage(to))} /></ListCard>;
-    if (page === 'sums') return frame(<><SumsCard answer={answer} typed={typed} /><Sources lines={sources} /></>, back);
+    if (page === 'sums') return frame(<><SumsCard answer={answer} typed={typed} missing={missing} /><Sources lines={sources} /></>, back);
     if (page === 'rules') return frame(<RulesCard />, back);
     return frame(
       <>
@@ -107,13 +112,12 @@ export function AfterTaxView({ data }: { data: DashboardData }) {
     );
   }
 
-  const left = notCounted(book, plain.leftOut);
   const ratesMissing = !rates && plain.leftOut.some(({ reason }) => reason === 'rate');
   const noneHeld = holdings.length === 0;
   const sold = plain.sold !== null;
   const unread = bookUnread ? 'Your shares could not be read' : pricesUnread ? "Today's prices could not be read" : !plain.held && ratesMissing ? 'The exchange rates could not be read' : null;
 
-  if (!unread && noneHeld && !salesUnread && !soldThisYear(book, read.today)) {
+  if (!unread && noneHeld && !salesUnread && !soldThisYear(read.book, read.today)) {
     return frame(
       <section className={CARD}>
         <EmptyState icon={PieChart} line="No shares to work out yet" second="Add what you own and when you bought it." action={<Action href="/holdings">Add a holding</Action>} />
@@ -135,20 +139,25 @@ export function AfterTaxView({ data }: { data: DashboardData }) {
   ) : noneHeld ? (
     <Notice headline="You hold no shares now" lines={[sold ? below : 'What you sold this tax year could not be counted.']} />
   ) : (
-    <Notice headline="None of your shares could be counted" lines={[sold ? below : 'So there is nothing to work out yet.']} />
+    <>
+      <Notice headline="None of your shares could be counted" lines={[sold ? below : salesUnread ? 'Your saved sales could not be read either.' : 'So there is nothing to work out yet.']} />
+      {salesUnread ? <Action wide onClick={again}>Try again</Action> : null}
+    </>
   );
 
   const canWork = !unread && plain.held ? true : sold;
   const asking = canWork && (!answer || changing);
   const showing = canWork && answer && typed && !changing;
   const held = !unread && plain.held;
-  const notCountedCard = left.length > 0 && !unread ? <NotCountedCard rows={left} /> : null;
+  // With the shares held not read, only the sales left out are named: the sales card still gives their tax.
+  const left = [...notCounted(book, unread ? plain.leftOut.filter(({ soldOn }) => soldOn) : plain.leftOut), ...averageRows(averaged)];
+  const notCountedCard = left.length > 0 ? <NotCountedCard rows={left} /> : null;
   // On a laptop the answer is beside the rest. With no answer to give, one column.
   const main = (
     <>
       {notice}
       {held && asking ? <WorthCard worth={held.worth} /> : null}
-      {held && showing ? <AnswerCard answer={answer} salesUnread={salesUnread} /> : null}
+      {held && showing ? <AnswerCard answer={answer} missing={missing} /> : null}
       {held && showing ? notCountedCard : null}
     </>
   );
@@ -156,7 +165,7 @@ export function AfterTaxView({ data }: { data: DashboardData }) {
     <>
       {asking ? <RateForm typed={typed} onWork={(next) => go(() => { setTyped(next); setChanging(false); })} /> : null}
       {held && showing ? <TypedCard typed={typed} onChange={() => go(() => setChanging(true))} /> : null}
-      {sold && !(held && asking) ? <SoldCard answer={showing ? answer : plain} taxed={Boolean(showing)} /> : null}
+      {sold && !(held && asking) ? <SoldCard answer={showing ? answer : plain} taxed={Boolean(showing)} missing={held ? [] : missing} /> : null}
       {!held && showing ? <TypedCard typed={typed} onChange={() => go(() => setChanging(true))} /> : null}
       {!held && showing ? <section className={`${CARD} p-4`}><Caveats estimate /></section> : null}
       {held && showing ? null : notCountedCard}
