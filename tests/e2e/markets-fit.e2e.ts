@@ -3,11 +3,12 @@ import { asReturningVisitor, expect, test } from './support';
 
 /**
  * Home's Markets card. Its figures arrive after the page is drawn, and its lines after them, so the card has one
- * height whatever it says, or everything under it on Home moves. Each tile is pressed, so none may be small, and no
+ * height while it waits and whatever its figures say, or everything under it on Home moves. With no figure to come it
+ * is as short as its words. Each tile is pressed, so none may be small, and no
  * word on a tile may be cut short.
  */
 for (const engine of [chromium, webkit]) {
-  test(`the Markets card keeps one height in every state, in ${engine.name()}`, async ({ baseURL }) => {
+  test(`the Markets card keeps one height from the wait to its figures, and leaves no gap without them, in ${engine.name()}`, async ({ baseURL }) => {
     const browser = await engine.launch();
     const page = await browser.newPage({ baseURL, viewport: { width: 320, height: 852 } });
     await asReturningVisitor(page);
@@ -32,10 +33,20 @@ for (const engine of [chromium, webkit]) {
           const box = tile.getBoundingClientRect();
           return [box.left - body.left, box.top - body.top, box.width, box.height].map(Math.round).join(' ');
         }).join(' | ');
-        return { name: card.getAttribute('data-markets'), height: Math.round(card.getBoundingClientRect().height), wrong, places };
+        // From the last words in the card's body to its last line: the room nothing is drawn in.
+        const last = Math.max(...Array.from(card.querySelectorAll('[data-markets-body] p, [data-markets-body] button')).map((words) => words.getBoundingClientRect().bottom));
+        const gap = Math.round(card.querySelector('[data-markets-foot]')!.getBoundingClientRect().top - last);
+        return { name: card.getAttribute('data-markets')!, height: Math.round(card.getBoundingClientRect().height), wrong, places, gap };
       }));
       for (const card of seen) expect(card.wrong, `${card.name} at ${width}`).toEqual([]);
-      expect(new Set(seen.map((card) => card.height)).size, `one height at ${width}: ${JSON.stringify(seen.map(({ name, height }) => [name, height]))}`).toBe(1);
+      const bare = seen.filter((card) => ['failed', 'empty'].includes(card.name));
+      const tiled = seen.filter((card) => !bare.includes(card));
+      expect(new Set(tiled.map((card) => card.height)).size, `one height at ${width}: ${JSON.stringify(tiled.map(({ name, height }) => [name, height]))}`).toBe(1);
+      expect(bare).toHaveLength(2);
+      for (const card of bare) {
+        expect(card.gap, `blank under the words of ${card.name} at ${width}`).toBeLessThanOrEqual(24);
+        expect(card.height, `${card.name} at ${width}`).toBeLessThan(tiled[0]!.height);
+      }
       // A tile is in one place and one size in every state that draws it, so nothing drops when the figures arrive.
       const drawn = seen.filter((card) => card.places);
       expect(drawn.length, `states with tiles at ${width}`).toBeGreaterThanOrEqual(8);

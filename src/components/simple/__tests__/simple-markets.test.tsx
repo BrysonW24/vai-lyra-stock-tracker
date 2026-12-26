@@ -274,16 +274,20 @@ describe('the Markets card', () => {
     }
   });
 
-  it('keeps room for its last line in every state, so words about a region move nothing', () => {
+  it('keeps room for its last line while it reads and with its figures, so words about a region move nothing', () => {
     const { rerender } = render(<SimpleMarkets read={{ status: 'loading' }} />);
     const room = () => document.querySelector('[data-markets-foot]')?.className;
     const kept = room();
     // Three lines and the 4px above and below them: the padding is inside the kept height.
     expect(kept).toContain('min-h-[calc(3lh+8px)]');
     expect(kept).toContain('min-[440px]:min-h-[calc(2lh+8px)]');
-    for (const read of [{ status: 'failed' }, { status: 'empty' }, { status: 'stored', card: CARD }] as const) {
+    rerender(<SimpleMarkets read={{ status: 'stored', card: CARD }} lines={LINES} nowMs={NOW} />);
+    expect(room()).toBe(kept);
+    // No figure is coming, so the line is as short as what it says.
+    for (const read of [{ status: 'failed' }, { status: 'empty' }] as const) {
       rerender(<SimpleMarkets read={read} lines={LINES} nowMs={NOW} />);
-      expect(room()).toBe(kept);
+      expect(foot()).toBe('Source: Yahoo Finance');
+      expect(room()).not.toContain('min-h');
     }
   });
 
@@ -293,9 +297,9 @@ describe('the Markets card', () => {
     expect(tiles().map((tile) => tile.textContent)).toEqual(['AustraliaASX 200-2.4%', 'AsiaNikkei 225-3.8%', 'EuropeNo close read', 'United StatesNo close read']);
   });
 
-  it('draws every state over the same hidden tiles, which hold the height and say nothing', () => {
+  it('waits and draws its figures over the same hidden tiles, which hold the height and say nothing', () => {
     const hidden = () => [...document.querySelectorAll('[data-markets-body] > [aria-hidden="true"]')];
-    const states = [{ status: 'loading' }, { status: 'failed' }, { status: 'empty' }, { status: 'stored', card: CARD }] as const;
+    const states = [{ status: 'loading' }, { status: 'stored', card: CARD }, { status: 'recorded', card: { rows: ROWS } }] as const;
     const { rerender } = render(<SimpleMarkets read={states[0]} />);
     for (const read of states) {
       rerender(<SimpleMarkets read={read} lines={LINES} nowMs={NOW} />);
@@ -308,6 +312,12 @@ describe('the Markets card', () => {
       }
       // The state itself is the one thing drawn over them.
       expect(document.querySelector('[data-markets-body]')?.children).toHaveLength(3);
+    }
+    // With no tile to come there is nothing under the words to leave a gap.
+    for (const read of [{ status: 'failed' }, { status: 'empty' }] as const) {
+      rerender(<SimpleMarkets read={read} lines={LINES} nowMs={NOW} />);
+      expect(hidden()).toHaveLength(0);
+      expect(document.querySelector('[data-markets-body]')?.children).toHaveLength(1);
     }
     rerender(<SimpleMarkets read={{ status: 'loading' }} />);
     // While it reads, the four tiles are already there to press, in the places they keep: no link arrives later.

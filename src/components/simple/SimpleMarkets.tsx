@@ -37,8 +37,8 @@ const TO = '/updates';
 /**
  * The tiles nobody sees, which hold the card's height: the index each region usually shows, the widest move a day
  * brings, and a line; and a second set with the widest names a tile may carry (`shortIndex` keeps every name to
- * these). Every state is drawn over them in the same space, so the card is as tall while it loads, when it fails and
- * with its figures, and nothing under it on Home moves.
+ * these). The card is drawn over them while it loads and with its figures, so it is as tall in both and nothing under
+ * it on Home moves when they arrive. With no figure to draw, it is as short as what it says.
  */
 export const HEIGHT_TILES: MarketTile[] = (
   [['Australia', 'ASX 200'], ['Asia', 'Nikkei 225'], ['Europe', 'STOXX 600'], ['United States', 'S&P 500']] as const
@@ -252,14 +252,16 @@ export function marketTiles(rows: readonly WorldCardRow[], lines: RegionLines, f
  * which has the rest of every region, and says so to a screen reader.
  *
  * The second line says the day the moves are from, once. The last line names any region whose figure is from another
- * day or from a market still trading, then says what the small lines cover and where the closes come from. Room for
- * it is kept in every state.
+ * day or from a market still trading, then says what the small lines cover and where the closes come from.
  *
- * The card is one height in every state, at every width: see `HEIGHT_TILES`.
+ * The card is one height while it reads and with its figures, at every width: see `HEIGHT_TILES`. When nothing was
+ * read, or the read failed, there are no tiles to come, so it keeps no room for them.
  */
 export function SimpleMarkets({ read, lines = {}, onRetry, nowMs, mood }: { read: MarketsRead; lines?: RegionLines; onRetry?: () => void; nowMs?: number; /** Market mood's own row, one height in every state (`MoodRow`). */ mood?: ReactNode }) {
   const now = nowMs ?? Date.now();
   const stored = read.status === 'stored' || read.status === 'recorded';
+  /** Tiles are here or on their way, so their room is kept. */
+  const tiled = stored || read.status === 'loading';
   // Recorded closes are finished sessions, so none of them can be trading.
   const rows = !stored ? [] : read.status === 'stored' ? read.card.rows : read.card.rows.map((row) => ({ ...row, trading: false }));
   const freshUntil = read.status === 'stored' ? read.card.freshUntil : '';
@@ -279,8 +281,12 @@ export function SimpleMarkets({ read, lines = {}, onRetry, nowMs, mood }: { read
       {/* On the narrowest phones a tile gives its words 10px more (less padding, a smaller gap): "United States" needs
           about 106px in a wide font and a tile at 320 had 105. The hidden tiles are in here too, so they follow. */}
       <div data-markets-body className="grid py-[4px] [&>*]:col-start-1 [&>*]:row-start-1 [&_ul]:auto-rows-fr max-[365px]:[&_li>*]:px-[4px] max-[365px]:[&_ul]:gap-[4px]">
-        <div aria-hidden className="invisible"><MarketTiles tiles={HEIGHT_TILES} label="" /></div>
-        <div aria-hidden className="invisible"><MarketTiles tiles={HEIGHT_TILES_WIDE} label="" /></div>
+        {tiled ? (
+          <>
+            <div aria-hidden className="invisible"><MarketTiles tiles={HEIGHT_TILES} label="" /></div>
+            <div aria-hidden className="invisible"><MarketTiles tiles={HEIGHT_TILES_WIDE} label="" /></div>
+          </>
+        ) : null}
         {read.status === 'loading' ? (
           // The four tiles are there to press from the first paint, where they will stay: Home counts a link that
           // arrives after it is drawn as a move, the same as one that shifts.
@@ -302,7 +308,7 @@ export function SimpleMarkets({ read, lines = {}, onRetry, nowMs, mood }: { read
         )}
       </div>
       {/* The kept height counts the 4px above and below the words as well as their lines. */}
-      <p data-markets-foot className="min-h-[calc(3lh+8px)] pb-[4px] pt-[4px] text-small text-ink-3 min-[440px]:min-h-[calc(2lh+8px)]">{stored ? foot : SOURCE}</p>
+      <p data-markets-foot className={`pb-[4px] pt-[4px] text-small text-ink-3 ${tiled ? 'min-h-[calc(3lh+8px)] min-[440px]:min-h-[calc(2lh+8px)]' : ''}`}>{stored ? foot : SOURCE}</p>
       {mood}
     </SimpleSection>
   );
