@@ -158,7 +158,9 @@ def run_fundamentals_worker(settings: Settings, repo: SupabaseRepository) -> dic
 
 
 def market_cap_source(source_name: str, currency: str | None, country: str | None) -> str:
-    """The snapshot's source, with the currency and country Finnhub named: the table has no column for them.
+    """The snapshot's source, with the currency and country of the market value: the table has no column for them.
+
+    `currency` is "unknown" for a value with no currency named, and None when there was no value to speak of.
 
     The app reads these words (src/lib/market/cap-currency.ts) and shows a market cap only when they say USD and US.
     """

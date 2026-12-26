@@ -17,7 +17,7 @@ describe('checkedCap', () => {
   });
 
   it.each([
-    ['TSM', 'TWD, country TW'], ['TSM', 'USD, country TW'], ['ASML', 'EUR, country NL'], ['SPOT', 'EUR, country LU'], ['SHOP', 'USD, country CA'], ['XYZ', 'USD, country unknown'],
+    ['TSM', 'TWD, country TW'], ['TSM', 'USD, country TW'], ['ASML', 'EUR, country NL'], ['SPOT', 'EUR, country LU'], ['SHOP', 'USD, country CA'], ['XYZ', 'USD, country unknown'], ['ABC', 'unknown, country US'],
   ])('leaves out the figure of %s, marked %s, and does not say which currency it is in', (symbol, label) => {
     const cap = checkedCap({ symbol, market_cap: 53550, source_name: `${JOB}, market value in ${label}` });
     expect(cap).toEqual({ marketCap: null, note: 'Market cap is left out because its currency is not certain.', sourceName: JOB });

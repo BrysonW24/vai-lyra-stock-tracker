@@ -7,14 +7,15 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  *
  * The job now writes the currency and country Finnhub named at the end of the row's source name (`market_cap_source`
  * in workers/fundamentals_worker/main.py) and keeps the figure only under the rule below. A row saved before that has
- * no such words, so both are looked up in the weekly reference list. On 26 December 2026 that list was missing 43 of the
+ * no such words, so both are looked up in the weekly reference list. A figure that came with no currency is saved as
+ * "unknown", so its row can say why it is left out; a row with no figure at all has no words and gives no reason. On 26 December 2026 that list was missing 43 of the
  * 99 scanned names, large US companies among them, so those show no market cap until the job has read them again.
  *
  * Finnhub's label is not always the currency of its figure. Some companies it labels HKD already hold US dollars, and
  * some it labels USD hold rupiah or kroner. So a figure is never converted by the label, and the reason given is that
  * the currency is not certain, never which it is.
  */
-const NAMED = /, market value in ([A-Z]{3}), country ([A-Z]{2}|unknown)$/;
+const NAMED = /, market value in ([A-Z]{3}|unknown), country ([A-Z]{2}|unknown)$/;
 
 /** The one rule: marked USD, and a US company. It leaves out some right figures, which is better than showing a wrong one. */
 export const isSurelyUsd = (currency: string | null | undefined, country: string | null | undefined): boolean =>

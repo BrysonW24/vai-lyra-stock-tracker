@@ -41,7 +41,8 @@ class Fundamentals:
     ev_to_ebitda: float | None
     ev_to_revenue: float | None
     eps_growth: float | None  # percent YoY
-    # What the source said about the market value. market_cap is kept only when `surely_usd` holds for the two.
+    # What the source said about the market value it gave: "unknown" when it named no currency, None when it gave no
+    # value. market_cap is kept only when `surely_usd` holds for the two.
     market_cap_currency: str | None = None
     country: str | None = None
 
@@ -113,6 +114,7 @@ def fundamentals_from_finnhub(symbol: str, profile: dict, metric: dict) -> Funda
         value.strip().upper() if isinstance(value, str) else "" for value in (profile.get("currency"), profile.get("country"))
     )
     market_cap_m = _num(profile.get("marketCapitalization")) or _num(metric.get("marketCapitalization"))
+    given = (currency or "unknown") if market_cap_m else None
     if not surely_usd(currency, country):
         market_cap_m = None
     mapped = dict(
@@ -143,7 +145,7 @@ def fundamentals_from_finnhub(symbol: str, profile: dict, metric: dict) -> Funda
         forward_pe=None,
         ev_to_ebitda=None,
         ev_to_revenue=None,
-        market_cap_currency=currency or None,
+        market_cap_currency=given,
         country=country or None,
         **mapped,
     )
