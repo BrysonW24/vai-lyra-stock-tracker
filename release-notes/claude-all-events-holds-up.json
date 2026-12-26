@@ -1,0 +1,8 @@
+{
+  "title": "All events holds up when results are slow",
+  "highlights": [
+    "A company's results now load on All events more often.",
+    "When something does not load, the rest of the page stays and you can try again."
+  ],
+  "bump": "patch"
+}
