@@ -113,7 +113,7 @@ describe('the usual 0.1%', () => {
 });
 
 describe('the days that count', () => {
-  it('never counts the day the order was placed', () => {
+  it('never counts a day that had opened when the order was placed', () => {
     const days = [day('2026-12-08', 178, 179, 170), day('2026-12-09', 185, 187, 184)];
     expect(after(buyLimit(180), ...days)).toMatchObject({ state: 'waiting', checkedTo: '2026-12-09' });
     expect(after(buyLimit(180), days[0]!)).toMatchObject({ state: 'waiting', checkedTo: null });
@@ -122,15 +122,40 @@ describe('the days that count', () => {
   it.each([
     // Ten in the morning on the 9th in Sydney is still the 8th in New York.
     ['AAPL', '2026-12-08T23:00:00Z', '2026-12-08', '2026-12-09'],
-    // Before New York opens on the 9th is already the 9th there, so the 9th does not count.
-    ['AAPL', '2026-12-09T10:00:00Z', '2026-12-09', '2026-12-10'],
-    // An ASX share goes by Sydney's day.
+    // Nine at night on the 9th in Sydney is five in the morning in New York: that night's session is still to come.
+    ['AAPL', '2026-12-09T10:00:00Z', '2026-12-09', '2026-12-09'],
+    // A minute before New York opens at 9:30, and as it opens.
+    ['AAPL', '2026-12-09T14:29:00Z', '2026-12-09', '2026-12-09'],
+    ['AAPL', '2026-12-09T14:30:00Z', '2026-12-09', '2026-12-10'],
+    // In July New York's clock is an hour nearer: it opens at 13:30 UTC.
+    ['AAPL', '2026-07-08T13:29:00Z', '2026-07-08', '2026-07-08'],
+    ['AAPL', '2026-07-08T13:30:00Z', '2026-07-08', '2026-07-09'],
+    // An ASX share goes by Sydney's clock and its 10:00 open: 9:59, 10:00 and 10:30 on the morning of the 9th.
+    ['BHP.AX', '2026-12-08T22:59:00Z', '2026-12-09', '2026-12-09'],
+    ['BHP.AX', '2026-12-08T23:00:00Z', '2026-12-09', '2026-12-10'],
     ['BHP.AX', '2026-12-08T23:30:00Z', '2026-12-09', '2026-12-10'],
+    // Before the open on a Saturday, and on Christmas Day, is still a day with no session.
+    ['AAPL', '2026-12-12T12:00:00Z', '2026-12-12', '2026-12-14'],
+    ['AAPL', '2026-12-25T12:00:00Z', '2026-12-25', '2026-12-28'],
     // Over a weekend, and over Christmas Day and the weekend after it.
     ['AAPL', '2026-12-11T20:00:00Z', '2026-12-11', '2026-12-14'],
     ['AAPL', '2026-12-24T16:00:00Z', '2026-12-24', '2026-12-28'],
   ])('%s placed at %s is placed on %s and counts from %s', (symbol, placedAt, placedOn, firstDay) => {
     expect(orderDays(symbol, placedAt)).toMatchObject({ placedOn, firstDay });
+  });
+
+  it('fills in that night\'s session when it was placed before the open, and not when it was placed after it', () => {
+    const night = [day('2026-12-09', 185, 187, 179)];
+    const placed = (placedAt: string) => after({ ...buyLimit(180), placedAt }, ...night);
+    expect(placed('2026-12-09T10:00:00Z')).toMatchObject(filled('2026-12-09', 'limit', 180, 180));
+    expect(placed('2026-12-09T15:00:00Z')).toMatchObject({ state: 'waiting', checkedTo: null });
+
+    const bhp = (placedAt: string): WaitingOrder => ({ symbol: 'BHP.AX', placedAt, type: 'limit', side: 'buy', limit: 40 });
+    const sydney = { days: [day('2026-12-09', 41, 41.5, 39.8)], lastDayFinished: true };
+    // Six in the evening in Sydney on the 9th.
+    const later = new Date('2026-12-09T07:00:00Z');
+    expect(workOutOrder(bhp('2026-12-08T21:00:00Z'), sydney, 1, later)).toMatchObject(filled('2026-12-09', 'limit', 40, 40));
+    expect(workOutOrder(bhp('2026-12-08T23:30:00Z'), sydney, 1, later)).toMatchObject({ state: 'waiting', checkedTo: null });
   });
 
   it('leaves out a day still trading, and one whose prices are not due yet', () => {

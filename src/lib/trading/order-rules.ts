@@ -10,6 +10,7 @@
 import { PAPER_SLIPPAGE_RATE } from '@/lib/edge/costs';
 import { exchangeOf, isTradingDayOn } from '@/lib/market-calendar';
 import type { DayBar } from '@/lib/market/day-bars';
+import { sessionDay } from '@/lib/saved-price-since';
 import { exchangeDay, plusDays } from './trade-splits';
 
 /** Prices as the person typed them. Named as paper_orders names them. A stop only sells: no other one is drawn. */
@@ -30,7 +31,10 @@ export const ORDER_WAITS_DAYS = 90;
 /** The days an order covers, on its exchange's calendar. Known as it is placed, so its screen can say when it ends. */
 export interface OrderDays {
   placedOn: string;
-  /** The first trading day that can fill it. The exchange's day it was placed on never does, even before the open. */
+  /**
+   * The first trading day that can fill it: the day it was placed when that was before the exchange opened, so every
+   * price of the day comes after it, and otherwise the next one (ruled 26 Dec 2026).
+   */
   firstDay: string;
   /** The last day that can fill it. */
   endsOn: string;
@@ -68,7 +72,8 @@ type Range = NonNullable<DayBar['range']>;
 export function orderDays(symbol: string, placedAt: string): OrderDays {
   const exchange = exchangeOf(symbol);
   const placedOn = exchangeDay(new Date(placedAt), exchange);
-  let firstDay = plusDays(placedOn, 1);
+  // The last session that had opened by then: the day before, for an order placed before the open.
+  let firstDay = plusDays(sessionDay(placedAt, symbol) ?? placedOn, 1);
   while (!isTradingDayOn(firstDay, exchange)) firstDay = plusDays(firstDay, 1);
   return { placedOn, firstDay, endsOn: plusDays(placedOn, ORDER_WAITS_DAYS) };
 }
