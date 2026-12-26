@@ -1,0 +1,7 @@
+{
+  "title": "The log of the scheduled messages says when one is tried again",
+  "highlights": [
+    "When a scheduled message could not be finished, the log now says that only a later send the same day tries again."
+  ],
+  "bump": "patch"
+}
