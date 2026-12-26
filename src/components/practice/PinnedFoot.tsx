@@ -5,13 +5,24 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 /** Room left between a box and the pinned part. */
 const GAP = 8;
 
-/** How much of the bottom of the screen a phone's keyboard covers. 0 with none open, or when the page is pinched. */
-export function useKeyboard(typing: boolean): number {
-  const [covered, setCovered] = useState(0);
+const NO_KEYBOARD = { covered: 0, height: 0 };
+
+/**
+ * A phone's keyboard: how much of the bottom of the page it covers, and how tall it is. The two differ while Safari has
+ * slid its view down over the page: less of the page's foot is covered then, by a keyboard that is as tall as before.
+ * Both are 0 with none open, or when the page is pinched.
+ */
+export function useKeyboardSize(typing: boolean): { covered: number; height: number } {
+  const [size, setSize] = useState(NO_KEYBOARD);
   useEffect(() => {
     const view = window.visualViewport;
-    if (!typing || !view) return setCovered(0);
-    const read = () => setCovered(view.scale > 1.05 ? 0 : Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop)));
+    if (!typing || !view) return setSize(NO_KEYBOARD);
+    const read = () => {
+      const pinched = view.scale > 1.05;
+      const height = pinched ? 0 : Math.max(0, Math.round(window.innerHeight - view.height));
+      const covered = pinched ? 0 : Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop));
+      setSize((now) => (now.covered === covered && now.height === height ? now : { covered, height }));
+    };
     read();
     view.addEventListener('resize', read);
     view.addEventListener('scroll', read);
@@ -20,7 +31,12 @@ export function useKeyboard(typing: boolean): number {
       view.removeEventListener('scroll', read);
     };
   }, [typing]);
-  return covered;
+  return size;
+}
+
+/** How much of the bottom of the screen a phone's keyboard covers. 0 with none open, or when the page is pinched. */
+export function useKeyboard(typing: boolean): number {
+  return useKeyboardSize(typing).covered;
 }
 
 /**

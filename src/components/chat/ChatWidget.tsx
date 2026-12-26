@@ -17,7 +17,7 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { Action, GroupLabel, ICON, IconTile, ListCard, Notice, PlainRow, TextAction, TickerRow, kitLabelClass } from '@/components/ScreenKit';
 import { PageHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
-import { useKeyboard } from '@/components/practice/PinnedFoot';
+import { useKeyboardSize } from '@/components/practice/PinnedFoot';
 import { loadAi, loadProfile, loadAgent, type AiSettings } from '@/lib/account';
 import { addLocalWatchItem, loadLocalWatchlist, removeLocalWatchItem } from '@/lib/local-watchlist';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/local-portfolio';
@@ -443,7 +443,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
   const [queued, setQueued] = useState<string | null>(null);
   /** Typing on the Ask page: a phone's keyboard may cover the bottom of it. */
   const [typing, setTyping] = useState(false);
-  const covered = useKeyboard(onPage && typing);
+  const { covered, height: keyboard } = useKeyboardSize(onPage && typing);
 
   /** Clears the conversation. What the reader is typing is left alone. */
   const startOver = () => {
@@ -554,7 +554,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
   }, [onPage]);
 
   // With the keyboard up on a phone the bar at the top steps aside too: the one at the bottom is behind the keyboard.
-  const keyboardUp = covered > 120;
+  // By its height, not by what it covers: Safari's view can slide until little is covered, with the keyboard still open.
+  const keyboardUp = keyboard > 120;
   useEffect(() => {
     if (!keyboardUp) return;
     document.documentElement.dataset.asking = '';
@@ -570,9 +571,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
   const tallest = useRef(0);
   useEffect(() => {
     if (!keyboardUp) tallest.current = 0;
-    const tall = Math.round(window.innerHeight - (window.visualViewport?.height ?? window.innerHeight));
-    if (tall <= tallest.current || !keyboardUp) return;
-    tallest.current = tall;
+    if (keyboard <= tallest.current || !keyboardUp) return;
+    tallest.current = keyboard;
     const bringUp = () => {
       const said = [...(scrollRef.current?.querySelectorAll('[data-answer]') ?? [])].pop()?.getBoundingClientRect();
       const box = dockRef.current?.getBoundingClientRect();
@@ -582,7 +582,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
     // The bar at the top has just gone, and a browser may move the page to make up for it.
     const next = requestAnimationFrame(bringUp);
     return () => cancelAnimationFrame(next);
-  }, [covered, keyboardUp]);
+  }, [keyboard, keyboardUp]);
 
   // Dialog lifecycle (shared with every other panel that covers the page): focus moves in on
   // open and back to the launcher on close, Tab stays inside the sheet, Escape closes, and the

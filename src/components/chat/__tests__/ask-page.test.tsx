@@ -482,14 +482,19 @@ describe('with a phone\'s keyboard up', () => {
     // Safari opens it with its view slid down, then slides back as the reader scrolls up: the keyboard has not grown.
     end = 400;
     place();
-    view.offsetTop = 100;
+    view.offsetTop = 200;
     await cover(300, 300);
+    expect(fold.hidden).toBe(true);
     expect(moved).toHaveBeenCalledTimes(3);
     end = 700;
     place();
-    view.offsetTop = 0;
-    await cover(300, 200);
-    expect(moved).toHaveBeenCalledTimes(3);
+    // Slid as far as the keyboard is tall, nothing of the page is covered, and the keyboard is still open.
+    for (const slid of [300, 0]) {
+      view.offsetTop = slid;
+      await cover(300, 200);
+      expect(fold.hidden).toBe(true);
+      expect(moved).toHaveBeenCalledTimes(3);
+    }
     await cover(0, 500);
     expect(fold.hidden).toBe(false);
     expect(moved).toHaveBeenCalledTimes(3);
