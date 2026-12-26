@@ -101,6 +101,15 @@ describe('the usual 0.1%', () => {
     expect(after(stop(140), day('2026-12-09', 126, 130, 126))).toMatchObject(filled('2026-12-09', 'open', 126, 126));
     expect(after(buyLimit(180), day('2026-12-09', 170, 170, 165))).toMatchObject(filled('2026-12-09', 'open', 170, 170));
   });
+
+  it('is not turned into a gain by rounding to the cent', () => {
+    // 1.0033 and 0.1% is 1.0043, which rounds to 1.00: under the lowest price of the first day, and under the open on both.
+    expect(after(buyLimit(1.01), day('2026-12-09', 1.0033, 1.02, 1.0033))).toMatchObject(filled('2026-12-09', 'open', 1.0033, 1.0033));
+    expect(after(buyLimit(1.01), day('2026-12-09', 1.0033, 1.02, 0.99))).toMatchObject(filled('2026-12-09', 'open', 1.0033, 1.0033));
+    // 1.0061 less 0.1% is 1.0051, which rounds to 1.01: over the highest price of the first day, and over the open on both.
+    expect(after(stop(1.02), day('2026-12-09', 1.0061, 1.0061, 0.98))).toMatchObject(filled('2026-12-09', 'open', 1.0061, 1.0061));
+    expect(after(stop(1.02), day('2026-12-09', 1.0061, 1.03, 0.98))).toMatchObject(filled('2026-12-09', 'open', 1.0061, 1.0061));
+  });
 });
 
 describe('the days that count', () => {

@@ -89,10 +89,13 @@ function stopOn(stop: number, day: Range): Pick<OrderFill, 'at' | 'dayPrice'> | 
 /** Cents, or a hundredth of a cent for a share under a dollar, where a cent is a large part of the price. */
 const rounded = (price: number) => Number(price.toFixed(price < 1 ? 4 : 2));
 
-/** The usual 0.1% against the person, but never past their limit, nor past the lowest or highest price of the day. */
+/**
+ * The usual 0.1% against the person, but never past their limit, nor past the lowest or highest price of the day.
+ * Rounding never hands it back: 0.1% is under half a cent below US$5, so a buy at 1.0033 would round to 1.00.
+ */
 function withCost(side: 'buy' | 'sell', dayPrice: number, day: Range, limit: number | null): number {
-  if (side === 'buy') return Math.min(rounded(dayPrice * (1 + PAPER_SLIPPAGE_RATE)), day.high, limit ?? Infinity);
-  return Math.max(rounded(dayPrice * (1 - PAPER_SLIPPAGE_RATE)), day.low, limit ?? 0);
+  if (side === 'buy') return Math.min(Math.max(rounded(dayPrice * (1 + PAPER_SLIPPAGE_RATE)), dayPrice), day.high, limit ?? Infinity);
+  return Math.max(Math.min(rounded(dayPrice * (1 - PAPER_SLIPPAGE_RATE)), dayPrice), day.low, limit ?? 0);
 }
 
 /** The order with its prices in today's shares, as the daily prices are: US$180 is US$18 after a 10-for-1 split. */
