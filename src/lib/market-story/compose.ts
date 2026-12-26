@@ -18,7 +18,8 @@ export function noteText(note: NewsNote, timeZone: string): string {
   const day = note.at ? formatSessionDay(note.at, timeZone) : '';
   if (note.kind === 'all') return 'News could not be read just now.';
   if (note.kind === 'unread') return `News could not be read for ${day}.`;
-  return `Showing the latest ${note.limit} headlines of ${note.limit} or more for ${day}.`;
+  // newsOfDay adds the earlier ones the limit pushed out, so the limit alone is not the whole of what is shown.
+  return `Showing the latest ${note.limit} headlines for ${day}, and any earlier ones about the companies Lyra follows most closely.`;
 }
 
 /** Assemble the story. Pure: same inputs, same story. */
