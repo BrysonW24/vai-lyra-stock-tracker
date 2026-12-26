@@ -171,11 +171,14 @@ export async function settle(page: Page): Promise<void> {
   }
 }
 
-/** What stopped a press, in the browser's words: what was over the control, or that it was moving, hidden or off the screen. */
+/**
+ * What stopped a press, in the browser's words: what was over the control, or that it was moving, hidden or off the screen.
+ * When it gave no such reason, the last line it wrote says how far the press got. The first says only that time ran out.
+ */
 export function stoppedBy(error: unknown): string {
-  const lines = String(error).replace(/\u001b\[[0-9;]*m/g, '').split('\n').map((line) => line.replace(/^[\s-]+/, '').trim());
+  const lines = String(error).replace(/\u001b\[[0-9;]*m/g, '').split('\n').map((line) => line.replace(/^[\s-]+/, '').trim()).filter(Boolean);
   const said = lines.filter((line) => /intercepts pointer events|is not (stable|visible|enabled)|outside of the viewport|was detached/.test(line));
-  return (said.at(-1) ?? lines[0]).slice(0, 240);
+  return (said.at(-1) ?? lines.at(-1) ?? '').slice(0, 240);
 }
 
 /** Whether the place a skip link names has the keyboard. A place that is not on the page is named as that fault instead. */
