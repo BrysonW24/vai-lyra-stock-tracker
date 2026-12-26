@@ -8,9 +8,9 @@
  * It goes to a person who set a goal and confirmed their Telegram chat, unless they turned it off, muted Lyra or are
  * in their quiet hours. "Briefs only" does not stop it: it is sent on a schedule and is not an alert about a stock.
  *
- * Once a day for a chat, however often the job runs: the claim is taken just before the send, and given back only
- * when the message cannot have arrived. A monthly amount whose day has passed is claimed the same way, so it is said
- * once and never again.
+ * Once a day for an account, whatever chats it has and however often the job runs: the claim is taken just before the
+ * send, and given back only when the message cannot have arrived. A monthly amount whose day has passed is claimed the
+ * same way, so it is said once and never again.
  *
  * This repository is public, so its logs are: counts and outcomes only, never a person, a figure or a company.
  */
