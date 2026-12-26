@@ -565,11 +565,14 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
 
   // The keyboard takes half of a small phone. What was said last comes up with the box, so a follow-up is written with it
   // in view. Again if the keyboard grows, as one that opens in steps does, and never when it shrinks: the reader may be scrolling.
-  const mostCovered = useRef(0);
+  // Safari also slides its view over the page as the reader scrolls, which changes what is covered and not the keyboard's
+  // height. So it is the height that is compared, or scrolling up would throw the reader back down.
+  const tallest = useRef(0);
   useEffect(() => {
-    if (!keyboardUp) mostCovered.current = 0;
-    if (covered <= mostCovered.current || !keyboardUp) return;
-    mostCovered.current = covered;
+    if (!keyboardUp) tallest.current = 0;
+    const tall = Math.round(window.innerHeight - (window.visualViewport?.height ?? window.innerHeight));
+    if (tall <= tallest.current || !keyboardUp) return;
+    tallest.current = tall;
     const bringUp = () => {
       const said = [...(scrollRef.current?.querySelectorAll('[data-answer]') ?? [])].pop()?.getBoundingClientRect();
       const box = dockRef.current?.getBoundingClientRect();
