@@ -111,7 +111,8 @@ function StepToDo({ item, at, ...marks }: { item: Item; at: number } & Marks) {
 }
 
 interface Item {
-  id: Beat;
+  /** A setup question, or the money goal, which has its own page. */
+  id: Beat | 'goal';
   label: string;
   unlocks: string;
   href: string;
@@ -173,12 +174,21 @@ export function SimpleSetup({
     },
     {
       id: 'profile',
-      label: 'Set your goal and risk',
+      label: 'Set your experience and risk',
       unlocks: 'Tunes every read, the AI too, to your experience and the risk you can sit through.',
       href: beat('profile'),
       done: !skippedHere('profile') && (status.profileComplete || (!status.signedIn && Boolean(local?.profile))),
       always: true,
     },
+    // The goal card on Home waits for a goal, so this is the way to the first one. Left out where it was not read.
+    ...(status.goal ? [{
+      id: 'goal' as const,
+      label: 'Set a money goal',
+      unlocks: 'Home then shows how far along you are.',
+      href: '/goal/set',
+      done: status.goal === 'saved',
+      always: true,
+    }] : []),
     {
       id: 'markets',
       label: 'Pick markets and company sizes',
@@ -256,7 +266,7 @@ export function SimpleSetup({
   // The first drawing's marks. With an account line under it only the row itself goes; otherwise the whole panel does.
   const first = local === null;
   const away = onHide ? 'away' : '';
-  const accountDone = status.signedIn && status.hasPortfolio && status.hasWatchlist && status.hasNotifications && status.profileComplete;
+  const accountDone = status.signedIn && status.hasPortfolio && status.hasWatchlist && status.hasNotifications && status.profileComplete && status.goal !== 'none';
   const panel: Marks & { 'data-setup-visitor'?: string } = !first ? {} : visitor ? { 'data-setup-visitor': '' } : { 'data-setup-unless': soloMode && !status.signedIn ? `${away} set-up` : away, ...(accountDone ? { 'data-setup-if': 'skipped' } : {}) };
   const row: Marks = first && visitor ? { 'data-setup-unless': `${away} finished` } : {};
   return (

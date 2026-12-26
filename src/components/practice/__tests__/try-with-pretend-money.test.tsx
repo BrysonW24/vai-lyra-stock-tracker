@@ -111,8 +111,14 @@ describe('the first tap', () => {
     expect(buyButton(sheet)?.textContent).toBe('Buy 3 with pretend money');
   });
 
-  it('says so when one share costs more than the amount, and offers the amount that buys one', async () => {
+  it('starts on the amount that buys a share when the middle one does not, so a dear share is still two taps', async () => {
     const sheet = await open({ ...OFFER, oneCosts: 1406.2, sizes: [size(500, 0, 0), size(1000, 0, 0), size(2000, 1, 1406.2)] });
+    expect(buyButton(sheet)?.textContent).toBe('Buy 1 with pretend money');
+  });
+
+  it('says so when one share costs more than the amount picked, and offers the amount that buys one', async () => {
+    const sheet = await open({ ...OFFER, oneCosts: 1406.2, sizes: [size(500, 0, 0), size(1000, 0, 0), size(2000, 1, 1406.2)] });
+    fireEvent.click(sheet.getByRole('radio', { name: 'A$1,000' }));
     expect(sheet.getByText('One share costs A$1,406.')).toBeTruthy();
     expect(sheet.getByText('That is more than A$1,000, so this buys nothing.')).toBeTruthy();
     expect(sheet.getByText('A$2,000 buys 1 share for A$1,406.')).toBeTruthy();
@@ -131,6 +137,35 @@ describe('the first tap', () => {
     expect(sheet.getByText(words)).toBeTruthy();
     expect(buyButton(sheet)).toBeNull();
     expect(Boolean(sheet.queryByRole('link', { name: 'Sign in' }))).toBe(what === 'nobody signed in');
+  });
+});
+
+describe('a sheet that cannot buy always has something useful to press', () => {
+  it.each([
+    ['too little practice cash', { ...OFFER, cash: 312.4, sizes: [] }],
+    ['a share dearer than every amount', { ...OFFER, oneCosts: 9000, sizes: [size(500, 0, 0), size(1000, 0, 0), size(2000, 0, 0)] }],
+    ['an order that did not pass the checks', { ...OFFER, sizes: [size(1000, 7, 911.19, { token: null, refused: { headline: 'More than your practice cash.', line: 'You have less than this costs.' } })] }],
+  ])('with %s, the practice account', async (_what, answer) => {
+    const sheet = await open(answer);
+    expect(buyButton(sheet)).toBeNull();
+    expect(sheet.getByRole('link', { name: 'Open your practice account' }).getAttribute('href')).toBe('/paper-bot');
+  });
+
+  it('offers Done, not Try again, when trying again cannot help', async () => {
+    const sheet = await open({ ok: false, reason: 'NWR has no score yet, so there is nothing to check it on.', wait: true });
+    expect(sheet.queryByRole('button', { name: 'Try again' })).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps Try again when it can', async () => {
+    const sheet = await open({ ok: false, reason: 'Lyra has no price for NWR right now.' });
+    expect(sheet.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('opens where the currency is set when there is none', async () => {
+    const sheet = await open({ ok: false, reason: "Your currency isn't set, so set it in Your money first.", needsCurrency: true });
+    expect(sheet.getByRole('link', { name: 'Set your currency' }).getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
   });
 });
 

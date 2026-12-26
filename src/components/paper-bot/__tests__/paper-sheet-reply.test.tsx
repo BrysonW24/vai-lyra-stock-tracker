@@ -47,7 +47,7 @@ it('keeps the reply to a fill typed in the sheet on screen until the sheet is cl
     return new Response(null, { status: 404 });
   }));
   render(<PaperBotView />);
-  await screen.findByText('No practice trades yet.');
+  await screen.findByText('No pretend trades yet');
   fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
   const sheet = () => screen.getByRole('dialog', { name: 'How it works' });
   const commandLines = () => document.querySelectorAll<HTMLInputElement>('input[aria-label="Command"]');
@@ -58,7 +58,7 @@ it('keeps the reply to a fill typed in the sheet on screen until the sheet is cl
 
   // The reply arrives, then the account is read again and has its first trade.
   await within(sheet()).findByText(REPLY);
-  await screen.findByText('$5,199');
+  await screen.findByText('$5,199.00');
   expect(within(sheet()).getByText(REPLY)).toBeTruthy();
   expect(within(sheet()).getByText('Command line')).toBeTruthy();
   // One command line: the sheet's, and not the page's as well.
@@ -89,7 +89,7 @@ it('holds a typed draft in the page and sends it with the next command, until it
     return Response.json(answers[sent.length - 1]);
   }));
   render(<PaperBotView />);
-  await screen.findByText('$5,199');
+  await screen.findByText('$5,199.00');
   const typed = document.querySelector<HTMLInputElement>('input[aria-label="Command"]')!;
   for (const [index, line] of ['propose NVDA 10', 'status', 'execute', 'status'].entries()) {
     fireEvent.change(typed, { target: { value: line } });

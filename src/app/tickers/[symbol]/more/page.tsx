@@ -22,11 +22,13 @@ import { getDashboardData } from '@/lib/data';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { getInsiderFilings, getInsiderFilingsKept } from '@/lib/emerging-winner/insider-filings';
 import { getTickerFundamentals } from '@/lib/fundamentals-live';
+import { localDayIso } from '@/lib/local-day';
 import { isRetired } from '@/lib/retired-symbols';
 import { EODHD_ASX_SOURCE, readAsxFundamentals } from '@/lib/market/eodhd-asx';
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { ofListed } from '@/lib/scan-coverage';
 import { isKnown, NO_SCORE_YET } from '@/lib/score-words';
+import { dayWords } from '@/lib/track-record';
 import { didNotLoadHeadline, figuresLine, insiderLine, openPanels } from '@/lib/ticker-more';
 import { readNotice } from '@/lib/ticker-screen';
 import type { DailyPriceSeries } from '@/lib/live-signals';
@@ -99,7 +101,7 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
               <PlainRow tall name="See the full radar" second={scored != null && listed ? ofListed(scored, listed) : undefined} href="/radar" chevron />
             </ListCard>
           ) : null}
-          <SourceLine source={basics ? 'Company basics: EODHD, ASX' : undefined} />
+          <SourceLine source={basics ? `Company basics: EODHD, ASX, read ${dayWords(localDayIso(new Date(basics.readAt)))}` : undefined} />
         </div>
       </AppShell>
     );
@@ -170,7 +172,7 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
           <section aria-label="The company" className="terminal-panel rounded-panel px-4">
             <h2 className="-mx-4 px-[16px] pb-[4px] pt-[12px] text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">The company</h2>
             <ul>
-              <MoreRow id="figures" name="Company figures" line={figuresLine(figures)} tone={figuresFailed ? 'trouble' : 'flat'} symbol={signal.symbol} open={open} view={view}>
+              <MoreRow id="figures" name="Company figures" line={figures.status === 'ok' ? `${figuresLine(figures)} · stored ${dayWords(figures.fundamentals.snapshotDate.slice(0, 10))}` : figuresLine(figures)} tone={figuresFailed ? 'trouble' : 'flat'} symbol={signal.symbol} open={open} view={view}>
                 <FundamentalsPanel symbol={signal.symbol} read={figures} />
                 {/* Read from SEC only once the row is open; it follows the stored figures, so neither waits on the other. */}
                 {open.includes('figures') ? (

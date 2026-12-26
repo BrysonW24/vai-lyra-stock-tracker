@@ -18,7 +18,7 @@ import { siteHasAccounts } from './site-accounts';
 import { markPrice } from '@/lib/mark-price';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getDashboardData } from '@/lib/data';
-import { commissionFor, DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
+import { amountsIn, commissionFor, DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
 import { exchangeOf } from '@/lib/market-calendar';
 import { priceDayOf } from '@/lib/price-as-of';
 import { tradingCurrency } from '@/lib/fx';
@@ -183,6 +183,8 @@ export function rollupPersisted(input: {
   priceOf: (symbol: string) => number;
   startingCash: number;
   equityCurve: number[];
+  /** When the last point of it was saved. */
+  equityTo?: string;
   fillCount: number;
   /** The account's currency, for the rates given. */
   currency: string;
@@ -257,6 +259,7 @@ export function rollupPersisted(input: {
     startingEquity: input.startingCash,
     equity,
     equityCurve: input.equityCurve.length >= 1 ? input.equityCurve : [input.startingCash, equity],
+    ...(input.equityTo ? { equityTo: input.equityTo } : {}),
     realisedPnl: analytics.realisedPnl,
     closedTrades: analytics.closedTrades,
     wins: analytics.wins,
@@ -374,9 +377,13 @@ async function getOrCreateAccount(supabase: ServerClient, userId: string): Promi
   const realCash = Number(profile?.cash_available);
   const hasCash = Number.isFinite(realCash) && realCash > 0;
   // Saved cash is in their own currency. With none saved Lyra asks, and never takes it for US dollars.
-  const currency = hasCash ? String(money?.base_currency ?? '').trim().toUpperCase() : 'USD';
-  if (!/^[A-Z]{3}$/.test(currency)) return 'no_currency';
-  const startingCash = hasCash ? Math.round(realCash) : DEFAULT_PAPER_STARTING_CASH;
+  const cashCurrency = hasCash ? String(money?.base_currency ?? '').trim().toUpperCase() : 'USD';
+  if (!/^[A-Z]{3}$/.test(cashCurrency)) return 'no_currency';
+  // An account keeps the size it opens with. One smaller than the smallest pretend trade could never buy anything, so
+  // that one opens as an account with no cash on file does.
+  const usesOwn = hasCash && Math.round(realCash) >= amountsIn(cashCurrency)[0];
+  const startingCash = usesOwn ? Math.round(realCash) : DEFAULT_PAPER_STARTING_CASH;
+  const currency = usesOwn ? cashCurrency : 'USD';
   const account = { user_id: userId, name: PAPER_ACCOUNT_NAME, starting_cash: startingCash, current_cash: startingCash, currency };
   const open = (row: Record<string, unknown>) => supabase.from('paper_accounts').insert([row]).select('id, starting_cash, currency').single();
   let { data: created, error } = await open(firstId ? { id: firstId, ...account } : account);
@@ -710,7 +717,8 @@ export async function readPersistedSummary(
       .from('paper_equity_snapshots')
       .select('equity, captured_at')
       .eq('paper_account_id', account.id)
-      .order('captured_at', { ascending: true })
+      // The newest ones: an account with more points than this would otherwise end its line on an old one.
+      .order('captured_at', { ascending: false })
       .limit(120),
   ]);
   // If the core reads errored (RLS/network), null says it could not be read: never an empty account
@@ -718,7 +726,8 @@ export async function readPersistedSummary(
   if (posRes.error || tradeRes.error) return null;
   const posRows = posRes.data;
   const tradeRows = (tradeRes.data ?? []) as unknown as ClosedRow[];
-  const snapRows = snapRes.data;
+  // Read newest first, drawn oldest first.
+  const snapRows = [...((snapRes.data ?? []) as Array<{ equity: number; captured_at: string }>)].reverse();
 
   // Fees on still-OPEN entries reduce unrealised P/L; closed entries' fees are already in realised_pnl.
   const feesBySymbol: Record<string, number> = {};
@@ -767,7 +776,8 @@ export async function readPersistedSummary(
     heldSplitsUnread,
     closedSplitsUnread,
     startingCash: Number(account.starting_cash) || DEFAULT_PAPER_STARTING_CASH,
-    equityCurve: ((snapRows ?? []) as Array<{ equity: number }>).map((s) => Number(s.equity)),
+    equityCurve: snapRows.map((s) => Number(s.equity)),
+    equityTo: snapRows.at(-1)?.captured_at,
     fillCount: tradeRows.length,
     closedRealisedPnls: closedRoundTrips(inOwnCurrency),
     openRows: openRows.map((row) => ({ ...row, quantity: Number(row.quantity) * (became(row, splitsOf) ?? 1) })),

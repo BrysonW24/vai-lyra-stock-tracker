@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { PieChart, BarChart2, TrendingUp, Globe } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { formatSessionDay } from '@/lib/format';
+import { dayLabel, localDayIso } from '@/lib/local-day';
 import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 
 const SECTOR_MAP: Record<string, string> = {
@@ -232,10 +233,11 @@ function PnlBars({ positions, colors, currency }: { positions: Position[]; color
 
 // ─── Benchmark multi-line chart ───────────────────────────────────────────────
 function BenchmarkChart({
-  benchmarks, equityCurve, startingEquity,
+  benchmarks, equityCurve, equityTo, startingEquity,
 }: {
   benchmarks: Benchmark[];
   equityCurve: number[];
+  equityTo?: string;
   startingEquity: number;
 }) {
   const W = 320; const H = 120; const pad = 12;
@@ -372,12 +374,16 @@ function BenchmarkChart({
         {/* "30d ago" is true only for the daily benchmark series; the Session line spans its own
             shorter window - so the axis names the window class, not a hard calendar date. */}
         <span className="font-mono text-[8px] text-ink-dim/80">benchmarks: 30d ago · session: first snapshot</span>
-        <span className="font-mono text-[8px] text-ink-dim/80">Latest</span>
+        <span className="font-mono text-[8px] text-ink-dim/80">Last point</span>
       </div>
 
       <p className="mt-2 text-xs text-ink-dim/80">
         Every line starts at 100. Session is your practice run, which can cover fewer days, so compare the shapes and not the returns.
       </p>
+      {portfolioIndexed.length >= 2 && <div data-session-to className="mt-1 text-xs text-ink-dim/80">
+        <p>{equityTo ? `Session is to ${dayLabel(localDayIso(new Date(equityTo)))}.` : 'The day of the last Session point is not known.'}</p>
+        <p>A point is saved only when you trade.</p>
+      </div>}
       {benchmarks.length > 0 && <p data-benchmark-source className="mt-1 text-xs text-ink-dim/80">
         {`Daily prices over 30 days: Yahoo Finance, ${benchmarks.map(({ label, to }) => `${label} ${to ? `to ${formatSessionDay(to)}` : 'last day not read'}`).join(', ')}`}
       </p>}
@@ -392,12 +398,14 @@ interface PaperAccountChartsProps {
   positions: Position[];
   totalMarketValue: number;
   equityCurve: number[];
+  /** When the last point of it was saved. */
+  equityTo?: string;
   startingEquity: number;
   /** The currency the account is in, and so its values and profits. */
   currency?: string;
 }
 
-export function PaperAccountCharts({ positions, totalMarketValue, equityCurve, startingEquity, currency }: PaperAccountChartsProps) {
+export function PaperAccountCharts({ positions, totalMarketValue, equityCurve, equityTo, startingEquity, currency }: PaperAccountChartsProps) {
   const [tab, setTab] = useState<Tab>('allocation');
   const [benchmarks, setBenchmarks] = useState<Benchmark[]>([]);
   const [benchmarkLoading, setBenchmarkLoading] = useState(false);
@@ -484,7 +492,7 @@ export function PaperAccountCharts({ positions, totalMarketValue, equityCurve, s
                   <div className="h-4 w-4 animate-spin rounded-full border-2 border-pending border-t-transparent" />
                   <span className="text-xs">Fetching market data…</span>
                 </div>
-              : <BenchmarkChart benchmarks={benchmarks} equityCurve={equityCurve} startingEquity={startingEquity} />
+              : <BenchmarkChart benchmarks={benchmarks} equityCurve={equityCurve} equityTo={equityTo} startingEquity={startingEquity} />
             }
           </>
         )}

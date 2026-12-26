@@ -27,6 +27,10 @@ function table(name: string) {
   let action = 'select';
   let payload: Row[] = [];
   let one = false;
+  /** The points on the account's line are the one read here with more rows than it asks for, so its order and its limit count. */
+  let sort: { column: string; up: boolean } | null = null;
+  let most = Infinity;
+  const newest = (found: Row[]) => (sort ? [...found].sort((a, b) => String(a[sort!.column] ?? '').localeCompare(String(b[sort!.column] ?? '')) * (sort!.up ? 1 : -1)) : found).slice(0, most);
   const matches = () => rows().filter((row) => tests.every((test) => test(row)));
   const run = async () => {
     const next: Failure | undefined = db.fail[`${name}.${action}`];
@@ -35,7 +39,7 @@ function table(name: string) {
     else delete db.fail[`${name}.${action}`];
     if (failure && !failure.lost) return { data: null, error: { code: failure.code } };
     let result: Row[] = [];
-    if (action === 'select') result = matches();
+    if (action === 'select') result = name === 'paper_equity_snapshots' ? newest(matches()) : matches();
     if (action === 'insert' && payload.some((row) => row.id !== undefined && rows().some((held) => held.id === row.id))) {
       return { data: null, error: { code: '23505' } };
     }
@@ -69,8 +73,8 @@ function table(name: string) {
     is: (column: string, value: unknown) => (tests.push((row) => (row[column] ?? null) === value), query),
     in: (column: string, values: unknown[]) => (tests.push((row) => values.includes(row[column])), query),
     not: (column: string, _is: string, value: null) => (tests.push((row) => (row[column] ?? null) !== value), query),
-    order: () => query,
-    limit: () => query,
+    order: (column: string, given?: { ascending?: boolean }) => ((sort = { column, up: given?.ascending ?? true }), query),
+    limit: (count: number) => ((most = count), query),
     maybeSingle: () => ((one = true), query),
     single: () => ((one = true), query),
     then: (done: (value: unknown) => unknown, failed: (reason: unknown) => unknown) => run().then(done, failed),
@@ -317,6 +321,16 @@ describe('a share that split after it was bought', () => {
     expect(trades()[0]!.realised_pnl).toBeNull();
   });
 
+  it('ends the account line on the newest point saved, however many there are', async () => {
+    await executeBotRun(order(), owner);
+    const account = db.tables.paper_accounts![0]!.id;
+    const day = (i: number) => new Date(Date.UTC(2026, 0, 1 + i, 2)).toISOString();
+    db.tables.paper_equity_snapshots = Array.from({ length: 130 }, (_, i) => ({ paper_account_id: account, equity: 5_000 + i, captured_at: day(i) }));
+    const shown = (await getPaperAccountSummaryAuthAware())!;
+    expect([shown.equityCurve.length, shown.equityCurve[0], shown.equityCurve.at(-1)]).toEqual([120, 5_010, 5_129]);
+    expect(shown.equityTo).toBe(day(129));
+  });
+
   it('keeps no point on the account line while a share in it is not known', async () => {
     await boughtInMay();
     const before = (db.tables.paper_equity_snapshots ?? []).length;
@@ -487,6 +501,18 @@ describe('a practice account that cannot be read', () => {
     expect(summary).toMatchObject({ currency: 'USD', startingEquity: 5000, equity: 5000 });
     expect(summary?.needsCurrency).toBeUndefined();
     expect(db.tables.paper_accounts).toMatchObject([{ currency: 'USD', starting_cash: 5000, current_cash: 5000 }]);
+  });
+
+  it.each([['AUD', 300], ['AUD', 499], ['JPY', 40_000]])('is opened at 5,000 US dollars when their saved cash could never buy the smallest amount: %s %d', async (base_currency, cash_available) => {
+    db.tables.profiles = [{ id: 'reader-a', base_currency }];
+    db.tables.operator_profiles = [{ user_id: 'reader-a', cash_available }];
+    expect(await getPaperAccountSummaryAuthAware()).toMatchObject({ currency: 'USD', startingEquity: 5000 });
+  });
+
+  it('is opened with their own cash from the smallest amount up', async () => {
+    db.tables.profiles = [{ id: 'reader-a', base_currency: 'AUD' }];
+    db.tables.operator_profiles = [{ user_id: 'reader-a', cash_available: 500 }];
+    expect(await getPaperAccountSummaryAuthAware()).toMatchObject({ currency: 'AUD', startingEquity: 500 });
   });
 
   it('is asked about, and nothing is bought, when they saved cash but no currency, and the same order fills once they have', async () => {

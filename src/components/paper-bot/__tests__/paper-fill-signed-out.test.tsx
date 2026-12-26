@@ -56,7 +56,7 @@ const page = () => words();
 
 async function openForm(view: ReactElement) {
   render(view);
-  await screen.findByText('No practice trades yet.');
+  await screen.findByText('No pretend trades yet');
   fireEvent.click(button('Propose a practice trade'));
 }
 
@@ -71,14 +71,14 @@ describe('a practice fill by a reader who is not signed in, on a site with accou
   it('keeps an Australian account in Australian dollars', async () => {
     serve({ ...empty, currency: 'AUD' });
     render(<PaperBotView />);
-    expect(await screen.findByText('A$5,000')).toBeTruthy();
+    expect(await screen.findByText('A$5,000.00')).toBeTruthy();
   });
 
   it('is said before the tap that approves it, and again once it has filled', async () => {
     serve({ ...empty, dataSource: 'demo', currency: 'USD', signedOut: true });
     render(<PaperBotView guest />);
-    await screen.findByText('No practice trades yet.');
-    expect(screen.getByText('US$5,000')).toBeTruthy();
+    await screen.findByText('No pretend trades yet');
+    expect(screen.getByText('US$5,000.00')).toBeTruthy();
     // The account page is as drawn: nothing about signing in until a trade is started.
     expect(page()).not.toContain('not signed in');
     fireEvent.click(button('Propose a practice trade'));
@@ -91,7 +91,7 @@ describe('a practice fill by a reader who is not signed in, on a site with accou
 
     // At the step the reader approves, which sits above the button that does it.
     const approve = await review();
-    const step = screen.getByText('4 · You approve').closest('li')!;
+    const step = screen.getByRole('region', { name: 'Practice trade checks' });
     expect(words(step)).toContain('This fill will not be saved: you are not signed in.');
     expect(step.compareDocumentPosition(approve) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('You are not signed in.')).toBeTruthy();
@@ -112,7 +112,7 @@ describe('a practice fill by a reader who is not signed in, on a site with accou
   it('is said at the command line, where a fill is typed and not tapped', async () => {
     serve({ ...empty, dataSource: 'demo', currency: 'USD', signedOut: true });
     render(<PaperBotView guest />);
-    await screen.findByText('No practice trades yet.');
+    await screen.findByText('No pretend trades yet');
     fireEvent.click(button('How it works'));
     const sheet = screen.getByRole('dialog', { name: 'How it works' });
     expect(within(sheet).getByText('You are not signed in, so a fill made here is not saved.')).toBeTruthy();

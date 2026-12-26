@@ -47,4 +47,20 @@ describe('against the market', () => {
     await screen.findByText('Daily prices over 30 days: Yahoo Finance, NASDAQ to Wed 23 Dec, ASX 200 last day not read');
     expect(container.textContent).not.toMatch(/\blive\b/i);
   });
+
+  it('says the day the practice line ends on, and never calls that point the latest', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ benchmarks: [] }));
+    const ends = (equityTo?: string) => {
+      const { container } = render(<PaperAccountCharts positions={positions} totalMarketValue={1130} equityCurve={[5000, 4962]} equityTo={equityTo} startingEquity={5000} />);
+      fireEvent.click(screen.getByRole('button', { name: 'vs Market' }));
+      return container;
+    };
+    const known = ends('2026-11-18T10:00:00Z');
+    await screen.findByText('Session is to Wed 18 Nov.');
+    expect(known.textContent).toContain('A point is saved only when you trade.');
+    expect(known.textContent).not.toContain('Latest');
+    cleanup();
+    ends();
+    await screen.findByText('The day of the last Session point is not known.');
+  });
 });

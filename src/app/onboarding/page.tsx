@@ -296,6 +296,8 @@ export default function OnboardingPage() {
   const [changing, setChanging] = useState(false);
   /** Opened from "Change my setup": the visit ends after this one question instead of moving on to the next. */
   const onlyThisBeat = useRef(false);
+  /** Where a question opened on its own goes back to: Home, or Set a goal when that sent them (`then=goal`). */
+  const goesBackTo = useRef('/');
   // What the question opened on, so leaving with changes not yet saved asks once (row 424).
   const openedAnswers = useRef<string | null>(null);
   const opened = useRef<OpenedAnswer | null>(null);
@@ -406,6 +408,7 @@ export default function OnboardingPage() {
         setHydrated(true);
       };
       onlyThisBeat.current = params?.get('only') === '1';
+      goesBackTo.current = onlyThisBeat.current && params?.get('then') === 'goal' ? '/goal/set' : '/';
       // The profile question opens on the saved answers, so Next cannot replace them unseen.
       if (beat === 'profile') {
         void loadSavedProfile().then((saved) => show(saved ? { ...base, profile: saved } : base));
@@ -653,7 +656,7 @@ export default function OnboardingPage() {
   const handleBack = () => {
     // A question opened on its own has no earlier step to go back to.
     if (singleBeat) {
-      router.replace('/');
+      router.replace(goesBackTo.current);
       return;
     }
     const idx = effectiveSteps.indexOf(currentStep);
@@ -735,7 +738,7 @@ export default function OnboardingPage() {
       return;
     }
     if (!next) {
-      router.replace('/');
+      router.replace(goesBackTo.current);
       return;
     }
     // The profile question opens on the saved answers, as it does when deep-linked.
