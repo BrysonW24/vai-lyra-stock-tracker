@@ -12,6 +12,7 @@
  */
 import { z } from 'zod';
 import { tradingCurrency } from '@/lib/fx';
+import { markSourceWords } from '@/lib/mark-price';
 import { moneyNamed, signedMoneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 import type { AiCreds } from '@/lib/ai/run-agent';
 import { aiFailureMessage, normaliseAiFailureReason } from '@/lib/ai/failures';
@@ -110,10 +111,17 @@ const gainWords = (s: Summary) => {
 
 const UNREAD: CommandResult = { ok: false, kind: 'error', lines: ['Lyra could not read your practice account just now, so try again soon.'] };
 
+/** Where the prices behind an account's figures came from and their day. Nothing when no share in it has a price. */
+const priceLines = (s: Summary): string[] => {
+  const words = s.positions.some((p) => !p.priceMissing) ? markSourceWords(s.priceSessions ?? []) : null;
+  return words ? [words] : [];
+};
+
 function statusLines(s: Summary): string[] {
   return [
     s.notCounted ? noTotal(s) : `equity ${total(s.equity, s.currency)}  ·  ${gainWords(s)}`,
     `${s.openPositions} open position${s.openPositions === 1 ? '' : 's'}  ·  ${s.fillCount} fill${s.fillCount === 1 ? '' : 's'}`,
+    ...priceLines(s),
   ];
 }
 
@@ -153,14 +161,14 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
       if (!s) return UNREAD;
       if (s.needsCurrency) return NO_CURRENCY;
       if (!s.positions.length) return { ok: true, kind: 'positions', lines: ['No open paper positions. Try `propose NVDA 10`.'] };
-      return { ok: true, kind: 'positions', lines: s.positions.map((p) => p.splitsUnread ? `${p.symbol}  ${p.quantity} @ ${ownPrice(p.avgEntryPrice, p.currency)}  result not known, as its share splits could not be read` : `${p.symbol}  ${p.quantity} @ ${ownPrice(p.avgEntryPrice, p.currency)} -> ${ownPrice(p.currentPrice, p.currency)}  ${p.notCounted ? signedMoneyNamed(p.unrealisedPnl, p.currency) : signed(p.unrealisedPnl)} (${signed(p.unrealisedPnlPct)}%)`) };
+      return { ok: true, kind: 'positions', lines: [...s.positions.map((p) => p.splitsUnread ? `${p.symbol}  ${p.quantity} @ ${ownPrice(p.avgEntryPrice, p.currency)}  result not known, as its share splits could not be read` : `${p.symbol}  ${p.quantity} @ ${ownPrice(p.avgEntryPrice, p.currency)} -> ${ownPrice(p.currentPrice, p.currency)}  ${p.notCounted ? signedMoneyNamed(p.unrealisedPnl, p.currency) : signed(p.unrealisedPnl)} (${signed(p.unrealisedPnlPct)}%)`), ...priceLines(s)] };
     }
 
     case 'pnl': {
       const s = await getPaperAccountSummary();
       if (!s) return UNREAD;
       if (s.needsCurrency) return NO_CURRENCY;
-      return { ok: true, kind: 'pnl', lines: [s.notCounted ? noTotal(s) : `${gainWords(s)} across ${s.openPositions} position${s.openPositions === 1 ? '' : 's'}  ·  equity ${total(s.equity, s.currency)}`] };
+      return { ok: true, kind: 'pnl', lines: [s.notCounted ? noTotal(s) : `${gainWords(s)} across ${s.openPositions} position${s.openPositions === 1 ? '' : 's'}  ·  equity ${total(s.equity, s.currency)}`, ...priceLines(s)] };
     }
 
     case 'propose': {

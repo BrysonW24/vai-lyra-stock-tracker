@@ -1,6 +1,7 @@
 'use client';
 
 import { Bell, BellRing, BellOff, BadgePercent } from 'lucide-react';
+import { LocalTime } from '@/components/LocalTime';
 import type { Flag } from './paper-bot-types';
 
 /*
@@ -84,7 +85,10 @@ export function FlagsPanel({ flags, channels, alertsOn, onToggleAlerts }: FlagsP
               'border-line bg-well'
             }`}>
               <span className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${FLAG_DOT[f.severity] ?? FLAG_DOT.info}`} />
-              <span className="flex-1 text-xs leading-snug text-ink-2">{f.message}</span>
+              <span className="flex-1 text-xs leading-snug text-ink-2">
+                {f.message}
+                <span className="block text-ink-3"><LocalTime iso={f.createdAt} /></span>
+              </span>
             </li>
           ))}
         </ul>

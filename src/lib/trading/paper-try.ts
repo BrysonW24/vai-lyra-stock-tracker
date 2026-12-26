@@ -77,6 +77,8 @@ export interface PaperTryOffer {
   price: number;
   /** Where the price came from, in the words the rest of the app uses. It is a price of Lyra's own scan, which names no other source, so today this is always "Yahoo Finance". */
   priceFrom: string;
+  /** YYYY-MM-DD: the day that price is from. */
+  priceDay: string;
   /** The share's own currency. */
   currency: 'USD' | 'AUD';
   move: { text: string; tone: 'up' | 'down' | 'flat' };
@@ -215,6 +217,7 @@ export async function offerPaperTry(input: { symbol: string; shares?: number; ca
     company: signal.companyName,
     price,
     priceFrom: priceSources([{}]),
+    priceDay,
     currency,
     move: known ? { text: `${formatSignedPercent(move)} ${moveDayWords([signal], now)}`, tone: move > 0 ? 'up' : move < 0 ? 'down' : 'flat' } : { text: 'Move not read', tone: 'flat' },
     reasons: reasonsShown(signal),
