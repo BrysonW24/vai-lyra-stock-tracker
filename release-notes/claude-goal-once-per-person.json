@@ -1,0 +1,7 @@
+{
+  "title": "The goal message is sent once per person",
+  "highlights": [
+    "The goal message is sent once per person, and says when it could not be sent."
+  ],
+  "bump": "patch"
+}

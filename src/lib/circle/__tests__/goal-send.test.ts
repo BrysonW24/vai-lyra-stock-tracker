@@ -12,7 +12,7 @@ import { paperBotHref, readPaperBotStart } from '@/lib/trading/paper-bot-link';
 import type { Scan } from '../briefing-edition';
 import type { GoalIdeaRows } from '../goal-ideas';
 import type { GoalSet } from '../goal-note';
-import { sendGoalMessages, type GoalSendIo } from '../goal-send';
+import { goalPage, sendGoalMessages, type GoalSendIo } from '../goal-send';
 import { goalCompanyToday } from '../send-edition';
 import { CircleStore } from '../store';
 import { fakeRedis } from './fake-redis';
@@ -538,5 +538,85 @@ describe('on for the owner while it is tested', () => {
     const { io, sent } = rig(tables(people), { ruleStands: undefined, ownerIds: async () => { throw new Error('unread'); } });
     await expect(sendGoalMessages(TEN, io)).rejects.toThrow('unread');
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe('once per person, and told when it could not be sent', () => {
+  const LAST_FIRING = Date.parse('2026-12-24T00:32:00Z');
+  const twoChats = () => {
+    const data = tables([{ id: '1' }]);
+    data.notification_channels!.unshift({ user_id: '1', channel_type: 'telegram', destination: '109', is_active: true, is_verified: true });
+    data.telegram_chat_proofs!.push({ chat_id: '109', user_id: '1' });
+    return data;
+  };
+  /** Any read of these tables fails. */
+  const failing = (io: GoalSendIo, ...broken: string[]) => {
+    const client = io.client;
+    const refused: unknown = new Proxy({}, { get: (_target, key) => (key === 'then' ? (done: (value: unknown) => void) => done({ data: null, error: { message: 'down' } }) : () => refused) });
+    io.client = { from: (table: string) => (broken.includes(table) ? refused : client.from(table)) } as unknown as GoalSendIo['client'];
+    return () => { io.client = client; };
+  };
+
+  it('sends one message to someone with two chats, whatever order the database lists them in', async () => {
+    for (const owners of [['101', '109'], ['101'], ['109']]) {
+      const data = twoChats();
+      const { io, sent } = rig(data, { ruleStands: undefined, ownerIds: async () => owners });
+      await sendGoalMessages(TEN, io);
+      data.notification_channels!.reverse();
+      await sendGoalMessages(HALF_PAST, io);
+      expect(sent.map((message) => message.chatId)).toEqual([owners[0]]);
+    }
+  });
+
+  it('counts a saved goal that makes no sense apart from one already sent, and pages at the last firing', async () => {
+    const { io, sent } = rig(tables([{ id: '1', goal: { currency: null } }]), { ruleStands: undefined, ownerIds: async () => ['101'] });
+    // At a weekend there is nothing else to say, so nothing is sent.
+    const weekend = await sendGoalMessages(SATURDAY, io);
+    expect(weekend).toMatchObject({ status: 'sent', delivered: 0, skipped: 0, goalsUnclear: 1, why: 'goal_unclear' });
+    expect(sent).toHaveLength(0);
+    expect(goalPage(weekend, SATURDAY)).toBe(false);
+    const saturdayLast = SATURDAY + 90 * 60_000;
+    expect(goalPage(await sendGoalMessages(saturdayLast, io), saturdayLast)).toBe(true);
+    // On a weekday the message goes and says so, and it is counted all the same.
+    expect(await sendGoalMessages(TEN, io)).toMatchObject({ delivered: 1, goalsUnclear: 1 });
+    expect(sent[0]!.text).toContain('Your goal could not be read today');
+    expect(goalPage(await sendGoalMessages(LAST_FIRING, io), LAST_FIRING)).toBe(true);
+  });
+
+  it('pages only at the last firing when the confirmed chats cannot be read, and sends once they can', async () => {
+    const { io, sent } = rig(tables([{ id: '1' }]), { ruleStands: undefined, ownerIds: async () => ['101'] });
+    const mend = failing(io, 'telegram_chat_proofs');
+    const first = await sendGoalMessages(TEN, io);
+    expect(first).toMatchObject({ status: 'rule_stands', why: 'chats_unread', chatsUnread: 1 });
+    expect(goalPage(first, TEN)).toBe(false);
+    expect(goalPage(await sendGoalMessages(LAST_FIRING, io), LAST_FIRING)).toBe(true);
+    expect(sent).toHaveLength(0);
+    mend();
+    const fine = await sendGoalMessages(LAST_FIRING, io);
+    expect(sent).toHaveLength(1);
+    expect(goalPage(fine, LAST_FIRING)).toBeUndefined();
+  });
+
+  it('does not page for chats that cannot be read after the message arrived, unless that cannot be read either', async () => {
+    const { io, sent } = rig(tables([{ id: '1' }]), { ruleStands: undefined, ownerIds: async () => ['101'] });
+    await sendGoalMessages(TEN, io);
+    expect(sent).toHaveLength(1);
+    const mend = failing(io, 'telegram_chat_proofs');
+    const later = await sendGoalMessages(LAST_FIRING, io);
+    expect(later).toMatchObject({ why: 'sent_today', chatsUnread: 0 });
+    expect(goalPage(later, LAST_FIRING)).toBeUndefined();
+    mend();
+    failing(io, 'telegram_chat_proofs', 'notification_events');
+    expect(goalPage(await sendGoalMessages(LAST_FIRING, io), LAST_FIRING)).toBe(true);
+  });
+
+  it('does not page the owner about somebody else', async () => {
+    const { io } = rig(tables([{ id: '1' }, { id: '2', goal: { currency: null } }]), { ruleStands: undefined, ownerIds: async () => ['101'] });
+    expect(goalPage(await sendGoalMessages(LAST_FIRING, io), LAST_FIRING)).toBeUndefined();
+  });
+
+  it('knows the last firing in summer, in winter and when it starts late', () => {
+    const told = { goalsUnclear: 1, chatsUnread: 0 };
+    expect(['2026-12-23T23:32:00Z', '2026-12-24T00:02:00Z', '2026-12-24T00:32:00Z', '2026-12-24T00:51:00Z', '2026-06-24T00:02:00Z', '2026-06-24T00:32:00Z'].map((at) => goalPage(told, Date.parse(at)))).toEqual([false, false, true, true, false, true]);
   });
 });
