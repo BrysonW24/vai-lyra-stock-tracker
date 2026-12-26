@@ -7,10 +7,11 @@ import { ResearchNotes } from './ResearchNotes';
 import { dayInWords } from '@/lib/local-day';
 import { deviceTimezone, nextUtcMidnightClock, zonePlace } from '@/lib/timezone';
 import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
-import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, KeyRound, Loader2, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
+import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, FlaskConical, KeyRound, Loader2, NotebookPen, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
 import { AiCompanies } from '@/components/AiCompanies';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, GroupLabel, ICON, IconTile, ListCard, Notice, PlainRow, TextAction, TickerRow, kitLabelClass } from '@/components/ScreenKit';
@@ -35,11 +36,6 @@ import { loadSavedPrompts, toggleSavedPrompt } from '@/lib/saved-prompts';
 import type { ChatProfile } from '@/lib/ai/chat-context';
 import { usePathname } from 'next/navigation';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import {
-  aiFailureMessage,
-  normaliseAiFailureReason,
-  type AiFailureReason,
-} from '@/lib/ai/failures';
 import { loadShareBook, saveShareBook } from '@/lib/ai/share-book';
 import { FREE_MODEL_HOSTS } from '@/lib/ai/companies';
 import { whoAnswersReader } from '@/lib/ai/who-answers';
@@ -48,9 +44,14 @@ import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { isTypedPair } from '@/lib/trading/trade-intent';
 import { explicitlyAsked, offerText } from '@/lib/ai/action-offer';
 import { RichText } from '@/components/chat/RichText';
+import { AnswerScoreLabel } from '@/components/chat/AnswerScoreLabel';
 import { cardChatReader, forgetCardChat, keepCardChat, keptCardChat, sameAsk } from '@/components/chat/card-answers';
 import { starterQuestions } from '@/components/chat/starters';
+import { ASK_WAIT_MS, STATUS_WAIT_MS, askBody, failureLines, lostReason, refusedReason, type AskFailure } from '@/components/chat/ask-request';
 import { factsAsText } from '@/components/chat/card-facts';
+import { IdeaEvidence } from '@/components/chat/IdeaEvidence';
+import { PretendTradeSheet } from '@/components/practice/PretendTradeSheet';
+import type { IdeaAnswer } from '@/lib/ai/idea-question';
 import type { CardAsk, CardFacts } from '@/lib/launcher-events';
 
 interface ProposedAction {
@@ -92,6 +93,7 @@ const FEEDBACK_WHAT = ['What should it say?', 'Type it like this: "Feedback: sho
 const FEEDBACK_ELSEWHERE = ['I cannot send feedback from here.', 'Open Explore, then tap Send feedback.'];
 const MOST_FEEDBACK = 4000;
 const FEEDBACK_TOO_LONG = ['That is too long for one post.', `It can be up to ${MOST_FEEDBACK.toLocaleString('en-AU')} characters.`];
+const LOG_LABEL = 'Log a trade I made';
 const UNDO_UNCONFIRMED = ["Lyra couldn't confirm the undo.", 'Check your trade log.'].join(' ');
 
 const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFractionDigits: digits });
@@ -156,6 +158,9 @@ interface AnswerRow {
 export interface CodeNext {
   doStep?: { type: 'add_watchlist'; symbol: string; label: string };
   goStep?: { label: string; href: string };
+  /** The pretend trade an answer about one name offers first, and the reader's own trade after it. */
+  tryStep?: { symbol: string; label: string };
+  logStep?: { symbol: string; company?: string; score: number | null };
 }
 
 /*
@@ -182,6 +187,8 @@ export interface ChatMessage {
   research?: CompanyResearch[];
   /** A card's own answer: a row for each fact with its source, the last for what could go wrong. */
   facts?: CardFacts;
+  /** One name with its price and what speaks for it and against it, written by code. */
+  idea?: IdeaAnswer;
   /** How the answer was made, as the server's code says it: what was read, and what was not checked. */
   made?: AnswerMade;
   /** Code's lines on the names in the answer that got no row. */
@@ -339,6 +346,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const [suggestions, setSuggestions] = useState<string[]>([]);
   // The Do and Go steps code built for the newest answer (never the model's): see codeSteps in the chat route.
   const [codeNext, setCodeNext] = useState<CodeNext>({});
+  /** The name whose pretend trade is open over Ask. */
+  const [trying, setTrying] = useState<string | null>(null);
   /** A page the last answer points to (a chat reply cannot turn a path into a link). */
   const [nextLink, setNextLink] = useState<{ href: string; label: string } | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
@@ -346,7 +355,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   /** Whether the last answer had this page's figures. The server says: its own read can miss what the page's got. */
   const [answeredWithFigures, setAnsweredWithFigures] = useState<boolean | null>(null);
   const [status, setStatus] = useState<Status>('idle');
-  const [errorReason, setErrorReason] = useState<AiFailureReason | null>(null);
+  const [errorReason, setErrorReason] = useState<AskFailure | null>(null);
   const [shareBook, setShareBook] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -406,7 +415,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     });
 
     let cancelled = false;
-    fetch('/api/ai/status')
+    fetch('/api/ai/status', { signal: AbortSignal.timeout(STATUS_WAIT_MS) })
       .then((res) => res.json())
       .then((data: AiRuntimeStatus) => {
         if (!cancelled) setRuntime(data);
@@ -428,6 +437,22 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   // open and back to the launcher on close, Tab stays inside the sheet, Escape closes, and the
   // page behind stops scrolling.
   useModalDialog({ open, container: sheetRef, initialFocus: closeBtnRef, onEscape: onClose });
+
+  // The first question moves the box from the top of the sheet to its foot, and the one being typed in is gone: the
+  // keyboard's place would fall to the page behind. With a mouse it goes to the new box, ready for a follow-up. On a
+  // touch screen it goes to the conversation, so the phone's keyboard does not open over the answer.
+  // After the dialog's own step above, which notes what to give the place back to.
+  const started = messages.length > 0;
+  useEffect(() => {
+    if (!open || (document.activeElement && document.activeElement !== document.body)) return;
+    const box = window.matchMedia?.('(pointer: fine)').matches ? sheetRef.current?.querySelector('textarea') : null;
+    (box ?? scrollRef.current)?.focus({ preventScroll: true });
+  }, [open, started]);
+
+  // Closed, Ask forgets the pretend trade over it: opened again, it shows the conversation.
+  useEffect(() => {
+    if (!open) setTrying(null);
+  }, [open]);
 
   // Ask closes itself when the page changes, so a link inside it (a kit row or button) needs no close
   // handler of its own. A tap on a link to the page already open is caught at the sheet below.
@@ -524,13 +549,22 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
       // Turns that logged a trade stay on screen but are not sent, unless the reader has their own
       // key, an account, or has switched on "Include my book". The route applies the same rule.
       const tradesShared = hasOwnKey || runtime?.authenticated === true || (soloMode && !bookWithheld);
-      if (!figuresAvailable) bumpAiUsage();
       const conversation = next.filter((message) => !message.feedbackTurn);
       const turns = tradesShared ? conversation : withoutTradeTurns(conversation, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []);
+      const body = askBody(turns, (kept) =>
+        JSON.stringify({ messages: kept.map(({ role, content, said }) => ({ role, content: said ?? content })), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }));
+      if (chatNo.current !== chat) return;
+      if (body === null) {
+        setErrorReason('too_long');
+        setStatus('error');
+        return;
+      }
+      if (!figuresAvailable) bumpAiUsage();
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
+        signal: AbortSignal.timeout(ASK_WAIT_MS),
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: turns.map(({ role, content, said }) => ({ role, content: said ?? content })), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }),
+        body,
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -551,6 +585,9 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         pageFigures?: boolean;
         doStep?: CodeNext['doStep'];
         goStep?: CodeNext['goStep'];
+        tryStep?: CodeNext['tryStep'];
+        logStep?: CodeNext['logStep'];
+        idea?: IdeaAnswer;
       };
       if (data.ok && data.text) {
         // A watchlist kept on this device is often not sent, so the server cannot see the name is on it.
@@ -571,6 +608,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             rows: Array.isArray(data.rows) ? data.rows.slice(0, 3) : undefined,
             note: Array.isArray(data.note) ? data.note : undefined,
             research: data.research,
+            idea: data.idea,
             made: readAnswerMade(data.made),
             chart: data.chart && Array.isArray(data.chart.scores) && data.chart.scores.length > 1 ? data.chart : undefined,
             said: data.said,
@@ -585,6 +623,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         const steps: CodeNext = {
           ...(data.doStep?.type === 'add_watchlist' ? { doStep: data.doStep } : {}),
           ...(data.goStep?.href?.startsWith('/tickers/') ? { goStep: data.goStep } : {}),
+          ...(data.tryStep ? { tryStep: data.tryStep } : {}),
+          ...(data.logStep ? { logStep: data.logStep } : {}),
         };
         const page = data.link && data.link.href.startsWith('/') ? data.link : null;
         // Kept here as well as below: the page may have changed while Lyra answered, and that sheet is gone.
@@ -599,12 +639,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         setStatus('idle');
       } else {
         if (chatNo.current !== chat) return;
-        setErrorReason(normaliseAiFailureReason(data.reason));
+        setErrorReason(refusedReason(data.reason));
         setStatus('error');
       }
-    } catch {
+    } catch (error) {
       if (chatNo.current !== chat) return;
-      setErrorReason('provider_unavailable');
+      setErrorReason(lostReason(error));
       setStatus('error');
     }
   };
@@ -862,6 +902,17 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
       { role: 'assistant', content: offerText(action), action: { ...action, company: row?.company, score: row?.score ?? null }, actionStatus: 'proposed' },
     ]);
   };
+  /** "Log a trade I made": the card a typed trade opens, with its shares and price left for the reader to fill in. */
+  const offerLog = ({ symbol, company, score }: NonNullable<CodeNext['logStep']>) => {
+    setSuggestions([]);
+    // The pretend trade stays the first step while the card is open.
+    setCodeNext(({ tryStep, goStep }) => ({ tryStep, goStep }));
+    setMessages((m) => [
+      ...m,
+      { role: 'user', content: LOG_LABEL },
+      { role: 'assistant', content: `I can log a trade you have made in ${symbol}.\nEnter the shares and the price you paid, then confirm.`, action: { type: 'log_trade', side: 'buy', symbol, company, score }, actionStatus: 'proposed' },
+    ]);
+  };
   // Up to three, in the render's order: Ask, then Do (or a second Ask), then Go. A Do step is left out
   // while a card is open, and on Solo when this device already watches the name.
   const doStep = codeNext.doStep && openCard < 0 && !(soloMode && loadLocalWatchlist().some((item) => item.symbol === codeNext.doStep?.symbol))
@@ -873,12 +924,19 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   // A page the reply points to wins: it is the one step that helps (Set your currency on a declined trade).
   const goStep = nextLink ?? codeNext.goStep;
   const asks: NextStep[] = suggestions.map((label) => ({ kind: 'ask', label, onClick: () => void send(label) }));
-  const nextSteps = [
+  const { tryStep, logStep } = codeNext;
+  // An answer about one name puts the pretend trade first, then the reader's own trade or a question, then its page.
+  const ideaSteps: (NextStep | undefined)[] | null = tryStep || logStep ? [
+    tryStep && { kind: 'do', label: tryStep.label, icon: FlaskConical, onClick: () => setTrying(tryStep.symbol) },
+    logStep && openCard < 0 ? { kind: 'do', label: LOG_LABEL, icon: NotebookPen, onClick: () => offerLog(logStep) } : asks[0],
+    codeNext.goStep && { kind: 'go', label: codeNext.goStep.label, icon: ArrowUpRight, href: codeNext.goStep.href },
+  ] : null;
+  const nextSteps = (ideaSteps ?? [
     asks[0],
     doStep ? ({ kind: 'do', label: doStep.label, icon: Star, onClick: () => offerDo(doStep) } satisfies NextStep) : asks[1],
     // Go: the page the reply points to, else the name's page.
     goStep ? ({ kind: 'go', label: goStep.label, icon: ArrowUpRight, href: goStep.href } satisfies NextStep) : doStep ? asks[1] : asks[2],
-  ].filter((step): step is NextStep => Boolean(step));
+  ]).filter((step): step is NextStep => Boolean(step));
 
   // The shared daily allowance is spent. Free-pool readers never reach this: the chat route answers
   // them with the engine's own figures instead. Both allowances come back at 00:00 UTC.
@@ -891,6 +949,19 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const retry = () => {
     if (!lastQuestion) return;
     void send(lastQuestion, messages.slice(0, messages.map((m) => m.role).lastIndexOf('user')), true);
+  };
+  /** Puts the last question back in the box, ahead of anything typed there since, and the reader in the box with it. */
+  const changeQuestion = () => {
+    if (!lastQuestion) return;
+    // Drawn before the box is focused: a first question moves the box back to the top of the sheet. Focused inside
+    // the press, or a phone does not open its keyboard.
+    flushSync(() => {
+      setMessages(messages.slice(0, messages.map((m) => m.role).lastIndexOf('user')));
+      setInput((typed) => [lastQuestion, typed.trim()].filter(Boolean).join('\n'));
+      setErrorReason(null);
+      setStatus('idle');
+    });
+    sheetRef.current?.querySelector('textarea')?.focus();
   };
 
   // While Lyra answers, and once the allowance is spent, the box is dimmed and cannot send.
@@ -907,7 +978,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         // Typing wants the room: an open fold in the dock gives it back (walk 21 Dec, a short screen).
         onFocus={closeFold}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey) {
+          // Enter also picks a word in a Japanese or Chinese keyboard: that one is not a send.
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             send(input);
           }
@@ -928,7 +1000,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
           openCard < 0 ? 'bg-[image:var(--lyra-brand-gradient)] text-[color:var(--lyra-on-brand)] hover:brightness-105' : 'border border-line-strong bg-panel text-ink-2 hover:text-ink'
         }`}
       >
-        {reading ? <Loader2 size={ICON.body} className="animate-spin" /> : <ArrowUp size={ICON.body} />}
+        {reading ? <Loader2 size={ICON.body} className="motion-safe:animate-spin" /> : <ArrowUp size={ICON.body} />}
       </button>
     </div>
   );
@@ -1072,16 +1144,17 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     if (m.actionStatus === 'demo' && level) {
       return (
         <div>
-          <Notice kind="caution" headline={`You're in demo mode - sign in to save ${symbol} to your real watchlist.`} />
+          <Notice kind="caution" headline={`Sign in to save ${symbol} to your watchlist.`} lines={['Nothing was saved.']} />
           <TextAction href="/auth/login" label="Sign in" />
         </div>
       );
     }
     if (m.actionStatus === 'demo') {
       return (
-        <p className="text-xs leading-snug text-accent">
-          You&apos;re in demo mode - <Link href="/auth/login" className="underline">sign in</Link> to save {symbol} to your real {type === 'add_watchlist' || type === 'set_level' ? 'watchlist' : type === 'add_portfolio' ? 'portfolio' : 'trade log'}.
-        </p>
+        <div className="text-xs leading-snug text-accent">
+          <p><Link href="/auth/login" className="underline">Sign in</Link> to save {symbol} to your {type === 'add_watchlist' || type === 'set_level' ? 'watchlist' : type === 'add_portfolio' ? 'portfolio' : 'trade log'}.</p>
+          <p>Nothing was saved.</p>
+        </div>
       );
     }
 
@@ -1154,7 +1227,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             </Action>
           ) : (
             <Action quiet={i !== openCard} onClick={() => runAction(i)} disabled={running || !ready}>
-              {running ? <Loader2 size={ICON.small} className="animate-spin" /> : <Check size={ICON.small} />} Confirm
+              {running ? <Loader2 size={ICON.small} className="motion-safe:animate-spin" /> : <Check size={ICON.small} />} Confirm
             </Action>
           )}
         </div>
@@ -1203,7 +1276,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         {!connected && !opening && !(ask && messages.length > 0) ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
             <span className="grid h-12 w-12 place-items-center rounded-full border border-pending/25 bg-blue-tint text-pending">
-              {checkingRuntime ? <Loader2 size={22} className="animate-spin" /> : <KeyRound size={22} />}
+              {checkingRuntime ? <Loader2 size={22} className="motion-safe:animate-spin" /> : <KeyRound size={22} />}
             </span>
             <p className="text-sm font-semibold text-ink">{checkingRuntime ? 'Checking for a model' : 'Connect a model to chat'}</p>
             <p className="max-w-xs text-[12px] leading-relaxed text-ink-2">
@@ -1225,7 +1298,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
           </div>
         ) : (
           <>
-            <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="min-h-[96px] flex-1 space-y-[12px] overflow-y-auto px-[16px] py-[12px] motion-safe:scroll-smooth">
+            <div ref={scrollRef} tabIndex={-1} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="min-h-[96px] flex-1 space-y-[12px] overflow-y-auto px-[16px] py-[12px] outline-none motion-safe:scroll-smooth">
               {empty && (
                 <div className="space-y-3">
                   {/* What ask.html draws, and nothing more: the box, three questions, the sign-in line. */}
@@ -1285,13 +1358,13 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                 ) : (
                   <div key={i} className="space-y-3">
                     <AnswerCard
-                      rows={m.facts
+                      rows={m.idea ? <IdeaEvidence idea={m.idea} /> : m.facts
                         ? [...m.facts.rows.map(({ fact, source }) => <PlainRow key={fact} name={fact} second={source} />),
                             <PlainRow key="risk" name="What could go wrong" second={`${m.facts.risk.fact} · ${m.facts.risk.source}`} />]
                         : m.rows?.map(({ symbol, company, score }) => (
                             <TickerRow key={symbol} symbol={symbol} company={company} score={score} word={false} />
                           ))}
-                      note={m.note?.map((line) => <p key={line}>{line}</p>)}
+                      note={(m.idea?.note ?? m.note)?.map((line) => <p key={line}>{line}</p>)}
                       chart={
                         m.chart && (
                           <>
@@ -1316,6 +1389,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                         </div>
                       )}
                     </AnswerCard>
+                    <AnswerScoreLabel answer={m} />
                     {m.action && m.actionStatus !== 'dismissed' && actionBlock(m, i, m.action)}
                     {/* Under the confirm card, never above it: the links load a moment after the answer, and Confirm must not move. */}
                     {!m.feedback && !m.commandGuide && (
@@ -1369,16 +1443,22 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                       headline="Lyra could not answer just now."
                       lines={[
                         // Only what the reader can act on, such as a key that was refused.
-                        ...(errorReason === 'provider_unavailable' || errorReason === 'error' || errorReason == null ? [] : [aiFailureMessage(errorReason)]),
+                        ...failureLines(errorReason),
                         'Your question is kept.',
                         'Nothing was changed.',
                       ]}
                     />
-                    {lastQuestion && (
-                      <Action quiet wide onClick={() => retry()}>
-                        <RotateCcw size={ICON.small} /> Try again
-                      </Action>
-                    )}
+                    {lastQuestion &&
+                      (errorReason === 'too_long' ? (
+                        // Sending the same words again would only be refused again.
+                        <Action quiet wide onClick={changeQuestion}>
+                          Change my question
+                        </Action>
+                      ) : (
+                        <Action quiet wide onClick={() => retry()}>
+                          <RotateCcw size={ICON.small} /> Try again
+                        </Action>
+                      ))}
                   </div>
                 ))}
 
@@ -1427,6 +1507,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             </div>
           </>
         )}
+        {/* Drawn at the page root, over Ask. A link in it closes Ask too, as one in an answer does. */}
+        {trying ? createPortal(<PretendTradeSheet symbol={trying} cameFrom="ask" onClose={() => setTrying(null)} />, document.body) : null}
       </div>
     </div>
   );

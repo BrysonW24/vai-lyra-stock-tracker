@@ -1,0 +1,10 @@
+{
+  "title": "The practice trade and a new idea in Ask are easier to read",
+  "highlights": [
+    "The practice trade says what you are buying and what one share costs.",
+    "A stop that is too high names the price it has to be under, and the box says its currency.",
+    "An order the risk check stops says why first, then what was lost at your stop.",
+    "When you ask for a new idea, the other names to watch are one row that opens the radar."
+  ],
+  "bump": "patch"
+}

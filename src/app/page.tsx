@@ -36,11 +36,8 @@ import { goalCardPlan, leftOutNote, noneCounted } from '@/lib/goal-now';
 import { readSavedGoal } from '@/lib/goal-saved';
 import { readGoalMonths } from '@/lib/goal-months-read';
 import { readGoalColour } from '@/lib/goal-colour-read';
-import { GOAL_CARD_TRADES_KEPT, goalIdea } from '@/lib/goal-next-idea';
-import { companyLine } from '@/lib/home-words';
-import { priceText } from '@/lib/ticker-screen';
-import { readSignalHistory } from '@/lib/signal-history';
-import { STRONG_STATUS } from '@/lib/strong-setups';
+import { GOAL_CARD_TRADES_KEPT } from '@/lib/goal-next-idea';
+import { readHomeIdea } from '@/lib/loop/home-idea';
 import { GoalNextIdea } from '@/components/goal/GoalNextIdea';
 import { localDayIso } from '@/lib/local-day';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
@@ -58,6 +55,7 @@ import { TourHomeBook, TourHomeDate, TourHomeFoot, TourHomeMoved, TourHomeNext, 
 import { getMarketContextLive, getMacroContextLive } from '@/lib/market-context-live';
 import { getSetupStatus } from '@/lib/setup-status';
 import { onTourNow } from '@/lib/looking-around-server';
+import { whyNotTry } from '@/lib/trading/can-try';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { DataUnavailable } from '@/components/DataUnavailable';
@@ -112,7 +110,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const dashboard = getDashboardData();
   const goalRead = readSavedGoal();
   const money = getUserConstraints().catch(() => null);
-  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, account, savedGoal, next, watchReasons, goalMonths, goalColour, setupHistory] = await Promise.all([
+  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, account, savedGoal, next, watchReasons, goalMonths, goalColour, homeIdea] = await Promise.all([
     dashboard,
     getMarketContextLive(),
     getMacroContextLive(),
@@ -138,8 +136,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     Promise.all([dashboard, goalRead]).then(([read, saved]) =>
       saved.state === 'saved' && read.mode === 'supabase' && !read.unavailable ? readGoalColour({ holdings: read.portfolio, fx: read.fx ?? null, baseCurrency: money.then((own) => own?.baseCurrency ?? null), today: localDayIso(new Date()) }) : null,
     ),
-    // How past setups like the goal card's one idea turned out. Read before the page is drawn, inside Home's own wait, and only for a reader with a goal.
-    goalRead.then((saved) => (saved.state === 'saved' ? readSignalHistory([STRONG_STATUS], 1_500) : null)),
+    // The goal card's one idea, by the rule Test an idea uses. Read before the page is drawn, inside Home's own wait, and only for a reader with a goal.
+    goalRead.then((saved) => (saved.state === 'saved' ? readHomeIdea(Date.now()) : null)),
   ]);
   // Only a visitor on Look around has these: their Home opens on the sample.
   const [sampleBook, sampleNames] = data.lookAround ? await Promise.all([getSampleBook().catch(() => null), getSampleWatchlist().catch(() => null)]) : [null, null];
@@ -232,10 +230,12 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   );
   const calmWidget = (id: string): CommandSectionNode => calm.get(id) ?? { id, node: null };
 
-  // The goal card ends on one idea to try: the first of Ones to watch, for a signed-in reader with a goal. Its results day comes only from a calendar that was really read.
-  const nextIdea = savedGoal.state === 'saved' && setupStatus.signedIn && setupHistory
-    ? goalIdea({ data, sourced: watchReasons.bySymbol, history: setupHistory[STRONG_STATUS], events: calendar && !calendar.unavailable && calendar.source === 'live' ? calendar.events : null, today: localDayIso(new Date()), now: new Date() })
-    : null;
+  // The goal card ends on one idea to try, for a signed-in reader with a goal and their own book.
+  const nextIdea = savedGoal.state === 'saved' && setupStatus.signedIn && data.mode === 'supabase' && data.lookAround !== true ? homeIdea : null;
+  const nextName = nextIdea?.state === 'idea' ? nextIdea.idea.symbol : null;
+  // A scan that could not be read says nothing about whether it can be tried: the sheet asks again.
+  const cannotTry = nextName && !data.unavailable ? whyNotTry(data.signals.find((row) => row.symbol === nextName), nextName, new Date()) : null;
+  const goalMet = savedGoal.state === 'saved' && savedGoal.goal.kind === 'amount' && savedGoal.goal.currency === book.currency && !uncounted && equity >= savedGoal.goal.targetValue;
 
   // One gradient button on Home: the first day's setup row, else Connect Telegram while it is offered.
   const gradientHolder = homeGradientHolder(setupStatus, Boolean(user) && !soloMode && account.telegramConnected === false);
@@ -313,7 +313,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal uncounted={uncounted} goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[leftOutNote(book.note, uncounted), book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} next={nextIdea ? <GoalNextIdea idea={nextIdea} company={companyLine(data, nextIdea.signal.symbol, nextIdea.signal.companyName)} price={priceText(nextIdea.signal, data.mode)} twoTaps={GOAL_CARD_TRADES_KEPT} /> : null} /></> },
+    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal uncounted={uncounted} goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[leftOutNote(book.note, uncounted), book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} next={nextIdea ? <GoalNextIdea read={nextIdea} reached={goalMet} trying={paperAccount ? paperAccount.positions.some(({ symbol }) => symbol === nextName) : null} cannotTry={cannotTry} twoTaps={GOAL_CARD_TRADES_KEPT} /> : null} /></> },
     { id: 'scores', node: <SimpleScores data={data} /> },
     { id: 'paper-bot', node: <SimplePractice account={paperAccount} /> },
     { id: 'ai-offer', node: <SimpleAsk /> },

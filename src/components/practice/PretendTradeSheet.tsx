@@ -260,7 +260,6 @@ export function Bought({ shares, symbol, checks }: { shares: number; symbol: str
   );
 }
 
-/** The amount shown first: the middle one, or the most there is cash for. */
 /** What the second view shows, or null when there is nothing for it: no trade ready, no money changed, or no shares. */
 function dollarOf(step: Step, picked: number | null): { offer: PaperTryOffer; rate: { rate: number; day: string }; size: PaperTrySize } | null {
   if (step.at !== 'ready' || !step.offer.rate) return null;
@@ -268,8 +267,10 @@ function dollarOf(step: Step, picked: number | null): { offer: PaperTryOffer; ra
   return size?.shares ? { offer: step.offer, rate: step.offer.rate, size } : null;
 }
 
+/** The amount shown first: the middle one, or the most there is cash for. When that buys no share, the first that buys one, so a dear share is still two taps. */
 function sizeShown(offer: PaperTryOffer, picked: number | null): PaperTrySize | undefined {
-  return offer.sizes.find((size) => size.amount === picked) ?? offer.sizes[Math.min(1, offer.sizes.length - 1)];
+  const first = offer.sizes[Math.min(1, offer.sizes.length - 1)];
+  return offer.sizes.find((size) => size.amount === picked) ?? (first?.shares === 0 ? offer.sizes.find((size) => size.shares > 0) : undefined) ?? first;
 }
 
 function Ready({ offer, picked, onPick, shares, levels, buying, trouble, troubleRef, onBuy, onDollar, cameBack }: {

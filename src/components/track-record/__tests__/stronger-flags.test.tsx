@@ -114,7 +114,7 @@ describe('A band pressed', () => {
     fireEvent.click(screen.getByRole('button', { name: /^90 and over/ }));
     const list = await screen.findByRole('list', { name: 'Flags scored 90 and over' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
-    expect(screen.getByRole('dialog').textContent).toContain('its change after 20 trading days, before costs.');
+    expect(screen.getByRole('dialog').textContent).toContain('The price when flagged, from Yahoo Finance, and its change after 20 trading days, before costs.');
     expect(complaint).not.toHaveBeenCalled();
     complaint.mockRestore();
   });

@@ -14,16 +14,12 @@ import { RangeBar } from '@/components/ScreenKitPlan';
 import { ProgressTrack, TrackKey } from '@/components/ScreenKitTracks';
 import { TryAgain } from '@/components/TryAgain';
 import type { GoalSource, LoopGoal } from '@/lib/loop/goal';
-import { LIMIT_WORDS, type LoopSource, type TodaysIdea } from '@/lib/loop/idea';
+import { LIMIT_WORDS, ideaSource, shortDay, signedPct, type TodaysIdea } from '@/lib/loop/idea';
 import { CHECK_MARKS, type PaidResult, type TryingRow } from '@/lib/loop/trades';
 import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 
 const CARD = 'terminal-panel rounded-panel';
 const PAD = 'grid gap-[12px] px-[16px] pb-[16px]';
-
-/** "23 Jun": the day and month of a YYYY-MM-DD day, whatever the reader's zone. */
-export const shortDay = (day: string): string => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const signedPct = (n: number): string => `${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(n).toFixed(1)}%`;
 
 /** "22 Dec", or "19 to 22 Dec" when the days differ. */
 const dayRange = (from: string, to: string): string => (from === to ? shortDay(to) : `${shortDay(from)} to ${shortDay(to)}`);
@@ -40,7 +36,6 @@ function Sources({ lines }: { lines: string[] }) {
   );
 }
 
-const ideaSource = (each: LoopSource): string => `${each.about}: ${each.source}, ${shortDay(each.on)}${each.close ? ' close' : ''}`;
 const goalSource = (each: GoalSource): string => (each.from && each.to ? `${each.text}, ${dayRange(each.from, each.to)}` : each.text);
 
 const STEPS: Array<{ name: string; icon: LucideIcon; group: TileGroup }> = [

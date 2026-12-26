@@ -1,0 +1,7 @@
+{
+  "title": "Your practice line ends on your newest trade",
+  "highlights": [
+    "Fixed: after many practice trades, Account over time could stop on an old one. It now ends on the newest, and says the day.",
+    "Fixed: Trade check now names the European Central Bank as the source of its exchange rate."
+  ]
+}

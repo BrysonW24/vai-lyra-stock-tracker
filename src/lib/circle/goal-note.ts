@@ -378,8 +378,11 @@ const allRead = (input: GoalNoteInput): input is GoalNoteInput & Known => Boolea
 /** "BRK" for "BRK-B" and "BRK.B": the one part of a ticker that says it is a share class. */
 const stem = (symbol: string) => symbol.trim().toUpperCase().replace(/[.-][A-Z]$/, '');
 
-/** The first idea that is new to this reader and has both a reason and a risk, one tied to a name of theirs before any other. */
-export function pickIdea(date: string, { own, ideas, past, shown }: Known, practice: PracticeLink): Pick | null {
+/** The first of `pickIdeas`: the one a reader is shown. */
+export const pickIdea = (date: string, known: Known, practice: PracticeLink): Pick | null => pickIdeas(date, known, practice)[0] ?? null;
+
+/** Every idea that is new to this reader and has both a reason and a risk: one tied to a name of theirs first, then the rest in order. */
+export function pickIdeas(date: string, { own, ideas, past, shown }: Known, practice: PracticeLink): Pick[] {
   const plain = (text: string | null | undefined) => (text ?? '').trim().toLowerCase();
   const symbols = new Set(own.map((n) => stem(n.symbol)));
   // Two share classes are one company.
@@ -426,7 +429,8 @@ export function pickIdea(date: string, { own, ideas, past, shown }: Known, pract
     const peer = own.find((n) => plain(n.industry) && plain(n.industry) === plain(idea.industry));
     return [{ symbol, practice: link, idea, peer, why: [...strongest(why, test ? REASONS - 1 : REASONS), ...(test ? [test] : [])], wrong: strongest(wrong, RISKS), salesUnknown }];
   });
-  return ready.find((p) => p.peer) ?? ready[0] ?? null;
+  const first = ready.find((p) => p.peer) ?? ready[0];
+  return first ? [first, ...ready.filter((p) => p !== first)] : [];
 }
 
 const priceOf = ({ idea: { price: p } }: Pick, date: string) => (p && finite(p.value) && p.value > 0 && dated(p, date, PRICE_DAYS) ? p : null);

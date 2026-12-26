@@ -55,6 +55,26 @@ describe('PaperAccountPanel figures', () => {
     expect(text).not.toMatch(/\$-\d/);
   });
 
+  it('draws what is free and what is in shares as one bar, and says both aloud', () => {
+    const { container } = render(<PaperAccountPanel account={{ ...account, currency: 'USD' }} {...props} />);
+    expect(screen.getByRole('img', { name: 'Where the pretend money sits. Free US$3,999. Shares US$1,200.' })).toBeTruthy();
+    const width = (part: string) => Number((container.querySelector(`[data-part="${part}"]`) as HTMLElement).style.flexGrow);
+    expect([width('Free'), width('Shares')]).toEqual([3999, 1200]);
+  });
+
+  it('draws one part when everything is sold, and no bar when nothing can be added up', () => {
+    const sold = render(<PaperAccountPanel account={{ ...account, currency: 'USD', positions: [], openPositions: 0, marketValue: 0, equity: 4950 }} {...props} />);
+    expect(screen.getByRole('img', { name: 'Where the pretend money sits. Free US$4,950.' })).toBeTruthy();
+    sold.unmount();
+    render(<PaperAccountPanel account={{ ...account, currency: 'USD', notCounted: ['NVDA'] }} {...props} />);
+    expect(screen.queryByRole('region', { name: 'Where it sits' })).toBeNull();
+  });
+
+  it('gives the worth and the change to the cent', () => {
+    const words = render(<PaperAccountPanel account={{ ...account, currency: 'USD', equity: 4998 }} {...props} />).container.textContent ?? '';
+    expect(words).toContain('US$4,998.00-US$2.00 since you started');
+  });
+
   it('says why an account starts at US$5,000 and not at the cash saved, and only for one that did', () => {
     const line = (over: Partial<Account>) => render(<PaperAccountPanel account={{ ...australian, ...over }} {...props} />).container.querySelector('[data-opening-cash]')?.textContent ?? null;
     expect(line({})).toBe('A practice account starts at US$5,000 when you have no cash saved, or less than the smallest pretend trade.');
@@ -71,7 +91,8 @@ describe('PaperAccountPanel figures', () => {
   it('names the currency of an Australian share and the rate it was counted at', () => {
     const { container } = render(<PaperAccountPanel account={australian} {...props} />);
     const words = container.textContent ?? '';
-    expect(words).toContain('10 at A$40.00');
+    expect(words).toContain('10 shares');
+    expect(words).toContain('Bought at A$40.00');
     expect(words).toContain('Last price A$44.00');
     expect(words).toContain('US$286');
     expect(words).toContain('A$1 counted as');
@@ -111,11 +132,11 @@ describe('PaperAccountPanel figures', () => {
     expect(words).not.toMatch(/(^|[^A])\$\d/);
   });
 
-  it('names US dollars on an account opened with no cash saved, and calls it pretend money', () => {
+  it('names US dollars on an account opened with no cash saved, and says nothing is bought', () => {
     const opened: Account = { ...account, currency: 'USD', positions: [], openPositions: 0, closedTrades: 0, fillCount: 0, marketValue: 0, equity: 5000, equityCurve: [5000] };
     const words = render(<PaperAccountPanel account={opened} {...props} />).container.textContent ?? '';
     expect(words).toContain('US$5,000');
-    expect(words).toContain('Pretend money to practise with.');
+    expect(words).toContain('Nothing bought yet');
     expect(words).not.toMatch(/(^|[^S])\$\d/);
   });
 

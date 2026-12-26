@@ -351,16 +351,16 @@ export function buildLookups({ plan, data, reads, goalSaved, events, solo = fals
     const idea = goalSaved ? goalIdea({ data, sourced, history: reads.history?.strong_setup, events, today, now }) : null;
     if (idea) {
       const { signal } = idea;
-      read.add("The next idea on Home's goal card");
+      read.add('Ones to watch');
       lines.push(
-        "THE NEXT IDEA ON HOME'S GOAL CARD (chosen by Lyra's code from the scan, not for this goal):",
+        "AN IDEA FROM ONES TO WATCH (chosen by Lyra's code from the scan, not for this goal):",
         `- ${signal.symbol} (${signal.companyName}): ${scanWords(signal, now)}.`,
         `- Why ${signal.symbol} is here: ${idea.reasons.map(({ long }) => long).join('; ')}.`,
         ...(idea.count ? [`- ${idea.count} (Lyra's record).`] : []),
         ...(idea.results ? [`- ${idea.results} (stored calendar).`] : []),
       );
       risk(signal.symbol);
-      lines.push('It can be tried with pretend money from that card.', 'Nothing here says it suits the goal or will reach it.');
+      lines.push("Home's goal card chooses by another rule, so it can show another name.", 'This one can be tried with pretend money from its own page.', 'Nothing here says it suits the goal or will reach it.');
     } else {
       lines.push(goalSaved ? 'GOAL: Lyra does not have an idea to show for today.' : 'GOAL: Lyra sees no saved goal for this reader and has no idea to show for one (a goal can be set on Home).');
     }
