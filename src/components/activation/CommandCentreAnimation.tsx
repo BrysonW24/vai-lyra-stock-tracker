@@ -9,7 +9,6 @@ import {
   ACTIVATION_SCENES,
   SIGNAL_TABLE_ROWS,
 } from '@/lib/activation/activationSteps';
-import { STRONG_LIST_UNTESTED } from '@/lib/score-words';
 import { ExampleNote } from './ExampleNote';
 import { TickerLogo } from '@/components/TickerLogo';
 
@@ -102,7 +101,6 @@ export function CommandCentreAnimation({
             </li>
           ))}
         </ul>
-        <p className="border-t border-line px-3 py-2 text-xs text-ink-2">{STRONG_LIST_UNTESTED}</p>
       </div>
 
       <style jsx>{`

@@ -45,6 +45,5 @@ describe('setup steps at phone width', () => {
     expect(getAllByRole('listitem')).toHaveLength(3);
     expect(container.textContent).toContain('Strengthening');
     expect(container.textContent).toContain('Made-up figures');
-    expect(container.textContent).toContain('A reading list: not yet shown to beat the average stock.');
   });
 });
