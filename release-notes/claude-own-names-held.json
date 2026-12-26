@@ -1,0 +1,8 @@
+{
+  "title": "Dividends and splits are looked up less often",
+  "bump": "patch",
+  "highlights": [
+    "Lyra looks up each company's dividends and splits once in five minutes, not on every page you open.",
+    "What you see is the same, though a new dividend or split can show up to five minutes later."
+  ]
+}

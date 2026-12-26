@@ -4,7 +4,7 @@
  * appears only when Yahoo already carries it; nothing here estimates one. Amounts are per share in
  * today's shares (Yahoo restates them for later splits).
  */
-import { cacheGet, cacheSet } from '@/lib/cache';
+import { cacheGet, cacheSet } from '@/lib/market/held-actions';
 import { chartAddress } from '@/lib/market/chart-address';
 import { isTickerSymbol } from '@/lib/recent-tickers';
 import { env } from '@/lib/env';
