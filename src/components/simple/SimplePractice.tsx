@@ -1,7 +1,7 @@
 import { Bot } from 'lucide-react';
 import { HeadlineFigure } from '@/components/ScreenKit';
 import { SimpleSection } from '@/components/simple/SimpleSection';
-import { rateSourceWords } from '@/lib/mark-price';
+import { markSourceWords, rateSourceWords } from '@/lib/mark-price';
 import { moneyNamed } from '@/lib/money-named';
 import { whyNoTotal } from '@/lib/trading/no-total-words';
 import type { PaperAccountSummary } from '@/lib/trading/paper-account-store';
@@ -35,7 +35,9 @@ export function SimplePractice({ account }: { account: PaperAccountSummary | nul
   const missing = account.positions.some((position) => position.priceMissing);
   const change = missing ? null : practiceChange(account);
   const splitsUnread = account.positions.some((position) => position.splitsUnread);
-  const notes = [...(splitsUnread ? ['Share splits could not be read, so that position is valued at entry'] : missing ? ['A price is missing, so that position is valued at entry'] : []), ...rateSourceWords(account.rates)];
+  // Where the prices are from and which close, as the practice page says it.
+  const prices = account.positions.some((position) => !position.priceMissing) ? markSourceWords(account.priceSessions ?? []) : null;
+  const notes = [...(splitsUnread ? ['Share splits could not be read, so that position is valued at entry'] : missing ? ['A price is missing, so that position is valued at entry'] : []), ...(prices ? [prices] : []), ...rateSourceWords(account.rates)];
   return (
     <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="Pretend money" href="/paper-bot" linkLabel="Open practice trading">
       <div className="pb-2">

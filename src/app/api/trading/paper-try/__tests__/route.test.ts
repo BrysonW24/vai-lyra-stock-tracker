@@ -303,7 +303,7 @@ describe('the day a price is from', () => {
   it('is refused when the scan stopped two months ago, with no token to go on', async () => {
     db.scanned = CLOSE.US('2026-10-26');
     const answer = await check();
-    expect(answer).toMatchObject({ ok: false, reason: "The latest price Lyra has for this is from 26 Oct, so it can't be tried yet." });
+    expect(answer).toMatchObject({ ok: false, wait: true, reason: "The latest price Lyra has for this is from 26 Oct, so it can't be tried yet." });
     expect(answer.token).toBeUndefined();
   });
 

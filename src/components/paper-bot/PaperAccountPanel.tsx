@@ -6,6 +6,7 @@ import { Action, EmptyState, HeadlineFigure, ICON, KeyValueLine, ListCard } from
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
+import { DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
 import { markSourceWords, rateSourceWords } from '@/lib/mark-price';
 import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 import { MIN_SAMPLE_FOR_CONFIDENCE } from '@/lib/track-record';
@@ -62,8 +63,8 @@ export function PaperAccountPanel({ account, closing, loading, stale, onClosePos
   const gain = account ? account.equity - account.startingEquity : 0;
   const pct = account && account.startingEquity > 0 ? ` (${gain > 0 ? '+' : ''}${(gain / account.startingEquity * 100).toFixed(1)}%)` : '';
   const propose = <Action wide onClick={onPropose}><Plus aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />Propose a practice trade</Action>;
-  // There is no account to show yet: it is opened in the reader's own currency, so that is asked for first.
-  if (account?.needsCurrency) return <CurrencyNotSet leftOut="Your practice account is kept in your own currency, so set it first." />;
+  // There is no account to show yet: saved cash can't be counted without its currency, so that is asked for first.
+  if (account?.needsCurrency) return <CurrencyNotSet leftOut="Lyra needs your currency before it can open your practice account." />;
   return <>
     {/* As drawn, the figure sits on the page and not in a card. The page's title says it is practice
         money. While the account is read there is no figure yet: three dots, never a dash that could
@@ -74,6 +75,10 @@ export function PaperAccountPanel({ account, closing, loading, stale, onClosePos
           : left ? `Lyra ${whyNoTotal(account)} right now, so nothing is added up.` : splitsUnread ? SPLITS_UNREAD_HELD : missing ? 'A price is missing. That position is valued at entry.' : hasTrades ? undefined : 'Pretend money to practise with.'}
         tone={left ? 'flat' : gain < 0 ? 'down' : gain > 0 ? 'up' : 'flat'}
         change={hasTrades && !missing && !left ? `${signed(gain)}${pct} since you started` : undefined} />
+      {/* Not the reader's own cash, so the page says why it starts there. An account opened with exactly this much of their own reads the same rule, which is still true. */}
+      {account?.dataSource === 'persisted' && account.currency === 'USD' && account.startingEquity === DEFAULT_PAPER_STARTING_CASH ? (
+        <p data-opening-cash className="text-small text-ink-3">{`A practice account starts at ${cash(DEFAULT_PAPER_STARTING_CASH)} when you have no cash saved, or less than the smallest pretend trade.`}</p>
+      ) : null}
     </div>
     {account && stale && <p role="status" className="px-1 text-sub text-ink-3">Lyra could not read your practice account just now, so these figures are from the last reading and a trade you just made or closed may not show yet.</p>}
     {account && !hasTrades ? (

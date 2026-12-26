@@ -307,7 +307,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
     {form ? <>
       {tour && <Notice headline="Practice tour." lines={["The price and checks are examples.", "No fill is saved."]} />}
       {unsaved && <Notice kind="caution" headline={NOT_SAVED.headline} lines={NOT_SAVED.lines} link={NOT_SAVED.link} />}
-      {needsCurrency && <CurrencyNotSet leftOut="Your practice account is kept in your own currency, so set it first." />}
+      {needsCurrency && <CurrencyNotSet leftOut="Lyra needs your currency before it can open your practice account." />}
       {!run && !needsCurrency && <section className="terminal-panel space-y-3 rounded-panel p-4">
         <fieldset disabled={!!busy}>
           <PaperTickerInput symbol={symbol} quantity={quantity} quantityInput={quantityInput} quantityError={quantityError}

@@ -1,0 +1,8 @@
+{
+  "title": "Ask Lyra says how your holding is doing",
+  "highlights": [
+    "Ask how a holding is doing and the answer starts with its gain or loss since you bought it and the day of the price, then its score.",
+    "Ask no longer says whether news moved a price unless a source gives the reason.",
+    "When an answer draws on one of Lyra's guides, it names the guide by its title."
+  ]
+}
