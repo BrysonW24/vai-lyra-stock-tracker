@@ -7,7 +7,7 @@
  * sharing a browser never see each other's.
  */
 
-import { formatCurrency } from '@/lib/format';
+import { formatSharePrice, formatWholeMoney } from '@/lib/format';
 import { readLevel, type SplitHistory } from '@/lib/level-splits';
 
 export interface HoldingPlan {
@@ -93,9 +93,9 @@ const shortDay = (iso: string) => {
   const [, month, day] = iso.split('-');
   return month && day ? `${Number(day)} ${MONTHS[Number(month) - 1] ?? month}` : iso;
 };
-/** A level as the row's tag shows it: whole dollars when it is whole ("$430"), cents otherwise. */
+/** A level as the row's tag shows it: whole dollars when it is whole ("US$430"), cents otherwise. */
 export const tagMoney = (value: number, currency = 'USD') =>
-  Number.isInteger(value) && /^[A-Z]{3}$/.test(currency) ? value.toLocaleString('en-US', { style: 'currency', currency, maximumFractionDigits: 0 }) : formatCurrency(value, currency);
+  Number.isInteger(value) && /^[A-Z]{3}$/.test(currency) ? formatWholeMoney(value, currency) : formatSharePrice(value, currency);
 
 /**
  * The plan in a few words on a holding's row (the render's "Plan: review 15 Jan"): a review that has
@@ -106,7 +106,7 @@ export const tagMoney = (value: number, currency = 'USD') =>
 export function planTag(
   read: PlanRead,
   symbol: string,
-  currency: string | undefined,
+  currency: string,
   todayIso: string,
   history?: SplitHistory,
 ): { text: string; kind: 'info' | 'caution' } | null {
@@ -145,7 +145,7 @@ export function planStatus(
   read: PlanRead,
   symbol: string,
   price: number,
-  currency: string | undefined,
+  currency: string,
   todayIso: string,
   history?: SplitHistory,
 ): { text: string; due: boolean } {
@@ -160,17 +160,17 @@ export function planStatus(
   if (plan.level !== null) {
     const split = readLevel(symbol, plan.level, plan.levelSetAt, history, todayIso || undefined);
     if (split.level === null) {
-      parts.push(split.state === 'loading' ? `Your level ${formatCurrency(plan.level, currency)}, checking for share splits` : (split.note as string));
+      parts.push(split.state === 'loading' ? `Your level ${formatSharePrice(plan.level, currency)}, checking for share splits` : (split.note as string));
     } else if (plan.levelTo) {
       // A range: both ends are read across share splits the same way, and the card says where the price sits.
       const end = readLevel(symbol, plan.levelTo, plan.levelSetAt, history, todayIso || undefined);
       const low = Math.min(split.level, end.level ?? plan.levelTo);
       const high = Math.max(split.level, end.level ?? plan.levelTo);
-      const range = `${formatCurrency(low, currency)} to ${formatCurrency(high, currency)}`;
+      const range = `${formatSharePrice(low, currency)} to ${formatSharePrice(high, currency)}`;
       if (!Number.isFinite(price)) parts.push(`Your range ${range}, price unavailable`);
       else parts.push(`${price > high ? 'Above' : price < low ? 'Below' : 'Inside'} your range of ${range}`);
     } else {
-      const level = formatCurrency(split.level, currency);
+      const level = formatSharePrice(split.level, currency);
       const adjusted = split.state === 'converted' ? ' (adjusted for a share split)' : '';
       if (!Number.isFinite(price)) parts.push(`Your level ${level}${adjusted}, price unavailable`);
       else parts.push(`${price > split.level ? 'Above' : price < split.level ? 'Below' : 'At'} your level of ${level}${adjusted}`);

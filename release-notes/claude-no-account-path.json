@@ -1,0 +1,10 @@
+{
+  "title": "Looking around: your watchlist, your limit and plainer words with no account",
+  "highlights": [
+    "With no account, Add to watchlist on a stock's page and on Saved now keeps the name on this device, as Watchlist does. Before, it only said to sign in.",
+    "With no account, Portfolio now lets you set how deep a fall you would sit through, kept on this device. It no longer says your limit and your saved sales could not be read.",
+    "The sample portfolio's dividends no longer say you hold the shares, and Home's Sample tag no longer runs under the Refresh button on a phone.",
+    "On the Privacy Policy, the space above the closing line now matches the rest of the page."
+  ],
+  "bump": "patch"
+}

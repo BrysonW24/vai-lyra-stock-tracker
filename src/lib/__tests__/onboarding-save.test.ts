@@ -3,6 +3,7 @@ import { DEFAULT_ALERTS, DEFAULT_STRATEGY } from '@/lib/onboarding';
 import {
   alertsAnswered,
   alreadyHeldNotice,
+  heldGoOnNotice,
   answeredProfile,
   capitalAnswered,
   classifySaveResponse,
@@ -132,6 +133,7 @@ describe('setup only adds to a book', () => {
   });
 
   it('says which tickers were left alone, for one and for several', () => {
+    expect(heldGoOnNotice(['NVDA'])).toBe('You already hold NVDA, so press the button again to go on without changing it.');
     expect(alreadyHeldNotice(['NVDA'])).toBe('You already hold NVDA, so it was left as it is. Change it in Portfolio.');
     expect(alreadyHeldNotice(['NVDA', 'AMD'])).toBe('You already hold NVDA, AMD, so they were left as they are. Change them in Portfolio.');
   });

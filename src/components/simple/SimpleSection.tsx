@@ -16,6 +16,7 @@ export function SimpleSection({
   href,
   onOpen,
   linkLabel,
+  action,
   chip,
   label,
   children,
@@ -34,6 +35,8 @@ export function SimpleSection({
   /** For a widget that opens something on this page (Ask): the whole header row is the button. */
   onOpen?: () => void;
   linkLabel?: string;
+  /** A small button at the end of the header row, for a block with no arrow (Try again). */
+  action?: ReactNode;
   /** Status chip beside the title (Live). */
   chip?: ReactNode;
   /** The one Example / Sample / Stale label, directly under the title and above the figures. */
@@ -100,6 +103,7 @@ export function SimpleSection({
           <div className={`${header} relative pr-[2px] ${(children || label) && !bare ? 'border-b border-line' : ''}`}>
             {heading}
             {arrow}
+            {action ? <div className="shrink-0 pr-[14px]">{action}</div> : null}
           </div>
           {body}
         </>

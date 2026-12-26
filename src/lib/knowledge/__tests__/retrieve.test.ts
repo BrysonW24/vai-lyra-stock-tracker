@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { retrieveKnowledge, buildKnowledgeBlock } from '@/lib/knowledge/retrieve';
+import { retrieveKnowledge, buildKnowledgeBlock, guideLabel } from '@/lib/knowledge/retrieve';
 
 /**
  * Golden retrieval tests: the questions a friend actually asks must surface the right doc.
@@ -72,8 +72,15 @@ describe('buildKnowledgeBlock', () => {
   it('formats hits with the KNOWLEDGE header and a citable source per entry', () => {
     const block = buildKnowledgeBlock('how does the score work?');
     expect(block.startsWith('KNOWLEDGE (part of your grounded context')).toBe(true);
-    expect(block).toContain('05-understand-the-score');
+    // A reader is told the guide's title. The file it lives in is not sent as its name.
+    expect(block).toContain('[Understand the score - ');
+    expect(block).not.toMatch(/^\[[^\]\n]*\.md/m);
     expect(block.length).toBeLessThanOrEqual(2600);
+  });
+
+  it('labels a guide with no file name, in its title or its first heading', () => {
+    const title = 'COSTS.md - what Lyra costs to run';
+    expect(guideLabel({ docTitle: title, heading: title })).toBe('[what Lyra costs to run - what Lyra costs to run]');
   });
 
   it('returns an empty string when the question is not about Lyra itself', () => {

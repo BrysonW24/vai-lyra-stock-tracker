@@ -10,6 +10,9 @@
  * `complete` is false when a page failed or the page budget ran out. A caller that is about to
  * present the rows as a whole must check it - a partial aggregate labelled as the full one is the
  * bug this file exists to remove.
+ *
+ * `atOnce` asks for that many pages together, after the first, for a table too long to read one page at a time. The
+ * rows come back in the same order, and a page asked for beyond the end is empty and changes nothing.
  */
 export const POSTGREST_PAGE_SIZE = 1000;
 
@@ -28,15 +31,23 @@ interface PageResult<T> {
 
 export async function fetchAllRows<T>(
   fetchPage: (from: number, to: number) => PromiseLike<PageResult<T>>,
-  { pageSize = POSTGREST_PAGE_SIZE, maxPages = 50 }: { pageSize?: number; maxPages?: number } = {},
+  { pageSize = POSTGREST_PAGE_SIZE, maxPages = 50, atOnce = 1 }: { pageSize?: number; maxPages?: number; atOnce?: number } = {},
 ): Promise<{ rows: T[]; complete: boolean }> {
   const rows: T[] = [];
-  for (let page = 0; page < maxPages; page++) {
-    const from = page * pageSize;
-    const { data, error } = await fetchPage(from, from + pageSize - 1);
-    if (error || !data) return { rows, complete: false };
-    rows.push(...data);
-    if (data.length < pageSize) return { rows, complete: true };
+  let next = 0;
+  while (next < maxPages) {
+    // The first page goes alone: most tables end there, and a column that is missing says so there.
+    const pages = Array.from({ length: next === 0 ? 1 : Math.min(atOnce, maxPages - next) }, (_, i) => (next + i) * pageSize);
+    next += pages.length;
+    const answers = await Promise.allSettled(pages.map(async (from) => fetchPage(from, from + pageSize - 1)));
+    // Read in page order, so whatever came back for a page beyond the last one is never looked at.
+    for (const answer of answers) {
+      if (answer.status === 'rejected') throw answer.reason;
+      const { data, error } = answer.value;
+      if (error || !data) return { rows, complete: false };
+      rows.push(...data);
+      if (data.length < pageSize) return { rows, complete: true };
+    }
   }
   return { rows, complete: false };
 }

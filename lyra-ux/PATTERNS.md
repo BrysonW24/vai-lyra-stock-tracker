@@ -100,6 +100,7 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
   With `lines` it is a few short lines, each one line at 320 (about 40 letters), then the research line: for a screen
   with several things to say that must stay one height in every state, as Home's foot does.
+  With `onOpen` and its own `linkLabel` the link is a button that opens a sheet on the same page ("How it is counted").
   The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
   ("How alerts work", "How the score works", "AI system card" to /transparency).
 - `ScoreHead` (`ScreenKitCards.tsx`): an opened name's score at 34px bold, one 14px ink-3 line beside it
@@ -152,7 +153,9 @@ what it is; the rows under it explain it.
 Every piece is shown live at `/visual-library`, in light and dark.
 
 **Colour.** The gradient: the primary button, the Lyra mark (the app icon: a white arrow on the
-gradient, never a letter), the reader's own chat bubble and the send button in Ask. Not page
+gradient, never a letter), the 34px square behind Ask's icon in the bars, the reader's own chat
+bubble and the send button in Ask. Ask's square is a mark, like the app icon, so a page keeps its own
+gradient button beside it; no other bar item has one. Not page
 backgrounds, email strips, avatars, chart placeholders, "Undo" or anything that removes. A sheet may
 carry one gradient button; the page behind it is left as it is. Tints:
 score chips, tags, the selected chip, icon tiles (by group), notices. Green and red only ever mean
@@ -341,6 +344,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - `SplitBar`: one 8px bar in named parts. A book by holding takes each holding's colour; health
   checks take `positive` for a pass and `off`, a hollow part, for one that did not pass. A part
   that did not pass differs by shape, never by red (the founder, 24 Dec 2026).
+  `size` is for a card whose picture is the bar itself: `tall` is 32px high, `upright` is 72px wide with its first
+  part at the top and fills its parent, so the screen gives it a height (portfolio-move-together-v3.html).
 - Home's pictures (home-v3.html), same file. `AgainstIndexChart`: your line in ink against the
   dashed index, the space between washed green where you are ahead and red where you are behind;
   the wash breaks at a day with no figure, as the lines do.
@@ -388,6 +393,10 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   break-even itself. Use it when the result depends on where a price ends, never for a price over time.
   `BandChart` (same file): a price inside a shaded band, for how far it usually strays. Never call the band a limit: a
   price can leave it and stay out. `ChartKeys` under it names the price (`own`) and the band (slot 0).
+  `MoneyPairChart`, `PairFigures`, `PairBars`, `PairRows` and `PairKeys` (`src/components/ScreenKitPair.tsx`,
+  index-fund-or-stocks-b-v3.html, 26 Dec 2026): one amount of money put two ways, yours in solid ink and the other
+  hollow or dashed. Tell `PairFigures` which is `drawn` under it, so its marks match. Use them where the page takes neither side: no green or red, both figures one size, rows by the
+  amount put in. `AgainstIndexChart` with its wash stays for a card that is about being ahead or behind.
   `Trail` (`ScreenKitForms.tsx`): the names a reader came through, each a way back, the last where they are.
   From three names it starts with a back arrow, one step back.
   In a `Sheet`, rows go in a plain `ul`, and a chart goes in as it is: neither has sides of its own, so they

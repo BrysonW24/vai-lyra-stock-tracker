@@ -43,6 +43,7 @@ function cashWords(preview: CashPreview, side: 'buy' | 'sell'): string {
   if (preview.kind === 'too-big') {
     return `That is ${moneyNamed(preview.amount, preview.cashIn)}, more than the cash you have saved in Lyra, so it cannot be logged.`;
   }
+  if (preview.kind === 'refused') return preview.words;
   const where = side === 'buy' ? 'comes off' : 'goes onto';
   const amount = moneyNamed(preview.amount, preview.cashIn);
   if (!preview.rate) return `${amount} ${where} your saved cash.`;
@@ -231,8 +232,8 @@ export function LogTradeForm({
     };
   }, [previewKey, account, side, ticker, shares, price]);
   const cash = preview && preview.key === previewKey ? preview.cash : null;
-  // Only a buy the preview has read as over the saved cash waits. No saved cash, or no rate, logs as today.
-  const overCash = cash?.kind === 'too-big';
+  // Only a trade the store will not log waits: a buy the preview has read as over the saved cash, or a refused sale. No saved cash, or no rate, logs as today.
+  const overCash = cash?.kind === 'too-big' || cash?.kind === 'refused';
 
   const box = ({ key, label, placeholder, value, change }: (typeof fields)[number]) => {
     const described = [errors[key] ? `log-trade-${key}-error` : undefined, key === 'price' && ticker && (!account || !tradeInWords) ? PRICE_CURRENCY_ID : undefined].filter(Boolean).join(' ') || undefined;

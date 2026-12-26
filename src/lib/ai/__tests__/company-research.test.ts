@@ -55,6 +55,8 @@ describe('Behind the read', () => {
     const lines = storedLines('NVDA', now, news('New partnership'), facts);
     expect(lines[0]?.detail).toBe('Revenue growth year on year 0%. Operating margin 15.2%.');
     expect(lines[0]?.title).toContain('2026-12-20');
+    expect(lines[0]?.from).toBe('Growth and margin: Finnhub, stored 20 Dec 2026');
+    expect(lines[1]?.from).toBeUndefined();
     expect(lines[1]?.url).toBe('https://example.org/news');
     expect(researchText([{ symbol: 'NVDA', lines }])).not.toContain('https:');
     expect(storedLines('AMD', now, news('New partnership'), facts)).toEqual([]);

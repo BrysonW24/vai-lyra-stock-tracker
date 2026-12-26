@@ -1,0 +1,5 @@
+{
+  "title": "Practice account rests in a hidden tab",
+  "highlights": ["The practice account stops refreshing while its tab is hidden, and reads again when you come back to it."],
+  "bump": "patch"
+}

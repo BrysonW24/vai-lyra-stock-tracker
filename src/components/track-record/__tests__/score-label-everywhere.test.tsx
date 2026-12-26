@@ -28,6 +28,7 @@ vi.mock('@/components/HoldingIntelSlide', () => ({ HoldingIntelSlide: () => null
 import { CalendarEventDrawer } from '@/components/calendar/CalendarEventDrawer';
 import { ChartsTabs } from '@/components/charts/ChartsTabs';
 import { ChartsView } from '@/components/charts/ChartsView';
+import { ChatWidget } from '@/components/chat/ChatWidget';
 import { ComparisonLab } from '@/components/comparison/ComparisonLab';
 import { PracticeView } from '@/components/education/PracticeView';
 import { InvestigationDrawerStack } from '@/components/findings/InvestigationDrawerStack';
@@ -51,7 +52,8 @@ import { SimpleWatching } from '@/components/simple/SimpleWatching';
 import { SmartMoneyCard } from '@/components/SmartMoneyCard';
 import { StrategyLab } from '@/components/strategy/StrategyLab';
 import { ThemeDossier } from '@/components/themes/ThemeDossier';
-import { SetupReadPanel } from '@/components/tickers/ScoreDetail';
+import { ScoreFiguresPanel, SetupReadPanel } from '@/components/tickers/ScoreDetail';
+import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
 import { WhyOneToWatch } from '@/components/tickers/WhyOneToWatch';
 import { forgetMarkRead, MARK_URL, ScoreLabel, ScoreTag } from '@/components/track-record/ScoreLabel';
@@ -149,6 +151,8 @@ const LABELLED: Record<string, (() => ReactElement) | Shown> = {
   'src/components/radar/WhyItScored.tsx': () => <WhyItScored signal={SIGNALS[0]!} record={null} />,
   'src/components/tickers/WhyOneToWatch.tsx': () => <WhyOneToWatch signal={SIGNALS[0]!} mode="supabase" />,
   'src/components/tickers/ScoreDetail.tsx': () => <SetupReadPanel signal={SIGNALS[0]!} solo={false} />,
+  // A stock outside the scan shows a score only when it is read once a day.
+  'src/components/TickerNotScanned.tsx': () => <TickerNotScanned symbol="AAA" examples={[]} priceRead={{ valid: true, price: 5, currency: 'USD' }} daily={{ symbol: 'AAA', companyName: 'AAA Inc', score: 62, status: 'watchlist_setup', day: '2026-12-11' }} />,
   'src/components/tickers/SetupScorecard.tsx': () => <SetupScorecard signal={SIGNALS[0]!} />,
   'src/components/watchlist/WatchlistCounts.tsx': () => <WatchlistCounts rows={[watched]} />,
   // The page hands the card its line (src/lib/world/__tests__/updates-page.test.tsx).
@@ -169,6 +173,18 @@ const LABELLED: Record<string, (() => ReactElement) | Shown> = {
     open: async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Your book' }));
       await screen.findByText('Holdings: what makes up each score');
+    },
+  },
+  // Ask, with an answer that has a name's row in it.
+  'src/components/chat/ChatWidget.tsx': {
+    before: () => void (Element.prototype.scrollTo = () => {}),
+    draw: () => <ChatWidget open onClose={() => {}} />,
+    answers: { '/api/ai/status': { freeAvailable: true, authenticated: true }, '/api/ai/chat': { ok: true, text: 'The highest today:', rows: [{ symbol: 'AAA', company: 'AAA Inc', score: 91 }] } },
+    open: async () => {
+      const box = await screen.findByPlaceholderText('Ask a question');
+      fireEvent.change(box, { target: { value: 'Which names are strongest today?' } });
+      fireEvent.keyDown(box, { key: 'Enter' });
+      await screen.findByText('AAA Inc');
     },
   },
   'src/components/comparison/ComparisonLab.tsx': {
@@ -245,11 +261,11 @@ const INSIDE: Record<string, string> = {
   'src/components/simple/SimpleCheckNext.tsx': 'a Home card: the line is once in Home\'s foot',
   'src/components/simple/SimpleSignals.tsx': 'a Home card: the line is once in Home\'s foot',
   'src/components/watchlist/WatchTriggers.tsx': 'the watchlist\'s table: the line is once, under the counts (WatchlistCounts)',
-  'src/app/tickers/[symbol]/more/page.tsx': 'draws SetupReadPanel (ScoreDetail), which carries the label',
+  'src/app/tickers/[symbol]/more/page.tsx': 'draws SetupReadPanel and ScoreFiguresPanel (ScoreDetail), one open at a time, each with the label',
   'src/components/radar/UpTheList.tsx': 'a row of the Radar\'s list, under the scan card that carries the line',
   'src/components/TickerDetail.tsx': 'draws WhyOneToWatch, which carries the label',
   'src/components/watchlist/LocalWatchRules.tsx': 'draws CountLine (WatchlistCounts), which carries the label',
-  'src/components/tickers/ScanDeltaPanel.tsx': 'on the stock page More view, under SetupReadPanel',
+  'src/components/tickers/ScanDeltaPanel.tsx': 'on the stock page More view, in ScoreFiguresPanel (ScoreDetail), which carries the label',
 };
 
 /**
@@ -260,7 +276,6 @@ const NOT_YET: Record<string, string> = {
   'src/components/ScreenKit.tsx': 'the kit: the score chip itself; the screen that draws a row carries the label',
   'src/components/ScreenKitCards.tsx': 'the kit, as above',
   'src/components/ScreenKitForms.tsx': 'the kit, as above',
-  'src/components/chat/ChatWidget.tsx': 'Ask: the cards under an answer. With Lyra-open-app.',
   'src/components/SignalTable.tsx': 'drawn by no screen today',
   'src/components/SignalDrawer.tsx': 'drawn by no screen today',
   'src/components/HoldingsMomentumBoard.tsx': 'drawn by no screen today',
@@ -450,6 +465,17 @@ describe('Home says it once', () => {
 });
 
 describe('one line for a page, never one for each row', () => {
+  it('the figures behind the score: one line, and none for a name with no score', () => {
+    verdict('too_early');
+    const shown = render(<ScoreFiguresPanel signal={SIGNALS[0]!} mode="supabase" />);
+    expect(shown.container.textContent).toContain('/100');
+    expect(labels(shown.container).length).toBe(1);
+    shown.unmount();
+    const none = render(<ScoreFiguresPanel signal={{ ...SIGNALS[0]!, score: null } as unknown as (typeof SIGNALS)[number]} mode="supabase" />);
+    expect(none.container.textContent).not.toContain('/100');
+    expect(labels(none.container)).toEqual([]);
+  });
+
   it('the goal card: two names with a setup open, one line', () => {
     verdict('too_early');
     const action = (symbol: string) => ({ id: `add-${symbol}`, kind: 'add_opportunity', urgency: 'opportunity', priority: 40, symbol, title: `${symbol} has a setup open`, detail: 'A name you already hold.', href: `/tickers/${symbol}` });
@@ -523,7 +549,7 @@ describe('a screen with no score on show has no line', () => {
     window.history.replaceState(null, '');
     render(theme({}));
     openCompany();
-    expect(document.body.textContent).toContain('Not measured');
+    expect(document.body.textContent).toContain('Not scanned yet');
     expect(labels(document.body)).toEqual([]);
   });
 

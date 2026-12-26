@@ -12,6 +12,13 @@ describe('the context card as chat reads it', () => {
     for (const entry of cases) expect(entry.input.card).toBe(renderContextCard(madeUpCard));
   });
 
+  it("dates a price by its own exchange: Thursday afternoon in New York is Thursday's, though it is Friday in Sydney", () => {
+    const [amd, nvda] = madeUpCard.holdings!;
+    const block = renderContextCard({ ...madeUpCard, holdings: [{ ...amd, priceAsOf: '2026-12-10T20:30:00Z' }, { ...nvda, symbol: 'BHP.AX', priceAsOf: '2026-12-10T23:30:00Z' }] });
+    expect(block).toContain('$131.20 USD on Thu, 10 Dec');
+    expect(block).toMatch(/- BHP\.AX: .* on Fri, 11 Dec/);
+  });
+
   it('leaves out what the reader was sent, so an old figure cannot be repeated', () => {
     expect(renderContextCard(madeUpCard)).not.toContain('999');
   });

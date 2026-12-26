@@ -1,0 +1,7 @@
+{
+  "title": "Your broker file says how many trades it holds",
+  "highlights": [
+    "When Lyra reads your broker file it now counts the buys and sells in it, ready to show beside your holdings."
+  ],
+  "bump": "patch"
+}

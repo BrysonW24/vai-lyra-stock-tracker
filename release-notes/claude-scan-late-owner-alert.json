@@ -1,0 +1,8 @@
+{
+  "title": "The owner can be told when scans stop",
+  "highlights": [
+    "Once its private chat is set up, Lyra tells its owner once when scans stop on a US trading day, and once when they are back.",
+    "Nobody else gets either message, and the daily briefings go out as before."
+  ],
+  "bump": "patch"
+}

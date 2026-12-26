@@ -11,6 +11,7 @@ import os
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
+from workers.market_events.companies import check_companies
 from workers.market_events.detect import detect_day, load_contract, symbols_read, thread
 from workers.market_events.names import daily_closes, detect_name
 from workers.market_events.scheduled import scheduled_events
@@ -131,7 +132,12 @@ def write_scheduled(client: Any, contract: dict[str, Any], now: datetime) -> int
     horizon = (today + timedelta(days=int(contract["scheduled"]["notice_days"]))).isoformat()
     earnings = every_row(lambda: client.table("company_events").select("event_id,event_date,event_type,ticker,title").eq("event_type", contract["scheduled"]["earnings_event_type"]).gte("event_date", today.isoformat()).lte("event_date", horizon).order("event_id"))
     dividends = every_row(lambda: client.table("dividends").select("symbol,ex_date,amount,currency,source_name,source_url,read_at").gte("ex_date", today.isoformat()).lte("ex_date", horizon).order("symbol"))
-    rows = scheduled_events(today, now.isoformat(), int(contract["scheduled"]["notice_days"]), earnings, dividends, universe_symbols(client))
+    universe = universe_symbols(client)
+    # A notice already written for a refused ticker is left where it is: whoever reads it makes the same check. One that
+    # could not be checked is still written, and the screens say so beside it.
+    refused = check_companies(client, {row["symbol"] for row in dividends} & universe).refused
+    dividends = [row for row in dividends if row["symbol"] not in refused]
+    rows = scheduled_events(today, now.isoformat(), int(contract["scheduled"]["notice_days"]), earnings, dividends, universe)
     for row in rows:
         if row["subject"].startswith("earnings:"):
             # The company moved its date: the row for the old date must not stay.

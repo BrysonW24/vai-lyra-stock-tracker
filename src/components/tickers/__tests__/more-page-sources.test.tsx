@@ -4,7 +4,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResearchSummary } from '@/components/tickers/ResearchSummary';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
-import { NextCatalyst } from '@/components/tickers/TickerInsightsPanel';
+import { ScoreFiguresPanel } from '@/components/tickers/ScoreDetail';
+import { NextCatalyst, earningsLine } from '@/components/tickers/TickerInsightsPanel';
 import type { CalendarEvent } from '@/lib/calendar';
 import { demoDashboardData } from '@/lib/demo-data';
 
@@ -33,6 +34,48 @@ describe('the next earnings date', () => {
     expect(shown(event())).toBeNull();
     cleanup();
     expect(shown(event(finnhub), 'sample')).toBeNull();
+  });
+});
+
+describe('how far off a report is', () => {
+  const report = (date: string, ticker = 'NVDA') => [{ id: 'e1', type: 'earnings', ticker, title: `${ticker} Earnings`, date, importance: 'high' }] as CalendarEvent[];
+  const line = (date: string, now: string, zone: string | null = 'Australia/Sydney', ticker = 'NVDA') => earningsLine(ticker, report(date, ticker), 'live', 'supabase', { now: new Date(now), zone });
+
+  it("counts from the reader's own day, not the server's", () => {
+    // 8am on Tue 9 Feb in Sydney is still Mon 8 Feb by the server's clock.
+    expect(line('2027-02-09', '2027-02-08T21:00:00Z')).toBe('2027-02-09 (today)');
+    expect(line('2027-02-10', '2027-02-08T21:00:00Z')).toBe('2027-02-10 (in 1d)');
+    expect(line('2027-02-10', '2027-02-08T21:00:00Z', 'America/New_York')).toBe('2027-02-10 (in 2d)');
+    expect(line('2027-02-09', '2027-02-08T21:00:00Z', null)).toBe('2027-02-09 (today)');
+  });
+
+  it("a US report is not called reported until New York's day is over", () => {
+    expect(line('2027-02-08', '2027-02-08T21:00:00Z')).toBe('2027-02-08 (today in New York)');
+    expect(line('2027-02-08', '2027-02-09T06:00:00Z')).toBe('Last reported 2027-02-08 (1d ago)');
+  });
+
+  it("an ASX report goes by Sydney's day, for a reader still on that day", () => {
+    expect(line('2027-02-09', '2027-02-09T14:00:00Z', 'America/New_York', 'BHP.AX')).toBe('Last reported 2027-02-09 (today)');
+  });
+
+  it('says the same once its row is open', () => {
+    render(<NextCatalyst symbol="NVDA" events={report('2027-02-08')} eventsSource="live" pageMode="supabase" now={new Date('2027-02-08T21:00:00Z')} zone="Australia/Sydney" />);
+    expect(screen.getByText('(today in New York)')).toBeTruthy();
+  });
+});
+
+describe('the figures behind the score', () => {
+  const row = { ...demoDashboardData.signals[0]!, sample: false, score: 82, scoredOn: 'daily' as const, scoredDay: '2026-12-23', priceDay: '2026-12-24' };
+  const said = (over: object) => render(<ScoreFiguresPanel signal={{ ...row, ...over }} mode="supabase" />).container.querySelector('[data-metrics-price-day]')?.textContent ?? null;
+
+  it("gives the price its own day, because the line above gives the score's", () => {
+    expect(said({ priceFinal: false })).toBe('Price and move: session open, Thu 24 Dec');
+    cleanup();
+    expect(said({ priceFinal: true, scoredDay: '2026-12-24' })).toBe('Price and move: at the close, Thu 24 Dec');
+  });
+
+  it('says no day for a made-up row', () => {
+    expect(said({ sample: true })).toBeNull();
   });
 });
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { Bell, BellRing, BellOff, BadgePercent } from 'lucide-react';
+import { clockTime } from '@/lib/format';
 import type { Flag } from './paper-bot-types';
 
 /*
@@ -13,6 +14,9 @@ const FLAG_DOT: Record<string, string> = {
   warn: 'bg-accent/70',
   info: 'bg-ink-3',
 };
+
+/** When an alert was raised, on the reader's own clock: "At 3:42 pm", or "On 24 Dec at 3:42 pm" on another day. */
+const raisedAt = (iso: string) => (Number.isFinite(Date.parse(iso)) ? clockTime(iso).replace(/^./, (first) => first.toUpperCase()) : 'Time not known');
 
 interface FlagsPanelProps {
   flags: Flag[];
@@ -84,7 +88,10 @@ export function FlagsPanel({ flags, channels, alertsOn, onToggleAlerts }: FlagsP
               'border-line bg-well'
             }`}>
               <span className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${FLAG_DOT[f.severity] ?? FLAG_DOT.info}`} />
-              <span className="flex-1 text-xs leading-snug text-ink-2">{f.message}</span>
+              <span className="flex-1 text-xs leading-snug text-ink-2">
+                {f.message}
+                <span data-alert-time className="block text-ink-3">{raisedAt(f.createdAt)}</span>
+              </span>
             </li>
           ))}
         </ul>

@@ -247,6 +247,10 @@ describe('a share that split between the buy and the sale', () => {
     expect(sold(() => null)).toEqual({ on: '2026-12-11', move: null, splitsUnread: true });
   });
 
+  it('says so when they were read and the share split on the day of the sale', () => {
+    expect(sold(() => [{ ...tenForOne, date: '2026-12-11' }])).toEqual({ on: '2026-12-11', move: null, splitsUnread: true, splitThatDay: true });
+  });
+
   it("counts the fund's own split, and gives the fund no move when its splits were not read", () => {
     const fund = sold((symbol) => (symbol === 'NVDA' ? [tenForOne] : [{ date: '2026-12-08', factor: 2, label: '2-for-1' }]), { index_exit_price: 304.5 });
     expect(fund.move!.indexPct).toBeCloseTo(1.5, 6);

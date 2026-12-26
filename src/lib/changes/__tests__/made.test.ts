@@ -16,13 +16,18 @@ describe('the changes Lyra made', () => {
   it('lists only trades confirmed in Ask, never ones logged with the form', () => {
     const list = buildChanges({ adds: [], trades: [trade(), trade({ id: 't2', source: 'form' })], targets: targets([]) });
     expect(list.map((change) => change.id)).toEqual(['t1']);
-    expect(changeTitle(list[0]!)).toBe('Logged: bought 20 NVDA at $120.20');
+    expect(changeTitle(list[0]!)).toBe('Logged: bought 20 NVDA at US$120.20');
   });
 
   it('names a sale confirmed in Ask as sold, never as bought', () => {
     const [sold] = buildChanges({ adds: [], trades: [trade({ quantity_delta: -4 })], targets: targets([]) });
-    expect(changeTitle(sold!)).toBe('Logged: sold 4 NVDA at $120.20');
+    expect(changeTitle(sold!)).toBe('Logged: sold 4 NVDA at US$120.20');
     expect(sold).toMatchObject({ shares: 4, sold: true });
+  });
+
+  it('says when the currency of a trade is not known, and shows no sign', () => {
+    const [old] = buildChanges({ adds: [], trades: [trade({ symbol: 'BHP.AX', currency: 'unknown' })], targets: targets([]) });
+    expect(changeTitle(old!)).toBe('Logged: bought 20 BHP.AX at 120.20 (currency unknown)');
   });
 
   it('puts the newest change first, adds and trades together', () => {
@@ -88,8 +93,8 @@ describe('the changes Lyra made', () => {
       targets: targets([['p1', { active: true, quantity: 10, price: 400 }]]),
     });
     expect(changeTitle(held!)).toBe('Added MSFT to your portfolio');
-    expect(changeFigures(held!)).toBe('10 at $400.00');
-    expect(undoParts(held!)).toEqual(['MSFT comes off your portfolio: 10 at $400.00.']);
+    expect(changeFigures(held!)).toBe('10 at US$400.00');
+    expect(undoParts(held!)).toEqual(['MSFT comes off your portfolio: 10 at US$400.00.']);
     const [bought] = buildChanges({ adds: [], trades: [trade()], targets: targets([]) });
     expect(undoParts(bought!)).toBeNull();
   });

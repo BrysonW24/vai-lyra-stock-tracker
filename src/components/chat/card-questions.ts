@@ -34,11 +34,18 @@ export const askComingUp = (page: Page): CardAsk | null =>
 export const askPastLimit = (page: Page, symbol: string): CardAsk | null =>
   signedIn(page) ? { card: 'Past your limit', question: `How much of my portfolio is ${symbol}, and what limit did I set?`, about: symbol } : null;
 
-/** A stock page: what came after its last results. With no dated results held, why it is one to watch, if it is. */
+/**
+ * A stock page: what came after its last results. With no dated results held, why it is one to watch, if it is. With
+ * neither, what Lyra has on record: Ask is given every scanned name's own row, so each of their pages has a question.
+ */
 export function askStock(page: Pick<Page, 'mode'>, symbol: string, { results, reasons }: { results: boolean; reasons: boolean }): CardAsk | null {
-  if (!answers(page) || !(results || reasons)) return null;
+  if (!answers(page)) return null;
+  if (!results && !reasons) return askOnRecord(symbol, symbol);
   return { card: symbol, question: results ? 'What changed since its last results?' : `Why is ${symbol} one to watch?`, about: symbol };
 }
+
+/** One name in Model Lab's list, the name a finding is about, or a stock with nothing newer to ask: what Lyra holds on it. Never on an example. */
+export const askOnRecord = (card: string, symbol: string): CardAsk => ({ card, question: `What does Lyra have on record for ${symbol}?`, about: symbol });
 
 /**
  * What moved your day: about the holding that moved it most. `dayOf` gives a scanned name's day in words ("today",

@@ -191,6 +191,7 @@ export const quantum = themeFacts({
     'what-they-sell': {
       tile: 'Time on a machine',
       credit: 'DARPA, the makers',
+      tileCredit: 'Amazon, Quantinuum, McKinsey second-hand',
       notes: ['One maker named for each.', 'Parts and software: little found.'],
       blocks: [
         {
@@ -236,6 +237,7 @@ export const quantum = themeFacts({
     'where-it-could-go': {
       tile: '1 of 5 dates met',
       credit: 'Makers, QED-C, McKinsey second-hand',
+      tileCredit: 'Makers, news',
       blocks: [
         {
           kind: 'card', label: 'Dates makers set', figure: '1 of 5 met', note: 'Of the five we found due by 2025', more: true,
@@ -429,6 +431,7 @@ export const quantum = themeFacts({
     'money-going-in': {
       tile: 'IonQ bought six firms',
       credit: 'Accounts, releases, government pages, news',
+      tileCredit: "IonQ's accounts, news",
       blocks: [{
         kind: 'tabs', label: 'Kind of money', tabs: [
           { name: 'Deals', blocks: [
@@ -490,6 +493,7 @@ export const quantum = themeFacts({
     'what-could-go-wrong': {
       tile: 'One fell 92%',
       credit: 'News, research papers, company accounts',
+      tileCredit: 'News',
       blocks: [
         { kind: 'sentence', text: 'Wrong if ordinary computers keep matching its best claims', from: ['reply-one', 'reply-two'] },
         {

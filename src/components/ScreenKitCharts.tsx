@@ -256,8 +256,9 @@ export type MoveBar = { name: string; value: number; text: string; slot?: Series
 /**
  * Bars that run up and down from one line, as the renders draw "What moved your portfolio today" and "Biggest
  * moves": one row a name, a rise to the right in green and a fall to the left in red, the figure at the end
- * of the row in the same green or red. Every bar is on one scale, and the line sits where the largest fall
- * and the largest rise leave it, so a day with small falls does not waste half the width. A `slot` puts the
+ * of the row in the same green or red. Every bar is on one scale, so every row shares one set of columns,
+ * with room for the longest figure. The line sits where the largest fall and the largest rise leave it, so
+ * a day with small falls does not waste half the width. A `slot` puts the
  * name's own colour dot before it. The caller orders the rows and formats each figure. `label` names the
  * list for a screen reader. The name has 84px, enough for a symbol: pass the symbol, not the company. A
  * longer name is cut with its full words kept for a pointer and a screen reader. `words` gives it 96px, for
@@ -271,12 +272,12 @@ export function MoveBars({ rows, label, words = false }: { rows: MoveBar[]; labe
   const span = rise + fall;
   const nought = span > 0 ? (fall / span) * 100 : 0;
   return (
-    <ul aria-label={label} className="grid gap-[4px] text-sub">
+    <ul aria-label={label} className={`grid gap-x-[8px] gap-y-[4px] text-sub ${words ? 'grid-cols-[96px_minmax(0,1fr)_minmax(64px,auto)]' : 'grid-cols-[84px_minmax(0,1fr)_minmax(64px,auto)]'}`}>
       {shown.map(({ name, value, text, slot, plain }) => {
         const width = span > 0 ? (Math.abs(value) / span) * 100 : 0;
         const tone = plain ? 'text-ink' : value > 0 ? 'text-positive' : value < 0 ? 'text-negative-soft' : 'text-ink';
         return (
-          <li key={name} className={`grid min-h-[28px] items-center gap-[8px] ${words ? 'grid-cols-[96px_minmax(0,1fr)_auto]' : 'grid-cols-[84px_minmax(0,1fr)_auto]'}`}>
+          <li key={name} className="col-span-full grid min-h-[28px] grid-cols-subgrid items-center">
             <span className="inline-flex min-w-0 items-center gap-[6px] font-semibold text-ink">
               {slot === undefined ? null : <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${look(slot).bg}`} />}
               <span className="truncate" title={name}>{name}</span>
@@ -286,7 +287,7 @@ export function MoveBars({ rows, label, words = false }: { rows: MoveBar[]; labe
               {value > 0 ? <span data-bar={plain ? 'plain' : 'up'} className={`absolute inset-y-0 min-w-[2px] rounded-r-[4px] ${plain ? 'bg-ink-3' : 'bg-positive'}`} style={{ left: `${nought}%`, width: `${width}%` }} /> : null}
               {value < 0 ? <span data-bar={plain ? 'plain' : 'down'} className={`absolute inset-y-0 min-w-[2px] rounded-l-[4px] ${plain ? 'bg-ink-3' : 'bg-negative'}`} style={{ right: `${100 - nought}%`, width: `${width}%` }} /> : null}
             </span>
-            <span className={`min-w-[64px] text-right font-semibold tabular-nums ${tone}`}>{text}</span>
+            <span className={`text-right font-semibold tabular-nums ${tone}`}>{text}</span>
           </li>
         );
       })}
@@ -297,22 +298,29 @@ export function MoveBars({ rows, label, words = false }: { rows: MoveBar[]; labe
 /** One part of a `SplitBar`. `tone` is its series colour, `'positive'` for a part that passed, `'ink'` for a plain dark one, or `'off'` for a hollow one. */
 export type SplitPart = { name: string; share: number; tone: SeriesSlot | 'positive' | 'ink' | 'off' };
 
+const SPLIT = {
+  thin: 'flex h-[8px] gap-[2px] overflow-hidden rounded-full',
+  tall: 'flex h-[32px] gap-[2px] overflow-hidden rounded-control',
+  upright: 'flex h-full w-[72px] shrink-0 flex-col gap-[2px] overflow-hidden rounded-control',
+} as const;
+
 /**
  * One bar split into named parts, as the renders draw a book by holding (each part its holding's colour, as
  * wide as its share) and a company's health checks (a filled green part for a pass, a hollow one for a check
  * that did not pass: it differs by shape, never by red, the founder, 24 Dec 2026). 8px high, 2px between
  * parts. The bar names nothing itself, so the rows under it carry the names and figures; `label` says the
  * same to a screen reader ("NVDA 34%, BHP.AX 27%, ..." or "Passes 4 of 5 checks"). A part with no share is
- * left out.
+ * left out. `size` is for a card whose picture is the bar itself (portfolio-move-together-v3.html): `tall` is 32px
+ * high, and `upright` stacks the parts top to bottom, 72px wide. It fills its parent, so the screen gives it a height.
  */
-export function SplitBar({ parts, label }: { parts: SplitPart[]; label: string }) {
+export function SplitBar({ parts, label, size = 'thin' }: { parts: SplitPart[]; label: string; size?: keyof typeof SPLIT }) {
   const shown = parts.filter((part) => Number.isFinite(part.share) && part.share > 0);
   if (shown.length === 0) return null;
   return (
-    <div role="img" aria-label={label} className="flex h-[8px] gap-[2px] overflow-hidden rounded-full">
+    <div role="img" aria-label={label} className={SPLIT[size]}>
       {shown.map(({ name, share, tone }) => {
         const fill = tone === 'off' ? 'border-2 border-line-strong' : tone === 'positive' ? 'bg-positive' : tone === 'ink' ? 'bg-ink-2' : look(tone).bg;
-        return <span key={name} data-part={name} className={`block min-w-[2px] basis-0 ${fill}`} style={{ flexGrow: share }} />;
+        return <span key={name} data-part={name} className={`block ${size === 'upright' ? 'min-h-[2px]' : 'min-w-[2px]'} basis-0 ${fill}`} style={{ flexGrow: share }} />;
       })}
     </div>
   );
@@ -561,6 +569,7 @@ export function AgainstIndexChart({
   pins = [],
   openPin = null,
   onPin,
+  wash = true,
 }: {
   own: Array<number | null>;
   index?: Array<number | null> | null;
@@ -570,6 +579,8 @@ export function AgainstIndexChart({
   pins?: ChartPin[];
   openPin?: number | null;
   onPin?: (pin: number | null) => void;
+  /** `false` leaves the space between the lines bare, on a page that takes neither side (`MoneyPairChart`). */
+  wash?: boolean;
 }) {
   const id = useId();
   if (own.filter(finite).length < 2) return null;
@@ -590,7 +601,7 @@ export function AgainstIndexChart({
     else runs.push([day]);
   }
   const between =
-    runs
+    (wash ? runs : [])
       .filter((run) => run.length >= 2)
       .map((run) => `M${run.map((day) => spot(day.position, day.mine)).join(' L')} L${[...run].reverse().map((day) => spot(day.position, day.theirs)).join(' L')} Z`)
       .join(' ') || null;

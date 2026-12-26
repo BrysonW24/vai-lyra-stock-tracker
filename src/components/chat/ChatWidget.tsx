@@ -4,17 +4,20 @@ import type { CompanyResearch } from '@/lib/ai/company-research';
 import { AnswerMade as AnswerMadeFold } from '@/components/chat/AnswerMade';
 import { readAnswerMade, type AnswerMade } from '@/lib/ai/answer-made';
 import { ResearchNotes } from './ResearchNotes';
-import { dayInWords } from '@/lib/local-day';
-import { deviceTimezone, nextUtcMidnightClock, zonePlace } from '@/lib/timezone';
-import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from 'react';
+import { dayInWords, localDayIso } from '@/lib/local-day';
+import { clockIn, deviceTimezone, nextUtcMidnightClock, zonePlace } from '@/lib/timezone';
+import { Suspense, lazy, useEffect, useRef, useState, type ComponentType, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
-import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, KeyRound, Loader2, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
-import { AiCompanies } from '@/components/AiCompanies';
+import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, FlaskConical, KeyRound, Loader2, NotebookPen, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
+import { MarkedText } from '@/components/MarkedText';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, GroupLabel, ICON, IconTile, ListCard, Notice, PlainRow, TextAction, TickerRow, kitLabelClass } from '@/components/ScreenKit';
-import { SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { PageHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { TickerLogo } from '@/components/TickerLogo';
+import { useKeyboard } from '@/components/practice/PinnedFoot';
 import { loadAi, loadProfile, loadAgent, type AiSettings } from '@/lib/account';
 import { addLocalWatchItem, loadLocalWatchlist, removeLocalWatchItem } from '@/lib/local-watchlist';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/local-portfolio';
@@ -35,22 +38,27 @@ import { loadSavedPrompts, toggleSavedPrompt } from '@/lib/saved-prompts';
 import type { ChatProfile } from '@/lib/ai/chat-context';
 import { usePathname } from 'next/navigation';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import {
-  aiFailureMessage,
-  normaliseAiFailureReason,
-  type AiFailureReason,
-} from '@/lib/ai/failures';
 import { loadShareBook, saveShareBook } from '@/lib/ai/share-book';
-import { FREE_MODEL_HOSTS } from '@/lib/ai/companies';
 import { whoAnswersReader } from '@/lib/ai/who-answers';
 import { soloHoldingsForModel, soloWatchForModel } from '@/lib/ai/solo-book';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
-import { isTypedPair } from '@/lib/trading/trade-intent';
+import { FEE_OVER_SALE, feeOverSale, isTypedPair } from '@/lib/trading/trade-intent';
 import { explicitlyAsked, offerText } from '@/lib/ai/action-offer';
 import { RichText } from '@/components/chat/RichText';
+import { AnswerScoreLabel } from '@/components/chat/AnswerScoreLabel';
 import { cardChatReader, forgetCardChat, keepCardChat, keptCardChat, sameAsk } from '@/components/chat/card-answers';
-import { starterQuestions } from '@/components/chat/starters';
+import { ASK_PATH, rememberPage } from '@/components/chat/ask-from';
+import type { CameFrom } from '@/components/chat/came-from';
+import { forgetChat, joinChat, keepChat, keptChat, newChatId, onKeptChat, reopenChat, settleChat, withLate, type KeptChat } from '@/components/chat/kept-chat';
+import { figureStarters, pageStarters, starterQuestions } from '@/components/chat/starters';
+import { ASK_WAIT_MS, STATUS_WAIT_MS, askBody, failureLines, lostReason, refusedReason, type AskFailure } from '@/components/chat/ask-request';
 import { factsAsText } from '@/components/chat/card-facts';
+import { CompanyRows } from '@/components/chat/CompanyRows';
+import { IdeaEvidence } from '@/components/chat/IdeaEvidence';
+import { priceLines, scoreDays, wordsBesideRows } from '@/components/chat/row-words';
+import type { CompanyRow } from '@/lib/ai/small-company-rows';
+import { PretendTradeSheet } from '@/components/practice/PretendTradeSheet';
+import type { IdeaAnswer } from '@/lib/ai/idea-question';
 import type { CardAsk, CardFacts } from '@/lib/launcher-events';
 
 interface ProposedAction {
@@ -64,6 +72,8 @@ interface ProposedAction {
   /** The card's name row: company and industry, and the scan's score (null: not scored). */
   company?: string;
   score?: number | null;
+  /** The day of the close the score is from. */
+  scoredDay?: string;
   /** 'sell': a sale the reader says they made. It always carries the typed shares and price. */
   side?: 'buy' | 'sell';
   notional?: number;
@@ -92,6 +102,7 @@ const FEEDBACK_WHAT = ['What should it say?', 'Type it like this: "Feedback: sho
 const FEEDBACK_ELSEWHERE = ['I cannot send feedback from here.', 'Open Explore, then tap Send feedback.'];
 const MOST_FEEDBACK = 4000;
 const FEEDBACK_TOO_LONG = ['That is too long for one post.', `It can be up to ${MOST_FEEDBACK.toLocaleString('en-AU')} characters.`];
+const LOG_LABEL = 'Log a trade I made';
 const UNDO_UNCONFIRMED = ["Lyra couldn't confirm the undo.", 'Check your trade log.'].join(' ');
 
 const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFractionDigits: digits });
@@ -120,6 +131,7 @@ export function willRecord(action: ProposedAction, held?: { purchaseDate?: strin
   const price = action.typedPrice ?? entered?.price;
   if (action.side === 'sell') {
     if (!(shares && price && isTypedPair(shares, price))) return 'Enter the shares you sold and the price of each before confirming.';
+    if (feeOverSale(shares, price, action.typedFee)) return FEE_OVER_SALE;
     const fee = action.typedFee ? `, less a $${figure(action.typedFee, 2)} fee` : '';
     const day = action.typedDate ? `dated ${dayInWords(action.typedDate)}` : "with today's date";
     return `Records a sale of ${figure(shares, 4)} shares at $${figure(price)}${fee}, ${day}: a sale you made, and no order is placed.`;
@@ -150,12 +162,28 @@ interface AnswerRow {
   symbol: string;
   company?: string;
   score: number;
+  /** The day of the close the score is from. */
+  scoredDay?: string;
+}
+
+/** Which close the scores in an answer's rows are from. A small company's row says its own. */
+const daysUnder = ({ rows }: Pick<ChatMessage, 'rows'>) => scoreDays((rows ?? []).map(({ scoredDay }) => scoredDay));
+
+/** The small lines under an answer's rows, where their figures are from first. Undefined when there are none. */
+function notesUnder(m: ChatMessage): string[] | undefined {
+  if (m.idea || m.facts) return m.idea?.note ?? m.note;
+  const { line } = daysUnder(m);
+  const lines = [...priceLines(m.companies), ...(line ? [line] : []), ...(m.note ?? [])];
+  return lines.length ? lines : undefined;
 }
 
 /** The Do and Go steps the chat route built by code for an answer. */
 export interface CodeNext {
   doStep?: { type: 'add_watchlist'; symbol: string; label: string };
   goStep?: { label: string; href: string };
+  /** The pretend trade an answer about one name offers first, and the reader's own trade after it. */
+  tryStep?: { symbol: string; label: string };
+  logStep?: { symbol: string; company?: string; score: number | null; scoredDay?: string };
 }
 
 /*
@@ -177,11 +205,17 @@ const LearnLinks = lazy(async (): Promise<{ default: ComponentType<{ question: s
 });
 
 export interface ChatMessage {
+  /** No answer yet to the question above, in a chat another has since joined: the chat it comes to, or 'lost' when none came. */
+  waiting?: number | 'lost';
   commandGuide?: boolean;
   rows?: AnswerRow[];
+  /** The small companies the answer names, each with what could go wrong. */
+  companies?: CompanyRow[];
   research?: CompanyResearch[];
   /** A card's own answer: a row for each fact with its source, the last for what could go wrong. */
   facts?: CardFacts;
+  /** One name with its price and what speaks for it and against it, written by code. */
+  idea?: IdeaAnswer;
   /** How the answer was made, as the server's code says it: what was read, and what was not checked. */
   made?: AnswerMade;
   /** Code's lines on the names in the answer that got no row. */
@@ -232,8 +266,18 @@ interface AiRuntimeStatus {
   // Whether a session exists (the signed-in status shape). With the fields above it is what
   // whoAnswersReader() needs to say, before anything is sent, who will answer this reader.
   authenticated?: boolean;
+  // The signed-in reader's own account id: whose the conversation is. Kept in memory with it and never sent.
+  account?: string;
   // Whether a signed-in reader watches anything. Absent when it could not be read.
   watches?: boolean;
+  // The day's free answers are spent. Then also the names the scan has figures for, one of them the reader watches, and
+  // whether they hold any of them, for what figures can still say.
+  freeUsedUp?: boolean;
+  scanned?: string[];
+  watched?: string;
+  holds?: boolean;
+  /** The UTC day this was read on: the free answers come back with the next one, page open or not. */
+  readOn?: string;
 }
 
 const ACTION_LABEL: Record<ProposedAction['type'], string> = {
@@ -250,6 +294,17 @@ interface ChatWidgetProps {
   ask?: CardAsk;
   /** This page's own figures are among what Ask answers from (the economy pages), so the source line names them. */
   pageFigures?: boolean;
+  /** Ask as a page of its own (/ask) and not a panel over one. */
+  page?: AskPageSetting;
+}
+
+export interface AskPageSetting {
+  /** The address sent with a question: the page the reader came from, or null when there is none. Never this page's own. */
+  screen: string | null;
+  /** The page Ask was opened from, or null. */
+  from: CameFrom | null;
+  /** Takes that page out of the question. */
+  onForgetFrom: () => void;
 }
 
 type Status = 'idle' | 'sending' | 'error';
@@ -312,6 +367,13 @@ const CATEGORIES: { label: string; questions: string[] }[] = [
   },
 ];
 
+/** What a kept conversation says of a change that was being saved when its page went: what became of it is not known here, so no card says it is waiting. */
+const settled = (messages: ChatMessage[]): ChatMessage[] => messages.map((m) => (m.actionStatus === 'running' ? { ...m, actionStatus: 'dismissed' } : m));
+
+/** Why a kept conversation's last question got no answer. An allowance used up on another day has come back since, so that one may be tried again. */
+const stillFailed = (chat: KeptChat | null): AskFailure | null =>
+  chat?.failed === 'budget' && localDayIso(new Date(chat.startedAt), 'UTC') !== localDayIso(new Date(), 'UTC') ? 'provider_unavailable' : (chat?.failed ?? null);
+
 /**
  * Ask Lyra - a grounded research copilot. Reads the local AI settings (BYOK) and the
  * onboarding profile, posts the conversation to /api/ai/chat where it's joined to the
@@ -319,14 +381,17 @@ const CATEGORIES: { label: string; questions: string[] }[] = [
  * calm "connect a model" state rather than a dead box. Lyra phrases; it never invents a
  * number and never gives advice - that guardrail lives server-side.
  */
-export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidgetProps) {
+export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: ChatWidgetProps) {
+  const onPage = page !== undefined;
+  // The Ask page's conversation, where the reader left it. Memory only, so a page the server drew never has one.
+  const [left] = useState(() => (onPage ? reopenChat() : null));
   const [ai, setAi] = useState<AiSettings | null>(null);
   const pathname = usePathname();
   // A post drawn here later must still know this page was opened for an account.
   useEffect(rememberAccount, []);
   const [runtime, setRuntime] = useState<AiRuntimeStatus | null>(null);
   const [profile, setProfile] = useState<ChatProfile>({});
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => settled(left?.messages ?? []));
   /** Actions running now, by message index: the double-tap guard (state lags a fast second tap). */
   const runningActions = useRef(new Set<number>());
   /** Undos running now, by message index: a second tap must not replace the first one's message. */
@@ -336,17 +401,19 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const closeFold = () => dockRef.current?.querySelectorAll('details[open]').forEach((fold) => fold.removeAttribute('open'));
   /** The question whose two choices (save it, start a new chat) are open, by message index. */
   const [openAsked, setOpenAsked] = useState<number | null>(null);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [suggestions, setSuggestions] = useState<string[]>(left?.suggestions ?? []);
   // The Do and Go steps code built for the newest answer (never the model's): see codeSteps in the chat route.
-  const [codeNext, setCodeNext] = useState<CodeNext>({});
+  const [codeNext, setCodeNext] = useState<CodeNext>(left?.codeNext ?? {});
+  /** The name whose pretend trade is open over Ask. */
+  const [trying, setTrying] = useState<string | null>(null);
   /** A page the last answer points to (a chat reply cannot turn a path into a link). */
-  const [nextLink, setNextLink] = useState<{ href: string; label: string } | null>(null);
+  const [nextLink, setNextLink] = useState<{ href: string; label: string } | null>(left?.nextLink ?? null);
   const [saved, setSaved] = useState<string[]>([]);
   const [input, setInput] = useState('');
   /** Whether the last answer had this page's figures. The server says: its own read can miss what the page's got. */
   const [answeredWithFigures, setAnsweredWithFigures] = useState<boolean | null>(null);
-  const [status, setStatus] = useState<Status>('idle');
-  const [errorReason, setErrorReason] = useState<AiFailureReason | null>(null);
+  const [status, setStatus] = useState<Status>(left?.reading ? 'sending' : left?.failed ? 'error' : 'idle');
+  const [errorReason, setErrorReason] = useState<AskFailure | null>(() => stillFailed(left));
   const [shareBook, setShareBook] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -355,7 +422,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   // Whether this conversation has carried the reader's device-held book (a no-account reader, with
   // their own key or with "Include my book" on). Earlier turns travel with every question, so a
   // conversation that carried the book is never continued by a request that withholds it.
-  const bookInChat = useRef(false);
+  const bookInChat = useRef(left?.bookInChat ?? false);
   /** The card whose question opened this conversation, named under the title until a new chat. */
   const [card, setCard] = useState<CardAsk | null>(null);
   /** The tap already dealt with, so a redraw never asks its question again. */
@@ -364,6 +431,19 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const chatNo = useRef(0);
   /** Whose conversation this is, so one begun before a sign-out is never kept for the next person (card-answers). */
   const began = useRef(cardChatReader());
+  /** This conversation among those kept, so its answer finds it after the reader has left the page (kept-chat). */
+  const chatId = useRef(left?.id ?? 0);
+  if (chatId.current === 0) chatId.current = newChatId();
+  /** An answer asked for before the reader left is still on its way, and lands in the kept chat. */
+  const awaited = useRef(left?.reading ?? false);
+  const [startedAt, setStartedAt] = useState(left?.startedAt ?? 0);
+  /** The first turn sent with a question. Any before it are another conversation's, kept on screen (kept-chat). */
+  const sendFrom = useRef(left?.sendFrom ?? 0);
+  /** Asked on the page before Lyra knew who is reading, and so who answers: it goes as soon as that is known. */
+  const [queued, setQueued] = useState<string | null>(null);
+  /** Typing on the Ask page: a phone's keyboard may cover the bottom of it. */
+  const [typing, setTyping] = useState(false);
+  const covered = useKeyboard(onPage && typing);
 
   /** Clears the conversation. What the reader is typing is left alone. */
   const startOver = () => {
@@ -379,6 +459,12 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     setCard(null);
     setAnsweredWithFigures(null);
     bookInChat.current = false;
+    chatId.current = newChatId();
+    awaited.current = false;
+    sendFrom.current = 0;
+    setQueued(null);
+    setStartedAt(0);
+    if (onPage) forgetChat();
   };
 
   const newChat = () => {
@@ -406,10 +492,10 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     });
 
     let cancelled = false;
-    fetch('/api/ai/status')
+    fetch('/api/ai/status', { signal: AbortSignal.timeout(STATUS_WAIT_MS) })
       .then((res) => res.json())
       .then((data: AiRuntimeStatus) => {
-        if (!cancelled) setRuntime(data);
+        if (!cancelled) setRuntime({ ...data, readOn: localDayIso(new Date(), 'UTC') });
       })
       .catch(() => {
         if (!cancelled) setRuntime({ hostedOpenAi: false, hostedOpenAiModel: '', sharedGoogle: false });
@@ -421,13 +507,89 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   }, [open]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [messages, status]);
+    if (!onPage) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+  }, [messages, status, onPage]);
+
+  // The page scrolls as any page does. A new question, and its answer, bring that question under the top bar, so the
+  // answer is read from its first line. A box being filled in or a change being saved moves nothing.
+  const turnCount = messages.length;
+  useEffect(() => {
+    if (!onPage || turnCount === 0) return;
+    [...(scrollRef.current?.querySelectorAll('[data-question]') ?? [])].pop()?.scrollIntoView?.({ block: 'start' });
+  }, [turnCount, status, onPage]);
+
+  /** Who is reading: an account's id, or null when signed out or where there are no accounts. Undefined when the check gave no answer. */
+  const account = !isSupabaseConfigured() ? null : runtime?.authenticated ? runtime.account : runtime?.authenticated === false ? null : undefined;
+
+  // The Ask page's conversation as it stands, for when the reader comes back to it.
+  useEffect(() => {
+    if (!onPage || awaited.current || runtime == null) return;
+    if (messages.length === 0) {
+      // Its only question was taken back to be changed.
+      if (keptChat()?.id === chatId.current) forgetChat();
+      return;
+    }
+    // The check gave no answer, so nobody can say whose this is: it goes when the page does.
+    if (account === undefined) return;
+    // Not this reader's: it is cleared below, and never kept again under their name.
+    if (chatId.current === left?.id && left.account !== account) return;
+    keepChat({
+      id: chatId.current, messages, suggestions, codeNext, nextLink, startedAt, bookInChat: bookInChat.current, sendFrom: sendFrom.current,
+      account, reading: status === 'sending', failed: status === 'error' ? (errorReason ?? 'provider_unavailable') : null,
+    }, began.current);
+  }, [onPage, messages, suggestions, codeNext, nextLink, startedAt, status, errorReason, runtime, account, left]);
+
+  // An answer asked for on an earlier visit to the page, drawn as it comes.
+  useEffect(() => {
+    if (!onPage) return;
+    const draw = () => {
+      const chat = keptChat();
+      setMessages((now) => (now.some((m) => typeof m.waiting === 'number') ? withLate(now) : now));
+      if (!awaited.current || !chat || chat.id !== chatId.current || chat.reading) return;
+      awaited.current = false;
+      setMessages(chat.messages);
+      setSuggestions(chat.suggestions);
+      setCodeNext(chat.codeNext);
+      setNextLink(chat.nextLink);
+      setErrorReason(chat.failed);
+      setStatus(chat.failed ? 'error' : 'idle');
+    };
+    draw();
+    return onKeptChat(draw);
+  }, [onPage]);
+
+  // With the keyboard up on a phone the bar at the top steps aside too: the one at the bottom is behind the keyboard.
+  const keyboardUp = covered > 120;
+  useEffect(() => {
+    if (!keyboardUp) return;
+    document.documentElement.dataset.asking = '';
+    return () => {
+      delete document.documentElement.dataset.asking;
+    };
+  }, [keyboardUp]);
 
   // Dialog lifecycle (shared with every other panel that covers the page): focus moves in on
   // open and back to the launcher on close, Tab stays inside the sheet, Escape closes, and the
   // page behind stops scrolling.
-  useModalDialog({ open, container: sheetRef, initialFocus: closeBtnRef, onEscape: onClose });
+  useModalDialog({ open: open && !onPage, container: sheetRef, initialFocus: closeBtnRef, onEscape: onClose });
+
+  // The first question moves the box from the top of the sheet to its foot, and the one being typed in is gone: the
+  // keyboard's place would fall to the page behind. With a mouse it goes to the new box, ready for a follow-up. On a
+  // touch screen it goes to the conversation, so the phone's keyboard does not open over the answer.
+  // After the dialog's own step above, which notes what to give the place back to.
+  const started = messages.length > 0;
+  useEffect(() => {
+    if (!open || (document.activeElement && document.activeElement !== document.body)) return;
+    const box = window.matchMedia?.('(pointer: fine)').matches ? sheetRef.current?.querySelector('textarea') : null;
+    // The Ask page opens as any page does: on a phone nothing takes the keyboard's place until a chat is there.
+    if (onPage && !started && !box) return;
+    (box ?? scrollRef.current)?.focus({ preventScroll: true });
+  }, [open, started, onPage]);
+
+  // Closed, Ask forgets the pretend trade over it: opened again, it shows the conversation.
+  useEffect(() => {
+    if (!open) setTrying(null);
+  }, [open]);
 
   // Ask closes itself when the page changes, so a link inside it (a kit row or button) needs no close
   // handler of its own. A tap on a link to the page already open is caught at the sheet below.
@@ -435,8 +597,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   useEffect(() => {
     const moved = lastPath.current !== pathname;
     lastPath.current = pathname;
-    if (open && moved) onClose();
-  }, [open, pathname, onClose]);
+    if (open && moved && !onPage) onClose();
+  }, [open, pathname, onClose, onPage]);
 
   // Still waiting for the /api/ai/status response (fetch in-flight). Without a key of their own
   // everyone waits for it now - no-account mode included - because it says whether the free pool is on.
@@ -448,6 +610,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const hasOwnKey = answerer === 'own';
   const checkingRuntime = ai != null && !hasOwnKey && runtime == null;
   const usingFree = answerer === 'free';
+  /** Said before anything is typed (21). The box stays open: a question still brings figures. */
+  const freeSpent = onPage && usingFree && runtime?.freeUsedUp === true && runtime.readOn === localDayIso(new Date(), 'UTC');
   const figuresAvailable = runtime != null && answerer === 'none';
   const bookChoice = soloMode && (usingFree || figuresAvailable);
   const bookWithheld = bookChoice && !shareBook;
@@ -471,7 +635,14 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const send = async (text: string, base: ChatMessage[] = messages, keepDraft = false, from?: CardAsk) => {
     const trimmed = text.trim();
     // A card's question starts a conversation of its own, so an answer another one waits for does not hold it.
-    if (!trimmed || (status === 'sending' && !from) || !ai || !connected) return;
+    if (!trimmed || (status === 'sending' && !from)) return;
+    // On the page a question waits until Lyra knows who is reading, their own key or not. Until then a kept chat may be
+    // somebody else's, and its turns would go with it.
+    if (onPage && (!known || held)) {
+      setQueued(trimmed);
+      return;
+    }
+    if (!ai || !connected) return;
     // Without a key of their own, who answers - and so what may be sent - is only known once the
     // status call has come back. Nothing goes out before the sheet can say where it is going.
     if (checkingRuntime) return;
@@ -479,13 +650,16 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     // earlier turns (and the answers that quoted the book) would go with it. Start afresh instead.
     const prior = bookWithheld && bookInChat.current ? [] : base;
     bookInChat.current = soloMode && !bookWithheld ? true : prior.length === 0 ? false : bookInChat.current;
+    if (prior.length === 0) sendFrom.current = 0;
     const chat = chatNo.current;
+    const id = chatId.current;
     const askedBy = began.current;
     const asker = from ?? card;
     const carried = bookInChat.current;
     const feedback = feedbackAsked(trimmed, [...prior].reverse().find((m) => m.role === 'user')?.content);
     const next: ChatMessage[] = [...prior, { role: 'user', content: trimmed, feedbackTurn: Boolean(feedback) }];
     setMessages(next);
+    if (prior.length === 0) setStartedAt(Date.now());
     setOpenAsked(null);
     closeFold();
     if (!keepDraft) setInput('');
@@ -498,9 +672,11 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     if (feedback) {
       const repo = (await readChannel())?.publicRepo ?? null;
       const ready = repo !== null && feedback.message !== '' && feedback.message.length <= MOST_FEEDBACK;
-      if (chatNo.current !== chat) return;
       const content = (repo === null ? FEEDBACK_ELSEWHERE : ready ? FEEDBACK_OFFER : feedback.message ? FEEDBACK_TOO_LONG : FEEDBACK_WHAT).join('\n');
-      setMessages((m) => [...m, { role: 'assistant', content, feedbackTurn: true, feedback: ready ? { ...feedback, repo, status: 'proposed' } : undefined }]);
+      const reply: ChatMessage = { role: 'assistant', content, feedbackTurn: true, feedback: ready ? { ...feedback, repo, status: 'proposed' } : undefined };
+      settleChat(id, reply);
+      if (chatNo.current !== chat) return;
+      setMessages((m) => [...m, reply]);
       setStatus('idle');
       return;
     }
@@ -524,13 +700,23 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
       // Turns that logged a trade stay on screen but are not sent, unless the reader has their own
       // key, an account, or has switched on "Include my book". The route applies the same rule.
       const tradesShared = hasOwnKey || runtime?.authenticated === true || (soloMode && !bookWithheld);
-      if (!figuresAvailable) bumpAiUsage();
-      const conversation = next.filter((message) => !message.feedbackTurn);
+      const conversation = next.slice(sendFrom.current).filter((message) => !message.feedbackTurn);
       const turns = tradesShared ? conversation : withoutTradeTurns(conversation, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []);
+      const body = askBody(turns, (kept) =>
+        JSON.stringify({ messages: kept.map(({ role, content, said }) => ({ role, content: said ?? content })), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: (page ? page.screen : pathname) ?? undefined }));
+      if (chatNo.current !== chat) return;
+      if (body === null) {
+        settleChat(id, null, { failed: 'too_long' });
+        setErrorReason('too_long');
+        setStatus('error');
+        return;
+      }
+      if (!figuresAvailable) bumpAiUsage();
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
+        signal: AbortSignal.timeout(ASK_WAIT_MS),
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: turns.map(({ role, content, said }) => ({ role, content: said ?? content })), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }),
+        body,
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -539,6 +725,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         suggestions?: string[];
         link?: { href: string; label: string };
         rows?: AnswerRow[];
+        companies?: CompanyRow[];
         research?: CompanyResearch[];
         made?: unknown;
         note?: string[];
@@ -551,6 +738,9 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         pageFigures?: boolean;
         doStep?: CodeNext['doStep'];
         goStep?: CodeNext['goStep'];
+        tryStep?: CodeNext['tryStep'];
+        logStep?: CodeNext['logStep'];
+        idea?: IdeaAnswer;
       };
       if (data.ok && data.text) {
         // A watchlist kept on this device is often not sent, so the server cannot see the name is on it.
@@ -569,8 +759,10 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             content: watched ? `${watched} is already on your watchlist.` : (data.text as string),
             commandGuide: data.guide === 'telegram',
             rows: Array.isArray(data.rows) ? data.rows.slice(0, 3) : undefined,
+            companies: Array.isArray(data.companies) && !action ? data.companies : undefined,
             note: Array.isArray(data.note) ? data.note : undefined,
             research: data.research,
+            idea: data.idea,
             made: readAnswerMade(data.made),
             chart: data.chart && Array.isArray(data.chart.scores) && data.chart.scores.length > 1 ? data.chart : undefined,
             said: data.said,
@@ -585,26 +777,31 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         const steps: CodeNext = {
           ...(data.doStep?.type === 'add_watchlist' ? { doStep: data.doStep } : {}),
           ...(data.goStep?.href?.startsWith('/tickers/') ? { goStep: data.goStep } : {}),
+          ...(data.tryStep ? { tryStep: data.tryStep } : {}),
+          ...(data.logStep ? { logStep: data.logStep } : {}),
         };
-        const page = data.link && data.link.href.startsWith('/') ? data.link : null;
+        const link = data.link && data.link.href.startsWith('/') ? data.link : null;
         // Kept here as well as below: the page may have changed while Lyra answered, and that sheet is gone.
-        if (asker) keepCardChat(asker, signedIn, { messages: [...next, answer], suggestions: asks, codeNext: steps, nextLink: page, failed: null, bookInChat: carried }, askedBy);
+        if (asker) keepCardChat(asker, signedIn, { messages: [...next, answer], suggestions: asks, codeNext: steps, nextLink: link, failed: null, bookInChat: carried }, askedBy);
+        settleChat(id, answer, { suggestions: asks, codeNext: steps, nextLink: link });
         if (chatNo.current !== chat) return;
         setMessages((m) => [...m, answer]);
         // A figures-only reply is the engine's alone.
         if (data.pageFigures !== undefined || data.figuresOnly) setAnsweredWithFigures(data.pageFigures === true);
         setSuggestions(asks);
         setCodeNext(steps);
-        setNextLink(page);
+        setNextLink(link);
         setStatus('idle');
       } else {
+        settleChat(id, null, { failed: refusedReason(data.reason) });
         if (chatNo.current !== chat) return;
-        setErrorReason(normaliseAiFailureReason(data.reason));
+        setErrorReason(refusedReason(data.reason));
         setStatus('error');
       }
-    } catch {
+    } catch (error) {
+      settleChat(id, null, { failed: lostReason(error) });
       if (chatNo.current !== chat) return;
-      setErrorReason('provider_unavailable');
+      setErrorReason(lostReason(error));
       setStatus('error');
     }
   };
@@ -626,8 +823,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
       void send(asked.question, [], true, asked);
       return;
     }
-    // A change that was being saved when the page changed: what became of it is not known here, so no card says it is waiting.
-    setMessages(before.messages.map((m) => (m.actionStatus === 'running' ? { ...m, actionStatus: 'dismissed' } : m)));
+    setMessages(settled(before.messages));
     setSuggestions(before.suggestions);
     setCodeNext(before.codeNext);
     setNextLink(before.nextLink);
@@ -635,6 +831,22 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     setErrorReason(before.failed);
     bookInChat.current = before.bookInChat;
   };
+
+  // A kept conversation is only for the account it was given to, or for a reader still signed out. Until Lyra knows who
+  // this is, nothing of it is drawn; then it is shown, or forgotten.
+  const fromBefore = left !== null && chatId.current === left.id;
+  const held = fromBefore && (runtime == null || left.account !== account);
+  useEffect(() => {
+    if (!held || runtime == null) return;
+    startOver();
+    // Asked while the chat was being checked: it goes by itself, with none of that chat.
+    setQueued(queued);
+  });
+  useEffect(() => {
+    if (queued === null || !known || held) return;
+    setQueued(null);
+    void send(queued);
+  });
 
   // One tap on a card asks once, as soon as it is known who answers. No list of what it depends on: `answeredTap` is the guard.
   useEffect(() => {
@@ -809,26 +1021,36 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
 
   // A card's question shows at once, being read, while Ask finds out who answers. One already answered shows its answer.
   const opening = ask && !known && !(sameAsk(ask, card) && messages.length > 0) ? ask : null;
-  const shown: ChatMessage[] = opening ? [{ role: 'user', content: opening.question }] : messages;
-  const reading = opening !== null || status === 'sending';
+  const shown: ChatMessage[] = opening ? [{ role: 'user', content: opening.question }] : held ? [] : messages;
+  const reading = opening !== null || status === 'sending' || queued !== null;
   const onCard = opening ?? card;
-  const empty = shown.length === 0;
+  const empty = shown.length === 0 && !held;
   // The source line names the book whenever it goes with the question: a signed-in reader's account
   // book, or a no-account reader's own book (with their own key, or with Include my book on).
   const bookGoes = runtime?.authenticated === true || (soloMode && !bookWithheld);
   // An economy page's figures go with it too, once they loaded; with no model to answer, only the engine's do.
   const figuresGo = !figuresAvailable && (answeredWithFigures ?? pageFigures);
-  const goes = ["today's scan", ...(bookGoes ? ['your book'] : []), ...(figuresGo ? ["this page's figures"] : [])];
-  const answersFrom = `Answers come from ${goes.length > 1 ? `${goes.slice(0, -1).join(', ')} and ${goes[goes.length - 1]}` : goes[0]}`;
+  const goes = ["Lyra's last scan", ...(bookGoes ? ['your book'] : []), ...(figuresGo ? ["this page's figures"] : [])];
+  const answersFrom = onPage ? 'Answers come from what Lyra has read' : `Answers come from ${goes.length > 1 ? `${goes.slice(0, -1).join(', ')} and ${goes[goes.length - 1]}` : goes[0]}`;
   // The dock's one source line, as ask.html draws it: these words, then How it works after a space.
   const sourceWords = (
     <>
       <span>{answersFrom}</span>. Research, not advice.
     </>
   );
-  // Three to start with; the rest of the questions, and the saved ones, sit in the How it works fold. An account
+  // Three to start with, five on the Ask page; the rest of the questions, and the saved ones, sit in the How it works fold. An account
   // whose watchlist could not be read is still offered that question: "nothing watched" is never assumed.
-  const starters = starterQuestions(
+  // Only a name the scan has figures for is offered: a small company's page can be open, watched or held, and has none.
+  const scanned = runtime?.scanned ?? [];
+  const inScan = (symbol: string | null | undefined) => Boolean(symbol && scanned.includes(symbol.toUpperCase()));
+  // A book kept on this device is not looked at when the reader has left it out of their questions.
+  const deviceBook = freeSpent && soloMode && !bookWithheld;
+  const canAskHoldings = deviceBook ? loadLocalHoldings().some(({ symbol }) => inScan(symbol)) : runtime?.holds === true;
+  const watchedInScan = deviceBook ? loadLocalWatchlist().find(({ symbol }) => inScan(symbol))?.symbol : runtime?.watched;
+  const starters = freeSpent ? figureStarters({
+    symbol: [page?.from?.symbol, watchedInScan, 'NVDA', scanned[0]].find(inScan) ?? null,
+    holds: canAskHoldings,
+  }) : (onPage ? pageStarters : starterQuestions)(
     bookless
       ? { watches: false }
       : soloMode
@@ -852,14 +1074,25 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   const offerDo = (step: NonNullable<CodeNext['doStep']>) => {
     const action = { type: step.type, symbol: step.symbol };
     if (!explicitlyAsked(step.label, action)) return;
-    const row = [...messages].reverse().find((m) => m.rows?.length)?.rows?.find((r) => r.symbol === step.symbol);
+    const row = [...messages].reverse().flatMap((m) => [...(m.rows ?? []), ...(m.companies ?? [])]).find((r) => r.symbol === step.symbol);
     setSuggestions([]);
     setCodeNext({});
     setNextLink(null);
     setMessages((m) => [
       ...m,
       { role: 'user', content: step.label },
-      { role: 'assistant', content: offerText(action), action: { ...action, company: row?.company, score: row?.score ?? null }, actionStatus: 'proposed' },
+      { role: 'assistant', content: offerText(action), action: { ...action, company: row?.company, score: row?.score ?? null, scoredDay: row?.scoredDay }, actionStatus: 'proposed' },
+    ]);
+  };
+  /** "Log a trade I made": the card a typed trade opens, with its shares and price left for the reader to fill in. */
+  const offerLog = ({ symbol, company, score, scoredDay }: NonNullable<CodeNext['logStep']>) => {
+    setSuggestions([]);
+    // The pretend trade stays the first step while the card is open.
+    setCodeNext(({ tryStep, goStep }) => ({ tryStep, goStep }));
+    setMessages((m) => [
+      ...m,
+      { role: 'user', content: LOG_LABEL },
+      { role: 'assistant', content: `I can log a trade you have made in ${symbol}.\nEnter the shares and the price you paid, then confirm.`, action: { type: 'log_trade', side: 'buy', symbol, company, score, scoredDay }, actionStatus: 'proposed' },
     ]);
   };
   // Up to three, in the render's order: Ask, then Do (or a second Ask), then Go. A Do step is left out
@@ -873,12 +1106,19 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   // A page the reply points to wins: it is the one step that helps (Set your currency on a declined trade).
   const goStep = nextLink ?? codeNext.goStep;
   const asks: NextStep[] = suggestions.map((label) => ({ kind: 'ask', label, onClick: () => void send(label) }));
-  const nextSteps = [
+  const { tryStep, logStep } = codeNext;
+  // An answer about one name puts the pretend trade first, then the reader's own trade or a question, then its page.
+  const ideaSteps: (NextStep | undefined)[] | null = tryStep || logStep ? [
+    tryStep && { kind: 'do', label: tryStep.label, icon: FlaskConical, onClick: () => setTrying(tryStep.symbol) },
+    logStep && openCard < 0 ? { kind: 'do', label: LOG_LABEL, icon: NotebookPen, onClick: () => offerLog(logStep) } : asks[0],
+    codeNext.goStep && { kind: 'go', label: codeNext.goStep.label, icon: ArrowUpRight, href: codeNext.goStep.href },
+  ] : null;
+  const nextSteps = (ideaSteps ?? [
     asks[0],
     doStep ? ({ kind: 'do', label: doStep.label, icon: Star, onClick: () => offerDo(doStep) } satisfies NextStep) : asks[1],
     // Go: the page the reply points to, else the name's page.
     goStep ? ({ kind: 'go', label: goStep.label, icon: ArrowUpRight, href: goStep.href } satisfies NextStep) : doStep ? asks[1] : asks[2],
-  ].filter((step): step is NextStep => Boolean(step));
+  ]).filter((step): step is NextStep => Boolean(step));
 
   // The shared daily allowance is spent. Free-pool readers never reach this: the chat route answers
   // them with the engine's own figures instead. Both allowances come back at 00:00 UTC.
@@ -892,22 +1132,40 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     if (!lastQuestion) return;
     void send(lastQuestion, messages.slice(0, messages.map((m) => m.role).lastIndexOf('user')), true);
   };
+  /** Puts the last question back in the box, ahead of anything typed there since, and the reader in the box with it. */
+  const changeQuestion = () => {
+    if (!lastQuestion) return;
+    // Drawn before the box is focused: a first question moves the box back to the top of the sheet. Focused inside
+    // the press, or a phone does not open its keyboard.
+    flushSync(() => {
+      setMessages(messages.slice(0, messages.map((m) => m.role).lastIndexOf('user')));
+      setInput((typed) => [lastQuestion, typed.trim()].filter(Boolean).join('\n'));
+      setErrorReason(null);
+      setStatus('idle');
+    });
+    sheetRef.current?.querySelector('textarea')?.focus();
+  };
 
   // While Lyra answers, and once the allowance is spent, the box is dimmed and cannot send.
   const resting = reading || limitReached;
   const composer = (
     <div
       className={`flex gap-[8px] rounded-panel border bg-panel p-[6px] pl-[16px] transition-opacity ${
-        empty ? 'min-h-[60px] items-center border-blue-focus ring-[3px] ring-blue-tint' : 'items-end border-line-strong focus-within:border-blue-focus'
+        page?.from ? 'items-end border-transparent pl-[8px]' : empty && !onPage ? 'min-h-[60px] items-center border-blue-focus ring-[3px] ring-blue-tint' : 'items-end border-line-strong focus-within:border-blue-focus'
       } ${resting ? 'opacity-[.55]' : ''}`}
     >
       <textarea
         value={input}
         onChange={(e) => setInput(e.target.value)}
         // Typing wants the room: an open fold in the dock gives it back (walk 21 Dec, a short screen).
-        onFocus={closeFold}
+        onFocus={() => {
+          closeFold();
+          setTyping(true);
+        }}
+        onBlur={() => setTyping(false)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey) {
+          // Enter also picks a word in a Japanese or Chinese keyboard: that one is not a send.
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             send(input);
           }
@@ -915,20 +1173,20 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         rows={1}
         disabled={limitReached}
         aria-label="Message to Lyra"
-        placeholder={limitReached ? `Back at ${backAt}` : empty ? 'Ask a question' : 'Ask a follow-up'}
+        placeholder={limitReached ? `Back at ${backAt}` : freeSpent ? 'Ask for figures' : page?.from?.symbol ? `Ask about ${page.from.symbol}` : page?.from?.pageFigures ? 'Ask about this page' : empty ? 'Ask a question' : 'Ask a follow-up'}
         className="max-h-28 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-body leading-snug text-ink outline-none placeholder:text-body placeholder:text-ink-3 disabled:cursor-not-allowed"
       />
       {/* In the gradient as ask.html, this screen's own render, draws it (ruled 21 Dec), unless a confirm card holds it. */}
       <button
         type="button"
         onClick={() => send(input)}
-        disabled={!input.trim() || reading || checkingRuntime || limitReached}
+        disabled={!input.trim() || reading || (checkingRuntime && !onPage) || limitReached}
         aria-label="Send"
         className={`grid h-11 w-11 shrink-0 place-items-center rounded-cell transition disabled:cursor-not-allowed ${resting ? 'disabled:opacity-50' : ''} ${
           openCard < 0 ? 'bg-[image:var(--lyra-brand-gradient)] text-[color:var(--lyra-on-brand)] hover:brightness-105' : 'border border-line-strong bg-panel text-ink-2 hover:text-ink'
         }`}
       >
-        {reading ? <Loader2 size={ICON.body} className="animate-spin" /> : <ArrowUp size={ICON.body} />}
+        {reading ? <Loader2 size={ICON.body} className="motion-safe:animate-spin" /> : <ArrowUp size={ICON.body} />}
       </button>
     </div>
   );
@@ -959,9 +1217,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
   // ask.html draws neither the rest of the questions nor what else Lyra can do, so both sit in the fold its
   // How it works opens (walk 21 Dec): the reader's saved questions, the rest under their topics, then what
   // Lyra can do and its Telegram commands.
-  const moreQuestions = (
+  const questionLists = (
     <>
-      <GroupLabel>More questions</GroupLabel>
       {saved.length > 0 && (
         <div>
           <p className={kitLabelClass}>Saved</p>
@@ -974,6 +1231,17 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
           <ul>{topic.questions.map(questionRow)}</ul>
         </div>
       ))}
+    </>
+  );
+  const moreQuestions = (
+    <>
+      {/* The Ask page has the questions in its own card, under the ones to start with. */}
+      {onPage ? null : (
+        <>
+          <GroupLabel>More questions</GroupLabel>
+          {questionLists}
+        </>
+      )}
       <div className="text-sm leading-relaxed text-ink-2">
         <p className={kitLabelClass}>What can I do?</p>
         <p className="mt-1">Explore signals, understand a score or check upcoming events.</p>
@@ -1072,16 +1340,17 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     if (m.actionStatus === 'demo' && level) {
       return (
         <div>
-          <Notice kind="caution" headline={`You're in demo mode - sign in to save ${symbol} to your real watchlist.`} />
+          <Notice kind="caution" headline={`Sign in to save ${symbol} to your watchlist.`} lines={['Nothing was saved.']} />
           <TextAction href="/auth/login" label="Sign in" />
         </div>
       );
     }
     if (m.actionStatus === 'demo') {
       return (
-        <p className="text-xs leading-snug text-accent">
-          You&apos;re in demo mode - <Link href="/auth/login" className="underline">sign in</Link> to save {symbol} to your real {type === 'add_watchlist' || type === 'set_level' ? 'watchlist' : type === 'add_portfolio' ? 'portfolio' : 'trade log'}.
-        </p>
+        <div className="text-xs leading-snug text-accent">
+          <p><Link href="/auth/login" className="underline">Sign in</Link> to save {symbol} to your {type === 'add_watchlist' || type === 'set_level' ? 'watchlist' : type === 'add_portfolio' ? 'portfolio' : 'trade log'}.</p>
+          <p>Nothing was saved.</p>
+        </div>
       );
     }
 
@@ -1092,7 +1361,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     const priceDraft = positiveDraft(m.price);
     const trade = type === 'log_trade';
     const sale = trade && action.side === 'sell';
-    const pairOk = sharesDraft && priceDraft ? isTypedPair(sharesDraft, priceDraft) : false;
+    const pairOk = sharesDraft && priceDraft ? isTypedPair(sharesDraft, priceDraft) && !(sale && feeOverSale(sharesDraft, priceDraft, action.typedFee)) : false;
     const asksFigures = type === 'add_portfolio' || trade;
     const ready = !asksFigures || (trade ? pairOk : Boolean(sharesDraft && priceDraft));
     const touched = m.qty !== undefined || m.price !== undefined;
@@ -1111,7 +1380,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
         {/* The name row: logo, ticker, company and industry, and the scan's score, or "no score yet". */}
         <ul data-card-name>
           {typeof action.score === 'number' && Number.isFinite(action.score) ? (
-            <TickerRow symbol={symbol} company={action.company} score={action.score} word={false} />
+            <TickerRow symbol={symbol} company={action.company} score={action.score} word={false} below={<p className="text-xs text-ink-3">{scoreDays([action.scoredDay]).line}</p>} />
           ) : (
             <TickerRow symbol={symbol} company={action.company} note={<span className="block text-xs text-ink-3">no score yet</span>} />
           )}
@@ -1154,7 +1423,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             </Action>
           ) : (
             <Action quiet={i !== openCard} onClick={() => runAction(i)} disabled={running || !ready}>
-              {running ? <Loader2 size={ICON.small} className="animate-spin" /> : <Check size={ICON.small} />} Confirm
+              {running ? <Loader2 size={ICON.small} className="motion-safe:animate-spin" /> : <Check size={ICON.small} />} Confirm
             </Action>
           )}
         </div>
@@ -1166,13 +1435,29 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     return card;
   };
 
-  return (
+  /** The panel's own link to the page. The conversation goes with it, and an answer still on its way lands there. */
+  const openAsPage = (event: ReactMouseEvent) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    rememberPage(pathname ?? '/', pageFigures);
+    if (messages.length === 0 || account === undefined) return;
+    joinChat({
+      id: chatId.current, messages, suggestions, codeNext, nextLink, startedAt: startedAt || Date.now(), bookInChat: bookInChat.current, sendFrom: sendFrom.current, account,
+      reading: status === 'sending', failed: status === 'error' ? (errorReason ?? 'provider_unavailable') : null,
+    }, began.current);
+  };
+
+  /** What Ask sits in: a page's column, as tall as the screen so that the box is at its foot, or the panel over a page. */
+  const frame = (inside: ReactNode) => onPage ? (
+    <div ref={sheetRef} className="mx-auto flex min-h-[calc(100dvh-88px)] w-full max-w-[720px] flex-col">
+      {inside}
+    </div>
+  ) : (
     <div className="fixed inset-0 z-50 flex justify-end bg-ground/70 backdrop-blur-sm" onClick={onClose}>
       <div
         ref={sheetRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Lyra copilot chat"
+        aria-label="Ask Lyra"
         className="flex h-full max-h-[100dvh] w-full flex-col overflow-hidden bg-ground shadow-2xl sm:max-w-[440px] sm:border-l sm:border-line-strong"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         onClick={(e) => e.stopPropagation()}
@@ -1181,13 +1466,42 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
           if (e.target instanceof Element && e.target.closest('a[href]')) onClose();
         }}
       >
+        {inside}
+      </div>
+    </div>
+  );
+
+  return frame(
+    <>
         {/* Header */}
+        {page ? (
+          <div className="flex items-center justify-between gap-[12px]">
+            <PageHeader
+              title="Ask Lyra"
+              // Its line is held while who is reading is being looked up, so nothing below it moves.
+              sub={page.from ? `From ${page.from.name}` : empty ? (under ?? '\u00a0') : undefined}
+              backHref={page.from?.path}
+              backPrefetch={false}
+            />
+            {!empty && (
+              <Action quiet className="shrink-0" onClick={newChat}>
+                <SquarePen size={ICON.small} /> New chat
+              </Action>
+            )}
+          </div>
+        ) : (
         <div className="flex items-center gap-[12px] px-[16px] py-[12px]" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
           <BrandLogo size={32} />
           <div className="min-w-0 flex-1">
             <p className="text-title font-bold tracking-tight text-ink">Ask Lyra</p>
             {under && <p className="text-sub text-ink-3">{under}</p>}
           </div>
+          {/* A conversation nobody can be named for would not go with the reader, so it is not offered. */}
+          {(messages.length === 0 || account !== undefined) && (
+            <Link href={ASK_PATH} onClick={openAsPage} className="hidden min-h-11 shrink-0 items-center gap-[6px] rounded-control border border-line-strong bg-panel px-[12px] text-sm font-semibold text-ink sm:inline-flex">
+              <ArrowUpRight aria-hidden size={ICON.small} /> Open as a page
+            </Link>
+          )}
           <button
             ref={closeBtnRef}
             type="button"
@@ -1198,12 +1512,13 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             <X size={ICON.body} />
           </button>
         </div>
+        )}
 
         {/* Body */}
-        {!connected && !opening && !(ask && messages.length > 0) ? (
+        {!onPage && !connected && !opening && !(ask && messages.length > 0) ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
             <span className="grid h-12 w-12 place-items-center rounded-full border border-pending/25 bg-blue-tint text-pending">
-              {checkingRuntime ? <Loader2 size={22} className="animate-spin" /> : <KeyRound size={22} />}
+              {checkingRuntime ? <Loader2 size={22} className="motion-safe:animate-spin" /> : <KeyRound size={22} />}
             </span>
             <p className="text-sm font-semibold text-ink">{checkingRuntime ? 'Checking for a model' : 'Connect a model to chat'}</p>
             <p className="max-w-xs text-[12px] leading-relaxed text-ink-2">
@@ -1225,8 +1540,65 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
           </div>
         ) : (
           <>
-            <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="min-h-[96px] flex-1 space-y-[12px] overflow-y-auto px-[16px] py-[12px] motion-safe:scroll-smooth">
-              {empty && (
+            <div ref={scrollRef} tabIndex={-1} role="log" aria-live="polite" aria-label="Conversation with Lyra" className={`flex-1 space-y-[12px] py-[12px] outline-none ${onPage ? '' : 'min-h-[96px] overflow-y-auto px-[16px] motion-safe:scroll-smooth'}`}>
+              {empty && page && (
+                <>
+                  {freeSpent && (
+                    <Notice
+                      kind="caution"
+                      headline={`Free answers are used up until ${backAt}`}
+                      lines={[canAskHoldings ? 'You can still ask for the figures on a stock, or on your holdings.' : 'You can still ask for the figures on a stock.']}
+                      facts={[...(zone ? [`${backAt} is ${zonePlace(zone)} time.`] : []), 'Everyone shares one daily count.']}
+                    />
+                  )}
+                  {starters.length > 0 && (
+                    <>
+                      <GroupLabel>Try one</GroupLabel>
+                      <div className={`${panelClass} overflow-hidden`}>
+                        <ul aria-busy={!known}>
+                          {starters.map(({ q, icon, group }) => (
+                            <li key={q} className="border-b border-line">
+                              <button type="button" disabled={!known} onClick={() => send(q)} className="flex min-h-[60px] w-full items-center gap-[12px] px-[16px] py-[8px] text-left transition hover:bg-blue-tint">
+                                <IconTile icon={icon} group={group} />
+                                {/* Which questions a reader is offered is known once Lyra has looked up what they hold: grey until then. */}
+                                {known ? <span className="min-w-0 flex-1 text-body font-semibold leading-tight text-ink">{q}</span> : <span className="h-3 flex-1 rounded-full bg-well motion-safe:animate-pulse"><span className="sr-only">Loading a question</span></span>}
+                                <ChevronRight aria-hidden size={ICON.small} className="shrink-0 text-ink-3" />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                        {!freeSpent && (
+                          <details className="group px-[16px]">
+                            <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-[12px] text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                              More questions
+                              <ChevronRight aria-hidden size={ICON.small} className="shrink-0 text-ink-3 transition group-open:rotate-90" />
+                            </summary>
+                            <div className="space-y-3 pb-[12px]">{questionLists}</div>
+                          </details>
+                        )}
+                      </div>
+                    </>
+                  )}
+                  {freeSpent && (
+                    <Action quiet wide href="/account/ai">
+                      Use my own AI key
+                    </Action>
+                  )}
+                  {visitor && (
+                    <div className={`${panelClass} flex flex-wrap items-center justify-between gap-[8px] p-[16px]`}>
+                      <p className="min-w-0 flex-1 basis-[180px] text-sm text-ink-2">Sign in to ask about your own holdings.</p>
+                      <Action quiet href="/auth/login">Sign in</Action>
+                    </div>
+                  )}
+                  {bookChoice && <ListCard label="Your book">{bookSwitch}</ListCard>}
+                </>
+              )}
+              {fromBefore && !held && !empty && (
+                <div className="text-center text-xs text-ink-3">
+                  <Sentences plain headline={`Started ${dayInWords(localDayIso(new Date(startedAt), zone))}, ${clockIn(new Date(startedAt), zone)}.`} lines={['Kept while Lyra stays open.', 'A refresh clears it.']} />
+                </div>
+              )}
+              {empty && !page && (
                 <div className="space-y-3">
                   {/* What ask.html draws, and nothing more: the box, three questions, the sign-in line. */}
                   {composer}
@@ -1257,7 +1629,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
 
               {shown.map((m, i) =>
                 m.role === 'user' ? (
-                  <div key={i} className="space-y-2">
+                  <div key={i} data-question className="scroll-mt-[76px] space-y-2">
                     {/* The question alone, as ask.html draws it. A tap opens what the reader can do with it: save it, or start again. */}
                     <button
                       type="button"
@@ -1282,16 +1654,25 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                       </div>
                     )}
                   </div>
+                ) : m.waiting !== undefined ? (
+                  <p key={i} className={`${panelClass} p-4 text-base text-ink-2`}>
+                    {m.waiting === 'lost' ? 'No answer came back for this question.' : 'Lyra is still answering this one.'}
+                  </p>
                 ) : (
                   <div key={i} className="space-y-3">
                     <AnswerCard
-                      rows={m.facts
+                      rows={m.idea ? <IdeaEvidence idea={m.idea} /> : m.facts
                         ? [...m.facts.rows.map(({ fact, source }) => <PlainRow key={fact} name={fact} second={source} />),
                             <PlainRow key="risk" name="What could go wrong" second={`${m.facts.risk.fact} · ${m.facts.risk.source}`} />]
-                        : m.rows?.map(({ symbol, company, score }) => (
-                            <TickerRow key={symbol} symbol={symbol} company={company} score={score} word={false} />
-                          ))}
-                      note={m.note?.map((line) => <p key={line}>{line}</p>)}
+                        : m.rows?.length || m.companies?.length ? (
+                            <>
+                              {m.companies && <CompanyRows companies={m.companies} />}
+                              {m.rows?.map(({ symbol, company, score, scoredDay }) => (
+                                <TickerRow key={symbol} symbol={symbol} company={company} score={score} word={false} sub={daysUnder(m).each?.(scoredDay)} />
+                              ))}
+                            </>
+                          ) : undefined}
+                      note={notesUnder(m)?.map((line) => <p key={line}>{line}</p>)}
                       chart={
                         m.chart && (
                           <>
@@ -1303,19 +1684,19 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                         )
                       }
                     >
-                      <div className="min-w-0 leading-relaxed text-ink [overflow-wrap:anywhere]"><RichText text={m.content} /></div>
+                      <div className="min-w-0 leading-relaxed text-ink [overflow-wrap:anywhere]"><RichText text={m.idea || m.facts ? m.content : wordsBesideRows(m.content, m.companies)} /></div>
                       {m.research?.map((entry) => <ResearchNotes key={entry.symbol} entry={entry} />)}
                       {m.made && <AnswerMadeFold made={m.made} />}
                       {m.commandGuide && commandGuide}
                       {m.feedback?.issue && <OpenIssue issue={m.feedback.issue} />}
                       {m.figuresOnly && <p className="mt-1.5 text-xs text-ink-dim">Figures only - no model wrote this reply.</p>}
                       {m.freeStandIn && (
-                        <div className="mt-1.5 grid gap-[6px] text-xs text-ink-dim">
-                          <p>The hosted model could not answer, so Lyra&apos;s free open-source model (hosted by Cloudflare or Groq) wrote this reply.</p>
-                          <AiCompanies label="Free, run by" ids={FREE_MODEL_HOSTS} />
-                        </div>
+                        <p className="mt-1.5 text-xs text-ink-dim">
+                          The hosted model could not answer, so Lyra&apos;s free open-source model (hosted by <MarkedText text="Cloudflare or Groq" />) wrote this reply.
+                        </p>
                       )}
                     </AnswerCard>
+                    <AnswerScoreLabel answer={m} />
                     {m.action && m.actionStatus !== 'dismissed' && actionBlock(m, i, m.action)}
                     {/* Under the confirm card, never above it: the links load a moment after the answer, and Confirm must not move. */}
                     {!m.feedback && !m.commandGuide && (
@@ -1336,16 +1717,16 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                 ),
               )}
 
-              {reading && (
+              {(reading || held) && !(queued && !held) && (
                 <div role="status" className={`${panelClass} space-y-2.5 p-4`}>
                   {/* A follow-up can be about anything, so only the card's own question says what is being read. */}
-                  <p className="text-base text-ink-2">{onCard?.about && shown.length === 1 ? `Reading what is on record for ${onCard.about}` : "Reading today's scan"}</p>
+                  <p className="text-base text-ink-2">{held ? 'Opening your chat' : onCard?.about && shown.length === 1 ? `Reading what is on record for ${onCard.about}` : "Reading Lyra's last scan"}</p>
                   {['w-11/12', 'w-4/5', 'w-1/2'].map((w) => (
                     <span key={w} aria-hidden className={`block h-3 rounded-full bg-well motion-safe:animate-pulse ${w}`} />
                   ))}
                 </div>
               )}
-              {status === 'error' && !opening &&
+              {status === 'error' && !opening && !held &&
                 (limitReached ? (
                   <div className="space-y-3">
                     <Notice
@@ -1369,20 +1750,26 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                       headline="Lyra could not answer just now."
                       lines={[
                         // Only what the reader can act on, such as a key that was refused.
-                        ...(errorReason === 'provider_unavailable' || errorReason === 'error' || errorReason == null ? [] : [aiFailureMessage(errorReason)]),
+                        ...failureLines(errorReason),
                         'Your question is kept.',
                         'Nothing was changed.',
                       ]}
                     />
-                    {lastQuestion && (
-                      <Action quiet wide onClick={() => retry()}>
-                        <RotateCcw size={ICON.small} /> Try again
-                      </Action>
-                    )}
+                    {lastQuestion &&
+                      (errorReason === 'too_long' ? (
+                        // Sending the same words again would only be refused again.
+                        <Action quiet wide onClick={changeQuestion}>
+                          Change my question
+                        </Action>
+                      ) : (
+                        <Action quiet wide onClick={() => retry()}>
+                          <RotateCcw size={ICON.small} /> Try again
+                        </Action>
+                      ))}
                   </div>
                 ))}
 
-              {status === 'idle' && messages.length > 0 && nextSteps.length > 0 && !levelCardLast && (
+              {status === 'idle' && !held && messages.length > 0 && nextSteps.length > 0 && !levelCardLast && (
                 <div className="space-y-2">
                   <GroupLabel>Next</GroupLabel>
                   <NextSteps steps={nextSteps} />
@@ -1393,20 +1780,43 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
             {/* Dock: once a conversation starts the box sits beside the newest answer. On a short screen
                 (a phone on its side, a browser shrunk for the keyboard) the conversation keeps a floor that
                 holds the question box (96px), and the dock shrinks and scrolls instead (walk 21 Dec). */}
-            <div ref={dockRef} className={`min-h-0 space-y-2 overflow-y-auto px-[16px] py-[12px] ${empty ? '' : 'border-t border-line'}`}>
+            <div
+              ref={dockRef}
+              // On the page it stays above the bar at the bottom, or above a phone's keyboard, while the page scrolls behind it.
+              style={onPage ? ({ '--covered': `${covered}px` } as CSSProperties) : undefined}
+              className={onPage
+                ? 'sticky bottom-[max(var(--lyra-bar,0px),var(--covered))] z-10 -mx-[16px] space-y-2 border-t border-line bg-ground px-[16px] py-[8px] md:mx-0 md:px-0'
+                : `min-h-0 space-y-2 overflow-y-auto px-[16px] py-[12px] ${empty ? '' : 'border-t border-line'}`}
+            >
               {figuresAvailable && <p className="text-xs text-ink-3">Lyra can answer with figures from the scan.</p>}
               {bookChoice && !empty && <ul>{bookSwitch}</ul>}
-              {!empty && composer}
+              {page?.from ? (
+                <div className="rounded-panel border border-line-strong bg-panel focus-within:border-blue-focus">
+                  {/* 44px to tap around a smaller pill. */}
+                  <button type="button" onClick={page.onForgetFrom} aria-label={`Ask without ${page.from.name}`} className="flex min-h-11 max-w-full items-center pl-[8px] pr-[8px]">
+                    <span className="inline-flex min-w-0 items-center gap-[6px] rounded-full bg-blue-tint px-[10px] py-[4px] text-sm font-semibold text-blue-info">
+                      {page.from.symbol ? <TickerLogo symbol={page.from.symbol} size={18} /> : null}
+                      <span className="truncate">{page.from.name}</span>
+                      <X aria-hidden size={ICON.small} className="shrink-0" />
+                    </span>
+                  </button>
+                  {composer}
+                </div>
+              ) : (onPage || !empty) && composer}
               {/* One line, as ask.html draws it: the source, then How it works after a space. It opens who answers, then the rest of the questions. */}
               <details className="text-xs leading-relaxed text-ink-3">
-                <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                <summary className={`cursor-pointer list-none ${onPage ? 'min-h-11' : ''} [&::-webkit-details-marker]:hidden`}>
                   {sourceWords} <span className={INLINE_LINK}>How it works</span>
                 </summary>
                 <div className="max-h-[40vh] space-y-3 overflow-y-auto pb-2">
-                  {usingFree ? <AiCompanies label="Free, run by" ids={FREE_MODEL_HOSTS} /> : null}
                   {usingFree ? (
                     <p>
-                      A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ''} Free answers are written by an open-source model hosted by Cloudflare or Groq. Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
+                      A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ''} Free answers are written by an open-source model hosted by <MarkedText text="Cloudflare or Groq" />.
+                    </p>
+                  ) : null}
+                  {usingFree ? (
+                    <p>
+                      Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
                       {bookChoice
                         ? '. Your book - holdings with quantities and average prices, watchlist targets, and the cash and goal settings you entered - is sent only while Include my book is switched on; switching it off starts a new chat.'
                         : ', and the account details that ground the answer: your holdings and their profit or loss, your watchlist, and your cash, goal, horizon and risk settings.'}{' '}
@@ -1417,17 +1827,25 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
                       to use a model of your choice.
                     </p>
                   ) : (
-                    <Link href="/account/how-it-works" className="inline-flex min-h-11 items-center text-sm font-medium text-blue-info hover:underline">
-                      How Lyra works
-                    </Link>
+                    <>
+                      {/* The page's source line does not name the reader's own figures, as the panel's does. */}
+                      {onPage && bookGoes ? <p>Your holdings, your watchlist and your cash, goal and risk settings go with your question.</p> : null}
+                      <Link href="/account/how-it-works" className="inline-flex min-h-11 items-center text-sm font-medium text-blue-info hover:underline">
+                        How Lyra works
+                      </Link>
+                    </>
                   )}
+                  <Link href="/transparency" className="flex min-h-11 items-center text-sm font-medium text-blue-info hover:underline">
+                    How Lyra&apos;s AI works
+                  </Link>
                   {empty ? moreQuestions : <p>Tap a question you asked to save it or to start a new chat.</p>}
                 </div>
               </details>
             </div>
           </>
         )}
-      </div>
-    </div>
+        {/* Drawn at the page root, over Ask. A link in it closes Ask too, as one in an answer does. */}
+        {trying ? createPortal(<PretendTradeSheet symbol={trying} cameFrom="ask" onClose={() => setTrying(null)} />, document.body) : null}
+    </>,
   );
 }

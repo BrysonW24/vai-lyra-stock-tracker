@@ -121,11 +121,12 @@ Checked on 25 December 2026 with `gh variable list` (names only; no value was re
 | Variable | Default when missing |
 |---|---|
 | `ENABLE_INDICATOR_READ` | Off: indicators.yml writes the read only while it is `true` |
+| `ENABLE_DAILY_SCORES` | Off: nightly-maintenance.yml scores the companies in `daily_scores` only while it is `true`. Scores already read leave the screens after 6 days; `enabled = false` on a row takes that company off at once |
 | `ENABLE_FEEDBACK_DIGEST` | Off: feedback-digest.yml runs on schedule only while it is `true` |
 | `PRICE_CROSS_CHECK` | Off: price-cross-check.yml runs only while it is `on` or `counts` |
 | `DELIVERY_RECOVERY` | Off: the workflows pass `off`, and delivery-watch.yml's recovery job runs only while it is `on` |
 | `ENABLE_READER_GUIDE`, `ENABLE_SCHEDULED_UPDATES`, `ENABLE_DELIVERY_CANARY`, `ENABLE_GOAL_STANDING` | Off: the workflows pass `false` |
-| `ENABLE_NEWS_TAG_SNAPSHOT` | Off: daily-news.yml and nightly-maintenance.yml pass it through, and `workers/intelligence_worker/main.py` keeps the snapshot only while it is `true` |
+| `ENABLE_NEWS_TAG_SNAPSHOT` | Off: daily-news.yml and nightly-maintenance.yml pass it through, and `workers/intelligence_worker/main.py` keeps the snapshot only while it is `true`. Keep it off for now: while it is on, the worker stops writing `ticker_news_map`, so stock pages would get no new stories of their own |
 | `ENABLE_MORNING_GUIDE` | On: the workflows pass `true` |
 | `ENABLE_TELEGRAM_ALERTS` | The scanner is passed `true`, and nothing acts on it (section 1) |
 | `ENABLE_AI_BRIEFING`, `ENABLE_DAILY_READ`, `ENABLE_CONTENT_JUDGE` | The three paid workflows would pass `true`, but they are disabled at GitHub and their components are `open` (section 2) |

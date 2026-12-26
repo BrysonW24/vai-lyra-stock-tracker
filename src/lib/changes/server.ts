@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { companyLine, knownGroupName } from '@/lib/group-names';
+import { accountTradeCurrency } from '@/lib/symbols';
 import { buildChanges, type AddRecord, type MadeChange, type TargetNow, type TradeRecord } from './made';
 
 /**
@@ -74,7 +75,7 @@ export async function readMadeChanges(supabase: SupabaseClient, userId: string):
       id: row.id, kind: row.kind, symbol: row.symbol, quantity: row.quantity, price: row.price,
       target: row.target_id, at: row.created_at, undoneAt: row.undone_at,
     })),
-    trades: (trades.data ?? []) as TradeRecord[],
+    trades: ((trades.data ?? []) as TradeRecord[]).map((trade) => ({ ...trade, currency: accountTradeCurrency(trade.symbol, trade.currency) })),
     targets,
   });
   const companies = await companyLines(supabase, changes.map((change) => change.symbol));

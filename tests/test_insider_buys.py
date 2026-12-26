@@ -1,5 +1,5 @@
 """Insider purchases: only open-market buys are kept, a plan set in advance is marked, and two buyers make a reading."""
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -76,6 +76,130 @@ def test_the_first_fill_is_bounded(monkeypatch) -> None:
 
 
 TODAY = date(2026, 12, 15)
+NAMES = ["ACME", "BOLT", "CORK"]
+
+
+def last_run(day: str, **payload):
+    return {"started_at": f"{day}T22:19:01.064738+00:00", "payload": payload}
+
+
+def test_an_ordinary_gap_owes_nothing_and_a_long_stop_owes_the_days_before_the_week() -> None:
+    owed = lambda last: job.missed_after_a_stop(last, "2026-12-08", TODAY, NAMES)  # noqa: E731
+    assert owed(None) is None
+    assert owed(last_run("2026-12-11")) is None  # a Friday, then a Monday holiday
+    assert owed(last_run("2026-11-20")) == {"since": "2026-11-13", "before": "2026-12-08", "left": NAMES}
+    assert owed(last_run("2026-06-01"))["since"] == "2026-09-16"  # ninety days, and no further
+
+
+def test_what_a_night_left_is_taken_up_the_next_night_until_it_is_too_old() -> None:
+    left = {"since": "2026-11-13", "before": "2026-12-08", "left": ["CORK", "GONE"]}
+    assert job.missed_after_a_stop(last_run("2026-12-14", missed=left), "2026-12-08", TODAY, NAMES) == {**left, "left": ["CORK"]}
+    old = {"since": "2026-08-01", "before": "2026-09-01", "left": ["CORK"]}
+    assert job.missed_after_a_stop(last_run("2026-12-14", missed=old), "2026-12-08", TODAY, NAMES) is None
+    # Stopped again before it was done: every company is owed again, from the earlier start.
+    again = job.missed_after_a_stop(last_run("2026-12-05", missed=left), "2026-12-08", TODAY, NAMES)
+    assert again == {"since": "2026-11-13", "before": "2026-12-08", "left": NAMES}
+
+
+class Store:
+    """The two tables the job reads and writes, held in memory."""
+
+    def __init__(self, runs=(), buys=()):
+        self.rows = {"stock_scanner_runs": list(runs), "insider_buys": list(buys)}
+
+    def table(self, name):
+        held = self.rows[name]
+
+        class Asked:
+            def upsert(self, rows, on_conflict, ignore_duplicates=False):
+                assert on_conflict == "accession"
+                for row in rows:
+                    saved = next((r for r in held if r["accession"] == row["accession"]), None)
+                    if saved is None:
+                        held.append(dict(row))
+                    elif not ignore_duplicates:
+                        saved.update(row)
+                return self
+
+            def __getattr__(self, _name):
+                return lambda *_args, **_kwargs: self
+
+            def execute(self):
+                return SimpleNamespace(data=held)
+
+        return Asked()
+
+
+def filing(number: int, filed: str):
+    return {"filings": {"recent": {"form": ["4"], "filingDate": [filed], "accessionNumber": [f"0001-26-{number:06}"], "primaryDocument": ["a.xml"]}}}
+
+
+MISSED = {"since": "2026-11-13", "before": "2026-12-08", "left": NAMES}
+
+
+def test_missed_purchases_are_added_a_saved_one_is_left_and_a_failed_company_stays_owed() -> None:
+    saved = {"accession": "0001-26-000001", "symbol": "ACME", "shares": 7}
+    store = Store(buys=[dict(saved)])
+    filings = {1: filing(1, "2026-11-20"), 2: None, 3: filing(3, "2026-12-07")}
+    owed, found = job.read_missed(store, MISSED, {"ACME": 1, "BOLT": 2, "CORK": 3}, filings.get, lambda _url: form(trade()), lambda: None)
+    assert store.rows["insider_buys"][0] == saved
+    assert [row["accession"] for row in store.rows["insider_buys"]] == ["0001-26-000001", "0001-26-000003"]
+    assert (owed, found) == ({**MISSED, "left": ["BOLT"]}, 2)
+
+
+def test_a_filing_outside_the_missed_days_is_not_read_again() -> None:
+    def never(_url):
+        raise AssertionError("not one of the missed days")
+
+    for day in ("2026-11-12", "2026-12-08"):
+        assert purchases_for("ACME", 1, "2026-11-13", lambda _cik: filing(1, day), never, lambda: None, "2026-12-08") == ([], 0)
+
+
+def test_the_missed_read_stops_at_its_time_limit_and_when_sec_refuses() -> None:
+    names = [f"N{number}" for number in range(6)]
+    ciks = {name: number for number, name in enumerate(names)}
+    missed = {**MISSED, "left": names}
+    minutes = iter([0, 0, 100, 240, 240])
+    owed, _ = job.read_missed(Store(), missed, ciks, lambda cik: filing(cik, "2026-11-20"), lambda _url: form(), lambda: None, lambda: next(minutes))
+    assert owed["left"] == names[2:]
+    asked: list[int] = []
+    owed, _ = job.read_missed(Store(), missed, ciks, lambda cik: asked.append(cik), lambda _url: None, lambda: None, lambda: 0)
+    assert asked == [0, 1, 2] and owed["left"] == names[3:] + names[:3]
+
+
+def test_three_companies_that_always_fail_do_not_hold_up_the_others() -> None:
+    names = [f"N{number}" for number in range(6)]
+    ciks = {name: number for number, name in enumerate(names)}
+    store = Store()
+    submissions = lambda cik: None if cik < 3 else filing(cik, "2026-11-20")  # noqa: E731
+    night = lambda missed: job.read_missed(store, missed, ciks, submissions, lambda _url: form(trade()), lambda: None, lambda: 0)[0]  # noqa: E731
+    first = night({**MISSED, "left": names})
+    assert store.rows["insider_buys"] == []
+    second = night(first)
+    assert [row["symbol"] for row in store.rows["insider_buys"]] == names[3:]
+    assert second["left"] == names[:3]
+
+
+def test_a_run_after_a_long_stop_reads_the_week_and_the_missed_days_and_keeps_what_is_owed(monkeypatch) -> None:
+    today = datetime.now(timezone.utc).date()
+    ago = lambda days: (today - timedelta(days=days)).isoformat()  # noqa: E731
+    store = Store(runs=[last_run(ago(30))])
+    done: list[dict] = []
+    repo = SimpleNamespace(enabled=True, client=store, create_run=lambda *_args: "run", finish_run=lambda _id, **how: done.append(how),
+                           load_active_tickers=lambda: [SimpleNamespace(symbol=name) for name in NAMES])
+    both = {"filings": {"recent": {"form": ["4", "4", "4"], "filingDate": [ago(1), ago(20), ago(60)],
+                                   "accessionNumber": ["0001-26-000011", "0001-26-000012", "0001-26-000013"], "primaryDocument": ["a.xml"] * 3}}}
+    monkeypatch.delenv("INSIDER_BUYS_LOOKBACK_DAYS", raising=False)
+    monkeypatch.setattr(job, "load_settings", lambda: None)
+    monkeypatch.setattr(job, "SupabaseRepository", lambda _settings: repo)
+    monkeypatch.setattr(job, "cik_by_symbol", lambda: {"ACME": 1, "BOLT": 2, "CORK": 3})
+    monkeypatch.setattr(job, "SPACING_SECONDS", 0)
+    monkeypatch.setattr(job, "fetch_submissions", lambda cik: {1: both, 2: filing(2, ago(2)), 3: None}[cik])
+    monkeypatch.setattr(job, "fetch_text", lambda _url: form(trade()))
+    job.main()
+    assert sorted(row["filed_on"] for row in store.rows["insider_buys"]) == sorted([ago(1), ago(2), ago(20)])
+    assert done == [{"status": "success", "payload": {"names": 3, "purchases": 2, "reads_failed": 1, "missed_purchases": 1,
+                                                       "missed": {"since": ago(37), "before": ago(7), "left": ["CORK"]}}}]
 
 
 def bought(owner, filed="2026-12-10", planned=False):

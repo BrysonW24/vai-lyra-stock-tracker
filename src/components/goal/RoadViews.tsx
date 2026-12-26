@@ -3,10 +3,10 @@ import { Plus } from 'lucide-react';
 import { Action, EmptyState, HeadlineFigure, ListCard, NOTICE_LINK, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { RoadFan } from '@/components/goal/RoadFan';
 import { monthWords, roundly } from '@/lib/goal-chart';
-import { HISTORY_CREDIT, PRICES_CREDIT } from '@/lib/goal-range';
+import { HISTORY_CREDIT, MARKETS, PRICES_CREDIT } from '@/lib/goal-range';
 import { writtenDay } from '@/lib/local-day';
 import { FIRST_YEARS, lengthWords, type GoalRoad } from '@/lib/goal-road';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 
 /** The parts of Road to your goal (chart-goal-fan-v3.html), shared by Home's card and the Your goal page. */
 
@@ -16,11 +16,11 @@ export type DrawnRoad = Extract<GoalRoad, { status: 'ready' | 'too_few' }>;
 const ADD_MONTHLY = 'Add a monthly amount';
 const count = (value: number) => value.toLocaleString('en-US');
 const some = (value: number, one: string, many: string) => `${count(value)} ${value === 1 ? one : many}`;
-const addingWords = (road: DrawnRoad) => (road.monthlyAmount > 0 ? `adding ${formatWholeCurrency(road.monthlyAmount, road.currency)} a month` : 'adding nothing more');
+const addingWords = (road: DrawnRoad) => (road.monthlyAmount > 0 ? `adding ${formatWholeMoney(road.monthlyAmount, road.currency)} a month` : 'adding nothing more');
 
 /** The count that leads, and what it is a count of. The first years of a longer goal have no count: its date is not reached. */
 export function RoadLead({ road }: { road: ReadyRoad }) {
-  const money = (value: number) => formatWholeCurrency(value, road.currency);
+  const money = (value: number) => formatWholeMoney(value, road.currency);
   const [lead, words] = road.firstYears
     ? [{ label: `The first ${FIRST_YEARS} years`, value: some(road.stretches, 'stretch', 'stretches') }, `of ${FIRST_YEARS} years, ${addingWords(road)}`]
     : [{ label: `Would have reached ${money(road.goalAmount)}`, value: `${count(road.reached)} of ${count(road.stretches)}` }, `past stretches this long, ${addingWords(road)}`];
@@ -43,21 +43,21 @@ export function RoadSource({ road, noWayOut }: { road: DrawnRoad; /** Setup says
 }
 
 /** The drawing's row: a name with its line under it, and a 16px figure level with the pair. */
-function FigureRow({ name, second, value }: { name: string; second?: string; value: string }) {
+export function FigureRow({ name, second, value }: { name: string; second?: ReactNode; /** Left out where the row is only words. */ value?: string }) {
   return (
     <li className="flex min-h-[52px] items-center justify-between gap-3 border-b border-line py-1.5 last:border-b-0">
       <span className="min-w-0">
         <span className="block break-words text-body font-semibold text-ink">{name}</span>
         {second ? <span className="block text-xs text-ink-3">{second}</span> : null}
       </span>
-      <span className="shrink-0 text-body font-semibold tabular-nums text-ink">{value}</span>
+      {value ? <span className="shrink-0 text-body font-semibold tabular-nums text-ink">{value}</span> : null}
     </li>
   );
 }
 
 export function EndedRows({ road }: { road: ReadyRoad }) {
   const last = road.points[road.points.length - 1]!;
-  const money = (value: number) => formatWholeCurrency(roundly(value), road.currency);
+  const money = (value: number) => formatWholeMoney(roundly(value), road.currency);
   return (
     <>
       <FigureRow name="Good run" second="1 in 10 ended above this" value={money(last.high)} />
@@ -72,7 +72,7 @@ export function AddingMore({ road }: { road: ReadyRoad }) {
   return (
     <ListCard title="Adding more each month" actions={road.monthlyAmount > 0 ? undefined : <Action quiet wide href="/goal/set">{ADD_MONTHLY}</Action>}>
       {road.adding.map(({ monthlyAmount, reached }, i) => (
-        <FigureRow key={monthlyAmount} name={monthlyAmount > 0 ? `${formatWholeCurrency(monthlyAmount, road.currency)} a month` : 'Nothing added'} second={i === 0 ? 'Now' : undefined} value={`${count(reached)} of ${count(road.stretches)}`} />
+        <FigureRow key={monthlyAmount} name={monthlyAmount > 0 ? `${formatWholeMoney(monthlyAmount, road.currency)} a month` : 'Nothing added'} second={i === 0 ? 'Now' : undefined} value={`${count(reached)} of ${count(road.stretches)}`} />
       ))}
     </ListCard>
   );
@@ -125,6 +125,16 @@ export function RoadCredits({ road, prices = road.status === 'ready' && Boolean(
   );
 }
 
+/** Under both views of a goal (goal-range-of-outcomes-v3.html): one shows at a time, so this says why their counts differ. */
+export function WhyTwoCounts({ separate, years, fee = false }: { separate: number; years: number; /** Whether a yearly fee is taken off the made-up markets. */ fee?: boolean }) {
+  return (
+    <ListCard title="Why the past gives another count" foot={[`Both rest on the same ${years} years.`, 'More markets is not more history.', ...(fee ? ['The past takes no fee off.'] : [])]}>
+      <FigureRow name="The past" second="Real stretches, in the order they happened" value={`${separate} separate`} />
+      <FigureRow name="Made-up" second="The same years, dealt in new orders" value={count(MARKETS)} />
+    </ListCard>
+  );
+}
+
 /** Longer than the history can say much about: how little there is, and the part that can be drawn. */
 export function TooFew({ road }: { road: Extract<GoalRoad, { status: 'too_few' }> }) {
   const years = lengthWords(road.months);
@@ -146,10 +156,10 @@ export function TooFew({ road }: { road: Extract<GoalRoad, { status: 'too_few' }
   );
 }
 
-export function RoadFailed({ headline = 'The market history did not load.', retry }: { /** What did not load, when it was not the history. */ headline?: string; retry: ReactNode }) {
+export function RoadFailed({ headline = 'The market history did not load.', then, retry }: { /** What did not load, when it was not the history. */ headline?: string; /** When to try again, where trying at once would fail too. */ then?: string; retry: ReactNode }) {
   return (
     <div data-road-failed className="grid gap-[12px] p-[16px]">
-      <Notice kind="trouble" headline={headline} lines={['Nothing is shown in its place.']} />
+      <Notice kind="trouble" headline={headline} lines={['Nothing is shown in its place.', ...(then ? [then] : [])]} />
       {retry}
     </div>
   );

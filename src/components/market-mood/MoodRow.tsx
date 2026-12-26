@@ -4,7 +4,7 @@ import { Suspense, type ReactNode } from 'react';
 import { ICON, IconTile } from '@/components/ScreenKit';
 import { MoodArcSmall } from '@/components/market-mood/MoodPictures';
 import { dayLabel } from '@/lib/local-day';
-import { moodWord } from '@/lib/market-mood/mood';
+import { moodWord, sourcesOf } from '@/lib/market-mood/mood';
 import { readMarketMood, type MoodRead } from '@/lib/market-mood/read';
 
 /** The row's edge: the link, its tile and its arrow are there from the first paint and never replaced. */
@@ -30,7 +30,7 @@ function Words({ read }: { read?: MoodRead }) {
     <>
       <span className="min-w-0 flex-1">
         <span className="block whitespace-nowrap text-body font-semibold text-ink">Market mood</span>
-        <span className="block text-small text-ink-3">US shares</span>
+        <span className="block text-small text-ink-3">US shares{mood && reading !== null ? `, ${sourcesOf(mood).replace('Yahoo Finance', 'Yahoo')}` : null}</span>
         <span className="block whitespace-nowrap text-small text-ink-3">{when}</span>
       </span>
       {reading === null ? null : (

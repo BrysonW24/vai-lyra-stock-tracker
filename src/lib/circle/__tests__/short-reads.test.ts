@@ -58,12 +58,15 @@ function board(ms: number, west: string, east = west) {
 }
 
 const story = (title: string, path: string, published_at: string): Row => ({ title, source: 'Example Wire', url: `https://news.example.test/${path}`, published_at, created_at: published_at });
+/** The news worker's tags for the stories, each naming one of the companies the messages take news about. */
+const tags = (stories: Row[]): Row[] => stories.map(({ title, source, published_at }) => ({ ticker: 'NVDA', headline: title, source, published_at }));
 const bar = (symbol: string, candle_time: string, close: number): Row => ({ symbol, candle_time, timeframe: '1h', signal_status: 'no_setup', signal_score: 40, raw_payload: { close } });
 
 /** What the app's database holds: the names, Monday's and Friday's closes, and the stories given. */
 function market(stories: Row[] = []): Record<string, Row[]> {
   return {
     news_items: stories,
+    ticker_news_map: tags(stories),
     stock_tickers: [
       { symbol: 'KSTL', company_name: 'Kestrel Micro', industry: null, is_active: true },
       { symbol: 'NVRB', company_name: 'Norvale Robotics', industry: null, is_active: true },
@@ -476,7 +479,8 @@ describe('the read for connected accounts, switched on', () => {
   beforeEach(() => vi.stubEnv('ACCOUNT_READS_ENABLED', '1'));
 
   it('sends the short read at the person’s own time, with their names, the stop button and a history record', async () => {
-    const h = account(accounts([{ id: '1' }], { news_items: [story('Chip equipment makers win relief from new export rules', 'chips', '2026-12-21T12:00:00Z')] }));
+    const stories = [story('Chip equipment makers win relief from new export rules', 'chips', '2026-12-21T12:00:00Z')];
+    const h = account(accounts([{ id: '1' }], { news_items: stories, ticker_news_map: tags(stories) }));
     const result = await sendAccountReads(TUE_NINE, h.io(TUE_NINE, '2026-12-21'));
     expect(result).toMatchObject({ status: 'sent', delivered: 1, short: 1, ownNotes: 0 });
     const read = h.sent[0]!;
@@ -530,9 +534,11 @@ describe('the read for connected accounts, switched on', () => {
 
   it('says once that the look is new to a person whose earlier reads were the older ones, and counts new from their last read', async () => {
     const older = { id: 'old-1', user_id: '1', type: 'market_read', dedupe_key: 'market_read:evening:2026-12-21:1', payload: {}, created_at: '2026-12-21T10:00:00Z' };
+    const stories = [story('Robot makers report record orders from car plants', 'robots', '2026-12-22T03:00:00Z')];
     const h = account(
       accounts([{ id: '1' }], {
-        news_items: [story('Robot makers report record orders from car plants', 'robots', '2026-12-22T03:00:00Z')],
+        news_items: stories,
+        ticker_news_map: tags(stories),
         notification_events: [older],
         notification_deliveries: [{ event_id: 'old-1', user_id: '1', channel: 'telegram', status: 'sent' }],
       }),

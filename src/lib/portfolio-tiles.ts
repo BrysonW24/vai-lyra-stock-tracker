@@ -6,7 +6,7 @@
  * exchange rate is needed, and one holding that cannot be drawn never costs another its line.
  */
 import type { HoldingTile, SeriesSlot } from '@/components/ScreenKitCharts';
-import { formatCurrency } from '@/lib/format';
+import { formatSharePrice } from '@/lib/format';
 import { DAY_NOT_KNOWN, moveWithDay } from '@/lib/home-words';
 import { dayOfWeekWords, signedPct, WHY } from '@/lib/portfolio-first-card';
 import { holdingLines, type ClosesBySymbol, type HoldingLine, type LineSpan, type NotInLine } from '@/lib/portfolio-lines';
@@ -113,7 +113,7 @@ export function tilesCard({ holdings, order, closes, span, slotOf, moveOf, whenO
       // A line that starts inside the period says from when: its percent is not the whole period's.
       ...(line ? { since: signedPct(line.changePct), note: under(line, short) } : noLine(read?.leftOut[0]?.reason ?? 'closes', lots)),
       sinceTone: line ? tone(line.changePct) : 'flat',
-      price: priced ? formatCurrency(priced.currentPrice, currencyOf(priced)) : 'Not priced',
+      price: priced ? formatSharePrice(priced.currentPrice, currencyOf(priced)) : 'Not priced',
       // The day's name is cut to three letters so the move and its day stay on one line.
       day: dayWords,
       // Green or red only where the move itself is printed.

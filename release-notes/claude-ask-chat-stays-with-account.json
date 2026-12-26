@@ -1,0 +1,8 @@
+{
+  "title": "A chat stays with the account it was for",
+  "highlights": [
+    "The chat kept on the Ask page is only ever shown to the account it was given to.",
+    "If Lyra can't tell who is signed in, the chat is not kept once you leave the page."
+  ],
+  "bump": "patch"
+}

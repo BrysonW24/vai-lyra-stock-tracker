@@ -11,7 +11,7 @@ import { SKELETON } from '@/components/phone/Figure';
 import { tradeDay, tradePrice, useTradeLogs, type HoldingTrade } from '@/components/trades/useTradeLogs';
 import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { dateWords } from '@/lib/date-words';
-import { formatCurrency, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
+import { formatNumber, formatSharePrice, formatSignedPercent, formatWholeMoney } from '@/lib/format';
 import type { PastSetup, Pattern, PatternChart, PracticeRead } from '@/lib/practice';
 import { listingOf } from '@/lib/price-as-of';
 import { tradeCurrency } from '@/lib/symbols';
@@ -76,7 +76,10 @@ function PastChart({ symbol, company, closes, from, to, feed }: Omit<PatternChar
   const first = closes[0]!;
   const currency = tradeCurrency(symbol);
   // Whole prices only where two gridlines, at least 1% apart, cannot round to the same one.
-  const price = (value: number) => (first < 100 ? formatCurrency(value, currency) : formatWholeCurrency(value, currency));
+  const price = (value: number) => (first < 100 ? formatSharePrice(value, currency) : formatWholeMoney(value, currency));
+  // The scale has no room for "US$1,234", so it is plain numbers, as on the stock page, and the line under it names the money.
+  const mark = (value: number) => formatNumber(value, first < 100 ? 2 : 0);
+  const inMoney = currency === 'USD' ? ' in US$' : currency === 'AUD' ? ' in A$' : '';
   // The chart is drawn as the change from its first close, and its scale is printed as the prices those are.
   const words = `${symbol} hourly closes, past data, ${day(from, symbol)} to ${day(to, symbol, true)}: starts at ${price(first)}, lowest ${price(Math.min(...closes))}, highest ${price(Math.max(...closes))}, ends at ${price(closes[closes.length - 1]!)}.`;
   return (
@@ -89,9 +92,9 @@ function PastChart({ symbol, company, closes, from, to, feed }: Omit<PatternChar
           own={closes.map((close) => (close / first - 1) * 100)}
           days={[day(from, symbol), day(to, symbol, true)]}
           label={words}
-          format={(change) => price(first * (1 + change / 100))}
+          format={(change) => mark(first * (1 + change / 100))}
         />
-        <p className="mt-[4px] text-xs text-ink-3">{`Hourly closes: ${feed ?? 'the feed was not kept'}`}</p>
+        <p className="mt-[4px] text-xs text-ink-3">{`Hourly closes${inMoney}: ${feed ?? 'the feed was not kept'}`}</p>
       </div>
     </>
   );

@@ -17,6 +17,12 @@ bar, immature windows are NOT labels, a series that goes dark mid-window is the 
 Barrier-resolved rows are written immediately; unresolved rows wait (upsert refines nothing until
 there is something honest to write).
 
+Taking turns: reading a company's price history takes over half a second and the ledger names about 300
+more companies a night, so reading all of them every night outgrew the job's 30 minutes (Dec 2026). Each
+night reads the next NAMES_A_NIGHT companies in ticker order, from where the last run stopped, so the ones
+unchecked longest always come first. Outcomes and the place reached are saved every SAVE_EVERY companies.
+Waiting a turn loses nothing: the label is worked out from the whole price path, whenever it is read.
+
 Run: python -m workers.emerging_winner.outcome_job (scheduled by nightly-maintenance.yml).
 Demo-safe: no Supabase configured = clean no-op.
 """
@@ -26,6 +32,8 @@ import datetime as dt
 import logging
 import os
 import sys
+import time
+from typing import Callable
 
 from . import history_source as hs
 from .dataset import HORIZON_TRADING_DAYS
@@ -37,6 +45,16 @@ logger = logging.getLogger("emerging_winner.outcome_job")
 # Ledger predictions younger than this cannot possibly have a resolved window worth checking daily
 # bars for - skip the fetch entirely (a +100% first touch CAN resolve any time, so keep it short).
 MIN_AGE_DAYS_TO_CHECK = 7
+# About 6 minutes at the 0.6 seconds a company measured on 24 and 25 Dec 2026, and twice the 300 companies a
+# night adds, so every company's turn comes round.
+NAMES_A_NIGHT = 600
+SAVE_EVERY = 50
+# Never past the job's 26th minute of 30 (EW_JOB_STARTED, set by nightly-maintenance.yml), however long scoring
+# took, nor longer than 10 minutes in all.
+MARK_SECONDS = 10 * 60
+JOB_SECONDS = 26 * 60
+# This many companies in a row that Yahoo would not answer for: it is refusing, so stop for the night.
+REFUSALS_IN_A_ROW = 10
 
 
 def mature_prediction(predicted_at: str, bars: list, *, data_end: str) -> dict | None:
@@ -71,6 +89,64 @@ def mature_prediction(predicted_at: str, bars: list, *, data_end: str) -> dict |
     }
 
 
+def tonights_names(names: list[str], after: str) -> list[str]:
+    """The companies to read tonight: those after the last one read, in ticker order, then round to the start."""
+    ordered = sorted(names)
+    return ([n for n in ordered if n > after] + [n for n in ordered if n <= after])[:NAMES_A_NIGHT]
+
+
+def seconds_left(job_started: str, now: float) -> float:
+    """How long marking may take, given when the whole job started (seconds since 1970, or empty by hand)."""
+    try:
+        return min(MARK_SECONDS, float(job_started) + JOB_SECONDS - now)
+    except ValueError:
+        return MARK_SECONDS
+
+
+def mark(
+    repo: EmergingWinnerRepo,
+    todo: dict[str, list[dict]],
+    after: str,
+    today: str,
+    keep_place: Callable[[str], None],
+    stop_at: float,
+    clock: Callable[[], float] = time.monotonic,
+) -> tuple[int, int]:
+    """Read tonight's companies and save what has matured. Returns (companies read, outcomes written).
+
+    `keep_place` is told the last company dealt with, only once its outcomes are saved. One that Yahoo has
+    nothing for, or whose prices cannot be labelled, waits for its next turn: it never holds up the rest."""
+    names = tonights_names(list(todo), after)
+    rows: list[dict] = []
+    read = written = refused = 0
+    for position, symbol in enumerate(names, start=1):
+        if clock() >= stop_at:
+            logger.warning("outcomes: out of time after %d of tonight's %d companies; the next run goes on from there", read, len(names))
+            break
+        bars = hs.fetch_yfinance_history(symbol)
+        hs.polite_sleep(0.2)
+        read = position
+        refused = refused + 1 if bars is None else 0
+        try:
+            for prediction in todo[symbol] if bars else []:
+                outcome = mature_prediction(str(prediction.get("predicted_at")), bars, data_end=today)
+                if outcome is not None:
+                    rows.append({"prediction_id": prediction.get("id"), "symbol": symbol, **outcome})
+        except Exception as exc:  # noqa: BLE001 - one company's odd prices must not stop the night
+            logger.warning("outcomes: %s could not be labelled (%s)", symbol, type(exc).__name__)
+        if position % SAVE_EVERY == 0:
+            written += repo.save_outcomes(rows)
+            rows = []
+            keep_place(symbol)
+        if refused == REFUSALS_IN_A_ROW:
+            print(f"::warning::Yahoo gave no prices for {refused} companies in a row, so marking past picks stopped early.")
+            break
+    if read % SAVE_EVERY:
+        written += repo.save_outcomes(rows)
+        keep_place(names[read - 1])
+    return read, written
+
+
 def main() -> int:
     repo = EmergingWinnerRepo()
     if not repo.enabled:
@@ -96,29 +172,23 @@ def main() -> int:
                     len(predictions), len(have_outcome))
         return 0
 
-    bars_by_symbol: dict[str, list] = {}
-    rows: list[dict] = []
-    checked = 0
+    by_symbol: dict[str, list[dict]] = {}
     for p in todo:
-        sym = str(p.get("symbol", "")).upper()
-        if not sym:
-            continue
-        if sym not in bars_by_symbol:
-            fetched = hs.fetch_yfinance_history(sym)
-            bars_by_symbol[sym] = fetched if fetched else []
-            hs.polite_sleep(0.2)
-        bars = bars_by_symbol[sym]
-        checked += 1
-        if not bars:
-            continue  # unfetchable tonight - try again tomorrow, never guess
-        outcome = mature_prediction(str(p.get("predicted_at")), bars, data_end=today.isoformat())
-        if outcome is None:
-            continue  # still maturing
-        rows.append({"prediction_id": p.get("id"), "symbol": sym, **outcome})
+        symbol = str(p.get("symbol") or "").upper()
+        if symbol:
+            by_symbol.setdefault(symbol, []).append(p)
 
-    written = repo.save_outcomes(rows)
-    logger.info("outcomes: checked %d predictions across %d symbols -> %d matured rows written",
-                checked, len(bars_by_symbol), written)
+    after = repo.marking_place()
+    run_id = repo.start_marking()
+    try:
+        stop_at = time.monotonic() + seconds_left(os.environ.get("EW_JOB_STARTED", ""), time.time())
+        read, written = mark(repo, by_symbol, after, today.isoformat(), lambda last: repo.keep_marking_place(run_id, last), stop_at)
+    except Exception:
+        repo.finish_marking(run_id, "failed")
+        raise
+    repo.finish_marking(run_id, "success")
+    logger.info("outcomes: read %d of %d companies with a pick still open -> %d matured rows written",
+                read, len(by_symbol), written)
     return 0
 
 

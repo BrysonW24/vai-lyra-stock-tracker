@@ -1,14 +1,16 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import { ChevronRight, Info, Play } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { ChevronDown, ChevronRight, Info, Play } from 'lucide-react';
 import { Action, ICON, Tag, kitLabelClass, ListCard } from '@/components/ScreenKit';
 import { CheckDots, SplitBar } from '@/components/ScreenKitCharts';
 import { Sheet } from '@/components/ScreenKitForms';
 import { LabSelect, LabOptionList, type LabOption } from '@/components/models/lab/LabSelect';
+import { Funnel, funnelCounts } from '@/components/models/lab/RunTimeline';
 import { LogoTile } from '@/components/LogoTile';
 import type { AiCompany } from '@/lib/ai/companies';
 import {
+  buildRun,
   LAB_MODELS,
   UNIVERSES,
   MARKETS,
@@ -29,9 +31,10 @@ import {
 } from '@/lib/models/lab';
 
 /**
- * The question a Model Lab run asks, as learn-model-lab-v3.html draws it: five rows (Model, Outcome,
- * Theme, Universe, Data sources), each opening a sheet that holds every control it had before, the data
- * sources as one bar (on, limited, not connected), then the one Run button. Every availability state shown here is read from lab.ts; nothing is invented in
+ * The way into a Model Lab run: the funnel frame 3 of learn-model-lab-v3.html draws, for the question as it
+ * stands, then the one Run button. The question's five rows (Model, Outcome, Theme, Universe, Data sources)
+ * wait behind "Change the question", each opening a sheet that holds every control it had before, with the
+ * data sources as one bar (on, limited, not connected). Every availability state shown here is read from lab.ts; nothing is invented in
  * this file.
  */
 
@@ -152,17 +155,49 @@ function SheetLabel({ children, clear }: { children: string; clear?: () => void 
   );
 }
 
+/**
+ * What is left at each point for this question, counted by the run itself over data already loaded, so it always
+ * matches what Run then shows. A market no run covers yet, a question none of them fits, or one that cannot
+ * be counted says which it is and draws no bars.
+ */
+function QuestionFunnel({ config, data, model }: { config: LabConfig; data: RunData; model: LabModel }) {
+  const summary = useMemo(() => {
+    try {
+      return buildRun(config, data).summary;
+    } catch {
+      // Run says at which step it stops; here there is only nothing to draw.
+      return null;
+    }
+  }, [config, data]);
+  const title = `What this question leaves${summary?.illustrative ? ' · sample set' : ''}`;
+  if (!summary || summary.reviewed === 0) {
+    const market = marketFor(config.market);
+    const none = market.live ? 'No company fits this question.' : `Model Lab does not cover this market yet: ${market.label}.`;
+    return (
+      <ListCard title={title} titleLook="label">
+        <li className="pb-[12px] text-sub text-ink-2">{summary ? none : 'This could not be counted.'}</li>
+      </ListCard>
+    );
+  }
+  return <Funnel title={title} counts={funnelCounts(model.family, summary, () => true)} source={summary.source} />;
+}
+
 export function ConfigurePanel({
   config,
   data,
   onChange,
   onRun,
+  changing,
+  onChanging,
   engineRan = false,
 }: {
   config: LabConfig;
   data: RunData;
   onChange: (patch: Partial<LabConfig>) => void;
   onRun: () => void;
+  /** The question's rows are open. The page holds this, so they are as they were left after a run. */
+  changing: boolean;
+  onChanging: (open: boolean) => void;
   /** This site has a stored engine run, so the engine's models read as switched on. */
   engineRan?: boolean;
 }) {
@@ -217,6 +252,10 @@ export function ConfigurePanel({
   const themeValue =
     config.verticals.length === 0 ? 'Any' : config.verticals.length === 1 ? config.verticals[0] : `${config.verticals.length} chosen`;
 
+  // What is asked for, in a line: only what narrows it, since the Run button names the model.
+  const firstOutcome = model.outcomes.find((o) => o.runnable) ?? model.outcomes[0];
+  const asked = [universeValue, ...(config.verticals.length ? [themeValue] : []), ...refine, ...(outcome.key === firstOutcome.key ? [] : [outcome.label])].join(' · ');
+
   // The shared availability catalogue, in a stable display order. States come from lab.ts.
   const allSources = Object.keys(SOURCE_DISPLAY)
     .map((k) => DATA_SOURCES[k])
@@ -240,33 +279,54 @@ export function ConfigurePanel({
 
   return (
     <div className="space-y-3">
+      <QuestionFunnel config={config} data={data} model={model} />
+
       <ListCard title="The question" titleLook="label">
-        <QuestionRow name="Model" value={model.name} onOpen={() => setSheet('model')} />
-        <QuestionRow name="Outcome" value={outcome.label} onOpen={() => setSheet('outcome')} />
-        <QuestionRow name={themeName} value={themeValue} onOpen={() => setSheet('theme')} />
-        <QuestionRow
-          name="Universe"
-          value={universeValue}
-          second={refine.length ? refine.join(' · ') : undefined}
-          onOpen={() => setSheet('universe')}
-        />
-        <QuestionRow
-          name="Data sources"
-          value={String(allSources.length)}
-          second={sourcesSecond}
-          onOpen={() => setSheet('sources')}
-        >
-          <div className="pb-[12px]">
-            <SplitBar
-              label={`Data sources: ${sourcesSecond}`}
-              parts={[
-                { name: 'On', share: on, tone: 'ink' },
-                { name: 'Limited', share: limited, tone: 'other' },
-                { name: 'Not connected', share: missing, tone: 'off' },
-              ]}
+        <li className="border-b border-line last:border-b-0">
+          <button
+            type="button"
+            aria-expanded={changing}
+            aria-label={`Change the question, ${asked}`}
+            onClick={() => onChanging(!changing)}
+            className="flex min-h-[52px] w-full items-center gap-3 py-1.5 text-left"
+          >
+            <span className="flex min-w-0 flex-1 flex-col justify-center">
+              <span className="text-[16px] font-semibold leading-6 text-ink">Change the question</span>
+              <span className="block break-words text-xs text-ink-3">{asked}</span>
+            </span>
+            <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${changing ? 'rotate-180' : ''}`} />
+          </button>
+        </li>
+        {changing ? (
+          <>
+            <QuestionRow name="Model" value={model.name} onOpen={() => setSheet('model')} />
+            <QuestionRow name="Outcome" value={outcome.label} onOpen={() => setSheet('outcome')} />
+            <QuestionRow name={themeName} value={themeValue} onOpen={() => setSheet('theme')} />
+            <QuestionRow
+              name="Universe"
+              value={universeValue}
+              second={refine.length ? refine.join(' · ') : undefined}
+              onOpen={() => setSheet('universe')}
             />
-          </div>
-        </QuestionRow>
+            <QuestionRow
+              name="Data sources"
+              value={String(allSources.length)}
+              second={sourcesSecond}
+              onOpen={() => setSheet('sources')}
+            >
+              <div className="pb-[12px]">
+                <SplitBar
+                  label={`Data sources: ${sourcesSecond}`}
+                  parts={[
+                    { name: 'On', share: on, tone: 'ink' },
+                    { name: 'Limited', share: limited, tone: 'other' },
+                    { name: 'Not connected', share: missing, tone: 'off' },
+                  ]}
+                />
+              </div>
+            </QuestionRow>
+          </>
+        ) : null}
       </ListCard>
 
       {/* The one primary action, 44px as the render's .btn. Sticky above the phone's tab bar so it never scrolls away. */}

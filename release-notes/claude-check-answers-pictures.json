@@ -1,0 +1,8 @@
+{
+  "title": "Check your setup answers asks one picture question",
+  "highlights": [
+    "How long you hold is now one tap, in place of the style and time frame questions.",
+    "Your saved answer shows beside it, and nothing changes until you press Save."
+  ],
+  "bump": "patch"
+}

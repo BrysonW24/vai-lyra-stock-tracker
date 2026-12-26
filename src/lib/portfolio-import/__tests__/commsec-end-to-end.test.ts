@@ -365,6 +365,46 @@ describe('CommSec files chosen together', () => {
     expect(result.notes).toContain('3 trades that were in more than one file are counted once.');
   });
 
+  it('says how many trades were read, with one in both files counted once', async () => {
+    expect((await readOk([CONFIRMED])).tradeCount).toBe(3);
+    expect((await readOk([CONFIRMED, LEDGER])).tradeCount).toBe(3);
+  });
+
+  it('gives no number of trades for a list of what is held, and no day bought', async () => {
+    const held = await readOk([csv('Holdings.csv', ['Code,Avail Units,Purchase($),Last($)', 'CBA,10,100.000,120.000'])]);
+    expect(held.rows).toEqual([{ symbol: 'CBA.AX', quantity: 10, averageBuyPrice: 100, brokerageFee: 0 }]);
+    expect(held).not.toHaveProperty('tradeCount');
+  });
+
+  it('counts the trades alone when a list of what is held is chosen with them', async () => {
+    const elsewhere = csv('Holdings.csv', ['Code,Quantity,Average Price', 'WES,5,60', 'TLS,100,4', 'ANZ,20,30']);
+    const both = await readOk([CONFIRMED, elsewhere]);
+    expect(both.rows.map(({ symbol }) => symbol)).toEqual(expect.arrayContaining(['CBA.AX', 'BHP.AX']));
+    expect(both.rows).toHaveLength(5);
+    expect(both.tradeCount).toBe(3);
+  });
+
+  it.each([
+    ['with no trades in it adds none', [], 3],
+    ['with trades of its own gives no number, as one may be in both', [
+      'Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,Quantity,T. Price,Proceeds,Comm/Fee',
+      'Trades,Data,Order,Stocks,USD,MSFT,"2026-02-03, 10:00:00",5,400,-2000,-1',
+    ], undefined],
+  ])('an Interactive Brokers statement chosen with them, %s', async (_, trades, expected) => {
+    const statement = csv('Activity.csv', [
+      'Statement,Header,Field Name,Field Value',
+      'Statement,Data,Title,Activity Statement',
+      'Statement,Data,Period,"January 1, 2026 - December 24, 2026"',
+      'Open Positions,Header,DataDiscriminator,Asset Category,Currency,Symbol,Quantity,Mult,Cost Price,Cost Basis',
+      'Open Positions,Data,Summary,Stocks,USD,MSFT,5,1,400.2,2001',
+      'Open Positions,Data,Summary,Stocks,USD,AAPL,2,1,200,400',
+      ...trades,
+    ]);
+    const both = await readOk([CONFIRMED, statement]);
+    expect(both.rows.map(({ symbol }) => symbol)).toEqual(expect.arrayContaining(['CBA.AX', 'BHP.AX', 'MSFT', 'AAPL']));
+    expect(both.tradeCount).toBe(expected);
+  });
+
   it('a trade the two files date two days apart is still one trade, by its confirmation number', async () => {
     // The cash account is not confirmed to date a trade by the day it traded and not the day it settled.
     const traded = confirmations('120000030,N150000030,03/02/2026,B,CBA,10,100.000,10.00,1010.00,05/02/2026,Confirmed');

@@ -29,6 +29,7 @@ describe('a filing title', () => {
   it('keeps a current report that names no item, and an item the table does not know, in the read\'s own words', () => {
     expect(filingTitle('8-K', filingCovers('8-K', ''))).toBe('Current report');
     expect(filingTitle('8-K', filingCovers('8-K', '4.01'))).toBe('Item 4.01');
+    expect(filingTitle('8-K', filingCovers('8-K', '3.02'))).toBe('Unregistered share sale');
     expect(filingTitle('8-K', filingCovers('8-K', '5.02,4.01'))).toBe('Director or officer change, item 4.01');
   });
 

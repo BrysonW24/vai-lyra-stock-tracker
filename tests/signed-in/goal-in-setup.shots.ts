@@ -4,7 +4,7 @@ import { reader, signIn } from './session';
 
 /**
  * The goal question in setup, for an account that has not set up yet, in Chromium and in WebKit. It is asked after
- * what you own and before alerts, and the bar says Optional. Pictures land in signed-in-pictures/goal-in-setup.
+ * what you own and before the last screen, and it can be skipped. Pictures land in signed-in-pictures/goal-in-setup.
  */
 test.use({ hasTouch: true });
 
@@ -17,17 +17,17 @@ const faults = (page: Page) => page.evaluate(() => {
   };
 });
 
-const bar = (page: Page) => page.getByRole('progressbar', { name: 'Question' });
-/** Every question before the goal is skipped. Skip is drawn before it works, so it is pressed until the goal opens. */
+const bar = (page: Page) => page.getByRole('progressbar', { name: 'Setup' });
+/** What you own is skipped. Skip is drawn before it works, so it is pressed until the goal opens. */
 async function toTheGoal(page: Page) {
   await signIn(page, reader('starting-reader@example.test'));
   await page.goto('/onboarding');
   await expect(bar(page)).toBeVisible();
   await expect(async () => {
-    if ((await bar(page).getAttribute('aria-valuetext')) !== 'Optional') await page.getByRole('button', { name: 'Skip', exact: true }).click({ timeout: 2_000 });
-    await expect(bar(page)).toHaveAttribute('aria-valuetext', 'Optional', { timeout: 1_000 });
+    if ((await bar(page).getAttribute('aria-valuetext')) !== '4 of 5') await page.getByRole('button', { name: 'Skip', exact: true }).click({ timeout: 2_000 });
+    await expect(bar(page)).toHaveAttribute('aria-valuetext', '4 of 5', { timeout: 1_000 });
   }).toPass({ timeout: 60_000 });
-  await expect(page.getByRole('heading', { name: /Your goal/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your goal' })).toBeVisible();
 }
 const shot = async (page: Page, name: string, project: string, width: number) => {
   expect(await faults(page), `${name} at ${width}`).toEqual({ sideways: 0, small: [] });
@@ -35,7 +35,7 @@ const shot = async (page: Page, name: string, project: string, width: number) =>
 };
 
 for (const width of [320, 375, 430, 1280]) {
-  test(`setup asks an account about its goal before alerts at ${width}`, async ({ page }, { project }) => {
+  test(`setup asks an account about its goal at ${width}`, async ({ page }, { project }) => {
     await page.setViewportSize({ width, height: 800 });
     await toTheGoal(page);
     // The boxes are there, with nothing typed. This account has no currency saved, so that is asked first.
@@ -44,9 +44,11 @@ for (const width of [320, 375, 430, 1280]) {
     await expect(page.getByRole('group', { name: 'Your currency' })).toBeVisible();
     await shot(page, 'goal-question', project.name, width);
 
-    // Skip leaves it for later and goes on to alerts.
+    // Skip leaves it for later and goes on to the last screen.
     await page.getByRole('button', { name: 'Skip', exact: true }).click();
-    await expect(page.getByRole('heading', { name: /Do you want alerts\?/ })).toBeVisible();
+    await expect(bar(page)).toHaveAttribute('aria-valuetext', '5 of 5');
+    await expect(page.getByRole('button', { name: 'Open Home', exact: true })).toBeVisible();
+    await shot(page, 'last-screen', project.name, width);
   });
 }
 

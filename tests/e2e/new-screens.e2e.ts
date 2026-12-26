@@ -136,7 +136,7 @@ test.describe('new screens on a phone', () => {
       return route.fulfill({ json: { ok: true, data: { id: 'w1' } } });
     });
     await page.goto('/');
-    const ask = page.getByRole('button', { name: /^(Open )?Ask Lyra$/ }).filter({ visible: true }).first();
+    const ask = page.locator('[data-count="ask-open"]').filter({ visible: true }).first();
     await started(ask);
     await ask.click();
     await page.getByRole('textbox', { name: 'Message to Lyra' }).fill('Tell me if NVDA drops below $150');
@@ -148,7 +148,7 @@ test.describe('new screens on a phone', () => {
     await page.getByRole('button', { name: 'Confirm', exact: true }).click();
     // This build has no account behind it, so nothing is sent and the card says why. The save itself and its
     // undo are in price-alert-card.test.tsx.
-    await expect(log.getByText(/sign in to save NVDA to your real watchlist/)).toBeVisible();
+    await expect(log.getByText(/Sign in to save NVDA to your watchlist/)).toBeVisible();
     await shot(page, '5-typed-alert-needs-an-account');
     await read('typed alert', log);
     expect(saved).toEqual([]);

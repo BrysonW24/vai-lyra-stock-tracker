@@ -48,7 +48,26 @@ import { EVERYONE, fromRecord, NEW_LOOK, nextRecord, sydneyDay, withFullRead, ty
 import type { CircleMember, CircleStore, ReadKind } from './store';
 import { rateKeyboard } from './ui';
 
+/** Where a read had got to, in fixed words, so a stopped read can say which step it stopped at. Never who or what. */
+export type ReadStep =
+  | 'start'
+  | 'check_if_sent'
+  | 'list_members'
+  | 'list_owners'
+  | 'read_markets'
+  | 'write_read'
+  | 'keep_read'
+  | 'prepare_copies'
+  | 'claim_copy'
+  | 'send_copy'
+  | 'record_copy'
+  | 'mark_read_sent'
+  | 'accounts'
+  | 'goal';
+
 export interface BroadcastIo {
+  /** Told each step as it begins. */
+  step?: (step: ReadStep) => void;
   /** Dated, sourced events for "take a look" cues, and their count. Absent = no cues. */
   cues?: { events: () => Promise<CueEvent[]>; count?: (metric: 'accepted' | 'failed') => Promise<unknown> | unknown };
   store: CircleStore;
@@ -146,24 +165,31 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   if (!io.circleOn) return { ...empty, status: 'circle_off' };
   const scheduled = !rehearsal && !force;
   if (scheduled && lateBy < 0) return { ...empty, status: 'too_early' };
+  io.step?.('check_if_sent');
   if (scheduled && (await io.store.isClaimed(`read-done:${readId}`))) return { ...empty, status: 'already_sent' };
 
+  io.step?.('list_members');
   const everyone = await io.store.members();
+  io.step?.('list_owners');
   const owners = new Set(await io.store.ownerIds());
   const recipients = rehearsal ? everyone.filter((member) => owners.has(member.chatId)) : everyone.filter((member) => wants(member, kind));
   const toGroup = Boolean(io.groupChatId) && !rehearsal;
   if (!recipients.length && !toGroup) return { ...empty, status: 'no_members' };
 
+  io.step?.('read_markets');
   const snapshot = await io.snapshot();
   if (snapshot.moves.length < MIN_BOARD) return { ...empty, status: 'board_unreadable', missing: snapshot.missing.length };
 
   // Everything slow happens before anything is claimed.
+  io.step?.('write_read');
   const [headlines, ipos] = await Promise.all([io.headlines().catch(() => [] as Headline[]), kind === 'morning' ? io.ipos().catch(() => [] as IpoListing[]) : Promise.resolve([] as IpoListing[])]);
   // The shared read is written once per slot: a later firing of the same slot sends the words the
   // first one wrote. A forced re-send and a rehearsal write afresh.
   const kept = scheduled ? await io.store.lastRead<ComposedRead>().catch(() => null) : null;
   const read: ComposedRead = kept?.readId === readId ? kept : await composeRead({ kind, nowMs, snapshot, headlines, ipos, updatesUrl: io.updatesUrl }, io.writer ?? poolNoteWriter);
+  io.step?.('keep_read');
   if (!rehearsal && read !== kept) await io.store.saveLastRead(read);
+  io.step?.('prepare_copies');
   // The short reads, when switched on: read what every member shares, once. Any failure here means today's read for everyone.
   const short = io.short ? await io.short.prepare(kind, nowMs, { snapshot, headlines }).catch(() => null) : null;
   const hasSydneyRead = short && io.short && !rehearsal ? await io.short.gone(kind, sydneyDay(nowMs), nowMs).catch(() => null) : null;
@@ -205,11 +231,15 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   // Claim one copy right before sending it; give the claim back if the send failed. A send that
   // answers null was held back at the last moment: nothing went, so a scheduled claim is given back.
   const sendOnce = async (claim: string, send: () => Promise<DeliveryRecord | null>): Promise<DeliveryRecord | null> => {
+    io.step?.('claim_copy');
     if (scheduled && !(await claims.claimOnce(claim, ONCE_TTL))) {
       skipped += 1;
       return null;
     }
+    io.step?.('send_copy');
     const result = await send();
+    // From here a copy may have gone.
+    io.step?.('record_copy');
     if (!result) {
       if (scheduled) await claims.releaseOnce(claim);
       return null;
@@ -319,6 +349,7 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
       await nowTold(group);
     }
   }
+  io.step?.('mark_read_sent');
   if (!rehearsal && failed === 0 && !tryLater) await io.store.claimOnce(`read-done:${readId}`, ONCE_TTL);
   return {
     readId,

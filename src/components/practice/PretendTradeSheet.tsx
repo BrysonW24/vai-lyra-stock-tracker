@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { CURRENCY_SETUP_HREF } from '@/components/CurrencyNotSet';
 import { Action, KeyValueLine, KeyValueRow, ListCard, Notice, ReasonTags, TextAction, TickerRow } from '@/components/ScreenKit';
 import { DoneLine, Segmented, Sheet, TextField } from '@/components/ScreenKitForms';
 import { levelOf, levelWrong, moreCouldFix, type LevelSide } from '@/components/practice/level';
@@ -11,7 +12,7 @@ import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 import type { DollarLine } from '@/lib/trading/paper-dollar';
 import { PAPER_BOT_MAX_SHARES } from '@/lib/trading/paper-bot-link';
 import type { PaperIdea } from '@/lib/trading/paper-idea';
-import type { PaperTryChecks, PaperTryFill, PaperTryOffer, PaperTrySize } from '@/lib/trading/paper-try';
+import type { PaperTryChecks, PaperTryFill, PaperTryNoOffer, PaperTryOffer, PaperTrySize } from '@/lib/trading/paper-try';
 
 /**
  * The sheet behind "Try it with pretend money" (mockups/pretend-trade, the founder's yes of 25 Dec 2026). It
@@ -44,11 +45,12 @@ interface Said {
 }
 type Step =
   | { at: 'reading' }
-  | { at: 'stopped'; said: Said; signIn?: boolean }
+  /** What to press next: sign in, set a currency, or nothing but close when trying again now cannot help. */
+  | { at: 'stopped'; said: Said; signIn?: boolean; needsCurrency?: boolean; wait?: boolean }
   | { at: 'ready'; offer: PaperTryOffer }
   | { at: 'done'; shares: number; symbol: string; checks: PaperTryChecks | null };
 
-type Refused = { ok: false; reason?: string; signIn?: boolean };
+type Refused = Partial<PaperTryNoOffer> & { ok: false; signIn?: boolean };
 
 const Small = ({ children }: { children: ReactNode }) => <p className="text-center text-xs text-ink-3">{children}</p>;
 
@@ -102,7 +104,7 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
     if (turn !== asked.current) return;
     if (reply?.answer.ok) return setStep({ at: 'ready', offer: reply.answer });
     const refused = reply?.answer as Refused | undefined;
-    setStep({ at: 'stopped', signIn: refused?.signIn, said: { headline: refused?.reason ?? 'Lyra could not read a price just now, so try again.' } });
+    setStep({ at: 'stopped', signIn: refused?.signIn, needsCurrency: refused?.needsCurrency, wait: refused?.wait, said: { headline: refused?.reason ?? 'Lyra could not read a price just now, so try again.' } });
   }, [symbol]);
 
   // The first tap, and again when the number of shares is changed, once the typing rests.
@@ -190,7 +192,10 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
       ) : step.at === 'stopped' ? (
         <div className="space-y-3">
           <Notice kind="caution" headline={step.said.headline} lines={step.said.lines} />
-          {step.signIn ? <Action block href="/auth/login">Sign in</Action> : <Action block onClick={again}>Try again</Action>}
+          {step.signIn ? <Action block href="/auth/login">Sign in</Action>
+            : step.needsCurrency ? <Action block href={CURRENCY_SETUP_HREF}>Set your currency</Action>
+            : step.wait ? <Action block quiet onClick={onClose}>Done</Action>
+            : <Action block onClick={again}>Try again</Action>}
           <Small>No real money and no real order.</Small>
         </div>
       ) : step.at === 'done' ? (
@@ -357,7 +362,8 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
         </>
       );
     }
-    if (!size || !able) return null;
+    // Nothing here can be bought, whatever is pressed: the way on is the practice account, where shares can be sold.
+    if (!size || !able) return <Action block href={PRACTICE}>Open your practice account</Action>;
     return (
       <>
         <div data-total className="whitespace-nowrap text-[16px] leading-6">
@@ -375,7 +381,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
       <ul className={`-mt-2 ${NAME_WHOLE}`}>
         <TickerRow symbol={offer.symbol} company={offer.company} value={moneyNamed(offer.price, currency)} sub={breakBeforeDay(offer.move.text)} subTone={offer.move.tone} />
       </ul>
-      <p data-price-from className="text-xs text-ink-3">Price from {offer.priceFrom}.</p>
+      <p data-price-from className="text-xs text-ink-3">Price from {offer.priceFrom}, {dayInWords(offer.priceDay)}.</p>
       <ReasonTags reasons={offer.reasons} />
       <section aria-label="What could go wrong" className="rounded-card bg-well px-[16px] py-[12px]">
         <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">What could go wrong</h3>
@@ -551,6 +557,7 @@ function DollarView({ offer, rate, size, onBack }: { offer: PaperTryOffer; rate:
           <KeyValueRow label="You pay" value={moneyNamed(size.cost, account)} />
         </ListCard>
       </div>
+      <p data-price-from className="text-xs text-ink-3">Price from {offer.priceFrom}, {dayInWords(offer.priceDay)}.</p>
       <p data-rate-used className="text-xs text-ink-3">
         Rate used: {rateWords(offer, rate.rate)}, Yahoo Finance&apos;s rate for {dayInWords(rate.day)}.
       </p>

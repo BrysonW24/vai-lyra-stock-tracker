@@ -44,13 +44,13 @@ describe('What is new, as drawn', () => {
     expect(rows.map((row) => row.textContent)).toEqual([
       'An officer bought sharesInsider · 10 DecUS$1.0m',
       'Department of EnergyContract · 2 Oct',
-      'Department of DefenseContract · 11 SepUS$48mso far',
+      'Department of DefenseContract · 11 SepUS$48m so far, read 11 Dec',
     ]);
   });
 
   it('a contract says what was bought, in the words of its record', () => {
     render(<WhatIsNewCard items={whatIsNew([{ ...AWARD, purpose: 'Warehouse robots' }])} />);
-    expect(within(screen.getByTestId('ticker-what-is-new')).getByRole('listitem').textContent).toBe('Warehouse robotsContract · Department of Defense · 11\u00a0SepUS$48m so far');
+    expect(within(screen.getByTestId('ticker-what-is-new')).getByRole('listitem').textContent).toBe('Warehouse robotsContract · Department of Defense · 11\u00a0SepUS$48m so far, read 11 Dec');
   });
 
   it('cuts no word of either line, with or without numbered dots', () => {
@@ -122,14 +122,14 @@ describe('the numbered dots on the line and at the start of the rows', () => {
     mocks.closes.mockResolvedValue(CLOSES);
     render(<>{await HowItIsDoing({ symbol: 'NWR' })}{await WhatIsNew({ symbol: 'NWR' })}</>);
     const doing = screen.getByRole('region', { name: 'How it is doing' });
-    expect(within(doing).getAllByRole('button').map((dot) => dot.getAttribute('aria-label'))).toEqual(['1. Department of Defense contract, 11 Sep · US$48m so far', '2. An officer bought shares, 10 Dec · US$1.0m']);
+    expect(within(doing).getAllByRole('button').map((dot) => dot.getAttribute('aria-label'))).toEqual(['1. Department of Defense contract, 11 Sep · US$48m so far, read 11 Dec', '2. An officer bought shares, 10 Dec · US$1.0m']);
     // Newest first; the contract dated by the day its work starts has a row and no dot.
     expect(rowNumbers()).toEqual(['2', null, '1']);
     expect(screen.getByTestId('ticker-what-is-new').querySelectorAll('[data-no-dot]')).toHaveLength(1);
     expect(within(doing).getByRole('list', { name: 'Lines in the chart' }).textContent).toContain('1Its row under What is new');
 
     fireEvent.click(within(doing).getByRole('button', { name: /^1\./ }));
-    expect(doing.querySelector('[data-pin-label]')!.textContent).toBe('Department of Defense contract11 Sep · US$48m so far');
+    expect(doing.querySelector('[data-pin-label]')!.textContent).toBe('Department of Defense contract11 Sep · US$48m so far, read 11 Dec');
     // A month back the contract is off the line: its dot goes, its words go with it, and the other keeps its number.
     fireEvent.click(within(doing).getByRole('radio', { name: '1M' }));
     expect(within(doing).getAllByRole('button').map((dot) => dot.getAttribute('data-pin-press'))).toEqual(['2']);

@@ -7,6 +7,7 @@ import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw, SlidersHorizontal } from 'l
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { HomeGradientProvider } from '@/components/GradientTaken';
 import { HomeCardsProvider, type HomeCards } from '@/components/HomeCard';
+import { PretendTradeHost } from '@/components/practice/PretendTradeHost';
 import { gradientTaken, type GradientHolder } from '@/lib/home-gradient';
 import { HOME_WIDE_QUERY } from '@/lib/home-width';
 import { Sheet } from '@/components/ScreenKitForms';
@@ -209,6 +210,7 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
   return (
     <HomeGradientProvider taken={gradientTaken(gradientHolder, shown)}>
     <HomeCardsProvider value={cards}>
+    <PretendTradeHost>
       {/* The wider gap is for 375 and up. Safari's engine leaves a scroll bar out of that width, so it is asked for from 366:
           else the gap would change, and Refresh move, as a panel hides the bar. */}
       <div className="flex items-center justify-end gap-2 min-[366px]:gap-3">
@@ -350,6 +352,7 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
           </div>
         </div>
       </Sheet>
+    </PretendTradeHost>
     </HomeCardsProvider>
     </HomeGradientProvider>
   );

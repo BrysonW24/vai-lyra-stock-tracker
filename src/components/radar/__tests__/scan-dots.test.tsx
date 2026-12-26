@@ -191,6 +191,11 @@ describe('as a list', () => {
     expect(links.sort()).toEqual(names.map(([symbol]) => symbol).sort());
   });
 
+  it('says where the profits are from, as the dots do', async () => {
+    await draw();
+    expect(document.body.textContent).toContain('Profit: SEC filings, last 12 months');
+  });
+
   it('keeps the scored list with its choices under it', async () => {
     await draw();
     expect(screen.getByRole('group', { name: 'Which names' })).toBeTruthy();

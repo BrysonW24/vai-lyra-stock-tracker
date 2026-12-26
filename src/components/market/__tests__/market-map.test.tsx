@@ -58,9 +58,9 @@ describe('The market on Home', () => {
   });
 
   it('says the prices did not load, with nothing in their place', () => {
-    render(<MarketMapFailed lastRead="at 9:41 pm" />);
+    render(<MarketMapFailed lastScan="at 9:41 pm" />);
     expect(screen.getByRole('alert').textContent).toContain('Nothing is shown in its place.');
-    expect(text()).toContain('Last good read at 9:41 pm');
+    expect(text()).toContain('Last scan at 9:41 pm');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(document.querySelector('[data-heat-tile]')).toBeNull();
   });

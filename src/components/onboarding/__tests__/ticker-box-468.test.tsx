@@ -85,6 +85,45 @@ describe('the setup ticker box (V5B-013)', () => {
     }
   });
 
+  it('names who each holding price came from, and says nothing before there is one', async () => {
+    // As the lookup answers: Yahoo's price, then a close from the licensed ASX feed.
+    const answers = [{ ...CBA, source: 'Yahoo Finance' }, { ...CBA, symbol: 'WES.AX', name: 'Wesfarmers', price: 45.1, asOf: undefined, sessionDate: '2026-12-09', source: 'EODHD · ASX' }];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes('ticker-lookup') ? answers.shift() : {}))));
+    const add = (symbol: string) => {
+      fireEvent.change(box(), { target: { value: symbol } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    };
+    render(<Holdings />);
+    expect(screen.queryByText(/^Prices:/)).toBeNull();
+    add('CBA.AX');
+    expect((await screen.findByText(/^Prices:/)).textContent).toBe('Prices: Yahoo Finance');
+    add('WES.AX');
+    await waitFor(() => expect(screen.getByText(/^Prices:/).textContent).toBe('Prices: Yahoo Finance and EODHD · ASX'));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove CBA.AX' }));
+    expect(screen.getByText(/^Prices:/).textContent).toBe('Prices: EODHD · ASX');
+  });
+
+  it('gives the day and the source of a close that came with no time, on both steps', async () => {
+    // A US close and an ASX one, each with its trading day alone. The day is the exchange's, so it is said as written.
+    for (const [symbol, source] of [['AMD', 'Yahoo Finance'], ['WES.AX', 'EODHD · ASX']] as const) {
+      const close = { ...CBA, symbol, currency: 'USD', price: 45.1, asOf: null, sessionDate: '2026-12-09', source };
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes('ticker-lookup') ? close : {}))));
+      for (const Step of [Watchlist, Holdings]) {
+        render(<Step />);
+        fireEvent.change(box(), { target: { value: symbol } });
+        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        await waitFor(() => expect(document.querySelector('[data-price]')?.textContent).toBe('US$45.10as of 9 Dec'));
+        expect(screen.getByText(/^Prices:/).textContent).toBe(`Prices: ${source}`);
+        cleanup();
+      }
+    }
+  });
+
+  it('names no source for a holding with no price', () => {
+    render(<PortfolioBuilderTable portfolio={[{ symbol: 'CBA.AX', quantity: 3 }]} onChange={() => {}} onNext={() => {}} />);
+    expect(screen.queryByText(/^Prices:/)).toBeNull();
+  });
+
   it('shows no date when the lookup sent none or sent nonsense', () => {
     expect(priceAsOfLabel(null, 'CBA.AX')).toBe('');
     expect(priceAsOfLabel('not a time', 'CBA.AX')).toBe('');

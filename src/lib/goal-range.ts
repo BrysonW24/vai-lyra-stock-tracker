@@ -1,4 +1,4 @@
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 
 /**
  * How far the road to a goal has spread before: real past months of the US share market, replayed over a plan.
@@ -25,6 +25,9 @@ export const HISTORY_CREDIT = {
   name: "Kenneth R. French's data library",
   href: 'https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html',
 };
+
+/** How many made-up markets goal-outcomes.ts deals. With this many, a count near half moves by about 1 in 100 if they are dealt again. */
+export const MARKETS = 2000;
 
 /** The US share market month by month, dividends included. Read on the server only: see us-market-history.ts. */
 export interface MarketHistory {
@@ -68,7 +71,7 @@ export interface RangePoint {
   best: number;
 }
 
-interface Drawn {
+export interface Drawn {
   /** How many stretches of this length fit end to end, sharing no month. */
   separate: number;
   /** The first and last month of the history, as YYYY-MM. */
@@ -90,7 +93,7 @@ export type GoalRange =
   | { status: 'outside_years' }
   | { status: 'unreadable' };
 
-const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
+export const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
 const monthNumber = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1;
 
@@ -101,16 +104,16 @@ function monthAfter(month: string, later: number): string {
 }
 
 /** The middle of a sorted list: halfway between the two middle ones when there is an even number. */
-const middleOf = (sorted: number[]) => (sorted[Math.floor((sorted.length - 1) / 2)]! + sorted[Math.ceil((sorted.length - 1) / 2)]!) / 2;
+export const middleOf = (sorted: number[]) => (sorted[Math.floor((sorted.length - 1) / 2)]! + sorted[Math.ceil((sorted.length - 1) / 2)]!) / 2;
 const monthsIn = (years: number) => Math.round(years * 12);
-const cents = (value: number) => Math.round(value * 100) / 100;
-const isMoney = (value: number) => Number.isFinite(value) && value >= 0;
+export const cents = (value: number) => Math.round(value * 100) / 100;
+export const isMoney = (value: number) => Number.isFinite(value) && value >= 0;
 
 /**
  * Price levels from the month before the first move, one for each move after it. They may stop before the moves
  * do, when a month's prices are not in yet. Null when they start too late, cover no move, or hold a broken level.
  */
-function levelsFor(history: MarketHistory, prices: PriceHistory): number[] | null {
+export function levelsFor(history: MarketHistory, prices: PriceHistory): number[] | null {
   if (!MONTH.test(prices.firstMonth)) return null;
   const from = monthNumber(history.firstMonth) - 1 - monthNumber(prices.firstMonth);
   if (from < 0) return null;
@@ -160,7 +163,7 @@ function replay(history: MarketHistory, plan: RangePlan, prices: PriceHistory | 
 
 /** One stretch starts in every month the history can hold a whole one from. */
 const stretchesIn = (held: number, months: number) => Math.max(0, held - months + 1);
-const drawnFrom = (firstMonth: string, held: number, months: number): Drawn => ({ separate: Math.floor(held / months), firstMonth, lastMonth: monthAfter(firstMonth, held - 1) });
+export const drawnFrom = (firstMonth: string, held: number, months: number): Drawn => ({ separate: Math.floor(held / months), firstMonth, lastMonth: monthAfter(firstMonth, held - 1) });
 
 const lowestFirst = (amounts: number[]) => [...amounts].sort((a, b) => a - b);
 
@@ -204,7 +207,7 @@ export type GoalSpread =
   | Exclude<GoalRange, { status: 'ready' }>;
 
 /** Where a share of a sorted list falls, between the two nearest when it lands on neither. */
-function shareOf(sorted: number[], share: number): number {
+export function shareOf(sorted: number[], share: number): number {
   const at = (sorted.length - 1) * share;
   const below = sorted[Math.floor(at)]!;
   return below + (sorted[Math.ceil(at)]! - below) * (at - Math.floor(at));
@@ -268,7 +271,7 @@ export function rangeWords(plan: RangePlan, planCurrency: string, range: GoalRan
   if (range.status === 'too_short') return { lead: [`US market history here starts in ${since}, so it holds no ${stretchName(months, false)}.`], about: [] };
   if (range.status === 'only_one') return { lead: [`Only one separate ${stretchName(months, false)} to go on, so there's no range to draw.`], about: [] };
 
-  const money = (value: number) => formatWholeCurrency(value, planCurrency);
+  const money = (value: number) => formatWholeMoney(value, planCurrency);
   const long = months >= INFLATION_BESIDE_YEARS * 12;
   const inReal = real?.status === 'ready' ? real : null;
   const main = long && inReal ? inReal : range;

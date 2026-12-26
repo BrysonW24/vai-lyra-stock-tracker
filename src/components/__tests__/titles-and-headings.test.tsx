@@ -101,6 +101,7 @@ describe('one main heading a screen', () => {
     ['/radar', () => import('@/app/radar/page')],
     ['/settings', () => import('@/app/settings/page')],
     ['/story', () => import('@/app/story/page')],
+    ['/ask', () => import('@/app/ask/page')],
     ['/calculators', () => import('@/app/calculators/page')],
     ['/charts', () => import('@/app/charts/page')],
     ['/comparison', () => import('@/app/comparison/page')],

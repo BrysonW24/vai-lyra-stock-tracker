@@ -84,7 +84,7 @@ describe('the day a saved price was from', () => {
   it("names the price's own session, not the day of the tap", () => {
     const text = show({ savedPriceDay: '2026-12-11', savedPriceFinal: true, savedScoreDay: '2026-12-11' });
     expect(text).toContain('When saved, Fri 11 Dec close');
-    expect(text).toContain('score 60 · $100');
+    expect(text).toContain('score 60 · US$100');
   });
 
   it('gives no day to a save from before the day was kept', () => {
@@ -111,7 +111,7 @@ describe('the day a saved price was from', () => {
   });
 
   it('says which close the score counts to beside a price from an open session', () => {
-    expect(show({ savedPriceDay: '2026-12-11', savedPriceFinal: false, savedScoreDay: '2026-12-10' })).toContain('When saved, Fri 11 Dec sessionscore 60 (Thu 10 Dec close) · $100');
+    expect(show({ savedPriceDay: '2026-12-11', savedPriceFinal: false, savedScoreDay: '2026-12-10' })).toContain('When saved, Fri 11 Dec sessionscore 60 (Thu 10 Dec close) · US$100');
     cleanup();
     window.localStorage.clear();
     expect(show({}, { AAA: { ...read.AAA!, priceFinal: false, scoreDay: '2026-12-15' } })).toContain('score 72 (Tue 15 Dec close)');

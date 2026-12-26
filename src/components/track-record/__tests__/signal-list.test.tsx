@@ -97,7 +97,7 @@ describe('Every signal and what happened', () => {
     serve({ [FIRST]: page([signal('old', 'AMD', { time: '2024-03-05T15:00:00Z', timeLocal: 'Tue 5 Mar 10:00 New York', band: 'watchlist_setup', score: null })], 40) });
     await shown();
     open();
-    expect(await screen.findByText('Watchlist setup · Tue 5 Mar 10:00 New York, 2024')).toBeTruthy();
+    expect(await screen.findByText('Forming · Tue 5 Mar 10:00 New York, 2024')).toBeTruthy();
   });
 
   it('says the list is shorter than the count of every signal recorded', async () => {

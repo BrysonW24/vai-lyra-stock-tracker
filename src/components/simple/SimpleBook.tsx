@@ -1,6 +1,6 @@
 'use client';
 
-import { dayLabel, sessionDayWords } from '@/lib/local-day';
+import { dayLabel, localDayIso, sessionDayWords, withinTheWeek } from '@/lib/local-day';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import type { ReactNode } from 'react';
 import { Briefcase } from 'lucide-react';
@@ -16,7 +16,7 @@ import { PRICE_WAIT_MS, useHomeBook, type PriorQuote } from '@/components/simple
 import { moveDayWords, sharedSession } from '@/lib/home-words';
 import { dayMove, type DayMove, type MoveDay } from '@/lib/day-move';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
-import { formatCurrency, formatWholeCurrency } from '@/lib/format';
+import { formatSharePrice, formatWholeMoney } from '@/lib/format';
 
 export { PRICE_WAIT_MS };
 
@@ -25,7 +25,7 @@ function PriorPrices({ rows, refreshing }: { rows: PriorQuote[]; refreshing: boo
   if (rows.length === 0) return null;
   return <div className="space-y-1 text-sm text-ink-2">
     {rows.map((row) => <p key={row.symbol}>
-      {row.symbol}: last known {formatCurrency(row.price, row.currency)} per share; {refreshing ? 'refreshing' : 'latest read failed'}.{' '}
+      {row.symbol}: last known {formatSharePrice(row.price, row.currency)} per share; {refreshing ? 'refreshing' : 'latest read failed'}.{' '}
       <PriceAsOf stamp={row.asOf} symbol={row.symbol} sessionDate={row.sessionDate} source={row.source} />
     </p>)}
     <p>Prior prices are not in the current total.</p>
@@ -123,18 +123,20 @@ export function bookPartMove(
   return read > 0 ? { money: moved.reduce((sum, move) => sum + move.money, 0), read, of: uniqueNames(holdings).length, unread } : null;
 }
 
+const NEW_YORK = 'America/New_York';
+
 /**
  * The S&P 500's move over its latest session, to set beside the book's own. Only a figure that was
  * read counts: the bundled example figures show on the demo tour alone, and say they are a sample.
  * Null is "not known", which the card says in words: never a zero standing in for it.
  */
-export function indexMove(market: Pick<MarketContextSnapshot, 'sp500ChangePct' | 'source' | 'days' | 'movingAt'> | undefined, demo: boolean): { pct: number; sample: boolean; day?: string } | null {
+export function indexMove(market: Pick<MarketContextSnapshot, 'sp500ChangePct' | 'source' | 'days' | 'movingAt'> | undefined, demo: boolean): { pct: number; sample: boolean; day?: string; /** The New York day of a session that had not finished when it was read. */ movingDay?: string } | null {
   if (!market || market.source === 'unavailable') return null;
   if (market.source === 'sample' && !demo) return null;
   const pct = market.sp500ChangePct;
   return typeof pct === 'number' && Number.isFinite(pct)
-    // Its own trading day, once that session has closed. While it is moving, no day is claimed.
-    ? { pct, sample: market.source === 'sample', ...(market.days?.sp500 && !market.movingAt?.sp500 ? { day: market.days.sp500 } : {}) }
+    // Its own trading day once that session has closed. One read while it moved is that day so far, never its close.
+    ? { pct, sample: market.source === 'sample', ...(market.days?.sp500 && !market.movingAt?.sp500 ? { day: market.days.sp500 } : market.movingAt?.sp500 ? { movingDay: localDayIso(new Date(market.movingAt.sp500), NEW_YORK) } : {}) }
     : null;
 }
 
@@ -235,10 +237,11 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
   const session = sharedSession(sources);
   const side = (amount: number) => (amount > 0 ? ('up' as const) : amount < 0 ? ('down' as const) : ('flat' as const));
   // Worked from the figure as printed, so a move that prints as nought is neither green nor red, and has no sign.
-  const money = `${Math.round(moved) > 0 ? '+' : Math.round(moved) < 0 ? '-' : ''}${formatWholeCurrency(Math.abs(moved), book.currency)}`;
+  const money = `${Math.round(moved) > 0 ? '+' : Math.round(moved) < 0 ? '-' : ''}${formatWholeMoney(Math.abs(moved), book.currency)}`;
   const tone = doubted ? 'flat' : change ? side(Math.round(change.pct * 10)) : side(Math.round(moved));
   // The index's own day is said only when it is not the day in the label.
-  const indexDay = !index || (index.day ? session?.day === sessionDayWords(index.day) : session?.open) ? '' : index.day ? ` on ${dayLabel(index.day).slice(0, 3)}` : ', latest';
+  const heldOver = index?.movingDay && index.movingDay !== localDayIso(new Date(), NEW_YORK) ? index.movingDay : null;
+  const indexDay = heldOver ? ` so far on ${withinTheWeek(heldOver) ? dayLabel(heldOver).slice(0, 3) : dayLabel(heldOver)}` : !index || (index.day ? session?.day === sessionDayWords(index.day) : session?.open) ? '' : index.day ? ` on ${dayLabel(index.day).slice(0, 3)}` : ', latest';
   const indexWords = index ? `· S&P 500 ${signedPct(index.pct)}${indexDay}${index.sample ? ' (sample)' : ''}` : '· S&P 500 not read';
   const names = uniqueNames(holdings).length;
   // What the total really holds: a holding in a currency with no rate is left out of it too, not only an unclear split.
@@ -260,11 +263,11 @@ export function SimpleBook({ data, market, sample = false }: { /** Look around's
               // A part has no percent of its own: its dollars lead, and the line under them is the index's.
               line: change ? { figure: money, tone, words: indexWords } : { figure: '', words: indexWords.slice(2) },
             }
-          : { label: sample ? 'A sample portfolio' : name, value: formatWholeCurrency(book.value, book.currency), line: { figure: 'Latest move not known' } }
+          : { label: sample ? 'A sample portfolio' : name, value: formatWholeMoney(book.value, book.currency), line: { figure: 'Latest move not known' } }
       }
       rate={bookRateLine(book, data.fx) ?? rateRoom}
       total={{
-        value: change || part ? formatWholeCurrency(book.value, book.currency) : 'Open portfolio',
+        value: change || part ? formatWholeMoney(book.value, book.currency) : 'Open portfolio',
         // A holding left out of the total is counted here, and named on Portfolio.
         second: `In ${valued < names ? `${valued} of ${names}` : names}${sample ? ' sample' : ''} holding${names === 1 ? '' : 's'}`,
       }}

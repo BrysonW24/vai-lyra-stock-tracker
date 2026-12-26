@@ -1,11 +1,10 @@
 import type { Column, ColumnTone, FootWord } from '@/components/ScreenKitColumns';
-import { displaySymbol, formatWholeCurrency } from '@/lib/format';
+import { displaySymbol, formatWholeMoney } from '@/lib/format';
 import { formatRate } from '@/lib/goal';
 import { roundly } from '@/lib/goal-chart';
-import { worthWhen } from '@/lib/portfolio-figures';
+import { heldPriceWords } from '@/lib/mark-price';
 import type { FxRates } from '@/lib/portfolio-totals';
 import { currencyOf } from '@/lib/portfolio-totals';
-import { priceSources, priceStampOf } from '@/lib/price-as-of';
 import type { PortfolioHolding } from '@/types/scanner';
 import { FEES_BESIDE_PCT, FEE_DRAWN_PCT, MOST_YEARS, NEAR_AVERAGE_POINTS, SPREADS, SPREAD_STEP, allAtOnce, equalSpreadLoss, feeTaken, growthByYear, halvedLoss, madeUpFall, type MarketPictures, type NameShare, type PicturePlan } from '@/lib/goal-pictures';
 
@@ -43,7 +42,7 @@ export interface PictureCard {
   foot: string[];
 }
 
-const money = (value: number, currency: string) => formatWholeCurrency(roundly(Math.max(0, value)), currency);
+const money = (value: number, currency: string) => formatWholeMoney(roundly(Math.max(0, value)), currency);
 /** "19%", or "4.5%" under ten. */
 const part = (pct: number) => `${pct >= 9.95 ? pct.toFixed(0) : pct.toFixed(1).replace(/\.0$/, '')}%`;
 const yearNames = (years: number) => Array.from({ length: years }, (_, year) => `Year ${year + 1}`);
@@ -52,7 +51,7 @@ const footFor = (count: number): 'each' | 'ends' => (count <= 5 ? 'each' : 'ends
 /** The small print under a card worked out from the plan. */
 export function arithmeticFoot(plan: PicturePlan, more: string[] = []): string[] {
   const first = plan.example
-    ? [`An example: ${formatWholeCurrency(plan.startAmount, plan.currency)} at ${formatRate(plan.yearlyPct)} a year`]
+    ? [`An example: ${formatWholeMoney(plan.startAmount, plan.currency)} at ${formatRate(plan.yearlyPct)} a year`]
     : [`Arithmetic on your answers at ${formatRate(plan.yearlyPct)} a year, from the day you set your goal`, 'Not a forecast'];
   return [...first, ...more, ...(plan.shortened ? [`Drawn to ${MOST_YEARS} years`] : [])];
 }
@@ -98,13 +97,13 @@ export function addingCard(plan: PicturePlan): PictureCard {
     };
   }
   const ahead = money(read.ahead, plan.currency);
-  const each = `${formatWholeCurrency(plan.monthlyAmount, plan.currency)} a month`;
+  const each = `${formatWholeMoney(plan.monthlyAmount, plan.currency)} a month`;
   const end = (points: number[]) => money(points[points.length - 1]!, plan.currency);
   return {
     title: PICTURE_TITLES[1],
     label: 'All at once ends higher by',
     figure: ahead,
-    note: `The same ${formatWholeCurrency(read.added, plan.currency)}, put in on day one`,
+    note: `The same ${formatWholeMoney(read.added, plan.currency)}, put in on day one`,
     picture: { kind: 'lines', lines: [{ name: 'All at once', points: read.atOnce }, { name: each, points: read.monthly }], ends: ['Start', `Year ${plan.years}`] },
     said: [`Two lines over ${plan.years} ${plan.years === 1 ? 'year' : 'years'}.`, `All at once ends at ${end(read.atOnce)}.`, `${each} ends at ${end(read.monthly)}, lower by ${ahead}.`].join(' '),
     keys: [],
@@ -136,14 +135,14 @@ export function feesCard(plan: PicturePlan): PictureCard {
 
 /**
  * Where the prices behind the reader's parts came from and which day they are from, as the foot of a card writes it:
- * "Prices: Yahoo Finance, at the Thu 24 Dec close". A part is a price times a share count, so it is as old as its
- * price, and is never called today's. With no day read, it says so. Holdings in two currencies were put together at an
- * exchange rate, so its day and who published it follow on a line of their own. Nothing is said for no holdings.
+ * "Share prices: Yahoo Finance, Thursday's close", each exchange once where they differ, as the goal page writes it. A
+ * part is a price times a share count, so it is as old as its price. With no day read, it says so. Holdings in two
+ * currencies were put together at an exchange rate, so its day and who published it follow on a line of their own.
+ * Nothing is said for no holdings.
  */
 export function holdingsPriceLines(holdings: readonly PortfolioHolding[], fx: FxRates | null, now: Date = new Date()): string[] {
-  if (holdings.length === 0) return [];
-  const when = worthWhen(holdings.map(priceStampOf), now);
-  const prices = `Prices: ${priceSources(holdings)}, ${when ? `${when.charAt(0).toLowerCase()}${when.slice(1)}` : 'day not known'}`;
+  const prices = heldPriceWords(holdings, now);
+  if (!prices) return [];
   const mixed = new Set(holdings.map((holding) => currencyOf(holding))).size > 1;
   return mixed && fx ? [prices, `Exchange rate: ${[fx.asOf, fx.source].filter(Boolean).join(', ')}`] : [prices];
 }
@@ -194,7 +193,7 @@ export function fallsCard(market: MarketPictures, plan: PicturePlan | null, sour
     said: `The last ${market.latest.length} years, ${market.latest[0]!.year} to ${market.lastYear}: ${market.latest.filter(({ pct }) => pct < 0).length} fell.${worst ? ` The deepest was ${worst.year}, ${signed(worst.pct)}.` : ''}`,
     keys: [],
     beside: [],
-    line: worst && plan && amount > 0 ? [`A year like ${worst.year} would take ${money((amount * -worst.pct) / 100, plan.currency)} off ${formatWholeCurrency(amount, plan.currency)}.`] : [],
+    line: worst && plan && amount > 0 ? [`A year like ${worst.year} would take ${money((amount * -worst.pct) / 100, plan.currency)} off ${formatWholeMoney(amount, plan.currency)}.`] : [],
     foot: [...source, 'Falls inside a year can run deeper'],
   };
 }

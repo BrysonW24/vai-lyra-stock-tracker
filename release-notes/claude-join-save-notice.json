@@ -1,0 +1,7 @@
+{
+  "title": "Clearer words when joining cannot save",
+  "highlights": [
+    "If something is not saved while you join, a clear notice says what, and what to do next on its own line."
+  ],
+  "bump": "patch"
+}

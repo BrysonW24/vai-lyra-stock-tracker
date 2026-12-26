@@ -1,0 +1,9 @@
+{
+  "title": "Prices and their day agree",
+  "bump": "patch",
+  "highlights": [
+    "If Lyra missed a scan, a holding could show Thursday's value beside Friday's move, so Lyra now values it at the newest price it has read.",
+    "The gap to your price levels on Home and Watchlist uses that same newest price.",
+    "A price from the middle of a session is no longer called that day's close on Home or in the Practice account."
+  ]
+}

@@ -227,3 +227,13 @@ export function alreadyHeldNotice(symbols: string[]): string {
   const one = symbols.length === 1;
   return `You already hold ${symbols.join(', ')}, so ${one ? 'it was left as it is' : 'they were left as they are'}. Change ${one ? 'it' : 'them'} in Portfolio.`;
 }
+
+/** The same, part way through setup: Portfolio cannot be opened from there yet, and the same button goes on. */
+export function heldGoOnNotice(symbols: string[]): string {
+  return `You already hold ${symbols.join(', ')}, so press the button again to go on without changing ${symbols.length === 1 ? 'it' : 'them'}.`;
+}
+
+/** Names the watchlist would not take, said once before setup goes on without them. */
+export function notWatchedNotice(symbols: string[]): string {
+  return `Lyra could not add ${symbols.join(', ')} to your watchlist, so ${symbols.length === 1 ? 'it was' : 'they were'} left out.`;
+}

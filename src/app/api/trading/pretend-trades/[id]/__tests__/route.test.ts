@@ -1,5 +1,6 @@
 /** One pretend trade for its own page: the signed-in person's own only, never saved in between. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetRateLimits } from '@/lib/ratelimit';
 
 const db = vi.hoisted(() => ({
   configured: true,
@@ -41,6 +42,7 @@ const idea = (user_id: string, paper_trade_id: string, symbol: string) => ({
 const ask = (id: string) => GET(new Request(`http://localhost/api/trading/pretend-trades/${id}`), { params: Promise.resolve({ id }) });
 
 beforeEach(() => {
+  resetRateLimits();
   Object.assign(db, {
     configured: true, user: null, signInError: null, readError: null, selected: [],
     rows: [idea('reader-a', A, 'NVDA'), idea('reader-b', B, 'AMD')],
@@ -88,5 +90,18 @@ describe('GET /api/trading/pretend-trades/[id]', () => {
     const failed = await ask(A);
     expect(failed.status).toBe(503);
     expect(await failed.json()).toEqual({ state: 'failed' });
+  });
+
+  it('lets one person open their trades sixty times a minute, then reads nothing more', async () => {
+    db.user = { id: 'reader-a' };
+    for (let i = 0; i < 60; i += 1) expect((await ask(A)).status).toBe(200);
+    db.selected = [];
+    const over = await ask(A);
+    expect(over.status).toBe(429);
+    expect(await over.json()).toEqual({ state: 'failed' });
+    expect(db.selected).toEqual([]);
+    // Another person's minute is their own.
+    db.user = { id: 'reader-b' };
+    expect((await ask(B)).status).toBe(200);
   });
 });

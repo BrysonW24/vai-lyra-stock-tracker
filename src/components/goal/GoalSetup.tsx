@@ -8,7 +8,7 @@ import { ChartKeys } from '@/components/ScreenKitCharts';
 import { Segmented, TextField } from '@/components/ScreenKitForms';
 import { GoalPath } from '@/components/goal/GoalPath';
 import { PICTURES_ROW_LINE, PICTURES_ROW_NAME, PICTURES_START_HREF } from '@/lib/goal-pictures-row';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 import { formatRate, type GoalKind, type GoalPlan, type GoalRead } from '@/lib/goal';
 import { monthWords, roundly } from '@/lib/goal-chart';
 import { pathPoints, readDraft, tidyBox, waysToLower, type GoalDraft, type LowerWay } from '@/lib/goal-setup';
@@ -16,17 +16,20 @@ import { pathPoints, readDraft, tidyBox, waysToLower, type GoalDraft, type Lower
 /** Where saving and clearing both land: the goal's card on Home, open. */
 const HOME_CARD = '/?goal=1#goal';
 type Box = 'target' | 'by' | 'haveNow' | 'addMonthly';
+/** A save that has said nothing for this long is taken as no answer. Saving again is safe: it writes the same goal. */
+const SAVE_WAIT_MS = 20_000;
 const BOXES: Box[] = ['target', 'by', 'haveNow', 'addMonthly'];
 const CARD = 'terminal-panel rounded-panel';
 
 /** The answer and its picture: what a figure needs, or what a rate would come to. */
-export function GoalAnswer({ plan, read }: { plan: GoalPlan; read: GoalRead }) {
-  const money = (value: number) => formatWholeCurrency(value, plan.currency);
+export function GoalAnswer({ plan, read, plain = false }: { plan: GoalPlan; read: GoalRead; /** Drawn inside a card that is already there, so with none of its own. */ plain?: boolean }) {
+  const card = plain ? '' : CARD;
+  const money = (value: number) => formatWholeMoney(value, plan.currency);
   const points = pathPoints({ plan, read });
   const drawn = points && plan.targetDate && read.months && (read.status === 'needs' || read.status === 'stated' || read.status === 'additions_reach_it');
   if (!drawn) {
     return (
-      <section aria-label="What it needs" className={`${CARD} grid gap-[4px] p-[16px]`}>
+      <section aria-label="What it needs" className={`${card} grid gap-[4px] p-[16px]`}>
         <p className="text-body font-semibold text-ink">{read.lines[0]}</p>
         {read.lines.slice(1).map((line) => <p key={line} className="text-sub text-ink-2">{line}</p>)}
       </section>
@@ -39,7 +42,7 @@ export function GoalAnswer({ plan, read }: { plan: GoalPlan; read: GoalRead }) {
         ? { label: "This target needs, from today's money", value: `${formatRate(read.yearlyPct!)} a year`, note: `Growth has to add ${money(read.fromGrowth!)}` }
         : { label: "This target needs, from today's money", value: 'No growth', note: 'What you add reaches it' };
   return (
-    <section aria-label="What it needs" className={CARD}>
+    <section aria-label="What it needs" className={card || undefined}>
       <div className="px-[16px] pb-[8px] pt-[12px]"><HeadlineFigure {...figure} /></div>
       <GoalPath points={points} startDay={plan.startDate} endDay={plan.targetDate!} months={read.months!} currency={plan.currency} />
       <div className="px-[16px] pb-[12px]">
@@ -67,13 +70,13 @@ export function LowerIt({ ways, onPick }: { ways: LowerWay[]; onPick: (way: Lowe
 }
 
 /** Set a goal, as goal-setup-v3.html draws it: the answer and its picture over the four boxes; beside them on a laptop. */
-export function GoalSetup({ initial, currency, today, additionDay, saved, haveNowNote = null }: { initial: GoalDraft; currency: string; /** The reader's day, for the picture. */ today: string; /** The day of the month they add to it, if one is saved. */ additionDay: number | null; /** They already have a goal. */ saved: boolean; /** What the filled "Have now" leaves out, such as a holding with no price. */ haveNowNote?: string | null }) {
+export function GoalSetup({ initial, currency, today, additionDay, saved, haveNowNote = null, haveNowFrom = null }: { initial: GoalDraft; currency: string; /** The reader's day, for the picture. */ today: string; /** The day of the month they add to it, if one is saved. */ additionDay: number | null; /** They already have a goal. */ saved: boolean; /** What the filled "Have now" leaves out, such as a holding with no price. */ haveNowNote?: string | null; /** Where the prices in the filled "Have now" are from, and which close. */ haveNowFrom?: string | null }) {
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
   // A box says what is wrong once the reader leaves it, never halfway through a word.
   const [left, setLeft] = useState<Box[]>([]);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<{ headline: string; lines: string[] } | null>(null);
+  const [failed, setFailed] = useState<{ headline: string; lines: string[]; signIn?: boolean } | null>(null);
   const now = readDraft(draft, today, currency);
   const plan = now.state === 'plan' ? now : null;
   const errors = now.state === 'waiting' ? now.errors : {};
@@ -100,8 +103,8 @@ export function GoalSetup({ initial, currency, today, additionDay, saved, haveNo
   const send = async (init: RequestInit, then: string) => {
     setBusy(true);
     setFailed(null);
-    const answer = await fetch('/api/account/goal', init)
-      .then((res) => res.json() as Promise<{ ok?: boolean; error?: string }>)
+    const answer = await fetch('/api/account/goal', { ...init, signal: AbortSignal.timeout(SAVE_WAIT_MS) })
+      .then(async (res) => ({ ...((await res.json()) as { ok?: boolean; error?: string }), signIn: res.status === 401 }))
       .catch(() => null);
     if (answer?.ok) {
       router.push(then);
@@ -109,8 +112,8 @@ export function GoalSetup({ initial, currency, today, additionDay, saved, haveNo
       return;
     }
     setBusy(false);
-    // No answer is not a "no": it may have been saved before the connection went.
-    setFailed(answer ? { headline: 'That did not save', lines: [answer.error, 'Nothing changed.'].filter((line): line is string => Boolean(line)) } : { headline: 'No answer came back', lines: ['Lyra can\'t tell whether that saved.'] });
+    // Only a refusal in the route's own words is a "no". Without them, or with no answer, it may have been saved.
+    setFailed(answer?.error ? { headline: 'That did not save', lines: [answer.error, 'Nothing changed.'], signIn: answer.signIn } : { headline: 'No answer came back', lines: ['Lyra can\'t tell whether that saved.'] });
   };
   const save = () => {
     setLeft(BOXES);
@@ -126,7 +129,7 @@ export function GoalSetup({ initial, currency, today, additionDay, saved, haveNo
     <div className="grid gap-[16px] lg:grid-cols-[3fr_2fr] lg:items-start">
       <div className="grid min-w-0 gap-[16px]">
         {failed ? (
-          <Notice kind="trouble" headline={failed.headline} lines={[...failed.lines, 'Your answers are still here.']} />
+          <Notice kind="trouble" headline={failed.headline} lines={[...failed.lines, failed.signIn ? 'Your answers stay here until you leave this page.' : 'Your answers are still here.']} link={failed.signIn ? { label: 'Sign in', href: '/auth/login' } : undefined} />
         ) : plan ? (
           <GoalAnswer plan={plan.plan} read={plan.read} />
         ) : (
@@ -152,7 +155,6 @@ export function GoalSetup({ initial, currency, today, additionDay, saved, haveNo
         <div className={`${CARD} grid gap-[16px] p-[16px]`}>
           <Segmented<GoalKind>
             label="What you are aiming for"
-            fit
             value={draft.kind}
             // A figure is not a rate, so the box starts again.
             onChange={(kind) => kind !== draft.kind && change({ kind, target: '' })}
@@ -165,6 +167,7 @@ export function GoalSetup({ initial, currency, today, additionDay, saved, haveNo
             <TextField label="Add each month" placeholder="e.g. 500" inputMode="decimal" {...box('addMonthly')} />
           </div>
           {haveNowNote && draft.haveNow === initial.haveNow ? <p className="text-small text-ink-3">{haveNowNote}</p> : null}
+          {haveNowFrom && draft.haveNow === initial.haveNow ? <p data-have-now-from className="text-small text-ink-3">{haveNowFrom}</p> : null}
         </div>
         <Action type="submit" wide disabled={busy}>{busy ? 'Saving' : failed ? 'Try again' : 'Save goal'}</Action>
         {saved ? <RowActions><TextAction label="Clear goal" disabled={busy} onClick={() => void send({ method: 'DELETE' }, HOME_CARD)} /></RowActions> : null}

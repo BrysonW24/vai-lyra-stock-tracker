@@ -22,6 +22,7 @@ import { buildGrounding } from '@/lib/ai/chat-context';
 import { researchFor, researchText, type CompanyResearch } from '@/lib/ai/company-research';
 import { companyLines, storedLines, type CompanyFacts } from '@/lib/ai/company-research-live';
 import type { ChatInput } from '@/lib/ai/prompts/chat';
+import { lookupPlan, shortlistNeeded } from '@/lib/ai/small-company-lookups';
 import { toneFor } from '@/lib/ai/system-prompt';
 import type { CalendarDataset } from '@/lib/calendar-live';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -172,6 +173,7 @@ export const ASK_SCAN: DashboardData = {
 
 const MARKET: MarketContextSnapshot = {
   capturedAt: READ_AT, regime: 'neutral', source: 'live',
+  days: { sp500: '2026-12-18', nasdaq: '2026-12-18', vix: '2026-12-18', yield_10y: '2026-12-18' },
   sp500Price: 6120.4, sp500ChangePct: -0.42, nasdaqPrice: 20110.8, nasdaqChangePct: -0.77, dowPrice: 44020.1, dowChangePct: -0.2,
   vixPrice: 16.8, vixChangePct: 3.1, yield10y: 4.21, yield10yChangePct: 0.4,
   goldPrice: null, goldChangePct: null, oilPrice: null, oilChangePct: null, btcPrice: null, btcChangePct: null, fearGreedIndex: null, fearGreedLabel: null,
@@ -244,7 +246,7 @@ export function askEvidence(c: AskCase, asked: readonly string[]): CompanyResear
 export function askInput(c: AskCase): ChatInput {
   // As the route does: the names in the question get their own scan rows, and the evidence Lyra holds on them.
   const asked = askedNames(ASK_SCAN.signals, c.question, null);
-  const dashboard = buildGrounding(ASK_SCAN, ASK_NOW, MARKET, { timeZone: ZONE, calendarRead: calendar(c.calendar === 'empty'), asked });
+  const dashboard = buildGrounding(ASK_SCAN, ASK_NOW, MARKET, { timeZone: ZONE, calendarRead: calendar(c.calendar === 'empty'), asked, signedOut: true, shortlist: shortlistNeeded([c.question], null, lookupPlan([c.question], null)) });
   const blocks = askBlocks();
   const extra = (c.blocks ?? []).map((key) => {
     const lines = blocks[key];

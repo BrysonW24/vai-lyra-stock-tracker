@@ -8,11 +8,13 @@ import {
   type StrategyRule,
 } from '@/lib/strategy';
 import {
-  TrendingUp, ChevronDown, Sparkles, Calendar, ChevronRight, Clock, FlaskConical, Gauge, Hourglass, Shield, Sprout, Target, Waves, Zap,
+  TrendingUp, ChevronDown, Sparkles, ChevronRight, FlaskConical, Gauge, Shield, Target, Waves, Zap,
   createLucideIcon, type IconNode, type LucideIcon,
 } from 'lucide-react';
 import { Action, SourceLine, Tag, kitLabelClass } from '@/components/ScreenKit';
 import { AnswerRow, SetupAnswerFrame } from './SetupAnswerFrame';
+import { HoldPicture } from './HoldPicture';
+import { HOLD_APPROACH, HOLD_QUESTION, HOLD_TIMES, HOLD_WORDS, type HoldTime } from '@/lib/hold-time';
 import type { RiskComfort } from '@/lib/onboarding';
 import { formatNumber } from '@/lib/format';
 import { gradientSelectedStyle } from '@/lib/gradient';
@@ -45,6 +47,8 @@ interface StrategyPickerProps {
   onClose?: () => void;
   saving?: boolean;
   riskComfort?: RiskComfort;
+  /** "How long do you hold?" as the first run has it. Not asked again here; null asks it. */
+  hold?: HoldTime | null;
   hasSavedStrategy?: boolean;
 }
 
@@ -147,7 +151,7 @@ export function StrategyPicker(props: StrategyPickerProps) {
   const hasMatch = answeredProfile >= 2;
 
   if (props.onClose && onNext) {
-    return <StrategyQuestions {...props} onClose={props.onClose} onNext={onNext} selected={selectedStrategy} questions={questions} />;
+    return <StrategyQuestions {...props} onClose={props.onClose} onNext={onNext} selected={selectedStrategy} />;
   }
 
   // Gradient throughline: sample the Lyra brand gradient across every option pill
@@ -512,21 +516,12 @@ const REPLAY_RISK = { conservative: 'cautious', balanced: 'balanced', aggressive
 const ring = (r: number) => createLucideIcon(`Ring${r}`, [['circle', { cx: '12', cy: '12', r: String(r), key: 'ring' }]] as IconNode);
 
 const REPLAY_ICON: Record<string, LucideIcon> = {
-  weekly: Zap, monthly: Calendar, few: Hourglass,
-  compound: Sprout, waves: Waves, day: Clock,
   steady: ring(2), moderate: ring(6), high: ring(10),
 };
 
-/** The muted line under an answer. "Cost-average & compound" is two ideas: the name keeps one, this line the other. */
-const SECOND_LINE: Record<string, string> = { compound: 'Add a little, often' };
-
-/** Risk is asked once, in the first run ("How much risk?"), and read here. */
-type AskedKey = Exclude<ProfileQuestion['key'], 'risk'>;
-const ASKED_TITLE: Record<AskedKey, string> = {
-  activity: 'How often will you trade?',
-  approach: 'What’s your approach?',
-  growth: 'How much volatility?',
-};
+/** Risk and how long the reader holds are asked once, in the first run, and read here. How long is asked only of a reader who has not said. */
+type AskedKey = 'hold' | 'growth';
+const VOLATILITY = PROFILE_QUESTIONS.find((question) => question.key === 'growth')!.options;
 
 const MATCH_LINES: Record<string, string> = {
   'Oversold Recovery': 'A beaten-down share that is starting to turn back up.',
@@ -553,16 +548,17 @@ const SET_ROW: Record<string, { line: string; icon: LucideIcon }> = {
 
 const ROW = 'flex min-h-[56px] items-center gap-[12px] px-[16px]';
 
-function StrategyQuestions({ value, onChange, onClose, onNext, selected, questions, riskComfort, saving, hasSavedStrategy }: StrategyPickerProps & {
-  questions: ProfileQuestion[];
+function StrategyQuestions({ value, onChange, onClose, onNext, selected, riskComfort, hold = null, beginner = false, saving, hasSavedStrategy }: StrategyPickerProps & {
   selected: Strategy;
   onClose: () => void;
   onNext: () => void;
 }) {
-  const asked = questions.filter((q): q is ProfileQuestion & { key: AskedKey } => q.key !== 'risk');
+  const asked: AskedKey[] = hold ? ['growth'] : ['hold', 'growth'];
   const [index, setIndex] = useState(0);
   const [all, setAll] = useState(false);
   const [specific, setSpecific] = useState(false);
+  /** The hold answer tapped here. An approach saved in the old words is none of the pictures, so it marks none. */
+  const [said, setSaid] = useState<HoldTime | null>(null);
   /** A set tapped in All seven. It is saved once the page holds it, as the save reads the page's answers. */
   const [using, setUsing] = useState<string | null>(null);
   const [initial] = useState(value);
@@ -578,22 +574,33 @@ function StrategyQuestions({ value, onChange, onClose, onNext, selected, questio
   const common = { label: 'How you pick a name', counts: 'Question' as const, total: asked.length, saving };
 
   if (current) {
-    const short: Record<string, string> = { compound: 'Slow and steady', waves: 'Ride momentum' };
-    function answer(choice: string) {
-      // Only what the reader taps is saved. The first-run risk answer feeds the match and is never
-      // written for them; a risk saved here before is read only when the first run has none.
-      const overrides = { ...value.overrides, [current.key]: choice };
-      onChange({ strategyId: recommendStrategyId({ ...overrides, risk: fromFirstRun ?? overrides.risk }), overrides });
+    function answer(taken: StrategyOverrides) {
+      // Only what the reader taps is saved. The first-run answers feed the match and are never
+      // written for them; one saved here before is read only when the first run has none.
+      const approach = hold ? HOLD_APPROACH[hold] : taken.approach;
+      const match = { ...taken, risk: fromFirstRun ?? taken.risk, approach: beginner && approach === 'day' ? 'waves' : approach };
+      onChange({ strategyId: recommendStrategyId(match), overrides: taken });
       setSpecific(false);
       setIndex(index + 1);
     }
+    function answerHold(choice: HoldTime) {
+      const { approach: _before, ...rest } = value.overrides;
+      const kept = HOLD_APPROACH[choice];
+      setSaid(choice);
+      answer(kept ? { ...rest, approach: kept } : rest);
+    }
     return (
-      <SetupAnswerFrame {...common} close={onClose} title={ASKED_TITLE[current.key]} step={index + 1} back={index === 0 ? onClose : () => setIndex(index - 1)}>
+      <SetupAnswerFrame {...common} close={onClose} title={current === 'hold' ? HOLD_QUESTION : 'How much volatility?'} step={index + 1} back={index === 0 ? onClose : () => setIndex(index - 1)}>
         <ul className="terminal-panel overflow-hidden rounded-card">
-          {current.options.map(({ value: key, label: name }) => (
-            <AnswerRow key={key} name={short[key] ?? name} second={SECOND_LINE[key]} icon={REPLAY_ICON[key]}
-              picked={value.overrides[current.key] === key} onClick={() => answer(key)} />
-          ))}
+          {current === 'hold'
+            ? HOLD_TIMES.map((time) => (
+              <AnswerRow key={time} name={HOLD_WORDS[time].label} second={HOLD_WORDS[time].line} picture={<HoldPicture hold={time} />}
+                picked={said === time} onClick={() => answerHold(time)} />
+            ))
+            : VOLATILITY.map(({ value: key, label: name }) => (
+              <AnswerRow key={key} name={name} icon={REPLAY_ICON[key]}
+                picked={value.overrides.growth === key} onClick={() => answer({ ...value.overrides, growth: key })} />
+            ))}
         </ul>
         {existing && index === 0 && (
           <button type="button" className="inline-flex min-h-11 items-center justify-between gap-2 text-left text-sub text-blue-info"

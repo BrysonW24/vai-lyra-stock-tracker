@@ -1,11 +1,14 @@
 name: Delivery Watch
 
-# Once an hour: give a refused message its one more try, then check that every message of the hour
-# before was delivered (lyra-architecture/2026-12-24-delivery-recovery.md).
+# Twice an hour: give a refused message its one more try. Once an hour, after that: check that every message
+# of the hour before was delivered (lyra-architecture/2026-12-24-delivery-recovery.md).
 #
 #   1. Asks the app for its retries only. The app retries a message Telegram refused with "not now",
 #      once, inside an hour for an alert and a day for a digest. It never retries a message whose
 #      outcome is unknown, and it answers "skipped" unless its own DELIVERY_RECOVERY is on.
+#      Why twice: GitHub starts a job some minutes late, and not by the same amount each time. With one
+#      pass an hour, an alert refused just after a pass could be over an hour old at the next one, and
+#      is then dropped as stale. The pass at 37 past does this step only: no check and no page.
 #   2. Reads the delivery log (workers/stock_scanner/delivery_watch.py). Green and silent when every
 #      message was delivered. Otherwise the job fails and the operator's alert chat gets one page:
 #      counts by kind and which read slot. Never a friend's chat.
@@ -21,6 +24,7 @@ name: Delivery Watch
 on:
   schedule:
     - cron: '7 * * * *'   # every hour, seven days: a weekend failure is seen like any other
+    - cron: '37 * * * *'  # retries only
   workflow_dispatch:
     inputs:
       days:
@@ -87,7 +91,7 @@ jobs:
 
       - name: Check the hour's messages were delivered
         id: watch
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event.schedule == '7 * * * *' }}
         run: python -m workers.stock_scanner.delivery_watch
 
       - name: Keepalive (reset the 60-day cron auto-disable clock)
@@ -96,8 +100,9 @@ jobs:
         with:
           token: ${{ github.token }}
 
+      # A retry pass that fails at 37 past is tried again at 7 past, and that one pages.
       - name: Page the operator
-        if: failure()
+        if: ${{ failure() && github.event.schedule == '7 * * * *' }}
         uses: ./.github/actions/notify-failure
         with:
           title: Lyra delivery watch - a message was not delivered

@@ -16,11 +16,12 @@ import { againstYearEarlier } from '@/lib/sec/quarters';
 import { keptQuartersOrThrow } from '@/lib/sec/read';
 import { YARDSTICK_COLUMNS, type ScoreTestRow } from '@/lib/score-test';
 import type { SupabaseLike } from '@/lib/subscribe-store';
-import { fetchAllRows, SIGNAL_OUTCOMES_MAX_PAGES } from '@/lib/supabase/paging';
+import { SIGNAL_OUTCOMES_MAX_PAGES } from '@/lib/supabase/paging';
 import { addDays, finite, type Company, type Scan } from './briefing-edition';
 import { sourceName, type GoalIdeaRows, type InsiderRow, type QuarterSales } from './goal-ideas';
 import { isWeekend, type GoalSet } from './goal-note';
-import { recentScan, rows } from './read-sources';
+import { ownBar } from './goal-own-price';
+import { every, recentScan, rows } from './read-sources';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -28,15 +29,6 @@ const DAY = 24 * HOUR;
 const SPLIT_SHARE = 0.5;
 
 const orNull = <T>(work: Promise<T>): Promise<T | null> => work.catch(() => null);
-
-type Page = { order: (column: string, options?: { ascending: boolean }) => Page; range: (from: number, to: number) => PromiseLike<{ data: never[] | null; error: unknown }> };
-
-/** Every row of a query, or a throw: a list cut short must not pass for the whole one. `query` puts it in a fixed order. */
-async function every<T>(query: () => Page, maxPages?: number): Promise<T[]> {
-  const read = await fetchAllRows<T>((from, to) => query().range(from, to) as PromiseLike<{ data: T[] | null; error: unknown }>, maxPages ? { maxPages } : {});
-  if (!read.complete) throw new Error('unreadable');
-  return read.rows;
-}
 
 /** Where the scan's prices come from, as stored with them. */
 async function priceSourceOf(client: SupabaseLike): Promise<string | null> {
@@ -100,7 +92,7 @@ async function closesSince(client: SupabaseLike, first: string, last: string, sy
   if (!symbols.length || !named) return [];
   const until = new Date(Date.parse(last) + 1).toISOString();
   const bars = await every<{ symbol: string; candle_time: string; close: number | string | null; source: string | null }>(() =>
-    client.from('stock_candles').select('symbol,candle_time,close,source').eq('timeframe', '1h').in('symbol', symbols).gte('candle_time', new Date(Date.parse(first)).toISOString()).lt('candle_time', until).order('candle_time').order('symbol') as unknown as Page,
+    client.from('stock_candles').select('symbol,candle_time,close,source').eq('timeframe', '1h').in('symbol', symbols).gte('candle_time', new Date(Date.parse(first)).toISOString()).lt('candle_time', until).order('candle_time').order('symbol'),
   );
   const days = new Map<string, { symbol: string; on: string; close: number }>();
   for (const { symbol, candle_time, close, source } of bars) {
@@ -193,10 +185,18 @@ interface Bar {
   at: string;
 }
 
-/** The last stored bar of the session before the one this bar is in: twelve hours back is always between two sessions. */
-async function sessionBefore(client: SupabaseLike, symbol: string, at: string): Promise<Bar | null> {
+/**
+ * The last stored bar of the session before the one this bar is in: twelve hours back is always between two sessions.
+ * With `ownerId` it is read from that account's own rows, for a name only they have a price for.
+ */
+async function sessionBefore(client: SupabaseLike, symbol: string, at: string, ownerId?: string): Promise<Bar | null> {
+  const before = new Date(Date.parse(at) - 12 * HOUR).toISOString();
+  if (ownerId) {
+    const own = await ownBar(client, ownerId, symbol, before);
+    return own && { close: own.close, at: own.candle_time };
+  }
   const [row] = await rows<{ close: number | string | null; candle_time: string }>(
-    client.from('stock_indicators').select('close,candle_time').eq('symbol', symbol).lt('candle_time', new Date(Date.parse(at) - 12 * HOUR).toISOString()).order('candle_time', { ascending: false }).limit(1),
+    client.from('stock_indicators').select('close,candle_time').eq('symbol', symbol).lt('candle_time', before).order('candle_time', { ascending: false }).limit(1),
   );
   const close = finite(row?.close);
   return row && close !== null && close > 0 ? { close, at: row.candle_time } : null;
@@ -214,7 +214,7 @@ export interface StandingSources {
   card: (userId: string) => Promise<ContextCard>;
 }
 
-/** The reader's total at the last closing prices, against their path that day. Null when it cannot be worked out. */
+/** The reader's total at the last closing prices, against their path that day. When it cannot be worked out: null, or how many holdings have no price. */
 export async function readStanding(io: StandingSources, userId: string, plan: SavedGoal, date: string, priceSource: string | null): Promise<GoalSet['standing']> {
   const own = (table: string, columns: string) => io.client.from(table).select(columns).eq('user_id', userId);
   const [card, lots, money] = await Promise.all([
@@ -236,14 +236,18 @@ export async function readStanding(io: StandingSources, userId: string, plan: Sa
   const source = sourceName(priceSource);
   if (!source) return null;
   const priced = await Promise.all(
-    card.holdings.map(async ({ symbol, value, price, priceAsOf, split }) => {
-      if (value === null || !price || !priceAsOf) return null;
+    card.holdings.map(async ({ symbol, value, price, priceAsOf, ownPrice, split }) => {
+      // The card holds a price back while a share split is in doubt: there is one, so it is not said to be missing.
+      if (split === 'unchecked' || split === 'unclear') return null;
+      if (!price || !priceAsOf) return 'no_price' as const;
+      if (value === null) return null;
+      const ownerId = ownPrice ? userId : undefined;
       const newest: Bar = { close: price, at: priceAsOf };
       // A bar from a day still trading is not a closing price, so the session before it is used.
-      const last = closingDay(symbol, newest.at) ? newest : split ? null : await sessionBefore(io.client, symbol, newest.at);
+      const last = closingDay(symbol, newest.at) ? newest : split ? null : await sessionBefore(io.client, symbol, newest.at, ownerId);
       const on = last && closingDay(symbol, last.at);
-      if (!last || !on) return null;
-      const before = split ? null : await sessionBefore(io.client, symbol, last.at);
+      if (!last || !on) return 'no_price' as const;
+      const before = split ? null : await sessionBefore(io.client, symbol, last.at, ownerId);
       const was = before && closingDay(symbol, before.at);
       const next = was && tradingDaysBetween(was, on, exchangeOf(symbol)) === 1;
       const now = (value / price) * last.close;
@@ -251,13 +255,15 @@ export async function readStanding(io: StandingSources, userId: string, plan: Sa
       return { on, value: now, moved: moved !== null && Math.abs(last.close / before!.close - 1) < SPLIT_SHARE ? moved : null };
     }),
   );
-  if (priced.some((holding) => holding === null)) return null;
-  const all = priced as Array<NonNullable<(typeof priced)[number]>>;
+  const unpriced = priced.filter((holding) => holding === 'no_price').length;
+  if (unpriced) return { status: 'no_figure', difference: null, dayChange: null, unpriced: { holdings: unpriced, of: priced.length }, source, on: date };
+  const all = priced.flatMap((holding) => (holding && holding !== 'no_price' ? [holding] : []));
+  if (all.length < priced.length) return null;
   // Markets can have shut on different days. The older day is the one the total can be vouched for.
   const on = all.map((holding) => holding.on).sort()[0]!;
   const total = all.reduce((sum, holding) => sum + holding.value, 0) + (cash ?? 0);
   // Shares bought that day did not make the whole day's move, and with no day saved the row's own is the latest it can be.
   const throughout = held.every((lot) => (lot.purchase_date ?? lot.created_at ?? '9999').slice(0, 10) < on);
   const whole = throughout && all.every((holding) => holding.on === on && holding.moved !== null);
-  return { ...against(plan, on, total), dayChange: whole ? all.reduce((sum, holding) => sum + holding.moved!, 0) : null, source, on };
+  return { ...against(plan, on, total), dayChange: whole ? all.reduce((sum, holding) => sum + holding.moved!, 0) : null, ...(cash === null ? { noCash: true as const } : null), source, on };
 }

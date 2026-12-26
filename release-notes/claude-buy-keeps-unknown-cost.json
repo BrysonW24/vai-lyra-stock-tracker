@@ -1,0 +1,8 @@
+{
+  "title": "Buying more of a share with no cost saved",
+  "highlights": [
+    "If you hold a share on your account with no price saved for it, logging another buy no longer makes one up for the shares you already had. Lyra leaves the cost empty until you add it on Portfolio.",
+    "The buy itself is still kept with its own price, and your share count and cash move as before."
+  ],
+  "bump": "patch"
+}

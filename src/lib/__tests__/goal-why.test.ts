@@ -113,6 +113,17 @@ describe('what the shares did', () => {
     // More logged than is held, or bought before the path: the holding is counted whole.
     expect(whole({ buys: [{ ...buy, shares: 140 }] }).moved).toBe(800);
     expect(whole({ buys: [{ ...buy, day: '2026-06-24' }] }).moved).toBe(800);
+    // An old purchase the database filled in as US dollars is not the holding's money: its price is not used.
+    expect(whole({ buys: [{ ...buy, currency: 'USD' }] }).moved).toBe(800);
+  });
+
+  it('counts shares bought since once when more were sold than were bought before', () => {
+    // 10 from before, at 120 on the first day. 10 more at 200. 15 sold at 250 off the average, and 5 held at 260.
+    const holdings = [held('TST1.AX', { quantity: 5, averagePrice: 150, currentPrice: 260, purchaseDate: '2026-02-02' })];
+    const sold = [{ symbol: 'TST1.AX', currency: 'AUD', quantity: 15, boughtPrice: 150, boughtOn: '2026-02-02', soldOn: '2026-10-01', soldPrice: 250, atAverage: true }];
+    const buys = [{ symbol: 'TST1.AX', currency: 'AUD', day: '2026-08-03', shares: 10, price: 200 }];
+    // 5 x 260 + 15 x 250 now or sold, less 10 x 120 to start with and 10 x 200 put in.
+    expect(whole({ holdings, sold, buys, closes: { 'TST1.AX': close(120) } }).moved).toBeCloseTo(1_850, 6);
   });
 
   it.each([

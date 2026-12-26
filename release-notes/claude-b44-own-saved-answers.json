@@ -1,0 +1,7 @@
+{
+  "title": "Every picture server keeps its own prices",
+  "highlights": [
+    "The app copies used for pictures, for the walk through every page and for the goal test no longer pass saved prices to each other."
+  ],
+  "bump": "patch"
+}

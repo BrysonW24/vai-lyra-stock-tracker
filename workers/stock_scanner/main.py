@@ -27,6 +27,8 @@ from workers.stock_scanner.market_data import create_provider
 from workers.stock_scanner.models import IndicatorSnapshot, SignalResult, Ticker
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.portfolio_engine import calculate_portfolio_overlays
+from workers.stock_scanner.same_company import saved_names
+from workers.stock_scanner.small_names import is_small, own_symbols
 from workers.stock_scanner.splits import YahooSplits, adjust_positions_for_splits, adjust_watchlist_for_splits
 from workers.stock_scanner.scheduler_guard import should_run_now
 from workers.stock_scanner.signal_engine import calculate_signal
@@ -252,6 +254,9 @@ def _route_signal_alert(repository, settings, signal_id, ticker, signal, decisio
     dispatch is unconfigured. Previously signal alerts hit legacy Telegram exclusively and never
     reached web push - the core alert type the user actually watches."""
     user_id = settings.default_user_id or None
+    if is_small(decision.symbol) and decision.symbol.upper() not in own_symbols(repository, user_id):
+        LOGGER.info("A small company's setup alert was not sent: the reader does not hold or watch it.")
+        return 0
     rich_payload = {"reason": decision.reason, **decision.payload, "signal_score": getattr(signal, "signal_score", None)}
 
     if repository.recently_alerted(
@@ -378,7 +383,8 @@ def main() -> None:
         stale_symbols: list[str] = []
         not_scored_reasons: dict[str, str] = {}
         # Asked only when a price is far from our last stored close; one lookup per symbol per run.
-        split_events = YahooSplits().splits
+        company_names = {letters.upper(): ticker.company_name for ticker in tickers for letters in (ticker.symbol, ticker.provider_symbol)}
+        split_events = YahooSplits(company_names).splits
         price_only_symbols: list[str] = []
         alert_errors = 0
 
@@ -434,7 +440,7 @@ def main() -> None:
         account_errors = 0
 
         # Only the live source has a split history to read; the other sources run records as written.
-        split_history = YahooSplits() if "yfinance" in str(getattr(provider, "source", "")) else None
+        split_history = YahooSplits(saved_names(getattr(repository, "client", None))) if "yfinance" in str(getattr(provider, "source", "")) else None
 
         active_user_ids = repository.load_active_user_ids()
         if active_user_ids:

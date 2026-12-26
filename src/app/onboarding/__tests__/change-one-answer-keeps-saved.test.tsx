@@ -113,7 +113,7 @@ describe('Money to invest, opened from "Change my setup"', () => {
     configured = true;
     account = { ok: true, profile: null, capital: { baseCurrency: 'USD', cashAvailable: 80000, maxPositionSizePct: 10, simulationEnabled: false }, alerts: null };
     open('capital');
-    expect((await cashBox()).value).toBe('$80,000');
+    expect((await cashBox()).value).toBe('US$80,000');
     expect(currency()).toBe('USD');
 
     await finishMoney();
@@ -176,7 +176,7 @@ describe('Money to invest, opened from "Change my setup"', () => {
     account = { ok: true, profile: null, capital: { baseCurrency: 'USD', cashAvailable: 80000, simulationEnabled: false }, alerts: null, baseCurrency: 'USD' };
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect((await cashBox()).value).toBe('$80,000');
+    expect((await cashBox()).value).toBe('US$80,000');
     expect(currency()).toBe('USD');
 
     await finishMoney();
@@ -489,13 +489,15 @@ describe('Alerts on a browser that has not granted Push', () => {
   it('on the demo tour: a carried Push choice is kept when another switch is saved', async () => {
     configured = true;
     document.cookie = 'lyra_demo=1; path=/';
-    saveDemoCarryover({ ...createInitialOnboardingState('full_setup'), alerts: { ...DEFAULT_ALERTS, pushEnabled: true } }, '2026-12-11T00:00:00Z');
+    saveDemoCarryover({ ...createInitialOnboardingState('full_setup'), alerts: { ...DEFAULT_ALERTS, pushEnabled: true }, skipped: ['alerts', 'capital'] }, '2026-12-11T00:00:00Z');
     open('alerts');
     fireEvent.click(await screen.findByRole('switch', { name: /Macro/i }));
 
     await pressContinue();
     expect(setupWrites()).toEqual([]);
     expect(loadDemoCarryover()?.alerts).toMatchObject({ macroAlerts: true, pushEnabled: true });
+    // Answered here, so sign-up saves it and Home does not ask again. The other one still waits.
+    expect(loadDemoCarryover()?.skipped).toEqual(['capital']);
   });
 });
 

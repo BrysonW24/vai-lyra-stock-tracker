@@ -1,0 +1,8 @@
+{
+  "title": "Another company's dividends and splits are never used",
+  "bump": "patch",
+  "highlights": [
+    "When a ticker has passed to another company, Lyra no longer shows that company's dividends or uses its share splits. The dividends read as data unavailable and the split as not checked.",
+    "A real split or dividend still counts when a company's name has only changed a little, or when Lyra has no name saved for it."
+  ]
+}

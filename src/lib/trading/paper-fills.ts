@@ -57,8 +57,14 @@ export interface BotRun {
   fill?: PaperFill;
   /** What a proposed order would cost on top of the shares, in the share's own currency. Shown before it is approved. */
   costs?: Pick<PaperFill, 'simulatedFee' | 'currencyCost' | 'currency'>;
+  /** What one share costs on the scan, which the order was worked out from. */
+  each?: { price: number; currency: 'USD' | 'AUD' | null };
   /** Where the price the order or the fill was worked out from came from. Absent when the scan no longer has the name. */
   price?: OrderPriceFrom;
+  /** The reader's own stop, and shares times the gap down to it, in the share's own currency. Absent when they set none. */
+  ifWrong?: { stopPrice: number; perShare: number; loss: number; currency: 'USD' | 'AUD' | null };
+  /** How much of the practice account the share would be after the order, and the limit for one share, in percent. */
+  accountShare?: { percent: number; limit: number };
   requiresApproval?: boolean;
   error?: string;
   /** Set when a signed-in reader's account did not keep the fill. */
@@ -171,11 +177,14 @@ export function requiresApproval(intent: OrderIntent, settings: TradingSettings 
  */
 export const NO_RATE = 'Lyra has no exchange rate it can use right now, so try again.';
 
+/** Their practice account waits for a currency. The sheet knows these words, and links to where it is set. */
+export const NO_CURRENCY = "Your currency isn't set, so set it in Your money first.";
+
 /** What the reader's practice account has for this share, or why it cannot be told. */
 export async function readRoom(symbol: string): Promise<PracticeRoom | string> {
   const account = await getPaperAccountSummaryAuthAware();
   if (!account) return 'Lyra could not read your practice account, so try again.';
-  if (account.needsCurrency) return "Your currency isn't set, so set it in Your money first.";
+  if (account.needsCurrency) return NO_CURRENCY;
   return (await practiceRoom(account, symbol)) ?? NO_RATE;
 }
 
@@ -183,6 +192,16 @@ const recount = (report: PreTradeReport, checks: PreTradeCheck[]): PreTradeRepor
   const failed = (severity: PreTradeCheck['severity']) => checks.filter((check) => !check.passed && check.severity === severity);
   return { ...report, checks, blocking: failed('blocking'), warnings: failed('warning'), passed: failed('blocking').length === 0 };
 };
+
+/**
+ * The engine names each check by its passing words, so an order over the limit for one would be stopped with "within
+ * limit". Here it says what is wrong, with both amounts in the order's own currency.
+ */
+function sayOverLimit(check: PreTradeCheck, intent: OrderIntent): PreTradeCheck {
+  if (check.id !== 'max_order_notional' || !(intent.notionalValue > PAPER_SETTINGS.maxOrderNotional)) return check;
+  const currency = tradingCurrency(intent.symbol);
+  return { ...check, label: 'More than one practice order can be', detail: `It comes to ${moneyNamed(intent.notionalValue, currency)}, and the limit for one order is ${moneyNamed(PAPER_SETTINGS.maxOrderNotional, currency)}.` };
+}
 
 /**
  * The checks on a pretend buy. The risk engine runs unchanged, over the practice account and never the
@@ -193,7 +212,7 @@ export function checkPracticeBuy(intent: OrderIntent, fill: PaperFill, room: Pra
   const report = runPreTradeChecks(intent, buildPaperContext(PAPER_SETTINGS, room.equity / room.perUnit, room.held / room.perUnit));
   const share = room.equity > 0 ? ((room.held + intent.notionalValue * room.perUnit) / room.equity) * 100 : 100;
   const checks = report.checks.map((check): PreTradeCheck =>
-    check.id !== 'max_position_pct' ? check
+    check.id !== 'max_position_pct' ? sayOverLimit(check, intent)
     : check.passed ? { ...check, severity: 'warning' }
     : { ...check, severity: 'warning', label: 'Large for your practice account', detail: `at ${Math.round(share)}% of it, above the ${PAPER_SETTINGS.maxPositionPct}% limit for one share.` });
   const over = isOverCash(room, fill);
@@ -219,17 +238,20 @@ function checkSale(intent: OrderIntent, portfolioValue: number): PreTradeReport 
 /** The order was checked against the practice account when it was proposed, and its cash is checked again at the save. */
 function checkAtFill(intent: OrderIntent): PreTradeReport {
   const report = runPreTradeChecks(intent, buildPaperContext(PAPER_SETTINGS, intent.notionalValue));
-  return recount(report, report.checks.filter((check) => check.id !== 'max_position_pct'));
+  return recount(report, report.checks.filter((check) => check.id !== 'max_position_pct').map((check) => sayOverLimit(check, intent)));
 }
 
 /**
  * EXECUTE: re-run the risk gate at execution time (a passed proposal can be blocked if conditions
  * changed), then simulate the paper fill. Only an already-approved intent should reach here.
+ *
+ * `checkedPrice` is the scan's price the order was just built from. The fill is then at that price, and the scan is not
+ * read again: a second reading can hold a newer price than the day, the score and the checks kept with the trade.
  */
-export async function executeBotRun(intent: OrderIntent, owner: string | null, idea?: PaperIdea): Promise<BotRun> {
-  const data = await getDashboardData();
-  const signal = data.signals.find((s) => s.symbol === intent.symbol);
-  const referencePrice = signal?.close ?? intent.notionalValue / Math.max(1, intent.quantity);
+export async function executeBotRun(intent: OrderIntent, owner: string | null, idea?: PaperIdea, checkedPrice?: number): Promise<BotRun> {
+  const data = checkedPrice === undefined ? await getDashboardData() : null;
+  const signal = data?.signals.find((s) => s.symbol === intent.symbol);
+  const referencePrice = checkedPrice ?? signal?.close ?? intent.notionalValue / Math.max(1, intent.quantity);
 
   const report = checkAtFill(intent);
   if (!report.passed) return { status: 'blocked_by_risk', intent: { ...intent, status: 'blocked' }, report };
@@ -247,7 +269,7 @@ export async function executeBotRun(intent: OrderIntent, owner: string | null, i
   // The session store is shared by everyone on this server, so it is only for a site with no accounts.
   if (!kept && !siteHasAccounts()) recordPaperFill({ symbol: fill.symbol, side: fill.side, quantity: fill.quantity, fillPrice: fill.fillPrice, simulatedFee: fill.simulatedFee });
   recordFlag(owner, { kind: 'fill', symbol: fill.symbol, message: `Paper filled ${fill.side.toUpperCase()} ${fill.quantity} ${fill.symbol} @ ${moneyNamed(fill.fillPrice, fill.currency)} (notional ${moneyNamed(fill.notional, fill.currency)})` });
-  return { status: 'paper_executed', intent: { ...intent, status: 'paper_executed' }, report, fill, ...(signal ? { price: orderPriceFrom(data, intent.symbol) } : {}) };
+  return { status: 'paper_executed', intent: { ...intent, status: 'paper_executed' }, report, fill, ...(data && signal ? { price: orderPriceFrom(data, intent.symbol) } : {}) };
 }
 
 export interface CloseRun {
@@ -271,7 +293,7 @@ export interface CloseRun {
 export async function runClose(symbol: string, owner: string | null): Promise<CloseRun> {
   const sym = symbol.toUpperCase();
   const data = await getDashboardData();
-  const summary = await getPaperAccountSummaryAuthAware();
+  const summary = await getPaperAccountSummaryAuthAware(sym);
   // Signed in when the request began and not now: their account was not read, which is not "no position".
   if (!summary || (summary.signedOut && owner !== null)) return { status: 'error', symbol: sym, error: 'Nothing was sold because Lyra could not read your practice account, so try again.' };
   const pos = summary.positions.find((p) => p.symbol === sym);

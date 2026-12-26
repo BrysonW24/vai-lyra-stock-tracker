@@ -1,5 +1,6 @@
 /** What the Full read page shows: the market part read once for everyone, the reader's own part for them. */
 import { cacheGet, cacheSet } from '@/lib/cache';
+import { SMALL_CONTRACT_KIND } from '@/lib/ingestion/new-contracts';
 import { EODHD_ASX_SOURCE, readAsxDirectory, readAsxQuote } from '@/lib/market/eodhd-asx';
 import { lookupMarketQuote, type MarketQuote } from '@/lib/market/quote';
 import { SYDNEY } from '@/lib/notifications/briefing-mode';
@@ -96,8 +97,8 @@ export async function readMarketPart(client: SupabaseLike | null, ms: number, io
     const [market, company, awards, funds] = await Promise.all([
       marketInputs(io, ms),
       companyInputs(client, ms),
-      // The week's largest contracts are kept in the same table under their own kind, and have their own reader.
-      optional<Award>(client, (db) => db.from('gov_awards').select('agency,recipient,award_date,amount_text,source_url').neq('kind', 'new_contract').order('award_date', { ascending: false }).limit(40)),
+      // The week's largest contracts, and those small companies won, are in the same table under kinds of their own.
+      optional<Award>(client, (db) => db.from('gov_awards').select('agency,recipient,award_date,amount_text,source_url').neq('kind', 'new_contract').neq('kind', SMALL_CONTRACT_KIND).order('award_date', { ascending: false }).limit(40)),
       optional<NonNullable<MarketInputs['funds']>[number]>(client, (db) =>
         db.from('investor_filings').select('manager_id,period_end,filing_date,form,cik,accession,positions').order('filing_date', { ascending: false }).limit(32),
       ),

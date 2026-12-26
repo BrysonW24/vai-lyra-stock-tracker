@@ -1,3 +1,4 @@
+import { checkedNotices } from '@/lib/market/ex-dividend-notices';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export interface MarketEvent {
@@ -13,6 +14,8 @@ export interface MarketEvent {
   source_name: string | null;
   source_url: string | null;
   read_at: string | null;
+  /** Set on an ex-dividend notice whose ticker could not be checked to be the same company still. */
+  company_check?: 'unread';
 }
 
 type MarketEventsRead =
@@ -33,7 +36,7 @@ export async function readMarketEvents(): Promise<MarketEventsRead> {
       .limit(8)
       .returns<MarketEvent[]>();
 
-    return error || !data ? { status: 'unavailable' } : { status: 'available', events: data };
+    return error || !data ? { status: 'unavailable' } : { status: 'available', events: await checkedNotices(data) };
   } catch {
     return { status: 'unavailable' };
   }

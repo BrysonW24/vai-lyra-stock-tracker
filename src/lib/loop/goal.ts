@@ -65,6 +65,9 @@ export function holdingsPriced(holdings: readonly PricedHolding[]): HoldingsPric
   return days.length ? { source: priceSources(priced), from: days[0], to: days[days.length - 1] } : 'unknown';
 }
 
+/** Nothing of theirs is saved in Lyra, so there is nothing to set against the path. */
+const NOTHING_HELD = 'No holdings or cash saved yet, so there is nothing to compare with your path.';
+
 const signed = (value: number, currency: string) => `${value < 0 ? '-' : ''}${wholeMoneyNamed(Math.abs(value), currency)}`;
 
 /** `saved` is the read of the goal, `unread` is `moneyUnread`, `now` the reader's own total, `today` their day. */
@@ -75,6 +78,8 @@ export function loopGoal({ saved, live, unread, now, today, priced = null, cash 
   const goal: SavedGoal = saved.goal;
   const start = roadStart(goal, now);
   if ('lines' in start) return { state: 'no_standing', lines: start.lines };
+  // The amount they typed with the goal never moves, so against a rising path it would only ever fall behind. Your goal leaves it out too.
+  if (start.given) return { state: 'no_standing', lines: [NOTHING_HELD] };
 
   const have = start.amount;
   const standing = standingOn(goal, today, have);
@@ -98,12 +103,10 @@ export function loopGoal({ saved, live, unread, now, today, priced = null, cash 
     since: { day: goal.startDate, change: signed(have - goal.startAmount, goal.currency) },
     bar: path !== null && top > 0 ? { have: have / top, path: path / top } : null,
     says: path !== null ? `You have ${money(have)}: your path says ${money(path)} by now` : `You have ${money(have)}`,
-    sources: start.given
-      ? [{ text: 'What you have: the amount you gave with your goal' }]
-      : [
-          ...(priced === 'unknown' ? [{ text: 'Holdings: the day of their prices is not known' }] : priced ? [{ text: `Holdings: ${priced.source} prices`, from: priced.from, to: priced.to }] : []),
-          ...(cash ? [{ text: 'Cash: the amount you saved' }] : []),
-          ...(now.note ? [{ text: now.note }] : []),
-        ],
+    sources: [
+      ...(priced === 'unknown' ? [{ text: 'Holdings: the day of their prices is not known' }] : priced ? [{ text: `Holdings: ${priced.source} prices`, from: priced.from, to: priced.to }] : []),
+      ...(cash ? [{ text: 'Cash: the amount you saved' }] : []),
+      ...(now.note ? [{ text: now.note }] : []),
+    ],
   };
 }

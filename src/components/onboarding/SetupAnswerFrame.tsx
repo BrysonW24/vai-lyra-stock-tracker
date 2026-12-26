@@ -81,10 +81,12 @@ export function SetupAnswerFrame({ label, title, sub, eyebrow, counts = 'Step', 
 
 /** A tap goes straight to a new screen. Use buttons so arrowing through radio
  * options never moves a keyboard user on before they confirm their choice. */
-export function AnswerRow({ name, second, icon, picked, onClick }: {
+export function AnswerRow({ name, second, icon, picture, picked, onClick }: {
   name: string;
   second?: string;
   icon?: LucideIcon;
+  /** In place of the icon tile. */
+  picture?: ReactNode;
   picked: boolean;
   onClick: () => void;
 }) {
@@ -92,7 +94,7 @@ export function AnswerRow({ name, second, icon, picked, onClick }: {
     <li className="border-b border-line last:border-none">
       <button type="button" aria-pressed={picked} onClick={onClick}
         className={`flex min-h-[56px] w-full items-center gap-[12px] px-[16px] py-[8px] text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue ${picked ? 'bg-blue-tint' : 'hover:bg-well'}`}>
-        {icon && <IconTile icon={icon} row />}
+        {picture ?? (icon && <IconTile icon={icon} row />)}
         <span className="min-w-0 flex-1">
           <span className="block text-body font-semibold text-ink">{name}</span>
           {second && <span className="block text-xs text-ink-3">{second}</span>}

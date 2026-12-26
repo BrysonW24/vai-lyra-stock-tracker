@@ -17,7 +17,7 @@ const count = async () => ((await (await GET(ordinaryRequest())).json()) as { co
 const activeBody = async () => (await (await GET(new Request('http://localhost/api/names-scored?active=1'))).json()) as { activeSymbols: string[] | null };
 const active = vi.fn();
 const eq = vi.fn(() => query);
-const query = { select: () => query, eq, order: () => query, limit: () => active() };
+const query = { select: () => query, eq, order: () => query, limit: () => active(), range: (from: number, to: number) => active(from, to) };
 
 describe('how many names are scored', () => {
   beforeEach(() => {
@@ -70,6 +70,14 @@ describe('how many names are scored', () => {
     expect(await activeBody()).toMatchObject({ activeSymbols: null });
     expect(createSupabaseServerClient).toHaveBeenCalledTimes(1);
     expect(getDashboardData).not.toHaveBeenCalled();
+  });
+
+  it('names every active company when the list is longer than one answer holds, and none when part of it failed', async () => {
+    const names = Array.from({ length: 1200 }, (_, i) => ({ symbol: `T${i}` }));
+    active.mockImplementation(async (from = 0, to = 999) => ({ data: names.slice(from, to + 1), error: null }));
+    expect((await activeBody()).activeSymbols).toHaveLength(1200);
+    active.mockImplementation(async (from = 0) => (from === 0 ? { data: names.slice(0, 1000), error: null } : { data: null, error: { message: 'unavailable' } }));
+    expect((await activeBody()).activeSymbols).toBeNull();
   });
 
   it('can name the enabled schedule even before the first completed scan', async () => {

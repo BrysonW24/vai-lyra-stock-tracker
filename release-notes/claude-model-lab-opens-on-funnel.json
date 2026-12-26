@@ -1,0 +1,9 @@
+{
+  "title": "Model Lab opens on what the question leaves",
+  "highlights": [
+    "Model Lab now opens on a picture: how many companies the question starts with, and how many are left at each step.",
+    "Its settings wait behind Change the question, so the page starts with one button.",
+    "The picture counts again whenever you change the question."
+  ],
+  "bump": "patch"
+}

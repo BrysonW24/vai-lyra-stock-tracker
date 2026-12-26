@@ -13,7 +13,7 @@ import { sharedCloseDay, sourceTimeWords } from '@/lib/price-as-of';
 import { moveDayWords } from '@/lib/home-words';
 import type { Split } from '@/lib/holding-splits';
 import type { DashboardData } from '@/types/scanner';
-import { formatCurrency, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
+import { formatSharePrice, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { isKnown } from '@/lib/score-words';
 import { useWatchlistAdd } from '@/lib/use-watchlist-add';
@@ -194,7 +194,7 @@ export const MOVE_NOT_READ = 'Move not read';
  * is left out: the row then leads with the move alone, and never with a lone dash or "$0.00".
  */
 function rowHead(symbol: string, cur: CurrentSnapshot): { price: string | undefined; move: { text: string; tone: 'up' | 'down' | 'flat' } } {
-  const price = Number.isFinite(cur.close) && cur.close > 0 ? formatCurrency(cur.close, tradeCurrency(symbol)) : undefined;
+  const price = Number.isFinite(cur.close) && cur.close > 0 ? formatSharePrice(cur.close, tradeCurrency(symbol)) : undefined;
   const pct = cur.dayChangePct;
   if (typeof pct !== 'number' || !Number.isFinite(pct)) return { price, move: { text: MOVE_NOT_READ, tone: 'flat' } };
   const day = moveDayWords([{ symbol, priceDay: cur.priceDay, priceFinal: cur.priceFinal, lastUpdated: cur.closeAt }]);
@@ -259,7 +259,7 @@ function shortDay(stamp: string) {
 function Snapshot({ label, symbol, score, price, scoreDay }: { label: string; symbol: string; score?: number; price?: number; scoreDay?: string }) {
   const figures = [
     Number.isFinite(score) ? `score ${score}${scoreDay ? ` (${dayLabel(scoreDay)} close)` : ''}` : null,
-    price && price > 0 ? formatCurrency(price, tradeCurrency(symbol)) : null,
+    price && price > 0 ? formatSharePrice(price, tradeCurrency(symbol)) : null,
   ].filter(Boolean);
   return (
     <p className="flex flex-wrap items-baseline justify-between gap-x-3">

@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import contract from '../../contracts/market-events.json';
 import { env } from '@/lib/env';
+import { checkedNotices } from '@/lib/market/ex-dividend-notices';
+import { checkedCap, listedInUsd } from '@/lib/market/cap-currency';
 import { regionWords, type IndexNames } from '@/lib/stored-subject';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 
@@ -140,7 +142,16 @@ export async function getStoredTables(): Promise<StoredTableData[]> {
             .order(spec.readAt, { ascending: false }).limit(LIMIT));
         }
         if (error || !data) return { spec, rows: [], readAt: null, unavailable: true };
-        const rows = data as unknown as StoredRow[];
+        const read = data as unknown as StoredRow[];
+        let rows: StoredRow[] = spec.table === 'market_events' ? await checkedNotices(read) : read;
+        if (spec.table === 'fundamental_snapshots') {
+          // A market cap is shown as US dollars only when something says it is; the row says why when it is left out.
+          const listed = await listedInUsd(supabase, rows);
+          rows = rows.map((row) => {
+            const cap = checkedCap(row, listed);
+            return { ...row, market_cap: cap.marketCap, market_cap_note: cap.note, source_name: cap.sourceName };
+          });
+        }
         return { spec, rows, readAt: newestRead(rows, spec.readAt), unavailable: false };
       } catch {
         return { spec, rows: [], readAt: null, unavailable: true };

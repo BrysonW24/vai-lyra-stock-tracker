@@ -81,6 +81,13 @@ describe('where a marked price is from', () => {
     const signals = [{ symbol: 'NVDA', close: 100, sessionDate: '2026-12-24', priceFinal: false }, { symbol: 'AMD', close: 100, sessionDate: '2026-12-11', priceFinal: true }] as never;
     expect(markSessions({ signals, unavailable: false }, ['NVDA', 'AMD'])).toEqual([{ market: 'US', open: true, day: '2026-12-24', oldest: '2026-12-11' }]);
   });
+  it("never calls a stored scan price from the middle of a session that day's close", () => {
+    const words = (lastUpdated: string, read: Date) => markSourceWords(markSessions({ signals: [{ symbol: 'NVDA', close: 100, lastUpdated }] as never, unavailable: false }, ['NVDA'], read), read);
+    // Noon in New York on Wednesday, read on Friday and again twenty minutes later; then the bar that ends at the close.
+    expect(words('2026-12-23T17:00:00Z', now)).toBe("Prices: Yahoo Finance, some from before Wednesday's close");
+    expect(words('2026-12-23T17:00:00Z', new Date('2026-12-23T17:20:00Z'))).toBe('Prices: Yahoo Finance, session open');
+    expect(words('2026-12-23T20:30:00Z', now)).toBe("Prices: Yahoo Finance, Wednesday's close");
+  });
   it('says nothing when no price has a day', () => {
     expect(markSourceWords([], now)).toBeNull();
   });

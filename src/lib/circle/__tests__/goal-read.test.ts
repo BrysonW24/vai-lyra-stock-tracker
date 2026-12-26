@@ -64,6 +64,14 @@ describe('the reader’s total against their path', () => {
     expect(await standing({ holdings: [], lots: [] })).toMatchObject({ cashOnly: true, dayChange: null });
     expect(await standing({ holdings: [], lots: [], cash: null })).toBeNull();
   });
+
+  it('says when no cash is saved, and counts a saved nought as a figure', async () => {
+    const none = await standing({ cash: null });
+    expect(none).toMatchObject({ noCash: true });
+    expect(none!.difference).toBeCloseTo(1_500 - pathValueOn(plan, '2026-12-23')!, 5);
+    expect(await standing({ cash: 0 })).not.toHaveProperty('noCash');
+    expect(await standing()).not.toHaveProperty('noCash');
+  });
 });
 
 describe('a goal that is an amount alone', () => {

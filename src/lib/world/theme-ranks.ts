@@ -7,7 +7,7 @@
  * needs both windows and a close within four days of the newest one; a theme needs three such names.
  */
 import { WORLD_INSTRUMENTS, WORLD_THEMES, type WorldInstrument } from './instruments';
-import { readStoredSessions, type StoredSeries } from './stored';
+import { readThemeSessions, type StoredSeries } from './stored';
 
 export const TOP_THEMES = 5;
 const MIN_NAMES = 3;
@@ -37,6 +37,8 @@ export type ThemeRanks =
       /** The newest recorded close among the US companies, which the US figures run to. Markets that close earlier in the day are recorded first, so this can be a session behind `asOf`. */
       usAsOf: string | null;
       themes: ThemeRank[];
+      /** The newest closes did not load: these are from the last good read. */
+      old?: true;
     }
   | { status: 'unavailable' };
 
@@ -85,7 +87,16 @@ export function rankThemes(
   };
 }
 
-/** For the reads. A store that cannot be read is `unavailable`, never "nothing changed". */
+/** For Home. When the newest closes do not load, the ranks of the last good read marked `old`, if this server has one. */
+export async function readThemeRanksOrLast(nowMs: number = Date.now()): Promise<ThemeRanks> {
+  const read = await readThemeSessions(nowMs);
+  if (read.status === 'failed') return { status: 'unavailable' };
+  const ranks = rankThemes(read.value);
+  return ranks.status === 'ok' && read.status === 'old' ? { ...ranks, old: true } : ranks;
+}
+
+/** For the messages, which have no room to say a figure is old. Closes that cannot be read are `unavailable`, never "nothing changed". */
 export async function readThemeRanks(nowMs: number = Date.now()): Promise<ThemeRanks> {
-  return rankThemes(await readStoredSessions(nowMs));
+  const ranks = await readThemeRanksOrLast(nowMs);
+  return ranks.status === 'ok' && ranks.old ? { status: 'unavailable' } : ranks;
 }

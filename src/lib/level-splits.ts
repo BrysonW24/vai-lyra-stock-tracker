@@ -12,7 +12,7 @@
  * reads both days the same way (workers/stock_scanner/splits.py, `set_day` and `session_today`), and
  * tests/fixtures/level-split-parity.json is one table of cases that both sides' tests read.
  */
-import { formatCurrency } from '@/lib/format';
+import { formatSharePrice } from '@/lib/format';
 import type { Split } from '@/lib/holding-splits';
 import { sessionDay } from '@/lib/saved-price-since';
 import { tradeCurrency } from '@/lib/symbols';
@@ -58,7 +58,7 @@ export function readLevel(
   today: string = sessionToday(symbol),
 ): LevelReading {
   if (history === undefined) return { state: 'loading', level: null, note: 'Checking for share splits before reading your level.' };
-  const typed = formatCurrency(level, tradeCurrency(symbol));
+  const typed = formatSharePrice(level, tradeCurrency(symbol));
   if (history === null) {
     return { state: 'unchecked', level: null, note: `${symbol}: share split history is unavailable, so your ${typed} level is not being checked.` };
   }
@@ -85,6 +85,6 @@ export function readLevel(
   return {
     state: 'converted',
     level: adjusted,
-    note: `${symbol} split ${events} after you set ${typed}, so Lyra reads your level as ${formatCurrency(adjusted, tradeCurrency(symbol))}.`,
+    note: `${symbol} split ${events} after you set ${typed}, so Lyra reads your level as ${formatSharePrice(adjusted, tradeCurrency(symbol))}.`,
   };
 }

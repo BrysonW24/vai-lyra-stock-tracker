@@ -72,7 +72,7 @@ describe('holding plan levels', () => {
   });
 
   it('compares the price with the level in today\'s shares, or says it is not checked', () => {
-    expect(planStatus(read('2026-11-01'), 'NVDA', 110, 'USD', TODAY, split).text).toBe('Above your level of $100.00 (adjusted for a share split)');
+    expect(planStatus(read('2026-11-01'), 'NVDA', 110, 'USD', TODAY, split).text).toBe('Above your level of US$100.00 (adjusted for a share split)');
     const unchecked = planStatus(read(), 'NVDA', 110, 'USD', TODAY, split).text;
     expect(unchecked).toContain('set before a share split');
     expect(unchecked).not.toMatch(/Below|Above/);

@@ -7,7 +7,7 @@ import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceL
 import { TryAgain } from '@/components/TryAgain';
 import { BiggestMove } from '@/components/commodities/BiggestMove';
 import { COMMODITIES, commoditySlug, IMF_PRICES_URL, MONTHLY_SERIES, type Commodity } from '@/lib/commodities';
-import { formatCurrency, formatSessionDay, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
+import { formatSessionDay, formatSharePrice, formatSignedPercent, formatWholeMoney } from '@/lib/format';
 import { periodLabel } from '@/lib/economy/period';
 import type { CommodityPrice } from '@/lib/world/commodity-prices';
 import type { MonthlyPrice, MonthlyPrices } from '@/lib/world/monthly-prices';
@@ -31,8 +31,8 @@ const iconOf = (name: string) => (name === 'Uranium' ? Zap : energy.has(name) ? 
 /** The render shows five rows, then "Show all". */
 const FIRST = 5;
 
-/** Whole dollars from a thousand up, cents under it: "$4,512", "$58.12". */
-export const commodityPrice = (price: number) => (price >= 1000 ? formatWholeCurrency(price) : formatCurrency(price));
+/** Whole dollars from a thousand up, cents under it: "US$4,512", "US$58.12". */
+export const commodityPrice = (price: number) => (price >= 1000 ? formatWholeMoney(price, 'USD') : formatSharePrice(price, 'USD'));
 const toneOf = (pct: number | null) => (pct === null || pct === 0 ? 'flat' : pct > 0 ? 'up' : 'down');
 /** The newest close among the prices shown, for the source line. */
 const newestSession = (prices: Record<string, CommodityPrice>) =>

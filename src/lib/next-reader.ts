@@ -4,6 +4,8 @@ import { lastTelegramFailure, readSentMessages, type MessageReader } from '@/lib
 import type { NextInput } from '@/lib/next-rows';
 import { markOf, marksIn, NEXT_AWAY_COOKIE } from '@/lib/next-away';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { readPretendTrades } from '@/lib/trading/pretend-trades';
+import { testResults, type TestResult } from '@/lib/trading/test-results';
 
 export interface NextReader {
   /** Whose rows these are, for what they put away: a mark of the account, or of this device. */
@@ -13,6 +15,8 @@ export interface NextReader {
   setupDone: boolean | null;
   failedMessage: NonNullable<NextInput['account']>['failedMessage'];
   limits: AccountLimits | null;
+  /** Pretend trade results that came in this week. Left out when nobody is signed in. */
+  testResults?: TestResult[] | null;
 }
 
 /** What an account saved as its own limits. Each is null when nothing was saved. */
@@ -48,12 +52,15 @@ export async function getNextReader(): Promise<NextReader> {
     const user = supabase ? (await supabase.auth.getUser()).data.user : null;
     if (!supabase || !user) return known;
     known.reader = markOf('account', user.id);
-    const [setup, sent, limits] = await Promise.all([
+    const now = new Date();
+    const [setup, sent, limits, pretend] = await Promise.all([
       supabase.from('onboarding_progress').select('operator_profile_completed').eq('user_id', user.id).maybeSingle(),
       readSentMessages(supabase as MessageReader, user.id).catch(() => ({ status: 'unavailable' as const })),
       readLimits(supabase, user.id),
+      readPretendTrades(supabase, user.id, now),
     ]);
     known.limits = limits;
+    known.testResults = pretend.state === 'failed' ? null : pretend.state === 'none' ? [] : testResults(pretend.trades, now);
     if (!setup.error) known.setupDone = Boolean(setup.data?.operator_profile_completed);
     if (sent.status === 'ok') {
       const last = lastTelegramFailure(sent.messages);

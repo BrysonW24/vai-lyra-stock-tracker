@@ -8,15 +8,15 @@ import { TickerLeadChart } from '@/components/tickers/TickerLeadChart';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { TickerActions } from '@/components/tickers/TickerActions';
+import { RiskCard, type Risk } from '@/components/ScreenKitCards';
 import { TryWithPretendMoney } from '@/components/practice/TryWithPretendMoney';
 import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { TickerLogo } from '@/components/TickerLogo';
+import { CannotTry } from '@/components/practice/CannotTry';
 import { WhyOneToWatch } from '@/components/tickers/WhyOneToWatch';
 import { HeadlineFigure, ICON, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
-import { tradingCurrency } from '@/lib/fx';
-import { markPrice } from '@/lib/mark-price';
-import { isKnown } from '@/lib/score-words';
 import { dayChangeLine, priceNote, priceText, readNotice, unreadPrice, priceTime } from '@/lib/ticker-screen';
+import { whyNotTry } from '@/lib/trading/can-try';
 
 /**
  * The ticker page: who, the price, the two buttons with the pretend trade under them, why it is one to watch with
@@ -40,6 +40,8 @@ interface TickerDetailProps {
   now?: Date;
   /** The live engine's year of daily closes, for the price card's last month; absent when it was not read. */
   series?: DailyPriceSeries;
+  /** "What could go wrong", under the price (v3 review, money screens, 1); absent for a sample row, which has no real closes. */
+  risks?: Risk[];
   /** What the company does (ticker-v3.html), read by the page; absent for a sample row. */
   whatItDoes?: ReactNode;
   /** The "Who runs it" and "How it makes money" cards. On a phone they follow what the company does; on a laptop they are in the right column. */
@@ -65,17 +67,19 @@ interface TickerDetailProps {
   sourceLine?: ReactNode;
 }
 
-export function TickerDetail({ signal, intel, book, watching = false, tradeCheck = false, now, series, chartLevel, paid, whatItDoes, whoRunsIt, whereItSits, money, doing, newsUsual, whatIsNew, watchTags, ask, sourceLine }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, book, watching = false, tradeCheck = false, now, series, chartLevel, paid, risks = [], whatItDoes, whoRunsIt, whereItSits, money, doing, newsUsual, whatIsNew, watchTags, ask, sourceLine }: TickerDetailProps) {
   const mode = intel.pageMode;
   const unread = unreadPrice(signal, mode);
   const change = unread ? null : dayChangeLine(signal, mode);
   // An unread price is said inside the price card, under the last one; any other trouble stays above it.
   const notice = unread ? null : readNotice(signal, mode, now);
-  // The practice account buys on Lyra's own score and price, in dollars it can name (`offerPaperTry`), and refuses the rest.
-  const canTry = isKnown(signal.score) && markPrice(signal) > 0 && tradingCurrency(signal.symbol) !== null;
+  // The practice account's own rule, so the button is never offered where it would be refused. The sample's days are
+  // made up, so they are not held against it: its button opens on Sign in.
+  const why = whyNotTry(signal, signal.symbol, now ?? new Date());
+  const notTried = mode === 'demo' && (why?.kind === 'late' || why?.kind === 'no_day') ? null : why;
   return (
     <section className="grid gap-[12px]">
-      {/* ticker-v3.html's order on a phone: who, the price with its dated chart (v3 review), the two buttons, the pretend trade, why it is one to watch with the score,
+      {/* ticker-v3.html's order on a phone: who, the price with its dated chart (v3 review), what could go wrong, the two buttons, the pretend trade, why it is one to watch with the score,
           what the company does, who runs it, where it sits, how it makes money, how it is doing, news this week against usual, news, what is new, your position, More about, the source line. That is the DOM order, so
           the keyboard and a screen reader meet it as a phone shows it. On a laptop it is two columns under the
           name: the price and the reading on the left; the buttons, your position, who runs it, where it sits, how it makes money, More about and the source line on
@@ -107,10 +111,11 @@ export function TickerDetail({ signal, intel, book, watching = false, tradeCheck
             ) : null}
             <SessionOpenNote open={signal.priceFinal === false} behind={signal.priceBehind === true} scoredThrough={signal.scoredThrough} />
           </section>
+          <RiskCard risks={risks} />
         </div>
         <div className="grid min-w-0 gap-[8px] lg:col-start-2 lg:row-start-2" data-testid="ticker-buttons">
           <TickerActions symbol={signal.symbol} watching={watching} mode={mode} check={tradeCheck} />
-          {canTry ? <TryWithPretendMoney key={signal.symbol} symbol={signal.symbol} cameFrom="stock_page" /> : null}
+          {!notTried ? <TryWithPretendMoney key={signal.symbol} symbol={signal.symbol} cameFrom="stock_page" /> : signal.sample ? null : <CannotTry why={notTried} />}
         </div>
         <div className="grid min-w-0 gap-[12px] lg:col-start-1 lg:row-start-4" data-testid="ticker-reading">
           <div data-testid="ticker-score" className="min-w-0">

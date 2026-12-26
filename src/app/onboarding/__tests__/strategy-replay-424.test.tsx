@@ -41,12 +41,11 @@ it('reads the first-run risk for the match, and a tap in All seven uses that set
     riskComfort: 'experimental', skipped: ['strategy'], strategy: { strategyId: 'trend-continuation', overrides: { rsiMax: 47 } },
   });
   render(<OnboardingPage />);
-  const weekly = await screen.findByRole('button', { name: 'Weekly' });
-  expect(screen.getByText('Question 1 of 3', { exact: false })).toBeTruthy();
-  fireEvent.click(weekly);
+  const months = await screen.findByRole('button', { name: /^A few months/ });
+  expect(screen.getByText('Question 1 of 2', { exact: false })).toBeTruthy();
+  fireEvent.click(months);
   // Risk is not asked twice: the first-run answer (Experimental, read as Aggressive) feeds the match.
   expect(screen.queryByRole('button', { name: 'Aggressive' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Ride momentum' }));
   fireEvent.click(screen.getByRole('button', { name: 'Some' }));
   expect(screen.getByRole('heading', { name: 'Breakout Watch' })).toBeTruthy();
   expect(screen.getByText('Not measured yet')).toBeTruthy();
@@ -57,42 +56,60 @@ it('reads the first-run risk for the match, and a tap in All seven uses that set
   // The tap is the choice: saved with the answers tapped, the first-run risk never written for them.
   await waitFor(() => expect(loadOnboardingSummary()?.strategy).toEqual({
     strategyId: 'oversold-bounce',
-    overrides: { activity: 'weekly', approach: 'waves', growth: 'moderate', rsiMax: 47 },
+    overrides: { approach: 'waves', growth: 'moderate', rsiMax: 47 },
   }));
   expect(loadOnboardingSummary()?.skipped).toEqual([]);
 });
 
 it('leaves the saved choice untouched when a reader goes back or closes', async () => {
   render(<OnboardingPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Weekly' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^A few months/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-  expect(screen.getByRole('button', { name: 'Weekly' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('button', { name: /^A few months/ }).getAttribute('aria-pressed')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   expect(loadOnboardingSummary()?.strategy).toEqual({ strategyId: 'trend-continuation', overrides: {} });
 });
 
-describe('three questions, one at a time', () => {
-  it('counts three, never writes an unanswered question, and saves exactly the three taps', async () => {
+describe('two questions, one at a time', () => {
+  it('counts two, never writes an unanswered question, and saves exactly the two taps', async () => {
     render(<OnboardingPage />);
-    await screen.findByRole('button', { name: 'Weekly' });
-    expect(screen.getByText('Question 1 of 3', { exact: false })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
-    expect(screen.getByText('Question 2 of 3', { exact: false })).toBeTruthy();
+    await screen.findByRole('button', { name: /^A few months/ });
+    expect(screen.getByText('Question 1 of 2', { exact: false })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^A few months/ }));
+    expect(screen.getByText('Question 2 of 2', { exact: false })).toBeTruthy();
     // Risk is asked in the first run only, so there is no risk question here.
     for (const name of ['Cautious', 'Balanced', 'Aggressive']) expect(screen.queryByRole('button', { name })).toBeNull();
-    for (const name of ['Ride momentum', 'Some']) fireEvent.click(screen.getByRole('button', { name }));
+    fireEvent.click(screen.getByRole('button', { name: 'Some' }));
     fireEvent.click(screen.getByRole('button', { name: 'Use this' }));
     await waitFor(() => expect(loadOnboardingSummary()?.strategy).toEqual({
       strategyId: 'momentum-recovery',
-      overrides: { activity: 'weekly', approach: 'waves', growth: 'moderate' },
+      overrides: { approach: 'waves', growth: 'moderate' },
     }));
   });
 
-  it('leaving after two answers saves nothing', async () => {
+  it('leaving after one answer saves nothing', async () => {
     render(<OnboardingPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Weekly' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Ride momentum' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^A few months/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(loadOnboardingSummary()?.strategy).toEqual({ strategyId: 'trend-continuation', overrides: {} });
+  });
+
+  it('does not ask again how long someone holds: the first-run answer feeds the match and is not written for them', async () => {
+    saveOnboardingSummary({
+      onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, riskComfort: 'balanced',
+      profile: { tradedBefore: 'yes', riskComfort: 'balanced', investingStyle: 'long_term', preferredTimeframe: 'long_term' },
+      strategy: { strategyId: 'breakout-watch', overrides: { activity: 'weekly', approach: 'day' } },
+    });
+    render(<OnboardingPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Some' }));
+    expect(screen.queryByRole('heading', { name: 'How long do you hold?' })).toBeNull();
+    // Years, not the "day" saved here before: a steady climber, where day trading gave Breakout Watch.
+    expect(screen.getByRole('heading', { name: 'Trend Continuation' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Use this' }));
+    await waitFor(() => expect(loadOnboardingSummary()?.strategy).toEqual({
+      strategyId: 'trend-continuation',
+      // What was saved before stays as it was.
+      overrides: { activity: 'weekly', approach: 'day', growth: 'moderate' },
+    }));
   });
 });

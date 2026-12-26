@@ -41,7 +41,8 @@ const CAME_FROM: Record<string, string> = {
   radar: 'the radar',
   small_caps: 'small caps',
   ask: 'Ask',
-  message: 'a message',
+  // Only Test an idea keeps this one: its idea is the evening message's (LoopTry.tsx).
+  message: 'Test an idea',
   plan: 'your plan',
   own_idea: 'your own idea',
   goal_card: 'your goal card',
@@ -253,7 +254,7 @@ function Result({ read, prices, now }: { read: Ready; prices: PricesState; now: 
             }
           />
         ) : pay.state === 'sold_no_price' && trade.sold ? (
-          <HeadlineFigure value="Not known" sub={`Sold ${dayOf(trade.sold.on, now, true)}`} note={trade.sold.splitsUnread ? "Lyra could not read this share's splits, so it cannot say what it paid" : 'The price of the sale is missing, so Lyra cannot say what it paid'} />
+          <HeadlineFigure value="Not known" sub={`Sold ${dayOf(trade.sold.on, now, true)}`} note={trade.sold.splitThatDay ? 'The share split around the day of the sale, and Lyra cannot tell which side of the split its price is from' : trade.sold.splitsUnread ? "Lyra could not read this share's splits, so it cannot say what it paid" : 'The price of the sale is missing, so Lyra cannot say what it paid'} />
         ) : (
           <>
             <HeadlineFigure {...firstResult(trade, now)} />

@@ -1,0 +1,7 @@
+{
+  "title": "Practice charts name their currency",
+  "highlights": [
+    "On Practice, the line under a past price chart now says whether its prices are in US$ or A$."
+  ],
+  "bump": "patch"
+}

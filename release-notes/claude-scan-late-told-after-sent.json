@@ -1,0 +1,8 @@
+{
+  "title": "The owner's message about stopped scans is surer to arrive",
+  "highlights": [
+    "Lyra counts its owner as told that scans stopped only once the message has gone.",
+    "If a message does not get through, it is tried again the next time Lyra checks."
+  ],
+  "bump": "patch"
+}

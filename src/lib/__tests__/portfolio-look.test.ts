@@ -36,9 +36,10 @@ describe('needs a look', () => {
   it('says a fall over a month beside the holding’s own index', () => {
     const closes = { ...Object.fromEntries(book.map((row) => [row.symbol, flat])), 'BHP.AX': month(100, 92), NVDA: month(100, 90) };
     const card = look({ closes });
-    expect(said(card)).toEqual(['NVDA is down 10.0% over a month | The S&P 500 fell 1.0%', 'BHP.AX is down 8.0% over a month | The ASX 200 rose 1.0%']);
+    expect(said(card)).toEqual(['NVDA is down 10.0% over a month | The S&P 500 fell 1.0%, to Wed 23 Dec', 'BHP.AX is down 8.0% over a month | The ASX 200 rose 1.0%, to Wed 23 Dec']);
     expect(card.rows[0]).toMatchObject({ symbol: 'NVDA', kind: 'down' });
     expect(card.quiet).toBeNull();
+    expect(card.notes).toEqual(["The month's prices: Yahoo Finance."]);
   });
 
   it('gives the day in place of an index that was not read or does not reach it', () => {
@@ -101,7 +102,7 @@ describe('needs a look', () => {
   it('counts what does not fit', () => {
     const card = look({ holdings: asx, closes: Object.fromEntries(asx.map((row) => [row.symbol, month(100, 90)])) });
     expect(card.rows).toHaveLength(4);
-    expect(card.notes).toEqual(['1 more like this.']);
+    expect(card.notes).toEqual(["The month's prices: Yahoo Finance.", '1 more like this.']);
   });
 
   it('says all is quiet only when everything was read', () => {

@@ -5,6 +5,8 @@ import type { LimitRead } from '@/lib/fall-card';
 import { FallLimitInput } from '@/lib/fall-limit';
 
 const KEY = 'lyra.fall.limit';
+/** Every card on the page that draws the limit: one saves it, and all of them draw the new one. */
+const drawing = new Set<(limit: LimitRead) => void>();
 const NOT_SAVED = ['That did not save.', 'Try again.'];
 
 function onThisDevice(): LimitRead {
@@ -44,8 +46,10 @@ export function useFallLimit(account: boolean): { limit: LimitRead | null; save:
     Promise.resolve(account ? ask('GET') : onThisDevice()).then((read) => {
       if (live) setLimit(read);
     });
+    drawing.add(setLimit);
     return () => {
       live = false;
+      drawing.delete(setLimit);
     };
   }, [account]);
   const save = useCallback(async (pct: number | null) => {
@@ -61,7 +65,7 @@ export function useFallLimit(account: boolean): { limit: LimitRead | null; save:
         return NOT_SAVED;
       }
     }
-    setLimit(wanted);
+    for (const draw of drawing) draw(wanted);
     return null;
   }, [account]);
   return { limit, save };

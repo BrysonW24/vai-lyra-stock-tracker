@@ -5,7 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Action, SourceLine } from '@/components/ScreenKit';
 import { holdInView } from '@/components/hold-in-view';
 import { Sheet, compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
-import { formatCurrency } from '@/lib/format';
+import { formatSharePrice } from '@/lib/format';
+import { currencyOf } from '@/lib/portfolio-totals';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { readLevel, type SplitHistory } from '@/lib/level-splits';
 import { isBlank, loadDevicePlans, normalisePlan, PLAN_REASON_MAX, datedLevel, saveDevicePlan, type HoldingPlan, type PlanRead } from '@/lib/holding-plans';
@@ -386,6 +387,7 @@ export function HoldingPlans({
       {state === 'ready' && (
         <div className="mt-3 space-y-3">
           {held.map(({ symbol, currency }) => {
+            const listed = currencyOf({ symbol, currency });
             const plan = plans.get(symbol);
             const editing = draft?.symbol === symbol;
             return (
@@ -413,10 +415,10 @@ export function HoldingPlans({
                 {!editing && plan && (
                   <div className="mt-1 space-y-0.5 text-xs leading-5 text-ink-2">
                     {plan.reason && <p className="whitespace-pre-wrap break-words">{plan.reason}</p>}
-                    {plan.level !== null && !plan.levelTo && <p>Your level: {formatCurrency(plan.level, currency)}</p>}
+                    {plan.level !== null && !plan.levelTo && <p>Your level: {formatSharePrice(plan.level, listed)}</p>}
                     {plan.level !== null && plan.levelTo ? (
                       <p>
-                        Your range: {formatCurrency(Math.min(plan.level, plan.levelTo), currency)} to {formatCurrency(Math.max(plan.level, plan.levelTo), currency)}
+                        Your range: {formatSharePrice(Math.min(plan.level, plan.levelTo), listed)} to {formatSharePrice(Math.max(plan.level, plan.levelTo), listed)}
                       </p>
                     ) : null}
                     {plan.level !== null && splitHistory && (

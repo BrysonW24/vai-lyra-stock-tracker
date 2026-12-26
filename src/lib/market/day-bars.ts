@@ -12,6 +12,7 @@
  */
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { chartAddress } from '@/lib/market/chart-address';
+import { chartIsForAnotherCompany } from '@/lib/market/same-company';
 import { isRetired } from '@/lib/retired-symbols';
 import { currencyForSymbol } from '@/lib/symbols';
 import { dayIn, type DailyBars } from '@/lib/world/compute';
@@ -51,7 +52,7 @@ export type DayBarsRead =
       /** How many of `days` have no range. All of them means a line can be drawn and bars cannot. */
       daysWithoutRange: number;
     })
-  /** The source answered that it has no prices for this name, or Lyra no longer covers it. */
+  /** The source answered that it has no prices for this name or gave another company's, or Lyra no longer covers it. */
   | { status: 'none' }
   /** The source did not answer usefully. Missing, not empty: nothing is known about the name's prices. */
   | { status: 'unread' };
@@ -172,6 +173,7 @@ export async function readDayBars(ticker: string, period: DayBarPeriod, fetchImp
     if (res.status === 404) return { status: 'none' };
     if (!res.ok) return { status: 'unread' };
     const body: unknown = await res.json();
+    if (await chartIsForAnotherCompany(symbol, body)) return { status: 'none' };
     const parsed = parseDays(symbol, body);
     if (!parsed) return { status: (body as ChartBody | null)?.chart?.result?.[0]?.meta ? 'none' : 'unread' };
     const seconds = now() / 1000;

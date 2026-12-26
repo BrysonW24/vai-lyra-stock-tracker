@@ -4,7 +4,10 @@ import type { OperatorProfile } from '@/lib/onboarding';
 import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { LyraIdle } from '@/components/onboarding/LyraIdle';
+import { HOLD_QUESTION, HOLD_TIMES, HOLD_WORDS, holdTimeOf, withHoldTime } from '@/lib/hold-time';
 import { thresholdsForRisk } from '@/lib/portfolio-actions';
+import { HoldPicture } from './HoldPicture';
+import { AnswerRow } from './SetupAnswerFrame';
 
 interface OperatorProfileFormProps {
   profile: OperatorProfile;
@@ -14,6 +17,13 @@ interface OperatorProfileFormProps {
   nextLabel?: string;
   /** This question was opened from an already completed setup. */
   revisiting?: boolean;
+  /**
+   * Ask "How long do you hold?" once, with pictures, in place of the style and time frame questions. Every screen that
+   * shows this form passes it.
+   */
+  holdPictures?: boolean;
+  /** The style and time frame saved now, said beside that question when they may not be the reader's own. Never picked. */
+  savedNow?: Pick<OperatorProfile, 'investingStyle' | 'preferredTimeframe'>;
 }
 
 type QKey =
@@ -175,11 +185,15 @@ export function riskLine(risk: string | undefined): string {
   return `${name}: Lyra flags a holding for review at ${a(fall)} ${fall}% fall or ${a(takeProfitPct)} ${takeProfitPct}% gain.`;
 }
 
-export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Continue', revisiting = false }: OperatorProfileFormProps) {
+export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Continue', revisiting = false, holdPictures = false, savedNow }: OperatorProfileFormProps) {
   // Only reveal the branch once the gate question is answered.
   const branchQuestions =
     profile.tradedBefore === 'yes' ? EXPERIENCED_QUESTIONS : profile.tradedBefore === 'no' ? BEGINNER_QUESTIONS : [];
-  const activeQuestions: Question[] = [GATE_QUESTION, ...branchQuestions];
+  const activeQuestions: Question[] = [GATE_QUESTION, ...branchQuestions].filter((q) => !(holdPictures && q.key === 'preferredTimeframe'));
+  const hold = holdTimeOf(profile);
+  const styleWords = (from: NonNullable<OperatorProfileFormProps['savedNow']>) => EXPERIENCED_QUESTIONS.flatMap(({ key, options }) =>
+    key === 'investingStyle' || key === 'preferredTimeframe' ? options.find(({ value }) => value === from[key])?.label ?? [] : []);
+  const saidBefore = hold || savedNow ? [] : styleWords(profile);
 
   // Someone new who answered before risk was asked here is asked it now, and can still save without it.
   const [savedWithoutRisk] = useState(
@@ -198,7 +212,7 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Co
     revisiting &&
     profile.tradedBefore === 'yes' &&
     Boolean(profile.experienceLevel) &&
-    (!profile.investingStyle || !profile.primaryGoal || !profile.preferredTimeframe);
+    (!profile.investingStyle || !profile.primaryGoal || (!holdPictures && !profile.preferredTimeframe));
 
   const selectOption = (qKey: QKey, value: string) => {
     onChange({ ...profile, [qKey]: value } as OperatorProfile);
@@ -213,12 +227,28 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Co
       <p className="text-sm leading-snug text-ink-2">{subtitle}</p>
       {olderSetup && (
         <p className="text-xs leading-snug text-ink-3">
-          Your earlier setup kept only some answers, so please pick your style, goal and time frame again.
+          Your earlier setup kept only some answers, so please pick {holdPictures ? 'how long you hold and your goal' : 'your style, goal and time frame'} again.
         </p>
       )}
 
       <div className="space-y-2">
         {activeQuestions.map((q) => {
+          if (holdPictures && q.key === 'investingStyle') {
+            return (
+              <div key={q.key}>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">{HOLD_QUESTION}</p>
+                {/* An older answer that is none of these: it is said, and it stays until one is tapped. */}
+                {saidBefore.length > 0 && <p className="mb-1.5 text-xs leading-snug text-ink-2">Your saved answer: {saidBefore.join(', ')}.</p>}
+                {savedNow && <p className="mb-1.5 text-xs leading-snug text-ink-2">Saved now, until you save a new answer: {styleWords(savedNow).join(', ')}.</p>}
+                <ul className="terminal-panel overflow-hidden rounded-card">
+                  {HOLD_TIMES.map((time) => (
+                    <AnswerRow key={time} name={HOLD_WORDS[time].label} second={HOLD_WORDS[time].line} picture={<HoldPicture hold={time} />}
+                      picked={hold === time} onClick={() => onChange(withHoldTime(profile, time))} />
+                  ))}
+                </ul>
+              </div>
+            );
+          }
           const value = profile[q.key] as string | undefined;
           return (
             <div key={q.key}>

@@ -30,6 +30,11 @@ describe('the screens that state coverage', () => {
       cleanup();
     }
   });
+  it('says under the size choices what happens to a company whose size is not certain', () => {
+    const text = render(<InterestChecklist value={['large']} onChange={() => {}} />).container.textContent ?? '';
+    expect(text).toContain("If a company's size is not certain, only Penny can match it, and you can still hear about it.");
+  });
+
   it('keeps the setup size choices from repeating the pilot caveat', () => {
     const text = render(<InterestChecklist value={[]} onChange={() => {}} />).container.textContent ?? '';
     expect(text).not.toContain(PILOT_OPENING);

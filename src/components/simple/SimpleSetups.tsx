@@ -12,7 +12,8 @@ import { AskAbout } from '@/components/chat/AskAbout';
 import { askOnesToWatch } from '@/components/chat/card-questions';
 import { watchFacts } from '@/components/chat/card-facts';
 import { SimpleSection } from '@/components/simple/SimpleSection';
-import { formatSignedPercent } from '@/lib/format';
+import { isStoredRead } from '@/lib/bar-basis';
+import { formatNumber, formatSignedPercent } from '@/lib/format';
 import { companyLine, moveDayWords, sharedSession } from '@/lib/home-words';
 import { isKnown } from '@/lib/score-words';
 import { priceText } from '@/lib/ticker-screen';
@@ -36,7 +37,8 @@ export function dayMove(signal: SignalRow): { text: string; tone: 'up' | 'down' 
  * one the reader already watches or holds (watch-reasons.ts).
  *
  * A day with none says "Nothing new to watch today" and offers the radar, never an empty box. Where the day's
- * prices did not load, so no reason could be read, it says that instead: a quiet day would be a guess. The card
+ * prices did not load, so no reason could be read, it says that instead: a quiet day would be a guess. Where only some names were read
+ * on the day's prices, a quiet day says how many were checked and how many could not be. The card
  * is left out only when no real scored row exists yet (examples only, or no scan), where neither state
  * would be true.
  *
@@ -74,14 +76,17 @@ export function SimpleSetups({ data, lines, sourced }: { data: DashboardData; li
   const scored = data.signals.filter((signal) => !signal.sample && isKnown(signal.score));
   if (scored.length === 0) return null;
   const { ones, unread } = onesToWatch(data.signals, mine, solo);
-  if (ones.length === 0 && unread > 0) {
+  // A row left from the hourly scan was not checked on the day's prices. With none checked, no day can be called quiet.
+  const checked = scored.filter((signal) => !isStoredRead(signal, solo)).length;
+  const missed = scored.length - checked;
+  if (ones.length === 0 && (unread > 0 || checked === 0)) {
     return card(undefined, <Notice kind="trouble" headline="The day's prices did not load just now." lines={['The reasons to watch a name come from them.', 'Try again in a minute.']} link={{ label: 'Open radar', href: '/radar' }} />);
   }
   if (ones.length === 0) {
     // The quiet day: the card is this one block, as the render draws it, so it carries its name for a screen reader.
     return (
       <section aria-label="Ones to watch" className="terminal-panel relative overflow-hidden rounded-panel">
-        <EmptyState icon={Target} group="research" line="Nothing new to watch today" action={<Action quiet href="/radar">Open radar</Action>} />
+        <EmptyState icon={Target} group="research" line="Nothing new to watch today" second={missed > 0 ? `${formatNumber(checked, 0)} ${checked === 1 ? 'name' : 'names'} checked, ${formatNumber(missed, 0)} more could not be` : undefined} action={<Action quiet href="/radar">Open radar</Action>} />
       </section>
     );
   }

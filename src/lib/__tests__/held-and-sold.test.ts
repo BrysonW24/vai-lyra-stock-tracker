@@ -46,6 +46,18 @@ describe('the one return on Portfolio', () => {
     expect(read({ holdings: [], sold: sales([gone({ symbol: 'NVDA' })]) }).lines).not.toContain(said);
   });
 
+  it('says the buying fee was shared when a sale came off the average, and not that the oldest shares went first', () => {
+    const fee = 'When you sell part of a holding, part of its buying fee goes with the shares sold here, while "Since you bought" keeps all of it on the shares you hold, so the two can differ.';
+    const partly = sales([gone({ symbol: 'NVDA', atAverage: true })]);
+    const card = read({ holdings: [held({ id: 'row-1', brokerageFee: 10 })], sold: { ...partly, feesSold: { 'row-1': { taken: 4, whole: 10 } } } });
+    expect(card.lines).toContain(fee);
+    expect(words(card)).not.toContain('oldest shares');
+    // 1,000 + 10 - 4 held, and 1,000 sold.
+    expect(card.figure!.money[0]!.words).toBe('on US$2,006.00 paid');
+    // With no fee the two cannot differ, so neither is said.
+    expect(words(read({ sold: partly }))).not.toContain('so the two can differ');
+  });
+
   it('says where its figures are from and their day', () => {
     const { facts } = read();
     expect(facts).toContain('Your shares: prices at the last close, Wed 23 Dec, Yahoo Finance.');

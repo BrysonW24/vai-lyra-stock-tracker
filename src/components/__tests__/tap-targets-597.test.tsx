@@ -79,7 +79,7 @@ describe('help buttons are 44px boxes', () => {
 
   it('/models: What does the ticker list do?', () => {
     const data = { signals: [], tickers: [], ew: DEMO_QUEUE, watchlist: [], portfolio: [], generatedFrom: 'demo' } as unknown as Parameters<typeof ConfigurePanel>[0]['data'];
-    render(<ConfigurePanel config={RECOMMENDED_CONFIG} data={data} onChange={() => {}} onRun={() => {}} />);
+    render(<ConfigurePanel config={RECOMMENDED_CONFIG} data={data} onChange={() => {}} onRun={() => {}} changing onChanging={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /^Universe/ }));
     hasAll(screen.getByRole('button', { name: 'What does the ticker list do?' }), 'h-11 w-11 -m-[15.5px]');
   });

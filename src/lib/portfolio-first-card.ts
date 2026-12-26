@@ -1,6 +1,8 @@
 import { compareWithIndex, leftOutWords, notCompared, notComparedWords, sameMoneyLines, type Comparison } from '@/lib/portfolio-frame';
 import { holdingLines, indexLine, timeWeightedLine, type ClosesBySymbol, type LeftOutOfLine, type LineSpan, type NotInLine, type PeriodSpan } from '@/lib/portfolio-lines';
+import { heldPriceWords, heldSessions } from '@/lib/mark-price';
 import { currencyOf, SHARES_UNCLEAR } from '@/lib/portfolio-totals';
+import { priceDayOf } from '@/lib/price-as-of';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import type { FrameMarket } from '@/lib/request-portfolio-frame';
 import { dayWords } from '@/lib/track-record';
@@ -241,6 +243,21 @@ function coverOf(row: Comparison, holdings: PortfolioHolding[]): string {
   return `${counted} of your ${names} holdings${share === null ? '' : `, ${share < 1 ? 'under 1' : share}% of their value`}`;
 }
 
+/**
+ * The day both sides run to, in one sentence when it is the same day. The index has its own last close, and your side is
+ * worked out at each share's latest price, which can be a day later or from a session still open: then each says its own.
+ */
+function sinceBoughtTo(holdings: PortfolioHolding[], row: Comparison): string[] {
+  const out = new Set(row.leftOut.filter((left) => !left.partly).map((left) => left.symbol));
+  const counted = holdings.filter((holding) => currencyOf(holding) === row.currency && !out.has(holding.symbol));
+  const sessions = heldSessions(counted);
+  const day = dayOfWeekWords(row.indexDate);
+  const apart = sessions.some((session) => session.open || session.early || session.oldest || session.day !== row.indexDate);
+  // A price that came with no day cannot be set against the index's day.
+  if (!apart || sessions.some((session) => session.undated)) return [`Since you bought, to ${day}.`];
+  return [`Since you bought, with the ${INDEX} to ${day}.`, `${heldPriceWords(counted)}.`];
+}
+
 function youSinceBought(holdings: PortfolioHolding[], market: CardMarket, closes: ClosesBySymbol | null, actions: ActionsBySymbol | null, labels: CardLabels, money: CardMoney): YouCard {
   const compared = compareWithIndex(holdings, market.indices, market.funds, actions);
   const row = compared.find((found) => found.currency === money);
@@ -261,7 +278,7 @@ function youSinceBought(holdings: PortfolioHolding[], market: CardMarket, closes
     };
   }
   const part = row.leftOut.length > 0;
-  const sinceTo = `Since you bought, to ${dayOfWeekWords(row.indexDate)}.`;
+  const sinceTo = sinceBoughtTo(holdings, row);
   const dividends = row.withDividends ? 'Dividends counted on both sides.' : 'Price only on both sides: no dividends in either.';
   const read = closes ? sameMoneyLines(holdings, row, closes, market.indices, market.funds, actions) : null;
   // Bought on the last day read, or after it: one point is no line.
@@ -276,7 +293,7 @@ function youSinceBought(holdings: PortfolioHolding[], market: CardMarket, closes
     head: {
       label: part ? labels.part : labels.since,
       ...gap(row.yoursPct, row.indexPct),
-      notes: part ? [`${coverOf(row, holdings)}.`, sinceTo] : [sinceTo, dividends],
+      notes: part ? [`${coverOf(row, holdings)}.`, ...sinceTo] : [...sinceTo, dividends],
     },
     chart: lines
       ? {
@@ -385,14 +402,16 @@ export function holdingsCard(holdings: PortfolioHolding[], market: CardMarket, c
   const apart = lines.some((line) => line.from !== days[0]);
   const behind = lines.filter((line) => line.to < end);
   const latest = behind.map((line) => line.to).sort().pop();
+  // Since bought, a line ends on the price its row shows, which can be from a day still trading.
+  const endWords = period ? 'last close' : 'price from';
   const facts = [
     index ? null : `The ${INDEX} could not be read, so it is not drawn.`,
     // A share with no price at the start of the period says from when, by name (Lyra-comms, 24 Dec).
     ...lines.filter((line) => line.late === 'listed').map((line) => `${line.symbol} starts on ${dayWords(line.from)}, the first day it has a price.`),
     lines.some((line) => line.lastDayOpen) ? 'The last day is still trading, so its point is the day so far.' : null,
     indexTo && indexTo < end ? `${INDEX}: last close ${dayOfWeekWords(indexTo)}.` : null,
-    latest ? `${nameList(behind.filter((line) => line.to === latest).map((line) => line.symbol))}: last close ${dayOfWeekWords(latest)}.` : null,
-    ...behind.filter((line) => line.to !== latest).map((line) => `${line.symbol}: last close ${dayOfWeekWords(line.to)}.`),
+    latest ? `${nameList(behind.filter((line) => line.to === latest).map((line) => line.symbol))}: ${endWords} ${dayOfWeekWords(latest)}.` : null,
+    ...behind.filter((line) => line.to !== latest).map((line) => `${line.symbol}: ${endWords} ${dayOfWeekWords(line.to)}.`),
     noLine,
   ];
   return {
@@ -411,4 +430,41 @@ export function holdingsCard(holdings: PortfolioHolding[], market: CardMarket, c
     facts: facts.filter((fact): fact is string => Boolean(fact)),
     open: toOpen(left),
   };
+}
+
+const DAY_MS = 86_400_000;
+const dayAgo = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) - days * DAY_MS).toISOString().slice(0, 10);
+
+/**
+ * "By holding" as it will be once the daily prices are read, for the ROOM it needs and never to be shown: the same
+ * names, lines and sentences, worked out by the same code from what the holdings already say (the day of each price,
+ * the purchase day, the change against cost). The index's figure is made up, about as many digits as a real one.
+ * Null when no holding has a dated price: how long the lines will be is then not known.
+ */
+export function expectedHoldingsCard(holdings: PortfolioHolding[], span: LineSpan, labels: CardLabels = YOUR_LABELS): HoldingsCard | null {
+  const lastDay = new Map<string, string>();
+  for (const { symbol, priceBarDay, priceSessionDate, priceAsOf } of holdings) {
+    const day = priceDayOf({ symbol, priceDay: priceBarDay ?? priceSessionDate, lastUpdated: priceAsOf });
+    if (day) lastDay.set(symbol, day);
+  }
+  const end = [...lastDay.values()].sort().pop();
+  if (!end) return null;
+  // Each day of the last fortnight, a day a week for the five years before it, and the days that start or end a line.
+  const back = [...Array.from({ length: 14 }, (_, days) => days), ...Array.from({ length: 260 }, (_, weeks) => 14 + weeks * 7)].map((days) => dayAgo(end, days));
+  const dates = [...new Set([...back, ...lastDay.values(), ...holdings.flatMap(({ purchaseDate }) => (purchaseDate ? [purchaseDate.slice(0, 10)] : []))])].filter((day) => day >= back[back.length - 1]! && day <= end).sort();
+  const straight = (from: number, to: number, until: string) => {
+    const read = dates.filter((day) => day <= until);
+    return { dates: read, closes: read.map((_, place) => from + ((to - from) * place) / Math.max(1, read.length - 1)) };
+  };
+  const closes: ClosesBySymbol = {};
+  for (const holding of holdings) {
+    const now = holding.currentPrice > 0 ? holding.currentPrice : 100;
+    closes[holding.symbol] = {
+      ...straight(holding.averagePrice > 0 ? holding.averagePrice : now, now, lastDay.get(holding.symbol) ?? end),
+      ...(holding.priceFinal === false ? { lastDayFinished: false } : {}),
+    };
+  }
+  // The index closes with the US shares. With none held, its day is taken to be the newest.
+  const usDay = holdings.filter((holding) => currencyOf(holding) === 'USD').flatMap(({ symbol }) => lastDay.get(symbol) ?? []).sort().pop();
+  return holdingsCard(holdings, { audPerUsd: 1.5, indices: { USD: straight(50, 150, usDay ?? end), AUD: null } }, closes, span, labels);
 }

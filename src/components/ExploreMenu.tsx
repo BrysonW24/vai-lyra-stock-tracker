@@ -31,17 +31,19 @@ const GROUP_NAME = 'text-xs font-semibold uppercase tracking-[0.08em] text-ink-3
 
 /** The menu's foot. A search finds these too, so hiding the foot while searching loses nothing. */
 // `was` is the name an entry had before, kept so a search for it still finds the entry.
-type FootEntry = { label: string; was?: string; icon: LucideIcon; href?: string };
+type FootEntry = { label: string; was?: string; icon: LucideIcon; href?: string; /** Opens Ask, not feedback. */ ask?: boolean };
 const FOOT: FootEntry[] = [
   // Named as the page it opens is titled (ruled 21 Dec): the name you tap is the name you land on.
   { label: 'Scan list', was: 'Settings', icon: SlidersHorizontal, href: '/settings' },
   { label: "What's new", icon: Sparkles, href: '/whats-new' },
   { label: 'Send feedback', icon: Megaphone },
 ];
+/** Found by a search only: Ask has its own button on the bar, so the menu's foot does not repeat it. */
+const ASK: FootEntry = { label: 'Ask Lyra', was: 'AI chat', icon: Sparkles, ask: true };
 /** Only where feedback becomes a GitHub issue: anywhere else there is nothing to list. */
 const YOUR_FEEDBACK: FootEntry = { label: 'Your feedback', icon: GitHubMark, href: '/feedback' };
 
-/** "4 pages", or "2 results" once Send feedback, which is not a page, is among them. */
+/** "4 pages", or "2 results" once Ask Lyra or Send feedback, which are not pages, is among them. */
 function countLine(total: number, allPages: boolean): string {
   const word = allPages ? 'page' : 'result';
   return `${total} ${word}${total === 1 ? '' : 's'}`;
@@ -78,10 +80,12 @@ type Props = {
   pinned: string[];
   onNavigate: () => void;
   onFeedback: () => void;
+  /** Opens Ask. Left out, a search does not offer it. */
+  onAsk?: () => void;
   yourFeedback?: boolean;
 };
 
-export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFeedback, yourFeedback = false }: Props) {
+export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFeedback, onAsk, yourFeedback = false }: Props) {
   const foot = yourFeedback ? [...FOOT, YOUR_FEEDBACK] : FOOT;
   const phone = usePhone();
   const [query, setQuery] = useState('');
@@ -89,7 +93,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
   const [flipped, setFlipped] = useState<ExploreBucketId[]>([]);
   const searching = query.trim().length > 0;
   const hits = searching ? items.filter((item) => matchesPage(item, query)) : [];
-  const footHits = searching ? foot.filter((entry) => [entry.label, entry.was].some((name) => name?.toLowerCase().includes(query.trim().toLowerCase()))) : [];
+  const footHits = searching ? [...(onAsk ? [ASK] : []), ...foot].filter((entry) => [entry.label, entry.was].some((name) => name?.toLowerCase().includes(query.trim().toLowerCase()))) : [];
   const total = hits.length + footHits.length;
 
   const rowClass = (active: boolean) =>
@@ -112,7 +116,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
   };
 
   /** A foot entry found by a search, drawn as a row like the pages around it. */
-  const footRow = ({ label, icon, href }: FootEntry) => {
+  const footRow = ({ label, icon, href, ask }: FootEntry) => {
     const inner = (
       <>
         <IconTile icon={icon} small />
@@ -121,7 +125,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
     );
     if (!href) {
       return (
-        <button key={label} type="button" onClick={onFeedback} className={`${rowClass(false)} w-full text-left`}>
+        <button key={label} type="button" onClick={ask ? onAsk : onFeedback} className={`${rowClass(false)} w-full text-left`}>
           {inner}
         </button>
       );

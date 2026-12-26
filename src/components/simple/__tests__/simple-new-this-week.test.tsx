@@ -32,6 +32,25 @@ it('says a figure did not load, and never gives it as nought', () => {
   expect(names()).toEqual(['Small caps did not load', 'Government contracts did not load', 'Themes did not load']);
 });
 
+it('says small companies are not scanned yet, with no nought beside them', () => {
+  render(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps: 'not scanned', contracts: 2, themes: [] }} />);
+  expect(tiles()[0]).toEqual(['-', 'Small caps not scanned yet', '/small-caps']);
+  expect(names()[0]).toBe('Small caps not scanned yet');
+});
+
+it('offers Try again only when something did not load, or the themes are from an earlier read, said with their day', () => {
+  const week = { since: '2026-12-11', smallCaps: [], contracts: 0, themes: ['Quantum'] };
+  const { rerender } = render(<SimpleNewThisWeek week={week} />);
+  const again = () => screen.queryByRole('button', { name: 'Try again' });
+  expect(again()).toBeNull();
+  rerender(<SimpleNewThisWeek week={{ ...week, contracts: null }} />);
+  expect(again()).toBeTruthy();
+  rerender(<SimpleNewThisWeek week={{ ...week, themesTo: '2026-12-17' }} />);
+  expect(again()).toBeTruthy();
+  expect(tiles()[2]).toEqual(['1', 'New themes to Thu 17 Dec', '/themes']);
+  expect(names()[2]).toBe('1 theme new in the top five by price, to Thu 17 Dec: quantum');
+});
+
 it('holds the same three tiles while it waits, with no figure', () => {
   const { container } = render(<SimpleNewThisWeek />);
   expect(tiles().map(([figure]) => figure)).toEqual([undefined, undefined, undefined]);

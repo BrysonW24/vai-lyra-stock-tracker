@@ -193,6 +193,17 @@ export function priceDayOf(row: { symbol: string; priceDay?: string | null; last
 }
 
 /**
+ * The exchange's own day (YYYY-MM-DD) of a price, for any listing. A US or ASX price goes by its session. Lyra holds no
+ * calendar for the other exchanges, so theirs is the day stored with the price, else the day there when it was stamped.
+ */
+export function exchangeDayOf(row: { symbol: string; priceDay?: string | null; lastUpdated?: string | null }): string | null {
+  const { zone, sessions } = listingOf(row.symbol);
+  if (sessions) return priceDayOf(row);
+  const at = Date.parse(row.lastUpdated ?? '');
+  return row.priceDay ?? (Number.isFinite(at) ? dayIn(new Date(at), zone) : null);
+}
+
+/**
  * The last session that has finished on the listing's exchange, by its own calendar and the closing hour `quoteWhen`
  * uses. A price from before this day is an old one. US and ASX listings only.
  */
@@ -201,6 +212,25 @@ export function lastFinishedSession(symbol: string, now: Date): string {
   const today = dayIn(now, zone);
   const closed = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hour12: false }).format(now)) >= shutHour(today, exchangeOf(symbol));
   return tradingDayAtOrBefore(closed ? today : dayBefore(today), symbol);
+}
+
+/** The day a price stamped at `stamp` is from, on its listing's own clock. Null for a stamp that cannot be read. */
+export function listingDay(symbol: string, stamp: string | null | undefined): string | null {
+  const at = stamp ? new Date(stamp) : null;
+  return at && Number.isFinite(at.getTime()) ? dayIn(at, zoneOf(symbol)) : null;
+}
+
+/** The scan stamps an hourly bar with the time it opened, so the bar that ends at the close is stamped up to an hour before. */
+const BAR_MS = 3_600_000;
+
+/**
+ * What a scan's price from `day` is: from a session still `open`, from before that session's close (`early`), or its
+ * `close`. Told from the bar's own stamp and the exchange's hours. US and ASX listings only.
+ */
+export function scanPriceReach(symbol: string, stamp: string | null | undefined, day: string, now: Date): 'open' | 'early' | 'close' {
+  if (lastFinishedSession(symbol, now) < day) return 'open';
+  const at = stamp ? Date.parse(stamp) : Number.NaN;
+  return Number.isFinite(at) && lastFinishedSession(symbol, new Date(at + BAR_MS)) >= day ? 'close' : 'early';
 }
 
 /**

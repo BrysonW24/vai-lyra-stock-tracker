@@ -207,8 +207,10 @@ describe('The score verdict', () => {
     expect(said()).toMatch(/As the test first counted setups, the gap was \+10\.2% against the average scanned stock and \+\d+\.\d% against the fund\./);
     expect(said()).toContain('Each stock counts once in each four-week stretch.');
     expect(said()).toContain('That changed on 24 Dec 2026, after some results had been seen.');
-    expect(said()).toContain('The scores tested here come from hourly prices.');
-    expect(said()).toContain('Most other screens use daily prices.');
+    // Which score was tested is said once, on the first card, and not again one tap down.
+    expect(plain(card())).toContain('Tested on scores from hourly prices.');
+    expect(plain(card())).toContain('Most other screens use daily prices.');
+    expect(said()).not.toMatch(/hourly prices|daily prices/);
   });
 
   it('says on the first view, beside the reading-list line, which score was tested, and nothing when a reply does not say', () => {

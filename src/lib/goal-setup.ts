@@ -1,5 +1,5 @@
 import { addMonths, formatRate, isDay, readGoal, valueAfter, VERY_HIGH_YEARLY_PCT, type GoalKind, type GoalPlan, type GoalRead } from '@/lib/goal';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 import { currencyMark, monthWords } from '@/lib/goal-chart';
 import { MAX_GOAL_AMOUNT, MAX_GOAL_YEARS, MAX_YEARLY_RATE_PCT, type SavedGoal } from '@/lib/goal-input';
 import type { GoalNow } from '@/lib/goal-now';
@@ -106,7 +106,7 @@ export function waysToLower(plan: GoalPlan): LowerWay[] {
   if (plan.kind !== 'amount' || plan.targetDate === null) return [];
   const read = readGoal(plan);
   if (!(read.veryHigh || read.status === 'out_of_range') || read.months === null) return [];
-  const money = (value: number) => formatWholeCurrency(value, plan.currency);
+  const money = (value: number) => formatWholeMoney(value, plan.currency);
   const ways: LowerWay[] = [];
   for (const years of LATER_YEARS) {
     const targetDate = parseMonth(monthWords(addMonths(plan.targetDate, years * 12)!))!;

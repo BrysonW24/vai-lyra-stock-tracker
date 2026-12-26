@@ -85,6 +85,14 @@ describe('the confirm card names what it would change', () => {
     const row = (await screen.findByText('Adobe · Software')).closest('[data-card-name]') as HTMLElement;
     expect(within(row).getByText('ADBE')).toBeTruthy();
     expect(within(row).getByText('72')).toBeTruthy();
+    expect(within(row).getByText("Score from Lyra's scan, day not known.")).toBeTruthy();
+  });
+
+  it('says which close its score is from', async () => {
+    boot([{ ok: true, text: 'I can add ADBE to your watchlist.', action: { type: 'add_watchlist', symbol: 'ADBE', company: 'Adobe · Software', score: 72, scoredDay: '2026-12-23' } }]);
+    await ask('add ADBE to my watchlist');
+    const row = (await screen.findByText('Adobe · Software')).closest('[data-card-name]') as HTMLElement;
+    expect(within(row).getByText("Score from Lyra's scan, at the Wed 23 Dec close.")).toBeTruthy();
   });
 
   it('says "no score yet" for a name the scan has not scored, never a 0 or a dash', async () => {

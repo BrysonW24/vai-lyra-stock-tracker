@@ -1,0 +1,7 @@
+{
+  "title": "Your goal's range stays the same until there is new history",
+  "highlights": [
+    "The Made-up view says the last month of US share history it uses. The same goal gives the same range every time, until a new month arrives or the source corrects an old one."
+  ],
+  "bump": "patch"
+}

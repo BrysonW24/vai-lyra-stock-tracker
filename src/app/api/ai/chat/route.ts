@@ -26,12 +26,18 @@ import { alertReply, alertRequest } from '@/lib/ai/alert-request';
 import { LEVEL_HELD } from '@/lib/alert-status';
 import { getLevelHold } from '@/lib/home-account';
 import { adviceRefusal, asksForAdvice } from '@/lib/ai/advice-question';
+import { buyReply, newIdeaReply, nothingNewReply, notScannedReply } from '@/lib/ai/idea-answer';
+import { asksForIdeas, buyAsk, buyName, notScannedName } from '@/lib/ai/idea-question';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
 import { buildScoreHistory, type ScoreDay } from '@/lib/live-signals';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import { researchFor, researchText } from '@/lib/ai/company-research';
 import { addStoredResearch, NO_ACCOUNTS } from '@/lib/ai/company-research-live';
+import { freeDaySpent } from '@/lib/ai/free-pool';
+import { lookupPlan, LOOKUPS_UNREAD, shortlistNeeded } from '@/lib/ai/small-company-lookups';
+import { readLookups } from '@/lib/ai/small-company-lookups-live';
+import { companyRows } from '@/lib/ai/small-company-rows';
 import { askedNames } from '@/lib/ai/asked-names';
 import {
   buildGrounding,
@@ -42,13 +48,13 @@ import { buildHybridKnowledgeBlock } from '@/lib/knowledge/hybrid';
 import { getUserConstraints, buildConstraintsBlock } from '@/lib/ai/user-context';
 import { toneFor } from '@/lib/ai/system-prompt';
 import { recordAiRun, hashInput } from '@/lib/ai/audit';
-import { recordQuestionSignal } from '@/lib/ai/question-signals';
 import { resolveAiCredentials } from '@/lib/ai/credentials';
 import { guardAiRoute } from '@/lib/api/ai-guard';
-import { parseTradeLogIntent, parseSellLogIntent, detectSellLogIntent, detectPriceWithoutAmount } from '@/lib/trading/trade-intent';
+import { parseTradeLogIntent, parseSellLogIntent, detectSellLogIntent, detectPriceWithoutAmount, feeOverSale } from '@/lib/trading/trade-intent';
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { loadRecentChatTurns, appendChatTurns } from '@/lib/twin/chat-memory';
 import { soloCloseSetups } from '@/lib/updates/solo-read';
+import { nextUtcMidnightClock, zonePlace } from '@/lib/timezone';
 import { SEED_ASX_TICKERS, UNIVERSE_TICKERS } from '@/lib/universe';
 import { CHAT_READ_MS, getFundMovesRead } from '@/lib/investor-filings';
 
@@ -122,12 +128,14 @@ function answerRows(
   text: string,
   data: Awaited<ReturnType<typeof getDashboardData>>,
   close: Awaited<ReturnType<typeof soloCloseSetups>> = null,
+  /** Names with a row of their own, which says their score: none is given two. */
+  drawn: ReadonlySet<string> = new Set(),
 ) {
   const signals = new Map(data.signals.filter((row) => !row.sample).map((row) => [row.symbol, row]));
   const strong = new Map(close?.strong.map((row) => [row.symbol, row.score]));
   const groups = groupsBySymbol(data.tickers ?? []);
   // Every name the read covers counts as named, so none is given without a row or a word on where it is.
-  const names = namedIn(text, new Set([...signals.keys(), ...strong.keys(), ...(close?.covered ?? [])]));
+  const names = namedIn(text, new Set([...signals.keys(), ...strong.keys(), ...(close?.covered ?? [])])).filter((symbol) => !drawn.has(symbol));
   // Strong setups first (Solo's close is the authority there, the scan's status elsewhere), then watch setups, then the rest; each by score.
   const rank = (symbol: string) => {
     const status = signals.get(symbol)?.status;
@@ -143,7 +151,12 @@ function answerRows(
       return [{ symbol, company: companyLine(name === symbol ? null : name, groups[symbol]), score, rank: rank(symbol) }];
     })
     .sort((a, b) => a.rank - b.rank || b.score - a.score || a.symbol.localeCompare(b.symbol));
-  const rows = scored.slice(0, ROW_LIMIT).map(({ symbol, company, score }) => ({ symbol, company, score }));
+  // Solo's own close scored its strong setups; every other score is the scan's, from the day on its row.
+  const dayOf = (symbol: string) => (strong.has(symbol) ? close?.session : signals.get(symbol)?.scoredDay);
+  const rows = scored.slice(0, ROW_LIMIT).map(({ symbol, company, score }) => {
+    const scoredDay = dayOf(symbol);
+    return { symbol, company, score, ...(scoredDay ? { scoredDay } : {}) };
+  });
   // The rows say each name and its score, so a list in the words that says only the same is not drawn twice.
   const words = withoutListedNames(text, new Map(scored.map(({ symbol, score }) => [symbol, { company: `${nameOf(symbol) ?? ''} ${groups[symbol] ?? ''}`, score }])));
   // A name the text gives with no row is covered by code's own words: never a name with no row and no word.
@@ -192,14 +205,14 @@ async function answerChart(row: { symbol: string; score: number } | undefined): 
  * The confirm card's name row: company and industry from the shared lookup, and the scan's score.
  * A name the scan has not scored gets null, which the card says as "no score yet", never a 0 or "-".
  */
-async function cardName(symbol: string, given?: Awaited<ReturnType<typeof getDashboardData>>): Promise<{ company?: string; score: number | null }> {
+async function cardName(symbol: string, given?: Awaited<ReturnType<typeof getDashboardData>>): Promise<{ company?: string; score: number | null; scoredDay?: string }> {
   const data = given ?? (await getDashboardData().catch(() => null));
   if (!data) return { score: null };
   const signal = data.signals.find((row) => row.symbol === symbol && !row.sample);
   const name = signal?.companyName ?? data.tickers?.find((ticker) => ticker.symbol === symbol)?.companyName;
   const company = companyLine(name === symbol ? null : name, groupsBySymbol(data.tickers ?? [])[symbol]);
   const score = typeof signal?.score === 'number' && Number.isFinite(signal.score) ? signal.score : null;
-  return { ...(company ? { company } : {}), score };
+  return { ...(company ? { company } : {}), score, ...(score !== null && signal?.scoredDay ? { scoredDay: signal.scoredDay } : {}) };
 }
 
 /**
@@ -282,9 +295,43 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // "Should I buy NVDA?" and "Buy it for me": the evidence for and against, then a pretend trade first. No order is
+    // placed and no model is asked. A trade the reader made is logged below, and a name with no real row goes on as before.
+    const heldHere = (soloContext?.holdings ?? []).map((holding) => holding.symbol);
+    const buying = last?.role === 'user' ? buyAsk(last.content) : null;
+    if (last && buying && !parseTradeLogIntent(last.content, { readerZone: body.timezone, held: heldHere })) {
+      const data = await getDashboardData().catch(() => null);
+      const turns = messages.filter((m) => m.role === 'user').map((m) => m.content);
+      const symbol = data ? buyName(data.signals, turns, screen) : null;
+      const reply = data && symbol ? await buyReply(buying, symbol, data) : null;
+      if (data && reply) {
+        if (authenticated) recordQuestionSignal(last.content);
+        return NextResponse.json({ ok: true, ...reply, logStep: { symbol: reply.idea.symbol, ...(await cardName(reply.idea.symbol, data)) } });
+      }
+      // A listed name the scan has no row for. Not said of a sample or a failed read, which are no scan at all.
+      const listed = [...(data?.tickers ?? []), ...[...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS].map((row) => ({ symbol: row.symbol, companyName: row.name }))];
+      const missing = data && !symbol && !data.unavailable && data.mode !== 'demo' ? notScannedName(data.signals, listed, turns, screen) : null;
+      if (data && missing) {
+        if (authenticated) recordQuestionSignal(last.content);
+        return NextResponse.json({ ok: true, ...notScannedReply(buying, missing), logStep: { symbol: missing, ...(await cardName(missing, data)) } });
+      }
+    }
+
+    // "What is new on the radar?": one name leads, from Home's own ones to watch. With none today it says so. The model answers only when neither can be told.
+    if (last?.role === 'user' && asksForIdeas(last.content)) {
+      const data = await getDashboardData().catch(() => null);
+      // What the reader holds and watches is known for an account, and for a device that sent its book.
+      const mine = !data || !(authenticated || (soloContext && !soloContext.withheld)) ? null
+        : [...(authenticated ? [...data.portfolio, ...data.watchlist] : []), ...(soloContext?.holdings ?? []), ...(soloContext?.watchlist ?? [])].map((row) => row.symbol);
+      const reply = data ? (await newIdeaReply(data, mine)) ?? nothingNewReply(data, mine) : null;
+      if (reply) {
+        if (authenticated) recordQuestionSignal(last.content);
+        return NextResponse.json({ ok: true, ...reply });
+      }
+    }
+
     // Advice is refused in code, before any model: one plain answer, the same on every deploy.
     if (last?.role === 'user' && asksForAdvice(last.content) && !parseTradeLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) }) && !parseSellLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) })) {
-      if (authenticated) recordQuestionSignal(last.content);
       return NextResponse.json({ ok: true, ...adviceRefusal(last.content, Boolean(soloContext?.withheld)) });
     }
 
@@ -311,7 +358,6 @@ export async function POST(request: NextRequest) {
         watching: new Set([...(authenticated && data && data.mode !== 'demo' && !data.unavailable ? data.watchlist : []), ...(soloContext?.watchlist ?? [])].map((row) => row.symbol)),
       });
       if (reply) {
-        if (authenticated) recordQuestionSignal(last.content);
         return NextResponse.json({
           ok: true,
           text: reply.text,
@@ -339,7 +385,6 @@ export async function POST(request: NextRequest) {
         ...(levels?.hold ? { held: LEVEL_HELD[levels.hold] } : {}),
         off: levels?.off,
       });
-      if (authenticated) recordQuestionSignal(last.content);
       return NextResponse.json({
         ok: true,
         text: reply.text,
@@ -379,6 +424,8 @@ export async function POST(request: NextRequest) {
         market?.source === 'live' ? buildDailyBrief(data, market) : null,
         ownSymbols,
         usedUp ? 'used_up' : creds.source === 'none' ? 'not_configured' : 'unavailable',
+        // The pool also says it is out after a short stumble, so the count itself is asked.
+        usedUp && (await freeDaySpent()) ? `${nextUtcMidnightClock(new Date(), readerZone)} ${zonePlace(readerZone)} time` : null,
       );
       const named = answerRows(text, data);
       const research = researchFor(data, askedNames(data.signals, question, null)).filter((entry) => entry.lines.length);
@@ -407,8 +454,11 @@ export async function POST(request: NextRequest) {
     // did and places no order; the save itself refuses a name not held, more than held, or a share split in the way.
     const explicitSale = !explicitTrade && last?.role === 'user' ? parseSellLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) }) : null;
     if (last && explicitSale?.shares && explicitSale.price) {
-      if (authenticated) recordQuestionSignal(last.content);
       const saleCurrency = tradeCurrencyFor(explicitSale.symbol);
+      // The save would refuse it, so no card offers it.
+      if (feeOverSale(explicitSale.shares, explicitSale.price, explicitSale.fee)) {
+        return NextResponse.json({ ok: true, text: 'Nothing was logged, because a fee cannot be more than the sale itself.', suggestions: [`What does ${explicitSale.symbol} do?`] });
+      }
       return NextResponse.json({
         ok: true,
         text: `I can log a sale of ${explicitSale.shares} shares of ${explicitSale.symbol} at ${money(explicitSale.price, saleCurrency, 4)}, your price, for ${money(explicitSale.notional, saleCurrency)} in all${explicitSale.fee ? `, less a ${money(explicitSale.fee, saleCurrency)} fee` : ''}: confirming takes the shares off your holding and adds the money to your cash, and it places no order.`,
@@ -431,8 +481,6 @@ export async function POST(request: NextRequest) {
     // amount and a quote: ask for the two, instead of letting it fall through to a generic answer (a question
     // like "should I sell NVDA?" is not caught here: it was refused above).
     if (!explicitTrade && last?.role === 'user' && detectSellLogIntent(last.content)) {
-      // Raw question signals are an account product-learning feature, never Solo telemetry.
-      if (authenticated) recordQuestionSignal(last.content);
       return NextResponse.json({
         ok: true,
         text: 'Nothing was logged, because a sale needs the shares you sold and the price of each: type it like "I sold 10 shares of NVDA at $180", with your own count and price.',
@@ -442,7 +490,6 @@ export async function POST(request: NextRequest) {
 
     const priceOnly = !explicitTrade && last?.role === 'user' ? detectPriceWithoutAmount(last.content) : null;
     if (priceOnly) {
-      if (authenticated) recordQuestionSignal(last.content);
       return NextResponse.json({
         ok: true,
         text: `How much did you buy? That gives a price for ${priceOnly} but no amount, so nothing was logged. Type it like "I bought 10 shares of ${priceOnly} at $180", with your own count and price, or "I bought $500 of ${priceOnly}".`,
@@ -451,7 +498,6 @@ export async function POST(request: NextRequest) {
     }
 
     if (explicitTrade) {
-      if (authenticated) recordQuestionSignal(last.content);
       // A quote is reference context for an amount-only request. The reader must enter the shares
       // and actual fill price before confirmation; neither save path may turn a later quote into
       // an undisclosed fill.
@@ -591,7 +637,7 @@ export async function POST(request: NextRequest) {
       recalled = prior.filter((m) => !(m.role === 'user' && detectInjectionAttempt(m.content)));
     }
     // "What did you alert me to?" is only answerable from their own rows.
-    const history = authenticated && last?.role === 'user' && asksAboutHistory(last.content) ? await loadReaderHistory() : '';
+    const history = authenticated && last?.role === 'user' && asksAboutHistory(last.content) ? await loadReaderHistory(readerZone) : '';
     // Signed in: the same card a message is written from, at the rate of the total on their pages. A device-held book is its own authority.
     const card = authenticated && !soloContext ? await loadReaderCard(data.fx) : null;
     const constraintsBlock = constraints ? buildConstraintsBlock(constraints, Boolean(card?.goal)) : '';
@@ -607,8 +653,12 @@ export async function POST(request: NextRequest) {
     // Prefer a typed name even when a different ticker is open. The previous question is useful for a follow-up.
     const current = askedNames(data.signals, questions.at(-1) ?? '', null);
     const entries = researchFor(data, current.length ? current : asked);
-    const [ipoRead, calendarRead, economyRead, evidence] = await Promise.all([
-      readIposForAi(), readCalendarForAi(), readEconomyForAi(screen),
+    // A question about small companies, contracts, raisings, past results or a goal gets what Lyra's own stores hold for it.
+    const plan = lookupPlan(questions, screen);
+    const calendar = readCalendarForAi();
+    const [ipoRead, calendarRead, economyRead, lookups, evidence] = await Promise.all([
+      readIposForAi(), calendar, readEconomyForAi(screen),
+      plan ? calendar.then((read) => readLookups(plan, { data, goalSaved: Boolean(card?.goal), events: read.unavailable || read.source !== 'live' ? null : read.events, solo: soloMode, now: new Date() })).catch(() => LOOKUPS_UNREAD) : null,
       // Solo too: its company page reads SEC with no database, so Ask is given the same. (Sample rows get no entry.)
       addStoredResearch(entries, new Date(), questions.at(-1)).catch(() => entries),
     ]);
@@ -620,9 +670,10 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead, calendarRead, economyRead, deviceNames: deviceBookNames(soloContext), asked }),
+        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead, calendarRead, economyRead, deviceNames: deviceBookNames(soloContext), asked, signedOut: !authenticated && !soloMode, shortlist: shortlistNeeded(questions, screen, plan), typed: questions.join('\n') }),
         research: researchText(research),
-        card: card ? renderContextCard(card, readerZone) : '',
+        ...(lookups?.text ? { lookups: lookups.text } : {}),
+        card: card ? renderContextCard(card) : '',
         deviceBook: soloGrounding,
         history,
         docs: knowledgeBlock,
@@ -667,16 +718,25 @@ export async function POST(request: NextRequest) {
     const { action } = completion.value;
     // Last line of defence on every provider path: if a follow-up marker is still in the text, it is
     // moved into the chips and never shown. Chips never name a ticker the reader did not mention or hold.
-    const finished = finishChatReply(completion.value.text, completion.value.suggestions, readerSymbols({ conversation: messages, deviceBook: soloGrounding, card: card ? renderContextCard(card, readerZone) : '' }));
+    const finished = finishChatReply(completion.value.text, completion.value.suggestions, readerSymbols({ conversation: messages, deviceBook: soloGrounding, card: card ? renderContextCard(card) : '' }));
     // No next step asks for what this answer just gave.
     const next = await stepsAfter(scanned, { card, answered: finished.text });
     // The data is an hourly scan on daily bars, never real-time: a sentence that says otherwise is replaced by the true basis.
-    const named = answerRows(removeRealTimeClaims(finished.text, scanBasisSentence(data.latestRun?.finishedAt, new Date())).text, data, closeSetups);
+    const words = removeRealTimeClaims(finished.text, scanBasisSentence(data.latestRun?.finishedAt, new Date())).text;
+    // Small companies get rows with what could go wrong. The words are sent whole: the page leaves a risk line out only
+    // where it draws that company's row. Beside a confirm card there are no such rows.
+    const deviceNames = [...(soloContext?.holdings ?? []), ...(soloContext?.watchlist ?? [])].map(({ symbol }) => ({ symbol }));
+    const companies = action ? [] : companyRows({
+      text: words,
+      signals: data.signals,
+      scanKnown: data.mode !== 'demo' && !data.unavailable && data.signals.length > 0,
+      close: closeSetups,
+      stored: lookups?.stored,
+      own: [...data.portfolio, ...data.watchlist, ...deviceNames],
+    });
+    const named = answerRows(words, data, closeSetups, new Set(companies.map(({ symbol }) => symbol)));
     // What the reader was told in full, whatever of it the rows and the note now carry.
     const finalText = [named.said ?? named.text, ...(named.note ?? [])].join('\n\n');
-
-    // The Listening layer captures the question on purpose; the run itself is already on record.
-    if (authenticated && last?.role === 'user') recordQuestionSignal(last.content);
 
     // Persist this exchange for cross-session recall (opt-in + RLS enforced inside; best-effort).
     if (authenticated && last?.role === 'user') {
@@ -690,18 +750,20 @@ export async function POST(request: NextRequest) {
     // The confirm card carries its own name row (company and score): the same name is not shown
     // again as an answer row above it.
     const rows = action ? named.rows?.filter((row) => row.symbol !== action.symbol) : named.rows;
+    const scoredCompanies = companies.flatMap(({ symbol, score }) => (typeof score === 'number' ? [{ symbol, score }] : []));
     return NextResponse.json({
       ok: true,
       // Beside a confirm card the words stay whole: its name has no row to carry what a list said.
       text: action ? (named.said ?? named.text) : named.text,
       ...(rows?.length ? { rows } : {}),
+      ...(companies.length ? { companies } : {}),
       ...(named.note ? { note: named.note } : {}),
       ...(named.said && !action ? { said: named.said } : {}),
-      ...(action ? {} : await answerChart(rows?.[0])),
+      ...(action ? {} : await answerChart(rows?.[0] ?? scoredCompanies[0])),
       ...(!action && research.length ? { research } : {}),
       ...next,
       // No Do step beside a card already on screen: one change offered at a time.
-      ...codeSteps(named.rows, watching, Boolean(agentActions) && !action),
+      ...codeSteps(named.rows ?? scoredCompanies, watching, Boolean(agentActions) && !action),
       action: action ? { ...action, ...(await cardName(action.symbol, data)) } : action,
       answeredBy: completion.via,
       // How it was made, for the fold under the answer: code's own account of what this request read.
@@ -717,6 +779,7 @@ export async function POST(request: NextRequest) {
         research: research.map((entry) => entry.symbol),
         researchFailed: research.filter((entry) => entry.lines.some((line) => line.detail === NO_ACCOUNTS.failed || line.detail === NO_ACCOUNTS.pending)).map((entry) => entry.symbol),
         ...historyGiven(history),
+        ...(lookups ? { lookups: { read: lookups.read, failed: lookups.failed } } : {}),
         recalled: recalled.length > 0,
         limits: Boolean(constraintsBlock),
         market: market.source === 'live',
@@ -725,7 +788,7 @@ export async function POST(request: NextRequest) {
         listings: ipoRead.source === 'unavailable' ? 'failed' : ipoRead.source === 'sample' ? 'none' : 'read',
         calendar: calendarRead.unavailable ? 'failed' : calendarRead.source === 'sample' ? 'none' : 'read',
         ...(economyPage(screen) ? { pageFigures: holdsEconomyFigures(screen, economyRead) } : {}),
-        rows: rows?.length ?? 0,
+        rows: (rows?.length ?? 0) + scoredCompanies.length,
       }),
       // Whether this answer had the economy page's figures, for Ask's source line.
       ...(economyPage(screen) ? { pageFigures: holdsEconomyFigures(screen, economyRead) } : {}),

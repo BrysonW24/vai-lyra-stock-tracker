@@ -28,10 +28,11 @@ describe('the question on each card', () => {
     expect(askComingUp(account)?.question).toBe('What is on the calendar this week?');
   });
 
-  it('asks about results only when dated results are held, and about the reasons only when there are some', () => {
+  it('asks about results only when dated results are held, the reasons only when there are some, and otherwise what is on record', () => {
     expect(askStock(account, 'NWR', { results: true, reasons: false })?.question).toBe('What changed since its last results?');
     expect(askStock(account, 'NWR', { results: false, reasons: true })?.question).toBe('Why is NWR one to watch?');
-    expect(askStock(account, 'NWR', { results: false, reasons: false })).toBeNull();
+    expect(askStock(account, 'NWR', { results: false, reasons: false })).toEqual({ card: 'NWR', question: 'What does Lyra have on record for NWR?', about: 'NWR' });
+    expect(askStock(demo, 'NWR', { results: false, reasons: false })).toBeNull();
   });
 
   it('asks about the holding that moved the day most, whichever way it went', () => {

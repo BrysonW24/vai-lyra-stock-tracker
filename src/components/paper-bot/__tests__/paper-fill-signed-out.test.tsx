@@ -91,7 +91,7 @@ describe('a practice fill by a reader who is not signed in, on a site with accou
 
     // At the step the reader approves, which sits above the button that does it.
     const approve = await review();
-    const step = screen.getByText('4 · You approve').closest('li')!;
+    const step = screen.getByRole('region', { name: 'Practice trade checks' });
     expect(words(step)).toContain('This fill will not be saved: you are not signed in.');
     expect(step.compareDocumentPosition(approve) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('You are not signed in.')).toBeTruthy();

@@ -77,7 +77,7 @@ describe('what moved your portfolio, on Home', () => {
       expect(moves.reduce((sum, move) => sum + move.money, 0)).toBeCloseTo(bookDayChange(data, data.portfolio, {}, total)!.money, 6);
     }
     render(<SimpleMoved data={account(book(), { baseCurrency: 'USD' })} />);
-    expect(bars()).toEqual(['NVDA+$20', 'CBA.AX+$5', 'BHP.AX-$15']);
+    expect(bars()).toEqual(['NVDA+US$20', 'CBA.AX+US$5', 'BHP.AX-US$15']);
   });
 
   it('says where the prices are from and, when a rate was used, its day, the bank and that Lyra worked it out', () => {
@@ -179,7 +179,7 @@ describe('what moved your portfolio, where only this browser knows what is owned
       AMD: { price: 90, changePercent: -10, currency: 'USD', sessionDate: '2026-12-23', splitsRead: 'ok' },
     };
     rerender(<SimpleMoved data={solo()} />);
-    await waitFor(() => expect(bars()).toEqual(['NVDA+$100', 'AMD-$100']));
+    await waitFor(() => expect(bars()).toEqual(['NVDA+US$100', 'AMD-US$100']));
     expect(room()).toEqual(waiting);
     expect(foot()).toEqual(['Prices: Yahoo Finance']);
   });
@@ -194,7 +194,7 @@ describe('what the card will not overstate', () => {
   it('says "in another currency", not "no exchange rate", when a rate is known but no currency was chosen for the total', () => {
     // An account with no currency saved: the total converts nothing, so BHP.AX is outside it though its rate is known.
     render(<SimpleMoved data={account([holding('NVDA', 1020, 2), holding('BHP.AX', 970, -3)], { baseCurrency: null })} />);
-    expect(bars()).toEqual(['NVDA+$20']);
+    expect(bars()).toEqual(['NVDA+US$20']);
     expect(foot().at(-1)).toBe('BHP.AX: in another currency');
     cleanup();
     // The rate itself is missing: that is what "no exchange rate" is kept for.

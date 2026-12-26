@@ -168,11 +168,11 @@ describe('nothing is stated before it is known (V4-127)', () => {
     const holding = { ...demoDashboardData.portfolio[0]!, symbol: 'NVDA', currency: 'USD', quantity: 1, marketValue: 1010.41, currentPrice: 1010.41 };
     const signal = { ...demoDashboardData.signals[0]!, symbol: 'NVDA', sample: false, priceChange1d: 1, priceFinal: false };
     render(<SimpleBook data={{ ...solo, mode: 'supabase', generatedFrom: 'supabase', portfolio: [holding], signals: [signal] }} />);
-    expect(screen.getByText('$1,010')).toBeTruthy();
+    expect(screen.getByText('US$1,010')).toBeTruthy();
     expect(screen.queryByText('Value')).toBeNull();
     expect(screen.getByText('Your portfolio today')).toBeTruthy();
     expect(screen.getByText('+1.0%')).toBeTruthy();
-    expect(screen.getByText('+$10')).toBeTruthy();
+    expect(screen.getByText('+US$10')).toBeTruthy();
   });
 
   it('a holding Lyra cannot place (VOD.L, no saved currency) shows plain numbers, never dollars or a crash', () => {

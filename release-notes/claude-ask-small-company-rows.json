@@ -1,0 +1,8 @@
+{
+  "title": "Small companies in an answer show their risk",
+  "highlights": [
+    "When Ask names a small company, a row under the answer shows its newest contract or insider purchase and what could go wrong, each with its source.",
+    "Scores under an answer now say which day's close they are from."
+  ],
+  "bump": "patch"
+}

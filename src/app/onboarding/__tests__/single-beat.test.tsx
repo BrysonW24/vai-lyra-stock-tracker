@@ -147,6 +147,21 @@ describe('answering one setup question later', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['?beat=capital&only=1&then=goal', '/goal/set'],
+    ['?beat=capital&only=1', '/'],
+    // Only that one word is read, so an address can never send anyone anywhere else.
+    ['?beat=capital&only=1&then=https://example.com', '/'],
+  ])('%s goes on to %s once it is saved', async (address, to) => {
+    window.history.replaceState(null, '', `/onboarding${address}`);
+    render(<OnboardingPage />);
+    // Two screens: the money, then the limits.
+    fireEvent.click(await screen.findByText('Continue'));
+    expect(replace).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByText('Done'));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(to));
+  });
+
   it('says so on screen when that one save fails', async () => {
     failing = '/api/onboarding';
     await answer('capital');

@@ -438,3 +438,61 @@ def test_a_yardstick_moves_with_a_result_read_by_the_calendar_and_a_read_that_fi
     # An index that has no price for those hours leaves the saved figure where it is.
     short = Yardsticks(scanned, CloseSeries.build([(ny("2026-11-02", "09:30"), 200.0)]), HORIZON_DAYS)
     assert outcome_job.standing_yardsticks(short, "N0", flagged, by_day["sample_horizon_bars"], by_day)["index_return_1d"] == 8.88
+
+
+# --- A stock that has left the scan ---------------------------------------------------------------------------------
+
+YARDSTICKS = [name for name in FIGURES if not name.startswith("return_")]
+
+
+class LeftTheScan(Night):
+    """NVDA was flagged and is no longer scanned. Its stored prices are still there."""
+
+    def load_active_tickers(self):
+        return [ticker for ticker in super().load_active_tickers() if ticker.symbol != "NVDA"]
+
+
+def test_a_new_result_of_a_stock_that_left_the_scan_gets_the_yardsticks_it_would_have_had_on_it(monkeypatch) -> None:
+    scanned, left = Night([HOURS_LATE], []), LeftTheScan([HOURS_LATE], [])
+    run_night(monkeypatch, scanned)
+    run_night(monkeypatch, left)
+    row = left.written[0]
+    assert all(row[name] is not None for name in ("scan_return_1d", "index_return_1d", "scan_return_5d", "index_return_5d"))
+    # The index by hand: from the setup's own price, 100 + its place in the list, to the 23rd at the same hour, seven prices on.
+    start = left.times.index(HOURS_LATE)
+    assert row["index_return_1d"] == pytest.approx(7 / (100.0 + start) * 100, abs=0.001)
+    assert {name: row[name] for name in FIGURES} == {name: scanned.written[0][name] for name in FIGURES}
+    # Its 20 and 60 days are not up, so neither has a yardstick.
+    assert row["index_return_20d"] is None and row["index_return_60d"] is None
+
+
+@pytest.mark.parametrize("marker", [dict(HORIZONS_BARS), {**HORIZONS_BARS, "by_day": ["1d"]}])
+def test_a_result_saved_with_no_yardstick_keeps_none_once_its_stock_has_left_the_scan(monkeypatch, marker) -> None:
+    saved = {**stored(HOURS_LATE, **{name: None for name in FIGURES}), "return_1d": 1.5, "sample_horizon_bars": marker}
+    night = LeftTheScan([HOURS_LATE], [saved])
+    run_night(monkeypatch, night)
+    row = night.written[0]
+    assert row["scan_return_1d"] is None and row["index_return_1d"] is None
+    # The five-day result came in tonight, on the same row, and has both.
+    assert row["return_5d"] is not None and row["scan_return_5d"] is not None and row["index_return_5d"] is not None
+
+
+def test_the_yardsticks_a_stock_got_after_leaving_the_scan_stand_the_next_night(monkeypatch) -> None:
+    first = LeftTheScan([HOURS_LATE], [])
+    run_night(monkeypatch, first)
+    second = LeftTheScan([HOURS_LATE], [dict(first.written[0])])
+    run_night(monkeypatch, second)
+    assert {name: second.written[0][name] for name in YARDSTICKS} == {name: first.written[0][name] for name in YARDSTICKS}
+
+
+def test_prices_that_cannot_be_read_for_a_stock_that_left_cost_its_yardsticks_and_not_its_result(monkeypatch) -> None:
+    class Unread(LeftTheScan):
+        def load_closes_from(self, symbol, timeframe, start):
+            if symbol == "NVDA":
+                raise RuntimeError("database away")
+            return super().load_closes_from(symbol, timeframe, start)
+
+    night = Unread([HOURS_LATE], [])
+    run_night(monkeypatch, night)
+    assert night.status == "success" and night.written[0]["return_1d"] is not None
+    assert night.written[0]["index_return_1d"] is None

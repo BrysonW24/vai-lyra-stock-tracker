@@ -24,9 +24,9 @@ export interface Lookup {
 /**
  * Any company can be opened: a name Lyra does not score still shows its name and the exchange's own price,
  * read in the browser, and says plainly that there is no score or chart for it (row 530). A name the reader
- * holds shows the richer "You hold this" card instead, so this stays quiet then.
+ * holds shows the richer "You hold this" card instead, so this stays quiet then. `saysNoScore` is as in OwnedNotScored.
  */
-export function NotScannedPrice({ symbol, accountLots = [], initial = null }: { symbol: string; accountLots?: OwnedLine[]; initial?: Lookup | null }) {
+export function NotScannedPrice({ symbol, accountLots = [], initial = null, saysNoScore = true }: { symbol: string; accountLots?: OwnedLine[]; initial?: Lookup | null; saysNoScore?: boolean }) {
   const [held, setHeld] = useState<boolean | null>(null);
   const [quote, setQuote] = useState<Lookup | null>(initial);
 
@@ -88,9 +88,11 @@ export function NotScannedPrice({ symbol, accountLots = [], initial = null }: { 
           />
         </>
       )}
-      <p className="mt-1 text-[12px] leading-5 text-ink-2">
-        Lyra does not score {symbol}, so there is no score, RSI or chart here.
-      </p>
+      {saysNoScore ? (
+        <p className="mt-1 text-[12px] leading-5 text-ink-2">
+          Lyra does not score {symbol}, so there is no score, RSI or chart here.
+        </p>
+      ) : null}
     </div>
   );
 }

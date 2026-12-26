@@ -85,7 +85,8 @@ describe('How it makes money', () => {
 
   it('counts only the checks the accounts could answer', () => {
     card();
-    expect(screen.getAllByText('Passes 2 of 4 checks, 1 not in the filing').length).toBeGreaterThan(0);
+    // The closed row says the year the checks are of.
+    expect(screen.getAllByText(/^Passes 2 of 4 checks, 1 not in the filing, year to \d{1,2} [A-Z][a-z]{2} \d{4}$/)).toHaveLength(1);
   });
 
   it('names what is missing and never prints a zero for it', () => {

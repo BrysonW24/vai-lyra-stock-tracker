@@ -12,6 +12,7 @@ import { KeyValueLine } from '@/components/ScreenKit';
 import { Sentences } from '@/components/Sentences';
 import { Chips, OpeningRow, TextArea, TextField } from '@/components/ScreenKitForms';
 import { dayLabel, localDayIso } from '@/lib/local-day';
+import { RATES_CREDIT } from '@/lib/market/aud-per-usd';
 import { moneyNamed } from '@/lib/money-named';
 import { currencyOf, isPriced } from '@/lib/portfolio-totals';
 import type { OneNameLimit } from '@/lib/size-limit';
@@ -148,7 +149,10 @@ export function TradeCheckRow({ holdings, base, limit }: { holdings: PortfolioHo
             {checkLines(check, base, limit).map((line) => (
               <p key={line} className="text-ink-2">{line}</p>
             ))}
-            {converted && <p className="text-xs text-ink-3" data-rate-from>Converted at {rate} AUD per USD (Yahoo Finance{rateDay ? `, ${dayLabel(rateDay)}` : ''})</p>}
+            {converted && <div className="text-xs text-ink-3">
+              <p data-rate-from>Converted at {rate} AUD per USD ({RATES_CREDIT.name}{rateDay ? `, ${dayLabel(rateDay)}` : ''})</p>
+              <p>{RATES_CREDIT.workedShort}</p>
+            </div>}
           </section>
         )}
         {ticker !== '' && (

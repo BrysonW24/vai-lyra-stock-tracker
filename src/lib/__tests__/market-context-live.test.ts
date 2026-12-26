@@ -141,6 +141,14 @@ describe('getMacroContextLive', () => {
     expect(macro.asOf).toBe('2026-07-17');
   });
 
+  it('gives the dollar its own day, and none when only another figure\'s day was kept', async () => {
+    const dollar = async () => (await getMacroContextLive()).indicators.find((i) => i.label === 'AUD/USD');
+    state.row = liveRow({ audusd_price: 0.6584, session_dates: { audusd: '2026-07-16', sp500: '2026-07-17' } });
+    expect((await dollar())?.day).toBe('2026-07-16');
+    state.row = liveRow({ audusd_price: 0.6584, us_session_date: '2026-07-17' });
+    expect((await dollar())?.day).toBeUndefined();
+  });
+
   it('claims nothing live when the snapshot lacks the series', async () => {
     state.row = liveRow({ sp500_price: 6100 });
     const macro = await getMacroContextLive();

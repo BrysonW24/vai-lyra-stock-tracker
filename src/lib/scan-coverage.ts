@@ -1,4 +1,5 @@
 import { demoDashboardData } from '@/lib/demo-data';
+import { noScoreSentence, type NoScore } from '@/lib/no-score';
 import type { ScannerRun, ScannerRunStatus } from '@/types/scanner';
 
 /** The worker's v1 public-universe counts are one indivisible completed-run record. */
@@ -77,8 +78,7 @@ export function tickerPageState(
 }
 
 /** What a screen says in the button's place, and only what is known: a name outside the scan may still have a price page. */
-export function noTickerPageWords(symbol: string, state: Exclude<TickerPageState, 'scanned'>): string {
-  return state === 'unread'
-    ? `Data unavailable: Lyra could not read its scan, so it cannot say whether it scans ${symbol}.`
-    : `Lyra does not scan ${symbol} yet, so it has no score to open.`;
+export function noTickerPageWords(symbol: string, state: Exclude<TickerPageState, 'scanned'>, noScore?: NoScore): string {
+  if (state === 'unread') return `Data unavailable: Lyra could not read its scan, so it cannot say whether it scans ${symbol}.`;
+  return noScore ? noScoreSentence(symbol, noScore) : `Lyra does not scan ${symbol} yet, so it has no score to open.`;
 }

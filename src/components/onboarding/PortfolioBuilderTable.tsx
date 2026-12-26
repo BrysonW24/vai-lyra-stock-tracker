@@ -3,7 +3,9 @@
 import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
 import { PortfolioHolding } from '@/lib/onboarding';
 import { TickerLogo } from '@/components/TickerLogo';
-import { TickerLookupInput, priceAsOfLabel, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
+import { TickerLookupInput, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
+import { pricedFrom, rowPriceDay } from '@/components/onboarding/row-price';
+import { priceSources } from '@/lib/price-as-of';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { X } from 'lucide-react';
 import Link from 'next/link';
@@ -25,17 +27,18 @@ interface PortfolioBuilderTableProps {
 
 function formatPrice(price?: number, currency?: string): string {
   if (price == null) return '';
-  const sym = currency === 'AUD' ? 'A$' : currency === 'USD' ? '$' : '';
+  const sym = currency === 'AUD' ? 'A$' : currency === 'USD' ? 'US$' : '';
   return `${sym}${price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinue, held, showSavedHoldings }: PortfolioBuilderTableProps) {
+  const priced = portfolio.filter((h) => h.lastPrice != null);
   const savedSymbols = showSavedHoldings && held ? Array.from(held) : [];
   const isHeld = (symbol: string) => Boolean(held?.has(symbol.toUpperCase().trim()));
   const add = (r: TickerLookup) => {
     onChange([
       ...portfolio,
-      { symbol: r.symbol, name: r.name ?? undefined, lastPrice: r.price ?? undefined, currency: r.currency ?? undefined, priceAsOf: r.asOf ?? undefined },
+      { symbol: r.symbol, name: r.name ?? undefined, ...pricedFrom(r) },
     ]);
   };
   const update = (idx: number, patch: Partial<PortfolioHolding>) =>
@@ -92,7 +95,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                     {h.lastPrice != null && (
                       <span data-price className="font-mono text-[12px] tabular-nums text-ink-2">
                         {formatPrice(h.lastPrice, h.currency)}
-                        {h.priceAsOf && <span className="ml-1 font-sans text-xs text-ink-3">{priceAsOfLabel(h.priceAsOf, h.symbol)}</span>}
+                        {rowPriceDay(h) && <span className="ml-1 font-sans text-xs text-ink-3">{rowPriceDay(h)}</span>}
                       </span>
                     )}
                     <button
@@ -153,6 +156,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
               );
             })}
           </div>
+          {priced.length > 0 && <p className="text-xs text-ink-3">Prices: {priceSources(priced)}</p>}
         </div>
       ) : savedSymbols.length === 0 ? (
         <p className="text-xs text-ink-dim">No holdings yet - add what you own, or skip and add them later.</p>

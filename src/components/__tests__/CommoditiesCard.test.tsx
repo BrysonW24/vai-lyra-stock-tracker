@@ -9,6 +9,7 @@ import { CommoditiesCard, CommoditiesFailed, CommodityOpened, type ExposedRow } 
 import { COMMODITIES, commodityBySlug, commoditySlug } from '@/lib/commodities';
 import type { CommodityPrice } from '@/lib/world/commodity-prices';
 import type { MonthlyPrices } from '@/lib/world/monthly-prices';
+import { bareDollars } from '../../../tests/setup/bare-dollars';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
@@ -57,8 +58,9 @@ describe('CommoditiesCard', () => {
   it('leads a row with its price and the day move where one is recorded, and shows no figure on the rest', () => {
     render(<CommoditiesCard prices={PRICES} />);
     fireEvent.click(screen.getByRole('button', { name: `Show all ${COMMODITIES.length}` }));
-    expect(within(rowOf('Gold')).getByText('$4,545 +1.0%')).toBeTruthy();
-    expect(within(rowOf('Crude oil')).getByText('$58.50 -2.5%')).toBeTruthy();
+    expect(within(rowOf('Gold')).getByText('US$4,545 +1.0%')).toBeTruthy();
+    expect(within(rowOf('Crude oil')).getByText('US$58.50 -2.5%')).toBeTruthy();
+    expect(bareDollars(document.body)).toEqual([]);
     for (const c of COMMODITIES.filter((c) => !PRICES[c.name])) expect(rowOf(c.name).textContent).not.toMatch(FIGURE);
     expect(within(screen.getByRole('status')).getByText(`Prices for 2 of ${COMMODITIES.length} so far.`)).toBeTruthy();
     expect(screen.getByText("Futures prices are Yahoo Finance's, in US dollars, at the close Wed 23 Dec.")).toBeTruthy();
@@ -75,9 +77,9 @@ describe('CommoditiesCard', () => {
   it('gives a monthly average as one: its month, no move beside it, and whose it is', () => {
     render(<CommoditiesCard prices={PRICES} monthly={MONTHLY} />);
     fireEvent.click(screen.getByRole('button', { name: `Show all ${COMMODITIES.length}` }));
-    expect(within(rowOf('Nickel')).getByText('$15,646')).toBeTruthy();
+    expect(within(rowOf('Nickel')).getByText('US$15,646')).toBeTruthy();
     expect(rowOf('Nickel').textContent).toContain('November average, per tonne');
-    expect(within(rowOf('Uranium')).getByText('$73.20')).toBeTruthy();
+    expect(within(rowOf('Uranium')).getByText('US$73.20')).toBeTruthy();
     // A move over a month is not the day's move the rows above it give.
     for (const name of ['Nickel', 'Uranium', 'Rare earths']) expect(rowOf(name).textContent).not.toMatch(/%/);
     expect(rowOf('Rare earths').textContent).toContain('November average, per tonne of rare earth carbonate');
@@ -97,7 +99,7 @@ describe('CommoditiesCard', () => {
 
   it('shows the price alone when the move is not known, never +0.0%', () => {
     render(<CommoditiesCard prices={{ Gold: { ...PRICES.Gold!, dayPct: null } }} />);
-    expect(within(rowOf('Gold')).getByText('$4,545')).toBeTruthy();
+    expect(within(rowOf('Gold')).getByText('US$4,545')).toBeTruthy();
     expect(rowOf('Gold').textContent).not.toMatch(/%/);
   });
 
@@ -141,7 +143,7 @@ describe('a commodity opened', () => {
   it('with a recorded price: the price in its unit, the move and the day of the close', () => {
     render(<CommodityOpened commodity={gold} price={PRICES.Gold} companies={[]} />);
     expect(screen.getByText('Price per troy ounce')).toBeTruthy();
-    expect(screen.getByText('$4,545')).toBeTruthy();
+    expect(screen.getByText('US$4,545')).toBeTruthy();
     expect(screen.getByText('+1.0% since the close before')).toBeTruthy();
     expect(screen.queryByText(/on the day/)).toBeNull();
     expect(screen.getByText(/At the close Wed 23 Dec/)).toBeTruthy();
@@ -154,7 +156,7 @@ describe('a commodity opened', () => {
     const material = (name: string) => COMMODITIES.find((c) => c.name === name)!;
     render(<CommodityOpened commodity={material('Rare earths')} monthly={MONTHLY} companies={[]} />);
     expect(screen.getByText('Price per tonne of rare earth carbonate')).toBeTruthy();
-    expect(screen.getByText('$8,739')).toBeTruthy();
+    expect(screen.getByText('US$8,739')).toBeTruthy();
     expect(screen.getByText('-1.8% on October')).toBeTruthy();
     expect(screen.getByText('US dollars · Average for November 2026')).toBeTruthy();
     expect(screen.getByText('The price is an average for the month.')).toBeTruthy();

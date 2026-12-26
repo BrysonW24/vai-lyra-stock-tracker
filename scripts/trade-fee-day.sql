@@ -23,7 +23,7 @@ grant select on public.profiles, public.stock_tickers to authenticated;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '44444444-4444-4444-4444-444444444444', false);
 
--- The undo order guard compares created_at, which is the transaction time: every step below is its own
+-- The undo order guard compares created_at, the moment each trade was saved (153): every step below is its own
 -- statement (its own transaction), the way separate requests are.
 create temp table fd_ids (tag text primary key, id uuid);
 grant all on fd_ids to authenticated;

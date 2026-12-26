@@ -10,6 +10,8 @@ import type { DashboardData, SignalRow } from '@/types/scanner';
 export interface ResearchLine {
   title: string;
   detail: string;
+  /** Where this line's figures are from and their day, in words short enough to stand beside the closed list. */
+  from?: string;
   more?: string[];
   url?: string;
 }
@@ -23,6 +25,19 @@ export function sourceText(text: string | undefined, max: number): string | null
   if (!text || text.length > max || containsPaymentCard(text) || detectInjectionAttempt(text) ||
     /[<>\u200B-\u200F\u202A-\u202E\u2066-\u2069]|https?:\/\/|\S+@\S+/i.test(text)) return null;
   return clean(text) || null;
+}
+
+/**
+ * "US$38 million" to stand beside "US$38,000,000". An answer that says an award the short way had its sentence cut
+ * as an invented number, and the award went with it; the figure check only knows the forms it was sent. One
+ * decimal, and "about" when that rounds. Null under a million, where the full figure is how it is said.
+ */
+export function usdInWords(amount: number): string | null {
+  if (!Number.isFinite(amount) || amount < 1e6) return null;
+  const billions = amount >= 999.95e6;
+  const unit = billions ? 1e9 : 1e6;
+  const short = Math.round((amount / unit) * 10) / 10;
+  return (Math.round(short * unit) === Math.round(amount) ? '' : 'about ') + 'US$' + short + (billions ? ' billion' : ' million');
 }
 
 function industry(value?: string) {

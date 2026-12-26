@@ -21,6 +21,15 @@ export const DYNAMIC: Record<string, string> = {
   '/small-caps/[symbol]': '/small-caps/POWL',
   // A link of the written supply-chain research, which CI serves with no database.
   '/supply-chain/[link]': '/supply-chain/agi-transformers-switchgear',
+  // A part, and a thing it can do, from the written map of how the AI works.
+  '/transparency/can-do/[group]': '/transparency/can-do/answer',
+  '/transparency/can-do/[group]/[item]': '/transparency/can-do/answer/in-ask',
+  '/transparency/parts/[group]': '/transparency/parts/reads',
+  '/transparency/parts/[group]/[item]': '/transparency/parts/reads/prices-scores',
+  '/transparency/routes/[route]': '/transparency/routes/ask',
+  '/transparency/models/[job]': '/transparency/models/chat',
+  '/transparency/tests/[item]': '/transparency/tests/useful',
+  '/transparency/limits/[item]': '/transparency/limits/trade',
   // A chart of the registry: CI has no database, so the page says it has no figure.
   '/world/[chart]': '/world/EQ01',
   '/world/then/[route]': '/world/then/oil_up',

@@ -164,6 +164,11 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const inBase = book.currency === baseCurrency;
   const goalCurrency = savedGoal.state === 'saved' ? savedGoal.goal.currency : baseCurrency;
   const equity = book.value + cashAvailable;
+  // A goal that could not be read is never "no goal", nor is it when only the older dollar figure, kept with the
+  // reader's settings, could not be. While the goal is unread that figure is not drawn as the goal either: it may differ.
+  const figureUnread = Boolean(constraints?.goalUnread || (constraints?.unread && !constraints.fromProfile));
+  const goalUnread = data.mode === 'supabase' && !data.unavailable && (savedGoal.state === 'unread' || (savedGoal.state === 'none' && figureUnread));
+  const goalTarget = goalUnread ? null : (constraints?.goalTargetAmount ?? null);
   const goal = computeGoalProgress({
     equity,
     investedBasis: book.cost,
@@ -176,7 +181,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     cashAvailable,
     monthlyContribution: inBase ? (constraints?.monthlyContribution ?? null) : null,
     // A goal set before the account's currency changed is still in the old one: its figure is never read as the new one.
-    targetAmount: inBase && goalCurrency === baseCurrency ? (constraints?.goalTargetAmount ?? null) : null,
+    targetAmount: inBase && goalCurrency === baseCurrency ? goalTarget : null,
     primaryGoal: constraints?.primaryGoal ?? null,
   });
   const direct = directCallsAllowed({ email: user?.email, solo: soloMode });
@@ -207,12 +212,14 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // The same rule for the calendar: stored dates, or sample ones on the marked demo only. Null means it was not
   // read or holds no dates, and then no card says who reports today or that nobody does.
   const reportDates = calendar && !calendar.unavailable && calendar.events.length > 0 && (calendar.source === 'live' || data.mode === 'demo') ? calendar.events : null;
+  // The setup row offers the first goal, since the goal card is not on Home until there is one.
+  const setupWithGoal = setupStatus.signedIn && (savedGoal.state === 'none' || savedGoal.state === 'saved') ? { ...setupStatus, goal: savedGoal.state } : setupStatus;
   const calm = new Map(
     homeWidgets({
       data,
       governmentBacked: governmentBackedCount(),
       leadingThemes: leadingThemes(),
-      setupStatus,
+      setupStatus: setupWithGoal,
       market: marketContext,
       economySlot: (
         <Suspense fallback={<SimpleEconomyPending />}>
@@ -232,7 +239,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
 
   // The goal card ends on one idea to try: the first of Ones to watch, for a signed-in reader with a goal. Its results day comes only from a calendar that was really read.
   const nextIdea = savedGoal.state === 'saved' && setupStatus.signedIn && setupHistory
-    ? goalIdea({ data, sourced: watchReasons.bySymbol, history: setupHistory[STRONG_STATUS], events: calendar && !calendar.unavailable && calendar.source === 'live' ? calendar.events : null, today: localDayIso(new Date()) })
+    ? goalIdea({ data, sourced: watchReasons.bySymbol, history: setupHistory[STRONG_STATUS], events: calendar && !calendar.unavailable && calendar.source === 'live' ? calendar.events : null, today: localDayIso(new Date()), now: new Date() })
     : null;
 
   // One gradient button on Home: the first day's setup row, else Connect Telegram while it is offered.
@@ -272,7 +279,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
               riskComfort={next.limits?.riskComfort ?? null}
               maxPositionPct={next.limits?.maxPositionPct ?? null}
               limitsUnread={Boolean(user) && next.limits === null}
-              account={{ telegramConnected: account.telegramConnected, setupDone: next.setupDone, failedMessage: next.failedMessage }}
+              account={{ telegramConnected: account.telegramConnected, setupDone: next.setupDone, failedMessage: next.failedMessage, testResults: next.testResults }}
             />
           )}
         </>
@@ -311,7 +318,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal uncounted={uncounted} goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[leftOutNote(book.note, uncounted), book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} next={nextIdea ? <GoalNextIdea idea={nextIdea} company={companyLine(data, nextIdea.signal.symbol, nextIdea.signal.companyName)} price={priceText(nextIdea.signal, data.mode)} twoTaps={GOAL_CARD_TRADES_KEPT} /> : null} /></> },
+    { id: 'goal-cockpit', node: <>{currencyNotice}<SimpleGoal uncounted={uncounted} goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[leftOutNote(book.note, uncounted), book.gainNote].filter(Boolean).join('. ') || null} currentTarget={goalTarget} accountCurrency={baseCurrency} goalCurrency={goalCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn || goalUnread ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} plan={goalPlan} goalUnread={goalUnread} cashUnread={Boolean(constraints?.unread)} next={nextIdea ? <GoalNextIdea idea={nextIdea} company={companyLine(data, nextIdea.signal.symbol, nextIdea.signal.companyName)} price={priceText(nextIdea.signal, data.mode)} twoTaps={GOAL_CARD_TRADES_KEPT} /> : null} /></> },
     { id: 'scores', node: <SimpleScores data={data} /> },
     { id: 'paper-bot', node: <SimplePractice account={paperAccount} /> },
     { id: 'ai-offer', node: <SimpleAsk /> },
@@ -358,7 +365,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     ),
     // The setup row sits under Your book, as the slim row it is.
     // Drawn here for everyone, and hidden before the first paint for whoever put it away or finished it.
-    afterBook: <GettingStartedBanner status={setupStatus} visitor={await onTourNow()} tour={sampleBook ? tour : undefined} />,
+    afterBook: <GettingStartedBanner status={setupWithGoal} visitor={await onTourNow()} tour={sampleBook ? tour : undefined} />,
   };
 
   return (
@@ -379,7 +386,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
             {...header}
           />
         ) : (
-          <CommandLayout sections={availableSections} asked={asked} gradientHolder={gradientHolder} startWide={startWide} {...(savedGoal.state === 'saved' ? { alsoOn: GOAL_ON_HOME } : {})} {...header} />
+          <CommandLayout sections={availableSections} asked={asked} gradientHolder={gradientHolder} startWide={startWide} {...(savedGoal.state === 'saved' || goalUnread ? { alsoOn: GOAL_ON_HOME } : {})} {...header} />
         )}
 
         {/* The beta row is the last thing on Home: kept, slim, and still put away with its close button. */}

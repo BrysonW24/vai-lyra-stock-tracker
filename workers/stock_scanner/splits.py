@@ -29,6 +29,7 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.models import PortfolioPosition, WatchlistItem
+from workers.stock_scanner.same_company import CompanyCheck
 
 LOGGER = logging.getLogger(__name__)
 
@@ -37,28 +38,38 @@ TOLERANCE = math.log(1.35)
 
 
 class YahooSplits:
-    """Split history and restated closes from yfinance, each symbol asked once a run."""
+    """Split history and restated closes from yfinance, each symbol asked once a run.
 
-    def __init__(self) -> None:
+    `names` is what Lyra calls each ticker. One the source now gives another company raises AnotherCompany, which the
+    callers count as a history they could not read: another company's split restates nothing."""
+
+    def __init__(self, names: dict[str, str] | None = None) -> None:
+        self._company = CompanyCheck(names)
         self._splits: dict[str, list[tuple[str, float]]] = {}
 
     def splits(self, symbol: str) -> list[tuple[str, float]]:
+        self._company.before_read(symbol)
         if symbol not in self._splits:
             import yfinance as yf
 
             # A lost connection comes back as an empty history, not an error. A share that trades has days, so
             # no days at all means unread, never "no splits". The callers count an error as not checked.
-            frame = yf.Ticker(symbol).history(period="max")
+            listing = yf.Ticker(symbol)
+            frame = listing.history(period="max")
             if frame.empty:
                 raise ConnectionError("no split history came back")
+            self._company.after_read(symbol, listing)
             self._splits[symbol] = [(stamp.date().isoformat(), float(factor)) for stamp, factor in frame["Stock Splits"].items() if factor > 0]
         return self._splits[symbol]
 
     def close_on(self, symbol: str, day: str) -> float | None:
         import yfinance as yf
 
+        self._company.before_read(symbol)
         end = date.fromisoformat(day) + timedelta(days=1)
-        frame = yf.Ticker(symbol).history(start=(end - timedelta(days=11)).isoformat(), end=end.isoformat(), auto_adjust=False, actions=False)
+        listing = yf.Ticker(symbol)
+        frame = listing.history(start=(end - timedelta(days=11)).isoformat(), end=end.isoformat(), auto_adjust=False, actions=False)
+        self._company.after_read(symbol, listing)
         closes = [float(value) for value in frame["Close"].tolist() if value == value and value > 0] if not frame.empty else []
         return closes[-1] if closes else None
 

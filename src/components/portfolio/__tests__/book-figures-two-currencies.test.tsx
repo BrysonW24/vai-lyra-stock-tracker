@@ -68,20 +68,25 @@ it('credits the map to the feeds its prices came from, not always to one', () =>
 
 it("dates the map's moves as Step by step does, and calls no session open when only one market's is", () => {
   read.actions = null;
-  const draw = (nvda: object) => {
+  const draw = (nvda: { priceDay?: string; priceFinal?: boolean }) => {
+    // The map's sizes come from the prices, so its source line has the prices' own days.
+    const days = { 'CBA.AX': { priceBarDay: '2026-12-24', priceFinal: true }, NVDA: { priceBarDay: nvda.priceDay ?? '2026-12-23', priceFinal: true } };
+    const book = [{ ...held('CBA.AX', 'AUD', 505), ...days['CBA.AX'] }, { ...held('NVDA', 'USD', 300), ...days.NVDA }];
     const signals = [{ symbol: 'CBA.AX', priceChange1d: 1, priceDay: '2026-12-24', priceFinal: true }, { symbol: 'NVDA', priceChange1d: 2, priceDay: '2026-12-23', priceFinal: false, ...nvda }];
-    const { container } = render(<PortfolioView data={{ ...data, signals, fx: { asOf: '23 Dec', usdPer: { AUD: 0.5 } }, baseCurrency: 'AUD' } as unknown as DashboardData} firstView />);
+    const { container } = render(<PortfolioView data={{ ...data, portfolio: book, signals, fx: { asOf: '23 Dec', usdPer: { AUD: 0.5 } }, baseCurrency: 'AUD' } as unknown as DashboardData} firstView />);
     return { map: container.querySelector('[data-holdings-map]')!.textContent!, page: container.textContent! };
   };
   const mixed = draw({});
   expect(mixed.page).toContain('What moved your portfolio last session');
   expect(mixed.map).toContain('Sized by how much you hold · last session');
   expect(mixed.map).not.toContain('session open');
+  expect(mixed.map).toMatch(/Prices: Yahoo Finance, US (Wednesday|Wed 23 Dec)'s close, ASX (Thursday|Thu 24 Dec)'s close/);
+  expect(mixed.page).toMatch(/US (Wednesday|Wed 23 Dec)'s close, ASX (Thursday|Thu 24 Dec)'s close\. Gain is before tax/);
   cleanup();
   const same = draw({ priceDay: '2026-12-24', priceFinal: true });
   expect(same.page).not.toContain('What moved your portfolio last session');
   expect(same.map).toContain('Sized by how much you hold · Thu 24 Dec');
-  expect(same.map).toContain('Thu close');
+  expect(same.map).toMatch(/Prices: Yahoo Finance, (Thursday|Thu 24 Dec)'s close/);
 });
 
 it('prints the same share on the map and on the list under it, with a holding left off the map', () => {

@@ -71,8 +71,8 @@ describe('Simulation Lab uplift', () => {
     const stop = screen.getByText('If it hits the stop').parentElement;
     // Whole dollars with the sign, as drawn ("+$400", "-$160"); the stop and target prices are under Position size.
     // $200 and $100 on the price, and $11.20 to buy and sell.
-    expect(target?.textContent).toBe('If it hits the target+$1893.8% of cash');
-    expect(stop?.textContent).toBe('If it hits the stop-$1112.2% of cash');
+    expect(target?.textContent).toBe('If it hits the target+US$1893.8% of cash');
+    expect(stop?.textContent).toBe('If it hits the stop-US$1112.2% of cash');
   });
 
   it("says a price Lyra filled in is Yahoo Finance's, with its close, until the reader types over it", () => {
@@ -105,9 +105,9 @@ describe('Simulation Lab uplift', () => {
     // Stop 10% and target 20%: the +20% row is at the target, the -15% row is past the stop (not "at" it),
     // and the base row, reaching neither, says nothing more.
     expect(outcomes()).toEqual([
-      ['Bull · +20%', '+$189 at the target', '$60.00'],
-      ['Base · 0%', '-$11', '$50.00'],
-      ['Bear · -15%', '-$161 if held past the stop', '$42.50'],
+      ['Bull · +20%', '+US$189 at the target', 'US$60.00'],
+      ['Base · 0%', '-US$11', 'US$50.00'],
+      ['Bear · -15%', '-US$161 if held past the stop', 'US$42.50'],
     ]);
     expect(document.querySelector('table')).toBeNull();
     // Each row's figure sits under its name, outside the clamped summary. Compounding has none, as drawn.
@@ -120,7 +120,7 @@ describe('Simulation Lab uplift', () => {
     ]);
     // 5,000 at 2.5% a month for 12 months is 5,000 x 1.025^12 ($6,724.44), not 13 months of growth ($6,892).
     const compounding = [...document.querySelectorAll('details')][2];
-    expect([...compounding.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Start$5,000', 'After 12 months at 2.5% a month$6,724']);
+    expect([...compounding.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['StartUS$5,000', 'After 12 months at 2.5% a monthUS$6,724']);
     expect(screen.getByText(/Worked out from what you typed\. Not a forecast\./)).toBeTruthy();
   });
 
@@ -173,7 +173,7 @@ describe('Simulation Lab uplift', () => {
     // The $16.40 of costs is not what the stop would lose: there is no stop.
     const tile = (label: string) => screen.getByText(label).parentElement?.textContent;
     expect(tile('If it hits the stop')).toBe('If it hits the stopn/aNo stop set');
-    expect(tile('If it hits the target')).toContain('+$264');
+    expect(tile('If it hits the target')).toContain('+US$264');
     // $16.40 to buy and sell against the $10 a 0.5% target makes.
     type('Stop loss %', '6');
     type('Target %', '0.5');
@@ -191,9 +191,9 @@ describe('Simulation Lab uplift', () => {
     type('Stop loss %', '6');
     type('Target %', '14');
     // The scenario rows are +20% and -15%: both go past the 14% target and the 6% stop.
-    expect(outcomes().map(([, value]) => value)).toEqual(['+$384 if held past the target', '-$16', '-$316 if held past the stop']);
+    expect(outcomes().map(([, value]) => value)).toEqual(['+US$384 if held past the target', '-US$16', '-US$316 if held past the stop']);
     type('Target %', '20');
-    expect(outcomes()[0]?.[1]).toBe('+$384 at the target');
+    expect(outcomes()[0]?.[1]).toBe('+US$384 at the target');
   });
 
   it('moves how an outcome ends to its price line when a figure is long, so the name keeps its width at 320', () => {
@@ -201,9 +201,9 @@ describe('Simulation Lab uplift', () => {
     type('Trade amount', '2500000');
     type('Entry price', '50');
     expect(outcomes()).toEqual([
-      ['Bull · +20%', '+$482,000', '$60.00 if held past the target'],
-      ['Base · 0%', '-$18,000', '$50.00'],
-      ['Bear · -15%', '-$393,000', '$42.50 if held past the stop'],
+      ['Bull · +20%', '+US$482,000', 'US$60.00 if held past the target'],
+      ['Base · 0%', '-US$18,000', 'US$50.00'],
+      ['Bear · -15%', '-US$393,000', 'US$42.50 if held past the stop'],
     ]);
   });
 

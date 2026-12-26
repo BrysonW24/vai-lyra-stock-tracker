@@ -39,7 +39,7 @@ function client(tables: Record<string, unknown[]>): Pick<SupabaseClient, 'from'>
   const query = (rows: unknown[]) => {
     const result = { data: rows, error: null };
     const chain: Record<string, unknown> = {};
-    for (const step of ['select', 'gte', 'lte', 'order', 'limit']) chain[step] = () => chain;
+    for (const step of ['select', 'gte', 'lte', 'order', 'limit', 'range']) chain[step] = () => chain;
     chain.then = (resolve: (value: typeof result) => unknown) => Promise.resolve(result).then(resolve);
     return chain;
   };
