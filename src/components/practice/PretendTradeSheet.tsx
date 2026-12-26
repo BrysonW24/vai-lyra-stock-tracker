@@ -66,10 +66,13 @@ function countOf(text: string): number | null {
   return count >= 1 && count <= PAPER_BOT_MAX_SHARES ? count : null;
 }
 
-/** Null when no answer came back. One that is not Lyra's own, or was cut off, has no reason in it. */
+/** Longer than the server's own 30 seconds (the route's `maxDuration`): a buy it is still saving is never given up on. */
+const ANSWER_LIMIT_MS = 35_000;
+
+/** Null when no answer came back, or none came in time. One that is not Lyra's own, or was cut off, has no reason in it. */
 async function post<T>(body: unknown): Promise<{ status: number; answer: T | Refused } | null> {
   try {
-    const response = await fetch(ADDRESS, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const response = await fetch(ADDRESS, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ANSWER_LIMIT_MS) });
     return { status: response.status, answer: ((await response.json().catch(() => null)) ?? { ok: false }) as T | Refused };
   } catch {
     return null;

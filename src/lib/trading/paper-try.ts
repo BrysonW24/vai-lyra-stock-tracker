@@ -135,6 +135,7 @@ async function buildOrder(symbol: string, quantity: number, orderedAt: Date, now
   const name = symbol.trim().toUpperCase();
   const history: { prices: DailyPriceSeries | null } = { prices: null };
   const data = await getDashboardData({ symbol: name, receive: (series) => { history.prices = series; } });
+  if (data.unavailable) return 'Lyra could not read its scan just now, so try again.';
   const signal = data.signals.find((row) => row.symbol === name);
   if (!signal) return `Lyra has no scan for ${name} yet, so there is no price to use.`;
   if (!isKnown(signal.score)) return `${name} has no score yet, so there is nothing to check it on.`;

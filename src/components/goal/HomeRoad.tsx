@@ -7,6 +7,9 @@ import { NoGoalYet } from '@/components/goal/NoGoal';
 import { NothingToDraw, RoadCredits, RoadFailed, RoadPicture, RoadSource } from '@/components/goal/RoadViews';
 import type { GoalRoad } from '@/lib/goal-road';
 
+/** A road slower than this is told as one that did not load. */
+const ROAD_LIMIT_MS = 20_000;
+
 /** Only a 502 is the market history. Every other refusal is about the reader or their goal, and says so. */
 const REFUSED: Record<number, string> = { 401: 'You are signed out.', 404: 'You have no goal saved now.', 409: 'Your goal has changed.', 500: 'Your goal did not load.', 502: 'The market history did not load.' };
 /** Trying again can't settle these. */
@@ -17,7 +20,7 @@ export function HomeRoad({ amountNow, currency }: { amountNow: number; currency:
   const [road, setRoad] = useState<GoalRoad | 'reading' | { refused: number }>('reading');
   const read = useCallback(
     async (still: () => boolean) => {
-      const next = await fetch('/api/account/goal/road', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amountNow, currency }) })
+      const next = await fetch('/api/account/goal/road', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amountNow, currency }), signal: AbortSignal.timeout(ROAD_LIMIT_MS) })
         .then(async (res) => (res.ok ? ((await res.json()) as { road?: GoalRoad }).road : null) ?? { refused: res.status })
         .catch(() => ({ refused: 0 }));
       if (still()) setRoad(next);

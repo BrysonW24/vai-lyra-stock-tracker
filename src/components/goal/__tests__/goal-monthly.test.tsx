@@ -129,6 +129,20 @@ describe('the question in the goal card', () => {
     expect(buttons()).toHaveLength(3);
     expect(text()).not.toContain('added for December');
   });
+
+  it('does not say an answer was not saved when no reply came back, and points to the months', async () => {
+    vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') throw new TypeError('Failed to fetch');
+      return Response.json({ ok: true });
+    });
+    render(<MonthlyQuestion monthly={asking()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'I did add it' }));
+    const said = (await screen.findByRole('alert')).textContent?.replace(/\s+/g, ' ');
+    expect(said).toContain("Lyra can't tell whether that saved.");
+    expect(said).not.toContain('was not saved');
+    expect(screen.getByRole('link', { name: 'See your months' }).getAttribute('href')).toBe('/goal#months');
+    expect(buttons()).toHaveLength(3);
+  });
 });
 
 describe('the path starting again', () => {

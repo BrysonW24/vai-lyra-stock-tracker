@@ -103,7 +103,11 @@ describe('a practice fill by a reader who is not signed in, on a site with accou
 
   it('is said when only the account reading knows nobody is signed in', async () => {
     serve({ ...empty, dataSource: 'demo', currency: 'USD', signedOut: true });
-    await openForm(<PaperBotView />);
+    render(<PaperBotView />);
+    // No account is drawn: the starting money is nobody's.
+    await screen.findByText('You are signed out.');
+    expect(page()).not.toMatch(/US\$5,000|No practice trades yet/);
+    fireEvent.click(button('Propose a practice trade'));
     expect(screen.getByText('You are not signed in.')).toBeTruthy();
     await review();
     expect(page()).toContain('This fill will not be saved: you are not signed in.');

@@ -8,6 +8,8 @@ import { dollarLine } from '@/lib/trading/paper-dollar';
 import { fillPaperTry, offerPaperTry } from '@/lib/trading/paper-try';
 
 export const dynamic = 'force-dynamic';
+/** Seconds. The sheet waits a little longer than this (PretendTradeSheet.tsx), so it never gives up on a buy still being saved. */
+export const maxDuration = 30;
 
 const symbol = z.string().trim().min(1).max(12);
 const shares = z.number().int().min(1).max(PAPER_BOT_MAX_SHARES);
@@ -35,12 +37,15 @@ async function inWords(refused: NextResponse, asked: Request) {
  * limits. A pretend trade is only worth making where it is kept, so a visitor is asked to sign in.
  */
 export async function POST(request: NextRequest) {
+  let buying = false;
   try {
     const copy = request.clone();
     const guard = await guardAiRoute<unknown>(request, { scope: 'paper-try' });
     if (!guard.ok) return inWords(guard.response, copy);
     const asked = Asked.safeParse(guard.body);
     if (!asked.success) return NextResponse.json({ ok: false, reason: NOT_READ }, { status: 400 });
+
+    buying = asked.data.action === 'buy';
 
     const reader = await alertOwner(guard);
     if (reader === 'unread') return NextResponse.json({ ok: false, reason: SIGN_IN_UNREAD }, { status: 503 });
@@ -52,6 +57,8 @@ export async function POST(request: NextRequest) {
     if (data.action === 'dollar') return NextResponse.json(await dollarLine());
     return NextResponse.json(await fillPaperTry({ ...data, caller: guard.identity }));
   } catch {
-    return NextResponse.json({ ok: false, reason: 'Check your practice account before you try again, because Lyra could not finish that.' }, { status: 500 });
+    // Only a buy may have saved something. The first tap saves nothing, so it never sends a reader to look for a trade.
+    const reason = buying ? 'Check your practice account before you try again, because Lyra could not finish that.' : 'Lyra could not read a price just now, so try again.';
+    return NextResponse.json({ ok: false, reason }, { status: 500 });
   }
 }
