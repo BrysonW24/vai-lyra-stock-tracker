@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { CalendarPlus } from 'lucide-react';
 import { SKELETON } from '@/components/phone/Figure';
 import { SimpleSection } from '@/components/simple/SimpleSection';
+import { TryAgain } from '@/components/TryAgain';
 import { dayLabel } from '@/lib/local-day';
 import { readNewThisWeek, type NewThisWeek } from '@/lib/new-this-week';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -37,13 +38,13 @@ export function newThemeLabel(theme: string): string {
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function weekTiles({ smallCaps, contracts, themes }: NewThisWeek): WeekTile[] {
+export function weekTiles({ smallCaps, contracts, themes, themesTo }: NewThisWeek): WeekTile[] {
   // The drawn words stay on one line beside the dash at 320, so the card is the height it is with figures. `said` is whole.
   const missing = (label: string, said = label) => ({ figure: '-', label, said });
   return [
     { href: '/small-caps', ...(smallCaps ? { figure: String(smallCaps.length), label: 'Small caps turning up', said: `${count(smallCaps.length, 'small company', 'small companies')} newly turning up${smallCaps.length ? `: ${smallCaps.join(', ')}` : ''}` } : missing('Small caps did not load')) },
     { href: '/awards', ...(contracts !== null ? { figure: String(contracts), label: 'Government contracts', said: `${count(contracts, 'new US government contract', 'new US government contracts')} to companies Lyra follows, among the week's largest` } : missing('Contracts did not load', 'Government contracts did not load')) },
-    { href: '/themes', ...(themes ? { figure: String(themes.length), label: themes.length === 1 ? newThemeLabel(themes[0]!) : 'New themes', said: `${count(themes.length, 'theme', 'themes')} new in the top five by price${themes.length ? `: ${themes.map(themeInWords).join(', ')}` : ''}` } : missing('Themes did not load')) },
+    { href: '/themes', ...(themes ? { figure: String(themes.length), label: themesTo ? `New themes to ${dayLabel(themesTo)}` : themes.length === 1 ? newThemeLabel(themes[0]!) : 'New themes', said: `${count(themes.length, 'theme', 'themes')} new in the top five by price${themesTo ? `, to ${dayLabel(themesTo)}` : ''}${themes.length ? `: ${themes.map(themeInWords).join(', ')}` : ''}` } : missing('Themes did not load')) },
   ];
 }
 
@@ -60,8 +61,10 @@ const WAITING: Array<Pick<WeekTile, 'href' | 'label'>> = [
  */
 export function SimpleNewThisWeek({ week }: { week?: NewThisWeek }) {
   const tiles: Array<Pick<WeekTile, 'href' | 'label'> & Partial<WeekTile>> = week ? weekTiles(week) : WAITING;
+  // The reads that did not load, or the themes from an earlier read: the reader can ask again.
+  const short = week && (week.themesTo || [week.smallCaps, week.contracts, week.themes].includes(null));
   return (
-    <SimpleSection title="New this week" icon={CalendarPlus} group="discover" sub={week ? `Since ${dayLabel(week.since)}` : 'The last 7 days'}>
+    <SimpleSection title="New this week" icon={CalendarPlus} group="discover" sub={week ? `Since ${dayLabel(week.since)}` : 'The last 7 days'} action={short ? <TryAgain small /> : undefined}>
       <ul aria-busy={!week} data-new-this-week className="grid gap-[8px] py-[4px] min-[375px]:grid-cols-3">
         {tiles.map(({ href, figure, label, said }) => (
           <li key={href} className="min-w-0">

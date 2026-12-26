@@ -124,6 +124,15 @@ describe('the page', () => {
     expect(screen.queryByText(/Closes to/)).toBeNull();
   });
 
+  it('shows the last good read with its day and a way to ask again, when the newest did not load', async () => {
+    const day = run([row('EQ01')]);
+    await page({ status: 'ok', latest: day, full: day, old: true });
+    expect(screen.getByText('The newest charts did not load')).toBeTruthy();
+    expect(screen.getByText('These are the last ones read, to Thu 24 Dec.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.queryByText('Waiting on a newer read')).toBeNull();
+  });
+
   it('says too few arrived, and shows the last full read under its own day', async () => {
     const few = summary({ as_of: '2026-12-25', charts: 100, current: 72 }, { enough_for_a_read: false });
     await page({ status: 'ok', latest: run([], few), full: run([], summary({ charts: 100, current: 97 })) });

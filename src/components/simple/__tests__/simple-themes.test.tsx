@@ -96,6 +96,13 @@ describe('Themes this week on Home', () => {
     expect(container.textContent).not.toMatch(/\d%/);
   });
 
+  it('shows the last good closes with their day, and says the newest did not load', () => {
+    render(<SimpleThemes ranks={{ ...ranksOf(), old: true }} now={NOW} />);
+    expect(blocks()).toHaveLength(5);
+    expect(screen.getByText('Week to Thursday')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('The newest closes did not load. These are the last ones read. Daily closes: Yahoo Finance');
+  });
+
   it('names where its closes are from on the card, and claims no source when nothing was read', () => {
     render(<SimpleThemes ranks={ranksOf()} now={NOW} />);
     expect(screen.getByText('Daily closes: Yahoo Finance').closest('[aria-hidden]')).toBeNull();
@@ -117,6 +124,7 @@ describe('Themes this week on Home', () => {
     };
     const drawn = room(<SimpleThemes ranks={ranksOf()} now={NOW} />);
     expect(room(<SimpleThemesPending />)).toEqual(drawn);
+    expect(room(<SimpleThemes ranks={{ ...ranksOf(), old: true }} now={NOW} />).slice(0, 2)).toEqual(drawn.slice(0, 2));
     expect(room(<SimpleThemes ranks={{ status: 'unavailable' }} />)).toEqual(drawn);
   });
 

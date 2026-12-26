@@ -1,0 +1,8 @@
+{
+  "title": "All events keeps its rows when a read fails",
+  "highlights": [
+    "All events tries again by itself when insider purchases or contracts do not load.",
+    "If they still do not load, it shows the last ones it read, with the day."
+  ],
+  "bump": "patch"
+}

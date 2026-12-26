@@ -1,5 +1,6 @@
 import { PieChart } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { LastGood } from '@/components/LastGood';
 import { Action, EmptyState, GroupLabel, Notice, SourceLine } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { TryAgain } from '@/components/TryAgain';
@@ -35,11 +36,12 @@ export default async function WorldPage() {
   const world = run && worldOf(run);
   const latest = read.status === 'ok' ? read.latest.summary : null;
   const few = latest !== null && !isFull(latest);
-  const quiet = latest !== null && Date.parse(today) - Date.parse(latest.as_of) >= QUIET_DAYS * 86_400_000;
+  const old = read.status === 'ok' && read.old === true;
+  const quiet = !old && latest !== null && Date.parse(today) - Date.parse(latest.as_of) >= QUIET_DAYS * 86_400_000;
   const down = latest && sourcesDown(latest);
   const sunday = new Date(`${today}T12:00:00Z`).getUTCDay() === 0;
   const closes = run && `Closes to ${dayLabel(closesTo(run))}`;
-  const next = run && !quiet ? nextRead(now) : null;
+  const next = run && !quiet && !old ? nextRead(now) : null;
   const sub = read.status === 'failed' ? 'Could not load' : few ? dayLabel(latest.as_of) : closes ? (sunday ? `${dayLabel(today)} · markets closed` : withCount(closes, world?.changed.charts ?? 0)) : `${CHARTS.length} charts`;
   return (
     <AppShell data={data}>
@@ -47,7 +49,7 @@ export default async function WorldPage() {
         <PageHeader title={TITLE} sub={sub} backFallback="/" />
         {read.status === 'failed' ? (
           <>
-            <Notice kind="trouble" headline="The charts did not load" lines={['Nothing is shown rather than something old.']} />
+            <Notice kind="trouble" headline="The charts did not load" lines={['Nothing is shown in their place.']} />
             <TryAgain />
           </>
         ) : null}
@@ -62,6 +64,7 @@ export default async function WorldPage() {
             />
           </section>
         ) : null}
+        {old && latest ? <LastGood headline="The newest charts did not load" day={dayLabel(run ? closesTo(run) : latest.as_of)} /> : null}
         {few ? <Notice kind="caution" headline={`Only ${latest.current} of ${latest.charts} charts arrived`} lines={['Too few for a fair picture.', ...(down ? [down] : []), ...(world ? ['The last full read is below.'] : [])]} /> : null}
         {few && run ? <GroupLabel>{`${dayLabel(closesTo(run))} · ${run.summary.current} of ${run.summary.charts} charts`}</GroupLabel> : null}
         {down && !few ? <Notice kind="caution" headline="Some charts are missing" lines={[down]} /> : null}

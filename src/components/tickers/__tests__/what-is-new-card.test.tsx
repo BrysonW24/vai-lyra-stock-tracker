@@ -10,7 +10,7 @@ import { HowItIsDoing } from '@/components/tickers/HowItIsDoing';
 import { WhatIsNew, WhatIsNewCard } from '@/components/tickers/WhatIsNew';
 import { whatIsNew, type NewReason } from '@/components/tickers/what-is-new';
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn(), quarters: vi.fn(), index: vi.fn(), later: vi.fn(), closes: vi.fn(), events: vi.fn() }));
+const mocks = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn(), quarters: vi.fn(), index: vi.fn(), later: vi.fn(), closes: vi.fn(), events: vi.fn(), filed: vi.fn() }));
 vi.mock('@/lib/market/daily-closes', () => ({ readDailyCloses: mocks.closes }));
 // The candles have their own tests, in candles-card.test.tsx: here their read did not come back, so nothing leaves the machine.
 vi.mock('@/lib/market/day-bars', () => ({ readDayBars: async () => ({ status: 'unread' }) }));
@@ -18,7 +18,7 @@ vi.mock('@/lib/ingestion/sourced-reasons', () => ({ readSourcedReasons: mocks.re
 vi.mock('@/components/tickers/read-events', () => ({ readEvents: mocks.events, eventsNow: mocks.events }));
 vi.mock('next/server', () => ({ after: mocks.later }));
 vi.mock('@/lib/sec/read', () => ({ keptQuarters: mocks.quarters, quartersAreDue: () => false, refreshQuarters: vi.fn() }));
-vi.mock('@/lib/sec/filings-live', () => ({ keptFilingIndex: mocks.index }));
+vi.mock('@/lib/sec/filings-live', () => ({ keptFilingIndex: mocks.index, keptFilingsOf: mocks.filed }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: mocks.client }));
 
 const BUY: NewReason = { kind: 'insider_buy', symbol: 'NWR', role: 'officer', date: '2026-12-10', dateIs: 'traded', valueUsd: 1_000_000, shares: 5400, sourceUrl: 'https://www.sec.gov/Archives/edgar/data/1/form4.xml', readAt: '2026-12-11T02:00:00Z' };
@@ -30,6 +30,7 @@ beforeEach(() => {
   mocks.client.mockResolvedValue({ from: () => ({}) });
   mocks.quarters.mockResolvedValue(null);
   mocks.index.mockResolvedValue(null);
+  mocks.filed.mockResolvedValue(null);
   mocks.closes.mockResolvedValue(null);
   mocks.events.mockResolvedValue({ items: [], failed: [], cut: false });
 });
@@ -108,6 +109,54 @@ describe('the read behind the card', () => {
     mocks.read.mockResolvedValue({});
     expect(render(await WhatIsNew({ symbol: 'NWR' })).container.innerHTML).toBe('');
     expect(mocks.read).toHaveBeenLastCalledWith(null, ['NWR'], { perName: 5, eachKind: true });
+  });
+});
+
+describe('deals and funding, from the filings kept', () => {
+  const filing = (filed: string, covers: string) => ({ form: '8-K', filed, covers, url: `https://www.sec.gov/Archives/edgar/data/1/${filed}.htm` });
+  const kept = (...filings: ReturnType<typeof filing>[]) => mocks.filed.mockResolvedValue({ readAt: '2026-12-26T00:00:00Z', filings });
+  /** NVDA is a name Lyra scans, NWR is not. The filings are made up. */
+  const draw = async (symbol = 'NVDA') => render(await WhatIsNew({ symbol }));
+  const card = () => screen.getByTestId('ticker-what-is-new');
+
+  beforeEach(() => {
+    mocks.quarters.mockResolvedValue({ cik: 1, quarters: [], newestEnd: null });
+    mocks.index.mockResolvedValue({ readAt: '2026-12-26T00:00:00Z', cik: 1, filings: [{ form: '10-Q', filed: '2026-11-01' }] });
+    mocks.read.mockResolvedValue({ NVDA: [BUY], NWR: [BUY] });
+  });
+
+  it('joins the other rows by its day, opens the filing, gives no figure and says how far back they go', async () => {
+    kept(filing('2026-12-16', 'Current report: acquisition or sale completed'), filing('2026-12-02', 'Current report: new debt'));
+    await draw();
+    const rows = within(card()).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual(['Filed about a dealDeal · 16 Dec', 'An officer bought sharesInsider · 10 DecUS$1.0m', 'Filed about new debtFunding · 2 Dec']);
+    expect(within(rows[0]!).getByRole('link').getAttribute('href')).toBe('https://www.sec.gov/Archives/edgar/data/1/2026-12-16.htm');
+    expect(card().textContent).toContain('Deals and funding: SEC filings in the last 30 days.');
+  });
+
+  it('says none of these kinds was filed, under the other rows only', async () => {
+    kept(filing('2026-12-10', 'Current report: results of operations'));
+    await draw();
+    expect(card().textContent).toContain('No deal or funding filing of the kinds Lyra lists in the last 30 days, read 26 Dec.');
+    expect(card().textContent).toContain('Some share and bond sales are filed on forms not listed here.');
+    cleanup();
+    mocks.read.mockResolvedValue({});
+    expect((await draw()).container.innerHTML).toBe('');
+  });
+
+  it('says Lyra does not read them for a company it does not scan', async () => {
+    await draw('NWR');
+    expect(card().textContent).toContain("Lyra does not read this company's filings for deals or funding.");
+  });
+
+  it('says nothing of them when the filings were not read, or did not come back', async () => {
+    await draw();
+    expect(card().textContent).not.toMatch(/funding/);
+    cleanup();
+    mocks.filed.mockRejectedValue(new Error('down'));
+    await draw();
+    expect(within(card()).getAllByRole('listitem')).toHaveLength(1);
+    expect(card().textContent).not.toMatch(/funding/);
   });
 });
 
