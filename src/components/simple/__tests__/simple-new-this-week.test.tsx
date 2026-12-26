@@ -3,7 +3,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { newThemeLabel, SimpleNewThisWeek, themeInWords } from '@/components/simple/SimpleNewThisWeek';
-import { getThemes } from '@/lib/world-radar';
+import { getSmallCapCompanies, getThemes } from '@/lib/world-radar';
 import { shortThemeLabel, WORLD_THEME_SHORT, WORLD_THEMES } from '@/lib/world/instruments';
 
 afterEach(cleanup);
