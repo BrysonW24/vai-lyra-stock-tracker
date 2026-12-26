@@ -116,6 +116,8 @@ export function SignalList({ recorded, bandName }: { recorded: number; bandName:
               <TickerRow
                 key={row.id}
                 symbol={row.symbol}
+                href={`/tickers/${encodeURIComponent(row.symbol)}`}
+                prefetch={false}
                 company={row.company ?? undefined}
                 note={
                   <span className="block text-xs text-ink-3">

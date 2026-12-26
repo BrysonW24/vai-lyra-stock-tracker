@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Clock } from 'lucide-react';
 import { Action, EmptyState, HeadlineFigure, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import { Sheet } from '@/components/ScreenKitForms';
@@ -43,7 +44,7 @@ const noCount = (band: BandCount): string => (band.measured ? 'Average not saved
 function NothingToCount({ strong, days }: { strong: BandCount; days: number }) {
   if (strong.measured) return <EmptyState icon={Clock} line="The average isn&apos;t saved for these days yet." />;
   if (strong.waiting < strong.flags) return <EmptyState icon={Clock} line="No flag has been measured yet." />;
-  return <EmptyState icon={Clock} line={`No flag is ${days} trading days old yet.`} action={<Action href="/radar">See today&apos;s flags</Action>} />;
+  return <EmptyState icon={Clock} line={`No flag is ${days} trading days old yet.`} action={<Action href="/radar">See today&apos;s scan</Action>} />;
 }
 
 /** One band: its scores, its count, and the bar. The count is the words; the bar only draws them, so it is silent. */
@@ -210,18 +211,20 @@ function FlagRow({ flag, year }: { flag: MeasuredFlag; year: string }) {
   const when = `${date} ${MONTHS[month - 1]}${flag.day.startsWith(year) ? '' : ` ${flag.day.slice(0, 4)}`}`;
   const tone = roundsToNothing(flag.returnPct) ? 'text-ink-3' : flag.returnPct > 0 ? 'text-positive' : 'text-negative-soft';
   return (
-    <li className="flex min-h-[52px] items-center gap-[12px] border-t border-line py-[6px] first:border-t-0">
-      <LogoTile symbol={flag.symbol} />
-      <span className="min-w-0 flex-1">
-        <span className="block break-words text-body font-semibold text-ink">{flag.symbol}</span>
-        <span className="block text-xs text-ink-3">
-          {when} · average {formatPct(flag.averagePct)}
+    <li className="border-t border-line first:border-t-0">
+      <Link href={`/tickers/${encodeURIComponent(flag.symbol)}`} prefetch={false} className="flex min-h-[52px] items-center gap-[12px] py-[6px] transition hover:bg-panel">
+        <LogoTile symbol={flag.symbol} />
+        <span className="min-w-0 flex-1">
+          <span className="block break-words text-body font-semibold text-ink">{flag.symbol}</span>
+          <span className="block text-xs text-ink-3">
+            {when} · average {formatPct(flag.averagePct)}
+          </span>
         </span>
-      </span>
-      <span className="shrink-0 text-right">
-        <span className={`block tabular-nums ${flag.price === null ? 'text-xs text-ink-3' : 'text-body font-semibold text-ink'}`}>{flag.price === null ? 'No price kept' : moneyNamed(flag.price, tradingCurrency(flag.symbol))}</span>
-        <span className={`block text-xs tabular-nums ${tone}`}>{formatPct(flag.returnPct)}</span>
-      </span>
+        <span className="shrink-0 text-right">
+          <span className={`block tabular-nums ${flag.price === null ? 'text-xs text-ink-3' : 'text-body font-semibold text-ink'}`}>{flag.price === null ? 'No price kept' : moneyNamed(flag.price, tradingCurrency(flag.symbol))}</span>
+          <span className={`block text-xs tabular-nums ${tone}`}>{formatPct(flag.returnPct)}</span>
+        </span>
+      </Link>
     </li>
   );
 }
