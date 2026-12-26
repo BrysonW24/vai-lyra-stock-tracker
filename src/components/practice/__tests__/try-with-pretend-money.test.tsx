@@ -21,6 +21,7 @@ const BOUGHT = { ok: true, order: { symbol: 'NWR', quantity: 7 }, checks: { inde
 let answers: Array<{ status?: number; body: unknown } | 'lost' | Promise<{ status?: number; body: unknown }>>;
 let sent: Array<{ address: string; body: Record<string, unknown> }>;
 beforeEach(() => {
+  window.sessionStorage.clear();
   answers = [];
   sent = [];
   vi.stubGlobal('fetch', vi.fn(async (address: string, init: { body: string }) => {
@@ -111,8 +112,14 @@ describe('the first tap', () => {
     expect(buyButton(sheet)?.textContent).toBe('Buy 3 with pretend money');
   });
 
-  it('says so when one share costs more than the amount, and offers the amount that buys one', async () => {
+  it('starts on the amount that buys a share when the middle one does not, so a dear share is still two taps', async () => {
     const sheet = await open({ ...OFFER, oneCosts: 1406.2, sizes: [size(500, 0, 0), size(1000, 0, 0), size(2000, 1, 1406.2)] });
+    expect(buyButton(sheet)?.textContent).toBe('Buy 1 with pretend money');
+  });
+
+  it('says so when one share costs more than the amount picked, and offers the amount that buys one', async () => {
+    const sheet = await open({ ...OFFER, oneCosts: 1406.2, sizes: [size(500, 0, 0), size(1000, 0, 0), size(2000, 1, 1406.2)] });
+    fireEvent.click(sheet.getByRole('radio', { name: 'A$1,000' }));
     expect(sheet.getByText('One share costs A$1,406.')).toBeTruthy();
     expect(sheet.getByText('That is more than A$1,000, so this buys nothing.')).toBeTruthy();
     expect(sheet.getByText('A$2,000 buys 1 share for A$1,406.')).toBeTruthy();
@@ -134,6 +141,35 @@ describe('the first tap', () => {
   });
 });
 
+describe('a sheet that cannot buy always has something useful to press', () => {
+  it.each([
+    ['too little practice cash', { ...OFFER, cash: 312.4, sizes: [] }],
+    ['a share dearer than every amount', { ...OFFER, oneCosts: 9000, sizes: [size(500, 0, 0), size(1000, 0, 0), size(2000, 0, 0)] }],
+    ['an order that did not pass the checks', { ...OFFER, sizes: [size(1000, 7, 911.19, { token: null, refused: { headline: 'More than your practice cash.', line: 'You have less than this costs.' } })] }],
+  ])('with %s, the practice account', async (_what, answer) => {
+    const sheet = await open(answer);
+    expect(buyButton(sheet)).toBeNull();
+    expect(sheet.getByRole('link', { name: 'Open your practice account' }).getAttribute('href')).toBe('/paper-bot');
+  });
+
+  it('offers Done, not Try again, when trying again cannot help', async () => {
+    const sheet = await open({ ok: false, reason: 'NWR has no score yet, so there is nothing to check it on.', wait: true });
+    expect(sheet.queryByRole('button', { name: 'Try again' })).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps Try again when it can', async () => {
+    const sheet = await open({ ok: false, reason: 'Lyra has no price for NWR right now.' });
+    expect(sheet.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('opens where the currency is set when there is none', async () => {
+    const sheet = await open({ ok: false, reason: "Your currency isn't set, so set it in Your money first.", needsCurrency: true });
+    expect(sheet.getByRole('link', { name: 'Set your currency' }).getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
+  });
+});
+
 describe('the second tap', () => {
   it('sends the order it was given, the levels and the most it may cost, then says when Lyra looks again', async () => {
     const sheet = await open();
@@ -148,7 +184,7 @@ describe('the second tap', () => {
     expect(sheet.getByRole('link', { name: 'See it in Track Record' }).getAttribute('href')).toBe('/track-record#pretend-trades');
   });
 
-  it('buys once however fast it is pressed, and cannot be closed half way', async () => {
+  it('buys once however fast it is pressed', async () => {
     const sheet = await open();
     let answer: (value: { body: unknown }) => void = () => {};
     answers.push(new Promise((done) => { answer = done; }));
@@ -156,11 +192,121 @@ describe('the second tap', () => {
     fireEvent.click(button);
     fireEvent.click(button);
     fireEvent.click(button);
-    fireEvent.click(sheet.getAllByRole('button', { name: 'Close' })[0]);
     expect(sheet.getByRole('button', { name: 'Buying...' })).toHaveProperty('disabled', true);
     await act(async () => answer({ body: BOUGHT }));
     expect(sheet.getByText('7 NWR bought with pretend money')).toBeTruthy();
     expect(sent.filter(({ body }) => body.action === 'buy')).toHaveLength(1);
+  });
+
+  describe('closed before the answer, or with none', () => {
+    const LOST = 'Checking what became of your last buy...';
+    const actions = () => sent.map(({ body }) => body.action);
+    const later = (seconds: number) => vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + seconds * 1000 });
+    const close = (sheet: ReturnType<typeof within>) => {
+      fireEvent.click(sheet.getAllByRole('button', { name: 'Close' })[0]);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    };
+    const openAgain = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Try it with pretend money' }));
+      return within(await screen.findByRole('dialog', { name: 'Try it with pretend money' }));
+    };
+    /** A buy whose answer was lost, with the sheet then closed. */
+    const lose = async () => {
+      const sheet = await open();
+      answers.push('lost');
+      fireEvent.click(buyButton(sheet)!);
+      expect(await sheet.findByText('Lyra did not get an answer.')).toBeTruthy();
+      close(sheet);
+    };
+
+    it('closes while it is buying, and opened again waits for that buy and says it was bought', async () => {
+      const sheet = await open();
+      let answer: (value: { body: unknown }) => void = () => {};
+      answers.push(new Promise((done) => { answer = done; }), { body: { ok: true, bought: true } });
+      fireEvent.click(buyButton(sheet)!);
+      close(sheet);
+      const again = await openAgain();
+      expect(again.getByText(LOST)).toBeTruthy();
+      expect(buyButton(again)).toBeNull();
+      expect(actions()).toEqual(['offer', 'buy']);
+      await act(async () => answer({ body: BOUGHT }));
+      expect(await again.findByText('7 NWR bought with pretend money')).toBeTruthy();
+      expect(actions()).toEqual(['offer', 'buy', 'bought']);
+      expect(sent[2].body).toEqual({ action: 'bought', id: OFFER.id, symbol: 'NWR', quantity: 7, token: 'token-7' });
+      expect(sent.every(({ address }) => address === '/api/trading/paper-try')).toBe(true);
+    });
+
+    it('asks nothing while the server may still be buying, so "not bought" is never said too early', async () => {
+      await lose();
+      later(10);
+      const again = await openAgain();
+      expect(again.getByText(LOST)).toBeTruthy();
+      expect(buyButton(again)).toBeNull();
+      expect(actions()).toEqual(['offer', 'buy']);
+    });
+
+    it.each([
+      ['a gateway answered', { status: 504, body: undefined }],
+      ['Lyra cannot tell if it was saved', { body: { ok: false, saved: 'unsure', reason: 'Check your practice account.' } }],
+      ['the server failed part way', { status: 500, body: { ok: false, reason: 'Check your practice account.' } }],
+    ])('waits as long when %s, since the save may still land', async (_what, answer) => {
+      const sheet = await open();
+      answers.push(answer);
+      fireEvent.click(buyButton(sheet)!);
+      expect(await sheet.findByRole('link', { name: 'Open your practice account' })).toBeTruthy();
+      close(sheet);
+      later(10);
+      const again = await openAgain();
+      expect(again.getByText(LOST)).toBeTruthy();
+      expect(actions()).toEqual(['offer', 'buy']);
+      expect(buyButton(again)).toBeNull();
+    });
+
+    it('offers a new buy only once it is known that the last one bought nothing', async () => {
+      await lose();
+      later(60);
+      answers.push({ body: { ok: true, bought: false } }, { body: OFFER });
+      const again = await openAgain();
+      await waitFor(() => expect(buyButton(again)).toBeTruthy());
+      expect(actions()).toEqual(['offer', 'buy', 'bought', 'offer']);
+    });
+
+    it('offers no buy while it cannot tell, however often it is opened or tried', async () => {
+      await lose();
+      later(60);
+      answers.push({ status: 503, body: { ok: false, reason: 'Lyra could not check your last buy just now.' } }, 'lost', { body: { ok: true, bought: true } });
+      const again = await openAgain();
+      expect(await again.findByText('Lyra could not check your last buy just now.')).toBeTruthy();
+      expect(buyButton(again)).toBeNull();
+      close(again);
+      const third = await openAgain();
+      fireEvent.click(await third.findByRole('button', { name: 'Try again' }));
+      expect(await third.findByText('7 NWR bought with pretend money')).toBeTruthy();
+      expect(actions()).toEqual(['offer', 'buy', 'bought', 'bought', 'bought']);
+    });
+
+    it('still knows of the buy after a sign-out: another reader gets their own offer, and its maker is asked about it', async () => {
+      await lose();
+      later(60);
+      answers.push({ body: { ok: false, notYours: true, reason: 'This order was not checked, so nothing was bought.' } }, { body: OFFER });
+      const other = await openAgain();
+      await waitFor(() => expect(buyButton(other)).toBeTruthy());
+      close(other);
+      answers.push({ body: { ok: true, bought: true } });
+      const maker = await openAgain();
+      expect(await maker.findByText('7 NWR bought with pretend money')).toBeTruthy();
+    });
+
+    it('asks about nothing once the reader was told how it ended', async () => {
+      const sheet = await open();
+      answers.push({ body: BOUGHT });
+      fireEvent.click(buyButton(sheet)!);
+      fireEvent.click(await sheet.findByRole('button', { name: 'Done' }));
+      answers.push({ body: OFFER });
+      const again = await openAgain();
+      await waitFor(() => expect(buyButton(again)).toBeTruthy());
+      expect(actions()).toEqual(['offer', 'buy', 'offer']);
+    });
   });
 
   it('never says bought when the save failed, and can be pressed again', async () => {

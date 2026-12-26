@@ -84,6 +84,8 @@ export type AnswerMadeInput = {
   calendar: 'read' | 'failed' | 'none';
   /** On an economy page: whether its figures were given. Undefined on every other page. */
   pageFigures?: boolean;
+  /** What code looked up for a question about small companies, and what did not load (small-company-lookups.ts). */
+  lookups?: { read: string[]; failed: string[] };
   /** Rows of scores that code drew under the words. */
   rows: number;
 };
@@ -106,6 +108,7 @@ export function answerMade(input: AnswerMadeInput): AnswerMade {
     ...(book.where === 'device' ? ['The holdings and watchlist kept on this device'] : []),
     ...(input.limits ? ['Your saved limits'] : []),
     ...(input.research.length ? [`Lyra's research notes on ${some(input.research)}`] : []),
+    ...(input.lookups?.read ?? []),
     ...(input.market ? ['The stored market snapshot'] : []),
     ...(input.funds === 'read' ? ['Stored fund filings'] : []),
     ...(input.calendar === 'read' ? ['The stored calendar of dated events'] : []),
@@ -121,6 +124,7 @@ export function answerMade(input: AnswerMadeInput): AnswerMade {
     ...(book.withheld ? ['Your holdings and watchlist, which you have not shared'] : []),
     ...(book.unread.length ? [`Your ${list(book.unread)}, which did not load`] : []),
     ...(input.researchFailed.length ? [`SEC accounts for ${some(input.researchFailed)}, which did not load`] : []),
+    ...(input.lookups?.failed ?? []).map((name) => `${name}, which did not load`),
     ...(ownFailed.length ? [`Your ${list(ownFailed)}, which did not load`] : []),
     ...(input.funds === 'failed' ? ['Fund filings, which did not load'] : []),
     ...(input.calendar === 'failed' ? ['The calendar of dated events, which did not load'] : []),
@@ -144,5 +148,5 @@ export function readAnswerMade(value: unknown): AnswerMade | undefined {
   const lines = (list: unknown): list is string[] => Array.isArray(list) && list.every((line) => typeof line === 'string' && line.length > 0 && line.length <= 200);
   if (!lines(made.read) || !lines(made.notChecked) || made.read.length === 0 || made.notChecked.length === 0) return undefined;
   if (typeof made.chose !== 'string' || typeof made.filled !== 'string' || !made.chose || !made.filled) return undefined;
-  return { read: made.read.slice(0, 14), chose: made.chose, filled: made.filled, notChecked: made.notChecked.slice(0, 10) };
+  return { read: made.read.slice(0, 20), chose: made.chose, filled: made.filled, notChecked: made.notChecked.slice(0, 16) };
 }

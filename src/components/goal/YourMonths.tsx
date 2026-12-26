@@ -2,14 +2,14 @@
 
 import { CalendarDays } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Action, EmptyState, Notice, PlainRow, TextAction } from '@/components/ScreenKit';
 import { TryAgain } from '@/components/TryAgain';
 import { ChoiceList, Sheet, TextField } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { formatWholeCurrency } from '@/lib/format';
 import { MAX_REASON, type DepositAnswer, type DepositDue, type DepositMonth } from '@/lib/goal-deposits';
-import { monthSettledHere } from '@/components/goal/MonthlyQuestion';
+import { ANSWER_LIMIT_MS, MONTHS_ASKED_EVENT, monthSettledHere } from '@/components/goal/MonthlyQuestion';
 import { MONTHS_NOT_LOADED, amountSaid, answerChoices, askedMonth, canClear, clearWords, dueLine, latestMonth, monthName, nothingAsked, pathBeforeLines, saidTotal, saidWords, shortDay, usualLine, type MonthlyNow } from '@/lib/goal-monthly';
 
 const ROUTE = '/api/account/goal/deposits';
@@ -32,6 +32,8 @@ export function YourMonths({ monthly, months: first, noGoal = false }: { monthly
   const [clearing, setClearing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  /** The list is being read again after an answer above that may have been kept, or that reading failed. Until it is read the list could be wrong, so it is not shown. */
+  const [again, setAgain] = useState<{ at: 'reading' | 'failed' | 'signed-out'; settles: string | null } | null>(null);
   const money = (amount: number, currency = monthly.currency) => formatWholeCurrency(amount, currency);
   const router = useRouter();
   // The month being asked about above is listed too, as not answered, before its row is kept. It is answered above, not here.
@@ -48,13 +50,34 @@ export function YourMonths({ monthly, months: first, noGoal = false }: { monthly
   }, [first, monthly.next]);
 
   /** Reads the months again after a change, so the list and the next amount are what is kept. */
-  async function reread(): Promise<void> {
-    const got = await fetch(`${ROUTE}?today=${monthly.today}`);
+  const reread = useCallback(async (signal?: AbortSignal): Promise<DepositMonth[]> => {
+    const got = await fetch(`${ROUTE}?today=${monthly.today}`, { signal });
     const read = (await got.json().catch(() => null)) as { ok?: boolean; history?: DepositMonth[]; next?: DepositDue | null } | null;
+    if (got.status === 401) throw new Error('signed out');
     if (!got.ok || !read?.ok || !Array.isArray(read.history)) throw new Error('not read');
     setMonths(read.history);
     setNext(read.next ?? null);
-  }
+    return read.history;
+  }, [monthly.today]);
+  const readAgain = useCallback(async (settles: string | null) => {
+    setAgain({ at: 'reading', settles });
+    try {
+      const history = await reread(AbortSignal.timeout(ANSWER_LIMIT_MS));
+      setAgain(null);
+      // It was kept: the question for it goes, and what else this page says about the goal is read again.
+      if (settles && history.some((kept) => kept.month === settles && kept.answer !== null)) {
+        monthSettledHere(settles);
+        router.refresh();
+      }
+    } catch (error) {
+      setAgain({ at: error instanceof Error && error.message === 'signed out' ? 'signed-out' : 'failed', settles });
+    }
+  }, [reread, router]);
+  useEffect(() => {
+    const asked = (event: Event) => void readAgain((event as CustomEvent<string | null>).detail);
+    window.addEventListener(MONTHS_ASKED_EVENT, asked);
+    return () => window.removeEventListener(MONTHS_ASKED_EVENT, asked);
+  }, [readAgain]);
   async function change(what: string, send: () => Promise<Response>, done: () => void) {
     setBusy(true);
     setFailed(null);
@@ -112,6 +135,18 @@ export function YourMonths({ monthly, months: first, noGoal = false }: { monthly
     );
   const trouble = failed ? <p role="alert" className="text-sub text-ink-2">{failed}</p> : null;
 
+  if (again) {
+    return (
+      <div id="months" data-your-months={again.at} className="grid min-h-[320px] min-w-0 scroll-mt-20 content-start gap-[16px]">
+        {again.at === 'reading' ? <p role="status" className="px-[4px] text-sub text-ink-3">Reading your months again...</p>
+          : again.at === 'signed-out' ? <Notice kind="trouble" headline="You are signed out." lines={['Sign in to see your months.']} link={{ label: 'Sign in', href: '/auth/login' }} />
+          : <>
+              <Notice kind="trouble" headline={MONTHS_NOT_LOADED.headline} lines={[...MONTHS_NOT_LOADED.lines]} />
+              <Action quiet wide onClick={() => void readAgain(again.settles)}>Try again</Action>
+            </>}
+      </div>
+    );
+  }
   return (
     <div id="months" data-your-months className="grid min-w-0 scroll-mt-20 gap-[16px]">
       {adds ? (

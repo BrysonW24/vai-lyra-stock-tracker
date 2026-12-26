@@ -129,6 +129,99 @@ describe('the question in the goal card', () => {
     expect(buttons()).toHaveLength(3);
     expect(text()).not.toContain('added for December');
   });
+
+  it('does not say an answer was not saved when no reply came back, and points to the months', async () => {
+    vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') throw new TypeError('Failed to fetch');
+      return Response.json({ ok: true });
+    });
+    render(<MonthlyQuestion monthly={asking()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'I did add it' }));
+    const said = (await screen.findByRole('alert')).textContent?.replace(/\s+/g, ' ');
+    expect(said).toContain("Lyra can't tell whether that saved.");
+    expect(said).not.toContain('was not saved');
+    expect(screen.getByRole('link', { name: 'See your months' }).getAttribute('href')).toBe('/goal#months');
+    expect(buttons()).toHaveLength(3);
+  });
+
+  it('says they are signed out, with the place to sign in, and keeps the reason they typed', async () => {
+    answerWith = (call) => (call.method === 'PUT' ? { status: 401, body: { ok: false, error: 'Sign in to see your monthly amount.' } } : { body: { ok: true } });
+    render(<MonthlyQuestion monthly={asking()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Had to skip the month' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'car repairs' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const said = (await screen.findByRole('alert')).textContent;
+    expect(said).toContain('You are signed out.');
+    expect(said).toContain('Your answer was not saved.');
+    expect(said).not.toContain('Pick it again');
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
+    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('car repairs');
+  });
+
+  it("cannot tell whether it saved when a gateway answers in the route's place", async () => {
+    vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => (init?.method === 'PUT' ? new Response('<html>Gateway timeout</html>', { status: 504 }) : Response.json({ ok: true })));
+    render(<MonthlyQuestion monthly={asking()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'I did add it' }));
+    const said = (await screen.findByRole('alert')).textContent;
+    expect(said).toContain("Lyra can't tell whether that saved.");
+    expect(said).not.toContain('was not saved');
+  });
+
+  describe('on Your goal, with the months read before the answer', () => {
+    const asked = { ...SIX[0]!, answer: null, reason: null, answeredOn: null };
+    let months: () => Promise<Response>;
+    const noReply = async () => {
+      vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') throw new TypeError('Failed to fetch');
+        return init?.method ? Response.json({ ok: true }) : months();
+      });
+      render(
+        <>
+          <MonthlyQuestion monthly={asking()} card />
+          <YourMonths monthly={asking()} months={SIX.slice(1)} />
+        </>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Had to skip the month' }));
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'car repairs' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      const link = await screen.findByRole('link', { name: 'See your months' });
+      // Nothing is read again until they go to their months, so what they typed is still there.
+      expect(refresh).not.toHaveBeenCalled();
+      link.addEventListener('click', (event) => event.preventDefault());
+      fireEvent.click(link);
+    };
+    const list = () => document.querySelector('#months')!.textContent;
+
+    it('reads the months again from the link, lists the answer that was kept and asks no more', async () => {
+      let release!: (read: Response) => void;
+      months = () => new Promise((done) => { release = done; });
+      await noReply();
+      // The list from before the answer is not shown while it is read.
+      expect(list()).toBe('Reading your months again...');
+      await act(async () => release(Response.json({ ok: true, history: SIX, next: null })));
+      await waitFor(() => expect(list()).toContain('car repairs'));
+      expect(document.querySelector('[data-monthly]')).toBeNull();
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the question and the reason when the answer was not kept', async () => {
+      months = async () => Response.json({ ok: true, history: [asked, ...SIX.slice(1)], next: null });
+      await noReply();
+      await waitFor(() => expect(list()).toContain('What you said'));
+      expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('car repairs');
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it('says the months did not load when they cannot be read, and reads them on Try again', async () => {
+      months = async () => { throw new TypeError('Failed to fetch'); };
+      await noReply();
+      await waitFor(() => expect(list()).toContain('Your months did not load.'));
+      expect(list()).not.toContain('December');
+      months = async () => Response.json({ ok: true, history: SIX, next: null });
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(list()).toContain('car repairs'));
+    });
+  });
 });
 
 describe('the path starting again', () => {
@@ -235,6 +328,18 @@ describe('a different amount', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Lyra could not keep that amount.');
     expect(text()).toContain('A$500 added for December');
+  });
+
+  it('says they are signed out when the amount was not kept for that, and keeps what they typed', async () => {
+    answerWith = (call) => (call.body?.amount ? { status: 401, body: { ok: false } } : { body: { ok: true } });
+    render(<MonthlyQuestion monthly={asking({ differs: true })} />);
+    await added();
+    fireEvent.click(screen.getByRole('button', { name: 'Different amount' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '350' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('You are signed out, so that amount was not saved.');
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
+    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('350');
   });
 
   it('is not offered where there is nowhere to keep it yet', async () => {
