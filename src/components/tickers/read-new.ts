@@ -1,10 +1,11 @@
 import { after } from 'next/server';
 import { cache } from 'react';
 import { readMoneyOnce } from '@/components/tickers/MoneyOnPage';
+import { filedItems, noneFiled } from '@/components/tickers/filed-items';
 import { resultsItem } from '@/components/tickers/results-item';
 import { whatIsNew, type NewItem, type NewReason } from '@/components/tickers/what-is-new';
 import { readSourcedReasons } from '@/lib/ingestion/sourced-reasons';
-import { keptFilingIndex } from '@/lib/sec/filings-live';
+import { keptFilingIndex, keptFilingsOf } from '@/lib/sec/filings-live';
 import { SCANNED_NAMES } from '@/lib/sec/names';
 import { keptQuarters, quartersAreDue, refreshQuarters } from '@/lib/sec/read';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -36,10 +37,22 @@ const readResults = cache(async (symbol: string): Promise<NewItem | null> => {
   return resultsItem(quarters, index?.filings ?? [], new Date());
 });
 
-/** The rows under What is new, which the source line reads too: the stored items and the latest results. */
+/** The company's filing list as last kept, looked up once a page view. Null when it was not read, or did not come back. */
+const readFiled = cache(async (symbol: string) => {
+  try {
+    return await keptFilingsOf(symbol);
+  } catch {
+    return null;
+  }
+});
+
+/** The card's line for a company whose filings were read and hold no deal and no funding. */
+export const readNoneFiled = async (symbol: string): Promise<string | null> => noneFiled(await readFiled(symbol));
+
+/** The rows under What is new, which the source line reads too: the stored items, the latest results, and deals and funding. */
 export const readNewRows = cache(async (symbol: string): Promise<readonly NewItem[]> => {
-  const [reasons, results] = await Promise.all([readNew(symbol), readResults(symbol).catch(() => null)]);
-  return whatIsNew(reasons, results);
+  const [reasons, results, filed] = await Promise.all([readNew(symbol), readResults(symbol).catch(() => null), readFiled(symbol)]);
+  return whatIsNew(reasons, results, filedItems(filed));
 });
 
 /** True when none of the name's accounts were kept as this view began, so its results row may still come. Only a scanned name's are kept. */
@@ -52,6 +65,6 @@ export const resultsMayCome = cache(async (symbol: string): Promise<boolean> =>
  */
 export async function readRowsWithResults(symbol: string): Promise<readonly NewItem[]> {
   await readMoneyOnce(symbol);
-  const [reasons, quarters, index] = await Promise.all([readNew(symbol), keptQuarters(symbol).catch(() => null), keptFilingIndex(symbol).catch(() => null)]);
-  return whatIsNew(reasons, resultsItem(quarters, index?.filings ?? [], new Date()));
+  const [reasons, quarters, index, filed] = await Promise.all([readNew(symbol), keptQuarters(symbol).catch(() => null), keptFilingIndex(symbol).catch(() => null), readFiled(symbol)]);
+  return whatIsNew(reasons, resultsItem(quarters, index?.filings ?? [], new Date()), filedItems(filed));
 }

@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { HeadlineRow, ListCard } from '@/components/ScreenKit';
 import { dotsFor, readDoing } from '@/components/tickers/read-doing';
 import { eventsNow, readEvents, type EventsRead } from '@/components/tickers/read-events';
-import { readNewRows, readRowsWithResults, resultsMayCome } from '@/components/tickers/read-new';
+import { readNewRows, readNoneFiled, readRowsWithResults, resultsMayCome } from '@/components/tickers/read-new';
 import type { NewItem } from '@/components/tickers/what-is-new';
 
 /**
@@ -11,13 +11,13 @@ import type { NewItem } from '@/components/tickers/what-is-new';
  * filing or the award on its source's own site. The words wrap and none are cut, and a contract's
  * amount goes on the small line, so its words have the full width. Kit pieces only.
  *
- * Three of the drawn kinds are read today: an insider's purchase, a US government contract and a scanned US name's
- * latest results. Deals and money raised have no source yet, so they have no row. `numbers` is the dot on the price line each
+ * The drawn kinds read today: an insider's purchase, a US government contract, and a scanned US name's latest results,
+ * deals and funding. `numbers` is the dot on the price line each
  * row starts with, by the row's id: a row without one keeps the space, and with none at all the rows start at the edge. "Everything older" ends the
- * card when the full list has something this card does not, and opens that list. `foot` is a quiet note under the last row. A card with no row is left out.
+ * card when the full list has something this card does not, and opens that list. `foot` is a quiet note under the last row. A card with no row and no note is left out.
  */
 export function WhatIsNewCard({ items, numbers = {}, olderHref, foot }: { items: readonly NewItem[]; numbers?: Record<string, number>; olderHref?: string; foot?: string[] }) {
-  if (items.length === 0 && !olderHref) return null;
+  if (items.length === 0 && !olderHref && !foot?.length) return null;
   const numbered = items.some((item) => numbers[item.id] !== undefined);
   return (
     <div data-testid="ticker-what-is-new">
@@ -38,11 +38,12 @@ export function WhatIsNewCard({ items, numbers = {}, olderHref, foot }: { items:
  * A name whose accounts were not kept shows its other rows at once, and its results join them when the page has read them.
  */
 export async function WhatIsNew({ symbol }: { symbol: string }) {
-  const [items, more, all] = await Promise.all([readNewRows(symbol), resultsMayCome(symbol), readEvents(symbol).catch(() => null)]);
+  const [items, more, all, none] = await Promise.all([readNewRows(symbol), resultsMayCome(symbol), readEvents(symbol).catch(() => null), readNoneFiled(symbol)]);
+  const foot = none ? [none] : undefined;
   const olderHref = olderPage(symbol, items, all);
   const numbers = items.length ? dotsFor(symbol, await readDoing(symbol), items).rows : {};
-  const card = <WhatIsNewCard items={items} numbers={numbers} olderHref={olderHref} />;
-  return more ? <Suspense fallback={card}><WithResults symbol={symbol} numbers={numbers} olderBefore={olderHref} /></Suspense> : card;
+  const card = <WhatIsNewCard items={items} numbers={numbers} olderHref={olderHref} foot={foot} />;
+  return more ? <Suspense fallback={card}><WithResults symbol={symbol} numbers={numbers} olderBefore={olderHref} foot={foot} /></Suspense> : card;
 }
 
 /**
@@ -50,11 +51,11 @@ export async function WhatIsNew({ symbol }: { symbol: string }) {
  * them, so the full list is looked at again. When that second look fails, in whole or in part, the first answer stands:
  * the row never goes away because a read did not come back.
  */
-async function WithResults({ symbol, numbers, olderBefore }: { symbol: string; numbers: Record<string, number>; olderBefore?: string }) {
+async function WithResults({ symbol, numbers, olderBefore, foot }: { symbol: string; numbers: Record<string, number>; olderBefore?: string; foot?: string[] }) {
   const items = await readRowsWithResults(symbol);
   const all = await eventsNow(symbol).catch(() => null);
   const sure = all !== null && all.failed.length === 0 && !all.old;
-  return <WhatIsNewCard items={items} numbers={numbers} olderHref={olderPage(symbol, items, all) ?? (sure ? undefined : olderBefore)} />;
+  return <WhatIsNewCard items={items} numbers={numbers} olderHref={olderPage(symbol, items, all) ?? (sure ? undefined : olderBefore)} foot={foot} />;
 }
 
 /** The page of every event, when it has something this card does not. */

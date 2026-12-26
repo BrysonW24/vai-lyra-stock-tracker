@@ -230,3 +230,16 @@ async function pass({ budgetMs = 6_000, nowMs = Date.now(), fetchImpl = fetch, s
   const unclear = SCANNED_NAMES.flatMap(([symbol]) => (kept[symbol]?.unclear ? [symbol] : []));
   return { rows, total: all.length, read, pending: SCANNED_NAMES.length - read, unavailable: read === 0, readAt, ...(unclear.length ? { unclear } : {}) };
 }
+
+/**
+ * One scanned company's kept filings of the last 30 days, newest first, and when its list was read. It never asks SEC.
+ * Null when its list has not been read, or SEC's records do not tie the ticker to one company: that is not "no filings".
+ */
+export async function keptFilingsOf(symbol: string, nowMs: number = Date.now()): Promise<{ readAt: string; filings: Omit<LiveFiling, 'name'>[] } | null> {
+  const ticker = symbol.toUpperCase();
+  if (!SCANNED_NAMES.some(([scanned]) => scanned === ticker)) return null;
+  const company = (await cacheGet<Record<string, CompanyFilings>>(CACHE_KEY))?.[ticker];
+  if (!company || company.unclear) return null;
+  const start = windowStart(nowMs);
+  return { readAt: company.readAt, filings: company.filings.filter((filing) => filing.filed > start) };
+}

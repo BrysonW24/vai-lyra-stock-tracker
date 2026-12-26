@@ -5,13 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventList } from '../EventList';
 import { eventRows, eventsFor, eventsNow, MOST_OF_A_KIND } from '../read-events';
 
-const kept = vi.hoisted(() => ({ quarters: vi.fn(), index: vi.fn() }));
+const kept = vi.hoisted(() => ({ quarters: vi.fn(), index: vi.fn(), filed: vi.fn() }));
 vi.mock('@/lib/sec/read', () => ({ keptQuarters: kept.quarters, quartersAreDue: () => false, readQuarters: vi.fn() }));
-vi.mock('@/lib/sec/filings-live', () => ({ keptFilingIndex: kept.index }));
+vi.mock('@/lib/sec/filings-live', () => ({ keptFilingIndex: kept.index, keptFilingsOf: kept.filed }));
 const server = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => server.db }));
 
-beforeEach(() => { kept.quarters.mockResolvedValue(null); kept.index.mockResolvedValue(null); });
+beforeEach(() => { kept.quarters.mockResolvedValue(null); kept.index.mockResolvedValue(null); kept.filed.mockResolvedValue(null); });
 afterEach(cleanup);
 
 /** 2pm on 25 December in Sydney. */
@@ -45,6 +45,26 @@ function database(tables: Record<string, Row[] | 'broken'>) {
     },
   };
 }
+
+describe('deals and funding in the list', () => {
+  const S3 = { form: 'S-3', filed: '2026-12-02', covers: 'Registration statement', url: 'https://www.sec.gov/Archives/edgar/data/1/s3.htm' };
+
+  it('lists them with the rest and says how far back they go', async () => {
+    kept.filed.mockResolvedValue({ readAt: '2026-12-24T00:00:00Z', filings: [S3] });
+    const read = await eventsFor(database({ insider_buys: [buy('2026-12-10')] }), 'NVDA', NOW);
+    expect(read).toMatchObject({ items: [{ kind: 'funding', day: '2026-12-02' }], filings: 'read' });
+    render(<EventList symbol="NVDA" {...read} />);
+    expect(document.body.textContent).toContain('Deals and funding are from the last 30 days of SEC filings only.');
+  });
+
+  it('says they are missing when the filings were not read, and nothing for a company Lyra never reads them for', async () => {
+    const read = await eventsFor(database({}), 'NVDA', NOW);
+    expect(read.filings).toBe('unread');
+    render(<EventList symbol="NVDA" {...read} />);
+    expect(document.body.textContent).toContain('Deals and funding are missing here');
+    expect(await eventsFor(database({}), 'NWR', NOW)).not.toHaveProperty('filings');
+  });
+});
 
 describe('what the list reads', () => {
   it('gives every kind, newest first, however old', async () => {

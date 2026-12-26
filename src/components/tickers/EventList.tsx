@@ -36,7 +36,7 @@ function Trouble({ headline, line, again = true }: { headline: string; line: str
  * While the results are still being read (`waiting`) the other rows are here to use. A kind that did not load is named, with
  * Try again, and results kept from before are shown with the day they were read.
  */
-export function EventList({ symbol, items, failed, old: oldKinds = [], cut, resultsReadAt, resultsOld, waiting = false }: EventsRead & { symbol: string; waiting?: boolean }) {
+export function EventList({ symbol, items, failed, old: oldKinds = [], cut, filings, resultsReadAt, resultsOld, waiting = false }: EventsRead & { symbol: string; waiting?: boolean }) {
   const sources = sourcesOf(items);
   const missing = waiting ? failed.filter((kind) => kind !== 'results') : failed;
   const old = !waiting && resultsOld && resultsReadAt ? `The results here were read on ${dayWords(localDayIso(new Date(resultsReadAt)))}.` : null;
@@ -52,7 +52,7 @@ export function EventList({ symbol, items, failed, old: oldKinds = [], cut, resu
       {oldDay && (missing.length === 0 || onlyResults) ? <LastGood headline={oldHeadline} day={dayWords(oldDay)} /> : null}
       {oldDay && missing.length > 0 && !onlyResults ? <p className="px-[4px] text-xs text-ink-3">{`${oldHeadline} The ones here were read on ${dayWords(oldDay)}.`}</p> : null}
       {items.length === 0 && missing.length === 0 && !old && !oldDay && !waiting ? (
-        <EmptyState line={`Nothing stored about ${symbol} yet`} second="Lyra lists insider purchases, US government contracts and results here." />
+        <EmptyState line={`Nothing stored about ${symbol} yet`} second="Lyra lists insider purchases, US government contracts, results, deals and funding here." />
       ) : null}
       {byYear(items).map(({ year, items: rows }) => (
         <ListCard key={year} title={year}>
@@ -65,6 +65,7 @@ export function EventList({ symbol, items, failed, old: oldKinds = [], cut, resu
       {onlyResults ? trouble : null}
       {old && missing.length === 0 ? <Trouble headline="The newest results did not load." line={old} again={!oldDay} /> : null}
       {old && missing.length > 0 ? <p className="px-[4px] text-xs text-ink-3">{old}</p> : null}
+      {filings ? <p className="px-[4px] text-xs text-ink-3">{filings === 'read' ? 'Deals and funding are from the last 30 days of SEC filings only.' : 'Deals and funding are missing here: the SEC filings have not been read.'}</p> : null}
       {cut ? <p className="px-[4px] text-xs text-ink-3">Only the newest of each kind are listed.</p> : null}
       <SourceLine source={sources.length > 0 ? sources.join(' · ') : undefined} />
     </>

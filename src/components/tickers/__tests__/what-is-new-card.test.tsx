@@ -10,7 +10,7 @@ import { HowItIsDoing } from '@/components/tickers/HowItIsDoing';
 import { WhatIsNew, WhatIsNewCard } from '@/components/tickers/WhatIsNew';
 import { whatIsNew, type NewReason } from '@/components/tickers/what-is-new';
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn(), quarters: vi.fn(), index: vi.fn(), later: vi.fn(), closes: vi.fn(), events: vi.fn() }));
+const mocks = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn(), quarters: vi.fn(), index: vi.fn(), later: vi.fn(), closes: vi.fn(), events: vi.fn(), filed: vi.fn() }));
 vi.mock('@/lib/market/daily-closes', () => ({ readDailyCloses: mocks.closes }));
 // The candles have their own tests, in candles-card.test.tsx: here their read did not come back, so nothing leaves the machine.
 vi.mock('@/lib/market/day-bars', () => ({ readDayBars: async () => ({ status: 'unread' }) }));
@@ -18,7 +18,7 @@ vi.mock('@/lib/ingestion/sourced-reasons', () => ({ readSourcedReasons: mocks.re
 vi.mock('@/components/tickers/read-events', () => ({ readEvents: mocks.events, eventsNow: mocks.events }));
 vi.mock('next/server', () => ({ after: mocks.later }));
 vi.mock('@/lib/sec/read', () => ({ keptQuarters: mocks.quarters, quartersAreDue: () => false, refreshQuarters: vi.fn() }));
-vi.mock('@/lib/sec/filings-live', () => ({ keptFilingIndex: mocks.index }));
+vi.mock('@/lib/sec/filings-live', () => ({ keptFilingIndex: mocks.index, keptFilingsOf: mocks.filed }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: mocks.client }));
 
 const BUY: NewReason = { kind: 'insider_buy', symbol: 'NWR', role: 'officer', date: '2026-12-10', dateIs: 'traded', valueUsd: 1_000_000, shares: 5400, sourceUrl: 'https://www.sec.gov/Archives/edgar/data/1/form4.xml', readAt: '2026-12-11T02:00:00Z' };
@@ -30,6 +30,7 @@ beforeEach(() => {
   mocks.client.mockResolvedValue({ from: () => ({}) });
   mocks.quarters.mockResolvedValue(null);
   mocks.index.mockResolvedValue(null);
+  mocks.filed.mockResolvedValue(null);
   mocks.closes.mockResolvedValue(null);
   mocks.events.mockResolvedValue({ items: [], failed: [], cut: false });
 });
@@ -108,6 +109,45 @@ describe('the read behind the card', () => {
     mocks.read.mockResolvedValue({});
     expect(render(await WhatIsNew({ symbol: 'NWR' })).container.innerHTML).toBe('');
     expect(mocks.read).toHaveBeenLastCalledWith(null, ['NWR'], { perName: 5, eachKind: true });
+  });
+});
+
+describe('deals and funding, from the filings kept', () => {
+  const filing = (filed: string, covers: string) => ({ form: '8-K', filed, covers, url: `https://www.sec.gov/Archives/edgar/data/1/${filed}.htm` });
+  const kept = (...filings: ReturnType<typeof filing>[]) => mocks.filed.mockResolvedValue({ readAt: '2026-12-26T00:00:00Z', filings });
+  const draw = async () => render(await WhatIsNew({ symbol: 'NWR' }));
+
+  it('joins the other rows by its day, opens the filing and gives no figure', async () => {
+    mocks.read.mockResolvedValue({ NWR: [BUY] });
+    kept(filing('2026-12-16', 'Current report: acquisition or sale completed'), filing('2026-12-02', 'Current report: new debt'));
+    await draw();
+    const rows = within(screen.getByTestId('ticker-what-is-new')).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual(['Completed an acquisition or saleDeal · filed 16 Dec', 'An officer bought sharesInsider · 10 DecUS$1.0m', 'Took on a debt or similar obligationFunding · filed 2 Dec']);
+    expect(within(rows[0]!).getByRole('link').getAttribute('href')).toBe('https://www.sec.gov/Archives/edgar/data/1/2026-12-16.htm');
+    expect(document.body.textContent).not.toContain('No deal or funding');
+  });
+
+  it('says none was found once the filings were read, under the other rows or alone', async () => {
+    const none = 'No deal or funding found in the SEC filings Lyra reads: last 30 days, read 26 Dec.';
+    kept(filing('2026-12-10', 'Current report: results of operations'));
+    mocks.read.mockResolvedValue({ NWR: [BUY] });
+    await draw();
+    expect(screen.getByTestId('ticker-what-is-new').textContent).toContain(none);
+    cleanup();
+    mocks.read.mockResolvedValue({});
+    await draw();
+    expect(screen.getByTestId('ticker-what-is-new').textContent).toContain(none);
+  });
+
+  it('says nothing of them when the filings were not read, or did not come back', async () => {
+    mocks.read.mockResolvedValue({ NWR: [BUY] });
+    await draw();
+    expect(document.body.textContent).not.toContain('No deal or funding');
+    cleanup();
+    mocks.filed.mockRejectedValue(new Error('down'));
+    await draw();
+    expect(within(screen.getByTestId('ticker-what-is-new')).getAllByRole('listitem')).toHaveLength(1);
+    expect(document.body.textContent).not.toContain('No deal or funding');
   });
 });
 

@@ -6,8 +6,8 @@ import type { WatchReason } from '@/lib/watch-reasons';
 
 /**
  * "What is new" on the stock page (mockups/ticker-v3.html, frame 1f), for the kinds main reads by name
- * today: an insider's open-market purchase (SEC Form 4), a US government contract award (USAspending) and the
- * company's latest results (SEC company facts, ./results-item.ts). The first two come from one read,
+ * today: an insider's open-market purchase (SEC Form 4), a US government contract award (USAspending), the
+ * company's latest results (SEC company facts, ./results-item.ts) and its deals and funding (SEC's list of its filings, ./filed-items.ts). The first two come from one read,
  * `readSourcedReasons`; this turns what it returns into the drawn rows and into
  * the two reasons the "Why it is one to watch" card adds.
  *
@@ -29,7 +29,7 @@ export type NewReason = InsiderBuy | AwardReason;
 export interface NewItem {
   /** Steady across reads, so a list keeps its rows: the kind, the day and the source link. */
   id: string;
-  kind: 'insider' | 'contract' | 'results';
+  kind: 'insider' | 'contract' | 'results' | 'deal' | 'funding';
   title: string;
   /** Fewer words for its dot on the price line ("US Army contract"). Absent when the title is short enough. */
   short?: string;
@@ -119,9 +119,9 @@ function contractRow(reason: AwardReason): NewItem {
   };
 }
 
-/** The rows for one name, newest first, its latest results among them. Two items of one day keep the order the reads gave them. */
-export function whatIsNew(reasons: readonly NewReason[] | null | undefined, results: NewItem | null = null): NewItem[] {
-  return [...(reasons ?? []).map((reason) => (reason.kind === 'insider_buy' ? insiderRow(reason) : contractRow(reason))), ...(results ? [results] : [])]
+/** The rows for one name, newest first, its latest results and its deals and funding among them. Two items of one day keep the order the reads gave them. */
+export function whatIsNew(reasons: readonly NewReason[] | null | undefined, results: NewItem | null = null, filed: readonly NewItem[] = []): NewItem[] {
+  return [...(reasons ?? []).map((reason) => (reason.kind === 'insider_buy' ? insiderRow(reason) : contractRow(reason))), ...(results ? [results] : []), ...filed]
     .map((row, index) => ({ row, index }))
     .sort((a, b) => b.row.day.localeCompare(a.row.day) || a.index - b.index)
     .map(({ row }) => row);
