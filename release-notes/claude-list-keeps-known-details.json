@@ -1,0 +1,8 @@
+{
+  "title": "Saved company details are not lost",
+  "bump": "patch",
+  "highlights": [
+    "When our source leaves out a company's website or industry one week, the one already saved is kept.",
+    "A company size it leaves out is cleared, because an old size would carry no date."
+  ]
+}

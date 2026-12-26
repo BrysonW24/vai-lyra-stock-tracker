@@ -171,6 +171,56 @@ def test_an_empty_profile_keeps_what_is_saved_and_moves_only_the_date():
     assert counts["skipped"] == 1 and counts["failed"] == 0
 
 
+STORED_NVDA = {"symbol": "NVDA", "profiled_at": "2026-11-01", "domain": "old.example", "industry": "Chips"}
+
+
+def nvda_without(*left_out):
+    answers = finnhub()
+
+    def get(path, params, key, **kw):
+        reply = answers(path, params, key, **kw)
+        return {name: value for name, value in reply.items() if name not in left_out} if path == "stock/profile2" else reply
+
+    return get
+
+
+def test_a_saved_website_and_industry_stay_when_the_answer_leaves_them_out():
+    client = Client(stored=[STORED_NVDA])
+    run(client, "k", {"NVDA"}, get=nvda_without("weburl", "finnhubIndustry"), batch=1, now=NOW)
+    [row] = client.t.written
+    assert (row["domain"], row["industry"]) == ("old.example", "Chips")
+    assert (row["market_cap_m"], row["currency"], row["profiled_at"]) == (4500000.0, "USD", NOW.isoformat())
+
+
+def test_a_new_website_and_industry_replace_the_saved_ones():
+    client = Client(stored=[STORED_NVDA])
+    run(client, "k", {"NVDA"}, get=finnhub(), batch=1, now=NOW)
+    [row] = client.t.written
+    assert (row["domain"], row["industry"]) == ("nvidia.com", "Semiconductors")
+
+
+def test_a_size_left_out_goes_blank_with_its_currency():
+    client = Client(stored=[{**STORED_NVDA, "market_cap_m": 4400000.0, "currency": "USD"}])
+    run(client, "k", {"NVDA"}, get=nvda_without("marketCapitalization"), batch=1, now=NOW)
+    [row] = client.t.written
+    assert row["market_cap_m"] is None and row["currency"] is None
+    assert (row["domain"], row["country"]) == ("nvidia.com", "US")
+
+
+def test_nothing_is_written_when_the_saved_rows_cannot_be_read():
+    import pytest
+
+    class Unreadable(Table):
+        def execute(self):
+            raise RuntimeError("the table could not be read")
+
+    client = Client()
+    client.t = Unreadable([])
+    with pytest.raises(RuntimeError, match="could not be read"):
+        run(client, "k", {"NVDA"}, get=nvda_without("weburl"), batch=1, now=NOW)
+    assert client.t.written == []
+
+
 def test_a_failed_call_saves_nothing_for_a_new_us_name_or_a_stored_one():
     for stored in ([], [{"symbol": "NVDA", "profiled_at": "2026-11-01"}]):
         client = Client()

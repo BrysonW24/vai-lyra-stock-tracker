@@ -145,13 +145,15 @@ def row_from_profile(symbol: str, listed_name: str, profile: dict[str, Any], now
     if not profile or not profile.get("ticker"):
         return None
     cap = profile.get("marketCapitalization")
+    size = float(cap) if isinstance(cap, (int, float)) and cap > 0 else None
     return {
         "symbol": symbol,
         "name": str(profile.get("name") or listed_name),
         "exchange": str(profile.get("exchange") or ""),
-        "currency": profile.get("currency") or None,
+        # The currency is the size's own: with no size there is nothing for it to describe.
+        "currency": (profile.get("currency") or None) if size is not None else None,
         "country": profile.get("country") or None,
-        "market_cap_m": float(cap) if isinstance(cap, (int, float)) and cap > 0 else None,
+        "market_cap_m": size,
         "domain": domain_of(profile.get("weburl")),
         "industry": profile.get("finnhubIndustry") or None,
         "profiled_at": now.isoformat(),
@@ -189,8 +191,9 @@ def table_missing(client: Any) -> bool:
 
 
 def stored_rows(client: Any) -> list[dict[str, Any]]:
-    """Every stored (symbol, profiled_at), page by page, so past 1000 names none are mistaken for new."""
-    return every_row(lambda: client.table("reference_stocks").select("symbol,profiled_at").order("symbol"))
+    """Every stored name, when it was last asked for and its website and industry, page by page, so past 1000
+    names none are mistaken for new. A failed read stops the run before anything is written."""
+    return every_row(lambda: client.table("reference_stocks").select("symbol,profiled_at,domain,industry").order("symbol"))
 
 
 def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: int = BATCH, now: datetime | None = None, asx: Callable[[], dict[str, str]] = asx_listed, asx_fallback: bool | None = None) -> dict[str, int]:
@@ -200,7 +203,8 @@ def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: i
     # A name listed only by the ASX file (Finnhub refused the ASX) would be refused a profile too:
     # it is stored by name and code alone, and no profile call is spent on it.
     unprofilable = {s for s in symbols if s.endswith(".AX")} if ASX_EXCHANGE in refused else set()
-    profiled = {row["symbol"]: str(row["profiled_at"]) for row in stored_rows(client)}
+    saved = {row["symbol"]: row for row in stored_rows(client)}
+    profiled = {symbol: str(row["profiled_at"]) for symbol, row in saved.items()}
     written = skipped = failed = 0
     for symbol in order(symbols, profiled, priority)[:batch]:
         profile: Any = None  # None: not asked, or the call failed. {}: Finnhub answered and holds no profile.
@@ -228,6 +232,10 @@ def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: i
             if row is None:
                 skipped += 1
                 continue
+        # Finnhub sometimes answers without a website or industry it gave before: the saved one stays. A size it
+        # leaves out does go blank, because an old one would carry no date.
+        for detail in ("domain", "industry"):
+            row[detail] = row[detail] or saved.get(symbol, {}).get(detail)
         client.table("reference_stocks").upsert(row, on_conflict="symbol").execute()
         written += 1
     return {"listed": len(symbols), "written": written, "skipped": skipped, "failed": failed, "refused": len(refused)}
