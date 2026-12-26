@@ -17,7 +17,7 @@ export const metadata: Metadata = {
  */
 export default function HelpersPage() {
   return (
-    <CardPage title="What each helper can use" sub="Each gets only what its job needs" backHref="/transparency">
+    <CardPage title="What each helper can use" sub="Each gets only what its job needs" backHref="/transparency/rules">
       {WIRED_AI_AGENT_NAMES.map((agent) => (
         <ListCard key={agent} title={helperName(agent)}>
           {AGENT_TOOL_MATRIX[agent].map((tool) => (

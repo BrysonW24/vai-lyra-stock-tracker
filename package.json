@@ -26,6 +26,7 @@
     "check:guard-lock": "node scripts/check-guard-lock.mjs",
     "check:ledgers": "node scripts/check-ledgers.mjs",
     "check:loops": "node scripts/check-loops.mjs",
+    "check:ai-map": "node scripts/check-ai-map.mjs",
     "check:model-registry": "node scripts/check-model-registry.mjs",
     "check:data-economics": "node scripts/check-data-economics.mjs",
     "worker:digest": "node scripts/py.mjs -m workers.stock_scanner.digest_job",

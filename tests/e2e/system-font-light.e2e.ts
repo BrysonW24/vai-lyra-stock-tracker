@@ -39,7 +39,7 @@ test('a saved dark choice stays dark', async ({ page }) => {
 });
 
 test('code blocks keep monospace', async ({ page }) => {
-  await page.goto('/transparency');
+  await page.goto('/transparency/rules');
   const pre = page.locator('pre').first();
   await expect(pre).toBeAttached();
   expect(await pre.evaluate((el) => getComputedStyle(el).fontFamily)).toContain('monospace');

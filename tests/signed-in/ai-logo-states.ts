@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect } from '../e2e/support';
 import { reader } from './session';
 
-/** The AI settings with each company's own mark: who answers, whose key it is, and the five to pick from. */
+/** The AI screens with each company's own mark: who answers, whose key it is, the five to pick from, and how Lyra's AI works. */
 
 const status = (facts: object) => async (page: Page) => {
   await page.route('**/api/ai/status', (route) => route.fulfill({ json: { authenticated: true, aiIncluded: true, hostedOpenAi: false, sharedGoogle: false, openFirst: true, ...facts } }));
@@ -57,6 +57,18 @@ export const AI_LOGO_STATES = [
       await expect(page.getByRole('dialog', { name: 'Data sources' }).getByText('SEC filings')).toBeVisible();
     },
   },
+  ...([
+    ['ai-logos-model', '/transparency/parts/models/gemma-4', 'Cloudflare'],
+    ['ai-logos-job', '/transparency/models/filing-summaries', 'Groq'],
+    ['ai-logos-routes', '/transparency/routes', 'Telegram'],
+    ['ai-logos-speaks', '/transparency/parts/speaks', 'Telegram'],
+  ] as const).map(([name, path, company]) => ({
+    ...base, name, path,
+    open: async (page: Page) => {
+      await expect(page.getByRole('main').getByText(company).filter({ visible: true }).first()).toBeVisible();
+      await loaded(page);
+    },
+  })),
   {
     ...base, name: 'ai-logos-account', before: status({ freeAvailable: true }),
     open: async (page: Page) => {

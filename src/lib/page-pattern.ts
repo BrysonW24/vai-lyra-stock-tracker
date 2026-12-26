@@ -17,7 +17,11 @@ const PAGES = [
   '/onboarding', '/onboarding/activation', '/paper', '/paper-bot', '/plan', '/portfolio', '/portfolio/sold', '/privacy', '/radar', '/saved', '/settings', '/settings/rules',
   '/simulation', '/small-caps', '/small-caps/[symbol]', '/smart-money', '/story', '/strategy-lab', '/subscribe', '/supply-chain', '/supply-chain/how-to-read',
   '/supply-chain/[link]', '/support', '/telegram', '/terms', '/test-an-idea', '/themes', '/themes/[slug]', '/themes/[slug]/idea', '/themes/[slug]/[part]', '/themes/[slug]/[part]/all', '/tickers/[symbol]', '/tickers/[symbol]/events', '/tickers/[symbol]/more', '/today', '/track-record', '/track-record/trade/[id]',
-  '/trades', '/trading', '/transparency', '/transparency/helpers', '/transparency/measures', '/twin', '/updates', '/updates/read', '/usage', '/visual-library',
+  '/trades', '/trading', '/transparency', '/transparency/built-first', '/transparency/can-do', '/transparency/can-do/[group]', '/transparency/can-do/[group]/[item]',
+  '/transparency/helpers', '/transparency/limits', '/transparency/limits/[item]', '/transparency/measures', '/transparency/models', '/transparency/models/[job]',
+  '/transparency/parts/[group]', '/transparency/parts/[group]/[item]', '/transparency/routes', '/transparency/routes/[route]', '/transparency/rules',
+  '/transparency/tests', '/transparency/tests/[item]',
+  '/twin', '/updates', '/updates/read', '/usage', '/visual-library',
   '/visual-library/calendar', '/visual-library/market-mood', '/visual-library/markets', '/visual-library/new-this-week', '/visual-library/ones-to-watch', '/visual-library/pretend-trade', '/visual-library/test-an-idea', '/watchlist', '/welcome', '/whats-new', '/wire', '/visual-library/goal-why',
   '/world', '/world/changed', '/world/links', '/world/mood', '/world/then', '/world/[chart]', '/world/then/[route]',
 ];
