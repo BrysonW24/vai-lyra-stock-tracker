@@ -68,7 +68,24 @@ describe('the first card', () => {
     const london = { ...holdings[0]!, symbol: 'VOD.L', currency: 'GBP' };
     const drawn = togetherCard([...holdings, london], { ...read.closes, 'VOD.L': read.closes.NWRQ! }, read.market.audPerUsd, { USD: read.market.indices.USD!, AUD: read.market.indices.AUD })!;
     expect(read.market.audPerUsd).not.toBeNull();
-    expect(drawn.first).toMatchObject({ kind: 'ready', counts: { out: [{ symbols: ['VOD.L'], why: 'no rate for its currency today' }] } });
+    // It could be the biggest holding, so the other four are never called all of today's money.
+    expect(drawn.first).toMatchObject({ kind: 'ready', counts: { line: 'Counts 4 of your 5, 100% of the money Lyra can value today', out: [{ symbols: ['VOD.L'], why: 'no rate for its currency today' }] } });
+    expect(drawn.shared).toMatchObject({ value: '73%', note: '3 of 5 holdings, A$63,070. Not counted: VOD.L.' });
+    expect(drawn.falls).toMatchObject({ kind: 'ready', counts: { line: 'Counts 4 of your 5, 100% of the money Lyra can value today' } });
+  });
+
+  it('never calls the ASX shares all of the money when the US dollar rate could not be read', () => {
+    const { holdings, read } = made(FOUR);
+    const drawn = togetherCard(holdings, read.closes, null, { USD: read.market.indices.USD!, AUD: read.market.indices.AUD })!;
+    expect(drawn.first).toMatchObject({ kind: 'ready', counts: { line: 'Counts 3 of your 4, 100% of the money Lyra can value today', out: [{ symbols: ['NWRQ'], why: 'no rate for its currency today' }] } });
+    expect(drawn.shared).toMatchObject({ value: '100%', what: 'Listed on the ASX', note: '3 of 4 holdings, A$63,070. Not counted: NWRQ.' });
+  });
+
+  it('says the same for a share with no price today, and keeps the usual words when every share has a worth', () => {
+    const { holdings, read } = made([...FOUR, { ...QUIET, worth: null }]);
+    const drawn = togetherCard(holdings, read.closes, read.market.audPerUsd, { USD: read.market.indices.USD!, AUD: read.market.indices.AUD })!;
+    expect(drawn).toMatchObject({ ofWhat: 'the money Lyra can value today', allValued: false, shared: { note: '3 of 5 holdings, A$63,070. Not counted: WBQ.' } });
+    expect(state('drawn')).toMatchObject({ ofWhat: "today's money", allValued: true });
   });
 
   it('has one card for one holding, and one for one left to count', () => {

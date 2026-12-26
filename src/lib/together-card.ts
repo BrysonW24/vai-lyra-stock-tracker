@@ -102,8 +102,13 @@ export interface Counts {
   coveredPct: number;
   out: OutLine[];
 }
-const countsOf = (names: number, leftOut: number, coveredPct: number, out: OutLine[]): Counts | null =>
-  out.length === 0 ? null : { line: `Counts ${names - leftOut} of your ${names}, ${coverWords(coveredPct)} of today's money`, coveredPct, out };
+/**
+ * What every percent here is a share of. A holding with no price, no rate or an unclear share count has no known worth
+ * and could be the biggest, so with one the rest is never called all of today's money.
+ */
+const moneyWords = (unvalued: NotInFigure[]) => (unvalued.length ? 'the money Lyra can value today' : "today's money");
+const countsOf = (names: number, leftOut: number, coveredPct: number, out: OutLine[], ofWhat: string): Counts | null =>
+  out.length === 0 ? null : { line: `Counts ${names - leftOut} of your ${names}, ${coverWords(coveredPct)} of ${ofWhat}`, coveredPct, out };
 
 /* ---- how they fell together ---- */
 
@@ -129,10 +134,10 @@ export type FirstCard =
   | { kind: 'days'; count: number; of: number; short: ShortHistory[]; since: string[]; counts: Counts | null }
   | { kind: 'money'; coveredPct: number; rows: Array<OutLine & { aud: number | null }> };
 
-function firstCard(read: WorstDays, names: string[], worth: Map<string, { aud: number }>, closes: ClosesBySymbol, last: string): FirstCard {
+function firstCard(read: WorstDays, names: string[], worth: Map<string, { aud: number }>, closes: ClosesBySymbol, last: string, ofWhat: string): FirstCard {
   const out = outLines(read.short, read.leftOut, closes, last);
   const missing = read.short.length + read.leftOut.length;
-  const counts = countsOf(names.length, missing, read.coveredPct, out);
+  const counts = countsOf(names.length, missing, read.coveredPct, out, ofWhat);
   if (names.length === 1) return { kind: 'one', held: 'one', counts: null };
   if (read.status === 'not_enough') {
     if (read.coveredPct < LEAST_COVERED_PCT) {
@@ -150,7 +155,7 @@ function firstCard(read: WorstDays, names: string[], worth: Map<string, { aud: n
       of: names.length - read.leftOut.length,
       short: read.short,
       since: read.short.map(({ from }) => dayBeside(from, last)),
-      counts: countsOf(names.length, read.leftOut.length, read.coveredPct, rest),
+      counts: countsOf(names.length, read.leftOut.length, read.coveredPct, rest, ofWhat),
     };
   }
   const of = read.days[0]!.moves.length;
@@ -210,7 +215,7 @@ export function sharedCard(holdings: PortfolioHolding[], audPerUsd: number | nul
   // Where two are as big, the first: a theme says more than a sector, and either says more than an exchange.
   const top = biggest.reduce<SharedExposure | null>((best, next) => (!best || next.percent > best.percent + 1e-9 ? next : best), null);
   if (!top) return null;
-  const { worth } = worthOf(holdings.filter(({ quantity }) => quantity > 0), audPerUsd);
+  const { worth, leftOut } = worthOf(holdings.filter(({ quantity }) => quantity > 0), audPerUsd);
   const all = [...worth].map(([symbol, { aud }]) => ({ symbol, aud })).sort((a, b) => b.aud - a.aud || a.symbol.localeCompare(b.symbol));
   const words = sharedWords(top);
   const part = (names: SharedPart['names'], name: string, short: string): SharedPart => ({ name, short, names, aud: names.reduce((sum, { aud }) => sum + aud, 0) });
@@ -223,7 +228,7 @@ export function sharedCard(holdings: PortfolioHolding[], audPerUsd: number | nul
   return {
     value: coverShare(top.percent),
     what: words.what,
-    note: `${inside.names.length} of ${all.length} holdings, ${money(inside.aud)}`,
+    note: `${inside.names.length} of ${all.length + leftOut.length} holdings, ${money(inside.aud)}${leftOut.length ? `. Not counted: ${nameList(leftOut.map(({ symbol }) => symbol))}.` : ''}`,
     parts: outside.length ? [inside, rest] : [inside],
     sector: sector ? `${coverShare(sector.percent)} is in ${sector.name.toLowerCase()}: ${nameList(sector.symbols)}.` : null,
     credit: top.kind === 'sector' || Boolean(sector),
@@ -251,7 +256,7 @@ export type FallsCard =
   /** Falls there were, and too little of today's money had prices then. */
   | { kind: 'money'; says: string[] };
 
-function fallsCard(holdings: PortfolioHolding[], names: string[], closes: ClosesBySymbol, audPerUsd: number | null, index: IndexSeries): FallsCard | null {
+function fallsCard(holdings: PortfolioHolding[], names: string[], closes: ClosesBySymbol, audPerUsd: number | null, index: IndexSeries, ofWhat: string): FallsCard | null {
   // The index's last day may still be trading: a fall is over only when an earlier day closed back at the high.
   const falls = marketFalls({ dates: index.dates.slice(0, -1), closes: index.closes.slice(0, -1) });
   if (!falls) return null;
@@ -274,7 +279,7 @@ function fallsCard(holdings: PortfolioHolding[], names: string[], closes: Closes
       says: [
         ...(then.length ? [`${nameList(then)} had no price then.`] : []),
         ...worst.out.filter(({ why }) => why !== 'no price then').map(({ symbols, why }) => `${nameList(symbols)}: ${why}.`),
-        ...(share > 0 ? [`The rest is ${share}% of today's money.`] : []),
+        ...(share > 0 ? [`The rest is ${share}% of ${ofWhat}.`] : []),
       ],
     };
   }
@@ -283,7 +288,7 @@ function fallsCard(holdings: PortfolioHolding[], names: string[], closes: Closes
     first,
     falls: past,
     what: `${names.length === 1 ? `Your ${names[0]}` : "Today's holdings"} in ${first.name}`,
-    counts: names.length === 1 ? null : countsOf(names.length, first.on.leftOut.length, first.on.coveredPct, first.out),
+    counts: names.length === 1 ? null : countsOf(names.length, first.on.leftOut.length, first.on.coveredPct, first.out, ofWhat),
   };
 }
 
@@ -361,6 +366,10 @@ export interface TogetherCard {
   last: string;
   /** "Prices: Yahoo Finance, Wed 23 Dec close", or each day when they differ: on every screen with a figure, and on the sheets. */
   source: string;
+  /** What every share of money here is of: "today's money", or "the money Lyra can value today" when a holding has no known worth. */
+  ofWhat: string;
+  /** False when a holding has no known worth. */
+  allValued: boolean;
   first: FirstCard;
   shared: SharedCard | null;
   falls: FallsCard | null;
@@ -418,7 +427,8 @@ export function togetherCard(holdings: PortfolioHolding[], closes: ClosesBySymbo
   const lead = ends.some(({ market }) => market === 'ASX') ? 'ASX' : 'US';
   const last = (read.status === 'ready' ? read.days.at(-1)?.day : undefined) ?? ends.filter(({ market }) => market === lead).map(({ day }) => day).sort().pop();
   if (!last) return null;
-  const { worth } = worthOf(held, audPerUsd);
+  const { worth, leftOut: unvalued } = worthOf(held, audPerUsd);
+  const ofWhat = moneyWords(unvalued);
   const total = [...worth.values()].reduce((sum, { aud }) => sum + aud, 0);
   const sized = [...names].sort((a, b) => (worth.get(b)?.aud ?? -1) - (worth.get(a)?.aud ?? -1) || a.localeCompare(b));
   return {
@@ -426,9 +436,11 @@ export function togetherCard(holdings: PortfolioHolding[], closes: ClosesBySymbo
     names: sized,
     last,
     source: lastCloses(ends),
-    first: firstCard(read, names, worth, closes, last),
+    ofWhat,
+    allValued: unvalued.length === 0,
+    first: firstCard(read, names, worth, closes, last, ofWhat),
     shared: sharedCard(held, audPerUsd),
-    falls: fallsCard(held, names, closes, audPerUsd, indices.USD),
+    falls: fallsCard(held, names, closes, audPerUsd, indices.USD, ofWhat),
     counted: { days: read.status === 'ready' ? read.days.length : read.count, coveredPct: read.coveredPct, left: read.daysLeftOut },
     shareOf: (symbol) => (worth.has(symbol) ? (worth.get(symbol)!.aud / total) * 100 : null),
     newYork: indices.USD.dates,

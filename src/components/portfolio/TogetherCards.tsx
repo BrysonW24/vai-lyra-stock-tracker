@@ -111,12 +111,12 @@ export function TogetherView({ holdings, read, limitPct, onAgain }: { holdings: 
     <Section title={card.title}>
       <div className="grid items-start gap-[12px] xl:grid-cols-3 xl:gap-[16px]">
         <div className="grid min-w-0 gap-[12px]">
-          <First first={card.first} names={card.names} onOpen={setOpen} />
+          <First first={card.first} ofWhat={card.ofWhat} names={card.names} onOpen={setOpen} />
           {/* On a phone the other two cards are a screen further down, so these figures have their day here too. Alone, the card has the line at the foot. */}
           {shared || card.falls ? <div className="xl:hidden">{foot}</div> : null}
         </div>
         {shared ? <Shared shared={shared} slots={slots} /> : null}
-        {card.falls ? <Falls card={card.falls} limitPct={limitPct} single={single ? card.names[0]! : null} onOpen={(name) => setOpen({ kind: 'fall', name })} /> : null}
+        {card.falls ? <Falls card={card.falls} ofWhat={card.ofWhat} limitPct={limitPct} single={single ? card.names[0]! : null} onOpen={(name) => setOpen({ kind: 'fall', name })} /> : null}
       </div>
       {shared?.credit ? <SectorCredit values={false} /> : null}
       {foot}
@@ -163,7 +163,7 @@ function Counted({ counts }: { counts: Counts | null }) {
   );
 }
 
-function First({ first, names, onOpen }: { first: FirstCard; names: string[]; onOpen: (open: Open) => void }) {
+function First({ first, ofWhat, names, onOpen }: { first: FirstCard; ofWhat: string; names: string[]; onOpen: (open: Open) => void }) {
   const [all, setAll] = useState(false);
   if (first.kind === 'one') {
     return (
@@ -201,7 +201,7 @@ function First({ first, names, onOpen }: { first: FirstCard; names: string[]; on
     const share = Math.floor(first.coveredPct);
     return (
       <div className={CARD}>
-        <HeadlineFigure label="Not enough of your money" value={`${share}%`} sub="of today's money can be counted" />
+        <HeadlineFigure label="Not enough of your money" value={`${share}%`} sub={`of ${ofWhat} can be counted`} />
         <div className="my-[12px]"><ProgressTrack share={first.coveredPct / 100} ticks={[FLOORS.coveredPct / 100]} label={`${share}% counted, and it needs ${FLOORS.coveredPct}%`} /></div>
         <ul className="border-t border-line">
           {first.rows.map(({ symbols, why, aud }) => (
@@ -283,7 +283,7 @@ function Shared({ shared, slots }: { shared: SharedCard; slots: Map<string, Seri
   );
 }
 
-function Falls({ card, limitPct, single, onOpen }: { card: FallsCard; limitPct: number | null; single: string | null; onOpen: (name: string) => void }) {
+function Falls({ card, ofWhat, limitPct, single, onOpen }: { card: FallsCard; ofWhat: string; limitPct: number | null; single: string | null; onOpen: (name: string) => void }) {
   if (card.kind === 'none') {
     return (
       <div className={CARD}>
@@ -314,7 +314,7 @@ function Falls({ card, limitPct, single, onOpen }: { card: FallsCard; limitPct: 
           isReady(fall) ? (
             <FallRow key={fall.name} name={fall.name} second={`${fall.days} trading days`} onClick={() => onOpen(fall.name)} end={<span className="flex shrink-0 items-center gap-[12px] text-body font-semibold tabular-nums text-ink">{changeWords(fall.on.money)}{GO}</span>} />
           ) : (
-            <FallRow key={fall.name} name={fall.name} second="Under half of today's money had prices then" value="Not enough" />
+            <FallRow key={fall.name} name={fall.name} second={`Under half of ${ofWhat} had prices then`} value="Not enough" />
           ),
         )}
       </ul>
@@ -397,7 +397,7 @@ function OneFall({ fall, card, slots, onClose }: { fall: ReadyFall; card: Togeth
                 <LogoTile symbol={name.symbol} />
                 <span className="min-w-0 flex-1">
                   <span className="block break-words text-body font-semibold leading-[1.3] text-ink">{name.symbol}</span>
-                  {share === null ? null : <span className="block text-small leading-[1.4] text-ink-3">{share < 1 ? 'Under 1' : Math.round(share)}% of your money</span>}
+                  {share === null ? null : <span className="block text-small leading-[1.4] text-ink-3">{share < 1 ? 'Under 1' : Math.round(share)}% of {card.allValued ? 'your money' : card.ofWhat}</span>}
                 </span>
                 <span className="shrink-0 text-right text-body font-semibold tabular-nums text-ink">
                   {changeWords(name.money)}
@@ -435,7 +435,7 @@ function HowCounted({ card, onClose }: { card: TogetherCard; onClose: () => void
         <div className="grid gap-[16px]">
           <h3 className="text-small font-semibold text-ink-3">Two floors, Lyra&apos;s own choice</h3>
           {floor(`At least ${FLOORS.days} days`, `You: ${days}`, days / Math.max(days, FLOORS.days), FLOORS.days / Math.max(days, FLOORS.days))}
-          {floor("At least half of today's money", `You: ${share}%`, coveredPct / 100, FLOORS.coveredPct / 100)}
+          {floor(`At least half of ${card.ofWhat}`, `You: ${share}%`, coveredPct / 100, FLOORS.coveredPct / 100)}
         </div>
         <ul className="border-t border-line">
           <FallRow name="Typical" second="The middle day, once days are put in order" />

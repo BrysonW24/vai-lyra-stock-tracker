@@ -128,6 +128,20 @@ describe('what a press opens', () => {
     expect(within(sheet()).getByText(DAY)).toBeTruthy();
   });
 
+  it('says on the sheets too that the money is only what Lyra can value, when a share has no worth today', () => {
+    const [first, ...rest] = stateOf('drawn').names;
+    const { holdings, read } = made([...rest, { ...first!, worth: null }]);
+    const { container } = render(<TogetherView holdings={holdings} read={read} limitPct={null} onAgain={() => {}} />);
+    expect(container.textContent).not.toMatch(/of today's money/);
+    fireEvent.click(screen.getByRole('button', { name: /^2022/ }));
+    expect(within(sheet()).getAllByText(/% of the money Lyra can value today$/).length).toBeGreaterThan(0);
+    expect(sheet().textContent).not.toMatch(/of your money/);
+    cleanup();
+    render(<TogetherView holdings={holdings} read={read} limitPct={null} onAgain={() => {}} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'How it is counted' })[0]!);
+    expect(within(sheet()).getByText(/^At least half of the money Lyra can value today/)).toBeTruthy();
+  });
+
   it('never puts what is open in the page\'s address', () => {
     const [address, entries] = [window.location.href, window.history.length];
     show('drawn');
