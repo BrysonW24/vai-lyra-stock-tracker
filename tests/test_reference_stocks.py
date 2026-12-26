@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from workers.finnhub_http import FinnhubError
-from workers.reference_stocks.main import asx_listed, domain_of, listed, row_from_profile, run, symbol_of
+from workers.reference_stocks.main import asx_listed, domain_of, listed, order, row_from_profile, run, symbol_of
 
 NOW = datetime(2026, 12, 10, tzinfo=timezone.utc)
 
@@ -89,7 +89,7 @@ def test_known_names_go_first_then_never_profiled_then_stalest():
 
 
 def test_every_scanned_name_is_read_before_the_rest_of_the_alphabet():
-    from workers.reference_stocks.main import known_symbols, order
+    from workers.reference_stocks.main import known_symbols
 
     class Scanned(Table):
         """The scan list as stored: one page of 1000 rows at a time, and only the rows the filters keep."""
@@ -129,6 +129,55 @@ def test_a_failed_call_never_overwrites_a_name_profiled_before():
     counts = run(client, "k", {"NVDA"}, get=finnhub(profile_fails_for={"NVDA"}), batch=1, now=NOW)
     assert client.t.written == []
     assert counts["failed"] == 1 and counts["skipped"] == 1
+
+
+class Dated(Table):
+    """The table, with the one change that is not a whole row: the date a name was last asked for."""
+
+    def __init__(self, rows):
+        super().__init__(rows)
+        self.moved = []
+
+    def update(self, values):
+        self.values = values
+        return self
+
+    def eq(self, column, value):
+        self.moved.append((column, value, self.values))
+        return self
+
+
+def no_profile_for(symbol, fails=()):
+    answers = finnhub(profile_fails_for=fails)
+    return lambda path, params, key, **kw: {} if path == "stock/profile2" and params["symbol"] == symbol else answers(path, params, key, **kw)
+
+
+def test_a_name_with_no_profile_is_stored_by_name_alone_and_then_waits_its_turn():
+    client = Client()
+    counts = run(client, "k", set(), get=no_profile_for("NVDA"), batch=10, now=NOW)
+    row = {row["symbol"]: row for row in client.t.written}["NVDA"]
+    assert row["name"] == "Nvidia Corp" and row["exchange"] == "" and row["profiled_at"] == NOW.isoformat()
+    assert [row[key] for key in ("currency", "country", "market_cap_m", "domain", "industry")] == [None] * 5
+    assert counts["written"] == 2 and counts["skipped"] == 0
+    assert order({"NVDA": "Nvidia", "ZZ": "Never asked"}, {"NVDA": row["profiled_at"]}, set()) == ["ZZ", "NVDA"]
+
+
+def test_an_empty_profile_keeps_what_is_saved_and_moves_only_the_date():
+    client = Client()
+    client.t = Dated([{"symbol": "NVDA", "profiled_at": "2026-11-01"}])
+    counts = run(client, "k", {"NVDA"}, get=no_profile_for("NVDA"), batch=1, now=NOW)
+    assert client.t.written == []
+    assert client.t.moved == [("symbol", "NVDA", {"profiled_at": NOW.isoformat()})]
+    assert counts["skipped"] == 1 and counts["failed"] == 0
+
+
+def test_a_failed_call_saves_nothing_for_a_new_us_name_or_a_stored_one():
+    for stored in ([], [{"symbol": "NVDA", "profiled_at": "2026-11-01"}]):
+        client = Client()
+        client.t = Dated(stored)
+        counts = run(client, "k", {"NVDA"}, get=finnhub(profile_fails_for={"NVDA"}), batch=1, now=NOW)
+        assert client.t.written == [] and client.t.moved == []
+        assert counts["failed"] == 1 and counts["skipped"] == 1
 
 
 ASX_CSV = (

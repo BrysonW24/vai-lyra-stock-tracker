@@ -141,7 +141,7 @@ def listed(
 
 
 def row_from_profile(symbol: str, listed_name: str, profile: dict[str, Any], now: datetime) -> dict[str, Any] | None:
-    """One table row, or None when Finnhub has no profile for the name (it is skipped, not invented)."""
+    """One table row, or None when Finnhub has no profile for the name (nothing about it is invented)."""
     if not profile or not profile.get("ticker"):
         return None
     cap = profile.get("marketCapitalization")
@@ -158,10 +158,15 @@ def row_from_profile(symbol: str, listed_name: str, profile: dict[str, Any], now
     }
 
 
-def listing_row(symbol: str, name: str, now: datetime) -> dict[str, Any] | None:
-    """The row for a listed name with no profile: only what the listing itself says."""
+def listing_row(symbol: str, name: str, now: datetime, answered: bool = False) -> dict[str, Any] | None:
+    """The row for a listed name with no profile: only what the listing itself says.
+
+    `answered` means Finnhub replied and holds no profile. A US name is stored by name only then: after a
+    failed call it is left out, so the next run asks for it again."""
     if not symbol.endswith(".AX"):
-        return None
+        if not answered:
+            return None
+        return {"symbol": symbol, "name": name, "exchange": "", "currency": None, "country": None, "market_cap_m": None, "domain": None, "industry": None, "profiled_at": now.isoformat()}
     return {"symbol": symbol, "name": name, "exchange": "ASX", "currency": "AUD", "country": "AU", "market_cap_m": None, "domain": None, "industry": None, "profiled_at": now.isoformat()}
 
 
@@ -198,25 +203,28 @@ def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: i
     profiled = {row["symbol"]: str(row["profiled_at"]) for row in stored_rows(client)}
     written = skipped = failed = 0
     for symbol in order(symbols, profiled, priority)[:batch]:
-        if symbol in unprofilable:
-            profile = {}
-        else:
+        profile: Any = None  # None: not asked, or the call failed. {}: Finnhub answered and holds no profile.
+        if symbol not in unprofilable:
             try:
                 profile = get("stock/profile2", {"symbol": symbol}, api_key)
             except FinnhubError:
-                profile = {}
                 failed += 1
+        answered = profile == {}
         row = row_from_profile(symbol, symbols[symbol], profile, now)
         if row is None and symbol in profiled:
             # A failed or empty call must never overwrite a name that was profiled before: its size and
-            # domain are real, and this week's silence is not news. It keeps its old profiled_at, so it
-            # is retried first next run.
+            # domain are real, and this week's silence is not news. After a failed call it keeps its old
+            # profiled_at, so it is retried first next run. After an empty answer only that date moves, so
+            # it waits its turn again and does not take a call every week.
+            if answered:
+                client.table("reference_stocks").update({"profiled_at": now.isoformat()}).eq("symbol", symbol).execute()
             skipped += 1
             continue
         if row is None:
-            # A name Finnhub lists but will not profile (its free plan profiles US names only) is still
-            # worth finding by name: it is stored with no size or domain, never with invented ones.
-            row = listing_row(symbol, symbols[symbol], now)
+            # A name Finnhub lists but will not profile (its free plan profiles US names only, and it holds
+            # nothing for some of those) is still worth finding by name: it is stored with no size or domain,
+            # never with invented ones. On 20 December 2026, 589 of 2,400 calls stored nothing.
+            row = listing_row(symbol, symbols[symbol], now, answered)
             if row is None:
                 skipped += 1
                 continue

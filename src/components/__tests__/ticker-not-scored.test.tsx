@@ -52,6 +52,25 @@ describe('a listed name Lyra does not score', () => {
   });
 });
 
+describe('a company the weekly list holds by name alone', () => {
+  const unknown = "Lyra does not know this company's size, industry or website.";
+
+  it('names it and says what is not known, with its price when there is one', () => {
+    render(<TickerNotScanned symbol="QUIET" examples={names} listedName="Quiet Holdings" priceRead={{ valid: true, price: 4.2, currency: 'USD', sessionDate: '2026-12-24', source: 'Yahoo Finance' }} />);
+    expect(screen.getByTestId('ticker-who').textContent).toContain('Quiet Holdings');
+    expect(within(score()).getByText(unknown)).toBeTruthy();
+    expect(score().textContent).not.toMatch(/\d/);
+  });
+
+  it('is never called unlisted or a spelling slip when no price is found', () => {
+    render(<TickerNotScanned symbol="QUIET" examples={names} listedName="Quiet Holdings" priceRead={{ valid: false }} />);
+    expect(within(score()).getByRole('heading', { name: 'No price found for QUIET' })).toBeTruthy();
+    expect(within(score()).getByText('Lyra found no price under this symbol.')).toBeTruthy();
+    expect(within(score()).getByText(unknown)).toBeTruthy();
+    expect(score().textContent).not.toMatch(/No market listing|Check the spelling/);
+  });
+});
+
 describe('a name Lyra does not know', () => {
   it('takes the same score card, says no listing was found, names no price source, and offers the search and the scored names', () => {
     const { container } = render(<TickerNotScanned symbol="ZZZZ" examples={names} priceRead={{ valid: false }} />);

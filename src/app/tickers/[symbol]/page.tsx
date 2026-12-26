@@ -32,6 +32,7 @@ import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { tradingCurrency } from '@/lib/fx';
 import { isRetired } from '@/lib/retired-symbols';
 import { EODHD_ASX_SOURCE } from '@/lib/market/eodhd-asx';
+import { listedByNameOnly } from '@/lib/market/listed-company';
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { currencyOf } from '@/lib/portfolio-totals';
 
@@ -67,7 +68,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   // isRetired also knows the names retired by hand, which is all a copy with no database has.
   const retired = (data.retiredSymbols?.includes(symbol.toUpperCase()) ?? false) || (await isRetired(symbol));
   if (!signal || retired) {
-    const quote = retired ? null : await lookupMarketQuote(symbol).catch(() => null);
+    const [quote, listedName] = retired ? [null, null] : await Promise.all([lookupMarketQuote(symbol).catch(() => null), listedByNameOnly(decodeURIComponent(symbol))]);
     const asxClose = quote?.valid && quote.source === EODHD_ASX_SOURCE ? quote : null;
     // Three answers, kept apart: a price; a source that answered it has nothing under this symbol (the page says
     // no listing was found); and a read that did not come back, which the lookup gives as not valid without that
@@ -83,6 +84,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           symbol={symbol}
           retired={retired}
           asxClose={asxClose}
+          // An ASX close comes with company basics on More about, so nothing is said to be unknown here.
+          listedName={asxClose ? null : listedName}
           accountLots={(data.portfolio ?? []).filter((row) => row.symbol.toUpperCase() === symbol.toUpperCase()).map((row) => ({ quantity: row.quantity, averagePrice: row.averagePrice }))}
           priceRead={priceRead}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
