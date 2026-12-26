@@ -50,6 +50,28 @@ def domain_of(url: str | None) -> str | None:
     return host or None
 
 
+# Endings that say what kind of company it is in law, not which one. "Holdings" and "Group" are not here: Acme
+# Holdings and Acme Group can be two companies.
+_LEGAL_ENDINGS = {"inc", "incorporated", "corp", "corporation", "co", "company", "ltd", "limited", "plc", "llc", "lp", "nv", "sa", "ag", "se", "ab"}
+
+
+def _company_key(name: str) -> str:
+    text = name.casefold().replace(".", "").replace("'", "").replace("&", " and ")
+    words = "".join(ch if ch.isalnum() else " " for ch in text).split()
+    if len(words) > 1 and words[0] == "the":
+        words = words[1:]
+    while len(words) > 1 and words[-1] in _LEGAL_ENDINGS:
+        words.pop()
+    return "".join(words)  # with no spaces, so "A. O. Smith" is "A.O. Smith"
+
+
+def same_company(one: str | None, other: str | None) -> bool:
+    """Whether two names are one company's, whatever their case, full stops or legal ending. Strict about every other
+    word: a detail dropped by mistake is a gap, and one kept by mistake is a wrong fact. A missing name matches nothing."""
+    key = _company_key(one or "")
+    return bool(key) and key == _company_key(other or "")
+
+
 def symbol_of(raw: str, suffix: str) -> str:
     """Finnhub writes ASX names as 'CBA.AX' already; US names bare. Never double the suffix."""
     raw = raw.strip().upper()
@@ -191,9 +213,9 @@ def table_missing(client: Any) -> bool:
 
 
 def stored_rows(client: Any) -> list[dict[str, Any]]:
-    """Every stored name, when it was last asked for and its website and industry, page by page, so past 1000
-    names none are mistaken for new. A failed read stops the run before anything is written."""
-    return every_row(lambda: client.table("reference_stocks").select("symbol,profiled_at,domain,industry").order("symbol"))
+    """Every stored symbol with its name, when it was last asked for, its website and its industry, page by page,
+    so past 1000 names none are mistaken for new. A failed read stops the run before anything is written."""
+    return every_row(lambda: client.table("reference_stocks").select("symbol,name,profiled_at,domain,industry").order("symbol"))
 
 
 def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: int = BATCH, now: datetime | None = None, asx: Callable[[], dict[str, str]] = asx_listed, asx_fallback: bool | None = None) -> dict[str, int]:
@@ -233,9 +255,12 @@ def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: i
                 skipped += 1
                 continue
         # Finnhub sometimes answers without a website or industry it gave before: the saved one stays. A size it
-        # leaves out does go blank, because an old one would carry no date.
-        for detail in ("domain", "industry"):
-            row[detail] = row[detail] or saved.get(symbol, {}).get(detail)
+        # leaves out does go blank, because an old one would carry no date. A symbol can pass to another company, so
+        # they stay only under the same company's name.
+        before = saved.get(symbol, {})
+        if same_company(before.get("name"), row["name"]):
+            for detail in ("domain", "industry"):
+                row[detail] = row[detail] or before.get(detail)
         client.table("reference_stocks").upsert(row, on_conflict="symbol").execute()
         written += 1
     return {"listed": len(symbols), "written": written, "skipped": skipped, "failed": failed, "refused": len(refused)}

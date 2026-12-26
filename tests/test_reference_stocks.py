@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from workers.finnhub_http import FinnhubError
-from workers.reference_stocks.main import asx_listed, domain_of, listed, order, row_from_profile, run, symbol_of
+from workers.reference_stocks.main import asx_listed, domain_of, listed, order, row_from_profile, run, same_company, symbol_of
 
 NOW = datetime(2026, 12, 10, tzinfo=timezone.utc)
 
@@ -171,7 +171,7 @@ def test_an_empty_profile_keeps_what_is_saved_and_moves_only_the_date():
     assert counts["skipped"] == 1 and counts["failed"] == 0
 
 
-STORED_NVDA = {"symbol": "NVDA", "profiled_at": "2026-11-01", "domain": "old.example", "industry": "Chips"}
+STORED_NVDA = {"symbol": "NVDA", "name": "NVIDIA CORPORATION", "profiled_at": "2026-11-01", "domain": "old.example", "industry": "Chips"}
 
 
 def nvda_without(*left_out):
@@ -190,6 +190,27 @@ def test_a_saved_website_and_industry_stay_when_the_answer_leaves_them_out():
     [row] = client.t.written
     assert (row["domain"], row["industry"]) == ("old.example", "Chips")
     assert (row["market_cap_m"], row["currency"], row["profiled_at"]) == (4500000.0, "USD", NOW.isoformat())
+
+
+def test_case_full_stops_and_the_legal_ending_do_not_make_another_company():
+    for one, other in [
+        ("NVIDIA CORP", "Nvidia Corporation"), ("A. O. Smith Corporation", "A.O. Smith Corp"), ("Aalberts N.V.", "Aalberts NV"),
+        ("Dell Technologies Inc.", "DELL TECHNOLOGIES"), ("BHP Group Ltd", "BHP Group Limited"), ("Abercrombie & Fitch Co.", "Abercrombie and Fitch Company"),
+        ("The Coca-Cola Co", "Coca Cola Company"),
+    ]:
+        assert same_company(one, other), (one, other)
+    for one, other in [
+        ("Acme Holdings Inc", "Acme Group Inc"), ("First Solar Inc", "First Bank Inc"), ("Alussa Acquisition Corp II", "Alussa Acquisition Corp III"),
+        ("Nvidia Corp", ""), (None, "Nvidia Corp"), ("", ""),
+    ]:
+        assert not same_company(one, other), (one, other)
+
+
+def test_another_companys_website_and_industry_never_stay_under_a_new_name():
+    client = Client(stored=[{**STORED_NVDA, "name": "Old Mining Co"}])
+    run(client, "k", {"NVDA"}, get=nvda_without("weburl", "finnhubIndustry"), batch=1, now=NOW)
+    [row] = client.t.written
+    assert (row["name"], row["domain"], row["industry"]) == ("Nvidia Corp", None, None)
 
 
 def test_a_new_website_and_industry_replace_the_saved_ones():
