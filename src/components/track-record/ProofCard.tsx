@@ -4,13 +4,14 @@ import { Clock, List } from 'lucide-react';
 import { useState, type MouseEvent } from 'react';
 import { Action, EmptyState, HeadlineFigure, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import { MARKET_DAY_ZONE } from '@/lib/calendar';
+import { roundsToNothing } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
 import { exchangeOf } from '@/lib/market-calendar';
 import { wholeMoneyNamed } from '@/lib/money-named';
 import type { FinishedIdea, PicksProof, RunningIdea } from '@/lib/picks-proof';
-import type { PassMark } from '@/lib/score-test';
-import { RECORD_NOT_PROMISE } from '@/lib/score-verdict';
-import { formatPct } from '@/lib/track-record';
+import type { PassMark, ScoreTest } from '@/lib/score-test';
+import { RECORD_NOT_PROMISE, strongMonth } from '@/lib/score-verdict';
+import { MIN_SAMPLE_FOR_CONFIDENCE, formatPct } from '@/lib/track-record';
 
 /**
  * Every Strong idea, against the fund: track-record-proof-v3.html, under the verdict on a phone and beside it on a
@@ -51,6 +52,16 @@ export function proofWords(proof: PicksProof): { big: string; say: string[] } {
   if (proof.mayClaim) return { big: 'Passed so far', say: [...first, RECORD_NOT_PROMISE] };
   if (proof.mark === 'not_passed') return { big: 'Not proven', say: ['The Strong list has not passed its market test.', ...first] };
   return { big: 'Not proven yet', say: ['The market test has no answer yet.', ...first, 'The result so far can still be luck.'] };
+}
+
+/**
+ * Said whenever Strong setups are behind the average scanned stock, so a lead over the fund is never read alone. The
+ * gap is the market test's own, as the row beside this card prints it. Null when they are not behind, or on too few.
+ */
+export function behindAverageWords(test: ScoreTest | null | undefined): string | null {
+  const scan = test ? strongMonth(test)?.scan : null;
+  if (!scan || scan.n < MIN_SAMPLE_FOR_CONFIDENCE || scan.differencePct >= 0 || roundsToNothing(scan.differencePct)) return null;
+  return `They are ${Math.abs(scan.differencePct).toFixed(1)} points behind the average scanned stock.`;
 }
 
 /** A bar reaches its full height at this many points either way. The pressed label gives the true figure. */
@@ -172,8 +183,8 @@ function leftOutWords(proof: PicksProof): string | null {
   return `Leaving out ${left ? `the ${withCommas(left)} not comparable` : 'ideas with no saved result'} could make this average look better or worse.`;
 }
 
-/** `onOpen` opens every idea one by one (`ProofIdeas`). */
-export function ProofCard({ proof, onOpen, now = new Date() }: { proof: PicksProof; onOpen: () => void; now?: Date }) {
+/** `onOpen` opens every idea one by one (`ProofIdeas`). `test` is the market test, for how they stand against the average scanned stock. */
+export function ProofCard({ proof, test, onOpen, now = new Date() }: { proof: PicksProof; test?: ScoreTest | null; onOpen: () => void; now?: Date }) {
   const label = `${proof.raisedChecked ? 'Every Strong idea' : 'Strong ideas'}, against the fund`;
   if (proof.compared === 0) {
     return (
@@ -184,12 +195,14 @@ export function ProofCard({ proof, onOpen, now = new Date() }: { proof: PicksPro
     );
   }
   const { big, say } = proofWords(proof);
+  const behind = proof.few ? null : behindAverageWords(test);
   const leftOut = leftOutWords(proof);
   return (
     <ListCard label={label}>
       <li className="border-b border-line pt-[12px]">
         <HeadlineFigure label={label} value={big} />
         {say.map((line) => <p key={line} className="mt-[2px] text-sub text-ink-2">{line}</p>)}
+        {behind ? <p data-behind-average className="mt-[2px] text-sub text-ink-2">{behind}</p> : null}
         <IdeaBars proof={proof} />
       </li>
       {/* Averages, never the totals: ideas overlap, so no one put the sum of them in. */}

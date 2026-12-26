@@ -153,6 +153,8 @@ export function recordPaperFill(fill: RecordedFill): void {
 
 export interface PaperAccountSummary {
   positions: Array<PaperPosition & { currentPrice: number; marketValue: number; unrealisedPnl: number; unrealisedPnlPct: number; priceMissing?: boolean;
+    /** Set with `priceMissing`: there is a price, and the share's splits since the buy could not be read, so it cannot be set against what was paid. */
+    splitsUnread?: boolean;
     /** The currency its two prices are in. Null when Lyra cannot name it. The value and profit are in the account's. */
     currency?: 'USD' | 'AUD' | null;
     /** No rate into the account's currency: listed, its value and profit are in its own currency, and no total holds it. */
@@ -188,8 +190,10 @@ export interface PaperAccountSummary {
   currency?: string;
   /** The rates shares were turned into it at, each with its trading day. */
   rates?: Array<{ rate: number; from: string; to: string; session: string }>;
-  /** Shares, held or sold, that no total here holds because Lyra had no rate for them. */
+  /** Shares, held or sold, that no total here holds because Lyra had no rate for them, or does not know what a sale of them made. */
   notCounted?: string[];
+  /** Those of `notCounted` sold with share splits that could not be read, so what the sale made is not known. */
+  splitsUnread?: string[];
   /**
    * Set when a site with accounts reads the account for nobody. The empty account is then nobody's,
    * and a fill made now is saved nowhere: the page says so before the reader approves one.

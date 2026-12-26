@@ -53,7 +53,7 @@ const footFor = (count: number): 'each' | 'ends' => (count <= 5 ? 'each' : 'ends
 export function arithmeticFoot(plan: PicturePlan, more: string[] = []): string[] {
   const first = plan.example
     ? [`An example: ${formatWholeCurrency(plan.startAmount, plan.currency)} at ${formatRate(plan.yearlyPct)} a year`]
-    : [`Arithmetic on your answers at ${formatRate(plan.yearlyPct)} a year`, 'Not a forecast'];
+    : [`Arithmetic on your answers at ${formatRate(plan.yearlyPct)} a year, from the day you set your goal`, 'Not a forecast'];
   return [...first, ...more, ...(plan.shortened ? [`Drawn to ${MOST_YEARS} years`] : [])];
 }
 

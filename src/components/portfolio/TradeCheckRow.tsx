@@ -6,6 +6,7 @@
  */
 import { CGT_SOURCE_LINES, cgtRuleLines } from '@/lib/cgt';
 import { useEffect, useRef, useState } from 'react';
+import { holdInView } from '@/components/hold-in-view';
 import { ClipboardCheck } from 'lucide-react';
 import { KeyValueLine } from '@/components/ScreenKit';
 import { Sentences } from '@/components/Sentences';
@@ -65,6 +66,7 @@ export function TradeCheckRow({ holdings, base, limit }: { holdings: PortfolioHo
   const held = useRef(holdings);
   held.current = holdings;
   useEffect(() => {
+    let release = () => {};
     const open = () => {
       const side = askedTradeCheck(window.location.hash);
       const row = body.current?.closest('details');
@@ -80,12 +82,17 @@ export function TradeCheckRow({ holdings, base, limit }: { holdings: PortfolioHo
       row.open = true;
       // Used once: a refresh opens the page as usual. null, not the entry's own state, as the add form does it.
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      row.scrollIntoView?.({ block: 'start' });
       row.querySelector<HTMLInputElement>(name ? 'input[name="check-shares"]' : 'input')?.focus({ preventScroll: true });
+      // The row is near the foot of the page, under every card that is still filling in.
+      release();
+      release = holdInView(row);
     };
     open();
     window.addEventListener('hashchange', open);
-    return () => window.removeEventListener('hashchange', open);
+    return () => {
+      release();
+      window.removeEventListener('hashchange', open);
+    };
   }, []);
 
   // Read once, when there is first something to work out.

@@ -2,6 +2,7 @@ import { AppShell } from '@/components/AppShell';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { getDashboardData } from '@/lib/data';
 import type { FinishedIdea, PicksProof } from '@/lib/picks-proof';
+import type { ScoreTest } from '@/lib/score-test';
 import { ProofSample } from './ProofSample';
 
 export const metadata = { title: 'Visual library: Strong ideas against the fund' };
@@ -38,9 +39,14 @@ function made(count: number, lastDay: string, lean: number, more: Partial<PicksP
 
 const NONE = { noPrice: [], noResult: [], noFund: [], notItsOwn: [] };
 const EARLY = made(120, '2026-11-23', 3);
-const STATES: Array<[string, PicksProof | null, boolean?]> = [
+/** Made up: 212 Strong setups, 1.4 points behind the average scanned stock after costs. */
+const BEHIND: ScoreTest = {
+  passMark: 'not_passed', waitingOn: null, listBeatFund: false,
+  bands: [{ signalStatus: 'strong_setup', setups: 232, horizons: [{ horizon: '20d', index: null, rising: null, falling: null, scan: { n: 212, setupPct: 0.5, yardstickPct: 1.6, differencePct: -1.4, spells: 8, verdict: 'behind', detectablePct: 1.2, enoughFrom: null } }] }],
+};
+const STATES: Array<[string, PicksProof | null, boolean?, ScoreTest?]> = [
   ['early', EARLY],
-  ['not-passed', made(212, '2027-01-22', -1, { mark: 'not_passed', firstMark: 'too_early' })],
+  ['not-passed', made(212, '2027-01-22', -1, { mark: 'not_passed', firstMark: 'too_early' }), false, BEHIND],
   ['passed', made(390, '2027-08-06', 3, { mark: 'passed', firstMark: 'passed', mayClaim: true })],
   ['past-the-most', made(512, '2027-12-06', 3)],
   ['few', made(9, '2026-07-10', 1, NONE)],
@@ -56,7 +62,7 @@ export default async function VisualLibraryPicksProofPage() {
     <AppShell data={await getDashboardData()}>
       <div className="mx-auto grid min-w-0 max-w-3xl grid-cols-1 gap-[32px] pb-28 xl:pb-6">
         <PageHeader title="Strong ideas against the fund" sub="Made-up figures, for measuring" sample backHref="/visual-library" />
-        {STATES.map(([name, proof, list]) => <div key={name} data-proof-state={name} className="min-w-0"><ProofSample proof={proof} at={TODAY} list={list} /></div>)}
+        {STATES.map(([name, proof, list, test]) => <div key={name} data-proof-state={name} className="min-w-0"><ProofSample proof={proof} at={TODAY} list={list} test={test} /></div>)}
       </div>
     </AppShell>
   );

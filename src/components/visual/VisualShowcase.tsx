@@ -63,6 +63,8 @@ const exampleHeat = treeMap(
   return { key: name, name, text: move === null ? 'No price' : formatMove(move), shade: shadeOf(move), place, tooSmall, picked: name === 'EXA' ? true : undefined };
 });
 
+/** The sample chart sheet's line of names, whole. Pressing one goes back to it; Close goes to the first, and again brings them all back. */
+const EXAMPLE_TRAIL = ['Example list', 'EXA', 'EXB'];
 const NO_NAMES: ReadonlySet<string> = new Set();
 const fewDots = Promise.resolve<StockDots>({
   total: 7, middle: null, corner: [], above: 0, off: [], loss: [],
@@ -128,6 +130,12 @@ export function VisualShowcase() {
   const [kept, setKept] = useState(false);
   const [discoverTheme, setDiscoverTheme] = useState('all');
   const [opens, setOpens] = useState(0);
+  const [exampleHeld, setExampleHeld] = useState(20);
+  const [exampleBell, setExampleBell] = useState(true);
+  const [exampleRow, setExampleRow] = useState<string | null>('EXA');
+  const [trailLength, setTrailLength] = useState(EXAMPLE_TRAIL.length);
+  const [themeOpens, setThemeOpens] = useState(0);
+  const pressRow = (symbol: string) => setExampleRow((now) => (now === symbol ? null : symbol));
   const sizes = [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }];
   useEffect(() => {
     const root = document.documentElement;
@@ -337,7 +345,7 @@ export function VisualShowcase() {
           </div>
         );
       })())}
-      {frame('Rows that open, alert bells, short level bar', <div className="grid gap-3"><AlertsLine line="Example: alerts on for 1 of 2" action={{ label: 'Alert me on all', onClick: () => undefined }} /><ul><TickerRow symbol="MSFT" company="Example Software" href="/visual-library" score={68} word="inside" facts={[{ text: '$439.91', strong: true }, { text: '+0.6% today', tone: 'up' }]} factsJoin="space" below={<LevelBar short current={439.91} level={430} currency="USD" asOf={now} />} bell={<AlertBell on label="Alerts on for MSFT" onClick={() => undefined} />} opened={<><KeyValueLine label="RSI" value="48" /><p>Example reason line.</p><RowActions><TextAction label="Edit level" onClick={() => undefined} /><TextAction label="Remove" danger onClick={() => undefined} /></RowActions></>} /><TickerRow symbol="NVDA" company="Example Semiconductors" href="/visual-library" value="$2,551" sub="+1.6% today" subTone="up" below={<p className="mt-[8px] text-sub text-ink-3">Example: 25% of book</p>} bell={<AlertBell on={false} label="Alerts off for NVDA" onClick={() => undefined} />} opened={<><KeyValueLine label="You hold" value="20 at $120.20" /><RowActions><TextAction label="Edit" onClick={() => undefined} /></RowActions></>} /><TickerRow symbol="CBA.AX" company="Example Commonwealth Corporation" value="A$4,833" sub="+0.4% on Thursday" subTone="up" facts={[{ text: '43% of AUD', tone: 'muted' }, { text: '+7.3% since bought', tone: 'muted' }]} bell={<AlertBell on label="Alerts on for CBA.AX" onClick={() => undefined} />} onOpen={() => undefined} /></ul><AlertsLine line="Example: alerts need an account." /></div>)}
+      {frame('Rows that open, alert bells, short level bar', <div className="grid gap-3"><AlertsLine line="Example: alerts on for 1 of 2" action={{ label: 'Alert me on all', onClick: () => undefined }} /><ul><TickerRow symbol="MSFT" company="Example Software" href="/visual-library" score={68} word="inside" facts={[{ text: '$439.91', strong: true }, { text: '+0.6% today', tone: 'up' }]} factsJoin="space" below={<LevelBar short current={439.91} level={430} currency="USD" asOf={now} />} bell={<AlertBell on label="Alerts on for MSFT" onClick={() => undefined} />} opened={<><KeyValueLine label="RSI" value="48" /><p>Example reason line.</p><RowActions><TextAction label="Edit level" onClick={() => undefined} /><TextAction label="Remove" danger onClick={() => undefined} /></RowActions></>} /><TickerRow symbol="NVDA" company="Example Semiconductors" href="/visual-library" value="$2,551" sub="+1.6% today" subTone="up" below={<p className="mt-[8px] text-sub text-ink-3">Example: 25% of book</p>} bell={<AlertBell on={false} label="Alerts off for NVDA" onClick={() => undefined} />} opened={<><KeyValueLine label="You hold" value={`${exampleHeld} at $120.20`} /><RowActions><TextAction label="Edit" onClick={() => setExampleHeld((held) => (held === 20 ? 21 : 20))} /></RowActions></>} /><TickerRow symbol="CBA.AX" company="Example Commonwealth Corporation" value="A$4,833" sub="+0.4% on Thursday" subTone="up" facts={[{ text: '43% of AUD', tone: 'muted' }, { text: '+7.3% since bought', tone: 'muted' }]} bell={<AlertBell on={exampleBell} label={`Alerts ${exampleBell ? 'on' : 'off'} for CBA.AX`} onClick={() => setExampleBell((ringing) => !ringing)} />} onOpen={() => pressRow('CBA.AX')} picked={exampleRow === 'CBA.AX'} /></ul><AlertsLine line="Example: alerts need an account." /></div>)}
       {frame('Send to rows', <ul><SwitchRow name="This phone" icon={Smartphone} checked={on} onChange={setOn} /><SwitchRow name="Telegram" mark={<ChannelLogo channel="telegram" />} action={{ label: 'Connect', onClick: () => undefined }} /></ul>)}
       {frame('A file to hand over, names to tick, and what was done', <div className="grid gap-3"><FileDrop title="Choose a file or drop it here" hint="Example: CSV, one or several" accept=".csv" multiple onFiles={() => undefined} /><ul><TickRow name="Example name" second="Example: 20 shares at $120.20" checked={on} onChange={setOn} /><TickRow name="Example: not ticked" checked={false} onChange={() => undefined} /></ul><DoneLine undo={{ onClick: () => undefined }}>Example: alert set</DoneLine><DoneLine quiet>Example: removed</DoneLine></div>)}
       {frame('Who card', <div className="grid gap-3"><WhoCard avatar="🦎" name="Example name" status="Signed in" /><WhoCard avatar="🦎" action={{ label: 'Change icon', onClick: () => undefined }} /></div>)}
@@ -402,11 +410,11 @@ export function VisualShowcase() {
       ]} />)}
       {frame('Card titles, news with chevrons, score meter', <div className="grid gap-3"><ListCard title="Example card title"><PlainRow name="Example row" value="41" /><PlainRow name="Example second row" value="+6.2%" /></ListCard><ListCard title="Example section" titleLook="label"><PlainRow name="Example setting" value="On" /></ListCard><ListCard title="Example news"><HeadlineRow title="Example: a headline long enough to run onto a second line in a phone frame" meta="Example source · 2 hours ago" href="/welcome" /><HeadlineRow title="Example: a short headline" meta="Example source · yesterday" href="/welcome" /></ListCard><div className="terminal-panel rounded-card p-[16px]"><ScoreMeter score={61} /><p className="text-xs text-ink-3">Example: strong setups start at 75</p></div></div>)}
       {frame('A chart sheet: the trail, a picked row, tight columns, a price with levels, a chart in true pixels', <div className="grid gap-3">
-        <Trail steps={[{ name: 'Example list', onOpen: () => undefined }, { name: 'EXA', onOpen: () => undefined }, { name: 'EXB' }]} onClose={() => undefined} />
+        <Trail steps={EXAMPLE_TRAIL.slice(0, trailLength).map((name, at) => ({ name, onOpen: () => setTrailLength(at + 1) }))} onClose={() => setTrailLength((length) => (length === 1 ? EXAMPLE_TRAIL.length : 1))} />
         <ListCard label="Example list with a picked row">
-          <TickerRow symbol="EXA" company="Example Power" value="$24.10" sub="+1.8% today" subTone="up" onOpen={() => undefined} picked />
-          <TickerRow symbol="EXB" company="Example Water" value="$31.40" sub="-0.4% today" subTone="down" onOpen={() => undefined} />
-          <PlainRow name="Example theme" second="Example reason" value="+3.0%" tone="up" onClick={() => undefined} />
+          <TickerRow symbol="EXA" company="Example Power" value="$24.10" sub="+1.8% today" subTone="up" onOpen={() => pressRow('EXA')} picked={exampleRow === 'EXA'} />
+          <TickerRow symbol="EXB" company="Example Water" value="$31.40" sub="-0.4% today" subTone="down" onOpen={() => pressRow('EXB')} picked={exampleRow === 'EXB'} />
+          <PlainRow name="Example theme" second={themeOpens ? `Example reason · opened ${themeOpens} times` : 'Example reason'} value="+3.0%" tone="up" onClick={() => setThemeOpens((n) => n + 1)} />
         </ListCard>
         <div className="terminal-panel rounded-panel p-4">
           <CompareTable tight tinted caption="Example: four spans side by side" names={['1D', '1W', '1M', '3M']} rows={[

@@ -54,7 +54,8 @@ describe('Your goal and cash', () => {
     // No arrow: the only link-like thing in the card is the editor's button.
     expect(container.querySelectorAll('a')).toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Change goal' })).toBeTruthy();
-    expect(container.querySelector('#goal')).not.toBeNull();
+    // The mark keeps a reader sent here by a link in place while the cards above load (HashLinkHistory).
+    expect(container.querySelector('#goal[data-holds-place]')).not.toBeNull();
   });
 
   it('with no goal set, says so and offers to set one, with no bar', () => {
@@ -115,6 +116,7 @@ describe('Your goal and cash', () => {
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/auth/login']);
     expect(container.textContent).not.toContain('Nothing saved yet.');
     expect(container.textContent).not.toMatch(/\$/);
+    expect(container.querySelector('#goal[data-holds-place]')).not.toBeNull();
   });
 
   it('with nothing saved, says so and points to guided setup', () => {

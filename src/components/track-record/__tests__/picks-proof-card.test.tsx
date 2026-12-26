@@ -136,6 +136,23 @@ describe('What it may claim', () => {
     expect(words()).not.toMatch(/\bbeat|better|outperform|Passed so far|\bwins?\b/i);
   });
 
+  it('says how far they are behind the average scanned stock beside a lead over the fund, and only when they are behind', () => {
+    // Each idea made 3.0% on average after costs. The average scanned stock made 5%, then 1%.
+    const against = (average: number, rows = HAND) => testScore(rows.map((one) => ({ ...one, scan_return_20d: average })), null);
+    const line = 'points behind the average scanned stock.';
+    const { rerender } = card(PROOF);
+    expect(words()).not.toContain(line);
+    rerender(<ProofCard proof={PROOF} test={against(5)} now={NOW} onOpen={() => {}} />);
+    expect(row('US$1,000 in each idea')).toContain('US$1,030');
+    expect(words()).toContain(`They are 2.0 ${line}`);
+    rerender(<ProofCard proof={PROOF} test={against(1)} now={NOW} onOpen={() => {}} />);
+    expect(words()).not.toContain(line);
+    rerender(<ProofCard proof={PROOF} test={against(3)} now={NOW} onOpen={() => {}} />);
+    expect(words()).not.toContain(line);
+    rerender(<ProofCard proof={sums(HAND.slice(0, 9))} test={against(50, HAND.slice(0, 9))} now={NOW} onOpen={() => {}} />);
+    expect(words()).not.toContain(line);
+  });
+
   it('says a pass as a record and not a promise', () => {
     card(marked('passed', { mayClaim: true }));
     expect(words()).toContain('Passed so far');
@@ -245,6 +262,13 @@ describe('On the page', () => {
     expect(proofCard()).toBeNull();
     expect(words()).not.toContain('Could not load the ideas');
     expect(words()).not.toContain("from today's list");
+  });
+
+  it('says on the page that they are behind the average scanned stock, by the gap its own row prints', async () => {
+    await page(reply({ proof: PROOF, scoreTest: testScore(HAND.map((one) => ({ ...one, scan_return_20d: 5 })), null) }));
+    expect(proofCard()!.textContent).toContain('They are 2.0 points behind the average scanned stock.');
+    const verdict = within(screen.getByRole('region', { name: 'Does the score beat simply holding?' }));
+    expect(verdict.getByText('Average scanned stock').closest('li')?.textContent).toContain('-2.0');
   });
 
   it('opens the list from the card, and Back returns to the page', async () => {

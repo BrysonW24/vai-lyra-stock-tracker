@@ -60,6 +60,8 @@ interface Position {
   currency?: 'USD' | 'AUD' | null;
   /** Lyra has no price for it now: its value, percent and profit are worked from the entry price and say nothing. */
   priceMissing?: boolean;
+  /** There is a price, and the share's splits since the buy could not be read. */
+  splitsUnread?: boolean;
 }
 
 /** A share's price in the currency it trades in; plain dollars when the account does not name one. */
@@ -190,7 +192,7 @@ function PnlBars({ positions, colors, currency }: { positions: Position[]; color
                 <TickerLogo symbol={p.symbol} size={14} />
                 <span className="font-mono text-xs font-bold text-ink-title">{p.symbol}</span>
               </div>
-              <span className="text-xs text-ink-3">No price yet</span>
+              <span className="text-xs text-ink-3">{p.splitsUnread ? 'Not known' : 'No price yet'}</span>
             </div>
             <div className="h-2 w-full rounded-full bg-panel" />
             <div className="flex justify-between mt-0.5 tabular-nums">

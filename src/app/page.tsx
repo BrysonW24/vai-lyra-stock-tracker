@@ -60,6 +60,7 @@ import { getSetupStatus } from '@/lib/setup-status';
 import { onTourNow } from '@/lib/looking-around-server';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
+import { DataUnavailable } from '@/components/DataUnavailable';
 import { SoloCommandLayout } from '@/components/SoloCommandLayout';
 import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
@@ -154,9 +155,10 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // A reader who saved no currency has none: it is said on the page, never filled in as US dollars, and their cash is left out.
   const baseCurrency = constraints?.baseCurrency ?? null;
   const cashAvailable = typeof constraints?.cashAvailable === 'number' && baseCurrency !== null ? constraints.cashAvailable : 0;
-  const currencyNotice = baseCurrency === null && (
-    <CurrencyNotSet holdings={data.portfolio} hasCash={(constraints?.cashAvailable ?? 0) > 0} />
-  );
+  // One that could not be read is said as that, not as "not set". When the whole read failed, the notice above the page says so.
+  const currencyNotice = constraints?.unread
+    ? !data.unavailable && <DataUnavailable what="your cash and currency" />
+    : baseCurrency === null && <CurrencyNotSet holdings={data.portfolio} hasCash={(constraints?.cashAvailable ?? 0) > 0} />;
   // The same day's rate as the first card's total (`data.fx`), so the two figures on this page agree.
   const book = bookTotals(data.portfolio, baseCurrency, cashAvailable, data.fx ?? null);
   const inBase = book.currency === baseCurrency;
@@ -318,7 +320,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'daily-brief', node: <DailyBriefCard data={data} market={marketContext} events={reportDates} /> },
     { id: 'market-story', node: <MarketStoryCard /> },
     calmWidget('economy'),
-    { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} tickers={data.tickers} events={reportDates} riskComfort={constraints ? (constraints.riskComfort ?? null) : undefined} /> },
+    { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} tickers={data.tickers} events={reportDates} riskComfort={constraints ? (constraints.riskComfort ?? (constraints.unread ? undefined : null)) : undefined} /> },
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} run={data.latestRun} demo={data.mode === 'demo'} /> },
     { id: 'countdown', node: <CatalystCountdown events={calendar?.events ?? []} calendarSource={calendar?.source ?? 'sample'} pageMode={data.mode} /> },
     { id: 'evening-briefing', node: <HomeEveningBriefing /> },

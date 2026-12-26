@@ -1,0 +1,8 @@
+{
+  "title": "Copy on Support, and Back from a pretend trade, now work every time",
+  "highlights": [
+    "Pressing Copied on Support copies the address again and says so.",
+    "Back from a pretend trade takes a visitor to the top of Track Record."
+  ],
+  "bump": "patch"
+}

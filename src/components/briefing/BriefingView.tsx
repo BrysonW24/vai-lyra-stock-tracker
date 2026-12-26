@@ -18,6 +18,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { panelClass, panelSoftClass, tagPillClass } from '@/lib/ui';
 import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 import { STORY_TOP_ROOM } from './story-top-room';
+import { holdInView } from '@/components/hold-in-view';
 export { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 
 /** A company Lyra follows, as the reader's list names it. */
@@ -327,9 +328,11 @@ function ItemRow({ item, companies, nested, open, arrived, onToggle }: {
   const style = itemStyle(item);
   const [first, ...more] = item.lyraSymbols;
   const row = useRef<HTMLLIElement>(null);
-  // Again if the row moves group as the reader's own names load, since that draws it anew.
+  // Again if the row moves group as the reader's own names load, since that draws it anew. Held there meanwhile: the
+  // edition's age is said above it a moment after the page is drawn.
   useEffect(() => {
-    if (arrived) row.current?.scrollIntoView?.({ block: 'start' });
+    if (!arrived || !row.current) return;
+    return holdInView(row.current);
   }, [arrived]);
   return (
     <li ref={row} className={`${STORY_TOP_ROOM} ${nested ? 'border-b border-line last:border-b-0' : 'terminal-panel rounded-panel px-4'}`}>

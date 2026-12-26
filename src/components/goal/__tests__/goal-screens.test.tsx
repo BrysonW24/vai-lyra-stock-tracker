@@ -115,6 +115,8 @@ describe('Set a goal', () => {
     type('Add each month', '500');
     expect(text()).toContain('10.1% a year');
     expect(text()).toContain('Growth has to add A$120,000');
+    // The six pictures count from the day the goal was set, so the two rates can differ: each says which it is.
+    expect(text()).toContain("This target needs, from today's money");
     answer.mockResolvedValue({ json: async () => ({ ok: true }) });
     fireEvent.click(screen.getByRole('button', { name: 'Save goal' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/?goal=1#goal'));
