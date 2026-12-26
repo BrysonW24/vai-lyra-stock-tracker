@@ -106,7 +106,7 @@ describe('payloadForStory always sets the previous close', () => {
     expect(out.notes).toEqual([{ kind: 'unread', at: '2027-01-17T12:00:00.000Z' }]);
     expect(noteText(out.notes[0]!, 'Pacific/Auckland')).toBe('News could not be read for Mon 18 Jan.'); // the day in the reader's zone, no UTC label
     expect(noteText(out.notes[0]!, 'America/New_York')).toBe('News could not be read for Sun 17 Jan.');
-    expect(noteText({ kind: 'cut', at: '2027-01-17T12:00:00.000Z', limit: 200 }, 'America/New_York')).toBe('Showing the latest 200 headlines of 200 or more for Sun 17 Jan.');
+    expect(noteText({ kind: 'cut', at: '2027-01-17T12:00:00.000Z', limit: 200 }, 'America/New_York')).toBe('Showing the latest 200 headlines for Sun 17 Jan, and any earlier ones about the companies Lyra follows most closely.');
     expect(logged).toEqual(['market-story: news query failed for 2027-01-17: timeout']);
     expect(out.rows.length).toBeGreaterThan(0);
   });
