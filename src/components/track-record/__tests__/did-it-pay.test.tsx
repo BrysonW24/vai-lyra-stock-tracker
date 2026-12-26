@@ -51,19 +51,34 @@ describe('the answer', () => {
   it('leads with yes, what the pretend money became, and the same money in the fund', () => {
     show(ready(TXN));
     expect(answer()).toContain('Yes.');
-    expect(answer()).toContain('US$1,700 became US$1,863');
+    expect(answer()).toContain('US$1,700 becameUS$1,863');
     expect(answer()).toContain('+9.6% in 60 trading days');
     expect(answer()).toContain('In the Nasdaq-100 fund: US$1,807');
-    expect(plain(screen.getByRole('list', { name: 'Points against the fund' }))).toContain('+3.3Day 60');
+    expect(plain(screen.getByRole('region', { name: 'Points against the fund' }))).toContain('Day 60+3.3');
     expect(screen.getByRole('heading', { name: 'Did it pay?' })).toBeTruthy();
     expect(page()).toContain('TXN · pretend money');
+  });
+
+  it('makes the amount the big figure, with the yes or no in the line above it', () => {
+    show(ready(TXN));
+    const card = screen.getByRole('region', { name: 'Did it pay?' });
+    const amount = within(card).getByText((_, element) => element?.tagName === 'SPAN' && element.children.length === 0 && plain(element) === 'US$1,863');
+    expect(amount.className).toContain('text-figure');
+    expect(within(card).getByText(/^Yes\./).className).not.toContain('text-figure');
+    // The three small figures are boxes of their own, outside the answer's card.
+    expect(card.contains(screen.getByRole('region', { name: 'Points against the fund' }))).toBe(false);
+    cleanup();
+    // With the number of shares not known there is no amount, so the yes stands in its place.
+    show(ready(TXN, { shares: null }));
+    expect(screen.getByText('Yes.').className).toContain('text-figure');
+    expect(answer()).not.toContain('became');
   });
 
   it('counts a split since the buy: ten shares at US$100 sold as a hundred at US$12 is a gain', () => {
     const split = row('NVDA', '2026-11-23T15:00:00Z', 100, { stop_price: 90, target_price: 130, paper_trades: { entry_price: 100, exit_time: '2026-12-11T18:00:00Z', exit_price: 12 } });
     show(ready(split, { trade: pretendTrade(split, NOW, () => [{ date: '2026-12-07', factor: 10, label: '10-for-1' }]) }));
     expect(answer()).toContain('Yes.');
-    expect(answer()).toContain('US$1,000 became US$1,200');
+    expect(answer()).toContain('US$1,000 becameUS$1,200');
     expect(document.querySelector('[aria-label*="after a share split"]')?.getAttribute('aria-label')).toContain('sold at US$12.00 after a share split, drawn as US$120.00');
     cleanup();
     show(ready(split, { trade: pretendTrade(split, NOW, () => null) }));
@@ -75,23 +90,23 @@ describe('the answer', () => {
   it('draws a loss the same way, with no softer words', () => {
     show(ready(MSFT, { shares: 5 }));
     expect(answer()).toContain('No.');
-    expect(answer()).toContain('US$2,000 became US$1,984');
+    expect(answer()).toContain('US$2,000 becameUS$1,984');
     expect(answer()).toContain('-0.8% in 20 trading days');
     expect(answer()).toContain('In the Nasdaq-100 fund: US$2,052');
-    const points = plain(screen.getByRole('list', { name: 'Points against the fund' }));
-    expect(points).toContain('-1.1Day 5');
-    expect(points).toContain('-3.4Day 20');
-    expect(points).toMatch(/Due \d+ JanDay 60/);
+    const points = plain(screen.getByRole('region', { name: 'Points against the fund' }));
+    expect(points).toContain('Day 5-1.1');
+    expect(points).toContain('Day 20-3.4');
+    expect(points).toMatch(/Day 60Due\d+ Jan$/);
   });
 
   it("leads with the reader's own result once sold, and says what came after apart from it", () => {
     show(ready(NVDA), PRICES);
-    expect(answer()).toContain('US$1,820 became US$1,856');
+    expect(answer()).toContain('US$1,820 becameUS$1,856');
     expect(answer()).toContain('+2.0% when you sold');
     expect(answer()).not.toContain('+4.2% when');
     expect(answer()).toContain("After you sold, the share went on to +4.2% by Lyra's latest check.");
-    const points = plain(screen.getByRole('list', { name: 'Points against the fund' }));
-    expect(points).toBe('+0.7Day 5+0.5Sold+1.1If held');
+    const points = plain(screen.getByRole('region', { name: 'Points against the fund' }));
+    expect(points).toBe('Points against the fundDay 5+0.7Sold+0.5If held+1.1');
     // The stop and target are the drawn bar, marked where they sold: 182 and +2.0% is US$185.64.
     expect(screen.getByRole('img', { name: 'Bought at US$182.00, stop US$168.00, target US$196.00, sold at US$185.64' })).toBeTruthy();
     expect(plain(document.querySelector('[data-trade-bar]'))).toBe('Stop US$168.00Target US$196.00SoldTarget reached 18 Dec, after you soldStop not reached by 23 Dec');
@@ -108,7 +123,7 @@ describe('the answer', () => {
     show(ready(soldAfterLastCheck));
     expect(answer()).toContain('+2.0% when you sold');
     expect(answer()).not.toContain('After you sold');
-    expect(plain(screen.getByRole('list', { name: 'Points against the fund' }))).toBe('+0.7Day 5+0.5Sold');
+    expect(plain(screen.getByRole('region', { name: 'Points against the fund' }))).toBe('Points against the fundDay 5+0.7Sold+0.5');
   });
 
   it('says the price of a sale is missing, never "no result yet", and calls nothing due', () => {
@@ -119,8 +134,8 @@ describe('the answer', () => {
     expect(answer()).toContain('Not known');
     expect(answer()).toContain('Sold Fri 11 Dec');
     expect(answer()).toContain('The price of the sale is missing, so Lyra cannot say what it paid');
-    expect(answer()).not.toMatch(/No result yet|Due /);
-    expect(plain(screen.getByRole('list', { name: 'Points against the fund' }))).toBe('+0.7Day 5');
+    expect(page()).not.toMatch(/No result yet|Due/);
+    expect(plain(screen.getByRole('region', { name: 'Points against the fund' }))).toBe('Points against the fundDay 5+0.7');
   });
 
   it('leads with "due since" once the first result\'s day has passed with nothing saved, never a day still to come', () => {
@@ -129,6 +144,7 @@ describe('the answer', () => {
     expect(answer()).toContain('First result due since');
     expect(answer()).toContain('Mon 21 Dec');
     expect(answer()).toContain('Day 7 of 60');
+    expect(plain(screen.getByRole('region', { name: 'When Lyra checks it' }))).toContain('Day 5Duesince 21 Dec');
   });
 
   it('leads with the day of the first result before any is in: when each check is due, and no percentage', () => {
@@ -142,8 +158,8 @@ describe('the answer', () => {
     const meter = screen.getByRole('img', { name: 'Day 2 of 60' });
     expect(meter.querySelector<HTMLElement>('[data-progress-fill]')?.style.width).toBe('3.3%');
     expect([...meter.querySelectorAll<HTMLElement>('[data-progress-tick]')].map((tick) => tick.style.left)).toEqual(['8.3%', '33.3%']);
-    expect(answer()).not.toMatch(/Yes\.|No\.|%/);
-    expect(plain(screen.getByRole('list', { name: 'When Lyra checks it' }))).toMatch(/^29 DecDay 5\d+ JanDay 20\d+ MarDay 60$/);
+    expect(page()).not.toMatch(/Yes\.|No\.|%/);
+    expect(plain(screen.getByRole('region', { name: 'When Lyra checks it' }))).toMatch(/^When Lyra checks itDay 5Due29 DecDay 20Due\d+ JanDay 60Due\d+ Mar$/);
     expect(page()).toContain('8 shares at US$250.00');
     expect(page()).not.toContain('One trade cannot show');
   });
@@ -152,7 +168,7 @@ describe('the answer', () => {
     show(ready(NO_INDEX, { shares: 20 }));
     expect(answer()).toContain('Yes.');
     expect(answer()).toContain('No index price, so ahead or behind is not known');
-    expect(screen.queryByRole('list', { name: 'Points against the fund' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Points against the fund' })).toBeNull();
   });
 
   it('never gives an average, a win rate or a verdict on the reason, and says one trade proves nothing', () => {

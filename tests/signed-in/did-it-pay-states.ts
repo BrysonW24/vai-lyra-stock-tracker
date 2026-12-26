@@ -62,20 +62,25 @@ function replies(made: Made): { trade: PretendTradeReply; prices: TradePricesRep
       exit_time: sold ? `${sold}T18:00:00Z` : null, exit_price: made.sale ? made.price * (1 + made.sale[0] / 100) : null,
     },
   };
-  const trade = pretendTrade(row, new Date(now));
+  let trade = pretendTrade(row, new Date(now));
   const days = weekdays(trade.countedFrom, weekdayAgo(1, now));
   const kept = trade.steps.filter((step) => step.state === 'in' && step.dueOn && step.move);
   const anchors = (which: 'pct' | 'indexPct') => [
     ...kept.map((step) => [step.dueOn as string, step.move?.[which] ?? 0] as [string, number]),
     ...(sold && made.sale ? [[sold, made.sale[which === 'pct' ? 0 : 1]] as [string, number]] : []),
   ].sort(([a], [b]) => a.localeCompare(b));
+  // The day the drawn line first closes at the target or the stop, so the page never says neither was reached beside a line that did.
+  const own = path(days, anchors('pct'), 1.4);
+  const firstAt = (reached: (price: number) => boolean) => days.find((_, at) => reached(made.price * (1 + own[at] / 100))) ?? null;
+  const { stop, target } = made;
+  trade = pretendTrade({ ...row, stop_reached_on: stop ? firstAt((price) => price <= stop) : null, target_reached_on: target ? firstAt((price) => price >= target) : null }, new Date(now));
   const line = (symbol: string, paid: number, pcts: number[]): PriceLine => ({
     state: 'ready', symbol, source: 'Yahoo Finance', from: { on: days[0], price: paid }, to: days[days.length - 1], lastDayFinished: true,
     points: days.map((on, at) => ({ on, price: paid * (1 + pcts[at] / 100), pct: pcts[at] })),
   });
   return {
     trade: { state: 'ready', trade, shares: made.shares, cameFrom: 'stock_page', fundPaid: 600 },
-    prices: { state: 'ready', share: line(made.symbol, made.price, path(days, anchors('pct'), 1.4)), index: line('QQQ', 600, path(days, anchors('indexPct'), 0.6)) },
+    prices: { state: 'ready', share: line(made.symbol, made.price, own), index: line('QQQ', 600, path(days, anchors('indexPct'), 0.6)) },
   };
 }
 
@@ -87,9 +92,9 @@ const serve = (made: Made, pricesWait?: Promise<void>) => async (page: Page) => 
     await route.fulfill({ json: replies(made).prices });
   });
 };
-const shows = (words: string) => async (page: Page) => {
+const shows = (...words: string[]) => async (page: Page) => {
   await expect(page.getByRole('heading', { name: 'Did it pay?' })).toBeVisible();
-  await expect(page.getByText(words).first()).toBeVisible({ timeout: 30_000 });
+  for (const each of words) await expect(page.getByText(each).first()).toBeVisible({ timeout: 30_000 });
   // The daily prices come after the trade, so the picture is waited for.
   await expect(page.getByText('Reading the daily prices')).toHaveCount(0);
 };
@@ -107,7 +112,7 @@ export const HELD_AND_SOLD = [
 export const DID_IT_PAY_STATES = [
   {
     // It paid, and beat the fund. Dark at every width: the washed gap is judged in a small space.
-    name: 'did-it-pay-paid', path: PATH, user, darkToo: true, open: shows(ONE_TRADE),
+    name: 'did-it-pay-paid', path: PATH, user, darkToo: true, open: shows(ONE_TRADE, 'Target reached'),
     before: serve(PAID),
   },
   {
