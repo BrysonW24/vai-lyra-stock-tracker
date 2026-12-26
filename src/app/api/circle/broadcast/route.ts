@@ -11,7 +11,7 @@ import { ClaimUnanswered, confirmedEmail, goalChecks } from '@/lib/circle/goal-c
 import { goalCard } from '@/lib/circle/goal-own-price';
 import { drawGoalPicture } from '@/lib/circle/goal-picture';
 import { readGoalIdeaRows, readStanding } from '@/lib/circle/goal-read';
-import { sendGoalMessages } from '@/lib/circle/goal-send';
+import { goalPage, sendGoalMessages } from '@/lib/circle/goal-send';
 import { shortReadsIo } from '@/lib/circle/short-reads';
 import { getDashboardData } from '@/lib/data';
 import { circleConfigFromEnv, circleIsOn } from '@/lib/circle/handle';
@@ -102,8 +102,9 @@ export async function POST(request: NextRequest) {
       const client = createSupabaseServiceClient();
       if (!client) return refuse('not_configured', 503);
       const checks = goalChecks({ store: new CircleStore(), client, emailOf: (userId) => confirmedEmail(client, userId), withoutStore: GOAL_RULE_STANDS });
+      const nowMs = Date.now();
       const sent = await sendGoalMessages(
-        Date.now(),
+        nowMs,
         {
           client,
           claims: checks.claims,
@@ -122,7 +123,7 @@ export async function POST(request: NextRequest) {
       // Counts and outcomes only.
       const told = { ...sent, ...checks.used() };
       console.info(JSON.stringify({ at: 'goal.message', ...told }));
-      return NextResponse.json({ ok: true, ...told });
+      return NextResponse.json({ ok: true, ...told, page: goalPage(told, nowMs) });
     }
     if (body.audience === 'accounts') {
       const client = createSupabaseServiceClient();

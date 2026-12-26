@@ -84,6 +84,12 @@ if (status === 'too_early') {
   console.log("circle-read: this firing is before the read's Sydney time - a later firing sends it.");
   process.exit(0);
 }
+// Somebody's goal message could not be made or sent. The app says `page: true` at the day's last firing only.
+if (goal && res.status === 200 && typeof page === 'boolean') {
+  console.log(`::${page ? 'error' : 'warning'}::circle-read: a goal message could not be made or sent. The app's own log says why.${page ? '' : ' A later firing tries again.'}`);
+  if (page || status === 'rule_stands') process.exit(page ? 1 : 0);
+  // Anything else that went wrong at this firing is still told below.
+}
 // `why` is about one person and this log is public, so it only tells the two cases apart and is never printed.
 if (status === 'rule_stands' && result.why) {
   console.log("::warning::circle-read: no goal message was sent: nobody was due. The app's own log says why.");
