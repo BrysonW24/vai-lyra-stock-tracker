@@ -70,6 +70,17 @@ describe('PaperAccountPanel figures', () => {
     expect(screen.queryByRole('region', { name: 'Where it sits' })).toBeNull();
   });
 
+  it('draws no bar when a move in the exchange rate takes what is free under zero, and none of its own for a part of a cent', () => {
+    const at = (equity: number) => render(<PaperAccountPanel account={{ ...account, currency: 'AUD', equity, marketValue: 5_089.8 }} {...props} />);
+    const under = at(5_000);
+    expect(screen.queryByRole('region', { name: 'Where it sits' })).toBeNull();
+    expect(under.container.textContent).toContain('A$5,000.00');
+    expect(under.container.textContent).not.toContain('Free');
+    under.unmount();
+    at(5_089.799);
+    expect(screen.getByRole('img', { name: 'Where the pretend money sits. Shares A$5,090.' })).toBeTruthy();
+  });
+
   it('gives the worth and the change to the cent', () => {
     const words = render(<PaperAccountPanel account={{ ...account, currency: 'USD', equity: 4998 }} {...props} />).container.textContent ?? '';
     expect(words).toContain('US$4,998.00-US$2.00 since you started');
