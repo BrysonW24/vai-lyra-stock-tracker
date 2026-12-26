@@ -8,7 +8,7 @@ export interface SentBuy {
   symbol: string;
   quantity: number;
   token: string;
-  /** When it can no longer be on its way: the reply came, or the time for one has passed. */
+  /** When it can no longer be on its way: Lyra said how it ended, or the time for a reply has passed. */
   settledAt: number;
 }
 
@@ -37,16 +37,19 @@ function write(next: Record<string, SentBuy>): void {
   }
 }
 
-/** Kept from before the buy is sent, so a page that is loaded again still knows of it. */
-export function keepBuy(buy: SentBuy, reply: Promise<unknown>): void {
+/**
+ * Kept from before the buy is sent, so a page that is loaded again still knows of it. `ended` is true when the reply
+ * says for certain how it ended.
+ */
+export function keepBuy(buy: SentBuy, ended: Promise<boolean>): void {
   write({ ...read(), [buy.symbol]: buy });
-  onTheirWay.set(buy.symbol, reply);
-  void reply.then((answer) => {
-    if (onTheirWay.get(buy.symbol) !== reply) return;
+  onTheirWay.set(buy.symbol, ended);
+  void ended.then((sure) => {
+    if (onTheirWay.get(buy.symbol) !== ended) return;
     onTheirWay.delete(buy.symbol);
-    // Any reply ends it. With none the server may still be at work, so its time has to pass.
+    // Without a sure answer (none, a gateway's page, a save cut off) the save may still land, so its time has to pass.
     const kept = unansweredBuy(buy.symbol);
-    if (answer && kept?.id === buy.id) write({ ...read(), [buy.symbol]: { ...kept, settledAt: Date.now() } });
+    if (sure && kept?.id === buy.id) write({ ...read(), [buy.symbol]: { ...kept, settledAt: Date.now() } });
   });
 }
 

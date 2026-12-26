@@ -148,11 +148,11 @@ async function buildOrder(symbol: string, quantity: number, orderedAt: Date, now
   const name = symbol.trim().toUpperCase();
   const history: { prices: DailyPriceSeries | null } = { prices: null };
   const data = await getDashboardData({ symbol: name, receive: (series) => { history.prices = series; } });
-  if (data.unavailable) return 'Lyra could not read its scan just now, so try again.';
+  if (data.unavailable) return { reason: 'Lyra could not read its scan just now, so try again.' };
   const signal = data.signals.find((row) => row.symbol === name);
   const why = whyNotTry(signal, name, now);
-  // A price missing just now, or a scan that was not read, can be there a moment later. The rest wait for the next scan.
-  if (why) return { reason: why.reason, ...(why.kind === 'no_price' || data.unavailable ? {} : { wait: true as const }) };
+  // A price missing just now can be there a moment later. The rest wait for the next scan.
+  if (why) return { reason: why.reason, ...(why.kind === 'no_price' ? {} : { wait: true as const }) };
   const [price, currency, priceDay] = [markPrice(signal), tradingCurrency(name), signal ? priceDayOf(signal) : null];
   if (!signal || !currency || !priceDay) return { reason: `Lyra has no price for ${name} right now.` };
   const intent = buildPaperOrderIntent({ userId: 'local', symbol: name, side: 'buy', quantity, referencePrice: price, signalSnapshot: { ...snapshotOf(signal), priceDay, reasons: reasonsShown(signal) }, evidenceRefs: [], now: orderedAt });

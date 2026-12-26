@@ -85,6 +85,17 @@ async function post<T>(body: unknown): Promise<{ status: number; answer: T | Ref
   }
 }
 
+/**
+ * Whether a reply to a buy says for certain how it ended. One with no words of Lyra's own does not, since a timeout can
+ * come after the save, and nor does a failure part way or a save Lyra is not sure of.
+ */
+function saysHowItEnded(reply: { status: number; answer: Extract<PaperTryFill, { ok: true }> | Refused } | null): boolean {
+  if (!reply) return false;
+  if (reply.answer.ok) return true;
+  const refused = reply.answer as Extract<PaperTryFill, { ok: false }> & Refused;
+  return Boolean(refused.reason) && (reply.status < 500 || reply.status === 503) && refused.saved !== 'unsure';
+}
+
 export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol: string; cameFrom: PaperIdea['cameFrom']; plan?: PlanToTry; onClose: () => void }) {
   const [step, setStep] = useState<Step>({ at: 'reading' });
   const [picked, setPicked] = useState<number | null>(null);
@@ -190,7 +201,7 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
       upTo: size.amount === null ? size.costOwn : Math.max(size.costOwn, size.amount / perUnit),
       idea: { cameFrom, ...(stopPrice ? { stopPrice } : {}), ...(targetPrice ? { targetPrice } : {}) },
     });
-    keepBuy({ ...order, settledAt: Date.now() + ANSWER_LIMIT_MS }, answer);
+    keepBuy({ ...order, settledAt: Date.now() + ANSWER_LIMIT_MS }, answer.then(saysHowItEnded));
     const reply = await answer;
     // Closed before the answer: nobody saw it, so the sheet finds out when it is opened again.
     if (!here.current) return;
@@ -202,7 +213,7 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
       setTrouble({ look: true, said: { headline: 'Lyra did not get an answer.', lines: ['Check your practice account before you try again.'] } });
     } else {
       const refused = reply.answer as Extract<PaperTryFill, { ok: false }> & Refused;
-      const look = reply.status >= 500 && reply.status !== 503 || refused.saved === 'unsure';
+      const look = !saysHowItEnded(reply);
       if (!look) forgetBuy(name);
       const said = { headline: refused.reason!, lines: refused.blocking?.map((check) => check.detail) };
       if (refused.signIn) setStep({ at: 'stopped', signIn: true, said });

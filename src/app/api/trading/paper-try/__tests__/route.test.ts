@@ -449,8 +449,11 @@ describe('when it cannot be done', () => {
   });
 
   it('says a scan that was not read was not read, and never that there is none', async () => {
+    const { order, token } = await check();
     db.scan = 'unread';
     expect(await offer()).toMatchObject({ ok: false, reason: 'Lyra could not read its scan just now, so try again.' });
+    // The same for a buy: nothing was bought, so nobody is sent to look for a trade.
+    expect(await ask({ action: 'buy', id: order.id, symbol: order.symbol, quantity: order.quantity, token, idea })).toMatchObject({ ok: false, reason: 'Lyra could not read its scan just now, so try again.' });
   });
 
   it('sends nobody to look for a trade when the first tap breaks, and does when a buy breaks', async () => {
