@@ -166,6 +166,8 @@ export const WINNER_TEST = {
   companies: 991,
   /** The same test for picking the most volatile stocks and nothing else. */
   volatilityLift: 1.4,
+  /** The day this result is from: the registry's own `as_of`. */
+  asOf: '2026-08-03',
 } as const;
 
 /** The plain bar's height beside the model's, which is drawn full height. */

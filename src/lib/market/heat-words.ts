@@ -2,6 +2,7 @@
  * What a heat map says and how it colours (chart-heat-map-v3.html), for the market's map and for Portfolio's. Pure, and
  * apart from the market's own data so a card on a phone does not load the sector table.
  */
+import { DAY_NOT_KNOWN } from '@/lib/home-words';
 import { formatMove, moveSide } from '@/lib/updates/flat-band';
 
 /** What several names did together: their worth now against their worth at the close before. Names with no move are left out of both. */
@@ -39,6 +40,9 @@ export const titled = (name: string, when: string) => (when === 'last session' ?
 
 /** The day beside a move in a row, "Thu" for "on Thursday": at 320 the whole word leaves the ticker no room. The card's title says it in full. */
 export const rowDay = (when: string) => when.replace(/^on (\w{3})\w*day$/, '$1');
+
+/** Under a price with no move for the map's day: the day that price is from. */
+export const priceFrom = (day: string | null) => (day ? `Price from ${day}` : DAY_NOT_KNOWN);
 
 export type Shade = 'up-strong' | 'up' | 'flat' | 'down' | 'down-strong';
 

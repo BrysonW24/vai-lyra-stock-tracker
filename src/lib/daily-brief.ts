@@ -115,7 +115,16 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
   const vix = market.vixPrice;
   // Sample market figures are examples, not today's market: the sentence says so itself, so a
   // brief read on its own never restates them as fact (row 454, V4-129).
-  const figures = marketRead ? `${nasdaq != null ? ` - Nasdaq ${formatSignedPercent(nasdaq)}` : ''}${vix != null ? `, VIX ${vix.toFixed(1)}` : ''}` : '';
+  const read = [
+    ...(nasdaq != null ? [{ words: `Nasdaq ${formatSignedPercent(nasdaq)}`, day: market.days?.nasdaq }] : []),
+    ...(vix != null ? [{ words: `VIX ${vix.toFixed(1)}`, day: market.days?.vix }] : []),
+  ];
+  // Real figures name their exchange's own day and whose they are: once where they share a day, else one by one.
+  const dated = (day: string | undefined) => (formatSessionDay(day) ? `on ${formatSessionDay(day)}` : '(day not known)');
+  const oneDay = read.every((each) => each.day === read[0]?.day);
+  const words = market.source !== 'live' ? read.map((each) => each.words).join(', ')
+    : `${oneDay ? `${read.map((each) => each.words).join(', ')} ${dated(read[0]?.day)}` : read.map((each) => `${each.words} ${dated(each.day)}`).join(', ')}, from Yahoo Finance`;
+  const figures = marketRead && read.length > 0 ? ` - ${words}` : '';
   lines.push({
     label: 'Market',
     text: !marketRead

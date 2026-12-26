@@ -30,6 +30,8 @@ export interface HeatName extends MapItem {
   price: number;
   /** Percent on the latest session, or null when it is not known for that day. */
   move: number | null;
+  /** The day of its own price, "Tue 22 Dec", which can be before the map's. Null when it is not known. */
+  priceDay: string | null;
   group: GroupId;
 }
 
@@ -45,6 +47,8 @@ export interface UnsizedName {
   symbol: string;
   company: string;
   price: number;
+  /** The day of that price, or null when it is not known. */
+  priceDay: string | null;
   group: GroupId;
   /** Why it has no company value, in words. */
   why: string;
@@ -78,7 +82,8 @@ export function heatMarket(rows: readonly ScanListRow[], signals: readonly Signa
   const unsized: UnsizedName[] = [];
   for (const row of rows) {
     const group: GroupId = sectorOf(row.symbol)?.id ?? NO_SECTOR.id;
-    const said = { symbol: row.symbol, company: row.companyName, price: row.price, group };
+    const own = sessionOf(row.symbol);
+    const said = { symbol: row.symbol, company: row.companyName, price: row.price, priceDay: own && dayLabel(own.day), group };
     const { value, reason } = row.companyValue;
     if (value === null) unsized.push({ ...said, why: NO_FIGURE_WORDS[reason] });
     else names.push({ ...said, key: row.symbol, name: row.symbol, weight: value, move: onLatest.includes(row) ? row.dayMove : null });

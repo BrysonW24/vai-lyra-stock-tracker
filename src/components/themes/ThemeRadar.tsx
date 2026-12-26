@@ -121,7 +121,7 @@ export function ThemeRadar({ themes, newest = [], turning = { status: 'none' }, 
             return (
               <li key={event.id} className="border-b border-line last:border-0">
                 <details>
-                  {/* The render's row: what happened, then the theme and who put the money in, then the day. The full story and its source open under it. */}
+                  {/* The render's row: what happened, then the theme and who put the money in, then the day. Its source is on the row, and the full story opens under it. */}
                   <summary className="flex min-h-11 cursor-pointer list-none items-center gap-[12px] py-[10px] hover:bg-well [&::-webkit-details-marker]:hidden">
                     <IconTile group="discover" icon={Banknote} row />
                     <span className="min-w-0 flex-1 break-words">
@@ -136,11 +136,11 @@ export function ThemeRadar({ themes, newest = [], turning = { status: 'none' }, 
                         )}
                       </span>
                       <span className="mt-0.5 block text-xs text-ink-3">{themeWords(themes.find((t) => t.slug === event.theme)?.name ?? event.theme)} · {event.actor}</span>
+                      <span className="mt-0.5 block text-xs text-ink-3">{capitalEventSource(event)}</span>
                     </span>
                     <time className="shrink-0 text-right text-body font-semibold text-ink" dateTime={event.date}>{newsDay(event.date)}</time>
                   </summary>
-                  <p className="text-sub text-ink-2">{event.summary}</p>
-                  <p className="pb-3 pt-1 text-xs text-ink-3">{capitalEventSource(event)}</p>
+                  <p className="pb-3 text-sub text-ink-2">{event.summary}</p>
                 </details>
               </li>
             );

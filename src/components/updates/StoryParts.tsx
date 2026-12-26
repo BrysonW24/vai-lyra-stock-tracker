@@ -65,13 +65,15 @@ export function StoryPartsView({ story, today }: { story: Story; today: string }
           agree.facts.map((fact) => {
             const sources = sourcesOf(fact);
             // A reported line says when it was published, beside who published it.
-            const published = publishedWords(fact, story.timeZone);
+            // With no published time, the day Lyra read it.
+            const readAt = fact.source.readAt ?? fact.observedAt;
+            const day = publishedWords(fact, story.timeZone) || (readAt && Number.isFinite(Date.parse(readAt)) ? `read ${dayLabel(localDayIso(new Date(readAt), story.timeZone))}` : '');
             return (
               <li key={fact.id} className="flex min-h-[44px] items-center gap-3 border-t border-line py-[10px] first:border-t-0">
                 <CheckDots passed={sources.length} total={sources.length} quiet />
                 <div className="min-w-0">
                   <p className="text-sub text-ink">{fact.text}</p>
-                  <p className="text-xs text-ink-3">{[sources.join(', '), published].filter(Boolean).join(' · ')}</p>
+                  <p className="text-xs text-ink-3">{[sources.join(', '), day].filter(Boolean).join(' · ')}</p>
                 </div>
               </li>
             );

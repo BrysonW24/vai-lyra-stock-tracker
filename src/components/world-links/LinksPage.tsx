@@ -38,7 +38,7 @@ export function LinksPage({ map, start }: { map: Links; /** The chart a link in 
   const hubs = HUBS.filter((id) => map.charts[id]);
   const centre = of ?? hubs[0] ?? Object.keys(map.charts)[0]!;
   const to = `to ${dayLabel(map.through)}`;
-  const sub = tab === 'long' ? '18 months ahead' : tab === 'month' ? `Since ${monthLabel(map.since)}, ${to}` : `Past year, ${to}`;
+  const sub = tab === 'long' ? `18 months ahead, on ten years ${to}` : tab === 'month' ? `Since ${monthLabel(map.since)}, ${to}` : `Past year, ${to}`;
   const chips = (hubs.includes(centre) ? hubs : [centre, ...hubs]).map((id) => ({ value: id, label: map.charts[id]!.short }));
   return (
     <>

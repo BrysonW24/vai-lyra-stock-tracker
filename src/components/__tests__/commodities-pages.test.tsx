@@ -94,7 +94,7 @@ describe('/commodities/[slug]', () => {
   const [first, second] = companiesExposedTo('Copper');
 
   it('opens copper with no price card, and lists the scanned companies on a link that uses it', async () => {
-    serve(visitor([stored(first!.symbol, { close: 120, priceChange1d: 2, priceDay: '2026-12-23', priceFinal: false }), stored(second!.symbol, { close: 50, priceChange1d: Number.NaN }), stored('NOTEXPOSED', { close: 9 })]), {
+    serve(visitor([stored(first!.symbol, { close: 120, priceChange1d: 2, priceDay: '2026-12-23', priceFinal: false }), stored(second!.symbol, { close: 50, priceChange1d: Number.NaN, priceDay: '2026-12-22' }), stored('NOTEXPOSED', { close: 9 })]), {
       status: 'ok',
       prices: { Gold: GOLD },
     });
@@ -109,8 +109,9 @@ describe('/commodities/[slug]', () => {
     // The move names its day, and the foot names whose prices these are.
     expect(rows[0]!.textContent).toContain('+2.0% today');
     expect(screen.getByText(/not from filings · Their prices: Yahoo Finance ·$/)).toBeTruthy();
-    // The stored row with no day change shows its price and no move.
+    // The stored row with no day change shows its price, that price's day and no move.
     expect(rows[1]!.textContent).toContain('$50.00');
+    expect(rows[1]!.textContent).toContain('Price from Tue 22 Dec');
     expect(rows[1]!.textContent).not.toMatch(/%/);
   });
 

@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ThemeRadar } from '@/components/themes/ThemeRadar';
-import { getCapitalEvents, getThemes } from '@/lib/world-radar';
+import { capitalEventSource, getCapitalEvents, getThemes } from '@/lib/world-radar';
 
 afterEach(cleanup);
 
@@ -13,6 +13,8 @@ describe('newest capital news', () => {
     const view = render(<ThemeRadar themes={getThemes()} newest={newest} />);
     const rows = () => view.container.querySelectorAll('time').length;
     expect(rows()).toBe(3);
+    // Who each is from is on the closed row, not behind the press.
+    view.container.querySelectorAll('summary').forEach((row, i) => expect(row.textContent).toContain(capitalEventSource(newest[i]!)));
     fireEvent.click(screen.getByRole('button', { name: `Show ${newest.length - 3} more` }));
     expect(rows()).toBe(newest.length);
     fireEvent.click(screen.getByRole('button', { name: 'Show fewer' }));

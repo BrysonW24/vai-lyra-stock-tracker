@@ -20,6 +20,14 @@ describe('the daily brief', () => {
     expect(brief.lines.find((line) => line.label === 'Market')?.text).toMatch(/^Neutral backdrop/);
   });
 
+  it("gives a live market figure its exchange's day and its source, once where they share a day", () => {
+    const text = (days: { nasdaq?: string; vix?: string }) =>
+      buildDailyBrief(demoDashboardData, { ...demoMarketContext, source: 'live', regime: 'neutral', nasdaqChangePct: 0.8, vixPrice: 16.2, days }).lines.find((line) => line.label === 'Market')?.text;
+    expect(text({ nasdaq: '2026-12-23', vix: '2026-12-23' })).toMatch(/, VIX 16\.2 on Wed 23 Dec, from Yahoo Finance\.$/);
+    expect(text({ nasdaq: '2026-12-23', vix: '2026-12-22' })).toMatch(/ on Wed 23 Dec, VIX 16\.2 on Tue 22 Dec, from Yahoo Finance\.$/);
+    expect(text({})).toMatch(/, VIX 16\.2 \(day not known\), from Yahoo Finance\.$/);
+  });
+
   const watched = (symbol: string, triggerState: WatchlistRow['triggerState'], distanceToTarget: number): WatchlistRow => ({
     ...demoDashboardData.watchlist[0],
     symbol,

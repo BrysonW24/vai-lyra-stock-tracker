@@ -77,6 +77,7 @@ describe('the example score and the test figures', () => {
   it("holds the winner test against the registry's own record", () => {
     const record = JSON.parse(readFileSync(join(root, 'lyra-evals/model-registry.json'), 'utf8')).north_star.current;
     expect(WINNER_TEST.lift).toBe(record.value);
+    expect(WINNER_TEST.asOf).toBe(record.as_of);
     expect([WINNER_TEST.low, WINNER_TEST.high]).toEqual(record.ci90);
     const table = readFileSync(join(root, 'lyra-evals/MODEL-REGISTRY.md'), 'utf8');
     expect(table).toContain(`${WINNER_TEST.topPct}% doublers vs ${WINNER_TEST.allPct}% random`);
