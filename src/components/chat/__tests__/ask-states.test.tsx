@@ -81,6 +81,7 @@ describe('when an answer fails', () => {
     await ask('Which names are strongest today?');
     expect(await screen.findByText('Lyra could not answer just now.')).toBeTruthy();
     expect(screen.getByText('Your question is kept.')).toBeTruthy();
+    expect(screen.getByText('The day, already written').closest('a')!.getAttribute('href')).toBe('/updates');
     expect(screen.getAllByText('Which names are strongest today?')).toHaveLength(1);
     const again = screen.getByText('Try again', { selector: 'button' });
     expect(again.className).toContain('w-full');
@@ -95,6 +96,9 @@ describe('when an answer fails', () => {
     await ask('Which names are strongest today?');
     expect(await screen.findByText('You have used your free answers for now')).toBeTruthy();
     expect(screen.queryByText('Lyra could not answer just now.')).toBeNull();
+    // It may be the day's share that is used, so it never promises more each minute.
+    expect(screen.queryByText(/each minute/)).toBeNull();
+    expect(screen.getByText(/^If today's share is used up, it starts again at /)).toBeTruthy();
     expect(screen.getByText('Use my own AI key').closest('a')!.getAttribute('href')).toBe('/account/ai');
     expect(screen.getByText("Today's scan").closest('a')!.getAttribute('href')).toBe('/radar');
     expect(screen.getByText('The day, already written').closest('a')!.getAttribute('href')).toBe('/updates');

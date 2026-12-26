@@ -13,7 +13,7 @@ const ideaState = (name: string, question: string, text: string, label: string, 
     await page.route('**/api/ai/chat', (route) => route.fulfill({ json: {
       ok: true, text,
       idea: {
-        symbol: 'NVDA', company: 'NVIDIA', price: 'US$100.00', move: { text: '+1.8% on Wednesday', tone: 'up' },
+        symbol: 'NVDA', company: 'NVIDIA', price: 'US$100.00', move: { text: '+1.8% Wed', tone: 'up' },
         groups: [
           { label: 'Against', lines: [{ fact: 'Its biggest fall in the past year was 23%, July to October', source: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo)' }] },
           { label: 'For', lines: [{ fact: "A strong setup on Lyra's scan", source: "Lyra's scan, Wed 23 Dec" }, { fact: 'Volume 2.1 times its 20-day average', source: "Lyra's scan, Wed 23 Dec" }] },

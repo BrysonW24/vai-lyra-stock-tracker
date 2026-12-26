@@ -6,6 +6,7 @@ describe('what Confirm will write, for a sale', () => {
 
   it('says it is a sale, at the typed shares and price, and that it places no order', () => {
     expect(willRecord(sale)).toBe("Records a sale of 10 shares at $180, with today's date: a sale you made, and no order is placed.");
+    expect(willRecord({ ...sale, typedPrice: 182.4 })).toContain('10 shares at $182.40,');
   });
 
   it('names a typed fee as taken off, and a typed day', () => {
