@@ -1,0 +1,7 @@
+{
+  "title": "Home's goal card says when it could not be read",
+  "highlights": [
+    "When your goal or cash cannot be read, the goal card on Home says so. Before, it could say you had no goal or nothing saved."
+  ],
+  "bump": "patch"
+}

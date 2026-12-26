@@ -162,6 +162,9 @@ function Dots({ plot, held, picked, onPick, onGroup, signals, mode, top }: Share
   );
 }
 
+/** Where the profit under a price is from, and the months it covers. */
+const PROFIT_FROM = 'Profit: SEC filings, last 12 months';
+
 /** The same names in words: the corner's, then every other one behind a row. */
 function Names({ plot, group, signals, mode, top, short }: Shared & { plot: StockDots; group: ScanGroup | null; top: ReactNode; short: boolean }) {
   const [all, setAll] = useState(false);
@@ -255,12 +258,20 @@ export function ScanCard({
       </section>
     );
   }
-  if (view === 'list') return <Names plot={plot} group={group} top={top} short={short} {...shared} />;
+  if (view === 'list') {
+    return (
+      <div className="grid gap-[12px]">
+        <Names plot={plot} group={group} top={top} short={short} {...shared} />
+        {/* The prices are credited at the foot of the page; what each profit is from is said here. */}
+        {short ? null : <SourceLine source={PROFIT_FROM} />}
+      </div>
+    );
+  }
   return (
     <div className="[container-type:inline-size]">
       <Dots plot={plot} held={held} picked={picked} onPick={onPick} onGroup={onGroup} top={top} {...shared} />
       <div className="mt-[12px]">
-        <SourceLine source={`${source} · Profit: SEC filings, last 12 months`} />
+        <SourceLine source={`${source} · ${PROFIT_FROM}`} />
       </div>
     </div>
   );

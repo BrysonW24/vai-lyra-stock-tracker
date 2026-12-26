@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarEvent } from '@/lib/calendar';
 import { demoDashboardData } from '@/lib/demo-data';
-import { goalIdea, ideaCount, ideaResults } from '@/lib/goal-next-idea';
+import { goalIdea, ideaCount, ideaCountFrom, ideaResults } from '@/lib/goal-next-idea';
 import type { SignalRow } from '@/types/scanner';
 
 const base = demoDashboardData.signals[0]!;
@@ -24,6 +24,15 @@ describe('the count beside the idea', () => {
     expect(ideaCount({ ...counted, measured: 1, rose: 1 })).toBe('1 of 1 strong setup rose above costs in 20 trading days');
     for (const state of ['none', 'unread', 'not_kept', 'not_counted'] as const) expect(ideaCount({ state })).toBeNull();
     expect(ideaCount(undefined)).toBeNull();
+  });
+});
+
+describe('where the count is from', () => {
+  it('names the prices and the newest setup, says when that day is not known, and is absent with no count', () => {
+    expect(ideaCountFrom(counted)).toBe('Counted on Yahoo Finance prices, newest setup 1 Dec 2026');
+    expect(ideaCountFrom({ ...counted, newest: null })).toBe('Counted on Yahoo Finance prices, newest day not known');
+    expect(ideaCountFrom({ state: 'unread' })).toBeUndefined();
+    expect(ideaCountFrom(undefined)).toBeUndefined();
   });
 });
 

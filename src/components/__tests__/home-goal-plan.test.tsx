@@ -88,6 +88,49 @@ describe('the goal card on Home by default', () => {
     expect(await alsoOn()).toEqual(['goal-cockpit']);
     at.saved = { state: 'none' };
     expect(await alsoOn()).toBeNull();
+    // A failed read is not "no goal": the card stays, and says so.
+    at.saved = { state: 'unread' };
+    expect(await alsoOn()).toEqual(['goal-cockpit']);
+  });
+});
+
+describe("Home's goal card when a read failed", () => {
+  const settings = { fromProfile: true, baseCurrency: 'AUD', cashAvailable: 86_400, goalTargetAmount: null };
+  it.each([
+    ['the goal', { state: 'unread' }, settings],
+    ['the settings that keep an older dollar goal', { state: 'none' }, { unread: true }],
+    ['only the older dollar goal', { state: 'none' }, { ...settings, goalUnread: true }],
+  ])('says %s could not be read, with Try again, and offers no goal to set over it', async (_what, saved, money) => {
+    Object.assign(at, { saved, money });
+    const said = await cardText();
+    expect(said).toContain('Your goal could not be read just now.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(said).not.toMatch(/No goal set|Set a goal|Change goal|Sign in/);
+  });
+  it('draws no progress toward the older dollar figure while the goal itself is unread', async () => {
+    Object.assign(at, { saved: { state: 'none' }, money: { ...settings, goalTargetAmount: 250_000 } });
+    expect(await cardText()).toContain('Towards');
+    expect(screen.getByRole('progressbar', { name: 'Towards your goal' })).toBeTruthy();
+    cleanup();
+    Object.assign(at, { saved: { state: 'unread' } });
+    const said = await cardText();
+    expect(said).toContain('Not read just now');
+    expect(said).not.toContain('Towards');
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByText(/^\d+%$/)).toBeNull();
+  });
+  it('still says there is no goal when that is what was read', async () => {
+    Object.assign(at, { saved: { state: 'none' }, money: settings });
+    const said = await cardText();
+    expect(said).toContain('No goal set');
+    expect(said).not.toContain('could not be read');
+  });
+  it('with no holdings and cash that was not read, never says nothing is saved', async () => {
+    Object.assign(at, { empty: true, money: { unread: true } });
+    const said = await cardText();
+    expect(said).toContain('Goal saved');
+    expect(said).toContain('Your cash could not be read just now.');
+    expect(said).not.toMatch(/Nothing saved yet|Add holdings and cash|once your currency is set/);
   });
 });
 
