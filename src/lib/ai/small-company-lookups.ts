@@ -9,19 +9,18 @@
  * - nothing says why a price moved, because Lyra does not record that;
  * - only stored records are used. The bundled samples (gov-awards.ts, insider-flow.ts) are never read here.
  */
-import { sourcedWatchReasons } from '@/components/tickers/what-is-new';
 import { askedNames } from '@/lib/ai/asked-names';
 import { givesOrders, reportsFirst } from '@/lib/ai/news-lines';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
 import { sourceText, usdInWords } from '@/lib/ai/company-research';
 import { meansTicker, riskLine, smallCompanies } from '@/lib/ai/small-company-risk';
-import type { CalendarEvent } from '@/lib/calendar';
 import { formatCurrency, formatSignedPercent } from '@/lib/format';
-import { goalIdea } from '@/lib/goal-next-idea';
 import { dayOfMove } from '@/lib/home-words';
 import type { NewContractList } from '@/lib/ingestion/new-contracts';
 import type { SourcedReason } from '@/lib/ingestion/sourced-reasons';
 import type { IntelligenceDataset } from '@/lib/intelligence-live';
+import { ideaSource, LIMIT_WORDS } from '@/lib/loop/idea';
+import type { CardIdea } from '@/lib/loop/read-idea';
 import { historyWords, type SignalHistory } from '@/lib/outcomes';
 import { isPennyPrice, PENNY_UNDER_USD } from '@/lib/preferences/penny';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
@@ -106,6 +105,8 @@ export interface LookupReads {
   news?: IntelligenceDataset;
   accounts?: Record<string, CompanyReading | null | undefined>;
   history?: Record<string, SignalHistory>;
+  /** The idea Home's goal card shows. Undefined: not asked for, or not read in time. */
+  idea?: CardIdea;
 }
 
 export interface LookupInput {
@@ -114,8 +115,6 @@ export interface LookupInput {
   reads: LookupReads;
   /** The reader has a goal saved in their account. */
   goalSaved: boolean;
-  /** Stored calendar events, or null when they were not really read. */
-  events: readonly CalendarEvent[] | null;
   solo?: boolean;
   now: Date;
 }
@@ -210,7 +209,7 @@ export const LOOKUPS_UNREAD: Lookups = {
   failed: ["Lyra's stored records"],
 };
 
-export function buildLookups({ plan, data, reads, goalSaved, events, solo = false, now }: LookupInput): Lookups {
+export function buildLookups({ plan, data, reads, goalSaved, solo = false, now }: LookupInput): Lookups {
   const lines: string[] = [];
   const read = new Set<string>();
   const failed = new Set<string>();
@@ -346,23 +345,32 @@ export function buildLookups({ plan, data, reads, goalSaved, events, solo = fals
   }
 
   if (plan.topics.includes('goal')) {
-    const today = now.toISOString().slice(0, 10);
-    const sourced = Object.fromEntries(Object.entries(reads.reasons ?? {}).map(([symbol, reasons]) => [symbol, sourcedWatchReasons(reasons)]));
-    const idea = goalSaved ? goalIdea({ data, sourced, history: reads.history?.strong_setup, events, today, now }) : null;
-    if (idea) {
-      const { signal } = idea;
-      read.add('Ones to watch');
-      lines.push(
-        "AN IDEA FROM ONES TO WATCH (chosen by Lyra's code from the scan, not for this goal):",
-        `- ${signal.symbol} (${signal.companyName}): ${scanWords(signal, now)}.`,
-        `- Why ${signal.symbol} is here: ${idea.reasons.map(({ long }) => long).join('; ')}.`,
-        ...(idea.count ? [`- ${idea.count} (Lyra's record).`] : []),
-        ...(idea.results ? [`- ${idea.results} (stored calendar).`] : []),
-      );
-      risk(signal.symbol);
-      lines.push("Home's goal card chooses by another rule, so it can show another name.", 'This one can be tried with pretend money from its own page.', 'Nothing here says it suits the goal or will reach it.');
+    const chosen = reads.idea;
+    if (!goalSaved) {
+      lines.push('GOAL: Lyra sees no saved goal for this reader and has no idea to show for one (a goal can be set on Home).');
+    } else if (!chosen || chosen.state === 'failed') {
+      failed.add("Today's idea");
+      lines.push("GOAL: today's idea could not be read just now: that is unknown, not none.");
+    } else if (chosen.state === 'weekend') {
+      lines.push('GOAL: Lyra shows no new idea at the weekend and looks again on Monday.');
+    } else if (chosen.state === 'none') {
+      read.add("Today's idea");
+      const { lookedAt, unchecked, pricesOn } = chosen;
+      lines.push(`GOAL: Lyra does not have a new idea to show for today${pricesOn ? ` (${lookedAt} companies checked on prices from ${pricesOn}${unchecked > 0 ? `, ${unchecked} more could not be checked` : ''})` : ''}.`);
     } else {
-      lines.push(goalSaved ? 'GOAL: Lyra does not have an idea to show for today.' : 'GOAL: Lyra sees no saved goal for this reader and has no idea to show for one (a goal can be set on Home).');
+      const { idea } = chosen;
+      const { symbol, record } = idea;
+      read.add("Today's idea");
+      lines.push(
+        "TODAY'S IDEA (the one Home's goal card shows, chosen by Lyra's code from the scan and SEC filings, not for this goal):",
+        `- ${symbol} (${idea.company}): ${scanWords(rows.get(symbol), now)}.`,
+        ...(idea.reasons.length ? [`- Why ${symbol} is here: ${idea.reasons.join('; ')}.`] : []),
+        ...(record ? [`- ${record.rose} of ${record.of} setups like this rose after costs in ${record.days} trading days.`, `- ${LIMIT_WORDS[record.mark]}.`] : []),
+        `- What could go wrong with ${symbol}: ${[...idea.risks, ...idea.cautions].join('; ')}.`,
+        `- Sources: ${idea.sources.map(ideaSource).join('; ')}.`,
+      );
+      risk(symbol);
+      lines.push('Nothing here says it suits the goal or will reach it.');
     }
   }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildLookups, lookupPlan, raiseWords, type LookupInput, type LookupReads } from '@/lib/ai/small-company-lookups';
 import { demoDashboardData } from '@/lib/demo-data';
+import type { CardIdea } from '@/lib/loop/read-idea';
 import type { SignalRow } from '@/types/scanner';
 
 const now = new Date('2026-12-26T03:00:00Z');
@@ -21,7 +22,7 @@ const full = {
   history: { strong_setup: { state: 'counted', measured: 58, rose: 41, median: 1, mean: 1, newest: '2026-11-20' }, watchlist_setup: { state: 'none' } },
 } as unknown as LookupReads;
 const look = (question: string, { reads = full, screen = null, ...rest }: Partial<Omit<LookupInput, 'plan'>> & { screen?: string | null } = {}) =>
-  buildLookups({ data: { ...demoDashboardData, mode: 'supabase', signals: [row], portfolio: [], watchlist: [] }, goalSaved: true, events: null, now, ...rest, reads, plan: plan(question, screen)! });
+  buildLookups({ data: { ...demoDashboardData, mode: 'supabase', signals: [row], portfolio: [], watchlist: [] }, goalSaved: true, now, ...rest, reads, plan: plan(question, screen)! });
 
 describe('which questions are looked up', () => {
   it.each([
@@ -109,24 +110,31 @@ describe('what the lookups say', () => {
     expect(text).toContain('does not have a count for small companies alone');
   });
 
-  it('gives Home\'s own next idea for a goal, and none when no goal is saved', () => {
-    const { text } = look('What should I look at for my goal?');
-    expect(text).toContain('RDW (Redwire)');
-    expect(text).toContain('Nothing here says it suits the goal or will reach it.');
+  const GOAL = 'What should I look at for my goal?';
+  const homeShows: CardIdea = { state: 'idea', idea: {
+    symbol: 'RDW', company: 'Redwire', price: null, record: { rose: 41, of: 58, days: 20, moves: null, mark: 'not_passed' }, reasons: ['3 insiders bought US$2.6M'], risks: ['Up 11% in 30 days'], cautions: ['Latest sales not checked'],
+    priced: null, cost: null, sources: [{ about: 'Insiders', source: 'SEC Form 4', on: '2026-12-20' }, { about: 'Price move', source: 'Yahoo Finance', on: '2026-12-23', close: true }],
+  } };
+
+  it('gives the idea Home shows for a goal with its risk and sources, and none when no goal is saved', () => {
+    const { text } = look(GOAL, { reads: { ...full, idea: homeShows } });
+    for (const words of ['RDW (Redwire)', '3 insiders bought US$2.6M', '41 of 58', 'has not passed its market test', 'Up 11% in 30 days; Latest sales not checked', 'Insiders: SEC Form 4, 20 Dec', 'Nothing here says it suits the goal or will reach it.']) expect(text).toContain(words);
     expect(text).toMatch(/^RISK RDW /m);
-    const none = look('What should I look at for my goal?', { goalSaved: false }).text;
+    expect(text).not.toContain('another rule');
+    const none = look(GOAL, { goalSaved: false, reads: { ...full, idea: homeShows } }).text;
     expect(none).toContain('sees no saved goal');
     expect(none).not.toContain('RDW');
   });
 
-  it('passes over a name whose price is too old to be tried, as Home does', () => {
-    const data = { ...demoDashboardData, mode: 'supabase' as const, signals: [{ ...row, priceDay: '2026-12-23' }], portfolio: [], watchlist: [] };
-    expect(look('What should I look at for my goal?', { data }).text).toContain('does not have an idea to show for today');
-  });
-
-  it('never names a holding as the idea', () => {
-    const data = { ...demoDashboardData, mode: 'supabase' as const, signals: [row], watchlist: [], portfolio: [{ ...demoDashboardData.portfolio[0]!, symbol: 'RDW' }] };
-    expect(look('What should I look at for my goal?', { data }).text).not.toContain('RDW');
+  it('never picks one from the scan itself, and says a quiet day, a weekend and a failed read apart', () => {
+    const say = (idea?: CardIdea) => look(GOAL, { reads: { ...full, idea } });
+    expect(say({ state: 'none', lookedAt: 98, unchecked: 2, pricesOn: '2026-12-23' }).text).toContain('does not have a new idea to show for today (98 companies checked on prices from 2026-12-23, 2 more could not be checked)');
+    expect(say({ state: 'weekend' }).text).toContain('no new idea at the weekend');
+    for (const read of [say({ state: 'failed' }), say()]) {
+      expect(read.text).toContain('unknown, not none');
+      expect(read.failed).toContain("Today's idea");
+      expect(read.text).not.toContain('RDW');
+    }
   });
 
   it('says a store that did not load is unknown, never none', () => {

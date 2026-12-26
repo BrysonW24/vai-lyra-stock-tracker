@@ -27,6 +27,7 @@ import { LEVEL_HELD } from '@/lib/alert-status';
 import { getLevelHold } from '@/lib/home-account';
 import { adviceRefusal, asksForAdvice } from '@/lib/ai/advice-question';
 import { buyReply, newIdeaReply, nothingNewReply, notScannedReply } from '@/lib/ai/idea-answer';
+import { readAskIdeas } from '@/lib/ai/idea-live';
 import { asksForIdeas, buyAsk, buyName, notScannedName } from '@/lib/ai/idea-question';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
@@ -308,13 +309,15 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // "What is new on the radar?": one name leads, from Home's own ones to watch. With none today it says so. The model answers only when neither can be told.
+    // "What is new on the radar?": one name leads, by the rule Home's goal card uses. With none today it says so. The model answers only when neither can be told.
     if (last?.role === 'user' && asksForIdeas(last.content)) {
       const data = await getDashboardData().catch(() => null);
       // What the reader holds and watches is known for an account, and for a device that sent its book.
       const mine = !data || !(authenticated || (soloContext && !soloContext.withheld)) ? null
         : [...(authenticated ? [...data.portfolio, ...data.watchlist] : []), ...(soloContext?.holdings ?? []), ...(soloContext?.watchlist ?? [])].map((row) => row.symbol);
-      const reply = data ? (await newIdeaReply(data, mine)) ?? nothingNewReply(data, mine) : null;
+      const now = new Date();
+      const chosen = data?.mode === 'supabase' && !data.unavailable ? await readAskIdeas(authenticated, mine ?? [], now) : null;
+      const reply = data ? (await newIdeaReply(data, mine, chosen, now)) ?? nothingNewReply(data, mine, chosen) : null;
       if (reply) {
         if (authenticated) recordQuestionSignal(last.content);
         return NextResponse.json({ ok: true, ...reply });
@@ -651,7 +654,7 @@ export async function POST(request: NextRequest) {
     const calendar = readCalendarForAi();
     const [ipoRead, calendarRead, economyRead, lookups, evidence] = await Promise.all([
       readIposForAi(), calendar, readEconomyForAi(screen),
-      plan ? calendar.then((read) => readLookups(plan, { data, goalSaved: Boolean(card?.goal), events: read.unavailable || read.source !== 'live' ? null : read.events, solo: soloMode, now: new Date() })).catch(() => LOOKUPS_UNREAD) : null,
+      plan ? readLookups(plan, { data, goalSaved: Boolean(card?.goal), solo: soloMode, now: new Date() }).catch(() => LOOKUPS_UNREAD) : null,
       // Solo too: its company page reads SEC with no database, so Ask is given the same. (Sample rows get no entry.)
       addStoredResearch(entries, new Date(), questions.at(-1)).catch(() => entries),
     ]);

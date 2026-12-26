@@ -10,10 +10,14 @@ import { tradingCurrency } from '@/lib/fx';
 import { dayOfMove, moveWithDay } from '@/lib/home-words';
 import { dayInWords } from '@/lib/local-day';
 import { markPrice } from '@/lib/mark-price';
+import type { LookedAt } from '@/lib/circle/goal-ideas';
+import { LIMIT_WORDS, SALES_NOT_CHECKED, todaysIdea, type LoopIdea, type LoopSource } from '@/lib/loop/idea';
+import type { ChosenIdeas } from '@/lib/loop/read-idea';
 import { moneyNamed } from '@/lib/money-named';
 import { priceDayOf, priceSources } from '@/lib/price-as-of';
 import { isKnown } from '@/lib/score-words';
 import { isStrongSetup } from '@/lib/strong-setups';
+import { whyNotTry } from '@/lib/trading/can-try';
 import { readPracticeEvidence, type PracticeEvidence } from '@/lib/trading/practice-evidence';
 import { onesToWatch, watchReasons, WATCH_SHOWN } from '@/lib/watch-reasons';
 import type { DashboardData, SignalRow } from '@/types/scanner';
@@ -104,28 +108,95 @@ export function notScannedReply(asked: BuyAsk, symbol: string): Pick<IdeaReply, 
   return { text: `${first} Lyra has not scanned ${symbol}, so there is no evidence for or against it here.`, suggestions: [] };
 }
 
-/**
- * The first of Home's own "Ones to watch", with the next two named. `mine` is what the reader holds or watches; null when
- * the server was not given it, and then nothing is said about it. Null on a day with no such name: see `nothingNewReply`.
- */
-export async function newIdeaReply(data: DashboardData, mine: readonly string[] | null): Promise<IdeaReply | null> {
-  if (data.unavailable || data.mode === 'demo') return null;
-  const [lead, ...rest] = onesToWatch(data.signals, mine ?? [], data.mode === 'solo').ones.map((one) => one.signal).filter(usable);
-  if (!lead) return null;
-  const named = rest.slice(0, WATCH_SHOWN - 1).map((row) => row.symbol);
-  const others = rest.length - named.length;
-  const also = named.length > 0 ? { others: { symbols: named, name: `${rest.length} more to watch`, names: `${named.join(', ')}${others > 0 ? ` and ${others} more` : ''}` } } : {};
-  const idea = { ...(await ideaOf(lead, data.mode === 'solo')), ...also };
-  const text = [`${lead.symbol} leads today's ones to watch.`, ...(mine ? ['You do not hold or watch it.'] : [])].join('\n');
-  return { text, said: ideaAsText(text, idea), idea, suggestions: [`What could go wrong with ${lead.symbol}?`], ...stepsFor(lead.symbol, `Test ${lead.symbol} with pretend money`) };
+/** The company the shared rule chose, with the figures its card on Home shows, each with its source and day. */
+function chosenIdea(idea: LoopIdea): IdeaAnswer {
+  const { price, priced, record, reasons, risks, sources } = idea;
+  const from = (each: LoopSource) => `${each.source}, ${dayInWords(each.on)}${each.close ? ' close' : ''}`;
+  // The last sources are the reasons' and then the risks', one for each.
+  const own = sources.slice(-(reasons.length + risks.length));
+  const lines = (facts: string[], at: number): IdeaLine[] => facts.map((fact, i) => ({ fact, source: from(own[at + i]!) }));
+  const change = price?.change ?? null;
+  const tested = record ? sources.find((each) => each.about === 'Setups like this') : undefined;
+  const unread = [...(price ? [] : ['its price today']), ...(idea.cautions.includes(SALES_NOT_CHECKED) ? ['its latest sales'] : []), 'news'];
+  return {
+    symbol: idea.symbol,
+    company: idea.company,
+    price: price ? moneyNamed(price.value, price.currency) : 'No price',
+    move: change !== null && priced
+      ? { text: `${formatSignedPercent(change)} on ${dayInWords(priced.on)}`, tone: change > 0 ? 'up' : change < 0 ? 'down' : 'flat' }
+      : { text: price ? 'Move not read' : 'Not read today', tone: 'flat' },
+    groups: [
+      { label: 'Against', lines: lines(risks, reasons.length) },
+      { label: 'For', lines: lines(reasons, 0) },
+      { label: 'How often setups like this rose', lines: record && tested ? [{ fact: `${record.rose} of ${record.of} rose after costs in ${record.days} trading days`, source: [from(tested), LIMIT_WORDS[record.mark]].join('. ') }] : [] },
+    ].filter((group) => group.lines.length > 0),
+    note: [...(price && priced ? [`Price from ${priced.source}, ${dayInWords(priced.on)}.`] : []), `Not checked: ${unread.join(', ')}.`],
+  };
 }
 
 /**
- * A day with no new name, as Home's own list says it: how many names were checked, on which day's prices, and the radar.
- * Null when that would be a guess: a sample, a failed read, a strong setup whose prices were not read, or no name read on daily prices with a day.
+ * One new name leading, with the next two named. `chosen` is the shared rule's choice, the same as Home's. It is null
+ * only where there is no database: Home has no such card there, and its own "Ones to watch" lead. `mine` is what the
+ * reader holds or watches. It is null when the server was not given it, and then nothing is said about it. Null when
+ * there is no name to show: see `nothingNewReply`.
  */
-export function nothingNewReply(data: DashboardData, mine: readonly string[] | null): { text: string; suggestions: string[]; link: { label: string; href: string } } | null {
+export async function newIdeaReply(data: DashboardData, mine: readonly string[] | null, chosen: ChosenIdeas | null, now: Date = new Date()): Promise<IdeaReply | null> {
   if (data.unavailable || data.mode === 'demo') return null;
+  const solo = data.mode === 'solo';
+  let lead: { symbol: string; idea: IdeaAnswer; canTry: boolean };
+  let rest: string[];
+  if (chosen) {
+    if (chosen.state !== 'ready') return null;
+    // What was sent from a device is left out too, whoever is signed in.
+    const picks = chosen.picks.filter((pick) => !mine?.includes(pick.symbol)).flatMap((pick) => {
+      const today = todaysIdea(pick);
+      return today.state === 'idea' ? [today.idea] : [];
+    });
+    const [first, ...others] = picks;
+    if (!first) return null;
+    const signal = data.signals.find((row) => row.symbol === first.symbol);
+    lead = { symbol: first.symbol, idea: chosenIdea(first), canTry: usable(signal) && whyNotTry(signal, first.symbol, now) === null };
+    rest = others.map((idea) => idea.symbol);
+  } else {
+    const [first, ...others] = onesToWatch(data.signals, mine ?? [], solo).ones.map((one) => one.signal).filter(usable);
+    if (!first) return null;
+    lead = { symbol: first.symbol, idea: await ideaOf(first, solo), canTry: true };
+    rest = others.map((row) => row.symbol);
+  }
+  const { symbol } = lead;
+  const named = rest.slice(0, WATCH_SHOWN - 1);
+  const more = rest.length - named.length;
+  const also = named.length > 0 ? { others: { symbols: named, name: `${rest.length} more to watch`, names: `${named.join(', ')}${more > 0 ? ` and ${more} more` : ''}` } } : {};
+  const idea = { ...lead.idea, ...also };
+  const text = [chosen ? `${symbol} is new and worth a look today.` : `${symbol} leads today's ones to watch.`, ...(mine ? ['You do not hold or watch it.'] : [])].join('\n');
+  const { tryStep, goStep } = stepsFor(symbol, `Test ${symbol} with pretend money`);
+  return { text, said: ideaAsText(text, idea), idea, suggestions: [`What could go wrong with ${symbol}?`], goStep, ...(lead.canTry ? { tryStep } : {}) };
+}
+
+const RADAR = { suggestions: [], link: { label: 'Open radar', href: '/radar' } };
+
+/** How many the choice was made from, on which day's prices, and how many could not be checked. */
+function checkedLines({ lookedAt, unchecked, pricesOn }: LookedAt): string[] {
+  const count = lookedAt.toLocaleString('en-AU');
+  return [
+    ...(pricesOn && lookedAt > 0 ? [`Lyra checked ${count} ${lookedAt === 1 ? 'company' : 'companies'}, on prices from ${dayInWords(pricesOn)}.`] : []),
+    ...(unchecked > 0 ? [`${unchecked.toLocaleString('en-AU')} more could not be checked.`] : []),
+  ];
+}
+
+/**
+ * A day with no new name, as Home says it: how many were checked, on which day's prices, and the radar. No company is
+ * shown at a weekend. Null when that would be a guess: a sample or a failed read, and with no database a strong setup
+ * whose prices were not read, or no name read on daily prices with a day.
+ */
+export function nothingNewReply(data: DashboardData, mine: readonly string[] | null, chosen: ChosenIdeas | null): { text: string; suggestions: string[]; link: { label: string; href: string } } | null {
+  if (data.unavailable || data.mode === 'demo') return null;
+  const leftOut = mine?.length ? ['What you already hold or watch is left out.'] : [];
+  if (chosen) {
+    if (chosen.state === 'failed') return null;
+    if (chosen.state === 'weekend') return { text: ['No new idea at the weekend.', 'Lyra looks again on Monday.'].join('\n'), ...RADAR };
+    return { text: ['Nothing new worth a look today.', ...checkedLines(chosen), ...leftOut].join('\n'), ...RADAR };
+  }
   const solo = data.mode === 'solo';
   const { ones, unread } = onesToWatch(data.signals, mine ?? [], solo);
   const scored = data.signals.filter((signal) => !signal.sample && isKnown(signal.score));
@@ -136,9 +207,5 @@ export function nothingNewReply(data: DashboardData, mine: readonly string[] | n
   if (ones.length > 0 || unread > 0 || !first || !last) return null;
   const names = `${days.length} ${days.length === 1 ? 'name' : 'names'}`;
   const prices = first === last ? `from ${dayInWords(last)}` : `from ${dayInWords(first)} to ${dayInWords(last)}`;
-  return {
-    text: ['Nothing new worth a look today.', `Lyra checked ${names}, on prices ${prices}.`, ...(missed > 0 ? [`${missed} more could not be checked.`] : []), ...(mine?.length ? ['What you already hold or watch is left out.'] : [])].join('\n'),
-    suggestions: [],
-    link: { label: 'Open radar', href: '/radar' },
-  };
+  return { text: ['Nothing new worth a look today.', `Lyra checked ${names}, on prices ${prices}.`, ...(missed > 0 ? [`${missed} more could not be checked.`] : []), ...leftOut].join('\n'), ...RADAR };
 }

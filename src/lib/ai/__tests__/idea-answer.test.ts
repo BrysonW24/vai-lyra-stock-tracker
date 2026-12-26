@@ -5,7 +5,9 @@ const got = vi.hoisted(() => ({ evidence: vi.fn() }));
 vi.mock('@/lib/trading/practice-evidence', () => ({ readPracticeEvidence: got.evidence }));
 
 import { buyReply, newIdeaReply, nothingNewReply, notScannedReply } from '@/lib/ai/idea-answer';
+import { pickIdeas, type Idea } from '@/lib/circle/goal-note';
 import { demoDashboardData } from '@/lib/demo-data';
+import { cardIdea, type ChosenIdeas } from '@/lib/loop/read-idea';
 
 const row = (over: Partial<SignalRow>): SignalRow => ({
   ...demoDashboardData.signals[0]!, symbol: 'NVDA', companyName: 'NVIDIA', sample: false, status: 'strong_setup', score: 80, close: 182.4, priceChange1d: 1.8,
@@ -92,11 +94,14 @@ it('say a name was not scanned, with no figure and no pretend trade', () => {
   expect(notScannedReply('order', 'SNAP').text).toMatch(/^No order was placed/);
 });
 
-describe('a new idea', () => {
+/** With no database Home has no goal card, so its own ones to watch lead. */
+const SOLO = { mode: 'solo' as const };
+
+describe('a new idea with no database', () => {
   const four = [row({}), ...['AAA', 'BBB', 'CCC'].map((symbol, at) => row({ symbol, score: 79 - at }))];
 
   it('has one name leading and the next two named', async () => {
-    const reply = await newIdeaReply(data(four), []);
+    const reply = await newIdeaReply(data(four, SOLO), [], null);
     expect(reply?.idea.symbol).toBe('NVDA');
     expect(reply?.idea.others).toEqual({ symbols: ['AAA', 'BBB'], name: '3 more to watch', names: 'AAA, BBB and 1 more' });
     expect(reply?.said).toContain('Also on the list: AAA, BBB and 1 more.');
@@ -106,48 +111,95 @@ describe('a new idea', () => {
   });
 
   it('leaves out what the reader holds or watches, and says nothing of it when it was not told', async () => {
-    const known = await newIdeaReply(data(four), ['NVDA']);
+    const known = await newIdeaReply(data(four, SOLO), ['NVDA'], null);
     expect(known?.idea.symbol).toBe('AAA');
     expect(known?.text).toContain('You do not hold or watch it.');
-    expect((await newIdeaReply(data(four), null))?.text).toBe("NVDA leads today's ones to watch.");
+    expect((await newIdeaReply(data(four, SOLO), null, null))?.text).toBe("NVDA leads today's ones to watch.");
   });
 
   it('is nothing on the sample, or on a day with no strong setup', async () => {
-    expect(await newIdeaReply(data(four, { mode: 'demo' }), [])).toBeNull();
-    expect(await newIdeaReply(data([row({ status: 'watchlist_setup' })]), [])).toBeNull();
+    expect(await newIdeaReply(data(four, { mode: 'demo' }), [], null)).toBeNull();
+    expect(await newIdeaReply(data([row({ status: 'watchlist_setup' })], SOLO), [], null)).toBeNull();
   });
 });
 
-describe('a day with nothing new', () => {
+describe('a day with nothing new, with no database', () => {
   const quiet = (over: Partial<SignalRow> = {}) => row({ status: 'watchlist_setup', ...over });
 
   it('says how many names were checked, on which day, and opens the radar', () => {
-    expect(nothingNewReply(data([quiet(), quiet({ symbol: 'AAA' })]), null)).toEqual({
+    expect(nothingNewReply(data([quiet(), quiet({ symbol: 'AAA' })]), null, null)).toEqual({
       text: 'Nothing new worth a look today.\nLyra checked 2 names, on prices from Wed 23 Dec.', suggestions: [], link: { label: 'Open radar', href: '/radar' },
     });
   });
 
   it('gives both days when the names were not all scanned on one', () => {
-    expect(nothingNewReply(data([quiet(), quiet({ symbol: 'AAA', scoredDay: '2026-12-22' })]), [])?.text).toContain('on prices from Tue 22 Dec to Wed 23 Dec.');
+    expect(nothingNewReply(data([quiet(), quiet({ symbol: 'AAA', scoredDay: '2026-12-22' })]), [], null)?.text).toContain('on prices from Tue 22 Dec to Wed 23 Dec.');
   });
 
   it('says what the reader has is left out, when that is why there is none', () => {
-    expect(nothingNewReply(data([row({})]), ['NVDA'])?.text).toContain('What you already hold or watch is left out.');
+    expect(nothingNewReply(data([row({})]), ['NVDA'], null)?.text).toContain('What you already hold or watch is left out.');
   });
 
   it('counts only names read on daily prices, and says how many were not', () => {
     const hourly = quiet({ symbol: 'AAA', scoredOn: undefined });
-    expect(nothingNewReply(data([hourly]), null)).toBeNull();
-    expect(nothingNewReply(data([quiet(), hourly]), null)?.text).toBe('Nothing new worth a look today.\nLyra checked 1 name, on prices from Wed 23 Dec.\n1 more could not be checked.');
+    expect(nothingNewReply(data([hourly]), null, null)).toBeNull();
+    expect(nothingNewReply(data([quiet(), hourly]), null, null)?.text).toBe('Nothing new worth a look today.\nLyra checked 1 name, on prices from Wed 23 Dec.\n1 more could not be checked.');
   });
 
   it('is not said where it would be a guess', () => {
-    expect(nothingNewReply(data([row({})]), null)).toBeNull();
+    expect(nothingNewReply(data([row({})]), null, null)).toBeNull();
     // A strong setup on the hourly scan's row: its reasons were not read.
-    expect(nothingNewReply(data([row({ scoredOn: undefined })]), null)).toBeNull();
-    expect(nothingNewReply(data([quiet({ sample: true })]), null)).toBeNull();
-    expect(nothingNewReply(data([]), null)).toBeNull();
-    expect(nothingNewReply(data([quiet()], { unavailable: true }), null)).toBeNull();
-    expect(nothingNewReply(data([quiet()], { mode: 'demo' }), null)).toBeNull();
+    expect(nothingNewReply(data([row({ scoredOn: undefined })]), null, null)).toBeNull();
+    expect(nothingNewReply(data([quiet({ sample: true })]), null, null)).toBeNull();
+    expect(nothingNewReply(data([]), null, null)).toBeNull();
+    expect(nothingNewReply(data([quiet()], { unavailable: true }), null, null)).toBeNull();
+    expect(nothingNewReply(data([quiet()], { mode: 'demo' }), null, null)).toBeNull();
+  });
+});
+
+describe('the idea the shared rule chose, the one Home shows', () => {
+  const THURSDAY = new Date('2026-12-24T02:00:00Z');
+  const run: Idea['risks'][number] = { kind: 'run', pct: 11, days: 30, source: 'Yahoo Finance', on: '2026-12-23' };
+  const company = (symbol: string, name: string): Idea => ({
+    symbol, company: name, industry: null, price: { value: 182.4, change: 1.8, source: 'Yahoo Finance', on: '2026-12-23' },
+    reasons: [{ kind: 'insiders', people: 3, usd: 2_600_000, since: '2026-12-01', source: 'SEC Form 4', on: '2026-12-20' }], risks: [run],
+  });
+  const ready = (ideas: Idea[]): ChosenIdeas => ({ state: 'ready', picks: pickIdeas('2026-12-24', { own: [], ideas, past: [], shown: [] }, (symbol) => `/practice/${symbol}`), lookedAt: 98, unchecked: 2, pricesOn: '2026-12-23' });
+  const two = ready([company('NVDA', 'NVIDIA'), company('AAA', 'Alder Works')]);
+  // Of the two, the scan alone would lead with AAA.
+  const scan = data([row({ status: 'watchlist_setup' }), row({ symbol: 'AAA' })]);
+
+  it('leads with it whatever the scan ranks first, each figure with its own source and day', async () => {
+    const reply = await newIdeaReply(scan, [], two, THURSDAY);
+    expect(reply?.text).toBe('NVDA is new and worth a look today.\nYou do not hold or watch it.');
+    expect(reply?.idea).toMatchObject({ symbol: 'NVDA', price: 'US$182.40', move: { tone: 'up' }, others: { symbols: ['AAA'] } });
+    expect(group(reply, 'Against')).toEqual([{ fact: 'Up 11% in 30 days', source: 'Yahoo Finance, Wed 23 Dec close' }]);
+    expect(group(reply, 'For')).toEqual([{ fact: '3 insiders bought US$2.6M', source: 'SEC Form 4, Sun 20 Dec' }]);
+    expect(reply?.tryStep?.symbol).toBe('NVDA');
+    // The scan's own evidence is of another rule, so it is not read.
+    expect(got.evidence).not.toHaveBeenCalled();
+  });
+
+  it('is the company cardIdea gives Home', async () => {
+    const home = cardIdea(two);
+    expect(home.state === 'idea' && home.idea.symbol).toBe((await newIdeaReply(scan, [], two, THURSDAY))?.idea.symbol);
+  });
+
+  it('leaves out a name sent from the device, and offers no pretend trade that would be refused', async () => {
+    expect((await newIdeaReply(scan, ['NVDA'], two, THURSDAY))?.idea.symbol).toBe('AAA');
+    const late = await newIdeaReply(data([row({ priceDay: '2026-12-21' })]), null, two, THURSDAY);
+    expect(late?.idea.symbol).toBe('NVDA');
+    expect(late?.tryStep).toBeUndefined();
+    expect(late?.goStep.label).toBe('Open NVDA');
+  });
+
+  it('says a quiet day, a weekend and a failed read apart, even when the scan has a strong setup', async () => {
+    const none = ready([]);
+    expect(await newIdeaReply(scan, null, none)).toBeNull();
+    expect(nothingNewReply(scan, null, none)?.text).toBe('Nothing new worth a look today.\nLyra checked 98 companies, on prices from Wed 23 Dec.\n2 more could not be checked.');
+    expect(await newIdeaReply(scan, null, { state: 'weekend' })).toBeNull();
+    expect(nothingNewReply(scan, null, { state: 'weekend' })?.text).toBe('No new idea at the weekend.\nLyra looks again on Monday.');
+    expect(await newIdeaReply(scan, null, { state: 'failed' })).toBeNull();
+    expect(nothingNewReply(scan, null, { state: 'failed' })).toBeNull();
   });
 });

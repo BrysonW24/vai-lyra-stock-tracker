@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NextRequest } from 'next/server';
 import type { DashboardData } from '@/types/scanner';
 
-const mocks = vi.hoisted(() => ({ body: {} as Record<string, unknown>, data: null as unknown, answerWith: vi.fn() }));
+const mocks = vi.hoisted(() => ({ body: {} as Record<string, unknown>, data: null as unknown, answerWith: vi.fn(), ideas: vi.fn() }));
+vi.mock('@/lib/ai/idea-live', () => ({ readAskIdeas: mocks.ideas }));
 vi.mock('@/lib/api/ai-guard', () => ({ guardAiRoute: async () => ({ ok: true, body: mocks.body, authenticated: false, aiIncluded: false, identity: 'ip:203.0.113.7' }) }));
 vi.mock('@/lib/ai/free-pool', () => ({ freePoolAvailable: () => true, poolTargets: () => [{ provider: 'groq', model: 'openai/gpt-oss-120b' }] }));
 vi.mock('@/lib/ai/answer', () => ({ answerWith: mocks.answerWith }));
@@ -21,6 +22,7 @@ const ask = async (question: string, extra: Record<string, unknown> = {}) => {
 
 beforeEach(() => {
   mocks.answerWith.mockReset();
+  mocks.ideas.mockReset();
   const [first] = demoDashboardData.signals;
   const strong = { ...first!, sample: false, status: 'strong_setup' as const, close: 100, scoredOn: 'daily' as const, volumeRatio: 2, distanceFromLow: 40, priceVsSma50: 4 };
   mocks.data = { ...demoDashboardData, mode: 'solo', unavailable: false, portfolio: [], watchlist: [], signals: [{ ...strong, symbol: 'NVDA', companyName: 'NVIDIA', score: 90 }, { ...strong, symbol: 'AMD', companyName: 'Advanced Micro Devices', score: 80 }] } as DashboardData;
@@ -81,6 +83,16 @@ describe('an answer about one name', () => {
     const kept = await ask('What is new on the radar today?', { soloContext: { withheld: true, holdings: [], watchlist: [] } });
     expect(kept.idea?.symbol).toBe('NVDA');
     expect(kept.text).not.toContain('hold or watch');
+    expect(mocks.answerWith).not.toHaveBeenCalled();
+  });
+
+  it('asks the rule Home uses where there is a database, with only the names that were sent', async () => {
+    mocks.data = { ...(mocks.data as DashboardData), mode: 'supabase' };
+    mocks.ideas.mockResolvedValue({ state: 'ready', picks: [], lookedAt: 98, unchecked: 0, pricesOn: '2026-12-23' });
+    const reply = await ask('What is new on the radar today?', { soloContext: { holdings: [{ symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 }], watchlist: [] } });
+    // The scan holds a strong setup, and Home would still show none today.
+    expect(reply.text).toContain('Nothing new worth a look today.\nLyra checked 98 companies');
+    expect(mocks.ideas).toHaveBeenCalledWith(false, ['NVDA'], expect.any(Date));
     expect(mocks.answerWith).not.toHaveBeenCalled();
   });
 });
