@@ -64,6 +64,16 @@ const TRIED_IDEAS = [['src/lib/loop/trades.ts', /export function latestResult/],
 /** An idea with no risk to show is not shown at all. */
 const RISK_SHOWN = ['src/lib/loop/idea.ts', /idea\.risks\.length > 0/];
 
+/*
+ * Four lines that batch 43 and 44 rewrite. Each takes the line as it was and as the batch has it, and nothing else.
+ */
+/** Ask reads the calendar and the economy side by side, not one after the other. */
+const TOGETHER = /(?:readCalendarForAi\(\)|readIposForAi\(\), calendar), readEconomyForAi\(/;
+/** The reader's own last message is looked at for hidden orders. */
+const ORDERS = /last\?\.role === 'user' && (?:detectInjectionAttempt\(last\.content\)|ordersIn\(last\))/;
+/** Asked too much, the group chat sends the figures with no words. */
+const BUSY = /return figures\((?:caps\.reason === 'free_pool_exhausted' \? 'used_up' : )?'busy'\)/;
+
 const PART_EVIDENCE = {
   'prices-scores': { has: [[`${WORKERS}/main.py`, /Scanner finished/]] },
   'your-names': { has: [['src/lib/ai/context-card.ts', /goal_target_amount/]] },
@@ -127,7 +137,7 @@ const PART_EVIDENCE = {
 
 const CAN_DO_EVIDENCE = {
   'in-ask': { has: [[CHAT, /CHAT_ANSWER/]] },
-  'many-sources': { has: [[CHAT, /readCalendarForAi\(\), readEconomyForAi\(/]] },
+  'many-sources': { has: [[CHAT, TOGETHER]] },
   'on-telegram': { has: [['src/lib/circle/converse.ts', /deps\.complete\(\{ system, prompt/], ['src/lib/circle/handle.ts', /await io\.send\(message\.chatId, privatePointer\(/]] },
   'its-sources': { has: [['src/components/chat/ResearchNotes.tsx', /Behind the read on/], ['src/components/chat/ChatWidget.tsx', /<AnswerMadeFold made=/]] },
   'one-picture': { has: [[CHAT, /async function answerChart/]] },
@@ -187,10 +197,10 @@ const NOT_HERE_YET = (name) => ({ lacks: name });
  */
 const ROUTE_EVIDENCE = {
   ask: [
-    null, [CHAT, /guardAiRoute<ChatRequest>/], [CHAT, /detectInjectionAttempt\(last\.content\)/], [CHAT, /asksForAdvice\(last\.content\)/],
-    [CHAT, /readCalendarForAi\(\), readEconomyForAi\(/], NOT_HERE_YET([CHAT, /listFacts/]), NOT_HERE_YET(/\/(choose|pick)[-_]?(a[-_])?(picture|chart)/i),
+    null, [CHAT, /guardAiRoute<ChatRequest>/], [CHAT, ORDERS], [CHAT, /asksForAdvice\(last\.content\)/],
+    [CHAT, TOGETHER], NOT_HERE_YET([CHAT, /listFacts/]), NOT_HERE_YET(/\/(choose|pick)[-_]?(a[-_])?(picture|chart)/i),
     [CHAT, /return figuresReply\(/], [CHAT, /tripped Lyra\\'s research-only guardrails/], NOT_HERE_YET([CHAT, /retryNextPoolModel/]),
-    NOT_HERE_YET(/guardrails\/.*source/i), [CHAT, /answerChart\(rows\?\.\[0\]\)/], [CHAT, /void appendChatTurns\(/],
+    NOT_HERE_YET(/guardrails\/.*source/i), [CHAT, /answerChart\(rows\?\.\[0\]/], [CHAT, /void appendChatTurns\(/],
   ],
   morning: [
     [`${FLOWS}/circle-reads.yml`, /cron: '45 21 \* \* 1-5'/], [SEND, /status: 'already_sent'/], [SEND, /'board_unreadable'/],
@@ -211,7 +221,7 @@ const ROUTE_EVIDENCE = {
   ],
   telegram: [
     null, ['src/lib/circle/handle.ts', /if \(!member\) return NOT_OURS/], [GROUP, /replay = history\.slice/], [GROUP, /deps\.snapshot\(\)/], [GROUP, /deps\.chargeCaps\(/],
-    [GROUP, /return figures\('busy'\)/], [GROUP, /guardProse\(answer, \[grounding\]\)/], [GROUP, /outcome: 'answered'/],
+    [GROUP, BUSY], [GROUP, /guardProse\(answer, \[grounding\]\)/], [GROUP, /outcome: 'answered'/],
   ],
   filing: [
     [`${FLOWS}/filing-summaries.yml`, /cron: '50 11 \* \* \*'/], [SUMMARY, /MAX_PER_RUN/], [SUMMARY, /MAX_FILING_CHARS/], [SUMMARY, /fence\(scr/],
@@ -278,7 +288,7 @@ const LIMIT_EVIDENCE = {
   promise: { has: [['contracts/guardrails/advice.json', /guaranteed-return claim/], ['src/lib/ai/guardrails/prose.ts', /\.\.\.adviceFindings\(text\)/]] },
   advice: { has: [[CHAT, /asksForAdvice\(last\.content\)/], [GROUP, /const guarded = guardProse\(answer, \[grounding\]\);\s+if \(!guarded\.ok\)/]] },
   consent: { has: [[CHAT_BOX, /onClick=\{\(\) => runAction\(i\)\}[^>]*>[\s\S]{0,120}Confirm/]] },
-  orders: { has: [[CHAT, /detectInjectionAttempt\(last\.content\)/], [ARTICLE, /screen\(/]] },
+  orders: { has: [[CHAT, ORDERS], [ARTICLE, /screen\(/]] },
   message: { has: [NOT_GIVEN, [POLICY, /'send_notification'/]] },
   settings: { has: [NOT_GIVEN, [POLICY, /'change_settings'/]] },
   private: { has: [[ENGINE_TS, /'pii-exposure': piiExposure/], [ENGINE_TS, /'secret-leakage': /]] },
@@ -304,7 +314,7 @@ const MEASURE_EVIDENCE = {
 const ROUTE = (path) => `src/app/api/${path}/route.ts`;
 const NO_WORDS = /return NextResponse\.json\(\{ ok: false, reason/;
 const NONE_EVIDENCE = {
-  chat: [CHAT, /return figuresReply\(/], circle_chat: [GROUP, /return figures\('busy'\)/], explain_signal: [ROUTE('ai/explain-signal'), NO_WORDS], daily_brief: [ROUTE('ai/brief'), NO_WORDS],
+  chat: [CHAT, /return figuresReply\(/], circle_chat: [GROUP, BUSY], explain_signal: [ROUTE('ai/explain-signal'), NO_WORDS], daily_brief: [ROUTE('ai/brief'), NO_WORDS],
   findings_view: [ROUTE('findings/genui'), /view: fallback, reason: reply\.reason/], research_analyst: [ROUTE('ai/agent'), NO_WORDS], trade_readiness: ['src/lib/trading/proposal-credentials.ts', /component: 'trade_readiness'/],
   scout_brief: [ROUTE('community/ideas/brief'), NO_WORDS], market_story: [ROUTE('ai/market-story'), NO_WORDS], smart_money: ['src/lib/smart-money-live.ts', /headline: origin\.headline/], circle_note: [NOTE, /if \(!written\) return null/],
 };
