@@ -463,7 +463,7 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
             {/* Under the verdict on a phone. On a laptop it is the wide side, beside the verdict and the rows. */}
             {withProof ? (
               <div className="min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1">
-                {proof ? <ProofCard proof={proof} onOpen={ideas.show} /> : <ProofFailed trying={trying} onRetry={() => { setTrying(true); setAttempt((value) => value + 1); }} />}
+                {proof ? <ProofCard proof={proof} test={test} onOpen={ideas.show} /> : <ProofFailed trying={trying} onRetry={() => { setTrying(true); setAttempt((value) => value + 1); }} />}
               </div>
             ) : null}
             {/* On a laptop the chart and its two cards are a row of their own under the verdict, side by side as drawn. */}

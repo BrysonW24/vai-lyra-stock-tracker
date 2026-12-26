@@ -19,7 +19,7 @@ const TO_NOVEMBER = ['07', '08', '09', '10', '11'].map(added);
 const TO_DECEMBER = [...TO_NOVEMBER, added('12')];
 const INDEXES: IndexMove[] = [{ name: 'ASX 200', pct: 4.1 }, { name: 'S&P 500', pct: 6.2 }];
 const ROWS: Record<string, TodayRow> = {
-  NVDA: { price: '$182.40', move: '+1.8% on Wednesday', tone: 'up' },
+  NVDA: { price: 'US$182.40', move: '+1.8% on Wednesday', tone: 'up' },
   'CSL.AX': { price: 'A$241.10', move: '+0.2% today', tone: 'up' },
   'CBA.AX': { price: 'A$158.20', move: '+0.8% today', tone: 'up' },
   'BHP.AX': { price: 'A$39.85', move: '-0.9% today', tone: 'down' },

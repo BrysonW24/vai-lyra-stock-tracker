@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { LineChart } from '@/components/ScreenKitCards';
 import { Segmented } from '@/components/ScreenKitForms';
 import { useChartLevel } from '@/components/tickers/useChartLevel';
-import { formatCurrency } from '@/lib/format';
+import { formatSharePrice } from '@/lib/format';
 import { DEFAULT_PRICE_RANGE, PRICE_RANGES, canDrawAnyRange, rangeRead, type PriceRange } from '@/lib/price-range';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 
@@ -43,7 +43,7 @@ export function TickerPriceChart({
         <>
           <LineChart
             values={read.points.map((point) => point.value)}
-            label={`${symbol} daily closes ${read.since ? `since ${read.since}` : `over ${chosen.words}`}, from ${formatCurrency(read.points[0]!.value, series.currency)} to ${formatCurrency(read.points.at(-1)!.value, series.currency)}`}
+            label={`${symbol} daily closes ${read.since ? `since ${read.since}` : `over ${chosen.words}`}, from ${formatSharePrice(read.points[0]!.value, series.currency)} to ${formatSharePrice(read.points.at(-1)!.value, series.currency)}`}
             height={120}
             tone="range"
             level={level ?? null}

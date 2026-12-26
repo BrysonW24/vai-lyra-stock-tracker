@@ -36,7 +36,7 @@ export function TourWatchlist({ sample, signals, groups, simple, start }: {
         groups={groups}
       />
       {/* Under the names, as on the reader's own list. */}
-      <section id="watch-rule" className="scroll-mt-20 rounded-panel border border-line bg-panel px-[12px] pb-[2px] pt-[12px]">
+      <section id="watch-rule" data-holds-place className="scroll-mt-20 rounded-panel border border-line bg-panel px-[12px] pb-[2px] pt-[12px]">
         <AddWatchRuleForm onTour />
       </section>
     </>

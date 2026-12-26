@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The team page's sample of the dots card works as Radar's does, so nothing on it is a button that does nothing. */
-import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { VisualShowcase } from '@/components/visual/VisualShowcase';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -45,4 +45,36 @@ it('turns the card that did not load to its list too', async () => {
   await draw();
   fireEvent.click(sample().getAllByRole('radio', { name: 'List' })[1]!);
   expect(sample().getByText('The three-month moves and profits did not load.')).toBeTruthy();
+});
+
+/** The seven the walk of every control found doing nothing (batch 41). Each now answers a press on the page itself. */
+it('answers a press on every sample control that looks as if it should', async () => {
+  await draw();
+  const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name, hidden: true }));
+
+  expect(screen.getByText('20 at $120.20')).toBeTruthy();
+  press('Edit');
+  expect(screen.getByText('21 at $120.20')).toBeTruthy();
+
+  press('Alerts on for CBA.AX');
+  press('Alerts off for CBA.AX');
+  expect(screen.getByRole('button', { name: 'Alerts on for CBA.AX', hidden: true })).toBeTruthy();
+
+  const trail = () => screen.getByRole('navigation', { name: 'How you got here' });
+  const names = () => within(trail()).getAllByRole('listitem').map((item) => item.textContent!.replace('›', ''));
+  const go = (name: string) => fireEvent.click(within(trail().parentElement!).getByRole('button', { name }));
+  expect(names()).toEqual(['Example list', 'EXA', 'EXB']);
+  go('Back to EXA');
+  expect(names()).toEqual(['Example list', 'EXA']);
+  go('Example list');
+  expect(names()).toEqual(['Example list']);
+  go('Close');
+  expect(names()).toEqual(['Example list', 'EXA', 'EXB']);
+  go('EXA');
+  expect(names()).toEqual(['Example list', 'EXA']);
+  go('Close');
+  expect(names()).toEqual(['Example list']);
+
+  press(/^Example theme/);
+  expect(screen.getByText('Example reason · opened 1 times')).toBeTruthy();
 });

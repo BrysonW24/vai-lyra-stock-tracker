@@ -38,6 +38,13 @@ describe('thresholdsForRisk', () => {
 });
 
 describe('computePortfolioActions', () => {
+  it('says the score alone when its change was on other prices, and never calls that a first scan', () => {
+    const said = (over: Partial<PortfolioHolding>) =>
+      computePortfolioActions({ holdings: [mk({ symbol: 'NVDA', riskState: 'invalidated', unrealisedPnlPercent: -4, ...over })] })[0].detail;
+    expect(said({ scoreDelta: null, changeLeftOut: true })).toContain('Score 60.');
+    expect(said({ scoreDelta: null })).toContain('Score 60 (first scan).');
+  });
+
   it('raises an exit when the thesis is invalidated, as the top item', () => {
     const actions = computePortfolioActions({
       holdings: [mk({ symbol: 'NVDA', riskState: 'invalidated', unrealisedPnlPercent: -4 })],
