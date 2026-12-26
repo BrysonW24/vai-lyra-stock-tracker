@@ -13,14 +13,31 @@ import { moveDayWords } from '@/lib/home-words';
 import { RATES_CREDIT } from '@/lib/market/aud-per-usd';
 import { bookOf, currencyOf, splitUnresolved } from '@/lib/portfolio-totals';
 import { priceSources } from '@/lib/price-as-of';
-import type { DashboardData } from '@/types/scanner';
+import type { DashboardData, PortfolioHolding } from '@/types/scanner';
+
+/** The most rows the card draws. A book of more names has its four largest moves and one bar for the rest. */
+export const MOVED_ROWS = 5;
+
+/** A row of bars, the space between two, the space above the foot, and a line of the foot, in px. */
+const ROW = 28;
+const BETWEEN = 4;
+const ABOVE_FOOT = 8;
+const FOOT_LINE = 16;
+
+/** How many rows of bars and lines at the foot a card is drawn with. */
+type Room = { rows: number; lines: number };
 
 /**
- * The card's room, the same in every state so nothing under it moves: five rows of bars (28px each, 4px between), then
- * four short lines for where the figures are from. A book of more than five names has its four largest moves and one
- * bar for the rest.
+ * The room a book needs once every price is read, known from its names alone: a row for each, one line for where the
+ * prices are from, and two more for the exchange rate when the shares are in more than one currency.
  */
-export const MOVED_ROWS = 5;
+export function roomFor(holdings: PortfolioHolding[]): Room {
+  const names = new Set(holdings.map((holding) => holding.symbol)).size;
+  const currencies = new Set(holdings.map(currencyOf)).size;
+  return { rows: Math.min(names, MOVED_ROWS), lines: currencies > 1 ? 3 : 1 };
+}
+
+const heightOf = ({ rows, lines }: Room) => rows * (ROW + BETWEEN) - BETWEEN + ABOVE_FOOT + lines * FOOT_LINE;
 
 /** "+A$410", "-A$115", and "A$0" with no sign for a move under half a dollar. */
 function signedMoney(value: number, currency: string): string {
@@ -37,26 +54,38 @@ export function rateCredit(asOf: string): string[] {
   return [`Rate ${asOf.startsWith('read ') ? asOf : `of ${asOf}`}: ${RATES_CREDIT.name}`, RATES_CREDIT.workedShort];
 }
 
-/** The card with its fixed room: one line under the name, the rows, the lines at the foot. */
-function MovedCard({ day, foot, children }: { day: string; foot?: Array<string | null>; children: ReactNode }) {
+/**
+ * The card: one line under the name, the rows, the lines at the foot. It is as tall as what it holds. `kept` is the
+ * room it had while the prices were read, which it never drops below when they arrive, so nothing under it moves.
+ */
+function MovedCard({ day, foot, kept, children }: { day: string; foot: ReactNode; kept?: Room; children: ReactNode }) {
   return (
     <SimpleSection title="What moved your portfolio" icon={BarChart3} sub={<span data-moved-day className="block truncate">{day}</span>}>
-      <div className="grid gap-[8px] py-1">
-        <div data-moved-rows className="h-[156px] overflow-hidden">{children}</div>
-        <div data-moved-foot className="h-[64px] overflow-hidden text-xs leading-[16px] text-ink-3">
-          {(foot ?? []).filter(Boolean).map((line) => <p key={line} className="truncate">{line}</p>)}
+      <div className="py-1">
+        <div data-moved-body className="grid content-start gap-[8px]" style={kept ? { minHeight: heightOf(kept) } : undefined}>
+          <div data-moved-rows>{children}</div>
+          <div data-moved-foot className="text-xs leading-[16px] text-ink-3">{foot}</div>
         </div>
       </div>
     </SimpleSection>
   );
 }
 
-/** Before the prices are in: the rows as grey bars, in the room the real ones take. */
-function Reading({ words }: { words: string }) {
+const footLines = (lines: Array<string | null>) => lines.filter(Boolean).map((line) => <p key={line} className="truncate">{line}</p>);
+
+/**
+ * Before the prices are in: a grey bar for each row, and an empty line for each line at the foot, in the room the real
+ * ones take. With no `room` this browser has not been read, so every row is sent, and the early script's words
+ * (lib/setup-first-draw) show as many as there are names, before the first paint.
+ */
+function Reading({ words, room }: { words: string; room?: Room }) {
+  const { rows, lines } = room ?? { rows: MOVED_ROWS, lines: 3 };
   return (
-    <MovedCard day={words}>
-      <div aria-busy="true" className="grid gap-[4px]">
-        {Array.from({ length: MOVED_ROWS }, (_, row) => <span key={row} data-skeleton aria-hidden className={`block h-[28px] ${SKELETON}`} />)}
+    <MovedCard day={words} foot={Array.from({ length: lines }, (_, line) => <div key={line} data-foot-line aria-hidden className="h-[16px]" data-setup-if={!room && line > 0 ? 'holds-mixed' : undefined} />)}>
+      <div aria-busy="true">
+        <div className="grid gap-[4px]">
+          {Array.from({ length: rows }, (_, row) => <span key={row} data-skeleton aria-hidden className={`block h-[28px] ${SKELETON}`} data-setup-if={!room && row > 0 ? `row-${row + 1}` : undefined} />)}
+        </div>
         <span className="sr-only">{words}</span>
       </div>
     </MovedCard>
@@ -74,9 +103,10 @@ function Reading({ words }: { words: string }) {
  * day, the bank it is from and that Lyra worked it out; and who has no bar and why. A holding with no move is never drawn as unmoved. A bar is grey when its
  * figure prints as nought, or when the holding's share count could not be checked against splits, which the foot says.
  *
- * Drawn for anyone who owns something, at one height. For someone who owns nothing there is no card. Where only this
- * browser knows what is owned, the card is sent with the page and the early script's word shows or hides it before
- * the first paint (see globals.css), so its room is there from the start.
+ * Drawn for anyone who owns something, as tall as its rows. For someone who owns nothing there is no card. Where only
+ * this browser knows what is owned, the card is sent with the page and the early script's words show it, and as many
+ * rows as there are names, before the first paint (see globals.css). So its room is there from the start, and is the
+ * same when the figures arrive. When no move at all could be read it is as short as the line that says so.
  */
 export function SimpleMoved({ data, now }: { data: DashboardData; /** The moment the day's words are worked out at. Left out, it is now. */ now?: Date }) {
   const { soloMode, local, localRead, visibleQuotes, holdings, deviceCurrency, reading } = useHomeBook(data);
@@ -88,7 +118,8 @@ export function SimpleMoved({ data, now }: { data: DashboardData; /** The moment
   // The reader's own holdings only: the server's for an account, else this browser's. Never a sample book.
   if (!serverIsTruth && !local?.length) return null;
   if (holdings.length === 0) return null;
-  if (reading) return <Reading words="Reading prices" />;
+  const room = roomFor(holdings);
+  if (reading) return <Reading words="Reading prices" room={room} />;
 
   // The same total, in the same currency, as the first card works out.
   const own = { ...data, baseCurrency: data.baseCurrency ?? deviceCurrency };
@@ -99,14 +130,17 @@ export function SimpleMoved({ data, now }: { data: DashboardData; /** The moment
   const missing = leftOutLine(leftOut, doubted);
   if (moves.length === 0) {
     return (
-      <MovedCard day="Latest session" foot={[missing]}>
+      <MovedCard day="Latest session" foot={footLines([missing])}>
         <p className="text-sm text-ink-2">No move was read for your holdings.</p>
       </MovedCard>
     );
   }
 
   const slots = seriesSlots(names);
-  const { own: bars, rest } = barsThatFit(moves, MOVED_ROWS);
+  // In a book of more names than rows, the line that says who has no bar takes the last row's room, so the card stays as
+  // tall as it waited. An account waited for nothing and has all its rows.
+  const oneFewer = !serverIsTruth && missing !== null && names.length > MOVED_ROWS;
+  const { own: bars, rest } = barsThatFit(moves, oneFewer ? MOVED_ROWS - 1 : MOVED_ROWS);
   // Grey, as the first card's figure is: a move that prints as nought, and one whose share count was not checked against splits.
   const plain = (money: number, symbols: string[]) => Math.round(money) === 0 || symbols.some((symbol) => doubted.includes(symbol));
   const rows: MoveBar[] = bars.map(({ symbol, money }) => ({ name: symbol, value: money, text: signedMoney(money, book.currency), slot: slots.get(symbol), plain: plain(money, [symbol]) }));
@@ -119,7 +153,8 @@ export function SimpleMoved({ data, now }: { data: DashboardData; /** The moment
   const converted = own.fx && read.some((holding) => currencyOf(holding) !== book.currency);
 
   return (
-    <MovedCard day={day} foot={[`Prices: ${priceSources(read)}`, ...(converted ? rateCredit(own.fx!.asOf) : []), missing]}>
+    // An account's book comes with its prices, so nothing was waited for and no room is kept.
+    <MovedCard day={day} kept={serverIsTruth ? undefined : room} foot={footLines([`Prices: ${priceSources(read)}`, ...(converted ? rateCredit(own.fx!.asOf) : []), missing])}>
       <MoveBars rows={rows} label="What each holding added or took, in money" />
     </MovedCard>
   );

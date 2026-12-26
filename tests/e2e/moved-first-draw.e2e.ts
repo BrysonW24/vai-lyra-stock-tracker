@@ -4,7 +4,7 @@ import { expect, test } from './support';
 /**
  * What moved your portfolio, in Home's first drawing: the page as the server sent it, under the real stylesheet and
  * the real early script, before any of the app's own files have run. Only the browser knows what is owned, so the card
- * is sent to everyone: its whole room is there from the start for someone who owns something, and for anyone else
+ * is sent to everyone: a row for each name is there from the start for someone who owns something, and for anyone else
  * neither the card nor its cell takes any. A real browser, because only one applies the stylesheet.
  */
 const cell = '[data-home-widgets] [data-widget="moved"]';
@@ -12,13 +12,13 @@ const holder = READERS.find((reader) => reader.who === 'someone who finished set
 const others = READERS.filter((reader) => reader !== holder);
 
 for (const width of [320, 1280]) {
-  test(`What moved has its whole room in the first drawing for someone who owns something at ${width}`, async ({ browser }) => {
+  test(`What moved has a row for the one name someone owns in the first drawing at ${width}`, async ({ browser }) => {
     const { page, close } = await openHome(browser, holder, width, 'solo');
     const card = page.locator(cell);
     await expect(card).toBeVisible();
     await expect(card.getByRole('heading', { name: 'What moved your portfolio' })).toBeVisible();
-    await expect(card.locator('[data-skeleton]')).toHaveCount(5);
-    await expect(card.locator('[data-moved-foot]')).toBeVisible();
+    await expect(card.locator('[data-skeleton]').filter({ visible: true })).toHaveCount(1);
+    await expect(card.locator('[data-foot-line]').filter({ visible: true })).toHaveCount(1);
     await close();
   });
 

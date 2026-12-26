@@ -7,7 +7,8 @@
  * The words, for whoever is here (the account's own values when signed in, else the browser's):
  * - away: "Hide this" was pressed. set-up: setup was finished. basics: finished, and has never traded.
  * - holds: something is owned here, so Home's first card has a figure. With it, holds-us: some of it is listed in the US, so
- *   the card keeps room for its chart; or holds-other: none of it is.
+ *   the card keeps room for its chart; or holds-other: none of it is. row-2 to row-5: at least that many different names are
+ *   owned, a row each on What moved your portfolio. holds-mixed: they are in more than one currency, so it names a rate.
  * - names: something is owned or watched here, so the row is closed. profile: goal and risk are answered here.
  * - finished: every step of a visitor's row is done.
  * - telegram-away: the Telegram card was closed.
@@ -30,7 +31,9 @@ export const SETUP_FIRST_DRAW_SCRIPT =
   'if(L.getItem(A?"lyra.setupChecklistDismissed":"lyra.gettingStartedDismissed")==="true")w.push("away");' +
   'if(L.getItem("lyra.telegramOffer.dismissed")==="1")w.push("telegram-away");' +
   'var h=has("lyra.portfolio.holdings"),v=has("lyra.watchlist.items"),a=k&&g(k);' +
-  'if(h)w.push("holds",g("lyra.portfolio.holdings").some(function(x){return String(x&&x.symbol).indexOf(".")<0})?"holds-us":"holds-other");if(h||v)w.push("names");' +
+  'if(h){var N={},K={},n=0,c=0;g("lyra.portfolio.holdings").forEach(function(x){x=String(x&&x.symbol).toUpperCase().trim();' +
+  'if(!N[x]){N[x]=1;n++;x=x.indexOf(".")<0?"us":/[.]AX$/.test(x)?"au":"other";if(!K[x]){K[x]=1;c++}}});' +
+  'w.push("holds",K.us?"holds-us":"holds-other");for(i=2;i<=n&&i<=5;i++)w.push("row-"+i);if(c>1)w.push("holds-mixed")}if(h||v)w.push("names");' +
   'if(a&&a.onboarded===true&&(a.tradedBefore==="yes"||a.tradedBefore==="no")){' +
   'var q=Array.isArray(a.skipped)?a.skipped:null,m=["profile","markets","strategy","capital"].filter(function(b){return q&&q.indexOf(b)>=0}),' +
   'p=!!(a.experienceLevel||a.riskComfort||a.tradedBefore==="no")&&m[0]!=="profile";' +

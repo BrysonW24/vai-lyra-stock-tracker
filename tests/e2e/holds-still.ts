@@ -235,6 +235,26 @@ async function madeUpPrices(page: Page) {
   });
 }
 
+/** What moved your portfolio, by how many names are owned: more than the card has rows for in the last. */
+export const MOVERS = [IN_US_DOLLARS, dated('someone with seven US shares', 'NVDA', 'MSFT', 'AMD', 'AAPL', 'GOOGL', 'AMZN', 'META')];
+
+/** What moved your portfolio: as tall in the first drawing as with its figures, and no taller than they are. */
+export async function movedCardHoldsStill(browser: Browser, reader: Reader, width: number) {
+  const { page, start, close } = await openHome(browser, reader, width, 'solo', madeUpPrices);
+  const card = page.locator('[data-home-widgets] [data-widget="moved"]');
+  const rows = Math.min((JSON.parse((reader.kept as Record<string, string>)['lyra.portfolio.holdings']!) as unknown[]).length, 5);
+  const height = async () => Math.round((await card.boundingBox())!.height);
+  await expect(card.locator('[data-skeleton]').filter({ visible: true })).toHaveCount(rows);
+  const first = await height();
+  start();
+  await started(page);
+  await expect(card.getByRole('list', { name: 'What each holding added or took, in money' }).getByRole('listitem')).toHaveCount(rows);
+  expect(await height(), 'as tall as it was in the first drawing').toBe(first);
+  const blank = await card.locator('[data-moved-body]').evaluate((body) => body.getBoundingClientRect().bottom - Math.max(...[...body.querySelectorAll('li, p')].map((part) => part.getBoundingClientRect().bottom)));
+  expect(blank, 'nothing blank under its last line').toBeLessThanOrEqual(1);
+  await close();
+}
+
 /** Home's first card: nothing moves as its figures and its chart arrive, nor when another span is picked, and it fits. */
 export async function portfolioCardHoldsStill(browser: Browser, reader: Reader, width: number) {
   // Both readers have a chart: US shares alone as they are, and US with Australian shares restated in Australian dollars.

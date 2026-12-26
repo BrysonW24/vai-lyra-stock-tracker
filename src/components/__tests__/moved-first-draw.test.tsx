@@ -36,11 +36,12 @@ afterEach(() => {
 });
 
 describe("What moved your portfolio, in the page's first drawing", () => {
-  it('is sent with its whole room, marked for someone who owns something', () => {
+  it('is sent with every row and line it can have, all but the first marked for the early script', () => {
     const { card } = firstDrawing({});
     expect(card.querySelector('h2')?.textContent).toBe('What moved your portfolio');
-    expect(card.querySelectorAll('[data-skeleton]')).toHaveLength(5);
-    expect(card.querySelector('[data-moved-foot]')).toBeTruthy();
+    const marks = (what: string) => [...card.querySelectorAll(what)].map((part) => part.getAttribute('data-setup-if'));
+    expect(marks('[data-skeleton]')).toEqual([null, 'row-2', 'row-3', 'row-4', 'row-5']);
+    expect(marks('[data-foot-line]')).toEqual([null, 'holds-mixed', 'holds-mixed']);
   });
 
   it('is the only thing in its cell, and waits on the word for someone who owns something', () => {
@@ -52,6 +53,17 @@ describe("What moved your portfolio, in the page's first drawing", () => {
   it('is given that word by the early script when this browser keeps a holding', () => {
     const { said } = firstDrawing({ 'lyra.portfolio.holdings': JSON.stringify([{ symbol: 'NVDA', quantity: 2, averageBuyPrice: 100 }]) });
     expect(said).toContain('holds');
+  });
+
+  it('is given a word for each more name this browser keeps, at most five, and one for shares in two currencies', () => {
+    const words = (...symbols: string[]) =>
+      firstDrawing({ 'lyra.portfolio.holdings': JSON.stringify(symbols.map((symbol) => ({ symbol, quantity: 1, averageBuyPrice: 10 }))) }).said.filter((word) => /^(row-|holds-mixed)/.test(word));
+    expect(words('NVDA')).toEqual([]);
+    // Two purchases of one name are one row.
+    expect(words('NVDA', 'nvda', 'AMD')).toEqual(['row-2']);
+    expect(words('BHP.AX', 'CBA.AX', 'CSL.AX')).toEqual(['row-2', 'row-3']);
+    expect(words('NVDA', 'BHP.AX')).toEqual(['row-2', 'holds-mixed']);
+    expect(words('A', 'B', 'C', 'D', 'E', 'F', 'G')).toEqual(['row-2', 'row-3', 'row-4', 'row-5']);
   });
 
   it('is not given it when this browser keeps only names to watch, or nothing', () => {

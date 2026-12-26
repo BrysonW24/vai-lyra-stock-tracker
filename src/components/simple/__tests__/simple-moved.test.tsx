@@ -2,7 +2,7 @@
 /**
  * "What moved your portfolio" on Home (home-v3.html, approved 24 Dec 2026): one bar a holding, in money.
  * The bars add up to the change on the card above, a move that was not read is said and never drawn as nothing,
- * every figure has its source and its day, and the card has the same room in every state.
+ * every figure has its source and its day, and the card is as tall as its rows, from the wait to the figures.
  */
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -36,8 +36,14 @@ const solo = (over: Partial<DashboardData> = {}): DashboardData =>
 const bars = () => within(screen.getByRole('list')).getAllByRole('listitem').map((row) => row.textContent);
 const day = () => document.querySelector('[data-moved-day]')?.textContent;
 const foot = () => [...document.querySelectorAll('[data-moved-foot] p')].map((line) => line.textContent);
-/** The classes that give the card its room: the same in every state, or the card would move what is under it. */
-const room = () => [document.querySelector('[data-moved-rows]')?.className, document.querySelector('[data-moved-foot]')?.className, document.querySelectorAll('[data-moved-day]').length];
+/** The room the card says it keeps, in px. None for a card that waited for nothing. */
+const kept = () => Number.parseInt(document.querySelector<HTMLElement>('[data-moved-body]')!.style.minHeight || '0', 10);
+/** How tall its rows and foot are, from what is drawn: 28px a row, 4px between, 8px, then 16px a line. A browser measures the same in home-holds-still.e2e.ts. */
+const held = () => {
+  const rows = document.querySelectorAll('[data-moved-rows] li, [data-moved-rows] [data-skeleton]').length;
+  return rows * 32 - 4 + 8 + document.querySelectorAll('[data-moved-foot] p, [data-foot-line]').length * 16;
+};
+const tall = () => Math.max(held(), kept());
 
 beforeEach(() => {
   onDevice = [];
@@ -83,11 +89,10 @@ describe('what moved your portfolio, on Home', () => {
   it('says where the prices are from and, when a rate was used, its day, the bank and that Lyra worked it out', () => {
     render(<SimpleMoved data={account(book())} />);
     expect(foot()).toEqual(['Prices: Yahoo Finance', 'Rate of 23 Dec: European Central Bank', 'Worked out by Lyra from euro rates']);
-    // With someone left out too, all four lines are there: the foot has room for four.
+    // With someone left out too, all four lines are there.
     cleanup();
     render(<SimpleMoved data={account([...book(), holding('TSLA', 500, null)])} />);
     expect(foot()).toEqual(['Prices: Yahoo Finance', 'Rate of 23 Dec: European Central Bank', 'Worked out by Lyra from euro rates', 'TSLA: no move read']);
-    expect(document.querySelector('[data-moved-foot]')?.className).toContain('h-[64px]');
     // Only the day the rate was read is known: the line says so.
     cleanup();
     render(<SimpleMoved data={account(book(), { fx: { asOf: 'read 10 Dec', usdPer: { AUD: 0.5 } } })} />);
@@ -123,15 +128,22 @@ describe('what moved your portfolio, on Home', () => {
     expect(moves.reduce((sum, move) => sum + move.money, 0)).toBeCloseTo(bookPartMove(data, data.portfolio, {}, total.currency)!.money, 6);
   });
 
-  it('says so in words when no holding has a move, in the same room', () => {
-    render(<SimpleMoved data={account(book())} />);
-    const drawn = room();
-    cleanup();
+  it('is as tall as its rows and no taller: an account waits for nothing, so no room is kept', () => {
+    for (const count of [1, 2, 3]) {
+      render(<SimpleMoved data={account(book().slice(0, count))} />);
+      expect(bars()).toHaveLength(count);
+      expect(kept()).toBe(0);
+      expect(document.querySelector('[data-moved-body]')!.innerHTML).not.toMatch(/\bh-\[(156|64)px\]|overflow-hidden/);
+      cleanup();
+    }
+  });
+
+  it('says so in words when no holding has a move, and keeps no room for rows', () => {
     render(<SimpleMoved data={account([holding('NVDA', 1020, null), holding('BHP.AX', 970, null)])} />);
     expect(screen.queryByRole('list')).toBeNull();
     expect(screen.getByText('No move was read for your holdings.')).toBeTruthy();
     expect(foot()).toEqual(['NVDA, BHP.AX: no move read']);
-    expect(room()).toEqual(drawn);
+    expect(kept()).toBe(0);
   });
 
   it('keeps to its rows: a book of more names than rows has its largest moves and one bar for the rest', () => {
@@ -147,7 +159,7 @@ describe('what moved your portfolio, on Home', () => {
     expect(own.reduce((sum, move) => sum + move.money, 0) + rest!.money).toBeCloseTo(bookDayChange(data, many, {}, total)!.money, 6);
   });
 
-  it('draws one holding as its one bar, in the same room', () => {
+  it('draws one holding as its one bar', () => {
     render(<SimpleMoved data={account([holding('CBA.AX', 1010, 1)])} />);
     expect(bars()).toEqual(['CBA.AX+A$10']);
   });
@@ -172,16 +184,74 @@ describe('what moved your portfolio, where only this browser knows what is owned
     onDevice = ['NVDA', 'AMD'];
     const { rerender } = render(<SimpleMoved data={solo()} />);
     await waitFor(() => expect(day()).toBe('Reading prices'));
-    expect(document.querySelectorAll('[data-skeleton]')).toHaveLength(MOVED_ROWS);
-    const waiting = room();
+    // A grey bar for each of the two, not for the five the card can hold.
+    expect(document.querySelectorAll('[data-skeleton]')).toHaveLength(2);
+    const waiting = tall();
+    expect(waiting).toBe(84);
     quotes = {
       NVDA: { price: 110, changePercent: 10, currency: 'USD', sessionDate: '2026-12-23', splitsRead: 'ok' },
       AMD: { price: 90, changePercent: -10, currency: 'USD', sessionDate: '2026-12-23', splitsRead: 'ok' },
     };
     rerender(<SimpleMoved data={solo()} />);
     await waitFor(() => expect(bars()).toEqual(['NVDA+$100', 'AMD-$100']));
-    expect(room()).toEqual(waiting);
+    expect(tall()).toBe(waiting);
+    expect(held(), 'nothing blank under the rows').toBe(waiting);
     expect(foot()).toEqual(['Prices: Yahoo Finance']);
+  });
+
+  const read = (symbol: string, changePercent: number | null = 1): LocalQuotes[string] => ({ price: 100, changePercent, currency: symbol.endsWith('.AX') ? 'AUD' : 'USD', sessionDate: '2026-12-23', splitsRead: 'ok' });
+  /** The card while the prices are read, then with `found`: how tall it was, then is, and how much of that it fills. */
+  async function waitThen(names: string[], found: LocalQuotes, data = solo()) {
+    onDevice = names;
+    const { rerender } = render(<SimpleMoved data={data} />);
+    await waitFor(() => expect(day()).toBe('Reading prices'));
+    const waiting = tall();
+    quotes = found;
+    rerender(<SimpleMoved data={{ ...data }} />);
+    await waitFor(() => expect(day()).not.toBe('Reading prices'));
+    return { waiting, tall: tall(), held: held() };
+  }
+
+  it.each([[1, 1], [3, 3], [5, 5], [7, 5]])('waits with a row for each of %i names, at most five, and is that tall with the figures', async (count, rows) => {
+    const names = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'GGG'].slice(0, count);
+    const seen = await waitThen(names, Object.fromEntries(names.map((name) => [name, read(name)])));
+    expect(bars()).toHaveLength(rows);
+    expect(seen.tall).toBe(seen.waiting);
+    expect(seen.held).toBe(seen.waiting);
+  });
+
+  it('waits with the lines an exchange rate needs when the shares are in two currencies', async () => {
+    const seen = await waitThen(['NVDA', 'BHP.AX'], { NVDA: read('NVDA'), 'BHP.AX': read('BHP.AX') }, solo({ baseCurrency: 'AUD', fx: { asOf: '23 Dec', usdPer: { AUD: 0.5 } } }));
+    expect(bars()).toHaveLength(2);
+    expect(foot()).toHaveLength(3);
+    expect(seen).toEqual({ waiting: 116, tall: 116, held: 116 });
+  });
+
+  it('does not get shorter under a finger when one of the names has no move', async () => {
+    const seen = await waitThen(['NVDA', 'AMD', 'TSLA'], { NVDA: read('NVDA'), AMD: read('AMD'), TSLA: read('TSLA', null) });
+    expect(bars()).toHaveLength(2);
+    expect(foot().at(-1)).toBe('TSLA: no move read');
+    expect(seen.tall).toBe(seen.waiting);
+  });
+
+  it.each([
+    ['one of seven has no move', 7, { GGG: read('GGG', null) }, 'GGG: no move read', /^3 others/],
+    ['one of six has no move', 6, { FFF: read('FFF', null) }, 'FFF: no move read', /^2 others/],
+    ['the splits of one of seven were not checked', 7, { GGG: { ...read('GGG'), splitsRead: 'failed' as const } }, 'GGG: splits not checked', /^4 others/],
+  ])('does not grow when %s: the line that says so takes the last row\'s room', async (_, count, over, says, last) => {
+    const names = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'GGG'].slice(0, count);
+    const seen = await waitThen(names, { ...Object.fromEntries(names.map((name) => [name, read(name)])), ...over });
+    expect(foot().at(-1)).toBe(says);
+    expect(bars()).toHaveLength(MOVED_ROWS - 1);
+    expect(bars().at(-1)).toMatch(last);
+    expect(seen.waiting).toBe(180);
+    expect(seen.tall).toBe(seen.waiting);
+  });
+
+  it('is as short as what it says when no move could be read', async () => {
+    await waitThen(['NVDA', 'AMD', 'TSLA'], { NVDA: read('NVDA', null), AMD: read('AMD', null), TSLA: read('TSLA', null) });
+    expect(screen.getByText('No move was read for your holdings.')).toBeTruthy();
+    expect(kept()).toBe(0);
   });
 
   it('is gone once this browser is read and owns nothing', async () => {
