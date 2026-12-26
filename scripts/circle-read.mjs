@@ -53,8 +53,8 @@ const res = await fetch(`${base}/api/circle/broadcast`, {
 }).catch((error) => ({ ok: false, status: 0, json: async () => ({ reason: error instanceof Error ? error.name : 'network' }) }));
 
 const result = await res.json().catch(() => ({}));
-const { readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, held, unanswered, note, short, missing, lateBy, announced, waiting, ideas, ideasUnread, reason, page } = result ?? {};
-console.log(JSON.stringify({ http: res.status, readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, held, unanswered, note, short, missing, lateBy, announced, waiting, ideas, ideasUnread, reason, page }));
+const { readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, held, unanswered, note, short, missing, lateBy, announced, waiting, ideas, ideasUnread, reason, step, page } = result ?? {};
+console.log(JSON.stringify({ http: res.status, readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, held, unanswered, note, short, missing, lateBy, announced, waiting, ideas, ideasUnread, reason, step, page }));
 if (status === 'off') {
   if (goal) {
     console.log('circle-read: the daily goal message is switched off on the app (GOAL_MESSAGE_ENABLED) - nothing sent.');
@@ -74,6 +74,10 @@ if (res.status === 503 && reason === 'store_unreachable') {
     process.exit(0);
   }
   console.log('::error::circle-read: the shared store did not answer - the read was not finished; some copies may have gone. Later firings of this read try again and stay quiet.');
+  process.exit(1);
+}
+if (reason === 'error') {
+  console.log(`::error::circle-read: the app stopped at this step: ${step ?? 'not said'}. Some copies may have gone; a later firing tries again.`);
   process.exit(1);
 }
 if (status === 'circle_off') {

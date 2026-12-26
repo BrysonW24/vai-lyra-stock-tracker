@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { sendAccountReads } from '@/lib/circle/account-reads';
 import { holdWithMemory } from '@/lib/circle/account-hold';
 import { durableReadClaims } from '@/lib/circle/read-claims';
-import { sendCircleRead } from '@/lib/circle/broadcast';
+import { sendCircleRead, type ReadStep } from '@/lib/circle/broadcast';
 import { ClaimUnanswered, confirmedEmail, goalChecks } from '@/lib/circle/goal-checks';
 import { goalCard } from '@/lib/circle/goal-own-price';
 import { drawGoalPicture } from '@/lib/circle/goal-picture';
@@ -97,8 +97,11 @@ export async function POST(request: NextRequest) {
   }
 
   const config = circleConfigFromEnv();
+  // Which step a failure came from: one of the fixed words in ReadStep, for the log and the caller.
+  let step: ReadStep = 'start';
   try {
     if (body.audience === 'goal') {
+      step = 'goal';
       const client = createSupabaseServiceClient();
       if (!client) return refuse('not_configured', 503);
       const checks = goalChecks({ store: new CircleStore(), client, emailOf: (userId) => confirmedEmail(client, userId), withoutStore: GOAL_RULE_STANDS });
@@ -126,6 +129,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, ...told, page: goalPage(told, nowMs) });
     }
     if (body.audience === 'accounts') {
+      step = 'accounts';
       const client = createSupabaseServiceClient();
       if (!client) return refuse('not_configured', 503);
       const accountStore = new CircleStore();
@@ -158,6 +162,9 @@ export async function POST(request: NextRequest) {
       body.kind,
       Date.now(),
       {
+        step: (at) => {
+          step = at;
+        },
         store: friendsStore,
         claims: durableReadClaims(friendsStore, accounts),
         send: sendTelegramMessage,
@@ -197,10 +204,10 @@ export async function POST(request: NextRequest) {
     if (error instanceof CircleStoreUnreachable) {
       // The read was not finished; some copies may have gone. `page` is true on one firing per read, so the schedule pages once (src/lib/circle/store-away.ts).
       const away = await storeAwayAnswer(body, sydneyDate(Date.now()), createSupabaseServiceClient());
-      console.warn(JSON.stringify({ at: 'circle.broadcast', event: 'store_unreachable', page: away.page }));
-      return NextResponse.json(away, { status: 503 });
+      console.warn(JSON.stringify({ at: 'circle.broadcast', event: 'store_unreachable', step, page: away.page }));
+      return NextResponse.json({ ...away, step }, { status: 503 });
     }
-    console.warn(JSON.stringify({ at: 'circle.broadcast', event: 'error', error: error instanceof Error ? error.name : 'unknown' }));
-    return refuse('error', 500);
+    console.warn(JSON.stringify({ at: 'circle.broadcast', event: 'error', step, error: error instanceof Error ? error.name : 'unknown' }));
+    return NextResponse.json({ ok: false, reason: 'error', step }, { status: 500 });
   }
 }
