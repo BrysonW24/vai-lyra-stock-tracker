@@ -17,7 +17,7 @@ const adds = (rows: Array<{ text: string }>) => {
 
 describe('from sales to profit', () => {
   it('prints steps that add up to the printed profit, whatever the size', () => {
-    expect(salesSteps(year() as never).map(({ name, text }) => `${name} ${text}`)).toEqual(['Sales $130.0bn', 'Making it -$33.0bn', 'Running it -$16.5bn', 'Tax, other -$8.5bn', 'Profit $72.0bn']);
+    expect(salesSteps(year() as never).map(({ name, text }) => `${name} ${text}`)).toEqual(['Sales US$130.0bn', 'Making it -US$33.0bn', 'Running it -US$16.5bn', 'Tax, other -US$8.5bn', 'Profit US$72.0bn']);
     for (let run = 1; run <= 200; run += 1) {
       const sales = 10 ** (4 + (run % 9)) * (1 + Math.abs(Math.sin(run)));
       adds(salesSteps(year({ sales, gross: sales * Math.sin(run * 1.7), operating: sales * Math.sin(run * 2.9), profit: sales * Math.sin(run * 4.1) }) as never));
@@ -35,7 +35,7 @@ describe('from sales to profit', () => {
 
   it('shows a last line that added money as a gain', () => {
     const gain = year({ profit: 84.4e9 });
-    expect(salesSteps(gain as never).at(-2)).toMatchObject({ name: 'Tax, other', text: '+$3.9bn' });
+    expect(salesSteps(gain as never).at(-2)).toMatchObject({ name: 'Tax, other', text: '+US$3.9bn' });
     render(<SalesStepsCard read={read([gain])} />);
     expect(screen.getByRole('list', { name: 'Where each $1 of sales went', hidden: true }).textContent).toContain('the rest+3c');
   });
@@ -44,7 +44,13 @@ describe('from sales to profit', () => {
     render(<SalesStepsCard read={read([year({ sales: 5.4e9, gross: 0.2e9, operating: -3.4e9, profit: -3.6e9 })])} />);
     const card = screen.getByRole('region', { name: 'Lost on each $1 of sales' });
     expect(card.textContent).toContain('67c');
-    expect(within(card).getByText('-$3.6bn', { selector: 'li:last-child *' })).toBeTruthy();
+    expect(within(card).getByText('-US$3.6bn', { selector: 'li:last-child *' })).toBeTruthy();
+  });
+
+  it('says US$ on every step, at every size, as the rest of the stock page does', () => {
+    for (const sales of [3e12, 4.5e9, 60e6, 900]) {
+      for (const { text } of salesSteps(year({ sales, gross: sales * 0.8, operating: sales * 0.3, profit: sales * 0.4 }) as never)) expect(text).toMatch(/^[-+]?US\$\d/);
+    }
   });
 
   it('keeps the costs in one step when the report does not split them, and says so', () => {
