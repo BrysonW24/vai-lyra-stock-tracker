@@ -11,7 +11,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
-import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, FlaskConical, KeyRound, Loader2, NotebookPen, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
+import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, FlaskConical, KeyRound, Loader2, Newspaper, NotebookPen, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
 import { AiCompanies } from '@/components/AiCompanies';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, GroupLabel, ICON, IconTile, ListCard, Notice, PlainRow, TextAction, TickerRow, kitLabelClass } from '@/components/ScreenKit';
@@ -311,9 +311,9 @@ type Status = 'idle' | 'sending' | 'error';
 /** With the book kept on the device the model cannot see it, so only questions the scan can answer are offered. */
 const BOOK_FREE_CATEGORIES: { label: string; questions: string[] }[] = [
   { label: 'Start here', questions: ['What does the score mean?', 'Which names are strongest today?', 'Are any prime setups forming?'] },
-  { label: 'Signals', questions: ['What are the top signals right now?', 'Which signals improved the most this scan?'] },
-  { label: 'Catalysts', questions: ['Any catalysts I should watch this week?', "What's the next big event on the calendar?"] },
-  { label: 'Macro', questions: ["What's the market regime right now?"] },
+  { label: 'Scores', questions: ['What are the top signals right now?', 'Which signals improved the most this scan?'] },
+  { label: 'Coming up', questions: ['Any catalysts I should watch this week?', "What's the next big event on the calendar?"] },
+  { label: 'Economy', questions: ["What's the market regime right now?"] },
 ];
 
 const CATEGORIES: { label: string; questions: string[] }[] = [
@@ -328,14 +328,14 @@ const CATEGORIES: { label: string; questions: string[] }[] = [
   {
     label: 'Portfolio',
     questions: [
-      'Summarise the risk in my book.',
-      'Which of my holdings has the weakest signal?',
-      'How is my book performing overall?',
+      'Summarise the risk in my portfolio.',
+      'Which of my holdings has the lowest score?',
+      'How is my portfolio doing overall?',
       'Where am I most concentrated?',
     ],
   },
   {
-    label: 'Signals',
+    label: 'Scores',
     questions: [
       'What are the top signals right now?',
       'Which signals improved the most this scan?',
@@ -344,7 +344,7 @@ const CATEGORIES: { label: string; questions: string[] }[] = [
     ],
   },
   {
-    label: 'Catalysts',
+    label: 'Coming up',
     questions: [
       'Any catalysts I should watch this week?',
       "What's the next big event on my radar?",
@@ -360,8 +360,8 @@ const CATEGORIES: { label: string; questions: string[] }[] = [
     ],
   },
   {
-    label: 'Macro',
-    questions: ["What's the market regime right now?", 'How does the macro backdrop affect my book?'],
+    label: 'Economy',
+    questions: ["What's the market regime right now?", 'How does the economy affect my portfolio?'],
   },
 ];
 
@@ -559,6 +559,14 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
     return () => {
       delete document.documentElement.dataset.asking;
     };
+  }, [keyboardUp]);
+
+  // The keyboard takes half of a small phone. What was said last comes up with the box, so a follow-up is written with it in view.
+  useEffect(() => {
+    if (!keyboardUp) return;
+    const said = [...(scrollRef.current?.querySelectorAll('[data-answer]') ?? [])].pop()?.getBoundingClientRect();
+    const box = dockRef.current?.getBoundingClientRect();
+    if (said && box && said.bottom + 8 > box.top) window.scrollBy(0, said.bottom + 8 - box.top);
   }, [keyboardUp]);
 
   // Dialog lifecycle (shared with every other panel that covers the page): focus moves in on
@@ -1118,6 +1126,21 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
   const limitReached = refusedForDay;
   const zone = deviceTimezone();
   const backAt = nextUtcMidnightClock(new Date(), zone);
+  const ownKey = (
+    <Action quiet wide href="/account/ai">
+      Use my own AI key
+    </Action>
+  );
+  /** What needs no AI, when the AI cannot answer. */
+  const stillOpen = (
+    <>
+      <GroupLabel>Still open</GroupLabel>
+      <ListCard label="Still open">
+        <PlainRow name="Today's scan" second="The same scores, without AI" href="/radar" icon={TrendingUp} group="discover" chevron />
+        <PlainRow name="Updates" second="The day, already written" href="/updates" icon={Newspaper} group="desk" chevron />
+      </ListCard>
+    </>
+  );
   // The question that failed stays on screen; Try again sends it once more without a second copy,
   // and keeps anything typed in the box meanwhile.
   const lastQuestion = [...messages].reverse().find((m) => m.role === 'user')?.content;
@@ -1569,11 +1592,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                       </div>
                     </>
                   )}
-                  {freeSpent && (
-                    <Action quiet wide href="/account/ai">
-                      Use my own AI key
-                    </Action>
-                  )}
+                  {freeSpent && ownKey}
                   {visitor && (
                     <div className={`${panelClass} flex flex-wrap items-center justify-between gap-[8px] p-[16px]`}>
                       <p className="min-w-0 flex-1 basis-[180px] text-sm text-ink-2">Sign in to ask about your own holdings.</p>
@@ -1649,7 +1668,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                     {m.waiting === 'lost' ? 'No answer came back for this question.' : 'Lyra is still answering this one.'}
                   </p>
                 ) : (
-                  <div key={i} className="space-y-3">
+                  <div key={i} data-answer className="space-y-3">
                     <AnswerCard
                       rows={m.idea ? <IdeaEvidence idea={m.idea} /> : m.facts
                         ? [...m.facts.rows.map(({ fact, source }) => <PlainRow key={fact} name={fact} second={source} />),
@@ -1726,13 +1745,24 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                       lines={[`They come back at ${backAt} ${zone ? `${zonePlace(zone)} time` : 'your time'}.`]}
                       facts={['The allowance is shared by everyone using Lyra.']}
                     />
-                    <Action quiet wide href="/account/ai">
-                      Use my own AI key
-                    </Action>
-                    <GroupLabel>Still open</GroupLabel>
-                    <ListCard label="Still open">
-                      <PlainRow name="Today's scan" second="The same scores, without AI" href="/radar" icon={TrendingUp} group="discover" chevron />
-                    </ListCard>
+                    {ownKey}
+                    {stillOpen}
+                  </div>
+                ) : errorReason === 'free_limit' ? (
+                  // The reader's own share, not Lyra's fault: it is the headline, and there is something to do about it.
+                  <div className="space-y-3">
+                    <Notice
+                      kind="caution"
+                      headline="You have used your free answers for now"
+                      lines={['A few more open up each minute.', 'Your question is kept.', `Your daily count starts again at ${backAt} ${zone ? `${zonePlace(zone)} time` : 'your time'}.`]}
+                    />
+                    {lastQuestion && (
+                      <Action quiet wide onClick={() => retry()}>
+                        <RotateCcw size={ICON.small} /> Try again
+                      </Action>
+                    )}
+                    {ownKey}
+                    {stillOpen}
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -1760,6 +1790,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                   </div>
                 ))}
 
+              {status === 'idle' && !held && messages.at(-1)?.figuresOnly && ownKey}
               {status === 'idle' && !held && messages.length > 0 && nextSteps.length > 0 && !levelCardLast && (
                 <div className="space-y-2">
                   <GroupLabel>Next</GroupLabel>
@@ -1779,8 +1810,8 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                 ? 'sticky bottom-[max(var(--lyra-bar,0px),var(--covered))] z-10 -mx-[16px] space-y-2 border-t border-line bg-ground px-[16px] py-[8px] md:mx-0 md:px-0'
                 : `min-h-0 space-y-2 overflow-y-auto px-[16px] py-[12px] ${empty ? '' : 'border-t border-line'}`}
             >
-              {figuresAvailable && <p className="text-xs text-ink-3">Lyra can answer with figures from the scan.</p>}
-              {bookChoice && !empty && <ul>{bookSwitch}</ul>}
+              {figuresAvailable && !keyboardUp && <p className="text-xs text-ink-3">Lyra can answer with figures from the scan.</p>}
+              {bookChoice && !empty && !keyboardUp && <ul>{bookSwitch}</ul>}
               {page?.from ? (
                 <div className="rounded-panel border border-line-strong bg-panel focus-within:border-blue-focus">
                   {/* 44px to tap around a smaller pill. */}
@@ -1795,7 +1826,7 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false, page }: Ch
                 </div>
               ) : (onPage || !empty) && composer}
               {/* One line, as ask.html draws it: the source, then How it works after a space. It opens who answers, then the rest of the questions. */}
-              <details className="text-xs leading-relaxed text-ink-3">
+              <details hidden={keyboardUp} className="text-xs leading-relaxed text-ink-3">
                 <summary className={`cursor-pointer list-none ${onPage ? 'min-h-11' : ''} [&::-webkit-details-marker]:hidden`}>
                   {sourceWords} <span className={INLINE_LINK}>How it works</span>
                 </summary>

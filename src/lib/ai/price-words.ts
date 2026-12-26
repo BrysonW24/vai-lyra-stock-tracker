@@ -15,11 +15,14 @@ export interface PriceWords {
   from?: string;
 }
 
+/** "on Wednesday" as a row has room for it beside a name at 320: "Wed". An older day keeps its date, "Fri 11 Dec". */
+const shortDay = (when: string | null) => when?.replace(/^on /, '').replace(/^(\w{3})\w*day$/, '$1') ?? null;
+
 export function priceWords(signal: SignalRow, now?: Date): PriceWords {
   const move = signal.priceChange1d;
   const price = markPrice(signal);
   if (!(price > 0)) return { price: 'No price', move: { text: 'Not read today', tone: 'flat' } };
-  const known = Number.isFinite(move) ? moveWithDay(formatSignedPercent(move), dayOfMove(signal, now)) : null;
+  const known = Number.isFinite(move) ? moveWithDay(formatSignedPercent(move), shortDay(dayOfMove(signal, now))) : null;
   const day = priceDayOf(signal);
   return {
     price: moneyNamed(price, tradingCurrency(signal.symbol)),

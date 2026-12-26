@@ -445,3 +445,25 @@ describe('the panel on a laptop', () => {
     window.removeEventListener(OPEN_LAUNCHER_EVENT, opened);
   });
 });
+
+describe('with a phone\'s keyboard up', () => {
+  it('leaves the box alone at the foot, brings the end of the answer above it, and puts the rest back after', async () => {
+    const view = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0, scale: 1 });
+    vi.stubGlobal('visualViewport', view);
+    const moved = vi.fn();
+    vi.stubGlobal('scrollBy', moved);
+    await chatted('How is NVDA?', 'NVDA scores 61.');
+    const fold = screen.getByText('How it works').closest('details')!;
+    expect(fold.hidden).toBe(false);
+    const at = (element: Element, top: number, bottom: number) => { element.getBoundingClientRect = () => ({ top, bottom }) as DOMRect; };
+    at(document.querySelector('[data-answer]')!, 100, 400);
+    at(fold.parentElement!, 200, 268);
+    act(() => box().focus());
+    act(() => { view.height = window.innerHeight - 300; view.dispatchEvent(new Event('resize')); });
+    expect(fold.hidden).toBe(true);
+    expect(moved.mock.calls).toEqual([[0, 208]]);
+    act(() => { view.height = window.innerHeight; view.dispatchEvent(new Event('resize')); });
+    expect(fold.hidden).toBe(false);
+    expect(moved).toHaveBeenCalledTimes(1);
+  });
+});
