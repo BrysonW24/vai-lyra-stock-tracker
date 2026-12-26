@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CURRENCY_SETUP_HREF, CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { LoadingBar } from '@/components/LoadingBars';
-import { ANSWER_LIMIT_MS, Bought, breakBeforeDay, NAME_WHOLE, percentWords, post, rateWords, sharesWords, TooDear, whatBecameOf, WhatCouldGoWrong, type Refused } from '@/components/practice/PretendTradeSheet';
+import { ANSWER_LIMIT_MS, Bought, breakBeforeDay, NAME_WHOLE, percentWords, post, rateWords, sharesWords, TooDear, saysHowItEnded, whatBecameOf, WhatCouldGoWrong, type Refused } from '@/components/practice/PretendTradeSheet';
 import { forgetBuy, keepBuy, unansweredBuy, untilSettled } from '@/components/practice/unanswered-buy';
 import { Action, KeyValueRow, ListCard, Notice, PlainRow, Tag, TextAction, TickerRow } from '@/components/ScreenKit';
 import { PageHeader, Segmented, TextField } from '@/components/ScreenKitForms';
@@ -195,7 +195,7 @@ function Order({ symbol, buying, setBuying, onChange, onClose }: { symbol: strin
       idea: { cameFrom: 'own_idea' },
     });
     // Kept until the reader has been told how it ended, so the ticket opened again never buys it a second time.
-    keepBuy({ ...order, settledAt: Date.now() + ANSWER_LIMIT_MS }, answer);
+    keepBuy({ ...order, settledAt: Date.now() + ANSWER_LIMIT_MS }, answer.then(saysHowItEnded));
     const reply = await answer;
     if (!here.current) return;
     if (reply?.answer.ok) {
@@ -206,7 +206,7 @@ function Order({ symbol, buying, setBuying, onChange, onClose }: { symbol: strin
       setTrouble({ look: true, said: { headline: 'Lyra did not get an answer.', lines: ['Check your practice account before you try again.'] } });
     } else {
       const refused = reply.answer as Extract<PaperTryFill, { ok: false }> & Refused;
-      const look = (reply.status >= 500 && reply.status !== 503) || refused.saved === 'unsure';
+      const look = !saysHowItEnded(reply);
       if (!look) forgetBuy(offer.symbol);
       const said = { headline: refused.reason!, lines: refused.blocking?.map((check) => check.detail) };
       if (refused.signIn) setStep({ at: 'stopped', signIn: true, said });
@@ -226,6 +226,7 @@ function Order({ symbol, buying, setBuying, onChange, onClose }: { symbol: strin
         <LoadingBar className="h-[52px] w-full" />
         <LoadingBar className="h-[60px] w-full" />
         <p role="status" className="text-center text-sub text-ink-3">{step.at === 'settling' ? 'Checking what became of your last buy...' : 'Reading the price and your practice cash...'}</p>
+        {step.at === 'settling' ? <p className="text-center text-xs text-ink-3">This can take half a minute.</p> : null}
       </div>
     );
   }

@@ -33,7 +33,7 @@ export function HowItWorksPanel({ open, onToggle }: { open: boolean; onToggle: (
         <>
           <div className="mt-2 space-y-1 text-xs leading-relaxed text-ink-2">
             <p>Practice trading is pretend money at real prices, so you can build a track record <span className="text-ink-title">before any real money is involved</span>.</p>
-            <p>Propose a practice trade opens a short ticket that asks no AI, and the risk checks run before it buys.</p>
+            <p>&quot;Propose a practice trade&quot; opens a short ticket that asks no AI, and the risk checks run before it buys.</p>
             <p>The tour, and a link that names a company, go through every step below.</p>
             <p>What you buy becomes a position in your practice account, with its gain or loss.</p>
           </div>

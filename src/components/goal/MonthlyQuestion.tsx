@@ -1,19 +1,20 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Action, Notice, TextAction, kitLabelClass } from '@/components/ScreenKit';
 import { TextField } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { DEPOSIT_ANSWERS, MAX_REASON, type DepositAnswer } from '@/lib/goal-deposits';
-import { ANSWER_NOT_SAVED, ANSWER_UNSURE, RESTART_AHEAD, answeredNote, askLabel, monthName, typedAmount, type MonthlyNow } from '@/lib/goal-monthly';
+import { ANSWER_NOT_SAVED, ANSWER_SIGNED_OUT, ANSWER_UNSURE, RESTART_AHEAD, answeredNote, askLabel, monthName, typedAmount, type MonthlyNow } from '@/lib/goal-monthly';
 
 const ROUTE = '/api/account/goal/deposits';
 const JSON_HEAD = { 'content-type': 'application/json' };
 /** An answer slower than this is told as one that never came. */
-const ANSWER_LIMIT_MS = 20_000;
+export const ANSWER_LIMIT_MS = 20_000;
 /** Where the months are kept, on Your goal. */
 export const MONTHS_HREF = '/goal#months';
+const SIGN_IN = { label: 'Sign in', href: '/auth/login' };
 const PART = 'mt-[4px] grid gap-[12px] border-t border-line pt-[12px]';
 /** The same piece as a card of its own, at the top of Your goal. */
 const CARD_PART = 'terminal-panel grid gap-[12px] rounded-panel px-4 py-[12px]';
@@ -45,6 +46,26 @@ export function monthSettledHere(month: string): void {
   }
 }
 
+/** Said on this page when the reader goes to their months after an answer that may have been kept. */
+export const MONTHS_ASKED_EVENT = 'lyra:goal-months-asked';
+/**
+ * Round a link to the months, after an answer that may have been kept. On Your goal the link only scrolls, to a list
+ * read before that answer, so the list is told to read itself again. `settles` is the month whose question goes if
+ * the list finds it answered; null leaves this piece where it is.
+ */
+function MonthsReadAgain({ settles, children }: { settles: string | null; children: ReactNode }) {
+  return (
+    <div
+      className="contents"
+      onClick={(event) => {
+        if ((event.target as Element).closest(`a[href="${MONTHS_HREF}"]`)) window.dispatchEvent(new CustomEvent<string | null>(MONTHS_ASKED_EVENT, { detail: settles }));
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
 /**
  * The monthly question (goal-monthly-v3.html, frames 1 to 3c), in the goal card on Home and, the same piece, at the
  * top of Your goal. Lyra cannot see a bank account, so the day after the reader's own day it asks, one time across
@@ -67,8 +88,8 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
   const [step, setStep] = useState<'ask' | 'why' | DepositAnswer>('ask');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  /** `unsure`: no answer came back, so it may have been kept. */
-  const [failed, setFailed] = useState<false | 'refused' | 'unsure'>(false);
+  /** `unsure`: no answer of Lyra's own came back, so it may have been kept. */
+  const [failed, setFailed] = useState<false | 'refused' | 'signed-out' | 'unsure'>(false);
   /** What the route said when it started the path again: the lines for the note. */
   const [restarted, setRestarted] = useState<string[]>([]);
   /** The amount given in place of the agreed one, and the box it is typed in. */
@@ -128,12 +149,14 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
   if (!ask || gone) return null;
   const part = card ? CARD_PART : PART;
 
-  /** Sends an answer. What the route kept, or null when it kept nothing. It throws when no whole answer came back. */
-  const put = async (body: unknown): Promise<{ restarted?: unknown } | null> => {
+  /** Sends an answer. What the route kept, or why it kept nothing. It throws when no whole answer of the route's own came back. */
+  const put = async (body: unknown): Promise<{ restarted?: unknown } | 'refused' | 'signed-out'> => {
     const sent = await fetch(ROUTE, { method: 'PUT', headers: JSON_HEAD, body: JSON.stringify(body), signal: AbortSignal.timeout(ANSWER_LIMIT_MS) });
     const kept = (await sent.json().catch(() => null)) as { ok?: boolean; restarted?: unknown } | null;
-    if (sent.ok && !kept) throw new Error('the answer was cut off');
-    return sent.ok && kept?.ok === true ? kept : null;
+    if (sent.status === 401) return 'signed-out';
+    // Cut off, or a gateway's own page: the route may have kept it.
+    if (typeof kept?.ok !== 'boolean') throw new Error('not an answer of the route');
+    return sent.ok && kept.ok ? kept : 'refused';
   };
   async function keep(answer: DepositAnswer, why = '') {
     setBusy(true);
@@ -141,7 +164,7 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
     try {
       // With a skipped or doubled month goes what the reader has today: the route starts the path again from it.
       const kept = await put({ today, month, answer, ...(why.trim() ? { reason: why.trim() } : {}), ...(answer !== 'added' && monthly.restart ? { amountNow: monthly.restart.amountNow } : {}) });
-      if (!kept) return setFailed('refused');
+      if (typeof kept === 'string') return setFailed(kept);
       if (Array.isArray(kept.restarted)) setRestarted(kept.restarted.filter((line): line is string => typeof line === 'string'));
       if (month) rememberAnswered(month);
       setStep(answer);
@@ -153,8 +176,9 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
       setBusy(false);
     }
   }
-  const words = failed === 'unsure' ? ANSWER_UNSURE : ANSWER_NOT_SAVED;
-  const trouble = failed ? <Notice kind="trouble" headline={words.headline} lines={[...words.lines]} link={failed === 'unsure' ? { label: 'See your months', href: MONTHS_HREF } : undefined} /> : null;
+  const words = failed === 'unsure' ? ANSWER_UNSURE : failed === 'signed-out' ? ANSWER_SIGNED_OUT : ANSWER_NOT_SAVED;
+  const link = failed === 'unsure' ? { label: 'See your months', href: MONTHS_HREF } : failed === 'signed-out' ? SIGN_IN : undefined;
+  const trouble = failed ? <MonthsReadAgain settles={month ?? null}><Notice kind="trouble" headline={words.headline} lines={[...words.lines]} link={link} /></MonthsReadAgain> : null;
   // Said before an answer is given, wherever a skipped or doubled month would move the path.
   const ahead = monthly.restart ? <p className="text-small text-ink-3">{RESTART_AHEAD}</p> : null;
 
@@ -176,7 +200,8 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
       setBusy(true);
       setFailed(false);
       try {
-        if (!(await put({ today, month, answer: 'added', amount }))) return setFailed('refused');
+        const kept = await put({ today, month, answer: 'added', amount });
+        if (typeof kept === 'string') return setFailed(kept);
         setGiven(amount);
         setDiffering(false);
         // Your months, on this page or a kept copy, list the amount and the total as they now are.
@@ -200,7 +225,8 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
               }}
             >
               <TextField label={`What you added for ${monthName(ask.month)}`} value={typed} onChange={setTyped} inputMode="decimal" placeholder="e.g. 350" error={badAmount ? 'Enter an amount above zero.' : undefined} input={{ enterKeyHint: 'done', maxLength: 16 }} />
-              {failed ? <p role="alert" className="text-sub text-ink-2">{failed === 'unsure' ? "No answer came back, so Lyra can't tell whether that amount saved." : 'Lyra could not keep that amount.'}</p> : null}
+              {failed ? <p role="alert" className="text-sub text-ink-2">{failed === 'unsure' ? "No answer came back, so Lyra can't tell whether that amount saved." : failed === 'signed-out' ? 'You are signed out, so that amount was not saved.' : 'Lyra could not keep that amount.'}</p> : null}
+              {failed === 'signed-out' ? <p><TextAction {...SIGN_IN} /></p> : failed === 'unsure' ? <MonthsReadAgain settles={null}><p><TextAction label="See your months" href={MONTHS_HREF} /></p></MonthsReadAgain> : null}
               <div className="grid grid-cols-2 gap-[8px]">
                 <Action type="submit" quiet wide disabled={busy}>Save</Action>
                 <Action quiet wide disabled={busy} onClick={() => { setDiffering(false); setFailed(false); setBadAmount(false); }}>Cancel</Action>
@@ -209,7 +235,8 @@ export function MonthlyQuestion({ monthly: latest, card = false }: { monthly: Mo
           ) : (
             <p className="flex flex-wrap gap-x-[16px]">
               <TextAction label="Different amount" onClick={() => setDiffering(true)} />
-              <TextAction label="See your months" href={MONTHS_HREF} />
+              {/* An amount that may have been kept can come before this link, so the list is read again from here too. */}
+              <MonthsReadAgain settles={null}><TextAction label="See your months" href={MONTHS_HREF} /></MonthsReadAgain>
             </p>
           )}
         </div>

@@ -40,9 +40,15 @@ const NOT_SAVED = {
   link: { label: 'Sign in', href: '/auth/login' },
 };
 
-/** The account itself, for a reader whose sign-in has ended. A visitor who never signed in is not told this. */
+/** The account itself, for a reader whose sign-in has ended. A visitor who never signed in is told `VISITOR` instead. */
 const SIGNED_OUT = {
   headline: 'You are signed out.',
+  link: { label: 'Sign in', href: '/auth/login' },
+};
+/** The account itself, for a visitor: the starting money on it is nobody's. */
+const VISITOR = {
+  headline: 'You are not signed in.',
+  lines: ['This is an example practice account.', 'Sign in to keep a pretend trade.'],
   link: { label: 'Sign in', href: '/auth/login' },
 };
 /** Under the 15 seconds between reads, and over the server's own limit of eight. */
@@ -414,6 +420,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
       {!filled && <Action block quiet onClick={exit} disabled={!!busy}>Cancel</Action>}
     </> : <>
       {closeError && <Notice kind="trouble" headline={closeError} />}
+      {guest && <Notice headline={VISITOR.headline} lines={VISITOR.lines} link={VISITOR.link} />}
       {ended && <Notice kind="caution" headline={SIGNED_OUT.headline} lines={[notTheirs ? 'Sign in to see your practice account.' : 'These figures are from the last reading.']} link={SIGNED_OUT.link} />}
       {notTheirs ? <Action wide onClick={() => setTicket(true)}>Propose a practice trade</Action> : <PaperAccountPanel account={account} loading={loading} stale={stale} onPropose={() => setTicket(true)} closing={closing} onClosePosition={closePosition}>
         <OpeningRow name="Position alerts" icon={Bell} group="practice" second={alertsOn ? 'On' : 'Off'}>

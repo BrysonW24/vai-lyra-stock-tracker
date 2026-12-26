@@ -81,8 +81,11 @@ describe('a practice fill by a reader who is not signed in, on a site with accou
     render(<PaperBotView guest />);
     await screen.findByText('No pretend trades yet');
     expect(screen.getByText('US$5,000.00')).toBeTruthy();
-    // The account page is as drawn: nothing about signing in until a trade is started.
-    expect(page()).not.toContain('not signed in');
+    // The account page says whose account this is, with the one place to go.
+    expect(screen.getByText('You are not signed in.')).toBeTruthy();
+    expect(page()).toContain('This is an example practice account.');
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
+    expect(page()).not.toContain('You are signed out.');
     // The ticket keeps every trade, so it asks for the sign-in before a company is picked.
     fireEvent.click(button('Propose a practice trade'));
     expect(screen.getByText('Sign in to keep a pretend trade.')).toBeTruthy();

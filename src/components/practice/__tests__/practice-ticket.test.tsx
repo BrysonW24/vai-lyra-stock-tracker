@@ -170,9 +170,9 @@ describe('buying', () => {
 
 describe('opened again after a buy with no answer', () => {
   /** Buys, hears nothing, goes back to the account and picks the same company again. */
-  const buyAndComeBack = async (asked: Answer, ...then: Answer[]) => {
+  const buyAndComeBack = async (asked: Answer, then: Answer[] = [], lost: Answer = 'lost') => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    await pick({ body: OFFER }, 'lost');
+    await pick({ body: OFFER }, lost);
     fireEvent.click(button('Buy 5 with pretend money')!);
     fireEvent.click(await screen.findByRole('button', { name: 'Back to your practice account' }));
     fireEvent.click(button('Propose a practice trade')!);
@@ -195,9 +195,19 @@ describe('opened again after a buy with no answer', () => {
   });
 
   it('offers a new buy once the server says nothing was bought', async () => {
-    await buyAndComeBack({ body: { ok: true, bought: false } }, { body: OFFER });
+    await buyAndComeBack({ body: { ok: true, bought: false } }, [{ body: OFFER }]);
     expect(await screen.findByRole('button', { name: 'Buy 5 with pretend money' })).toBeTruthy();
     expect(tries().map((body) => body!.action)).toEqual(['offer', 'buy', 'bought', 'offer']);
+  });
+
+  it.each<[string, Answer]>([
+    ['a gateway answered', { status: 504, body: {} }],
+    ['Lyra cannot tell if it was saved', { body: { ok: false, saved: 'unsure', reason: 'Check your practice account.' } }],
+    ['the server failed part way', { status: 500, body: { ok: false, reason: 'Check your practice account.' } }],
+  ])('waits as long when %s, since the save may still land', async (_, lost) => {
+    await buyAndComeBack({ body: { ok: true, bought: true } }, [], lost);
+    expect(await screen.findByText('5 NWR bought with pretend money')).toBeTruthy();
+    expect(tries().map((body) => body!.action)).toEqual(['offer', 'buy', 'bought']);
   });
 
   it('offers no buy while it cannot tell', async () => {

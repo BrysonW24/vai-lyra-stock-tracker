@@ -245,6 +245,23 @@ describe('the second tap', () => {
       expect(actions()).toEqual(['offer', 'buy']);
     });
 
+    it.each([
+      ['a gateway answered', { status: 504, body: undefined }],
+      ['Lyra cannot tell if it was saved', { body: { ok: false, saved: 'unsure', reason: 'Check your practice account.' } }],
+      ['the server failed part way', { status: 500, body: { ok: false, reason: 'Check your practice account.' } }],
+    ])('waits as long when %s, since the save may still land', async (_what, answer) => {
+      const sheet = await open();
+      answers.push(answer);
+      fireEvent.click(buyButton(sheet)!);
+      expect(await sheet.findByRole('link', { name: 'Open your practice account' })).toBeTruthy();
+      close(sheet);
+      later(10);
+      const again = await openAgain();
+      expect(again.getByText(LOST)).toBeTruthy();
+      expect(actions()).toEqual(['offer', 'buy']);
+      expect(buyButton(again)).toBeNull();
+    });
+
     it('offers a new buy only once it is known that the last one bought nothing', async () => {
       await lose();
       later(60);
