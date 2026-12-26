@@ -33,3 +33,10 @@ export async function isRetired(symbol: string): Promise<boolean> {
   const upper = symbol.trim().toUpperCase();
   return ENDED_SYMBOLS.includes(upper) || (await switchedOff()).includes(upper);
 }
+
+/** The same test for a page of names: the retired list is read once, not once a name, and not at all for no names. */
+export async function retiredAmong(symbols: readonly string[]): Promise<Set<string>> {
+  if (symbols.length === 0) return new Set();
+  const off = new Set([...ENDED_SYMBOLS, ...(await switchedOff())]);
+  return new Set(symbols.filter((symbol) => off.has(symbol.trim().toUpperCase())));
+}

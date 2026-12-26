@@ -396,7 +396,7 @@ export function TrainedOnWords({ demo }: { demo: boolean }) {
           : 'You are viewing beta output: real scores logged to an immutable ledger, not surfaced as truth until they earn it.'}
       </p>
       <Link href="/models" className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center gap-1 text-sm text-blue-info hover:text-blue-focus">
-        See the full six-model stack and each model&apos;s stage <ArrowRight size={13} />
+        Open Model Lab <ArrowRight size={13} />
       </Link>
     </div>
   );

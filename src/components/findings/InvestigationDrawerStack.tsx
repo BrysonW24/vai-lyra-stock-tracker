@@ -255,7 +255,7 @@ function FindingBody({
       <div className="space-y-2">
         {mapLink && (
           <Action quiet wide href="/graph">
-            See it on the connections map
+            Open the connections map
           </Action>
         )}
         {/* An example's ticker is made up, so there is no page to open. */}
@@ -313,7 +313,7 @@ function FindingBody({
           <div className="space-y-3">
             {enableLifecycle && <LifecycleControls finding={finding} onChange={onLifecycleChange} />}
             <div>
-              <p className="mb-1 text-xs text-ink-3">Research shortcuts</p>
+              {finding.actions.some((a) => a.href) ? <p className="mb-1 text-xs text-ink-3">Research shortcuts</p> : null}
               <div className="flex flex-wrap gap-1.5">
                 {finding.actions.map((a) =>
                   a.href ? (

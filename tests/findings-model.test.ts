@@ -28,6 +28,10 @@ describe('findings demo data integrity', () => {
     }
   });
 
+  it('offers no action that opens nothing: each has a page to open, or asks Lyra', () => {
+    for (const f of DEMO_FINDINGS) for (const a of f.actions) expect(Boolean(a.href) || a.kind === 'ask_lyra', `${f.id}: ${a.label}`).toBe(true);
+  });
+
   it('every evidence item carries the honesty line and resolvable entity links', () => {
     for (const f of DEMO_FINDINGS) {
       const entityIds = new Set(f.entities.map((e) => e.id));

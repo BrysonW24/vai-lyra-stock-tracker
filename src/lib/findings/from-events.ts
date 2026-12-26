@@ -167,11 +167,8 @@ export function findingFromEvent(ev: NotificationEventRow, now: Date = new Date(
   ];
 
   const actions: FindingAction[] = [
-    { kind: 'research', label: 'Open research' },
-    ...(symbol ? ([{ kind: 'watch', label: 'Add to watchlist', href: '/watchlist' }] as FindingAction[]) : []),
+    ...(symbol ? ([{ kind: 'watch', label: 'Open your watchlist', href: '/watchlist' }] as FindingAction[]) : []),
     { kind: 'ask_lyra', label: 'Ask Lyra' },
-    { kind: 'review_risk', label: 'Review risk' },
-    { kind: 'dismiss_noise', label: 'Dismiss as noise' },
   ];
 
   return {

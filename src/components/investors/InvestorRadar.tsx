@@ -19,6 +19,8 @@ interface InvestorRadarProps {
   companies?: Record<string, string>;
   /** The industry group of each name the scan list knows: "Semiconductors". */
   groups?: Record<string, string>;
+  /** The names with a stock page to open. A row for any other name opens nothing. */
+  opens?: readonly string[];
 }
 
 /** What the filing says happened, in the render's words, toned up or down. */
@@ -66,7 +68,8 @@ function weightWords(pct: number): string {
   return `${pct >= 10 ? Math.round(pct) : pct.toFixed(1)}%`;
 }
 
-type Names = { companies: Record<string, string>; groups: Record<string, string> };
+type Names = { companies: Record<string, string>; groups: Record<string, string>; opens: readonly string[] };
+const stockPage = (symbol: string, opens: readonly string[]) => (opens.includes(symbol) ? `/tickers/${encodeURIComponent(symbol)}` : undefined);
 
 /** One listed position: what the manager did with it (Moves), or how much of the book it is (Top holdings). */
 function PositionRow({ move, view, smallCap, names }: { move: InvestorMove; view: 'moves' | 'holdings'; smallCap: boolean; names: Names }) {
@@ -89,6 +92,8 @@ function PositionRow({ move, view, smallCap, names }: { move: InvestorMove; view
       symbol={move.symbol}
       company={companyLine(names.companies[move.symbol] ?? move.name, names.groups[move.symbol])}
       {...figure}
+      href={stockPage(move.symbol, names.opens)}
+      prefetch={false}
       note={smallCap ? <Tag>Small cap</Tag> : undefined}
       below={
         shareClass || extras.length ? (
@@ -191,7 +196,7 @@ const MANAGERS_TOP = 5;
  * a manager with a real research budget showing up in a small name is the signal.
  * All filing data is delayed and incomplete - research context, never copy-trading.
  */
-export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filingsConnected = true, companies = {}, groups = {} }: InvestorRadarProps) {
+export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filingsConnected = true, companies = {}, groups = {}, opens = [] }: InvestorRadarProps) {
   const [view, setView] = useState<'manager' | 'shared'>('manager');
   const [allManagers, setAllManagers] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
@@ -223,7 +228,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filing
 
   // The year most of the page is about: a date in it is written without its year.
   const year = (quarter ?? investors.map((inv) => inv.periodEnd).sort().at(-1) ?? '').slice(0, 4);
-  const names = { companies, groups };
+  const names = { companies, groups, opens };
 
   // Held means still held: a manager that sold a name does not count as holding it.
   const holdersBySymbol = new Map<string, Set<string>>();
@@ -304,7 +309,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filing
         ) : convergence.length > 0 ? (
           <ListCard label="Held by several managers" foot={[`Counts each manager's ${HOLDINGS_READ} largest holdings only${quarter ? `, for the quarter to ${dayWritten(quarter)}` : ''}.`]}>
             {convergence.map(({ symbol, count, name, did }) => (
-              <TickerRow key={symbol} symbol={symbol} company={companyLine(name, groups[symbol])} value={`${count} of ${withPositions}`} sub={did} />
+              <TickerRow key={symbol} symbol={symbol} company={companyLine(name, groups[symbol])} value={`${count} of ${withPositions}`} sub={did} href={stockPage(symbol, opens)} prefetch={false} />
             ))}
           </ListCard>
         ) : withPositions < 2 ? (
