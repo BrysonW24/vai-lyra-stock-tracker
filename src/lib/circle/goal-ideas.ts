@@ -179,16 +179,39 @@ const allRead = (rows: GoalIdeaRows): rows is Read =>
   // Without the yardstick columns the market test can only answer "too early", which would hide a fail.
   (!rows.outcomes!.length || rows.outcomes!.some((row) => row.scan_return_20d !== undefined && row.index_return_20d !== undefined));
 
+/** The session the scan is from, and whether it is recent enough to tell a setup from. */
+function sessionOf(rows: Read) {
+  const { days, session } = nameDays(rows.scans, rows.prior);
+  return { days, session, current: session !== null && daysFrom(session, rows.date) >= 0 && daysFrom(session, rows.date) <= SETUP_DAYS };
+}
+
+export interface LookedAt {
+  /** How many companies had a price in the scan it was chosen from. */
+  lookedAt: number;
+  /** How many others could not be checked. */
+  unchecked: number;
+  /** YYYY-MM-DD: the day of those prices. Null when there is no recent scan. */
+  pricesOn: string | null;
+}
+
+/** How many companies the choice was made from, so that a quiet day can say what was checked. Null when any part could not be read. */
+export function companiesLookedAt(rows: GoalIdeaRows): LookedAt | null {
+  if (!allRead(rows)) return null;
+  const { days, session, current } = sessionOf(rows);
+  const listed = new Set(rows.companies.flatMap((c) => (c.company_name?.trim() && c.industry?.trim() ? [name(c.symbol)] : [])));
+  const lookedAt = current ? [...listed].filter((symbol) => (days.get(symbol)?.close ?? null) !== null).length : 0;
+  return { lookedAt, unchecked: listed.size - lookedAt, pricesOn: current ? session : null };
+}
+
 /** The companies with something new about them, strongest first. Null when any part could not be read. */
 export function goalIdeas(rows: GoalIdeaRows): Idea[] | null {
   if (!allRead(rows)) return null;
   const { date } = rows;
-  const { days, session } = nameDays(rows.scans, rows.prior);
+  const { days, session, current } = sessionOf(rows);
   const then = nameDays(rows.month, []);
   const lastBar = Math.max(...rows.scans.map((s) => Date.parse(s.candle_time)));
-  const current = session !== null && daysFrom(session, date) >= 0 && daysFrom(session, date) <= SETUP_DAYS;
   // The day's last bar opens within the hour before the close. An earlier one is not a closing price.
-  const closed = current && lastBar + HOUR >= closeOn(session).getTime();
+  const closed = current && session !== null && lastBar + HOUR >= closeOn(session).getTime();
   const priceSource = sourceName(rows.priceSource);
   const counted = strongRecord(rows.outcomes, rows.labelledOn);
   // The picture draws a bar for each one, so each one's move goes with the count.

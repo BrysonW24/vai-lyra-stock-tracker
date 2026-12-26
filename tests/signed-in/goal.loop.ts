@@ -120,6 +120,8 @@ test('signed in: the goal card\'s own idea, bought in two taps, and Did it pay n
 
   await test.step('first tap, on the goal card: the sheet opens with the risk in sight', async () => {
     await expect(next).toContainText(IDEA);
+    // The rule Test an idea uses chose it, and its risk is on the card before the button: US$97.60 on 23 Nov, US$84.10 now.
+    await expect(next.locator('[data-goal-next-risk]')).toContainText('Down 14% in 30 days');
     // The card offers the trade itself, not a way to the stock page.
     await expect(next.getByRole('link', { name: /to try it with pretend money$/ })).toHaveCount(0);
     await press.scrollIntoViewIfNeeded();

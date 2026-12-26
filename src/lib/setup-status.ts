@@ -34,6 +34,8 @@ export interface SetupStatus {
   hasPortfolio: boolean;
   hasWatchlist: boolean;
   hasNotifications: boolean;
+  /** Whether a money goal is saved, as Home read it. Absent with no account, or when it was not read: never guessed. */
+  goal?: 'none' | 'saved';
   /** Absent when it could not be read (demo, signed out, or a failed read) - never guessed. */
   alerts?: AlertHealth;
 }

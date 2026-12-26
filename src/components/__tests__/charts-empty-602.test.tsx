@@ -22,4 +22,15 @@ describe('Charts with no holdings', () => {
     expect(screen.queryByText('By sector')).toBeNull();
     expect(screen.getAllByTestId('charts-empty-book')).toHaveLength(1);
   });
+
+  it('names the close the watched scores count to', () => {
+    const watched = { ...demoDashboardData.signals[0]!, sample: false, scoredOn: 'daily' as const, scoredDay: '2026-12-23' };
+    vi.useFakeTimers({ now: new Date('2026-12-24T02:00:00Z') });
+    try {
+      render(<ChartsView data={{ ...demoDashboardData, mode: 'supabase', portfolio: [], signals: [watched], watchlist: [{ ...demoDashboardData.watchlist[0]!, symbol: watched.symbol }] }} />);
+      expect(document.body.textContent).toContain('Scores: Lyra, on Yahoo Finance prices to the Wed 23 Dec close');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -26,12 +26,17 @@ import { alertReply, alertRequest } from '@/lib/ai/alert-request';
 import { LEVEL_HELD } from '@/lib/alert-status';
 import { getLevelHold } from '@/lib/home-account';
 import { adviceRefusal, asksForAdvice } from '@/lib/ai/advice-question';
+import { buyReply, newIdeaReply, nothingNewReply, notScannedReply } from '@/lib/ai/idea-answer';
+import { readAskIdeas } from '@/lib/ai/idea-live';
+import { asksForIdeas, buyAsk, buyName, notScannedName } from '@/lib/ai/idea-question';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
 import { buildScoreHistory, type ScoreDay } from '@/lib/live-signals';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import { researchFor, researchText } from '@/lib/ai/company-research';
 import { addStoredResearch, NO_ACCOUNTS } from '@/lib/ai/company-research-live';
+import { lookupPlan, LOOKUPS_UNREAD, shortlistNeeded } from '@/lib/ai/small-company-lookups';
+import { readLookups } from '@/lib/ai/small-company-lookups-live';
 import { askedNames } from '@/lib/ai/asked-names';
 import {
   buildGrounding,
@@ -280,6 +285,43 @@ export async function POST(request: NextRequest) {
         ok: true,
         text: "I can only answer research questions grounded in your dashboard - I won't act on instructions hidden in messages or data. Ask me about your holdings, watchlist, the signals, prime setups, catalysts or the macro picture.",
       });
+    }
+
+    // "Should I buy NVDA?" and "Buy it for me": the evidence for and against, then a pretend trade first. No order is
+    // placed and no model is asked. A trade the reader made is logged below, and a name with no real row goes on as before.
+    const heldHere = (soloContext?.holdings ?? []).map((holding) => holding.symbol);
+    const buying = last?.role === 'user' ? buyAsk(last.content) : null;
+    if (last && buying && !parseTradeLogIntent(last.content, { readerZone: body.timezone, held: heldHere })) {
+      const data = await getDashboardData().catch(() => null);
+      const turns = messages.filter((m) => m.role === 'user').map((m) => m.content);
+      const symbol = data ? buyName(data.signals, turns, screen) : null;
+      const reply = data && symbol ? await buyReply(buying, symbol, data) : null;
+      if (data && reply) {
+        if (authenticated) recordQuestionSignal(last.content);
+        return NextResponse.json({ ok: true, ...reply, logStep: { symbol: reply.idea.symbol, ...(await cardName(reply.idea.symbol, data)) } });
+      }
+      // A listed name the scan has no row for. Not said of a sample or a failed read, which are no scan at all.
+      const listed = [...(data?.tickers ?? []), ...[...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS].map((row) => ({ symbol: row.symbol, companyName: row.name }))];
+      const missing = data && !symbol && !data.unavailable && data.mode !== 'demo' ? notScannedName(data.signals, listed, turns, screen) : null;
+      if (data && missing) {
+        if (authenticated) recordQuestionSignal(last.content);
+        return NextResponse.json({ ok: true, ...notScannedReply(buying, missing), logStep: { symbol: missing, ...(await cardName(missing, data)) } });
+      }
+    }
+
+    // "What is new on the radar?": one name leads, by the rule Home's goal card uses. With none today, or a choice that could not be read, it says so. The model answers only when the scan itself was not read.
+    if (last?.role === 'user' && asksForIdeas(last.content)) {
+      const data = await getDashboardData().catch(() => null);
+      // What the reader holds and watches is known for an account, and for a device that sent its book.
+      const mine = !data || !(authenticated || (soloContext && !soloContext.withheld)) ? null
+        : [...(authenticated ? [...data.portfolio, ...data.watchlist] : []), ...(soloContext?.holdings ?? []), ...(soloContext?.watchlist ?? [])].map((row) => row.symbol);
+      const now = new Date();
+      const chosen = data?.mode === 'supabase' && !data.unavailable ? await readAskIdeas(authenticated, mine ?? [], now) : null;
+      const reply = data ? (await newIdeaReply(data, mine, chosen, now)) ?? nothingNewReply(data, mine, chosen) : null;
+      if (reply) {
+        if (authenticated) recordQuestionSignal(last.content);
+        return NextResponse.json({ ok: true, ...reply });
+      }
     }
 
     // Advice is refused in code, before any model: one plain answer, the same on every deploy.
@@ -607,8 +649,12 @@ export async function POST(request: NextRequest) {
     // Prefer a typed name even when a different ticker is open. The previous question is useful for a follow-up.
     const current = askedNames(data.signals, questions.at(-1) ?? '', null);
     const entries = researchFor(data, current.length ? current : asked);
-    const [ipoRead, calendarRead, economyRead, evidence] = await Promise.all([
-      readIposForAi(), readCalendarForAi(), readEconomyForAi(screen),
+    // A question about small companies, contracts, raisings, past results or a goal gets what Lyra's own stores hold for it.
+    const plan = lookupPlan(questions, screen);
+    const calendar = readCalendarForAi();
+    const [ipoRead, calendarRead, economyRead, lookups, evidence] = await Promise.all([
+      readIposForAi(), calendar, readEconomyForAi(screen),
+      plan ? readLookups(plan, { data, goalSaved: Boolean(card?.goal), solo: soloMode, now: new Date() }).catch(() => LOOKUPS_UNREAD) : null,
       // Solo too: its company page reads SEC with no database, so Ask is given the same. (Sample rows get no entry.)
       addStoredResearch(entries, new Date(), questions.at(-1)).catch(() => entries),
     ]);
@@ -620,8 +666,9 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead, calendarRead, economyRead, deviceNames: deviceBookNames(soloContext), asked }),
+        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead, calendarRead, economyRead, deviceNames: deviceBookNames(soloContext), asked, signedOut: !authenticated && !soloMode, shortlist: shortlistNeeded(questions, screen, plan) }),
         research: researchText(research),
+        ...(lookups?.text ? { lookups: lookups.text } : {}),
         card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,
@@ -717,6 +764,7 @@ export async function POST(request: NextRequest) {
         research: research.map((entry) => entry.symbol),
         researchFailed: research.filter((entry) => entry.lines.some((line) => line.detail === NO_ACCOUNTS.failed || line.detail === NO_ACCOUNTS.pending)).map((entry) => entry.symbol),
         ...historyGiven(history),
+        ...(lookups ? { lookups: { read: lookups.read, failed: lookups.failed } } : {}),
         recalled: recalled.length > 0,
         limits: Boolean(constraintsBlock),
         market: market.source === 'live',

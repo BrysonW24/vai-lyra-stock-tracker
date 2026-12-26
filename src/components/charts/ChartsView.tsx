@@ -179,6 +179,9 @@ export function ChartsView({ data, economy, stored }: { data: DashboardData; eco
   const from = priceSources(activeData.portfolio.filter((h) => Number.isFinite(h.currentPrice)));
   const closeDay = sharedCloseDay(activeData.portfolio.filter((h) => Number.isFinite(h.currentPrice)).map((h) => ({ stamp: h.priceAsOf, symbol: h.symbol, sessionDate: h.priceSessionDate, priceDay: h.priceBarDay, priceFinal: h.priceFinal })));
 
+  // With no holdings the page draws watched names' scores, so the close those count to is the day to name.
+  const scoredDay = sharedCloseDay(watchSignals.map((s) => ({ symbol: s.symbol, stamp: s.lastUpdated, priceDay: s.scoredDay ?? s.priceDay, priceFinal: s.scoredDay ? true : s.priceFinal })));
+
   const portfolio = (
     <div className="space-y-[12px]">
       {noBook && emptyBook}
@@ -234,7 +237,7 @@ export function ChartsView({ data, economy, stored }: { data: DashboardData; eco
 
       {/* The demo tour's book is marked as an example at its top. */}
       {data.mode !== 'demo' && (noBook
-        ? watchSignals.length > 0 ? <SourceLine source={watchSignals.some((s) => s.sample) ? undefined : 'Scores: Lyra, on Yahoo Finance prices'} /> : <SourceLine words="Nothing is drawn here until it is real data" />
+        ? watchSignals.length > 0 ? <SourceLine source={watchSignals.some((s) => s.sample) ? undefined : `Scores: Lyra, on Yahoo Finance prices${scoredDay ? ` to the ${scoredDay} close` : ''}`} /> : <SourceLine words="Nothing is drawn here until it is real data" />
         : <SourceLine words={closeDay ? `${lastCloseWords(closeDay, from)}. Gain is before tax.` : from ? `Gain is before tax, on prices from ${from}.` : 'Gain is before tax.'} href={howItWorks('watchlistPortfolio')} />)}
     </div>
   );
