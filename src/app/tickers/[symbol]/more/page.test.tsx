@@ -25,6 +25,8 @@ vi.mock('@/lib/data', async () => {
 vi.mock('@/lib/calendar-live', () => ({ getCalendarEventsLive: async () => ({ events: [], source: 'live', unavailable: false }) }));
 vi.mock('@/lib/retired-symbols', () => ({ isRetired: mocks.retired }));
 vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: mocks.quote }));
+const listed = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/market/listed-company', () => ({ listedByNameOnly: listed }));
 vi.mock('@/lib/fundamentals-live', () => ({ getTickerFundamentals: mocks.figures }));
 vi.mock('@/lib/emerging-winner/insider-filings', () => ({ getInsiderFilings: mocks.insider, getInsiderFilingsKept: mocks.insiderKept }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: React.ReactNode }) => children }));
@@ -67,6 +69,7 @@ beforeEach(() => {
   mocks.insiderKept.mockResolvedValue(TWO_SALES);
   mocks.insider.mockResolvedValue(TWO_SALES);
   mocks.quote.mockResolvedValue(null);
+  listed.mockResolvedValue(null);
   mocks.retired.mockResolvedValue(false);
 });
 afterEach(() => {
@@ -271,6 +274,23 @@ describe('More about a name Lyra does not score', () => {
     const radar = card().getByRole('link', { name: /See the full radar/ });
     expect(radar.getAttribute('href')).toBe('/radar');
     expect(radar.textContent).toContain('9 of the 62 names Lyra lists');
+  });
+
+  it('names a company the weekly list holds by name alone, and says what is not known about it', async () => {
+    const unknown = "Lyra does not know this company's size, industry or website.";
+    await open({}, 'cba.ax');
+    expect(screen.queryByText(unknown)).toBeNull();
+    cleanup();
+    listed.mockResolvedValue('Quiet Holdings');
+    await open({}, 'quiet');
+    expect(screen.getByText('Quiet Holdings')).toBeTruthy();
+    expect(screen.getByText(unknown)).toBeTruthy();
+    cleanup();
+    // An ASX close with no company basics back: they may be known, so nothing is said to be unknown.
+    mocks.quote.mockResolvedValue({ valid: true, symbol: 'QUIET.AX', name: 'Quiet Holdings', price: 1.2, currency: 'AUD', source: 'EODHD · ASX' });
+    await open({}, 'quiet.ax');
+    expect(screen.getByText('Quiet Holdings')).toBeTruthy();
+    expect(screen.queryByText(unknown)).toBeNull();
   });
 
   it('with no company name to give, or a name Lyra stopped covering, says why so little is here', async () => {

@@ -1,0 +1,7 @@
+{
+  "title": "A company's details stay its own",
+  "bump": "patch",
+  "highlights": [
+    "When a ticker symbol passes to a different company, the old company's website and industry are no longer kept under the new name."
+  ]
+}

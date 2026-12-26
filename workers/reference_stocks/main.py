@@ -3,8 +3,8 @@ for US and ASX common stocks, from Finnhub (board row 442).
 
 Finnhub lists symbols in one call per exchange but gives market cap and website only per company,
 one call each at about 54 a minute. A run therefore profiles a bounded batch, never-profiled names
-first and then the oldest, so the list fills in over a few weeks and stays fresh after that. Symbols
-Lyra already knows (the scanner's names, the type-ahead seed) go first.
+first and then the oldest, so the list fills in over a few weeks and stays fresh after that. Every
+scanned name (from the stored scan list) and the kept starter and large company lists go first, every week.
 
 Run: python -m workers.reference_stocks.main
 """
@@ -48,6 +48,28 @@ def domain_of(url: str | None) -> str | None:
     host = urlparse(url if "//" in url else f"//{url}").hostname or ""
     host = host.lower().removeprefix("www.")
     return host or None
+
+
+# Endings that say what kind of company it is in law, not which one. "Holdings" and "Group" are not here: Acme
+# Holdings and Acme Group can be two companies.
+_LEGAL_ENDINGS = {"inc", "incorporated", "corp", "corporation", "co", "company", "ltd", "limited", "plc", "llc", "lp", "nv", "sa", "ag", "se", "ab"}
+
+
+def _company_key(name: str) -> str:
+    text = name.casefold().replace(".", "").replace("'", "").replace("&", " and ")
+    words = "".join(ch if ch.isalnum() else " " for ch in text).split()
+    if len(words) > 1 and words[0] == "the":
+        words = words[1:]
+    while len(words) > 1 and words[-1] in _LEGAL_ENDINGS:
+        words.pop()
+    return "".join(words)  # with no spaces, so "A. O. Smith" is "A.O. Smith"
+
+
+def same_company(one: str | None, other: str | None) -> bool:
+    """Whether two names are one company's, whatever their case, full stops or legal ending. Strict about every other
+    word: a detail dropped by mistake is a gap, and one kept by mistake is a wrong fact. A missing name matches nothing."""
+    key = _company_key(one or "")
+    return bool(key) and key == _company_key(other or "")
 
 
 def symbol_of(raw: str, suffix: str) -> str:
@@ -141,27 +163,34 @@ def listed(
 
 
 def row_from_profile(symbol: str, listed_name: str, profile: dict[str, Any], now: datetime) -> dict[str, Any] | None:
-    """One table row, or None when Finnhub has no profile for the name (it is skipped, not invented)."""
+    """One table row, or None when Finnhub has no profile for the name (nothing about it is invented)."""
     if not profile or not profile.get("ticker"):
         return None
     cap = profile.get("marketCapitalization")
+    size = float(cap) if isinstance(cap, (int, float)) and cap > 0 else None
     return {
         "symbol": symbol,
         "name": str(profile.get("name") or listed_name),
         "exchange": str(profile.get("exchange") or ""),
-        "currency": profile.get("currency") or None,
+        # The currency is the size's own: with no size there is nothing for it to describe.
+        "currency": (profile.get("currency") or None) if size is not None else None,
         "country": profile.get("country") or None,
-        "market_cap_m": float(cap) if isinstance(cap, (int, float)) and cap > 0 else None,
+        "market_cap_m": size,
         "domain": domain_of(profile.get("weburl")),
         "industry": profile.get("finnhubIndustry") or None,
         "profiled_at": now.isoformat(),
     }
 
 
-def listing_row(symbol: str, name: str, now: datetime) -> dict[str, Any] | None:
-    """The row for a listed name with no profile: only what the listing itself says."""
+def listing_row(symbol: str, name: str, now: datetime, answered: bool = False) -> dict[str, Any] | None:
+    """The row for a listed name with no profile: only what the listing itself says.
+
+    `answered` means Finnhub replied and holds no profile. A US name is stored by name only then: after a
+    failed call it is left out, so the next run asks for it again."""
     if not symbol.endswith(".AX"):
-        return None
+        if not answered:
+            return None
+        return {"symbol": symbol, "name": name, "exchange": "", "currency": None, "country": None, "market_cap_m": None, "domain": None, "industry": None, "profiled_at": now.isoformat()}
     return {"symbol": symbol, "name": name, "exchange": "ASX", "currency": "AUD", "country": "AU", "market_cap_m": None, "domain": None, "industry": None, "profiled_at": now.isoformat()}
 
 
@@ -184,8 +213,9 @@ def table_missing(client: Any) -> bool:
 
 
 def stored_rows(client: Any) -> list[dict[str, Any]]:
-    """Every stored (symbol, profiled_at), page by page, so past 1000 names none are mistaken for new."""
-    return every_row(lambda: client.table("reference_stocks").select("symbol,profiled_at").order("symbol"))
+    """Every stored symbol with its name, when it was last asked for, its website and its industry, page by page,
+    so past 1000 names none are mistaken for new. A failed read stops the run before anything is written."""
+    return every_row(lambda: client.table("reference_stocks").select("symbol,name,profiled_at,domain,industry").order("symbol"))
 
 
 def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: int = BATCH, now: datetime | None = None, asx: Callable[[], dict[str, str]] = asx_listed, asx_fallback: bool | None = None) -> dict[str, int]:
@@ -195,41 +225,60 @@ def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: i
     # A name listed only by the ASX file (Finnhub refused the ASX) would be refused a profile too:
     # it is stored by name and code alone, and no profile call is spent on it.
     unprofilable = {s for s in symbols if s.endswith(".AX")} if ASX_EXCHANGE in refused else set()
-    profiled = {row["symbol"]: str(row["profiled_at"]) for row in stored_rows(client)}
+    saved = {row["symbol"]: row for row in stored_rows(client)}
+    profiled = {symbol: str(row["profiled_at"]) for symbol, row in saved.items()}
     written = skipped = failed = 0
     for symbol in order(symbols, profiled, priority)[:batch]:
-        if symbol in unprofilable:
-            profile = {}
-        else:
+        profile: Any = None  # None: not asked, or the call failed. {}: Finnhub answered and holds no profile.
+        if symbol not in unprofilable:
             try:
                 profile = get("stock/profile2", {"symbol": symbol}, api_key)
             except FinnhubError:
-                profile = {}
                 failed += 1
+        answered = profile == {}
         row = row_from_profile(symbol, symbols[symbol], profile, now)
         if row is None and symbol in profiled:
             # A failed or empty call must never overwrite a name that was profiled before: its size and
-            # domain are real, and this week's silence is not news. It keeps its old profiled_at, so it
-            # is retried first next run.
+            # domain are real, and this week's silence is not news. After a failed call it keeps its old
+            # profiled_at, so it is retried first next run. After an empty answer only that date moves, so
+            # it waits its turn again and does not take a call every week.
+            if answered:
+                client.table("reference_stocks").update({"profiled_at": now.isoformat()}).eq("symbol", symbol).execute()
             skipped += 1
             continue
         if row is None:
-            # A name Finnhub lists but will not profile (its free plan profiles US names only) is still
-            # worth finding by name: it is stored with no size or domain, never with invented ones.
-            row = listing_row(symbol, symbols[symbol], now)
+            # A name Finnhub lists but will not profile (its free plan profiles US names only, and it holds
+            # nothing for some of those) is still worth finding by name: it is stored with no size or domain,
+            # never with invented ones. On 20 December 2026, 589 of 2,400 calls stored nothing.
+            row = listing_row(symbol, symbols[symbol], now, answered)
             if row is None:
                 skipped += 1
                 continue
+        # Finnhub sometimes answers without a website or industry it gave before: the saved one stays. A size it
+        # leaves out does go blank, because an old one would carry no date. A symbol can pass to another company, so
+        # they stay only under the same company's name.
+        before = saved.get(symbol, {})
+        if same_company(before.get("name"), row["name"]):
+            for detail in ("domain", "industry"):
+                row[detail] = row[detail] or before.get(detail)
         client.table("reference_stocks").upsert(row, on_conflict="symbol").execute()
         written += 1
     return {"listed": len(symbols), "written": written, "skipped": skipped, "failed": failed, "refused": len(refused)}
 
 
-def known_symbols() -> set[str]:
+def known_symbols(client: Any) -> set[str]:
+    """The names read first every week: all the scanned ones, then the starter and large company lists.
+
+    The scanned names come from the stored scan list, so a longer list needs no change here. A name Finnhub does not
+    call a common stock is still not in the reference list, wherever it stands: ARM and ASML were missing on
+    26 December 2026 although both are read first.
+    """
+    from workers.market_events.main import universe_symbols
     from workers.stock_scanner.universe import NASDAQ_TECH_UNIVERSE
 
     large = json.loads(LARGE_US_COMPANIES.read_text())["companies"]
-    return {ticker.symbol.upper() for ticker in NASDAQ_TECH_UNIVERSE} | {company["symbol"] for company in large}
+    scanned = {symbol.upper() for symbol in universe_symbols(client)}
+    return scanned | {ticker.symbol.upper() for ticker in NASDAQ_TECH_UNIVERSE} | {company["symbol"] for company in large}
 
 
 def main() -> None:
@@ -265,7 +314,7 @@ def main() -> None:
             raise SystemExit(f"reference stocks: ASX directory failed ({asx_error})")
         return
     try:
-        counts = run(repo.client, api_key, known_symbols())
+        counts = run(repo.client, api_key, known_symbols(repo.client))
     except FinnhubKeyRefused as exc:
         raise SystemExit(f"reference stocks: key refused, nothing written ({exc})") from None
     LOGGER.info(

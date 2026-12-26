@@ -95,7 +95,7 @@ export function TickerLookupInput({
       // "bhp" is both the New York line (US dollars) and BHP.AX (Australian dollars): never pick one silently.
       const both = ambiguousListings(sym, suggestions);
       if (both.length) {
-        setError(`${sym} is listed in more than one place: pick ${both.map((t) => `${t.symbol} (${t.exchange ?? 'exchange not stated'}, ${t.currency ?? 'currency not stated'})`).join(' or ')}.`);
+        setError(`${sym} is listed in more than one place: pick ${both.map((t) => `${t.symbol} (${t.exchange || 'exchange not stated'}, ${t.currency ?? 'currency not stated'})`).join(' or ')}.`);
         setFocused(true);
         return;
       }

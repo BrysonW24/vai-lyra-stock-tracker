@@ -30,7 +30,8 @@ interface KnownPrice {
  * holds the ASX company basics and the names Lyra scores now (Lyra-comms ruling 9). A name with no price, which
  * may be a typing slip, also gets the search and those names here, so it is never a dead end. When the server
  * looked for its price and found none, the page says no listing was found (Lyra-walk, 24 Dec: /tickers/ZZZZ
- * read as a real name whose price was late, under a card titled "Price only").
+ * read as a real name whose price was late, under a card titled "Price only"). A company the weekly list holds by
+ * name alone is listed, so its page says no price was found instead, and that its size, industry and website are not known.
  */
 export function TickerNotScanned({
   symbol,
@@ -40,6 +41,7 @@ export function TickerNotScanned({
   accountLots = [],
   asxClose,
   coverage,
+  listedName = null,
 }: {
   symbol: string;
   /**
@@ -57,16 +59,18 @@ export function TickerNotScanned({
   asxClose?: MarketQuote | null;
   /** How much the scan covered: a footnote above the source line, which ends the page. */
   coverage?: ReactNode;
+  /** The company's name when Lyra's weekly list holds it by name alone, so the page says what is not known. */
+  listedName?: string | null;
 }) {
   const clean = symbol.trim().toUpperCase();
   const priced = Boolean(asxClose) || Boolean(priceRead?.valid && typeof priceRead.price === 'number' && priceRead.price > 0);
   const known = retired ? null : knownPrice(clean, asxClose, priceRead);
-  const company = retired ? null : asxClose?.name ?? (priced ? priceRead?.name : null) ?? null;
+  const company = retired ? null : asxClose?.name ?? (priced ? priceRead?.name : null) ?? listedName;
   // The server asked the price source and it has nothing under this symbol: not a name whose price is late.
   const notFound = !retired && !priced && priceRead?.valid === false;
   // What happened to a name Lyra stopped covering, where that has been checked: bought, or a new ticker.
   const ended = retired ? endedListing(clean) : null;
-  const heading = retired ? `Lyra no longer covers ${clean}` : notFound ? `No market listing found for ${clean}` : null;
+  const heading = retired ? `Lyra no longer covers ${clean}` : notFound ? (listedName ? `No price found for ${clean}` : `No market listing found for ${clean}`) : null;
   return (
     <div
       className="grid gap-[12px] pb-28 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-x-[16px] xl:pb-6"
@@ -99,7 +103,7 @@ export function TickerNotScanned({
           {notFound ? (
             <>
               <p className="mt-1 text-sub leading-relaxed text-ink-2">Lyra found no price under this symbol.</p>
-              <p className="text-sub leading-relaxed text-ink-2">Check the spelling, or search for the company.</p>
+              {listedName ? null : <p className="text-sub leading-relaxed text-ink-2">Check the spelling, or search for the company.</p>}
             </>
           ) : (
             <p className={`${heading ? 'mt-1' : 'mt-[12px]'} text-sub leading-relaxed text-ink-2`}>
@@ -121,6 +125,7 @@ export function TickerNotScanned({
               )}
             </p>
           )}
+          {listedName && !retired ? <p className="mt-1 text-sub leading-relaxed text-ink-2">Lyra does not know this company&apos;s size, industry or website.</p> : null}
           {ended?.now ? (
             <ul className="mt-[4px]">
               <PlainRow tall chevron name={`Open ${ended.now}`} href={`/tickers/${ended.now}`} />

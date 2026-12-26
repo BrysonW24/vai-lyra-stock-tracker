@@ -66,6 +66,20 @@ describe('the setup ticker box (V5B-013)', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('says the exchange is not stated for a listing held by name alone', async () => {
+    const stocks = [
+      { symbol: 'QUIET', name: 'Quiet Holdings', exchange: '', currency: null },
+      { symbol: 'QUIET.AX', name: 'Quiet Holdings Limited', exchange: 'ASX', currency: 'AUD' },
+    ];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes('/api/reference/stocks') ? { stocks } : {}), { status: 200 })));
+    render(<Holdings />);
+    fireEvent.focus(box());
+    fireEvent.change(box(), { target: { value: 'QUIET' } });
+    await screen.findByRole('button', { name: /QUIET\.AX/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByText(/QUIET is listed in more than one place/).textContent).toContain('QUIET (exchange not stated, currency not stated)');
+  });
+
   it('says what Add will do for a ticker it has no match for, not that it is missing', () => {
     render(<Watchlist />);
     fireEvent.focus(box());
