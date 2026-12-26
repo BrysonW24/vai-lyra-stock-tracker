@@ -65,7 +65,7 @@ export function EventList({ symbol, items, failed, old: oldKinds = [], cut, fili
       {onlyResults ? trouble : null}
       {old && missing.length === 0 ? <Trouble headline="The newest results did not load." line={old} again={!oldDay} /> : null}
       {old && missing.length > 0 ? <p className="px-[4px] text-xs text-ink-3">{old}</p> : null}
-      {filings ? <p className="px-[4px] text-xs text-ink-3">{filings === 'read' ? 'Deals and funding are from the last 30 days of SEC filings only.' : 'Deals and funding are missing here: the SEC filings have not been read.'}</p> : null}
+      {filings ? <p className="px-[4px] text-xs text-ink-3">{filings === 'read' ? 'Deals and funding are from the last 30 days of SEC filings only.' : 'Deals and funding are missing here: Lyra has no list of its SEC filings to hand.'}</p> : null}
       {cut ? <p className="px-[4px] text-xs text-ink-3">Only the newest of each kind are listed.</p> : null}
       <SourceLine source={sources.length > 0 ? sources.join(' · ') : undefined} />
     </>

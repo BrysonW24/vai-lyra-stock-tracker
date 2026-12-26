@@ -29,7 +29,7 @@ describe('what each filing says', () => {
   });
 
   it('no row for results, other events, a report, or a form that does not say what it covers', () => {
-    for (const from of [['8-K', '2.02,9.01'], ['8-K', '8.01'], ['8-K', '1.02'], ['8-K'], ['10-Q'], ['6-K']] as const) expect(row(...from)).toBeNull();
+    for (const [form, items] of [['8-K', '2.02,9.01'], ['8-K', '8.01'], ['8-K', '1.02'], ['8-K'], ['10-Q'], ['6-K']]) expect(row(form!, items)).toBeNull();
   });
 
   it('opens the filing, has no amount, and is not placed on the price line by guess', () => {
