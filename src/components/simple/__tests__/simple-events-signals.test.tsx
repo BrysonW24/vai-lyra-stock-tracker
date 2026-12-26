@@ -105,16 +105,22 @@ describe('Recent setup changes', () => {
   });
 
   it('names the trading day the change is from only when every score is a daily one', () => {
-    const daily = (scoredDay: string) => ({ scoredOn: 'daily' as const, scoredDay });
+    const daily = (scoredDay: string, symbol = 'NVDA') => ({ symbol, scoredOn: 'daily' as const, scoredDay });
     // Friday 18 December against Thursday; Monday 21 December against Friday.
     expect(changesSince([daily('2026-12-18')], new Date('2026-12-19T02:00:00Z'))).toBe('Since Thursday');
     expect(changesSince([daily('2026-12-21')], new Date('2026-12-22T02:00:00Z'))).toBe('Since Friday');
     // Monday 28 December against Thursday the 24th: Christmas Day is a holiday.
     expect(changesSince([daily('2026-12-28')], new Date('2026-12-29T02:00:00Z'))).toBe('Since Thursday');
-    expect(changesSince([daily('2026-12-18'), { scoredOn: 'hourly', scoredDay: null }])).toBe('Since the last scan');
+    expect(changesSince([daily('2026-12-18'), { symbol: 'AMD', scoredOn: 'hourly', scoredDay: null }])).toBe('Since the last scan');
     expect(changesSince([])).toBe('Since the last scan');
     // Scores that stopped weeks ago give the date.
     expect(changesSince([daily('2026-12-18')], new Date('2027-01-08T02:00:00Z'))).toBe('Since Thu 17 Dec');
+    // Each exchange measures from its own trading day before: New York can be a day behind Sydney.
+    const later = new Date('2026-12-18T02:00:00Z');
+    expect(changesSince([daily('2026-12-16'), daily('2026-12-17', 'BHP.AX')], later)).toBe('Since US Tuesday, ASX Wednesday');
+    // 28 December is a holiday in Sydney and not in New York, so one scored day has two days before it.
+    expect(changesSince([daily('2026-12-29'), daily('2026-12-29', 'BHP.AX')], new Date('2026-12-30T02:00:00Z'))).toBe('Since ASX Thursday, US Monday');
+    expect(changesSince([daily('2026-12-16'), daily('2026-12-17', 'AMD')], later)).toBe('Since the trading day before');
   });
 
   it('says so when the read failed, and shows no changes', () => {

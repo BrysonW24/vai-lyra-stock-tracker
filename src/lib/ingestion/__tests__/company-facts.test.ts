@@ -70,6 +70,13 @@ describe('readCompanyFacts', () => {
     }]);
   });
 
+  it('shows nothing for a refused sentence, and the last good one as it was when a newer report is refused', async () => {
+    const refused = { url: REPORT, version: 1, tries: 2 };
+    expect((await read([fact('does', { refused })])).does).toBeUndefined();
+    const good = { text: 'Makes robots.', period: '2025-12-31' };
+    expect((await read([fact('does', { ...good, refused })])).does).toEqual((await read([fact('does', good)])).does);
+  });
+
   it('keeps a trade whose price is only in a footnote, counted and with no dollars', async () => {
     const { insiders } = await read([fact('insiders', {
       ...STRIP,

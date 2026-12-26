@@ -114,6 +114,11 @@ describe('the Australia tape', () => {
     expect(sourceLine(container)[0]).toBe('Cash rate: RBA, Nov 2026 · AUD/USD: Yahoo Finance, read 9:05pm');
   });
 
+  it('gives the dollar the day its rate is for, not only when it was read', () => {
+    const { container } = render(<MacroContextStrip data={macro({ indicators: [cash, { ...dollar, day: '2026-12-23' }] })} />);
+    expect(sourceLine(container)[0]).toBe('Cash rate: RBA, Nov 2026 · AUD/USD: Yahoo Finance, Wed 23 Dec, read 9:05pm');
+  });
+
   it('says nothing for a seeded figure beside a live one', () => {
     const { container } = render(<MacroContextStrip data={macro({ isDemo: true, liveOverlay: ['AUD/USD'] })} />);
     expect(sourceLine(container)[0]).toBe('AUD/USD: Yahoo Finance, read 9:05pm');

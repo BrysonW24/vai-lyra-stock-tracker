@@ -246,6 +246,37 @@ describe('holdings that are not the reader\'s own', () => {
   });
 });
 
+describe('its room while the prices are read, where only a line for each holding is drawn', () => {
+  const book = [held({ symbol: 'CBA.AX', currency: 'AUD', marketValue: 1080, currentPrice: 108, priceBarDay: '2026-12-04' })];
+
+  it('has the names and the sentences it is about to say, unseen, and says what it is reading', async () => {
+    const { container } = render(<AgainstIndexCard holdings={book} />);
+    const card = theCard();
+    const room = container.querySelector('[data-kept-room="reading"] [data-room-shape]')!;
+    expect(room.getAttribute('aria-hidden')).toBe('true');
+    expect(room.textContent).toContain('CBA.AX+8.0%');
+    expect(room.textContent).toContain('Daily closes: Yahoo Finance');
+    expect(within(card).getByText('Since you bought, to Fri 4 Dec.').closest('[aria-hidden]')).toBeTruthy();
+    expect(within(card).getByText('Reading the daily prices')).toBeTruthy();
+    // Nothing of it is a list, a link or a picture to a screen reader.
+    expect(within(card).queryByRole('list')).toBeNull();
+
+    expect(await within(card).findByRole('list', { name: 'Holdings in the chart' })).toBeTruthy();
+    expect(container.querySelector('[data-kept-room]')).toBeNull();
+    expect(within(card).getAllByText('Since you bought, to Fri 4 Dec.')).toHaveLength(1);
+    expect(within(card).getByText('Since you bought, to Fri 4 Dec.').closest('[aria-hidden]')).toBeNull();
+  });
+
+  it('leaves no room behind when there is nothing to draw', async () => {
+    frame.mockResolvedValue(null);
+    const { container } = render(<AgainstIndexCard holdings={book} />);
+    expect(container.querySelector('[data-kept-room]')).toBeTruthy();
+    expect(await within(theCard()).findByText('The S&P 500 could not be read just now.')).toBeTruthy();
+    expect(container.querySelector('[data-kept-room], [data-room-shape], [data-skeleton]')).toBeNull();
+    expect(within(theCard()).queryByText(/Yahoo/)).toBeNull();
+  });
+});
+
 describe('when the figures cannot be read', () => {
   it('says the index could not be read, draws no chart and raises no alert', async () => {
     frame.mockResolvedValue(null);

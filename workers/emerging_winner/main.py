@@ -89,15 +89,19 @@ def load_real_candidates(*, limit: int) -> list[tuple[str, dict]]:
     from . import regime_source
     from .feature_source import assemble_features
     from .form4_source import sponsorship_features
+    from .fresh_events import fresh_names
     from .submissions_source import load_submissions_bundle, theme_context_from_sic
     from .universe_source import (
+        FIRST_PLACES,
         cik_by_symbol,
+        company_names_by_symbol,
         coverage_note,
         currency_for_symbol,
         load_candidate_symbols,
         load_market_pools,
         theme_by_symbol,
     )
+    from .usaspending_source import government_features
 
     # yfinance handles every market's Yahoo-suffixed symbols; "yfinance+stooq" adds the free daily
     # fallback source for the markets stooq covers (one throttled provider != a blind scan).
@@ -105,10 +109,18 @@ def load_real_candidates(*, limit: int) -> list[tuple[str, dict]]:
     themes = theme_by_symbol()
     ciks = cik_by_symbol()  # authoritative ticker -> CIK for real EDGAR fundamentals (US names; empty if offline)
     pools = load_market_pools()
-    symbols = load_candidate_symbols(limit=limit, pools=pools)
-    logger.info("universe: %s", coverage_note(pools, limit=limit))
-
     source_cache = os.path.join(tempfile.gettempdir(), "lyra_ew_sources")
+    # Symbol -> {cik, title} (one static-file read, cached): who won a contract, whose award record to ask for, and the
+    # company each stored insider filing names.
+    try:
+        company_names: dict = company_names_by_symbol(source_cache)
+    except Exception:  # noqa: BLE001 - no names -> government stays honestly unavailable
+        company_names = {}
+    first = fresh_names(EmergingWinnerRepo().client, company_names)
+    symbols = load_candidate_symbols(limit=limit, pools=pools, first=first)
+    logger.info("universe: %s", coverage_note(pools, limit=limit))
+    logger.info("something new in the last week: %d names, up to %d go first", len(first), FIRST_PLACES)
+
     market_context = None
     try:
         market_context = regime_source.current_regime(provider)
@@ -119,24 +131,6 @@ def load_real_candidates(*, limit: int) -> list[tuple[str, dict]]:
     form4_on = os.environ.get("EW_FORM4", "1") != "0"
     usaspending_on = os.environ.get("EW_USASPENDING", "1") != "0"
     today = _dt.datetime.now(_dt.timezone.utc).date().isoformat()
-    # Symbol -> {cik, title} for the USAspending name bridge (one static-file read, cached).
-    company_names: dict = {}
-    if usaspending_on:
-        try:
-            from .usaspending_source import government_features
-            from .universe_source import company_names_by_symbol
-
-            company_names = company_names_by_symbol(source_cache)
-        except Exception:  # noqa: BLE001 - no names -> government stays honestly unavailable
-            company_names = {}
-    if form4_on and not company_names:
-        # The same names, for the company each stored insider filing names.
-        try:
-            from .universe_source import company_names_by_symbol
-
-            company_names = company_names_by_symbol(source_cache)
-        except Exception:  # noqa: BLE001 - no names -> the filings carry their ticker only
-            company_names = {}
 
     # What the tracked managers' 13F filings say about each name (empty until investor_filings has rows).
     try:

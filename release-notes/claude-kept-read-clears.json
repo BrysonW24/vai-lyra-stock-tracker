@@ -1,0 +1,7 @@
+{
+  "title": "All events drops rows that are gone",
+  "highlights": [
+    "When a read fails, All events no longer brings back a row that had already been removed."
+  ],
+  "bump": "patch"
+}

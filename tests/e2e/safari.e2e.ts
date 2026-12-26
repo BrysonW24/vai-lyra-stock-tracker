@@ -9,6 +9,7 @@
 import { profileNameWhole } from './profile-name';
 import { rowsAndSheetsFit } from './rows-and-sheets-fit';
 import { asReturningVisitor, expect, expectNoCrash, test } from './support';
+import { switchKeepsRoom } from './switch-room';
 
 const NOTE = 'You are looking around.';
 
@@ -52,3 +53,4 @@ test('the looking-around note is in the first HTML for a visitor, and gone from 
 
 rowsAndSheetsFit();
 profileNameWhole();
+switchKeepsRoom();

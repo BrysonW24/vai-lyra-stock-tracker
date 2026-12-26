@@ -14,7 +14,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 // Looked up by plain selectors: this page is every kit piece at once, and a search by role over all of it is slow.
-const sheet = () => document.querySelector('[role="dialog"][aria-label="Lyra copilot chat"]');
+const sheet = () => document.querySelector('[role="dialog"][aria-label="Ask Lyra"]');
 
 it.each([['NVDA', 'From Example card'], ['KSL', 'From Example day'], ['the market', 'From Biggest moves']])('the example row about %s opens Ask on its own card', async (name, from) => {
   // One example on this page waits for a read, so the first draw is awaited: left alone, React holds every later change.

@@ -18,7 +18,7 @@ import { companyNumber, sameCompany } from './identity';
 const CACHE_KEY = 'sec:filings:v1';
 /** One company's indexed reports. A key of its own per company: three years of reports for every name is too much for one value. */
 const INDEX_KEY = (symbol: string) => `sec:filing-index:v1:${symbol}`;
-const FRESH_MS = 12 * 3_600_000;
+export const FRESH_MS = 12 * 3_600_000;
 const KEEP_SECONDS = 7 * 86_400;
 const WINDOW_DAYS = 30;
 const CONCURRENCY = 4;
@@ -76,11 +76,14 @@ export interface CompanyFilingIndex {
   reach?: string | null;
 }
 
+/** A filing as one company's read keeps it: the board adds the company's name. */
+export type CompanyFiling = Omit<LiveFiling, 'name'>;
+
 interface CompanyFilings {
   readAt: string;
   /** SEC's records do not point to one company for the ticker, so no filings are listed. */
   unclear?: true;
-  filings: Omit<LiveFiling, 'name'>[];
+  filings: CompanyFiling[];
 }
 
 export interface LiveFilingsBoard {
@@ -113,6 +116,9 @@ function windowStart(nowMs: number): string {
   return new Date(nowMs - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
 }
 
+/** Is a filing day inside the 30 days up to `nowMs`? */
+export const inWindow = (filed: string, nowMs: number) => filed > windowStart(nowMs);
+
 /** Pure: one company's filings of the kinds above in the window, newest first. */
 export function recentFilings(symbol: string, cik: number, submissions: Submissions, nowMs: number, readAt: string): CompanyFilings['filings'] {
   const recent = submissions.filings?.recent;
@@ -143,6 +149,38 @@ export async function keptFilingIndex(symbol: string): Promise<CompanyFilingInde
   const ticker = symbol.toUpperCase();
   if (!SCANNED_NAMES.some(([scanned]) => scanned === ticker)) return null;
   return (await cacheGet<CompanyFilingIndex>(INDEX_KEY(ticker))) ?? null;
+}
+
+export interface KeptFilings {
+  /** Every filing of the last 30 days, newest first. */
+  rows: Omit<LiveFiling, 'name'>[];
+  /** Scanned companies whose list has been read, of how many. */
+  read: number;
+  of: number;
+  /** When the company read longest ago was read. */
+  readAt: string;
+}
+
+/** What is kept for the scanned names, asking SEC nothing. Null when nothing has been read: that is not "no filings". */
+export async function keptRecentFilings(nowMs: number = Date.now()): Promise<KeptFilings | null> {
+  const kept = await cacheGet<Record<string, CompanyFilings>>(CACHE_KEY);
+  const companies = SCANNED_NAMES.flatMap(([symbol]) => { const company = kept?.[symbol]; return company && !company.unclear ? [company] : []; });
+  if (!companies.length) return null;
+  const start = windowStart(nowMs);
+  return {
+    rows: companies.flatMap((company) => company.filings).filter((filing) => filing.filed > start).sort((a, b) => b.filed.localeCompare(a.filed) || a.symbol.localeCompare(b.symbol)),
+    read: companies.length,
+    of: SCANNED_NAMES.length,
+    readAt: companies.map((company) => company.readAt).sort()[0]!,
+  };
+}
+
+/** What the read above last kept for one company, when it is under twelve hours old. It never asks SEC. */
+export async function keptCompanyFilings(ticker: string, nowMs: number): Promise<{ status: 'read'; readAt: string; filings: CompanyFiling[] } | null> {
+  const entry = (await cacheGet<Record<string, CompanyFilings>>(CACHE_KEY))?.[ticker];
+  // A name with nothing listed may be one SEC has no number for, so an empty entry is not taken as an answer.
+  if (!entry?.filings.length || nowMs - Date.parse(entry.readAt) >= FRESH_MS) return null;
+  return { status: 'read', readAt: entry.readAt, filings: entry.filings };
 }
 
 export interface FilingsReadOptions {

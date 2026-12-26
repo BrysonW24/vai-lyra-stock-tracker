@@ -12,6 +12,7 @@
  */
 import { FACT_DAYS, MIN_PEERS, type FactsDb } from '@/lib/ingestion/company-facts';
 import { tradingCurrency } from '@/lib/fx';
+import { priceDayOf } from '@/lib/price-as-of';
 import { figuresAt, readCompanyValues, type CompanyValueRow, type NoFigure } from '@/lib/sec/company-value';
 import type { SignalRow, TickerSetting } from '@/types/scanner';
 
@@ -35,12 +36,14 @@ export interface SizeRank {
   usd: number;
   /** The day the company counted its shares, YYYY-MM-DD. */
   sharesOn: string;
+  /** The oldest and newest trading day of the prices behind the sizes compared. Null when the day of any of them is not known. */
+  pricesOn: { from: string; to: string } | null;
 }
 
 /** The place, or why this company has no size to be placed by. Null when there is nothing to compare it with. */
 export type RankAnswer = { rank: SizeRank } | { noSize: NoFigure } | null;
 
-type Priced = Pick<SignalRow, 'symbol' | 'close' | 'sample'>;
+type Priced = Pick<SignalRow, 'symbol' | 'close' | 'sample' | 'priceDay'> & Partial<Pick<SignalRow, 'lastUpdated'>>;
 type Scanned = Pick<TickerSetting, 'symbol' | 'isActive' | 'scanEnabled'>;
 
 /**
@@ -50,6 +53,7 @@ type Scanned = Pick<TickerSetting, 'symbol' | 'isActive' | 'scanEnabled'>;
 export function rankBySize(symbol: string, tickers: readonly Scanned[], signals: readonly Priced[], industries: readonly IndustryRow[], values: Record<string, CompanyValueRow>, now: Date): RankAnswer {
   const fresh = new Map(industries.filter((row) => now.getTime() - Date.parse(row.read_at) <= FACT_DAYS * DAY_MS).map((row) => [row.symbol, row.value ?? {}]));
   const prices = new Map(signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal.close]));
+  const priceDays = new Map(signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, priceDayOf(signal)]));
   const notScanned = new Set(tickers.filter((ticker) => ticker.isActive === false || ticker.scanEnabled === false).map((ticker) => ticker.symbol));
   const scanned = [...new Set([...tickers.map((ticker) => ticker.symbol), ...prices.keys()])].filter((name) => !notScanned.has(name) && tradingCurrency(name) === 'USD');
   const mine = fresh.get(symbol);
@@ -57,7 +61,7 @@ export function rankBySize(symbol: string, tickers: readonly Scanned[], signals:
   if (!prices.has(symbol) || !scanned.includes(symbol) || scanned.some((name) => !fresh.has(name))) return null;
 
   // One entry a company, by its SEC number, with the size of whichever of its listings has one.
-  const companies = new Map<unknown, { usd: number; sharesOn: string } | null>();
+  const companies = new Map<unknown, { usd: number; sharesOn: string; priceOn: string | null } | null>();
   let why: NoFigure = 'not_read_yet';
   for (const name of scanned) {
     const other = fresh.get(name)!;
@@ -70,12 +74,13 @@ export function rankBySize(symbol: string, tickers: readonly Scanned[], signals:
     if (other.sic !== mine.sic) continue;
     const size = figuresAt(price!, values[name], now.getTime()).companyValue;
     if (name === symbol && size.value === null) why = size.reason;
-    companies.set(company, companies.get(company) ?? (size.value === null ? null : { usd: size.value, sharesOn: size.shares.date }));
+    companies.set(company, companies.get(company) ?? (size.value === null ? null : { usd: size.value, sharesOn: size.shares.date, priceOn: priceDays.get(name) ?? null }));
   }
   const sized = [...companies.values()].filter((size) => size !== null);
   const ours = companies.get(mine.cik);
   if (!ours) return sized.length >= MIN_PEERS ? { noSize: why } : null;
   if (sized.length <= MIN_PEERS) return null;
+  const days = sized.map((size) => size.priceOn).filter((day) => day !== null).sort();
   return {
     rank: {
       place: 1 + sized.filter((size) => size.usd > ours.usd).length,
@@ -84,6 +89,7 @@ export function rankBySize(symbol: string, tickers: readonly Scanned[], signals:
       industry: mine.industry,
       usd: ours.usd,
       sharesOn: ours.sharesOn,
+      pricesOn: days.length === sized.length ? { from: days[0]!, to: days.at(-1)! } : null,
     },
   };
 }

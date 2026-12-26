@@ -15,12 +15,18 @@ vi.mock('@/lib/data', () => ({ getDashboardData: vi.fn() }));
 // The names retired by hand, which the ticker page asks about too.
 const retiredByHand: string[] = [];
 vi.mock('@/lib/retired-symbols', () => ({ isRetired: async (symbol: string) => retiredByHand.includes(symbol.toUpperCase()) }));
+// The stored insider purchases and contracts, by symbol: the page's one read of them.
+const stored: Record<string, NewReason[]> = {};
+vi.mock('@/components/tickers/read-new', async (original) => ({ ...(await original<typeof import('@/components/tickers/read-new')>()), readNew: async (symbol: string) => stored[symbol] ?? [] }));
+// The page asks the SEC for the company opened. These tests never reach it: company-filings.test.tsx covers the read.
+vi.mock('@/lib/sec/company-filings', () => ({ readCompanyFilings: async () => ({ status: 'unavailable' }) }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <>{children}</> }));
 
 import SmallCapsPage from '@/app/small-caps/page';
 import SmallCapNamePage from '@/app/small-caps/[symbol]/page';
 import { SmallCapName } from '@/components/smallcaps/SmallCapName';
 import { SmallCapsList } from '@/components/smallcaps/SmallCapsList';
+import type { NewReason } from '@/components/tickers/what-is-new';
 import { SupplyChainGraph } from '@/components/supply-chain/SupplyChainGraph';
 import { getDashboardData } from '@/lib/data';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -83,7 +89,7 @@ describe('the small company research, picked out for the screens', () => {
     const detail = buildSmallCapDetail('POWL', [scan('POWL', 97, sample)])!;
     const momentum = detail.parts.find((part) => part.name === 'Price momentum');
     if (sample) {
-      expect(momentum).toMatchObject({ reading: 'Not measured', share: null });
+      expect(momentum).toMatchObject({ reading: 'Not scanned yet', share: null });
       expect(detail.score).toBe(unscanned.score);
       expect(buildSmallCapsView([scan('POWL', 97, true)]).rows.find((row) => row.symbol === 'POWL')?.score).toBe(unscanned.score);
     } else {
@@ -126,8 +132,17 @@ describe('the small company research, picked out for the screens', () => {
     expect(head([])).toContain('Research score · June 2026');
   });
 
-  it('says a failed read of the scan, rather than Not measured', () => {
+  it('says a failed read of the scan, rather than Not scanned yet', () => {
     expect(buildSmallCapDetail('POWL', [], true)!.parts.find((part) => part.name === 'Price momentum')).toMatchObject({ reading: 'Data unavailable', share: null });
+  });
+
+  it('says in the place of its button that the scan read it with too little data, and on which day', () => {
+    const run = { ...demoDashboardData.latestRun, finishedAt: '2026-12-23T20:05:00Z', unscored: { tooLittleData: ['POWL'], other: [] } };
+    render(<SmallCapName detail={buildSmallCapDetail('POWL', [], false, [], 'read', run)!} tickerPage="not-scanned" />);
+    const page = document.body.textContent!.replace(/\u00a0/g, ' ');
+    expect(page).toContain('Not enough data yet');
+    expect(page).toContain('Lyra scanned POWL on Thu 24 Dec, but there was not enough data for a score.');
+    expect(page).not.toMatch(/Not scanned yet|does not scan/);
   });
 
   it('reads every part of every name in words, with the figure behind it as its bar', () => {
@@ -255,7 +270,7 @@ describe('/small-caps/<symbol>', () => {
     expect(screen.getByText(String(detail.score))).toBeTruthy();
     const scored = within(screen.getByRole('region', { name: 'Research score' }));
     expect(['Fits the theme', 'Sits at a bottleneck', 'Evidence', 'Price momentum', 'Quality', 'Easy to trade'].map((name) => scored.getByText(name).textContent)).toHaveLength(6);
-    expect(scored.getByText('Not measured')).toBeTruthy();
+    expect(scored.getByText('Not scanned yet')).toBeTruthy();
     // The score, then its line; each part is a word with a bar, and its figure is said to a screen reader.
     expect(screen.getByText(String(detail.score)).nextElementSibling?.textContent).toBe('Research score · June 2026');
     const evidencePart = detail.parts.find((part) => part.name === 'Evidence')!;
@@ -339,6 +354,45 @@ describe('/small-caps/<symbol>', () => {
     expect(screen.queryByRole('link', { name: 'Open POWL' })).toBeNull();
     expect(document.body.textContent).not.toMatch(/does not scan/);
     expect(screen.getByText(UNREAD)).toBeTruthy();
+  });
+
+  it('shows what is new for a company the scan does not carry, with its risk straight after', async () => {
+    stored.POWL = [
+      { kind: 'gov_award', symbol: 'POWL', agency: 'US Navy', purpose: 'Switchgear for a shipyard', amountUsd: 4_800_000, date: '2026-12-10', sourceUrl: 'https://www.usaspending.gov/award/CONT_AWD_1', readAt: '2026-12-20T13:00:00Z' },
+      { kind: 'insider_buy', symbol: 'POWL', role: 'director', valueUsd: 330_000, date: '2026-12-15', dateIs: 'traded', sourceUrl: 'https://www.sec.gov/Archives/edgar/data/1/1.txt', readAt: '2026-12-20T13:00:00Z' },
+    ];
+    try {
+      await openPowl({ signals: [scan('NVDA', 61, false)] });
+    } finally {
+      delete stored.POWL;
+    }
+    expect(screen.getByText(NOT_SCANNED)).toBeTruthy();
+    const card = screen.getByRole('region', { name: 'What is new' });
+    // Newest first, each opening its record on its source's own site.
+    expect(within(card).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['https://www.sec.gov/Archives/edgar/data/1/1.txt', 'https://www.usaspending.gov/award/CONT_AWD_1']);
+    expect(card.textContent).toContain('A director bought shares');
+    expect(card.textContent).toContain('Switchgear for a shipyard');
+    expect(within(card).getByText('Defense contracts are published about 90 days late.')).toBeTruthy();
+    const evidence = screen.getByRole('region', { name: 'Evidence' });
+    expect(within(evidence).getByText('Risk taken off')).toBeTruthy();
+    expect(card.compareDocumentPosition(evidence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.body.textContent).toContain('Filings: SEC · Contracts: USAspending');
+  });
+
+  it('says nothing about late contracts when no contract is listed', async () => {
+    stored.POWL = [{ kind: 'insider_buy', symbol: 'POWL', role: 'director', valueUsd: 330_000, date: '2026-12-15', dateIs: 'traded', sourceUrl: 'https://www.sec.gov/Archives/edgar/data/1/1.txt', readAt: '2026-12-20T13:00:00Z' }];
+    try {
+      await openPowl({ signals: [scan('NVDA', 61, false)] });
+    } finally {
+      delete stored.POWL;
+    }
+    expect(screen.getByRole('region', { name: 'What is new' }).textContent).not.toMatch(/Defense/);
+  });
+
+  it('has no "What is new" card, and names no source for one, when nothing is stored', async () => {
+    await openPowl({ signals: [scan('POWL', 61, false)] });
+    expect(screen.queryByText('What is new')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/USAspending|Filings: SEC/);
   });
 
   it('is a page only for a small company in the research', async () => {

@@ -9,6 +9,7 @@ import { SimpleSection } from '@/components/simple/SimpleSection';
 import { derivePrimeSetups } from '@/lib/prime-setups';
 import { scoreBandEdge, scoreBandOf, type ScoreBand } from '@/lib/score-bands';
 import { scanFreshness } from '@/lib/scan-freshness';
+import { scoreDayWords } from '@/lib/mark-price';
 import { PILOT_OPENING } from '@/lib/pilot';
 import { useRelativeTime } from '@/lib/use-relative-time';
 
@@ -75,6 +76,8 @@ export function SimpleScores({ data }: { data: DashboardData }) {
   const scanned = Number.isFinite(run.tickersScanned) ? run.tickersScanned : data.signals.length;
   const names = `${scanned} ${scanned === 1 ? 'name' : 'names'}`;
   const when = ago(run.finishedAt);
+  // The scores are worked out from the latest daily prices, so they can be newer than the scan that failed.
+  const scoredTo = scoreDayWords(data.signals);
 
   // Said in words, with the time. A failed or stale scan is never drawn as a healthy one.
   const health: string[] = scanning
@@ -82,7 +85,7 @@ export function SimpleScores({ data }: { data: DashboardData }) {
       ? ['The first scan is under way.']
       : ['A scan is running.', `The last one finished ${when}.`]
     : failed
-      ? [`The last scan ${run.status === 'skipped' ? 'was skipped' : 'failed'} ${when}.`, 'These counts are from before it.']
+      ? [`The last scan ${run.status === 'skipped' ? 'was skipped' : 'failed'} ${when}.`, scoredTo ? `${scoredTo}.` : 'These counts are from before it.']
       : stale
         ? [`The last scan finished ${when}.`, 'That is longer ago than expected.']
         : [`${names} scanned ${when}.`];

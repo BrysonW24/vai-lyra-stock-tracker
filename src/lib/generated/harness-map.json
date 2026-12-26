@@ -6,7 +6,7 @@
   "stats": {
     "sections": 46,
     "chains": 16,
-    "gates": 12,
+    "gates": 13,
     "layers": 5
   },
   "chains": [
@@ -134,6 +134,7 @@
         "src/lib/track-record.ts",
         "src/lib/track-record-signals.ts",
         "src/lib/score-test.ts",
+        "src/lib/picks-proof.ts",
         "src/lib/flag-calibration.ts",
         "src/lib/score-verdict.ts",
         "src/lib/signal-events.ts",
@@ -248,6 +249,7 @@
       "section": "The circle (Lyra on Telegram for a few invited friends: private AI chat on the free pool, twice-daily world reads, feedback to the owner - Redis only, no paid key), the three Sydney reads for a briefings-only account (`daily-read.ts`: morning, weekday midday and evening, composed by code from stored data) and the world board (Asia, Europe, the US and Australia from Yahoo daily closes, the tech pulse, Finnhub headlines and IPOs)",
       "paths": [
         "src/lib/circle/",
+        "src/lib/small-names.ts",
         "src/app/telegram/",
         "src/lib/world/",
         "src/app/api/circle/",
@@ -378,6 +380,7 @@
         "src/lib/onboarding.ts",
         "src/lib/onboarding-save.ts",
         "src/lib/onboarding-beat.ts",
+        "src/lib/hold-time.ts",
         "src/lib/onboarding-progress.ts",
         "src/lib/onboarding-summary.ts",
         "src/lib/saved-profile.ts",
@@ -449,6 +452,7 @@
         "src/lib/supabase/",
         "src/lib/merge-lots.ts",
         "src/lib/cache.ts",
+        "src/lib/server-hold.ts",
         "src/lib/done-within.ts",
         "src/lib/today-here.ts",
         "src/lib/data.ts",
@@ -493,6 +497,7 @@
     {
       "section": "Market-intel data libs",
       "paths": [
+        "src/lib/reads",
         "src/lib/price-context.ts",
         "src/lib/price-context-live.ts",
         "src/lib/backing-checks.ts",
@@ -611,7 +616,9 @@
       "section": "True return (what a sale sold and its tax dates, and the return with sold shares, dividends and currency counted)",
       "paths": [
         "src/lib/true-return/",
-        "src/lib/saved-sales-client.ts"
+        "src/lib/saved-sales-client.ts",
+        "src/lib/goal-lots.ts",
+        "src/lib/logged-buys.ts"
       ],
       "chains": [
         "data-integrity"
@@ -663,6 +670,8 @@
         "supabase/migrations/094_dividends.sql",
         "workers/crossover/",
         "supabase/migrations/101_crossover_signals.sql",
+        "workers/small_contracts/",
+        "src/lib/small-contracts.ts",
         "workers/insider_buys/",
         "supabase/migrations/125_insider_buys.sql",
         "workers/company_value/",
@@ -740,6 +749,8 @@
       "section": "Coverage rehearsal (hand-started: scores the S&P 500 and the ASX 200 through the added-names path, prints counts, stores nothing)",
       "paths": [
         "workers/coverage_rehearsal/",
+        "workers/daily_scores/",
+        "src/lib/daily-scores.ts",
         ".github/workflows/coverage-rehearsal.yml"
       ],
       "chains": [
@@ -811,6 +822,9 @@
         "src/app/findings/",
         "src/app/api/findings/",
         "src/lib/goal-range.ts",
+        "src/lib/goal-outcomes.ts",
+        "src/lib/goal-made-up.ts",
+        "src/lib/goal-fee.ts",
         "src/lib/goal-road.ts",
         "src/lib/goal-road-read.ts",
         "src/lib/goal-pictures.ts",
@@ -821,7 +835,10 @@
         "src/lib/loop/",
         "src/app/test-an-idea/",
         "src/lib/goal-why.ts",
-        "src/lib/goal-why-read.ts"
+        "src/lib/goal-why-read.ts",
+        "src/lib/goal-messages/",
+        "src/lib/moving-together.ts",
+        "src/lib/together-card.ts"
       ],
       "chains": [
         "logs-to-genui"
@@ -893,6 +910,7 @@
       "section": "Feature pages",
       "paths": [
         "src/app/account/",
+        "src/app/ask/",
         "src/app/awards/",
         "src/app/story/",
         "src/app/briefing/",
@@ -957,6 +975,7 @@
         "src/lib/looking-around.ts",
         "src/lib/looking-around-server.ts",
         "src/lib/price-range.ts",
+        "src/lib/alert-chart.ts",
         "src/lib/portfolio-map.ts",
         "src/lib/portfolio-look.ts",
         "src/lib/tree-map.ts",
@@ -1028,7 +1047,8 @@
         "src/lib/ticker-screen.ts",
         "src/lib/ticker-more.ts",
         "src/lib/ones-to-watch-example.ts",
-        "src/lib/hand-over.ts"
+        "src/lib/hand-over.ts",
+        "src/lib/no-score.ts"
       ],
       "chains": [
         "ux-surface"
@@ -1128,6 +1148,12 @@
       "command": "npm run check:guard-lock",
       "enforces": "no guardrail changes by accident: the sha256 of every guard file (advice and level contracts, the app's guardrails, the worker's read and briefing guards, the app's briefing check) matches lyra-evals/guard-lock.json. A deliberate change comes with node scripts/check-guard-lock.mjs --write in the same pull request; a tuning loop never writes the lock",
       "runsIn": "CI evals job (+ gates-go-red.test.mjs)"
+    },
+    {
+      "name": "AI map",
+      "command": "npm run check:ai-map",
+      "enforces": "the public page on how Lyra's AI works says nothing the code does not - every entry is proved by a file, a part marked not built fails once it exists, and every job a model does has an entry",
+      "runsIn": "CI"
     },
     {
       "name": "Loop map",

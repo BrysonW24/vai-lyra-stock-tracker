@@ -47,12 +47,12 @@ describe('a Saved row leads with the price and the move', () => {
   it('shows the price and the day\'s move, with its day, and no score until the row is opened', () => {
     keep('KESTR');
     show({ KESTR: kestrel });
-    expect(closedWords('KESTR')).toContain('$110.00');
+    expect(closedWords('KESTR')).toContain('US$110.00');
     expect(closedWords('KESTR')).toContain('+1.8% on Friday');
     // The score chip is gone from the closed row. "Since you saved it: score +12" is a change, not the score.
     expect(closedWords('KESTR')).not.toMatch(/Score 72|score 72/);
 
-    const now = screen.getByText('score 72 · $110.00');
+    const now = screen.getByText('score 72 · US$110.00');
     expect(now.closest('[hidden]')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'KESTR details' }));
     expect(now.closest('[hidden]')).toBeNull();
@@ -71,7 +71,7 @@ describe('a Saved row leads with the price and the move', () => {
   ])('says the move was not read when it is %s, never +0.0%%', (_case, dayChangePct) => {
     keep('KESTR');
     show({ KESTR: { ...kestrel, dayChangePct } });
-    expect(closedWords('KESTR')).toContain('$110.00');
+    expect(closedWords('KESTR')).toContain('US$110.00');
     expect(closedWords('KESTR')).toContain(MOVE_NOT_READ);
     expect(closedWords('KESTR')).not.toMatch(/0\.0%/);
   });

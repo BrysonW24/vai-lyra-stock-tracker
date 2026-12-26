@@ -116,7 +116,7 @@ describe('the plan, in plain words', () => {
     card({ hasCapitalOnFile: false });
     pick();
     expect(screen.getByText('Add your cash to size against it.')).toBeTruthy();
-    expect(screen.getByText('Lyra is using an example $10,000.')).toBeTruthy();
+    expect(screen.getByText('Lyra is using an example US$10,000.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Your money, in setup' }).getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
   });
 
@@ -143,13 +143,13 @@ describe('the plan, in plain words', () => {
     expect(screen.getByText('No stop set.')).toBeTruthy();
     expect(screen.queryByText('If the stop is hit')).toBeNull();
     expect(valueOf('Reward to risk')).toBe('Add a stop and a target');
-    expect(screen.getByRole('img', { name: /^Buy \$420\.00\./ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /^Buy US\$420\.00\./ })).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '400' } });
     fireEvent.change(screen.getByLabelText(/^Hope to sell at/), { target: { value: '460' } });
     // The loss is on the line's red side, and in More with its share of the account.
-    expect(screen.getByRole('img', { name: /^Stop \$400\.00, buy \$420\.00, target \$460\.00\. If the stop is hit -\$/ })).toBeTruthy();
-    expect(valueOf('If the stop is hit')).toMatch(/^-\$[\d,.]+\d\.\d% of the account$/);
+    expect(screen.getByRole('img', { name: /^Stop US\$400\.00, buy US\$420\.00, target US\$460\.00\. If the stop is hit -US\$/ })).toBeTruthy();
+    expect(valueOf('If the stop is hit')).toMatch(/^-US\$[\d,.]+\d\.\d% of the account$/);
     // 4 shares, $14.74 to buy and sell: they lose $80 + $14.74 = $94.74 and make $160 - $14.74 = $145.26, which is 1.53.
     expect(valueOf('Reward to risk')).toBe('1.5 to 1');
     // A whole ratio stays whole: $204.24 - $14.74 = $189.50 on the same loss.
@@ -166,7 +166,7 @@ describe('the plan, in plain words', () => {
     // 20% of $10,000 at $420 a share: 4 whole shares, $1,680 of the account.
     expect(screen.getByText('Example size')).toBeTruthy();
     expect(screen.getByText('4 shares')).toBeTruthy();
-    expect(screen.getByText('$1,680.00 of your $10,000')).toBeTruthy();
+    expect(screen.getByText('US$1,680.00 of your US$10,000')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy these numbers' })).toBeTruthy();
   });
 });
@@ -191,7 +191,7 @@ describe('figures that agree with the page (20 Dec walk)', () => {
       pick('NVDA');
       const line = screen.getByRole('button', { name: /Change ticker/ }).textContent ?? '';
       // As drawn, the close is named once, in the source line: Friday's close, never the Sunday it was read.
-      expect(line).toBe('NVDANvidia$200.00');
+      expect(line).toBe('NVDANvidiaUS$200.00');
       expect(line).not.toMatch(/Sun|stale|last close/);
       expect(screen.getByText(/^Prices: Yahoo Finance/).textContent).toMatch(/^Prices: Yahoo Finance, Fri close · /);
       expect(document.body.textContent).not.toMatch(/Sun/);
@@ -291,7 +291,7 @@ describe('the account size', () => {
     const box = screen.getByLabelText(/^Account size/);
     fireEvent.change(box, { target: { value: '8000' } });
     expect(box.getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByText('Enter at least $9,000.00, what you already hold.')).toBeTruthy();
+    expect(screen.getByText('Enter at least US$9,000.00, what you already hold.')).toBeTruthy();
     fireEvent.change(box, { target: { value: '9000' } });
     expect(box.getAttribute('aria-invalid')).toBeNull();
   });
@@ -416,7 +416,7 @@ describe('trade plan text on a phone', () => {
     for (const label of across) expect(screen.getByLabelText(label).closest('.grid')?.className).not.toContain('grid-cols-2');
     for (const label of pairs) expect(screen.getByLabelText(label).closest('.grid')?.className).toContain('min-[360px]:grid-cols-2');
     expect(screen.getByText('4 shares')).toBeTruthy();
-    expect(screen.getByText('$1,680.00 of your $10,000')).toBeTruthy();
+    expect(screen.getByText('US$1,680.00 of your US$10,000')).toBeTruthy();
     expect(screen.getByText('Example size')).toBeTruthy();
   });
 

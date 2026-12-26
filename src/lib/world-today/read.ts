@@ -4,6 +4,7 @@
  * so: it is never an empty wall and never nought.
  */
 import { env } from '@/lib/env';
+import { keptRead } from '@/lib/reads/kept-read';
 import { CHARTS } from './registry';
 
 export type Trend = 'up' | 'flat' | 'down';
@@ -70,10 +71,11 @@ export type WorldRead =
   /** The job has not stored a day yet. */
   | { status: 'empty' }
   /** `latest` is the newest run. `full` is the newest with enough charts for a fair picture: often the same one. */
-  | { status: 'ok'; latest: Run; full: Run | null };
+  | { status: 'ok'; latest: Run; full: Run | null; /** The newest did not load: this is the last good read. */ old?: true };
 
 const PAGE = 1000;
 const MAX_PAGES = 12;
+/** For each of the two tries. */
 const TIMEOUT_MS = 4_000;
 /** The tables change once a day, so one server instance asks at most this often. */
 const MEMO_MS = 10 * 60_000;
@@ -83,10 +85,11 @@ const WINDOW_DAYS = 6;
 const RUN_MS = 60 * 60_000;
 const COLUMNS = 'chart_id,as_of,close,unit,trend_d,trend_w,trend_m,vs50,vs200,gap50,gap200,from_high,chg20,divergence,changed_today,stale,held_as_roll,written_at';
 
-let memo: { at: number; read: WorldRead } | null = null;
+type Answer = Extract<WorldRead, { status: 'ok' | 'empty' }>;
+const kept = keptRead<Answer>({ freshMs: MEMO_MS, keep: ({ status }) => status === 'ok' });
 
 export function resetWorldTodayForTests(): void {
-  memo = null;
+  kept.forget();
 }
 
 export const isFull = (summary: SummaryRow) => summary.summary.enough_for_a_read !== false;
@@ -114,7 +117,13 @@ export async function readWorldToday(
   ids: string[] = CHARTS.map(({ id }) => id),
 ): Promise<WorldRead> {
   if (!url || !key) return { status: 'none' };
-  if (memo && nowMs >= memo.at && nowMs - memo.at < MEMO_MS) return memo.read;
+  const read = await kept.ask(() => readRuns(fetchImpl, url, key, ids), { now: nowMs });
+  if (read.status === 'failed') return { status: 'failed' };
+  return read.status === 'old' && read.value.status === 'ok' ? { ...read.value, old: true } : read.value;
+}
+
+/** One try. Throws when any part is not answered: half a wall is not a wall. */
+async function readRuns(fetchImpl: typeof fetch, url: string, key: string, ids: string[]): Promise<Answer> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   const ask = async <T>(query: string): Promise<T[]> => {
     const res = await fetchImpl(`${url}/rest/v1/${query}`, { headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: 'no-store', signal });
@@ -122,27 +131,21 @@ export async function readWorldToday(
     if (!Array.isArray(rows)) throw new Error('the market charts could not be read');
     return rows as T[];
   };
-  try {
-    const summaries = await ask<SummaryRow>('indicator_summaries?select=as_of,summary,charts,current,compiled_at&order=as_of.desc&limit=10');
-    const latest = summaries[0];
-    if (!latest) return { status: 'empty' };
-    const fullAt = summaries.findIndex(isFull);
-    const since = new Date(Date.parse(`${(summaries[fullAt] ?? latest).as_of}T00:00:00Z`) - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
-    const rows: DayRow[] = [];
-    for (let page = 0; page < MAX_PAGES; page += 1) {
-      const part = await ask<DayRow>(`indicator_days?select=${COLUMNS}&as_of=gte.${since}&order=chart_id,as_of.desc&limit=${PAGE}&offset=${page * PAGE}`);
-      rows.push(...part);
-      if (part.length < PAGE) break;
-    }
-    // A chart whose source has gone quiet still has its last figure, further back.
-    const seen = new Set(rows.map((row) => row.chart_id));
-    const quiet = ids.filter((id) => !seen.has(id));
-    if (quiet.length) rows.push(...(await ask<DayRow>(`indicator_days?select=${COLUMNS}&chart_id=in.(${quiet.join(',')})&order=as_of.desc&limit=${PAGE}`)));
-    const run = (at: number) => runOf(summaries[at]!, summaries[at - 1], rows);
-    const read: WorldRead = { status: 'ok', latest: run(0), full: fullAt < 0 ? null : run(fullAt) };
-    memo = { at: nowMs, read };
-    return read;
-  } catch {
-    return { status: 'failed' };
+  const summaries = await ask<SummaryRow>('indicator_summaries?select=as_of,summary,charts,current,compiled_at&order=as_of.desc&limit=10');
+  const latest = summaries[0];
+  if (!latest) return { status: 'empty' };
+  const fullAt = summaries.findIndex(isFull);
+  const since = new Date(Date.parse(`${(summaries[fullAt] ?? latest).as_of}T00:00:00Z`) - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const rows: DayRow[] = [];
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const part = await ask<DayRow>(`indicator_days?select=${COLUMNS}&as_of=gte.${since}&order=chart_id,as_of.desc&limit=${PAGE}&offset=${page * PAGE}`);
+    rows.push(...part);
+    if (part.length < PAGE) break;
   }
+  // A chart whose source has gone quiet still has its last figure, further back.
+  const seen = new Set(rows.map((row) => row.chart_id));
+  const quiet = ids.filter((id) => !seen.has(id));
+  if (quiet.length) rows.push(...(await ask<DayRow>(`indicator_days?select=${COLUMNS}&chart_id=in.(${quiet.join(',')})&order=as_of.desc&limit=${PAGE}`)));
+  const run = (at: number) => runOf(summaries[at]!, summaries[at - 1], rows);
+  return { status: 'ok', latest: run(0), full: fullAt < 0 ? null : run(fullAt) };
 }

@@ -4,7 +4,7 @@
  * the goal step ticks once it is saved, risk is asked of someone new, the count is steady and ends once, and the
  * last screen speaks of an account, not of Solo (Lyra-walk, 25 Dec 2026, on 0.957.1).
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import type { SetupStatus } from '@/lib/setup-status';
@@ -44,7 +44,7 @@ afterEach(() => {
 const NEW_ANSWERS = ['Build long-term wealth', 'Starting from scratch', 'Check in now and then', 'Explain things in plain English', 'Not sure yet'];
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
-/** Home's "Set your goal and risk", answered by someone who has never traded. */
+/** Home's "Set your experience and risk", answered by someone who has never traded. */
 async function answerAsNew() {
   window.history.replaceState(null, '', '/onboarding?beat=profile&only=1');
   render(<OnboardingPage />);
@@ -52,7 +52,7 @@ async function answerAsNew() {
   NEW_ANSWERS.forEach(press);
 }
 
-describe('"Set your goal and risk", with no account', () => {
+describe('"Set your experience and risk", with no account', () => {
   it('asks someone new about risk before it can be saved', async () => {
     await answerAsNew();
     expect(screen.getByRole('button', { name: 'Answer 1 more to continue' })).toHaveProperty('disabled', true);
@@ -84,7 +84,7 @@ describe('"Set your goal and risk", with no account', () => {
       cleanup();
       render(<SimpleSetup status={NOBODY} visitor />);
       expect(await screen.findByText('1 of 3 done'), visit).toBeTruthy();
-      expect(screen.queryByRole('link', { name: /Set your goal and risk/ }), visit).toBeNull();
+      expect(screen.queryByRole('link', { name: /Set your experience and risk/ }), visit).toBeNull();
     }
   });
 
@@ -100,46 +100,26 @@ describe('"Set your goal and risk", with no account', () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
     cleanup();
     render(<SimpleSetup status={{ ...NOBODY, signedIn: true }} />);
-    expect(await screen.findByRole('link', { name: /Set your goal and risk/ })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: /Set your experience and risk/ })).toBeTruthy();
   });
 });
 
-/** Setup from its first screen to its last; what each screen says under its bar. */
-async function walk(first: RegExp) {
-  window.history.replaceState(null, '', '/onboarding');
-  render(<OnboardingPage />);
-  const says = () => screen.getByRole('progressbar', { name: 'Question' }).getAttribute('aria-valuetext');
-  await screen.findByRole('radio', { name: first });
-  const seen = [says()];
-  fireEvent.click(screen.getByRole('radio', { name: first }));
-  for (let left = 12; left > 0; left -= 1) {
-    seen.push(says());
-    const skip = screen.queryByRole('button', { name: 'Skip' });
-    if (!skip) break;
-    fireEvent.click(skip);
-  }
-  return seen;
-}
-
 describe('setup from start to end, with no account', () => {
-  it.each([
-    ['someone new to this', /New to this/, 7],
-    ['someone who has traded', /Intermediate/, 8],
-  ])('%s sees one count that never changes its total and ends once', async (_, first, questions) => {
-    const seen = await walk(first);
-    const counted = Array.from({ length: questions - 1 }, (_, i) => `Question ${i + 2} of ${questions}`);
-    // The first answer settles how many follow, so the first screen gives its number and no total.
-    expect(seen).toEqual(['Question 1', ...counted, 'Last step']);
-  });
-
-  it('the last screen says what is true there: no Solo, and a way to an account on this site', async () => {
-    await walk(/New to this/);
-    const last = screen.getByRole('main');
-    expect(within(last).getByRole('heading', { level: 1 }).textContent).toBe('Alerts need an account');
-    expect(last.textContent).not.toContain('Solo');
-    expect(within(last).queryByText('It runs on this device only.')).toBeNull();
-    expect(within(last).getByRole('link', { name: 'Create a free account' }).getAttribute('href')).toBe('/auth/signup');
-    expect(within(last).queryByRole('link', { name: 'Open Lyra with accounts' })).toBeNull();
-    expect(within(last).getByRole('button', { name: 'Finish' })).toBeTruthy();
+  it('is two screens, says it is kept on this device, and never speaks of Solo', async () => {
+    window.history.replaceState(null, '', '/onboarding');
+    render(<OnboardingPage />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'What do you own?' })).toBeTruthy();
+    const bar = () => screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext');
+    const says = () => screen.getByRole('main').textContent ?? '';
+    expect(bar()).toBe('1 of 2');
+    expect(says()).toContain('Saved on this device');
+    expect(says()).not.toContain('Solo');
+    press('Skip');
+    expect(bar()).toBe('2 of 2');
+    expect(says()).toContain('Alerts need an account.');
+    expect(says()).not.toContain('Solo');
+    press('Open Home');
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(loadOnboardingSummary()).toMatchObject({ onboarded: true, portfolioCount: 0 });
   });
 });

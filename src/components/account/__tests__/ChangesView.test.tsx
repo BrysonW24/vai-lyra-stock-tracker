@@ -109,7 +109,7 @@ describe('Changes Lyra made with an account', () => {
     });
     render(<ChangesView />);
 
-    expect(await screen.findByText('Logged: bought 20 NVDA at $120.20')).toBeTruthy();
+    expect(await screen.findByText('Logged: bought 20 NVDA at US$120.20')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Undo: Added ADBE to your watchlist' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Undo' }));
 

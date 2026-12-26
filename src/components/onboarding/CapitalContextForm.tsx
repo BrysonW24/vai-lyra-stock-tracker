@@ -5,7 +5,7 @@ import { CapitalContext } from '@/lib/onboarding';
 import { Coins, Cpu, GraduationCap, PiggyBank, Shield, TrendingUp } from 'lucide-react';
 import { Action, GroupLabel } from '@/components/ScreenKit';
 import { Sentences } from '@/components/Sentences';
-import { formatCurrency } from '@/lib/format';
+import { currencySign } from '@/lib/format';
 import { Chips, ChoiceList, Sheet, SwitchRow } from '@/components/ScreenKitForms';
 import { AnswerRow, SetupAnswerFrame } from './SetupAnswerFrame';
 import { Toggle } from '@/components/Toggle';
@@ -54,8 +54,8 @@ export function readMoney(typed: string): { ok: true; text: string; value: numbe
 
 const CURRENCY_SIGN: Record<string, string> = { GBP: '£', EUR: '€' };
 
-/** The currency's own sign, as the money render writes a figure: A$5,000, $500, £20. None ('') has no sign. */
-const signFor = (currency?: string) => (currency === '' ? '' : currency && /^[A-Z]{3}$/.test(currency) ? formatCurrency(0, currency).replace(/[\d.,\s]/g, '') : '$');
+/** The currency's own sign in front of a figure: A$5,000, US$500, £20. None ('') has no sign. */
+const signFor = (currency?: string) => (currency ? currencySign(currency) : '');
 
 const labelClass = 'text-xs font-semibold uppercase tracking-[0.14em] text-ink-3';
 const moneyInputClass =

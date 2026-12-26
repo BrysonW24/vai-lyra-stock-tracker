@@ -42,6 +42,8 @@ describe('readNewThisWeek', () => {
     expect(await readNewThisWeek(db(good), account(SIGNALS), { now: NOW, strongDays, ranks: ranks() })).toEqual({ since: '2026-12-11', smallCaps: ['RGTI'], contracts: 2, themes: ['Quantum'] });
     // Only small companies that are strong now are asked about.
     expect(asked).toEqual(['RGTI', 'LEU']);
+    // From an earlier read, the themes carry the day they run to.
+    expect(await readNewThisWeek(db(good), account(SIGNALS), { now: NOW, strongDays: days(), ranks: async () => ({ ...(await ranks()()), old: true }) as ThemeRanks })).toMatchObject({ themes: ['Quantum'], themesTo: '2026-12-17' });
   });
 
   it('reads both ends from the daily score, whatever the hourly rows in the table say', async () => {
@@ -58,7 +60,15 @@ describe('readNewThisWeek', () => {
 
   it('says nought only when it looked and found none', async () => {
     const quiet = { ...good, gov_awards: { data: [contract('B', [])], error: null } };
-    expect(await readNewThisWeek(db(quiet), account([signal('NVDA')]), { now: NOW, strongDays: days(), ranks: async () => ({ status: 'ok', asOf: '2026-12-17', usAsOf: null, themes: [theme('AI', false)] }) })).toMatchObject({ smallCaps: [], contracts: 0, themes: [] });
+    expect(await readNewThisWeek(db(quiet), account([signal('NVDA'), signal('RDW', { status: 'watchlist_setup' })]), { now: NOW, strongDays: days(), ranks: async () => ({ status: 'ok', asOf: '2026-12-17', usAsOf: null, themes: [theme('AI', false)] }) })).toMatchObject({ smallCaps: [], contracts: 0, themes: [] });
+  });
+
+  it('says the small companies are not scanned when the scan holds none of them, not that none is turning up', async () => {
+    for (const signals of [[signal('NVDA')], [signal('NVDA'), signal('RGTI', { sample: true })]]) {
+      expect(await readNewThisWeek(db(good), account(signals), { now: NOW, strongDays: days(), ranks: ranks() })).toMatchObject({ smallCaps: 'not scanned', contracts: 2 });
+    }
+    // A scan that failed or stopped has looked at nobody, so it is still a figure that did not load.
+    expect(await readNewThisWeek(db(good), account([], { unavailable: true }), { now: NOW, strongDays: days(), ranks: ranks() })).toMatchObject({ smallCaps: null });
   });
 
   it('gives null, never nought, for each read that failed, and keeps the others', async () => {

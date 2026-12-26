@@ -1,0 +1,10 @@
+{
+  "title": "More figures say where they came from",
+  "highlights": [
+    "Each alert on Practice trading says when it was raised.",
+    "The status, positions and pnl commands name the source of their prices and the day they are from.",
+    "The goal pictures say which close your share prices are from.",
+    "A pretend trade and its dollar view name the source and day of the share price."
+  ],
+  "bump": "patch"
+}

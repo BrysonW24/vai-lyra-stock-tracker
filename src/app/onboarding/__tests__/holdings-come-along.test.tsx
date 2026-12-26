@@ -10,6 +10,7 @@ import { saveLocalHoldings } from '@/lib/local-portfolio';
 import { saveLocalWatchlist } from '@/lib/local-watchlist';
 import { createInitialOnboardingState, type OnboardingState } from '@/lib/onboarding';
 import { saveOnboardingProgress } from '@/lib/onboarding-progress';
+import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 const updateUser = vi.fn(async () => ({ error: null }));
@@ -53,21 +54,30 @@ const CBA = { symbol: 'CBA.AX', quantity: 5, averageBuyPrice: 100, purchaseDate:
 const BHP = { symbol: 'BHP.AX', quantity: 400, averageBuyPrice: 40, brokerageFee: 19.95, purchaseDate: '2025-06-30' };
 const setup = (more: Partial<OnboardingState>): OnboardingState => ({ ...createInitialOnboardingState('full_setup'), ...more });
 
-/** The first screen after sign-up, for a visitor who finished setup on Look around. By its words: jsdom cannot compute its padding. */
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+/** Joining, for a visitor who finished setup on Look around: what you own, your goal, your line. */
 async function keepIt() {
   render(<OnboardingPage />);
-  fireEvent.click(await screen.findByText('Save to my account'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Skip' }));
+  press('Skip');
+  press('Open Home');
   await waitFor(() => expect(updateUser).toHaveBeenCalled());
 }
 
 describe('setup finished on Look around, then an account', () => {
-  it('a broker file loaded after setup comes along, with its fees and days, and the screen counts it', async () => {
+  it('a broker file loaded after setup comes along, with its fees and days, and setup opens on checking them', async () => {
     saveDemoCarryover(setup({ portfolio: [{ ...CBA }] }), '2026-12-24T00:00:00Z');
     saveLocalHoldings([CBA, BHP]);
     render(<OnboardingPage />);
-    expect(await screen.findByText('2 holdings')).toBeTruthy();
-    cleanup();
-    await keepIt();
+    expect(await screen.findByRole('heading', { level: 1, name: '2 holdings found' })).toBeTruthy();
+    expect(document.body.textContent?.replace(/\u00a0/g, ' ')).toContain('From your look around');
+    expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('3 of 5');
+    // Seen first: nothing has gone to the account, and nobody is marked as done.
+    expect([holdings, updateUser.mock.calls.length]).toEqual([null, 0]);
+    press('Skip');
+    press('Skip');
+    press('Open Home');
+    await waitFor(() => expect(updateUser).toHaveBeenCalled());
     expect(holdings).toEqual([
       { symbol: 'CBA.AX', quantity: 5, averageBuyPrice: 100, purchaseDate: '2025-02-03' },
       { symbol: 'BHP.AX', quantity: 400, averageBuyPrice: 40, brokerageFee: 19.95, purchaseDate: '2025-06-30' },
@@ -84,6 +94,9 @@ describe('setup finished on Look around, then an account', () => {
   it('every holding removed since: none is brought back', async () => {
     saveDemoCarryover(setup({ portfolio: [{ ...CBA }] }), '2026-12-24T00:00:00Z');
     saveLocalHoldings([]);
+    render(<OnboardingPage />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'What do you own?' })).toBeTruthy();
+    cleanup();
     await keepIt();
     expect(holdings).toBeNull();
   });
@@ -105,6 +118,47 @@ describe('setup finished on Look around, then an account', () => {
     expect(names.map((sent) => sent.symbol)).toEqual(['NVDA', 'WES.AX', 'WDS.AX']);
     // The level set since, beside the price-move alerts only setup knows.
     expect(names[0]).toMatchObject({ targetPrice: 90, targetSignalScore: 70, movementAlertPcts: [5, 10] });
+  });
+});
+
+describe('the other answers of a setup finished on Look around', () => {
+  type Body = { profile?: unknown; strategy?: { strategyId?: string }; capital?: { baseCurrency?: string } };
+  let sent: Body[];
+  beforeEach(() => {
+    sent = [];
+    const answer = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<unknown>;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (url === '/api/onboarding' && init?.method === 'POST') sent.push(JSON.parse(String(init.body)));
+      return answer(url, init);
+    });
+  });
+  const waiting = () => loadOnboardingSummary()?.skipped ?? [];
+
+  it('are saved, and none is asked again, even one setup skipped and the visitor answered later', async () => {
+    saveDemoCarryover(
+      setup({
+        profile: { tradedBefore: 'yes', riskComfort: 'conservative' },
+        capital: { baseCurrency: 'NZD', cashAvailable: 5000 },
+        strategy: { strategyId: 'trend-continuation', overrides: {} },
+        skipped: ['profile', 'capital', 'strategy', 'markets'],
+      }),
+      '2026-12-24T00:00:00Z',
+    );
+    await keepIt();
+    expect(sent[0]).toMatchObject({
+      profile: { tradedBefore: 'yes', riskComfort: 'conservative' },
+      capital: { baseCurrency: 'NZD', cashAvailable: 5000 },
+      strategy: { strategyId: 'trend-continuation' },
+    });
+    for (const answered of ['profile', 'capital', 'strategy']) expect(waiting()).not.toContain(answered);
+    expect(waiting()).toEqual(expect.arrayContaining(['markets', 'holdings']));
+  });
+
+  it('the AUD that Money opened on, with no amount, is not sent as an answer', async () => {
+    saveDemoCarryover(setup({ openedCurrency: 'AUD', capital: { baseCurrency: 'AUD' } }), '2026-12-24T00:00:00Z');
+    await keepIt();
+    expect(sent.every((body) => body.capital === undefined)).toBe(true);
+    expect(waiting()).toContain('capital');
   });
 });
 

@@ -702,19 +702,17 @@ class SupabaseRepository:
         return None
 
     def load_company_events_window(self, start: date, end: date) -> list[dict[str, Any]]:
-        """company_events rows (earnings etc.) with event_date inside [start, end]."""
+        """Every company_events row (earnings etc.) with event_date inside [start, end]: a read cut short loses the latest dates."""
         if not self.client:
             return []
-        result = (
-            self.client.table("company_events")
+        return _every_row(
+            lambda: self.client.table("company_events")
             .select("event_id, event_date, event_type, ticker, title, importance")
             .gte("event_date", start.isoformat())
             .lte("event_date", end.isoformat())
             .order("event_date", desc=False)
-            .limit(500)
-            .execute()
+            .order("event_id")
         )
-        return list(result.data or [])
 
     def load_upcoming_ipos(self, start: date, end: date) -> list[dict[str, Any]]:
         """ipos rows listing inside [start, end]."""

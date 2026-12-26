@@ -89,7 +89,7 @@ Status legend: **Shipped** = exists on disk now. **Planned** = named here so lin
 | Doc | Purpose | Status |
 |---|---|---|
 | `runbooks/scanner-run.md` | Running, scheduling, and debugging the hourly scanner (`npm run worker:scan`, scheduler guard, GitHub Actions) | Planned |
-| `runbooks/incident-response.md` | What to do when alerts misfire, data goes stale, or a kill switch trips | Planned |
+| `runbooks/incident-response.md` | What to do first when the app, a scan, a message, a price, AI, sign-in or the database goes wrong | Active |
 | `runbooks/kill-switch-drill.md` | Exercising every kill switch and verifying the risk engine fails closed | Planned |
 
 ### testing/ - quality gates

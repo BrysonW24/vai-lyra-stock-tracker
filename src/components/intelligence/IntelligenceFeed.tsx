@@ -36,6 +36,9 @@ type Scope = 'all' | 'mine' | 'talked' | 'name';
  * about most, then the stories by day. A story opens on its own page; a name (?name=, from a row) shows
  * only its stories, with its own chip, and a story opened from there keeps the name for its back arrow.
  */
+/** Said because the counts fell when this changed: one story used to count again for every company it was fetched for. */
+const COUNTED_ONCE = ['Each story now counts once for each company it names.', 'Some were counted more than once before, so these counts are lower than they were.'];
+
 export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updatedAt = null, zone, names = {} }: IntelligenceFeedProps) {
   const name = oneName(useSearchParams()?.get('name'));
   const ago = useRelativeTime();
@@ -104,7 +107,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
       {scope !== 'mine' && (hypeNames.length > 0 ? (
         <>
           <GroupLabel>Most talked about</GroupLabel>
-          <ListCard label="Most talked about names">
+          <ListCard label="Most talked about names" foot={COUNTED_ONCE}>
             {hypeNames.map((hype) => (
               <TickerRow key={hype.ticker} symbol={hype.ticker} company={names[hype.ticker]} value={String(hype.recentCount)}
                 sub={`${hype.recentCount === 1 ? 'story' : 'stories'}, 7 days`} href={nameHref(hype.ticker)} />

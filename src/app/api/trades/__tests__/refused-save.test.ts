@@ -1,6 +1,7 @@
 /** A trade the database refuses, logged or undone, is told in plain words that are true. The database's own words never reach the reader. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NextRequest } from 'next/server';
+import { NextRequest } from 'next/server';
+import { resetRateLimits } from '@/lib/ratelimit';
 
 type Refusal = { code: string; message: string };
 const rpc = vi.hoisted(() => vi.fn(async (): Promise<{ data: null; error: Refusal }> => ({ data: null, error: { code: '', message: '' } })));
@@ -21,9 +22,11 @@ vi.mock('@/lib/messaging/next-step', () => ({ countTradeAfterMessage: async () =
 
 import { DELETE, POST } from '../route';
 
+const asked = (body: unknown, method = 'POST') => new NextRequest('http://lyra.test/api/trades', { method, body: JSON.stringify(body) });
+
 const ask = async (call: typeof POST, body: unknown, error: Refusal) => {
   rpc.mockResolvedValueOnce({ data: null, error });
-  const res = await call({ json: async () => body } as unknown as NextRequest);
+  const res = await call(asked(body, call === DELETE ? 'DELETE' : 'POST'));
   return { status: res.status, error: ((await res.json()) as { error: string }).error };
 };
 const log = (error: Refusal) => ask(POST, { side: 'buy', symbol: 'NVDA', shares: 5, price: 100, tradedOn: '2026-12-21' }, error);
@@ -36,7 +39,10 @@ const DATABASE_WORDS = /duplicate|constraint|uq_|statement|violates|fetch failed
 
 describe('a trade the database refuses', () => {
   const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-  beforeEach(() => logged.mockClear());
+  beforeEach(() => {
+    logged.mockClear();
+    resetRateLimits();
+  });
 
   it('says the same buy is already saved, and that nothing was logged', async () => {
     const refused = await log(DUPLICATE);

@@ -821,12 +821,15 @@ describe('sent through the dispatcher', () => {
   };
 
   beforeEach(() => {
+    // Sent on Tuesday evening in Sydney, a day after the reading. On the real clock the card adds the year from January.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T09:30:00Z') });
     vi.stubEnv('TELEGRAM_BOT_TOKEN', 'test-token');
     vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://lyra.example');
     fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
   });
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });

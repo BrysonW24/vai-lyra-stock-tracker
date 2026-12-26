@@ -1,5 +1,6 @@
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { chartAddress } from '@/lib/market/chart-address';
+import { answersForAnotherCompany } from '@/lib/market/same-company';
 import { isTickerSymbol } from '@/lib/recent-tickers';
 import { NOT_COVERED } from '@/lib/request-quote';
 import { isRetired } from '@/lib/retired-symbols';
@@ -62,6 +63,8 @@ interface ChartRead {
   chart: YahooChart | null;
   /** The source's own "not found" (404). False for a chart, and for a source that did not answer. */
   missing: boolean;
+  /** Set when the source answered, but for another company now trading under this ticker. */
+  another?: true;
 }
 
 /** How far ahead of this machine's clock a price may be stamped before it is not believed. */
@@ -96,7 +99,8 @@ async function yahooChart(symbol: string, range: '1d' | '5d'): Promise<ChartRead
     if (!res.ok) return { chart: null, missing: res.status === 404 };
     const json = (await res.json()) as { chart?: { result?: YahooChart[] } };
     const chart = json.chart?.result?.[0] ?? null;
-    return { chart: chart && isListingAsked(chart, symbol) ? chart : null, missing: false };
+    if (!chart || !isListingAsked(chart, symbol)) return { chart: null, missing: false };
+    return (await answersForAnotherCompany(symbol, chart.meta)) ? { chart: null, missing: false, another: true } : { chart, missing: false };
   } catch {
     // A timeout or a request that never left: no answer either.
     return { chart: null, missing: false };
@@ -167,13 +171,21 @@ export async function lookupMarketQuoteUncached(rawIn: string): Promise<MarketQu
     chart = read.chart;
     missing = missing && read.missing;
   }
+  const noPrice = (): MarketQuote => ({
+    valid: false, symbol: raw, name: null, price: null, currency: null, exchange: null, changePercent: null,
+    error: `No dated market price found for ${raw}.`, ...(missing ? { notFound: true } : {}),
+  });
+  // The ticker is another company's now. A longer read would only bring more of its prices, so nothing else is asked.
+  if (read.another) return noPrice();
   const regularPrice = chart?.meta?.regularMarketPrice;
   const regularTime = chart?.meta?.regularMarketTime;
   const hasDatedRegularPrice = typeof regularPrice === 'number' && Number.isFinite(regularPrice)
     && regularPrice > 0 && isPastStamp(regularTime);
   let close = hasDatedRegularPrice ? null : latestDatedClose(chart ?? {}, resolved);
   if (!hasDatedRegularPrice && !close) {
-    chart = (await yahooChart(resolved, '5d')).chart ?? chart;
+    const week = await yahooChart(resolved, '5d');
+    if (week.another) return noPrice();
+    chart = week.chart ?? chart;
     close = latestDatedClose(chart ?? {}, resolved);
   }
   if ((!hasDatedRegularPrice && !close) || !chart?.meta?.currency) {
@@ -181,10 +193,7 @@ export async function lookupMarketQuoteUncached(rawIn: string): Promise<MarketQu
       const asxClose = await readAsxQuote(resolved);
       if (asxClose) return asxClose;
     }
-    return {
-      valid: false, symbol: raw, name: null, price: null, currency: null, exchange: null, changePercent: null,
-      error: `No dated market price found for ${raw}.`, ...(missing ? { notFound: true } : {}),
-    };
+    return noPrice();
   }
 
   const meta = chart.meta;

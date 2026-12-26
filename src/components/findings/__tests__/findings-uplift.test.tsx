@@ -5,7 +5,7 @@
  * status and score, evidence, what could be wrong (the finding's own risks), the connections map and Open.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { AnchorHTMLAttributes } from 'react';
+import { useRef, type AnchorHTMLAttributes } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const nav = vi.hoisted(() => ({ inv: null as string | null, pushed: [] as string[] }));
@@ -25,9 +25,14 @@ import { InvestigationDrawerStack } from '@/components/findings/InvestigationDra
 import { DEMO_FINDINGS } from '@/lib/findings/demo-findings';
 import { findingFromEvent } from '@/lib/findings/from-events';
 import type { Finding } from '@/lib/findings/types';
+import { useModalDialog } from '@/components/useModalDialog';
+import { registerDialog } from '@/lib/focus-trap';
+import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
 
 afterEach(() => {
   cleanup();
+  // Set by the test that moves focus into a sheet. Taken off here, so it is gone even when that test fails.
+  delete (HTMLElement.prototype as { checkVisibility?: unknown }).checkVisibility;
   nav.inv = null;
   nav.pushed = [];
   window.history.replaceState(null, '', '/findings');
@@ -232,5 +237,72 @@ describe('An opened finding as explore-findings.html draws it', () => {
     actions.open = true;
     fireEvent.click(within(actions).getByRole('button', { name: 'Generate a view' }));
     expect(pushed).toEqual([{ type: 'genui', id: finding.id, title: 'Generated view' }]);
+  });
+
+  describe('Ask Lyra, under Actions', () => {
+    const alert = { id: 'e1', type: 'signal_alert', title: 'XQTM strong setup', body: 'b', created_at: '2026-12-10T02:00:00Z', payload: { signal_score: 77 } };
+    const actionsOf = (f: Finding, example = false) => {
+      render(<InvestigationDrawerStack finding={f} stack={first(f)} onPush={() => {}} onBack={() => {}} onClose={() => {}} example={example} />);
+      const actions = row(document.body, 'Actions');
+      actions.open = true;
+      return within(actions);
+    };
+
+    it('opens Ask with a question about the name', () => {
+      const asked: unknown[] = [];
+      const heard = (event: Event) => asked.push((event as CustomEvent).detail);
+      window.addEventListener(OPEN_LAUNCHER_EVENT, heard);
+      fireEvent.click(actionsOf(findingFromEvent({ ...alert, symbol: 'XQTM' })).getByRole('button', { name: 'Ask Lyra' }));
+      window.removeEventListener(OPEN_LAUNCHER_EVENT, heard);
+      expect(asked).toEqual([{ slot: 'chat', ask: { card: 'Findings', question: 'What does Lyra have on record for XQTM?', about: 'XQTM' } }]);
+    });
+
+    it('is not there on a made-up example, or on a finding about no one name', () => {
+      expect(actionsOf(finding, true).queryByText('Ask Lyra')).toBeNull();
+      cleanup();
+      expect(actionsOf(findingFromEvent({ ...alert, theme: 'space-economy' })).queryByText('Ask Lyra')).toBeNull();
+    });
+  });
+
+  it('lets the page scroll again, and keeps focus in the sheet, when Back shuts it under one', () => {
+    // jsdom lays nothing out, so the sheet would find no visible control to move focus to.
+    Object.defineProperty(HTMLElement.prototype, 'checkVisibility', { value: () => true, configurable: true });
+    const Sheet = ({ up }: { up: boolean }) => {
+      const panel = useRef<HTMLDivElement>(null);
+      useModalDialog({ open: up, container: panel, onEscape: () => {} });
+      return up ? <div ref={panel} role="dialog" aria-label="Ask Lyra"><button type="button">Close</button></div> : null;
+    };
+    const page = (drawer: boolean, sheet: boolean) => (
+      <>
+        <button type="button">The row behind</button>
+        <InvestigationDrawerStack finding={finding} stack={drawer ? first(finding) : []} onPush={() => {}} onBack={() => {}} onClose={() => {}} />
+        <Sheet up={sheet} />
+      </>
+    );
+    const { rerender } = render(page(false, false));
+    screen.getByRole('button', { name: 'The row behind' }).focus();
+    rerender(page(true, false));
+    rerender(page(true, true));
+    expect(document.activeElement?.textContent).toBe('Close');
+    rerender(page(false, true));
+    expect(document.activeElement?.textContent, 'focus stays in the sheet').toBe('Close');
+    expect(document.body.style.overflow, 'still held under the sheet').toBe('hidden');
+    rerender(page(false, false));
+    expect(document.body.style.overflow).toBe('');
+    // What opened the sheet went with the finding, so focus goes to what opened the finding.
+    expect(document.activeElement?.textContent).toBe('The row behind');
+  });
+
+  it('leaves Escape to a sheet open over it', () => {
+    const onClose = vi.fn();
+    render(<InvestigationDrawerStack finding={finding} stack={first(finding)} onPush={() => {}} onBack={() => {}} onClose={onClose} />);
+    const sheet = document.body.appendChild(document.createElement('div'));
+    const shut = registerDialog(sheet);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    shut();
+    sheet.remove();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

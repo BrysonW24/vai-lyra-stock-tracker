@@ -11,6 +11,7 @@ import { ConvictionFunnel } from '../lab/viz/ConvictionFunnel';
 import { buildRun, RECOMMENDED_CONFIG, type RunData } from '@/lib/models/lab';
 import { DEMO_QUEUE } from '@/lib/emerging-winner/demo';
 import type { EmergingWinnerResult } from '@/lib/emerging-winner/types';
+import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 afterEach(cleanup);
@@ -63,12 +64,36 @@ describe.each([
 
 describe('where the figures are from', () => {
   const line = 'Run on 19 Dec · Prices and market value: Yahoo Finance';
-  const draw = (demo: boolean) => {
+  const draw = (demo: boolean, scanned?: ReadonlySet<string>) => {
     const ew = { ...DEMO_QUEUE, demo, generated_at: '2026-12-18T20:00:00Z' };
     const run = buildRun(RECOMMENDED_CONFIG, { signals: [], tickers: [], ew, watchlist: [], portfolio: [], generatedFrom: 'supabase' } as unknown as RunData);
-    render(<RunTimeline run={run} mode="completed" modelName="Emerging Winner" family="ew" caption="" runId={null} startedAt={null} onDone={() => {}}><ResultsView run={run} /></RunTimeline>);
+    render(<RunTimeline run={run} mode="completed" modelName="Emerging Winner" family="ew" caption="" runId={null} startedAt={null} onDone={() => {}}><ResultsView run={run} scanned={scanned} /></RunTimeline>);
     return run;
   };
+
+  it('asks Ask Lyra about a scanned name in a real run, and never about an example or a name Lyra does not scan', () => {
+    const asked: unknown[] = [];
+    const heard = (event: Event) => asked.push((event as CustomEvent).detail);
+    window.addEventListener(OPEN_LAUNCHER_EVENT, heard);
+    const openFirst = (symbol: string) => {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(symbol) }));
+      return screen.getByRole('button', { name: 'Ask Lyra' }) as HTMLButtonElement;
+    };
+    const every = new Set(DEMO_QUEUE.queue.map((result) => result.symbol));
+    const symbol = draw(false, every).results[0]!.symbol;
+    fireEvent.click(openFirst(symbol));
+    expect(asked).toEqual([{ slot: 'chat', ask: { card: 'Ranked names', question: `What does Lyra have on record for ${symbol}?`, about: symbol } }]);
+    cleanup();
+    const example = openFirst(draw(true, every).results[0]!.symbol);
+    expect(example.disabled).toBe(true);
+    fireEvent.click(example);
+    cleanup();
+    const notScanned = openFirst(draw(false, new Set(['SPY'])).results[0]!.symbol);
+    expect(notScanned.disabled).toBe(true);
+    fireEvent.click(notScanned);
+    expect(asked).toHaveLength(1);
+    window.removeEventListener(OPEN_LAUNCHER_EVENT, heard);
+  });
 
   it('is on view under the counts and under the names, and again on a card that is opened', () => {
     const run = draw(false);

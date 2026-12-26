@@ -1,0 +1,7 @@
+{
+  "title": "The pretend-money sheet stays open when you turn a tablet",
+  "highlights": [
+    "Open \"Try it with pretend money\" from Home, then turn a tablet or resize the window, and the sheet stays open. The amount and price levels you chose are still there."
+  ],
+  "bump": "patch"
+}

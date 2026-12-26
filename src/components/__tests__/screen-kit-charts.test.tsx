@@ -189,4 +189,23 @@ describe('SplitBar', () => {
     const none = render(<SplitBar label="None" parts={[{ name: 'B', share: 0, tone: 1 }]} />);
     expect(none.container.firstChild).toBeNull();
   });
+
+  it('is the 8px bar with no size given, and only its box changes with one', () => {
+    const parts = [{ name: 'A', share: 3, tone: 0 }, { name: 'B', share: 1, tone: 1 }];
+    const box = (size?: 'tall' | 'upright') => {
+      cleanup();
+      const { container } = render(<SplitBar label="A 75%, B 25%" parts={parts} size={size} />);
+      expect(screen.getByRole('img', { name: 'A 75%, B 25%' })).toBe(container.firstChild);
+      expect([...container.querySelectorAll<HTMLElement>('[data-part]')].map((part) => [part.dataset.part, part.style.flexGrow])).toEqual([['A', '3'], ['B', '1']]);
+      return { box: classOf(container.firstChild as Element), part: classOf(container.querySelector('[data-part="A"]')) };
+    };
+    const plain = box();
+    expect(plain.box).toBe('flex h-[8px] gap-[2px] overflow-hidden rounded-full');
+    expect(plain.part).toBe('block min-w-[2px] basis-0 bg-series-1');
+    expect(box('tall')).toEqual({ box: 'flex h-[32px] gap-[2px] overflow-hidden rounded-control', part: plain.part });
+    const upright = box('upright');
+    expect(upright.box).toContain('h-full w-[72px]');
+    expect(upright.box).toContain('flex-col');
+    expect(upright.part).toBe('block min-h-[2px] basis-0 bg-series-1');
+  });
 });

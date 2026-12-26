@@ -34,6 +34,7 @@ import { RsiReading } from '@/components/ScreenKitLevel';
 import { GitHubMark } from '@/components/GitHubMark';
 import { LogoTile } from '@/components/LogoTile';
 import { TelegramLogo } from '@/components/TelegramLogo';
+import { MoneyPairChart, PairBars, PairFigures, PairKeys, PairRows } from '@/components/ScreenKitPair';
 import { BandChart, PayoffChart } from '@/components/ScreenKitShaded';
 import { DataMark } from '@/components/phone/DataLabel';
 import { HomeTape } from '@/components/HomeTape';
@@ -117,6 +118,8 @@ export function VisualShowcase() {
   const [kind, setKind] = useState<typeof states[number]>('ready');
   const [on, setOn] = useState(true);
   const [size, setSize] = useState('medium');
+  const [aim, setAim] = useState('amount');
+  const [side, setSide] = useState('sector');
   const [tickerTyped, setTickerTyped] = useState('');
   const [cash, setCash] = useState('10000');
   const [idea, setIdea] = useState('Example: show the price before the market opens.');
@@ -136,6 +139,8 @@ export function VisualShowcase() {
   const [trailLength, setTrailLength] = useState(EXAMPLE_TRAIL.length);
   const [themeOpens, setThemeOpens] = useState(0);
   const pressRow = (symbol: string) => setExampleRow((now) => (now === symbol ? null : symbol));
+  const aims = [{ value: 'amount', label: 'A dollar amount' }, { value: 'rate', label: 'A growth rate' }];
+  const sides = [{ value: 'sector', label: 'Communication services' }, { value: 'index', label: 'Nasdaq-100' }];
   const sizes = [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }];
   useEffect(() => {
     const root = document.documentElement;
@@ -190,7 +195,7 @@ export function VisualShowcase() {
       {frame('Fields', <div className="grid gap-3"><TextField label="Starting cash" value={cash} onChange={setCash} inputMode="decimal" hint="Example field" /><SelectField label="Text size" value={size} onChange={setSize} options={sizes} /></div>)}
       {frame('Back with its word, and rows that open a view', <div className="grid gap-3"><BackRow label="Portfolio" href="/visual-library" /><ListCard label="Example holdings"><TickerRow symbol="NVDA" company="Example: tap to open" onOpen={() => undefined} /><TickerRow symbol="AMD" company="Example: tap to open" onOpen={() => undefined} /><TickerRow symbol="MSFT" company="Example: tap to open" value="$2,551" bell={<AlertBell on label="Alerts on for MSFT" onClick={() => undefined} />} onOpen={() => undefined} /></ListCard></div>)}
       {frame('Sign in pieces', <div className="grid gap-3"><PageHeader large title="Sign in" backHref="/visual-library" mark={<BrandLogo size={32} />} /><TextField label="Email" value="sam@example.com" onChange={() => undefined} /><TextField label="PIN" value="" onChange={() => undefined} error="Example: that email and PIN do not match." /><Notice kind="good" headline="Example: check your email." lines={['We sent a link to sam@example.com.']} /><Action block>Sign in</Action><Action block quiet>Create an account</Action></div>)}
-      {frame('Segmented, the time a chart covers, and chips', <div className="grid gap-3"><Segmented label="Text size" value={size} onChange={setSize} options={sizes} /><SpanSwitch label="Example: time shown" value={size} onChange={setSize} options={sizes} /><Chips label="Show" value={size} onChange={setSize} options={sizes} /></div>)}
+      {frame('Segmented, the time a chart covers, and chips', <div className="grid gap-3"><Segmented label="Text size" value={size} onChange={setSize} options={sizes} /><Segmented label="Example: long names" value={aim} onChange={setAim} options={aims} /><Segmented label="Example: a long word" value={side} onChange={setSide} options={sides} /><SpanSwitch label="Example: time shown" value={size} onChange={setSize} options={sizes} /><Chips label="Show" value={size} onChange={setSize} options={sizes} /></div>)}
       {frame('Removing something', <div className="space-y-3"><Action quiet onClick={() => setAsking(true)}>Remove NVDA</Action><ConfirmSheet open={asking} title="Remove NVDA?" loss="Example: its watch level is removed for good." confirmLabel="Remove NVDA" onConfirm={() => setAsking(false)} onClose={() => setAsking(false)} /></div>)}
       {frame('A card that asks about itself, and next steps', <div className="grid gap-3"><ListCard title="Example card"><TickerRow symbol="NVDA" company="Example Semiconductors" value="$182.40" sub="+1.2% today" subTone="up" /></ListCard><section className="overflow-hidden rounded-panel border border-line bg-panel px-[16px] [&>ul]:-mx-[16px] [&>ul>li]:px-[16px]"><AskRow question="Example: why did NVDA move today?" onAsk={(question) => openLauncher('chat', { question, card: 'Example card' })} /></section><StepsCard label="Example day" figure="+$410" tone="up"><AskAboutAtFoot padded ask={{ question: 'Example: why did KSL move on Friday?', card: 'Example day', about: 'KSL' }} /></StepsCard><ul className="rounded-panel border border-line bg-panel [&>li]:px-[16px]"><NextStepRow kind="setup" fact="Example: Telegram is not connected" second="Your evening read has nowhere to go" action={{ label: 'Connect Telegram', href: '/visual-library' }} onNotNow={() => undefined} /><NextStepRow fact="Example: KSL reports in 6 days" second="Results on Wed 30 Dec · on your watchlist" action={{ label: 'Open KSL', href: '/visual-library' }} onNotNow={() => undefined} /><NextStepRow kind="failed" fact="Example: a message to you failed" second="Telegram, 8:01pm Wed 23 Dec" action={{ label: 'Open messages', href: '/visual-library' }} onNotNow={() => undefined} /></ul></div>)}
       {frame('Biggest moves, ending with its question', <SimpleBiggestMoves moves={EXAMPLE_MOVES} ask={{ question: 'What moved the market today?', card: 'Biggest moves', about: 'the market' }} />)}
@@ -209,7 +214,7 @@ export function VisualShowcase() {
       {frame('What will be posted', <div className="grid gap-3"><IssueCard label="Example post" title="Example: show the price before the market opens" words={LONG_WORDS} footer="Example: sent from the feedback box." labels={['enhancement', 'beta']} /><IssueCard label="Example with nothing written" /></div>)}
       {frame('Several lines of text', <TextArea label="Example: what should change?" value={idea} onChange={setIdea} hint="Example hint: up to 4,000 characters." input={{ maxLength: 4000 }} />)}
       {frame('Comparison', <CompareTable caption="Example comparison of three names" names={['NVDA', 'AMD', 'ADBE']} rows={[{ measure: 'Score', values: [{ text: '78' }, { text: '61' }, { text: '34' }] }, { measure: 'Today', values: [{ text: '+2.3%', tone: 'up' }, { text: '-1.1%', tone: 'down' }, { text: '0.0%' }] }]} />)}
-      {frame('Source line', <div className="grid gap-2"><SourceLine source="Example prices, read 4:00pm" /><SourceLine source="Example model, read 4:00pm" linkLabel="Example: AI system card" href="/visual-library" /></div>)}
+      {frame('Source line', <div className="grid gap-2"><SourceLine source="Example prices, read 4:00pm" /><SourceLine source="Example model, read 4:00pm" linkLabel="Example: AI system card" href="/visual-library" /><SourceLine source="Example prices, 11 Dec close" linkLabel="Example: how it is counted" onOpen={() => undefined} /></div>)}
       {frame('Headline count, figure lines', <div className="grid gap-4"><HeadlineFigure value="4" unit="watching" tags={<><Tag kind="caution">Example: 1 near your level</Tag><Tag kind="good">1 strong</Tag></>} /><HeadlineFigure label="Total value" value="$10,078" lines={[{ figure: '+$58 (+0.6%)', tone: 'up', words: 'today' }, { figure: '+$892 (+9.7%)', tone: 'up', words: 'since you bought' }]} /></div>)}
       {frame('Holding row, watch row', <ul><TickerRow symbol="MSFT" company="Example Software" value="$4,399" sub="+0.6% today" subTone="up" /><TickerRow symbol="NVDA" company="Example Semiconductors" score={68} word facts={[{ text: '$439.91', strong: true }, { text: '+0.6% today', tone: 'up' }]} factsJoin="space" factsTag={<Tag kind="caution">Near your level</Tag>} /></ul>)}
       {frame('Yours against an index, market tiles, a row with its small line, a theme map', (
@@ -251,7 +256,7 @@ export function VisualShowcase() {
           <div className="h-[220px]"><HeatTiles label="Example heat map" tiles={exampleHeat} /></div>
           <HeatKeys />
           <MarketMapPending />
-          <MarketMapFailed lastRead="at 9:41 pm (example)" />
+          <MarketMapFailed lastScan="at 9:41 pm (example)" />
         </div>
       ))}
       {frame('Every stock as a dot: too few names, being read, and not read', (
@@ -287,9 +292,9 @@ export function VisualShowcase() {
       ))}
       {frame('Plan a trade: the price line and the range bar', (
         <div className="grid gap-3">
-          <PlanLine label="Example: stop $170.00, buy $182.40, target $208.00, a loss of $124.00 at the stop and a gain of $256.00 at the target" stop={{ price: 170, text: '$170.00' }} buy={{ price: 182.4, text: '$182.40' }} target={{ price: 208, text: '$208.00' }} costs={{ price: 182.72, text: 'Costs covered: $182.72' }} loss="-$124.00" gain="+$256.00" />
-          <PlanLine label="Example: a buy at $100.00 with no stop and no target" buy={{ price: 100, text: '$100.00' }} costs={{ price: 100.4, text: 'Costs covered: $100.40' }} />
-          <PlanLine label="Example: stop $80.00, buy $100.00, target $101.00, with costs covered past the target, so a loss at both" stop={{ price: 80, text: '$80.00' }} buy={{ price: 100, text: '$100.00' }} target={{ price: 101, text: '$101.00' }} costs={{ price: 104, text: 'Costs covered: $104.00' }} loss="-$14,400.00" gain="-$1,800.00" gainIsLoss />
+          <PlanLine label="Example: stop US$170.00, buy US$182.40, target US$198.00, a loss of US$62.00 at the stop and a gain of US$78.00 at the target" stop={{ price: 170, text: 'US$170.00' }} buy={{ price: 182.4, text: 'US$182.40' }} target={{ price: 198, text: 'US$198.00' }} costs={{ price: 182.72, text: 'Costs covered: US$182.72' }} loss="-US$62.00" gain="+US$78.00" />
+          <PlanLine label="Example: a buy at US$100.00 with no stop and no target" buy={{ price: 100, text: 'US$100.00' }} costs={{ price: 100.4, text: 'Costs covered: US$100.40' }} />
+          <PlanLine label="Example: stop US$80.00, buy US$100.00, target US$101.00, with costs covered past the target, so a loss at both" stop={{ price: 80, text: 'US$80.00' }} buy={{ price: 100, text: 'US$100.00' }} target={{ price: 101, text: 'US$101.00' }} costs={{ price: 104, text: 'Costs covered: US$104.00' }} loss="-US$14,400.00" gain="-US$1,800.00" gainIsLoss />
           <RangeBar label="Example: EXA would go from 7.3% to 16.4% of the account, past a limit of 10%" fills={[{ name: 'Held', share: 0.365, tone: 'quiet' }, { name: 'This trade', share: 0.455, tone: 'accent' }]} mark={{ at: 0.5, name: 'Limit 10%' }} />
           <SpanDashes from="Today" to="24 Dec 2027" label="Example: a date 12 months ahead, 24 Dec 2027" />
         </div>
@@ -311,6 +316,13 @@ export function VisualShowcase() {
       ))}
       {frame('Opening row with a tile, add-row box', <div className="grid gap-3"><ul><OpeningRow name="Dividends" icon={Briefcase} group="discover" chevron="right">Example dividends line</OpeningRow><OpeningRow name="Example: a value" icon={Briefcase} group="discover" value="$0.80 a year">Example dividends line</OpeningRow></ul><TextField label="Ticker" hideLabel compact placeholder="Ticker" value={tickerTyped} onChange={setTickerTyped} /></div>)}
       {frame('The two ends of a scale', <EndsLine left="Below 30 oversold" right="Above 70 overbought" />)}
+      {frame('One amount of money put two ways', <div className="grid gap-3">
+        <PairFigures own={{ name: 'Example companies', value: '+20.2%', money: '+A$1,092' }} other={{ name: 'Example fund', value: '+23.9%', money: '+A$1,290' }} drawn="line" />
+        <MoneyPairChart own={[0, 300, -200, 700, 1092]} other={[0, 250, 100, 800, 1290]} days={['10 Feb 2025', '22 Dec 2026']} currency="AUD" marks={[{ at: 0, kind: 'buy' }, { at: 3, kind: 'sell' }]} label="Example: made-up companies up A$1,092 and a made-up fund up A$1,290" />
+        <PairBars own={1092} other={1290} label="Example: A$1,092 beside A$1,290" />
+        <ul><PairRows own="Example company" other="Example fund" rows={[{ symbol: 'EXA', own: 975, other: 416, ownText: '+A$975', otherText: '+A$416' }, { symbol: 'EXB', note: 'Sold', own: -230, other: 310, ownText: '-A$230', otherText: '+A$310' }]} /></ul>
+        <PairKeys label="Example bars" own="Example company" other="Example fund" />
+      </div>)}
       {frame('Upright columns, standing, hanging and in two parts', <div className="grid gap-4">
         <ColumnsChart label="Example: what a yearly fee takes by year, from 800 in year 1 to 15,400 in year 8" foot="ends" format={(value) => (value === 0 ? '0' : `${value / 1000}k`)} columns={[800, 1900, 3200, 4900, 6800, 9200, 12000, 15400].map((value, at) => ({ name: `Year ${at + 1}`, value, tone: 'negative' as const }))} />
         <ColumnsChart label="Example: what is left when one share halves" marks={[100, 50, 0]} format={(value) => (value === 100 ? 'All' : value === 50 ? 'Half' : 'None')} columns={([['In 1', 50], ['Yours', 81], ['In 10', 95], ['In 25', 98]] as const).map(([name, left]) => ({ name, value: left, over: { value: 100 - left, tone: 'negative' as const }, text: `-${100 - left}%` }))} />
@@ -340,7 +352,9 @@ export function VisualShowcase() {
             <PinKeys label="Example marks on the lines" kinds={['buy']} />
             <SplitBar label="Example: EXA 50%, EXB 30%, EXC 20%" parts={[{ name: 'EXA', share: 50, tone: slot.get('EXA')! }, { name: 'EXB', share: 30, tone: slot.get('EXB')! }, { name: 'EXC', share: 20, tone: slot.get('EXC')! }]} />
             <SplitBar label="Example: passes 4 of 5 checks" parts={[...[1, 2, 3, 4].map((check) => ({ name: `Check ${check}`, share: 1, tone: 'positive' as const })), { name: 'Check 5', share: 1, tone: 'off' as const }]} />
-            <MoveBars label="Example: what moved today" rows={[{ name: 'EXA', value: 410, text: '+$410', slot: slot.get('EXA')! }, { name: 'EXB', value: 265, text: '+$265', slot: slot.get('EXB')! }, { name: 'EXC', value: -115, text: '-$115', slot: slot.get('EXC')! }]} />
+            <SplitBar size="tall" label="Example, tall: EXA 70%, EXB 30%" parts={[{ name: 'EXA', share: 70, tone: slot.get('EXA')! }, { name: 'EXB', share: 30, tone: slot.get('EXB')! }]} />
+            <div className="h-[160px]"><SplitBar size="upright" label="Example, upright: EXA 70%, EXB 30%" parts={[{ name: 'EXA', share: 70, tone: slot.get('EXA')! }, { name: 'EXB', share: 30, tone: slot.get('EXB')! }]} /></div>
+            <MoveBars label="Example: what moved today" rows={[{ name: 'EXA', value: 1410.5, text: '+US$1,410.50', slot: slot.get('EXA')! }, { name: 'EXB', value: 705.25, text: '+US$705', slot: slot.get('EXB')! }, { name: 'EXC', value: -115, text: '-US$115', slot: slot.get('EXC')! }]} />
             <StepBars label="Example: what moved your day" rows={[{ name: 'EXA', value: 410, text: '+$410' }, { name: 'EXB', value: 265, text: '+$265' }, { name: 'EXC', value: -915, text: '-$915' }, { name: 'Your day', value: -240, text: '-$240', total: true }]} />
           </div>
         );

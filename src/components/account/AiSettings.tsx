@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useState } from 'react';
-import { Bot, Calculator, KeyRound, LogIn, Sparkles, UserRound } from 'lucide-react';
+import { Bot, Calculator, KeyRound, LogIn, Sparkles, UserRound, Waypoints } from 'lucide-react';
 import { AiCompanies } from '@/components/AiCompanies';
 import { Action, EmptyState, HeadlineFigure, kitLabelClass, ListCard, Notice, NumberTile, PlainRow, SourceLine, TextAction } from '@/components/ScreenKit';
 import { FlowSteps } from '@/components/ScreenKitCards';
@@ -226,6 +226,7 @@ function Controls({ accounts }: { accounts: boolean }) {
             <PlainRow name="How suggested actions work" onClick={() => setSheet('actions')} chevron />
           </ListCard>
           <ListCard label="More AI settings">
+            <PlainRow name="How Lyra's AI works" second="What it reads, how it is checked and what it can do" href="/transparency" icon={Waypoints} group="learn" chevron />
             <PlainRow name="Choose a different AI" second={heldKey ? `Your key is with ${AI_COMPANIES[saved.provider].name}` : 'Or use your own key'} value={ownKey ? 'Your key' : idleKey ? 'Not in use' : 'Off'} icon={KeyRound} company={heldKey ? saved.provider : undefined} onClick={openKey} chevron />
             {/* The practice account already exists, so this row goes to it (Lyra-comms, 17 Dec). */}
             <PlainRow name="Practice account" href="/paper-bot" icon={Bot} group="practice" chevron />

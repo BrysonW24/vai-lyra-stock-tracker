@@ -530,12 +530,14 @@ either job), which sends to the owners only and keeps nothing. Open: switching i
 app, which writes to each person who set a goal (`account_goals`) and confirmed a Telegram chat: where they stand
 against their path, one company worth a look with its risk beside it, or plainly that there is none. A goal that is only
 an amount (`operator_profiles.goal_target_amount`) is told as how much of it they have. Sales come from the SEC filings the
-app already keeps, and nothing from Finnhub is used, so there is no results date. A weekend's message is the goal alone. A monthly amount whose day has passed is said once (`account_deposits`, then a claim).
+app already keeps, and nothing from Finnhub is used, so there is no results date. A holding the person added themselves is counted at the close in their own `portfolio_signal_overlay` rows (`goal-own-price.ts`), read by their id alone. A weekend's message is the goal alone. A monthly amount whose day has passed is said once (`account_deposits`, then a claim).
 What closes it: each message is kept in the person's history (`goal_message`, `payload.editionKeys`), so a company is
 not shown again for four weeks, and the later reads that day leave it out; a chat is claimed once a day, and a send
 that cannot have arrived is given back to the next ring; the off button is on every message and its answer carries
 the way back; sends are counted in the messaging ledger (`goal_message`). Open: turning it on is the founder's
-decision, and until the rule against goal lines (`dispatch.ts`) is lifted nothing is sent, a rehearsal included.
+decision, and until the rule against goal lines (`dispatch.ts`) is lifted it goes to the owner alone and no rehearsal
+runs. `goal-checks.ts` has a second way to check who it is for and whether today's has gone; the app's own log says which
+was used (`ownerBy`, `claimBy`), never an email or a chat, and `why` when no owner was due.
 
 **The three Sydney reads for a briefings-only account** (the Vercel cron `/api/notifications/briefings`,
 `src/lib/circle/send-edition.ts` -> `src/lib/circle/daily-read.ts`). The cron rings at 0 and 10 past 1, 2, 7,
@@ -696,11 +698,14 @@ NOTICE (every night)
   |
   +-> scout_theme_days: stories per feed per day, by      theme_days.py (4 feeds; every
   |   theme, kept for good. Numbers only. No row = the    run marks who answered, the
-  |   feed was not read, never a quiet day                nightly counts the last 7 days)
+  |   feed was not read, never a quiet day                nightly counts the last 7 days
+  |                                                       and older missed days it can
+  |                                                       prove were read, up to 90)
   |
   +-> scout_company_days: stories that name a company,    company_days.py (the same 4 feeds
   |   per feed per day, kept for good. Numbers only.      and the same days; the nightly
-  |   Read by "News this week" on a stock's page          counts the last 7 days)
+  |   Read by "News this week" on a stock's page          counts the last 7 days and adds
+  |                                                       any older day the themes have)
   |
   v
   14-day unmapped window (5,000 cap, saturation-loud)
@@ -798,13 +803,15 @@ passes (free key, so setting it is upside). With a key, a refused call is an err
 empty result. No live run with a key has happened yet: check the first one by hand.
 Weekdays, `investor-filings.yml` reads each tracked manager's newest 13F-HR from SEC EDGAR into `investor_filings` (the Investor Radar page); with no new filing it reads only the submission lists. Tickers come from OpenFIGI by CUSIP; a name with none is shown by name.
 
-Nightly, `filing-summaries.yml` reads the newest SEC filings of the companies the scanner covers (the forms /filings lists) and writes a short summary of each new one into `filing_summaries`: at most 12 a night, none older than 7 days, no backfill. Open models only. Each line carries the verbatim passage it came from; a line is kept only when that passage is in the filing, its numbers are in the passage, it is not advice, and a second model (a different one whenever the chain has two; the row says when it was not) supports it. Fewer than two lines left means no row, and the filing keeps its EDGAR link.
+Nightly, `filing-summaries.yml` reads the newest SEC filings of the companies the scanner covers (the forms /filings lists) and writes a short summary of each new one into `filing_summaries`: at most 12 a night, none older than 7 days, no backfill. Open models only. Each line carries the verbatim passage it came from; a line is kept only when that passage is in the filing, its numbers are in the passage, it is not advice, and a second model (a different one whenever the chain has two; the row says when it was not) supports it. Fewer than two lines left means no row, and the filing keeps its EDGAR link. A filing the checks refuse on two nights is left alone after that: each night's run record (`stock_scanner_runs`, job `filing_summaries`) hands those counts to the next, and the log says how many were skipped.
 Weekly (Sunday evening UTC), `reference-stocks.yml` profiles a batch of Finnhub names into `reference_stocks` (the type-ahead list, with market cap and website domain); the type-ahead reads it through `/api/reference/stocks`. If Finnhub refuses an exchange's list the run names it, carries on with the others and takes the ASX from the ASX's own listed-companies file (name and code only); it fails only when no exchange answered.
 Open half-loop: `fundamental_snapshots` / `valuation_metrics` have no live writer and no reader.
 /fundamentals does not use them: the web server reads each scanned name's latest annual figures from
 SEC EDGAR company facts (no key, no table), at most once a day per name, kept in the shared cache
 (`src/lib/sec/`). It is a read on demand, not a job: a view starts it and finishes it after
 answering.
+A small company's page asks SEC for that one company's filing list when it is opened (`src/lib/sec/company-filings.ts`),
+held in the shared cache for twelve hours, with no table and nothing read ahead.
 
 ## 8. The AI copilot loop - grounded, budgeted, remembered
 
@@ -1006,7 +1013,8 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
   right after (`worker:emerging-winner-monitor`); retraining is manual/periodic today
   (`worker:emerging-winner-train`) and becomes automatic once real outcomes mature.
 - **What it writes:** the immutable `emerging_winner_predictions` ledger stores features@T (point-in-time,
-  no look-ahead); `emerging_winner_outcomes` stores the matured first-touch barrier; the frozen champion
+  no look-ahead); `emerging_winner_outcomes` stores the matured first-touch barrier (600 companies a night in turn, the place
+  kept in `stock_scanner_runs`); the frozen champion
   `src/lib/generated/emerging-winner-model.json` is the deployed model artifact + its drift fixtures.
 - **Who reads it back:** `classify()` reads the champion for inference; `monitor.py` reads the ledger for
   drift-guard + live calibration/precision/lift; `dataset.assemble_training_rows` reads predictions x
@@ -1121,19 +1129,19 @@ means no code reads it back. A pull request opened before this check is covered 
 | `morning-guide.yml` | 3e |  |
 | `reader-guide.yml` | 3i | skipped until the repository variable ENABLE_READER_GUIDE or ENABLE_SCHEDULED_UPDATES is true |
 | `delivery-canary.yml` | 3j | skipped until the repository variable ENABLE_DELIVERY_CANARY is true |
-| `delivery-watch.yml` | none | skipped until the repository variable DELIVERY_RECOVERY is on (a manual start runs only the read-only rehearsal, which prints counts); each hour it asks the app to retry what Telegram refused, then reads `notification_deliveries` back and fails, paging the operator's alert chat, when a message of the hour before was never delivered. It stores nothing of its own: the delivery log is the record, and the nightly schedule watch reads the same rows per briefing slot (lyra-architecture/2026-12-24-delivery-recovery.md) |
+| `delivery-watch.yml` | none | skipped until the repository variable DELIVERY_RECOVERY is on (a manual start runs only the read-only rehearsal, which prints counts); twice an hour it asks the app to retry what Telegram refused, and once an hour it then reads `notification_deliveries` back and fails, paging the operator's alert chat, when a message of the hour before was never delivered. It stores nothing of its own: the delivery log is the record, and the nightly schedule watch reads the same rows per briefing slot (lyra-architecture/2026-12-24-delivery-recovery.md) |
 | `price-cross-check.yml` | none | skipped until the repository variable PRICE_CROSS_CHECK is counts or on; counts how often Finnhub agrees with Yahoo on a US closing price and prints the counts to its own log, never a gap between two prices. Set to counts it records the counts in the run's summary and pages nobody about a disagreement. Set to on, when the two disagree on any name, or nothing could be compared, the run fails and the operator is paged with counts and tickers, never a price. It stores nothing and nothing reads it back yet: a person reads a week of counts to set the limits (lyra-architecture/2026-12-24-price-cross-check.md) |
 | `feedback-digest.yml` | 12b | skipped until the repository variable ENABLE_FEEDBACK_DIGEST is true; a manual run rehearses unless told not to |
 | `rba-decision-alert.yml` | 6 |  |
 | `company-facts-measure.yml` | none | hand-started measure: prints counts of what SEC's free feeds say about each scanned company and stores nothing, so there is no loop to close |
 | `investor-filings.yml` | 7 | weekdays; reads only when a manager has filed a new 13F; does nothing until migration 091 is applied |
 | `filing-summaries.yml` | 7 | nightly; summarises at most 12 new SEC filings from the scanned companies on open models, each line checked against its passage; does nothing until migration 117 is applied |
-| `company-facts.yml` | 7 | daily, at most 20 scanned US names, each about once a week; reads what a company does, who runs it, where it sits and its insiders' year from SEC, Wikidata and Wikimedia into `company_facts`; the first refusal ends the run until the next day; does nothing until migration 129 is applied |
+| `company-facts.yml` | 7 | daily, at most 20 scanned US names, each about once a week; reads what a company does, who runs it, where it sits and its insiders' year from SEC, Wikidata and Wikimedia into `company_facts`; a sentence is written again only for a new annual report or a new version of the rules, and one refused in two reads is left alone (the run's counts say how many were kept and how many skipped); SEC's first refusal ends the run until the next day; does nothing until migration 129 is applied |
 | `reference-stocks.yml` | 7 | weekly; does nothing until migration 089 is applied |
 | `indicators.yml` | 14 | weekdays 21:10 UTC; compiles, then (only when the variable ENABLE_INDICATOR_READ is 'true', held off until every domain meets the coverage standard) writes the day's checked read with open models only; prints a notice and writes nothing until migration 120 is applied |
 | `economy-figures.yml` | 6 | every day 01:50 UTC; the app reads each ABS series and keeps it in the shared store for 120 days, so /economy opens with stored figures; a failed read changes nothing; see docs/runbooks/economy-figures.md |
 | `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
-| `vercel:/api/notifications/briefings` | 3g | The briefings-only account's Telegram reads: morning 8:00am, midday 12:00pm Monday to Friday, evening 6:00pm Sydney, one message each, with one retry before a slot is claimed. |
+| `vercel:/api/notifications/briefings` | 3g | The briefings-only account's Telegram reads: morning 8:00am, midday 12:00pm Monday to Friday, evening 6:00pm Sydney, one message each, with one retry before a slot is claimed. Each start also checks that a scan has finished in the last three hours on a US trading day, and tells the owner's ops chat once when not and once when scans are back (`src/lib/notifications/scan-late.ts`; needs `OPS_TELEGRAM_BOT_TOKEN` and `OPS_TELEGRAM_CHAT_ID` on the app's host). With the same pair it also tells the owner, once for each ticker, when two scans running have held a company back because the price source gives it another name (`src/lib/notifications/names-to-check.ts`). |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
 | `broker-samples.yml` | 11 | nightly 20:40 UTC; loads the made-up broker files in `tests/fixtures/broker-samples` and checks the holdings, sold shares, splits and return read from them, then runs the import's own tests in `src/lib/portfolio-import`; pages the operator on a red; no secret, no database |
@@ -1146,6 +1154,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `restore-drill.yml` | 11 | runs when a migration or a backup script changes, and by hand; backs up a database of made-up rows, restores it into an empty one and compares the two. It has no address for the real database, stores nothing and uploads nothing |
 | `sync-solo-branch.yml` | 11 |  |
 | `model-eval-cadence.yml` | 13 | monthly; results are run artifacts |
+| `time-limit-alert.yml` | 11 | starts after a scheduled workflow that alerts the owner has ended; when a job in it was stopped at its time limit, sends the owner one message; reads GitHub only, and a run stopped by hand or replaced by a newer one sends nothing |
 | `ops-alert-test.yml` | none | hand-started test of the failure pager |
 | `coverage-rehearsal.yml` | none | hand-started rehearsal: scores the S&P 500 and the ASX 200 through the added-names path and prints counts to its own run page; it is given no database, so there is no loop to close |
 | `langfuse-smoke.yml` | none | hand-started proof that Langfuse tracing works: creates missing score configs, sends one synthetic metadata-only trace and fails unless it reads it back; nothing else reads it |
@@ -1190,7 +1199,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `message_events` | 4 | `delivered` at each send; `rated`, `stopped` and `muted` from the Telegram webhook (a thumb, STOP, or a mute button: a name, the daily summary or the weekly report). A mute set on the web settings page is tied to no message and is not logged |
 | `published_reads` | 3f | written by the publish route after each market read is stored; read back by the Updates page and `/api/updates/latest` only when the shared store does not answer, so the page shows the last saved read with its date (`src/lib/updates/saved-read.ts`). The read as everyone sees it: nothing personal |
 | `published_read_facts` | 3f | the facts a market read is written from, saved once per session by the facts route when it first computes them and again by the publish route with the read; read back by the facts route, the publish check and the Updates page only when the shared store does not answer or holds nothing for the session, so a read can still be published and shown with its figures (`src/lib/updates/saved-facts.ts`). Rows older than 30 days are deleted at each save. Public market data: nothing personal |
-| `read_claims` | 4 | written before each copy of a friends read or an account read is sent; read back by the next firing of the same slot, so a cache that lost its claim keys cannot send a second copy (`src/lib/circle/read-claims.ts`). Also one row per read when the shared store did not answer, read back by the later firings of that read so the outage pages once (`src/lib/circle/store-away.ts`). A hash and a state: no chat, no account, no text |
+| `read_claims` | 4 | written before each copy of a friends read or an account read is sent; read back by the next firing of the same slot, so a cache that lost its claim keys cannot send a second copy (`src/lib/circle/read-claims.ts`). Also one row per read when the shared store did not answer, read back by the later firings of that read so the outage pages once (`src/lib/circle/store-away.ts`). And two lasting rows for the message that scans stopped: whether the owner has been told, written only after the message has gone, and a short hold while one is being sent. Both are read back at each start of the briefings job (`src/lib/notifications/scan-late.ts`); a clean-up by age has to leave the first. And one lasting row for each ticker the owner has been told to check, with its own short hold (`src/lib/notifications/names-to-check.ts`); a clean-up by age has to leave those too, or the message is sent again. A hash and a state: no chat, no account, no text |
 | `outbound_messages` | 4 | audit rows from the app; nothing reads them |
 | `push_subscriptions` | 4 |  |
 | `ticker_alert_preferences` | 4 | read by the worker, nothing writes it |
@@ -1211,22 +1220,23 @@ means no code reads it back. A pull request opened before this check is covered 
 | `holding_plans` | none | a person's own notes on their holdings, shown back to them on the portfolio page; no job reads them |
 | `world_sessions` | 6 | the world board and circle reads take these first |
 | `market_events` | 6 | open half-loop: written when switched on, no message job reads it yet. Kinds: index and chip moves, a scanned name's one-day move (8%) or first close 15% under its 20-session high, and the day before a rate decision, earnings or ex-dividend (migration 097 widens the kind check; only the shared scanned universe, never a name a reader added) |
-| `gov_awards` | 7 | the daily 13:00 UTC cron `/api/ingestion/gov-awards` keeps the live USAspending awards it read, each with its award-record link; the same run keeps the largest NEW contracts of the last 7 days (kind `new_contract`, all departments; `readNewContracts` for the Telegram reads, which is the half still open); the Government page still reads the live fetch, not this table |
+| `gov_awards` | 7 | the daily 13:00 UTC cron `/api/ingestion/gov-awards` keeps the live USAspending awards it read, each with its award-record link; the same run keeps the largest NEW contracts of the last 7 days (kind `new_contract`, all departments; `readNewContracts` for the Telegram reads, which is the half still open); the Government page still reads the live fetch, not this table; nightly `workers/small_contracts` adds the contracts small listed companies won (kind `small_contract`, from the 2,000 largest of the week just gone and of the one that ended 90 days ago; about 25 rows a week, 1.5 MB a year), read by no screen, no message and not the Rising names queue until the first night is checked by hand; then one change turns on `SMALL_CONTRACTS_CHECKED` for the stock pages and Small companies, and the queue |
 | `investor_filings` | 7 | `investor-filings.yml` reads each tracked manager's newest SEC 13F-HR (share lines apart from options, real filing date); the Investor Radar page reads it, keeping the hand-typed list, labelled, for a manager with no stored filing |
 | `filing_summaries` | 7 | `filing-summaries.yml` writes a short summary of each new SEC filing from the scanned companies (open models; each line carries the verbatim passage it came from, kept only if the passage is in the filing and a judge supports it); the opened filing on /filings reads it, and a filing with no row links to EDGAR |
 | `company_facts` | 7 | `company-facts.yml` keeps at most four rows a company, replaced in place (insider trades as monthly totals by role, never a person); open half-loop: the stock page does not read it yet |
 | `reference_stocks` | 7 | weekly: `reference-stocks.yml` profiles a batch of Finnhub names (oldest first), rows are rewritten in place; read by `/api/reference/stocks` for the type-ahead (bundled seed until migration 089 is applied); logos and size sorting read it next |
-| `insider_buys` | 7 | nightly: `workers/insider_buys` keeps one row for each open-market purchase an insider of a scanned US company files with SEC; `workers/crossover` reads it back as its insider family; open half-loop: nothing yet tests whether clusters of buying helped |
+| `insider_buys` | 7 | nightly: `workers/insider_buys` keeps one row for each open-market purchase an insider of a scanned US company files with SEC, and after a stop reads the filings it missed, at most 90 days back; `workers/crossover` reads it back as its insider family; open half-loop: nothing yet tests whether clusters of buying helped |
 | `company_values` | 7 | nightly: `workers/company_value` reads each scanned US company's SEC company-facts file (one a second at most, longest waiting first) and keeps one row a company: its last year of profit and its share counts, each with its dates, or the reason there is none; a failed read keeps the last good row; `src/lib/sec/company-value.ts` puts today's price on it for the scan list; open half-loop: no screen draws it yet |
+| `daily_scores` | 1 | nightly, only while the variable ENABLE_DAILY_SCORES is 'true': `workers/daily_scores` scores each listed company outside the half-hourly scan once, after the close, and writes over its one row; read by Small companies and by the page of a stock outside the scan (`src/lib/daily-scores.ts`). Never in the market test, the alerts or the messages (migration 154, hand-applied) |
 | `crossover_signals` | 7 | nightly: `workers/crossover` finds names (and themes) that two or more independent families (awards, insider purchases, market moves, news, the scan) are unusually active on, each against the name's own history, and rewrites one row per crossover with its sources and links; open half-loop: no screen ranks by it yet and no back-test reads it against `signal_outcomes` |
 | `dividends` | 7 | nightly: `workers/dividends` reads each tracked name's dividend history (no key) into one row per ex-date with source name, URL and time read; open half-loop: no screen reads it yet (portfolio dividends panel is the intended reader) |
 | `company_events` | 7 |  |
 | `event_risks` | 7 | shown on /data (row 543) |
 | `fundamental_snapshots` | 7 |  |
-| `hype_scores` | 7 |  |
+| `hype_scores` | 7 | One row a scanned company: stories naming it in the 7 days read, 0 when it was read and none did. A stock page dates its "no story" line by it. |
 | `ipos` | 7 |  |
 | `news_items` | 7 |  |
-| `ticker_news_map` | 7 | Legacy lookup before the first published snapshot. |
+| `ticker_news_map` | 7 | Every scanned company a stored story names (`company_names.py`). The Telegram reads take only stories naming the 15 in `contracts/message-news-names.json`. |
 | `news_tag_snapshot` | 7 | Singleton latest 120 articles and ticker tags, published atomically by the opt-in intelligence worker. |
 | `valuation_metrics` | 7 | shown on /data (row 543) |
 | `chat_turns` | 8 |  |

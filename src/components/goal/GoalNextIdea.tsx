@@ -20,7 +20,7 @@ const CAME_FROM: PaperIdea['cameFrom'] = 'goal_card';
  * opens the stock page, where the same pretend-money button is. No order is placed either way.
  */
 export function GoalNextIdea({ idea, company, price, twoTaps }: { idea: GoalIdea; /** The name's company line and its price, as Ones to watch writes them. */ company: string; price: string; /** The sheet opens here: only once a trade started here can be kept. */ twoTaps: boolean }) {
-  const { signal, reasons, count, results } = idea;
+  const { signal, reasons, count, countFrom, results } = idea;
   const move = dayMove(signal);
   const facts = [count, results].filter((fact): fact is string => fact !== null);
   return (
@@ -43,6 +43,7 @@ export function GoalNextIdea({ idea, company, price, twoTaps }: { idea: GoalIdea
           {facts.map((fact) => <span key={fact} className="block">{fact}</span>)}
         </p>
       ) : null}
+      {count && countFrom ? <p data-goal-next-source className="text-small text-ink-3">{countFrom}</p> : null}
       {/* The name is from the Strong list and the count is a rise rate: both carry the one line on what the score is worth. Outside the row, since it is a link. */}
       <ScoreLabel />
       {twoTaps ? (

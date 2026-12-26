@@ -50,10 +50,11 @@ function useAwardCount(): AwardRead {
 function awardWords(read: AwardRead, zone: string): string {
   if (read === 'reading') return 'Checking USAspending';
   if (read === 'failed') return 'Awards did not load';
+  const source = readLine('USAspending', read.readAt, zone) ?? 'USAspending';
   // Some companies have no answer yet, so this is neither the count nor a "none".
-  if (read.part) return read.count === 0 ? 'Not every company read yet' : `At least ${read.count} ${read.count === 1 ? 'award' : 'awards'} on record · USAspending`;
+  if (read.part) return read.count === 0 ? 'Not every company read yet' : [`At least ${read.count} ${read.count === 1 ? 'award' : 'awards'} on record`, source].join(' · ');
   if (read.count === 0) return 'No award records available';
-  return [`${read.count} ${read.count === 1 ? 'award' : 'awards'} on record`, readLine('USAspending', read.readAt, zone) ?? 'USAspending'].join(' · ');
+  return [`${read.count} ${read.count === 1 ? 'award' : 'awards'} on record`, source].join(' · ');
 }
 
 /** "Power Grid leads", or both names when two share the top score: a tie is never drawn as one leader. */

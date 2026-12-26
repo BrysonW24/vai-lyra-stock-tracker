@@ -36,6 +36,35 @@ vi.mock('@/lib/data', async (importOriginal) => {
 import { proposeBotRun, executeBotRun } from '@/lib/trading/paper-bot';
 import type { AiCreds } from '@/lib/ai/run-agent';
 
+describe("the reader's own stop", () => {
+  const signal = [...demoDashboardData.signals].sort((a, b) => a.close - b.close)[0];
+  const propose = (stopPrice?: number) =>
+    proposeBotRun({ symbol: signal.symbol, quantity: 3, creds: { source: 'none' } as unknown as AiCreds, owner: 'engine-path-test', ...(stopPrice === undefined ? {} : { stopPrice }) });
+
+  it('is priced as shares times the gap, and leaves the order itself as it was', async () => {
+    const stopPrice = signal.close / 2;
+    const [without, run] = [await propose(), await propose(stopPrice)];
+    expect(run.ifWrong?.stopPrice).toBe(stopPrice);
+    expect(run.each?.price).toBe(signal.close);
+    expect(run.ifWrong?.loss).toBeCloseTo((3 * signal.close) / 2, 1);
+    expect(run.intent?.stopPrice).toBeUndefined();
+    expect(run.intent?.notionalValue).toBe(without.intent?.notionalValue);
+    expect(without.ifWrong).toBeUndefined();
+  });
+
+  it('still has its loss worked out on an order the risk check stops', async () => {
+    const run = await proposeBotRun({ symbol: signal.symbol, quantity: 10_000_000, stopPrice: signal.close / 2, creds: { source: 'none' } as unknown as AiCreds, owner: 'engine-path-test' });
+    expect(run.status).toBe('blocked_by_risk');
+    expect(run.ifWrong?.loss).toBeGreaterThan(0);
+  });
+
+  it('is refused at or above the price', async () => {
+    const run = await propose(signal.close);
+    expect(run.status).toBe('error');
+    expect(run.error).toMatch(/^Your stop needs to be below (US|A)\$[\d,.]+, the price on Lyra's scan\.$/);
+  });
+});
+
 describe('paper bot engine path (un-mocked propose -> approve -> execute)', () => {
   it('builds a deterministic buy intent, passes the risk gate, and fills on paper with real costs', async () => {
     // Cheapest demo name at quantity 1 -> a tiny notional that reliably clears the position/notional caps.

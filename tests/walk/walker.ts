@@ -8,7 +8,7 @@ export type Fault = {
   what: string;
   path: string[];
   detail: string;
-  /** What the page was waiting for. Kept apart, because its times differ on every run and the fault does not. */
+  /** What the page was waiting for, or what stopped the press. Kept apart, because it differs between runs and the fault does not. */
   waiting?: string;
 };
 export type PageReport = {
@@ -171,6 +171,22 @@ export async function settle(page: Page): Promise<void> {
   }
 }
 
+/** What stopped a press, in the browser's words: what was over the control, or that it was moving, hidden or off the screen. */
+export function stoppedBy(error: unknown): string {
+  const lines = String(error).replace(/\u001b\[[0-9;]*m/g, '').split('\n').map((line) => line.replace(/^[\s-]+/, '').trim());
+  const said = lines.filter((line) => /intercepts pointer events|is not (stable|visible|enabled)|outside of the viewport|was detached/.test(line));
+  return (said.at(-1) ?? lines[0]).slice(0, 240);
+}
+
+/** Whether the place a skip link names has the keyboard. A place that is not on the page is named as that fault instead. */
+const hasTheKeyboard = (page: Page, id: string) =>
+  page.waitForFunction((wanted) => {
+    const place = document.getElementById(wanted);
+    return !place || place.contains(document.activeElement);
+  }, id, { timeout: 2_000 }).then(() => true, () => false);
+
+const SKIPS = /^skip to\b/i;
+
 /** Which page is on screen, by what it shows. The address can change before the page does. */
 const shown = (page: Page) =>
   page.evaluate(() => [document.title, ...[...document.querySelectorAll('h1')].map((heading) => heading.textContent?.trim() ?? '')].join(' | ')).catch(() => '');
@@ -312,6 +328,7 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
     return true;
   };
 
+  let stopped = ''; // Why the last press could not be made.
   /** Presses one control, already read as `id`. Returns what it did; empty is nothing; null is that it could not be pressed. */
   const press = async (control: Seen): Promise<string[] | null> => {
     const target = page.locator(`[data-walk="${control.id}"]`);
@@ -331,15 +348,17 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
         const other = await target.evaluate((select) => [...(select as HTMLSelectElement).options].find((option) => !option.selected && !option.disabled)?.value).catch(() => undefined);
         if (other !== undefined) await target.selectOption(other, { timeout: 3_000 });
         else await target.click({ timeout: 3_000 });
-      } else if (/^skip to\b/i.test(control.name)) {
-        // Shown only when the keyboard reaches it, so it is pressed with the keyboard.
+      } else if (SKIPS.test(control.name)) {
+        // Shown only when the keyboard reaches it. So, as a person does: reach it, see it with nothing over it, press Enter.
         await target.focus();
+        await target.click({ trial: true, timeout: 3_000 }); // Only looks: a trial presses nothing.
         await page.keyboard.press('Enter');
       } else if (/^(checkbox|radio)$/.test(control.role) && (await target.evaluate((box) => Boolean(box.closest('label'))))) {
         // The box itself is often drawn by its label, which is what a finger lands on.
         await target.locator('xpath=ancestor::label[1]').click({ timeout: 3_000 });
       } else await target.click({ timeout: 3_000 });
-    } catch {
+    } catch (error) {
+      stopped = stoppedBy(error);
       return null;
     } finally {
       let until = Date.now() + 2_000;
@@ -427,7 +446,7 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
       did = again ? await pressLink(again.control) : did;
     }
     report.followed.push(address);
-    if (did === null) return fault('cannot be pressed', path, `${label(control)}: something is over it, or it moved away`);
+    if (did === null) return fault('cannot be pressed', path, `${label(control)}: something is over it, or it moved away`, stopped);
     if (did.length === 0 && url.href !== from) return fault('does nothing', path, `${label(control)}: nothing changed`, moves ? await heldUp(page, since, url) : undefined);
     if (moves) {
       await page.waitForURL((now) => now.href !== from, { timeout: 15_000 }).catch(() => undefined);
@@ -453,8 +472,9 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
       opened = null;
     }
     if (samePlace && url.href !== from) {
+      if (SKIPS.test(control.name) && !(await hasTheKeyboard(page, decodeURIComponent(url.hash.slice(1))))) fault('does nothing', path, `${label(control)}: the keyboard did not go to ${url.hash}`);
       // A reader who jumps down a page, follows a link and presses Back expects the page they jumped on.
-      if (claim(walk.as, walk.width, 'jump', /^skip to\b/i.test(control.name) ? 'skip' : kind)) await backToAJump(path, source);
+      if (claim(walk.as, walk.width, 'jump', SKIPS.test(control.name) ? 'skip' : kind)) await backToAJump(path, source);
       await open([]); // Whatever that did to the way back is judged once, here, and not again on every link that follows.
     }
     if (url.search || url.hash) {
@@ -473,7 +493,7 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
     const gone = async () => { await page.waitForTimeout(500); return (await read(page)).dialog !== title; };
     // The first time a sheet is met, every button that should close it is tried: a working Close must not hide a dead Done.
     const from = opened;
-    const dead: { control: Seen; covered: boolean }[] = [];
+    const dead: { control: Seen; covered: string | null }[] = [];
     let closes = false;
     let out = false;
     for (const { key, control } of closers) {
@@ -491,14 +511,14 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
       let did = await press(there.control);
       if (!did?.length) did = await press(there.control); // Once more, so one slow moment is not called a fault.
       if (first) report.pressed.push(`${label(control)} in "${title}"`);
-      if (!did?.length) dead.push({ control, covered: did === null });
+      if (!did?.length) dead.push({ control, covered: did === null ? stopped : null });
       out = await gone();
       closes ||= out;
       if (out && !first) return;
     }
     if (closes) {
       for (const { control, covered } of first ? dead : []) {
-        if (covered) fault('cannot be pressed', [...path, control.name], `${label(control)} in "${title}": something is over it, or it moved away`);
+        if (covered !== null) fault('cannot be pressed', [...path, control.name], `${label(control)} in "${title}": something is over it, or it moved away`, covered);
         else fault('does nothing', [...path, control.name], `${label(control)} in "${title}": nothing changed`);
       }
       if (!out) await open([]);
@@ -576,7 +596,7 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
     }
     report.pressed.push(label(control));
     const path = pathTo(key);
-    if (did === null) { fault('cannot be pressed', path, `${label(control)}: something is over it, or it moved away`); continue; }
+    if (did === null) { fault('cannot be pressed', path, `${label(control)}: something is over it, or it moved away`, stopped); continue; }
     if (did.length === 0) {
       if (errorsSince(errorsBefore, path)) continue;
       if ((walk.sample ?? isSampleButton)(start, control)) report.samples.push(control.name);

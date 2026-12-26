@@ -1,0 +1,7 @@
+{
+  "title": "A company Lyra scanned but could not score says so",
+  "highlights": [
+    "Open a company on its theme, or on its own page under Small companies. If Lyra's last scan read it without enough data for a score, the page now says that and gives the day. It used to say \"Not scanned yet\"."
+  ],
+  "bump": "patch"
+}

@@ -225,7 +225,7 @@ describe('How markets behave, on the lesson page', () => {
   it('names a screen by its own title when that says it all', () => {
     play(3);
     const row = screen.getByRole('link', { name: /Try it/ });
-    expect(row.textContent).toContain('How past signals did');
+    expect(row.textContent).toContain('Track Record');
     expect(row.textContent).not.toContain(':');
     expect(row.getAttribute('href')).toBe('/track-record');
   });
@@ -246,7 +246,7 @@ describe('How markets behave, on the lesson page', () => {
   });
 
   it.each([
-    [6, 'How past signals did: your pretend trades beside an index fund', '/track-record'],
+    [6, 'Track Record: your pretend trades beside an index fund', '/track-record'],
     [7, 'Disclaimer: what Lyra is, and is not', '/disclaimer'],
     [8, 'Calculators, Position size', '/calculators'],
     [9, 'Calculators, Dollar-cost averaging', '/calculators'],

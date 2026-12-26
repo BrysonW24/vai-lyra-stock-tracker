@@ -19,14 +19,14 @@ describe('what happened on your line', () => {
   it('lists a purchase, a sale and a dividend, the newest first, each with its own words', () => {
     const { events, pins } = onYourLine({ holdings: [held({})], sales: ready(sale({})), actions: paying('TSTA', [{ exDate: '2026-12-08', amount: 0.25 }]), line });
     expect(events.map(({ kind, title, second }) => [kind, title, second])).toEqual([
-      ['sell', 'Sold 10 TSTB', '15 Dec 2026 · $262.40 each'],
-      ['dividend', 'TSTA dividend', 'Ex-date 8 Dec 2026 · $5.00 on 20 shares'],
-      ['buy', 'Bought TSTA', '1 Dec 2026 · 20 still held, $141.20 each'],
+      ['sell', 'Sold 10 TSTB', '15 Dec 2026 · US$262.40 each'],
+      ['dividend', 'TSTA dividend', 'Ex-date 8 Dec 2026 · US$5.00 on 20 shares'],
+      ['buy', 'Bought TSTA', '1 Dec 2026 · 20 still held, US$141.20 each'],
     ]);
     expect(pins).toEqual([
-      { kind: 'buy', at: 0, title: 'Bought · 1 Dec 2026', detail: 'TSTA, 20 still held, $141.20 each' },
-      { kind: 'dividend', at: 5, title: 'Dividend · ex-date 8 Dec 2026', detail: 'TSTA, $5.00 on 20 shares' },
-      { kind: 'sell', at: 10, title: 'Sold · 15 Dec 2026', detail: '10 TSTB at $262.40' },
+      { kind: 'buy', at: 0, title: 'Bought · 1 Dec 2026', detail: 'TSTA, 20 still held, US$141.20 each' },
+      { kind: 'dividend', at: 5, title: 'Dividend · ex-date 8 Dec 2026', detail: 'TSTA, US$5.00 on 20 shares' },
+      { kind: 'sell', at: 10, title: 'Sold · 15 Dec 2026', detail: '10 TSTB at US$262.40' },
     ]);
   });
 
@@ -38,7 +38,7 @@ describe('what happened on your line', () => {
 
   it('draws one purchase of a stock on a day, however many are saved for it, at what they cost together', () => {
     const { events } = onYourLine({ holdings: [held({ quantity: 10, averagePrice: 100 }), held({ quantity: 30, averagePrice: 120 })], sales: ready(), actions: none, line });
-    expect(events.map(({ second }) => second)).toEqual(['1 Dec 2026 · 40 still held, $115.00 each on average']);
+    expect(events.map(({ second }) => second)).toEqual(['1 Dec 2026 · 40 still held, US$115.00 each on average']);
   });
 
   it('puts a day nothing traded on the last day before it, and leaves out what is before the line', () => {
@@ -78,7 +78,7 @@ describe('what happened on your line', () => {
       actions: paying('TSTA', [{ exDate: '2026-12-01', amount: 1 }, { exDate: '2026-12-08', amount: 1 }, { exDate: '2026-12-14', amount: 1 }, { exDate: '2027-01-05', amount: 1 }]),
       line,
     });
-    expect(events.filter(({ kind }) => kind === 'dividend').map(({ second }) => second)).toEqual(['Ex-date 14 Dec 2026 · $15.00 on 15 shares', 'Ex-date 8 Dec 2026 · $10.00 on 10 shares']);
+    expect(events.filter(({ kind }) => kind === 'dividend').map(({ second }) => second)).toEqual(['Ex-date 14 Dec 2026 · US$15.00 on 15 shares', 'Ex-date 8 Dec 2026 · US$10.00 on 10 shares']);
   });
 
   it('says what could not be read, and never shows it as none', () => {
@@ -99,7 +99,7 @@ describe('what happened on your line', () => {
 
   it('never says a dividend was paid, and says when only some of the shares are counted', () => {
     const { events, pins, notes } = onYourLine({ holdings: [held({ quantity: 10 }), held({ quantity: 90, purchaseDate: undefined })], sales: ready(), actions: paying('TSTA', [{ exDate: '2026-12-14', amount: 1 }]), line });
-    expect(events[0]!.second).toBe('Ex-date 14 Dec 2026 · $10.00 on 10 shares');
+    expect(events[0]!.second).toBe('Ex-date 14 Dec 2026 · US$10.00 on 10 shares');
     expect(notes).toContain('A dividend is marked on its ex-date, and the money usually comes later.');
     expect(notes).toContain('For TSTA, only the shares with a purchase date are counted.');
     expect(notes).toContain('Not marked, because no purchase date is saved: part of TSTA.');

@@ -1,5 +1,5 @@
 import { addMonths } from '@/lib/goal';
-import { formatCurrency } from '@/lib/format';
+import { currencySign } from '@/lib/format';
 
 /** The scales and short words of the two goal pictures (chart-goal-fan-v3.html, goal-setup-v3.html). Pure. */
 
@@ -26,7 +26,8 @@ export function shortAmount(value: number, mark = ''): string {
 /** Three figures: 473,238 is 473,000. For an amount worked out from the past, which is not known to the dollar. */
 export const roundly = (value: number): number => (value < 1000 ? Math.round(value) : Number(value.toPrecision(3)));
 
-export const currencyMark = (currency: string): string => formatCurrency(0, currency).replace(/[\d.,\s]/g, '');
+/** The mark an amount on a goal carries: "A$", "US$". */
+export const currencyMark = currencySign;
 
 /** From nothing to just past the highest figure, in four or five even steps. The goal line is never at the very top, so its name has room. */
 export function roadScale(highest: number, goal: number): { top: number; marks: number[] } {

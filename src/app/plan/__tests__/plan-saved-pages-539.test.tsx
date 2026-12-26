@@ -204,7 +204,7 @@ describe('/saved', () => {
     // The row leads with the price; the score now is in the opened row, beside that price.
     expect(liveRow.textContent).toContain('$40.00');
     expect(liveRow.textContent).not.toContain('Score 61');
-    const now = within(liveRow).getByText('score 61 · $40.00');
+    const now = within(liveRow).getByText('score 61 · US$40.00');
     expect(now.closest('[hidden]')).not.toBeNull();
     fireEvent.click(within(liveRow).getByRole('button', { name: 'LIVE1 details' }));
     expect(now.closest('[hidden]')).toBeNull();

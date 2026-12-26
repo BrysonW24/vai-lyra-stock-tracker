@@ -4,6 +4,7 @@ import { SourceLine } from '@/components/ScreenKit';
 import { dayLabel } from '@/lib/local-day';
 import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { priceSources } from '@/lib/price-as-of';
+import { scoreDaysShort } from '@/lib/mark-price';
 import { isKnown } from '@/lib/score-words';
 import type { CommandSectionNode } from '@/components/CommandLayout';
 import type { DashboardData } from '@/types/scanner';
@@ -61,7 +62,7 @@ export interface HomeSourceOptions {
  * Nothing at all over samples or a failed read: no source is claimed for figures that are not there.
  */
 export function homeSourceLines(data: DashboardData, { now, shown = [], onDevice = data.mode === 'solo' }: HomeSourceOptions = {}): string[] {
-  const sessions = marketSessions(data);
+  const sessions = marketSessions(data, now);
   const closes = sessionWords(sessions, now);
   if (!closes) return [];
   const real = data.signals.filter((signal) => !signal.sample);
@@ -79,7 +80,7 @@ export function homeSourceLines(data: DashboardData, { now, shown = [], onDevice
       ? 'Scores: Lyra, close not recorded'
       : scoredDays.size === 1 && oneDay
         ? `Scores: Lyra, ${dayLabel(oneDay)} close`
-        : 'Scores: Lyra, not all from one close';
+        : `Scores: Lyra, ${scoreDaysShort(scored, now) ?? 'not all from one close'}`;
   return [prices, closes, scores];
 }
 

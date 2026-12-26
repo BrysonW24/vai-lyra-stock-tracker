@@ -87,7 +87,7 @@ const coming = (says: string | RegExp, press?: (card: ReturnType<typeof list>) =
 const at = { path: '/portfolio', user: reader('charts-reader@example.test') };
 export const LINE_STATES = [
   { ...at, name: 'line-marks', before: answers(), open: show('Sold 10 ORCL') },
-  { ...at, name: 'line-marks-open', before: answers(), open: show('10 ORCL at $262.40', (page) => first(page).getByRole('button', { name: /^Sold · .*ORCL/ }).click()) },
+  { ...at, name: 'line-marks-open', before: answers(), open: show('10 ORCL at US$262.40', (page) => first(page).getByRole('button', { name: /^Sold · .*ORCL/ }).click()) },
   { ...at, name: 'line-marks-dividend-open', before: answers(), open: show(/^KO, .* on 12 shares$/, (page) => first(page).getByRole('button', { name: /^Dividend · .*KO/ }).click()) },
   { ...at, name: 'line-marks-all', before: answers(), open: show('Bought XOM', (page) => list(page).getByRole('button', { name: /^Show all/ }).click()) },
   { ...at, name: 'line-marks-quiet-week', before: answers(), open: show('No purchase, sale or dividend is saved for this period.', (page) => page.getByRole('radio', { name: '1W', exact: true }).first().click()) },

@@ -83,6 +83,7 @@ from workers.stock_scanner.models import PortfolioPosition, WatchlistItem
 from workers.stock_scanner.ended_listings import ended_words, retired_symbols
 from workers.stock_scanner.ticker_health import renamed_to
 from workers.stock_scanner.nyse_calendar import NYSE_EARLY_CLOSES, NYSE_HOLIDAYS
+from workers.stock_scanner.same_company import saved_names
 from workers.stock_scanner.splits import YahooSplits, adjust_watchlist_for_splits, position_levels, quiet_source, split_note, unchecked_line, unread_line
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.scheduled_send import CAPPED, send_counted
@@ -779,7 +780,7 @@ def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quot
         return 0
 
     user = settings.default_user_id
-    history = split_history or YahooSplits()
+    history = split_history or YahooSplits(saved_names(client))
     # The instant, not a date: each name reads its splits on its own exchange session.
     holdings = load_holdings(client, user, history, now)
     watchlist = load_watchlist(client, user, history, now)

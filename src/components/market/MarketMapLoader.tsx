@@ -1,5 +1,5 @@
 import { MarketMapCard, MarketMapFailed } from '@/components/market/MarketMapCard';
-import { clockTime } from '@/lib/format';
+import { LocalTime } from '@/components/LocalTime';
 import { heatMarket, type HeatMarket } from '@/lib/market/heat-map';
 import { readScanList } from '@/lib/market/scan-list';
 import type { DashboardData } from '@/types/scanner';
@@ -16,5 +16,5 @@ export async function readHeatMarket(data: DashboardData, now = new Date()): Pro
 export async function MarketMapLoader({ data }: { data: DashboardData }) {
   const market = await readHeatMarket(data);
   if (market === 'none') return null;
-  return market ? <MarketMapCard market={market} /> : <MarketMapFailed lastRead={data.latestRun?.finishedAt ? clockTime(data.latestRun.finishedAt) : null} />;
+  return market ? <MarketMapCard market={market} /> : <MarketMapFailed lastScan={data.latestRun?.finishedAt ? <LocalTime iso={data.latestRun.finishedAt} /> : null} />;
 }

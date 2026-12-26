@@ -32,13 +32,14 @@ const tall = (el: Element) =>
 const row = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name},`) });
 
 function Panel() {
-  return <ConfigurePanel config={RECOMMENDED_CONFIG} data={data} onChange={() => {}} onRun={() => {}} />;
+  return <ConfigurePanel config={RECOMMENDED_CONFIG} data={data} onChange={() => {}} onRun={() => {}} changing onChanging={() => {}} />;
 }
 
 describe('/models configure panel', () => {
   it('gives the five question rows and Run a 44px target', () => {
     render(<Panel />);
     for (const name of ['Model', 'Outcome', 'Theme', 'Universe', 'Data sources']) tall(row(name));
+    tall(screen.getByRole('button', { name: /^Change the question/ }));
     tall(screen.getByRole('button', { name: /Run Emerging Winner/ }));
   });
 
@@ -67,7 +68,7 @@ describe('/models configure panel', () => {
 
   it('gives Clear a 44px target once a theme is chosen', () => {
     const chosen = { ...RECOMMENDED_CONFIG, verticals: ['Quantum'] };
-    render(<ConfigurePanel config={chosen} data={data} onChange={() => {}} onRun={() => {}} />);
+    render(<ConfigurePanel config={chosen} data={data} onChange={() => {}} onRun={() => {}} changing onChanging={() => {}} />);
     fireEvent.click(row('Theme'));
     const clear = screen.getByRole('button', { name: 'Clear' });
     expect(Array.from(clear.classList)).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11']));

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** "How you pick a name" as onboarding-strategy.html draws it: three questions, the match, All seven. */
+/** "How you pick a name" as onboarding-strategy.html draws it: its questions, the match, All seven. */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,17 +9,18 @@ vi.mock('next/link', () => ({
 }));
 
 import { StrategyPicker, type StrategyValue } from '@/components/onboarding/StrategyPicker';
+import type { HoldTime } from '@/lib/hold-time';
 import type { RiskComfort } from '@/lib/onboarding';
 
 afterEach(cleanup);
 
 /** The page's part: it holds the answer, and Next saves whatever it holds at that moment. */
-function Page({ onNext, riskComfort }: { onNext: (value: StrategyValue) => void; riskComfort?: RiskComfort }) {
+function Page({ onNext, riskComfort, hold, beginner }: { onNext: (value: StrategyValue) => void; riskComfort?: RiskComfort; hold?: HoldTime; beginner?: boolean }) {
   const [value, setValue] = useState<StrategyValue>({ strategyId: 'momentum-recovery', overrides: {} });
-  return <StrategyPicker value={value} onChange={setValue} onNext={() => onNext(value)} onClose={() => {}} riskComfort={riskComfort} hasSavedStrategy={false} />;
+  return <StrategyPicker value={value} onChange={setValue} onNext={() => onNext(value)} onClose={() => {}} riskComfort={riskComfort} hold={hold} beginner={beginner} hasSavedStrategy={false} />;
 }
 
-const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const tap = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 /** Each row's tile icon: the row's first child is its 36px tile. */
 const tiles = () => [...document.querySelectorAll('ul button > :first-child > svg')];
 const icons = () => tiles().map((svg) => [...svg.classList].find((name) => name.startsWith('lucide-')));
@@ -27,26 +28,21 @@ const lines = () => [...document.querySelectorAll('ul button')].map((row) => [..
 const source = () => document.querySelector('a[href="/account/how-it-works"]')?.parentElement?.textContent?.replace(/\u00a0/g, ' ');
 
 function answerAll() {
-  tap('Weekly');
-  tap('Ride momentum');
+  tap(/^A few months/);
   tap('Some');
 }
 
-describe('the three questions', () => {
-  it('asks how often, the approach and how much volatility, with the render\'s icons and Close', () => {
+describe('its questions', () => {
+  it('asks how long, with a picture on each answer, then how much volatility', () => {
     render(<Page onNext={() => {}} />);
-    expect(screen.getByRole('heading', { level: 1, name: 'How often will you trade?' })).toBeTruthy();
-    expect(screen.getByText('How you pick a name · Question 1 of 3')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'How long do you hold?' })).toBeTruthy();
+    expect(screen.getByText('How you pick a name · Question 1 of 2')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
-    expect(icons()).toEqual(['lucide-zap', 'lucide-calendar', 'lucide-hourglass']);
+    expect(lines()).toEqual([['Years', 'Buy and leave it'], ['A few months', 'Ride a move'], ['Days', 'In and out'], ['Not sure yet']]);
+    expect(document.querySelectorAll('ul button svg[data-hold]')).toHaveLength(3);
 
-    tap('Weekly');
-    expect(screen.getByRole('heading', { level: 1, name: 'What’s your approach?' })).toBeTruthy();
-    expect(screen.getByText('How you pick a name · Question 2 of 3')).toBeTruthy();
-    expect(lines()).toEqual([['Slow and steady', 'Add a little, often'], ['Ride momentum'], ['Active day trading']]);
-    expect(icons()).toEqual(['lucide-sprout', 'lucide-waves', 'lucide-clock']);
-
-    tap('Ride momentum');
+    tap(/^A few months/);
+    expect(screen.getByText('How you pick a name · Question 2 of 2')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'How much volatility?' })).toBeTruthy();
     // A little, Some, A lot: one ring, small to large.
     const rings = tiles().map((svg) => [...svg.querySelectorAll('circle')].map((c) => c.getAttribute('r')));
@@ -56,20 +52,41 @@ describe('the three questions', () => {
   it('never asks risk: the first-run answer feeds the match', () => {
     for (const [risk, match] of [[undefined, 'Oversold Recovery'], ['conservative', 'Trend Continuation'], ['experimental', 'Breakout Watch']] as const) {
       render(<Page onNext={() => {}} riskComfort={risk} />);
-      tap('Weekly');
       expect(screen.queryByRole('button', { name: 'Cautious' })).toBeNull();
-      tap('Ride momentum');
+      tap(/^A few months/);
+      expect(screen.queryByRole('button', { name: 'Cautious' })).toBeNull();
       tap('Some');
       expect(screen.getByRole('heading', { level: 1, name: match })).toBeTruthy();
       cleanup();
     }
   });
 
+  it('asks only the volatility of a reader who has said how long they hold, and that answer feeds the match', () => {
+    for (const [hold, beginner, match] of [
+      ['years', false, 'Trend Continuation'], ['months', false, 'Oversold Recovery'], ['days', false, 'Breakout Watch'],
+      // Someone new is never matched to the set for active traders.
+      ['days', true, 'Oversold Recovery'], ['unsure', false, 'Oversold Recovery'],
+    ] as const) {
+      render(<Page onNext={() => {}} hold={hold} beginner={beginner} />);
+      expect(screen.getByText('How you pick a name · Question 1 of 1')).toBeTruthy();
+      tap('Some');
+      expect(screen.getByRole('heading', { level: 1, name: match }), `${hold}, new: ${beginner}`).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it('marks no picture for an approach saved in the old words', () => {
+    render(<StrategyPicker value={{ strategyId: 'trend-continuation', overrides: { approach: 'compound', growth: 'steady' } }}
+      onChange={() => {}} onClose={() => {}} onNext={() => {}} hasSavedStrategy />);
+    expect(screen.getByRole('heading', { level: 1, name: 'How long do you hold?' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Years/ }).getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('marks an answer with the kit\'s 24px pick mark', () => {
     render(<Page onNext={() => {}} />);
-    tap('Weekly');
+    tap(/^A few months/);
     tap('Back');
-    const mark = [...screen.getByRole('button', { name: 'Weekly' }).querySelectorAll('span[aria-hidden]')].at(-1);
+    const mark = [...screen.getByRole('button', { name: /^A few months/ }).querySelectorAll('span[aria-hidden]')].at(-1);
     expect(mark?.className).toContain('h-[24px] w-[24px]');
     expect(mark?.className).toContain('border-[1.5px]');
     expect(mark?.querySelector('svg')?.getAttribute('stroke-width')).toBe('3');
@@ -127,7 +144,7 @@ describe('All seven', () => {
     tap('See all seven');
     fireEvent.click(screen.getByRole('button', { name: /^Oversold Bounce/ }));
     expect(onNext).toHaveBeenCalledTimes(1);
-    expect(onNext).toHaveBeenCalledWith({ strategyId: 'oversold-bounce', overrides: { activity: 'weekly', approach: 'waves', growth: 'moderate' } });
+    expect(onNext).toHaveBeenCalledWith({ strategyId: 'oversold-bounce', overrides: { approach: 'waves', growth: 'moderate' } });
   });
 
   it('Back returns to the match', () => {

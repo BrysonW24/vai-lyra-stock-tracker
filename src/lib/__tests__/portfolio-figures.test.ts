@@ -155,7 +155,7 @@ describe('the tiles', () => {
       worth: [{ currency: 'AUD', value: 500 }, { currency: 'USD', value: 300 }],
       days: [{ currency: 'AUD', money: 5, pct: 1, read: 1, of: 1, leftOut: [], when: 'today' }, { currency: 'USD', money: -3, pct: -1, read: 1, of: 1, leftOut: [], when: 'on Wednesday' }],
     });
-    expect(drawn.tiles.map((tile) => `${tile.label}: ${tile.figure}`)).toEqual(['Worth, AUD: A$500', 'Worth, USD: $300', 'Today, AUD: +A$5', 'On Wednesday, USD: -$3']);
+    expect(drawn.tiles.map((tile) => `${tile.label}: ${tile.figure}`)).toEqual(['Worth, AUD: A$500', 'Worth, USD: US$300', 'Today, AUD: +A$5', 'On Wednesday, USD: -US$3']);
   });
 
   it('names the holdings of a currency nothing was read for, and gives it no tile', () => {
@@ -198,6 +198,8 @@ describe('when the worth is from', () => {
     expect(worthWhen([{ symbol: 'NVDA', ...read }, { symbol: 'AMD', ...read }], saturday)).toBe('At the Thu 24 Dec close');
     expect(worthWhen([{ symbol: 'NVDA', ...read }, { symbol: 'AMD', ...read, priceDay: '2026-12-23' }], saturday)).toBe('Each at its latest price');
     expect(worthWhen([{ symbol: 'NVDA', ...read }, { symbol: 'BHP.AX', sessionDate: '2026-12-24' }], saturday)).toBe('At the Thu 24 Dec close');
+    // New York and Sydney closed on different days: each says its own.
+    expect(worthWhen([{ symbol: 'BHP.AX', sessionDate: '2026-12-24' }, { symbol: 'NVDA', ...read, priceDay: '2026-12-23' }], saturday)).toBe('At the US Wed 23 Dec and ASX Thu 24 Dec closes');
   });
 
   it('claims no day for prices that carry none', () => {

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { STAND_IN } from './playwright.signed-in.config';
+import { STAND_IN, server } from './playwright.signed-in.config';
 
 /**
  * The goal's whole loop in a real browser (tests/signed-in/goal.loop.ts): set a goal, see an idea with its evidence
@@ -58,6 +58,7 @@ export default defineConfig({
         NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sample-anon-key',
         SUPABASE_SERVICE_ROLE_KEY: 'sample-service-key',
         ...FIXED_DAY,
+        ...server('fixed-day.cjs'),
       },
     },
     {
@@ -70,6 +71,7 @@ export default defineConfig({
         NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sample-anon-key',
         SUPABASE_SERVICE_ROLE_KEY: 'sample-service-key',
         ...FIXED_DAY,
+        ...server('fixed-day.cjs'),
         LYRA_FIXED_DAY: LATER.at,
       },
     },

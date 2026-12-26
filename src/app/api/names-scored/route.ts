@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { getDashboardData } from '@/lib/data';
+import { fetchAllRows, POSTGREST_PAGE_SIZE } from '@/lib/supabase/paging';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import type { ScannerRun } from '@/types/scanner';
 
@@ -27,11 +28,12 @@ interface Scored {
 async function activeScanSymbols(): Promise<string[] | null> {
   const client = await createSupabaseServerClient();
   if (!client) return null;
-  const { data, error } = await client.from('stock_tickers')
-    .select('symbol').eq('is_active', true).eq('scan_enabled', true).order('symbol').limit(500);
-  // A full page may be truncated by a provider cap; do not claim to know the whole active set.
-  if (error || !data || data.length === 500) return null;
-  return data.map((row) => row.symbol);
+  const { rows, complete } = await fetchAllRows<{ symbol: string }>((from, to) => {
+    const query = client.from('stock_tickers').select('symbol').eq('is_active', true).eq('scan_enabled', true).order('symbol');
+    return from === 0 ? query.limit(POSTGREST_PAGE_SIZE) : query.range(from, to);
+  });
+  // Part of the list is not the active set: do not claim to know it.
+  return complete ? rows.map((row) => row.symbol) : null;
 }
 
 export async function GET(request: Request) {

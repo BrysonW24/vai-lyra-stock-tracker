@@ -10,7 +10,7 @@ const size = (amount: number | null, shares: number, cost: number, over: Partial
   amount, shares, cost, costOwn: Math.round((cost / 1.5385) * 100) / 100, currencyCost: 0, cashLeft: 10_000 - cost, accountShare: shares ? shares * 1.2939 : null, mostShares: false, token: shares ? `token-${shares}` : null, ...over,
 });
 const OFFER: PaperTryOffer = {
-  ok: true, id: 'intent_NWR_1798153200000', symbol: 'NWR', company: 'Northwind Robotics', price: 84.1, priceFrom: 'Yahoo Finance', currency: 'USD',
+  ok: true, id: 'intent_NWR_1798153200000', symbol: 'NWR', company: 'Northwind Robotics', price: 84.1, priceFrom: 'Yahoo Finance', priceDay: '2026-12-23', currency: 'USD',
   move: { text: '+1.8% today', tone: 'up' }, reasons: [{ short: 'Volume 2.1x usual', long: 'Volume 2.1x usual on Wed 23 Dec' }],
   risk: { fact: 'Its biggest fall in the past year was 23%, July to October.', from: 'US$96.40 on 14 July to US$74.20 on 9 Oct (Yahoo).' },
   account: 'AUD', cash: 10_000, rate: { rate: 1.5385, day: '2026-12-23' }, oneCosts: 134.13, smallest: 500,
@@ -131,6 +131,35 @@ describe('the first tap', () => {
     expect(sheet.getByText(words)).toBeTruthy();
     expect(buyButton(sheet)).toBeNull();
     expect(Boolean(sheet.queryByRole('link', { name: 'Sign in' }))).toBe(what === 'nobody signed in');
+  });
+});
+
+describe('a sheet that cannot buy always has something useful to press', () => {
+  it.each([
+    ['too little practice cash', { ...OFFER, cash: 312.4, sizes: [] }],
+    ['a share dearer than every amount', { ...OFFER, oneCosts: 9000, sizes: [size(500, 0, 0), size(1000, 0, 0), size(2000, 0, 0)] }],
+    ['an order that did not pass the checks', { ...OFFER, sizes: [size(1000, 7, 911.19, { token: null, refused: { headline: 'More than your practice cash.', line: 'You have less than this costs.' } })] }],
+  ])('with %s, the practice account', async (_what, answer) => {
+    const sheet = await open(answer);
+    expect(buyButton(sheet)).toBeNull();
+    expect(sheet.getByRole('link', { name: 'Open your practice account' }).getAttribute('href')).toBe('/paper-bot');
+  });
+
+  it('offers Done, not Try again, when trying again cannot help', async () => {
+    const sheet = await open({ ok: false, reason: 'NWR has no score yet, so there is nothing to check it on.', wait: true });
+    expect(sheet.queryByRole('button', { name: 'Try again' })).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps Try again when it can', async () => {
+    const sheet = await open({ ok: false, reason: 'Lyra has no price for NWR right now.' });
+    expect(sheet.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('opens where the currency is set when there is none', async () => {
+    const sheet = await open({ ok: false, reason: "Your currency isn't set, so set it in Your money first.", needsCurrency: true });
+    expect(sheet.getByRole('link', { name: 'Set your currency' }).getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
   });
 });
 
@@ -411,7 +440,7 @@ describe('the exchange rate on the sheet (practice-trade-currency-v3.html)', () 
     const sheet = await open();
     expect(sheet.getByText('US$588.70 of shares.')).toBeTruthy();
     expect(sheet.getByText("US$1 = A$1.5385, Yahoo Finance's rate for Wed 23 Dec.")).toBeTruthy();
-    expect(sheet.getByText('Price from Yahoo Finance.')).toBeTruthy();
+    expect(sheet.getByText('Price from Yahoo Finance, Wed 23 Dec.')).toBeTruthy();
     // Nothing more is asked for until the second view is opened.
     expect(sent).toHaveLength(1);
   });
@@ -426,7 +455,7 @@ describe('the exchange rate on the sheet (practice-trade-currency-v3.html)', () 
     const sheet = await toTheDollar(LINE);
     expect(sent.at(-1)).toEqual({ address: '/api/trading/paper-try', body: { action: 'dollar' } });
     // 7 at US$84.10 is US$588.70, A$905.71 at 1.5385. The rest of the A$911.19 is the costs, so the rows add up.
-    for (const text of ['US$588.70 at A$1.5385', 'A$905.71', 'A$5.48', 'A$911.19', 'Fee', "Rate used: US$1 = A$1.5385, Yahoo Finance's rate for Wed 23 Dec.", 'If the Australian dollar rises 5%', 'These shares are worth A$863, with no change in the share price.', 'No real money and no real order.']) {
+    for (const text of ['US$588.70 at A$1.5385', 'A$905.71', 'A$5.48', 'A$911.19', 'Fee', 'Price from Yahoo Finance, Wed 23 Dec.', "Rate used: US$1 = A$1.5385, Yahoo Finance's rate for Wed 23 Dec.", 'If the Australian dollar rises 5%', 'These shares are worth A$863, with no change in the share price.', 'No real money and no real order.']) {
       expect(sheet.getByText(text)).toBeTruthy();
     }
     // The first day is said as the app says any day: a runner's own short word for September is 'Sep' or 'Sept'.

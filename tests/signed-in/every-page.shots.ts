@@ -4,6 +4,7 @@ import { appRoutes, DYNAMIC } from '../e2e/routes';
 import { expect, expectNoCrash, test } from '../e2e/support';
 import { SENDS_ON } from '../walk/rules';
 import { DID_IT_PAY_STATES } from './did-it-pay-states';
+import { INDEX_OR_STOCKS_STATES } from './index-or-stocks-states';
 import { reader, signIn, type SampleUser } from './session';
 
 /**
@@ -28,10 +29,12 @@ const goal = { user: reader('goal-behind-reader@example.test') };
 const OTHERS: Record<string, { user: SampleUser; before?: (page: Page) => Promise<void> }> = {
   '/account/messages': alerts, '/account/notifications': alerts, '/account/schedule': alerts, '/paper-bot': alerts, '/telegram': alerts,
   '/track-record': alerts, '/updates': alerts, '/updates/read': alerts, '/watchlist': alerts,
-  '/goal': goal, '/goal/pictures': goal, '/goal/set': goal, '/goal/why': goal,
+  '/goal': goal, '/goal/message': goal, '/goal/pictures': goal, '/goal/set': goal, '/goal/why': goal,
   '/education/practice': { user: reader('missed-reader@example.test') },
   // Setup sends a reader who has finished it home.
   '/onboarding': { user: reader('starting-reader@example.test') },
+  // A visitor's own book: no made-up account holds an index fund.
+  '/portfolio/index-or-stocks': INDEX_OR_STOCKS_STATES[0],
   '/plan': { user: reader('trying-reader@example.test') },
   '/track-record/trade/[id]': DID_IT_PAY_STATES[0],
   '/twin': { user: reader('bolder-reader@example.test') },

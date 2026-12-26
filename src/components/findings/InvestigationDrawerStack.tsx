@@ -8,7 +8,9 @@ import { aboutWords } from './FindingCard';
 import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { DataLabel } from '@/components/phone/DataLabel';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { containFocus, registerDialog } from '@/lib/focus-trap';
+import { containFocus, giveFocusBack, holdPageStill, isTopDialog, registerDialog } from '@/lib/focus-trap';
+import { openLauncher } from '@/lib/launcher-events';
+import { askOnRecord } from '@/components/chat/card-questions';
 import { STATE_WORD, type DrawerStackItem, type EvidenceSourceType, type Finding, type FindingState } from '@/lib/findings/types';
 import { loadAi } from '@/lib/account';
 import { buildAllowedMetrics, buildDefaultGenUIView, type GenUIView } from '@/lib/findings/genui';
@@ -57,13 +59,13 @@ export function InvestigationDrawerStack({ finding, stack, onPush, onBack, onClo
     if (!isOpen) return;
     const previousFocus = document.activeElement as HTMLElement | null;
     closeBtnRef.current?.focus();
-    const unregister = asideRef.current ? registerDialog(asideRef.current) : undefined;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const panel = asideRef.current;
+    const unregister = panel ? registerDialog(panel) : undefined;
+    const letGo = holdPageStill();
     return () => {
+      giveFocusBack(panel, previousFocus);
       unregister?.();
-      document.body.style.overflow = previousOverflow;
-      previousFocus?.focus?.();
+      letGo();
     };
   }, [isOpen]);
 
@@ -72,7 +74,8 @@ export function InvestigationDrawerStack({ finding, stack, onPush, onBack, onClo
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      // Ask or Feedback can be open over this drawer: Escape is theirs then.
+      if (e.key === 'Escape' && (!asideRef.current || isTopDialog(asideRef.current))) {
         if (depthRef.current > 1) onBack();
         else onClose();
       }
@@ -315,8 +318,18 @@ function FindingBody({
             <div>
               <p className="mb-1 text-xs text-ink-3">Research shortcuts</p>
               <div className="flex flex-wrap gap-1.5">
-                {finding.actions.map((a) =>
-                  a.href ? (
+                {/* Ask is asked about the finding's name. A made-up example, or a finding about no one name, has nothing to ask. */}
+                {finding.actions.filter((a) => a.kind !== 'ask_lyra' || (!example && finding.symbol)).map((a) =>
+                  a.kind === 'ask_lyra' ? (
+                    <button
+                      key={a.kind}
+                      type="button"
+                      onClick={() => finding.symbol && openLauncher('chat', askOnRecord('Findings', finding.symbol))}
+                      className="inline-flex min-h-11 items-center rounded-cell border border-line px-2.5 text-sub text-ink-2 transition hover:border-line-strong"
+                    >
+                      {a.label}
+                    </button>
+                  ) : a.href ? (
                     <a key={a.kind} href={a.href} className="inline-flex min-h-11 items-center rounded-cell border border-line px-2.5 text-sub text-ink-2 transition hover:border-line-strong">
                       {a.label}
                     </a>

@@ -159,6 +159,14 @@ describe('Practice trading', () => {
     expect(render(<SimplePractice account={traded()} />).container.textContent).not.toContain('Exchange rate');
   });
 
+  it('names where its prices are from and which close, and nothing when no share is priced', () => {
+    const held = { symbol: 'NWRA', quantity: 2, avgEntryPrice: 10, currentPrice: 11, marketValue: 22, unrealisedPnl: 2, unrealisedPnlPct: 10 };
+    const priced = { ...traded(), positions: [held as PaperAccountSummary['positions'][number]], priceSessions: [{ market: 'US', open: true, early: true, day: '2026-12-24' }] as PaperAccountSummary['priceSessions'] };
+    expect(render(<SimplePractice account={priced} />).container.textContent).toContain('Prices: Yahoo Finance, session open');
+    cleanup();
+    expect(render(<SimplePractice account={traded()} />).container.textContent).not.toContain('Yahoo Finance');
+  });
+
   it('says when a share with no price is counted at its entry price, and gives no change for it', () => {
     const held = { symbol: 'NWRB', quantity: 2, avgEntryPrice: 10, currentPrice: 10, marketValue: 20, unrealisedPnl: 0, unrealisedPnlPct: 0, priceMissing: true };
     const { container } = render(<SimplePractice account={{ ...traded(), positions: [held as PaperAccountSummary['positions'][number]] }} />);

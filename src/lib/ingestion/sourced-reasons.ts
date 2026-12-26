@@ -15,7 +15,8 @@
  * Lyra stores no person's name or title for an insider, so none is returned.
  */
 
-import { NEW_CONTRACT_KIND, plainWords } from '@/lib/ingestion/new-contracts';
+import { NEW_CONTRACT_KIND, SMALL_CONTRACT_KIND, plainWords } from '@/lib/ingestion/new-contracts';
+import { shownContracts } from '@/lib/small-contracts';
 
 /** A purchase is filed within two business days and is "new" for about a month. */
 export const INSIDER_WINDOW_DAYS = 30;
@@ -153,7 +154,7 @@ export function awardReason(row: Row, wanted: ReadonlySet<string>): SourcedReaso
   const amountUsd = known(row.amount_usd);
   const purpose = awardPurpose(row, agency);
   return {
-    kind: 'gov_award', symbol: tickers[0], agency, date: row.award_date, ...(row.kind === NEW_CONTRACT_KIND ? {} : { dateIs: 'started' as const }),
+    kind: 'gov_award', symbol: tickers[0], agency, date: row.award_date, ...(row.kind === NEW_CONTRACT_KIND || row.kind === SMALL_CONTRACT_KIND ? {} : { dateIs: 'started' as const }),
     ...(purpose === undefined ? {} : { purpose }), ...(amountUsd === undefined ? {} : { amountUsd }), sourceUrl, readAt,
   };
 }
@@ -178,7 +179,7 @@ async function readTable(
   query: (names: readonly string[], limit: number) => Query,
   toReason: (row: Row) => SourcedReason | null,
 ): Promise<SourcedReason[]> {
-  const reasons = (found: Row[]) => found.map(toReason).filter((r): r is SourcedReason => r !== null);
+  const reasons = (found: Row[]) => shownContracts(found).map(toReason).filter((r): r is SourcedReason => r !== null);
   const cap = names.length * ROWS_PER_NAME;
   const first = await rows(() => query(names, cap));
   const found = reasons(first);

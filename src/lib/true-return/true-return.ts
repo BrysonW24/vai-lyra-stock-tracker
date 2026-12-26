@@ -12,6 +12,7 @@
 import { FUND, type IndexSeries, type LeftOutReason } from '@/lib/portfolio-frame';
 import { costOf, currencyOf, hasCost, isPriced, noWorth } from '@/lib/portfolio-totals';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
+import { feeSoldOf } from '@/lib/true-return/account-sales';
 import type { SaleIdentity, SoldLeftOutReason, SoldShares } from '@/lib/true-return/sold-shares';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -29,6 +30,8 @@ export interface Parcel extends SaleIdentity {
   soldOn: string | null;
   /** What they are worth now, or what the sale brought in after its fee. */
   worth: number;
+  /** Sold at the holding's average, not off its oldest purchase. */
+  atAverage?: boolean;
 }
 
 export interface ReturnLeftOut extends SaleIdentity {
@@ -113,7 +116,8 @@ const whichSale = ({ tradeNumber, fingerprint }: SaleIdentity): SaleIdentity => 
 
 /**
  * Everything bought: the holdings as they stand, and what has been sold. A holding built in this device's log is
- * counted purchase by purchase, each from its own day, so that what was sold and what is left add up to what was paid.
+ * counted purchase by purchase, each from its own day, so that what was sold and what is left add up to what was paid. A
+ * holding in an account is counted without the part of its buying fee that went with shares sold from it, for the same reason.
  */
 export function parcelsOf(holdings: PortfolioHolding[], sold: SoldShares): Parcels {
   const out: Parcels = { parcels: [...sold.parcels], leftOut: [] };
@@ -130,7 +134,7 @@ export function parcelsOf(holdings: PortfolioHolding[], sold: SoldShares): Parce
         else out.parcels.push({ symbol: holding.symbol, currency, sharesToday: holding.quantity * part, boughtOn, cost, soldOn: null, worth: holding.marketValue * part });
       }
     } else if (reason) out.leftOut.push({ symbol: holding.symbol, currency, soldOn: null, reason });
-    else out.parcels.push({ symbol: holding.symbol, currency, sharesToday: holding.quantity, boughtOn: holding.purchaseDate!, cost: costOf(holding), soldOn: null, worth: holding.marketValue });
+    else out.parcels.push({ symbol: holding.symbol, currency, sharesToday: holding.quantity, boughtOn: holding.purchaseDate!, cost: costOf(holding) - feeSoldOf(holding, sold.feesSold), soldOn: null, worth: holding.marketValue });
   }
   for (const sale of sold.leftOut) out.leftOut.push({ symbol: sale.symbol, currency: sale.currency, soldOn: sale.soldOn, reason: sale.reason, ...whichSale(sale) });
   return out;

@@ -121,8 +121,9 @@ export interface PretendTrade {
   /**
    * Set once the shares were sold. A null move means a price is missing or, with `splitsUnread`, that both prices are
    * there and Lyra could not tell whether the share split between them: no move is given, as it could be a made-up loss.
+   * `splitThatDay` says the splits were read, and one is so close to the sale that its price may be from either side.
    */
-  sold: { on: string; move: Move | null; splitsUnread?: true; /** The price it sold at, only when the share split since the buy: the prices beside it are from before the split. */ priceAfterSplit?: number } | null;
+  sold: { on: string; move: Move | null; splitsUnread?: true; splitThatDay?: true; /** The price it sold at, only when the share split since the buy: the prices beside it are from before the split. */ priceAfterSplit?: number } | null;
   /**
    * Only for a trade that was sold with a stop or target neither of which was reached. 'neither_reached': every day up
    * to the sale was read. 'not_known': some day was not, or a price was touched on the day of the sale and nobody
@@ -257,7 +258,7 @@ export function pretendTrade(row: IdeaRow, now: Date, splitsOf: SplitsOf = () =>
       ? {
           on: exchangeDay(new Date(soldAt), exchange),
           move: soldMove === null ? null : { pct: soldMove, indexPct: moved(price(row.index_entry_price), price(row.index_exit_price), row.index_symbol ? became(row.index_symbol) : 1) },
-          ...(boughtPrice !== null && exitPrice !== null && shareBecame === null ? { splitsUnread: true as const } : {}),
+          ...(boughtPrice !== null && exitPrice !== null && shareBecame === null ? { splitsUnread: true as const, ...(splitsOf(row.symbol) ? { splitThatDay: true as const } : {}) } : {}),
           ...(exitPrice !== null && shareBecame !== null && shareBecame !== 1 ? { priceAfterSplit: exitPrice } : {}),
         }
       : null,

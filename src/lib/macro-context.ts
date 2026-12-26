@@ -31,6 +31,8 @@ export interface MacroIndicator {
   sourceUrl?: string;
   /** The published period of a live figure, in words ("Nov 2026"). */
   period?: string;
+  /** The day a live price is for (YYYY-MM-DD), which can be days before it was read. Left out when it was not kept. */
+  day?: string;
   /** When a live price was read (ISO). */
   readAt?: string;
   /** Plain-English "so what" - why this number matters for markets right now. */

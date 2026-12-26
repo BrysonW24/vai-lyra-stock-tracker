@@ -14,6 +14,7 @@ import { unstable_rethrow } from 'next/navigation';
 import { isSoloHost, readCalendarFromMain } from '@/lib/calendar-public';
 import { env } from '@/lib/env';
 import { isDemoIpoRow } from '@/lib/ipos-demo-rows';
+import { fetchAllRows } from '@/lib/supabase/paging';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { CALENDAR_AHEAD_DAYS, getDemoCalendarEvents, type CalendarEvent, type EventImportance, type EventType } from '@/lib/calendar';
 
@@ -125,10 +126,9 @@ function mapIpoEventRow(row: IpoEventRow): CalendarEvent | null {
 
 /**
  * All calendar events for the board: live tables when configured + populated,
- * re-anchored sample set otherwise. The window is BOUNDED [yesterday, +35d] with
- * generous row caps - the board renders 30 days, and an unbounded ascending select
- * against a whole-market earnings table would truncate to the first few days during
- * earnings season. IPO entries come from the `ipos` table (the worker writes IPOs
+ * re-anchored sample set otherwise. The window is BOUNDED [yesterday, +35d] and every row
+ * in it is read, page by page: one ascending request stops at 1,000 rows, which in results
+ * season would drop the latest dates without a word. IPO entries come from the `ipos` table (the worker writes IPOs
  * there, never to company_events), so live mode keeps the IPO event class the sample
  * set has. Rows are deduped by id across the three sources.
  */
@@ -171,17 +171,21 @@ export async function readCalendarRows(supabase: Pick<SupabaseClient, 'from'>, n
   try {
     const from = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const to = new Date(now.getTime() + CALENDAR_AHEAD_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const dated = (table: string) =>
+      fetchAllRows<EventRow>((first, last) =>
+        supabase.from(table).select('*').gte('event_date', from).lte('event_date', to).order('event_date').order('event_id').range(first, last),
+      );
     const [company, market, ipos] = await Promise.all([
-      supabase.from('company_events').select('*').gte('event_date', from).lte('event_date', to).order('event_date').limit(1000),
+      dated('company_events'),
       // No writer fills this table yet (the worker upserts only company_events) - kept
       // because the schema ships it and a future macro provider lands here for free.
-      supabase.from('market_calendar_events').select('*').gte('event_date', from).lte('event_date', to).order('event_date').limit(500),
+      dated('market_calendar_events'),
       supabase.from('ipos').select('symbol, company_name, ipo_date, valuation_usd_m, category, source_name, source_url, read_at').gte('ipo_date', from).lte('ipo_date', to).limit(200),
     ]);
-    if (company.error || market.error) return unavailable;
+    // Part of the dates would read as all of them, so a page that failed leaves the calendar unread.
+    if (!company.complete || !market.complete) return unavailable;
 
-    const rows = [...((company.data ?? []) as EventRow[]), ...((market.data ?? []) as EventRow[])];
-    const mapped = rows.map(mapEventRow).filter((e): e is CalendarEvent => e !== null);
+    const mapped = [...company.rows, ...market.rows].map(mapEventRow).filter((e): e is CalendarEvent => e !== null);
     // IPO read failure only loses the IPO class, never the whole live board.
     const ipoEvents = ipos.error
       ? []

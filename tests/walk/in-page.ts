@@ -39,7 +39,9 @@ export function readControls(): Reading {
     const label = element instanceof HTMLInputElement || element instanceof HTMLSelectElement ? words(element.labels?.[0]?.textContent) : '';
     return (
       words(element.getAttribute('aria-label')) || named || label || words((element as HTMLElement).innerText) || words(element.getAttribute('title')) ||
-      words(element.querySelector('img[alt]')?.getAttribute('alt')) || '(no name)'
+      words(element.querySelector('img[alt]')?.getAttribute('alt')) ||
+      // Safari's innerText leaves out words that are clipped away, such as "Skip to content" before it has the keyboard.
+      words(element.textContent) || '(no name)'
     ).slice(0, 90);
   };
   document.querySelectorAll('[data-walk]').forEach((element) => element.removeAttribute('data-walk'));

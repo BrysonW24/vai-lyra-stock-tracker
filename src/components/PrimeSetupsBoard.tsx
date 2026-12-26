@@ -11,6 +11,8 @@ import { SimpleSection } from '@/components/simple/SimpleSection';
 import { derivePrimeSetups, risingNote, type PrimeSetup } from '@/lib/prime-setups';
 import { changeText, isKnown, scoreText } from '@/lib/score-words';
 import { scanFreshness } from '@/lib/scan-freshness';
+import { relativeTime } from '@/lib/format';
+import { scoreDayWords } from '@/lib/mark-price';
 
 /** Home shows the top few; the radar's Setups list has the rest. */
 const ROWS = 3;
@@ -99,7 +101,7 @@ export function PrimeSetupsBoard({
   const label = signals.some((signal) => signal.sample) ? (
     <DataLabel kind="sample" phrase="Some setups are examples, not today's" />
   ) : stale ? (
-    <DataLabel kind="stale" updatedAt={run?.finishedAt} phrase={failed ? 'The last scan did not finish' : undefined} />
+    <DataLabel kind="stale" updatedAt={run?.finishedAt} phrase={[failed ? 'The last scan did not finish' : `Last scan ${relativeTime(run?.finishedAt ?? null)}`, scoreDayWords(signals)].filter(Boolean).join('. ')} />
   ) : undefined;
 
   const sub =

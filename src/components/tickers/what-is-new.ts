@@ -1,5 +1,6 @@
 import type { DatedItem } from '@/components/tickers/where-a-dot-sits';
 import { formatSessionDay } from '@/lib/format';
+import { localDayIso } from '@/lib/local-day';
 import type { SourcedReason } from '@/lib/ingestion/sourced-reasons';
 import type { WatchReason } from '@/lib/watch-reasons';
 
@@ -12,7 +13,7 @@ import type { WatchReason } from '@/lib/watch-reasons';
  *
  * Rules the drawing sets, kept here:
  * - an insider is named by role class only (an officer, a director, a large owner), never by name or title;
- * - a US contract's figure is the money committed so far, so it always reads "so far", never "worth";
+ * - a US contract's figure is the money committed so far, so it always reads "so far" with the day it was read, never "worth";
  * - a figure that is not known is left out, never written as a zero;
  * - a date is worded as what it is: the day a contract was signed, the day its work starts, the day an
  *   insider traded, or the day a filing was made;
@@ -38,7 +39,7 @@ export interface NewItem {
   meta: string;
   /** "US$1.0m". Absent when the source gave no amount. */
   value?: string;
-  /** Under the value: "so far" on a US contract. */
+  /** With the value: "so far, read 24 Dec" on a US contract. */
   valueNote?: string;
   /** The filing or the award, on its source's own site. */
   href: string;
@@ -74,6 +75,9 @@ export function usdShort(amount: number | null | undefined): string | null {
 /** "10 Dec": a calendar day as its source wrote it, with no zone change. Empty when it is not a day. */
 export const dayWords = (day: string) => formatSessionDay(day).replace(/^\S+ /, '');
 
+/** "read 24 Dec", the Sydney day, as the page's other cards give it: a running total is only true to the day it was read. */
+const readWords = (readAt: string) => `read ${dayWords(localDayIso(new Date(readAt)))}`;
+
 function insiderRow(reason: InsiderBuy): NewItem {
   const value = usdShort(reason.valueUsd);
   const traded = reason.dateIs === 'traded';
@@ -108,7 +112,7 @@ function contractRow(reason: AwardReason): NewItem {
     short: `${reason.agency} contract`,
     ...(purpose ? { purpose } : {}),
     meta: `Contract · ${purpose ? `${reason.agency} · ` : ''}${started ? 'work from ' : ''}${purpose ? day.replace(' ', '\u00a0') : day}`,
-    ...(value ? { value, valueNote: 'so far' } : {}),
+    ...(value ? { value, valueNote: `so far, ${readWords(reason.readAt)}` } : {}),
     href: reason.sourceUrl,
     day: reason.date,
     dated: started ? null : { kind: 'event', day: reason.date },
@@ -133,7 +137,7 @@ export function sourcesOf(items: readonly NewItem[]): string[] {
 
 /**
  * The reasons a contract and an insider's purchase add to "Why it is one to watch", each with its amount
- * ("An officer bought US$1.0m on 10 Dec", "Department of Defense contract, US$48m so far, signed 11 Sep") and its day, on
+ * ("An officer bought US$1.0m on 10 Dec", "Department of Defense contract, US$48m so far (read 24 Dec), signed 11 Sep") and its day, on
  * the chip itself: a figure with its date only in the spoken form had none for a reader who sees it. One of each kind at most,
  * the newest, so two purchases are never added up into a figure no filing states. The read has already kept
  * only a purchase of the last 30 days and an award of the last 120.
@@ -148,9 +152,9 @@ export function sourcedWatchReasons(reasons: readonly NewReason[] | null | undef
     const dated = `${award.dateIs === 'started' ? 'work from' : 'signed'} ${dayWords(award.date)}`;
     out.push({
       // The chip is what a sighted reader gets: it says the day too, not only the spoken form.
-      short: `${award.agency} contract${amount ? `, ${amount} so far` : ''}, ${dated}`,
+      short: `${award.agency} contract${amount ? `, ${amount} so far (${readWords(award.readAt)})` : ''}, ${dated}`,
       // No "A" before the agency: some need "An".
-      long: `${award.agency} contract, ${dated}${amount ? `, ${amount} committed so far` : ''}`,
+      long: `${award.agency} contract, ${dated}${amount ? `, ${amount} committed so far, ${readWords(award.readAt)}` : ''}`,
       from: `Award record · ${award.dateIs === 'started' ? 'work from ' : ''}${dayWords(award.date)}`,
     });
   }

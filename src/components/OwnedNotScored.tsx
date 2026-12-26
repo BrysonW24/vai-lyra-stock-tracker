@@ -5,7 +5,7 @@ import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@
 import { requestTickerLookup } from '@/lib/request-quote';
 import { tradeCurrency } from '@/lib/symbols';
 import { quoteWhen } from '@/lib/price-as-of';
-import { formatCurrency, formatShares } from '@/lib/format';
+import { formatSharePrice, formatShares } from '@/lib/format';
 import { kitLabelClass } from '@/components/ScreenKit';
 
 /** What the reader holds of this name: the account's rows (from the server) or this browser's own book. */
@@ -36,9 +36,10 @@ interface Lookup {
 /**
  * On the page of a name Lyra does not score: says the reader HOLDS it, with its price read live and the
  * gain from their own cost, instead of a bare "not in the current scan". The price is the exchange's own
- * quote, never a score; nothing here is a judgement of the stock.
+ * quote, never a score; nothing here is a judgement of the stock. `saysNoScore` is false when the page shows a
+ * once-a-day score, or could not find out whether there is one.
  */
-export function OwnedNotScored({ symbol, accountLots = [] }: { symbol: string; accountLots?: OwnedLine[] }) {
+export function OwnedNotScored({ symbol, accountLots = [], saysNoScore = true }: { symbol: string; accountLots?: OwnedLine[]; saysNoScore?: boolean }) {
   const [owned, setOwned] = useState<OwnedLine | null>(null);
   const [quote, setQuote] = useState<Lookup | null>(null);
 
@@ -78,10 +79,10 @@ export function OwnedNotScored({ symbol, accountLots = [] }: { symbol: string; a
     <div className="terminal-panel rounded-panel p-[16px]" data-testid="owned-not-scored">
       <p className={kitLabelClass}>You hold this</p>
       <p className="mt-1 text-sm text-ink">
-        {formatShares(owned.quantity)} shares at an average of {formatCurrency(owned.averagePrice, currency)}.
+        {formatShares(owned.quantity)} shares at an average of {formatSharePrice(owned.averagePrice, currency)}.
         {price !== null && value !== null ? (
           <>
-            {' '}{when.live ? 'Now' : `At ${when.at}`} {formatCurrency(price, currency)} - worth {formatCurrency(value, currency)}
+            {' '}{when.live ? 'Now' : `At ${when.at}`} {formatSharePrice(price, currency)} - worth {formatSharePrice(value, currency)}
             {gainPct !== null ? `, ${gainPct >= 0 ? '+' : ''}${gainPct.toFixed(1)}% on your cost` : ''}.
           </>
         ) : quote === null ? (
@@ -91,7 +92,8 @@ export function OwnedNotScored({ symbol, accountLots = [] }: { symbol: string; a
         )}
       </p>
       <p className="mt-1 text-[12px] leading-5 text-ink-2">
-        Lyra does not score {symbol} (it is outside the names it scans), so there is no score, RSI or chart here. {quote?.source ? `Source: ${quote.source}.` : 'The price is the exchange’s quote.'}
+        {saysNoScore ? `Lyra does not score ${symbol} (it is outside the names it scans), so there is no score, RSI or chart here. ` : null}
+        {quote?.source ? `Source: ${quote.source}.` : 'The price is the exchange’s quote.'}
       </p>
     </div>
   );

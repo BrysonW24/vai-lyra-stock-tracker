@@ -82,14 +82,15 @@ describe('the navigation a reader gets', () => {
     }
   });
 
-  it('opens the chat from Ask on the desktop rail as well as the phone bar', () => {
-    shell('simple', true);
+  it('opens Ask beside the page from the desktop rail, and as a page from the phone bar', () => {
+    const bar = shell('simple', true);
+    expect(bar.querySelector('a[aria-label="Ask Lyra"]')!.getAttribute('href')).toBe('/ask');
     const opened = vi.fn();
     window.addEventListener(OPEN_LAUNCHER_EVENT, opened);
     const asks = document.querySelectorAll('button[aria-label="Ask Lyra"]');
-    expect(asks).toHaveLength(2);
+    expect(asks).toHaveLength(1);
     asks.forEach((ask) => fireEvent.click(ask));
-    expect(opened).toHaveBeenCalledTimes(2);
+    expect(opened).toHaveBeenCalledTimes(1);
     window.removeEventListener(OPEN_LAUNCHER_EVENT, opened);
   });
 

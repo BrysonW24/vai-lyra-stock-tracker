@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 const GAP = 8;
 
 /** How much of the bottom of the screen a phone's keyboard covers. 0 with none open, or when the page is pinched. */
-function useKeyboard(typing: boolean): number {
+export function useKeyboard(typing: boolean): number {
   const [covered, setCovered] = useState(0);
   useEffect(() => {
     const view = window.visualViewport;

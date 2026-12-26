@@ -7,8 +7,10 @@
  * filings, and nothing else.
  */
 import { SYDNEY } from '@/lib/notifications/briefing-mode';
+import { MESSAGE_NEWS_NAMES, storedForMessages } from '@/lib/news/message-news';
 import type { LiveFiling } from '@/lib/sec/filings-live';
 import type { SupabaseLike } from '@/lib/subscribe-store';
+import { fetchAllRows } from '@/lib/supabase/paging';
 import type { WorldSnapshot } from '@/lib/world/compute';
 import type { Headline } from '@/lib/world/news';
 import type { Inputs, Scan } from './briefing-edition';
@@ -29,6 +31,15 @@ export async function rows<T>(query: Answer<T>): Promise<T[]> {
   const { data, error } = await query;
   if (error || !Array.isArray(data)) throw new Error('unreadable');
   return data;
+}
+
+type Page = { order: (column: string, options?: { ascending: boolean }) => Page; range: (from: number, to: number) => PromiseLike<{ data: never[] | null; error: unknown }> };
+
+/** Every row of a query, or a throw: a list cut short must not pass for the whole one. `query` puts it in a fixed order. */
+export async function every<T>(query: () => Page, maxPages?: number): Promise<T[]> {
+  const read = await fetchAllRows<T>((from, to) => query().range(from, to) as PromiseLike<{ data: T[] | null; error: unknown }>, maxPages ? { maxPages } : {});
+  if (!read.complete) throw new Error('unreadable');
+  return read.rows;
 }
 
 /** The rows, and whether the read failed: for a list whose being empty is told to the reader. */
@@ -58,13 +69,14 @@ export async function scanAt(client: SupabaseLike, before: number): Promise<Scan
       .limit(1),
   );
   if (!bar) return [];
-  return rows<Scan>(
+  return every<Scan>(() =>
     client
       .from('stock_signals')
       .select('symbol,candle_time,signal_status,signal_score,raw_payload')
       .eq('timeframe', '1h')
       .eq('candle_time', bar.candle_time)
-      .limit(500),
+      .order('symbol')
+      .order('id'),
   );
 }
 
@@ -81,24 +93,32 @@ export async function recentScan(client: SupabaseLike, ms: number): Promise<{ sc
 
 export const scanInputs = (client: SupabaseLike, ms: number) => recentScan(client, ms).catch(() => ({ scans: [] as Scan[], prior: [] as Scan[] }));
 
-/** The companies' names and when they report. */
+type Reporting = { symbol: string | null; ticker: string | null; event_date: string | null; source_name: string | null };
+
+/** The companies' names and when they report: every one of them, or none and said to be unread. */
 export async function companyInputs(client: SupabaseLike | null, ms: number): Promise<Required<Pick<Inputs, 'companies' | 'earnings' | 'earningsUnread'>>> {
   const [companies, earnings] = await Promise.all([
-    optional<NonNullable<Inputs['companies']>[number]>(client, (db) => db.from('stock_tickers').select('symbol,company_name,industry').eq('is_active', true).limit(500)),
-    listed<{ symbol: string | null; ticker: string | null; event_date: string | null; source_name: string | null }>(client, (db) =>
-      db
-        .from('company_events')
-        .select('symbol,ticker,event_date,source_name')
-        .eq('event_type', 'earnings')
-        .gte('event_date', sydneyDate(ms))
-        .lte('event_date', plusDays(ms, 14))
-        .limit(500),
-    ),
+    client
+      ? every<NonNullable<Inputs['companies']>[number]>(() => client.from('stock_tickers').select('symbol,company_name,industry').eq('is_active', true).order('symbol')).catch(() => [])
+      : [],
+    // Furthest first: a read that keeps one date a company keeps the last it sees, which is then the soonest.
+    client
+      ? every<Reporting>(() =>
+          client
+            .from('company_events')
+            .select('symbol,ticker,event_date,source_name')
+            .eq('event_type', 'earnings')
+            .gte('event_date', sydneyDate(ms))
+            .lte('event_date', plusDays(ms, 14))
+            .order('event_date', { ascending: false })
+            .order('event_id'),
+        ).catch(() => null)
+      : null,
   ]);
   return {
     companies,
-    earningsUnread: earnings.unread,
-    earnings: earnings.list.flatMap((r) => {
+    earningsUnread: earnings === null,
+    earnings: (earnings ?? []).flatMap((r) => {
       const symbol = (r.symbol || r.ticker || '').toUpperCase();
       return symbol && r.event_date ? [{ symbol, date: r.event_date.slice(0, 10), source: r.source_name }] : [];
     }),
@@ -138,6 +158,14 @@ export function freshRanks(pulse: PulseInputs, world: WorldSnapshot | null, ms: 
   return asOf < floor ? { ...pulse, themeRanks: null } : pulse;
 }
 
+/** The newest stored stories of the last 30 hours that name one of the messages' own companies. */
+async function storedNews(client: SupabaseLike | null, ms: number) {
+  type Row = { title: string; source: string; url: string; published_at: string; created_at: string | null };
+  const since = new Date(ms - 30 * 3_600_000).toISOString();
+  const found = client ? await storedForMessages<Row>(client, 'title,headline,source,url,published_at,created_at', since).catch(() => null) : null;
+  return (found ?? []).slice(0, 100);
+}
+
 /** The board, the news and the calendars: the same for every reader. */
 export async function marketInputs(io: LiveSources, ms: number): Promise<Omit<Inputs, 'previous' | 'scans'>> {
   const { client } = io;
@@ -145,14 +173,7 @@ export async function marketInputs(io: LiveSources, ms: number): Promise<Omit<In
     io.pulse ? io.pulse(ms).catch((): PulseInputs => ({})) : ({} as PulseInputs),
     io.world(ms).catch(() => null),
     io.headlines(ms).catch(() => []),
-    optional<{ title: string; source: string; url: string; published_at: string; created_at: string | null }>(client, (db) =>
-      db
-        .from('news_items')
-        .select('title,source,url,published_at,created_at')
-        .gte('published_at', new Date(ms - 30 * 3_600_000).toISOString())
-        .order('published_at', { ascending: false })
-        .limit(100),
-    ),
+    storedNews(client, ms),
     // The same stories with the companies named in them, as the news worker tagged them.
     optional<{ articles: Array<{ headline?: string; source?: string; url?: string; published_at?: string; tickers?: string[] }> | null }>(client, (db) =>
       db.from('news_tag_snapshot').select('articles').limit(1),
@@ -195,10 +216,11 @@ export async function marketInputs(io: LiveSources, ms: number): Promise<Omit<In
     calendarUnread: calendar.unread,
     ipos,
     ...pulse,
-    // A story seen twice keeps its first copy, so the tagged ones come first.
+    // A story seen twice keeps its first copy, so the tagged ones come first. Like the stored ones, only those naming one
+    // of the messages' 15 companies.
     headlines: [
       ...(tagged[0]?.articles ?? []).flatMap((a) =>
-        a.headline && a.source && a.url && a.published_at ? [{ headline: a.headline, source: a.source, url: a.url, at: a.published_at, symbols: a.tickers ?? [], storedAt: storedAt(a.url, a.headline) }] : [],
+        a.headline && a.source && a.url && a.published_at && a.tickers?.some((ticker) => MESSAGE_NEWS_NAMES.has(ticker)) ? [{ headline: a.headline, source: a.source, url: a.url, at: a.published_at, symbols: a.tickers, storedAt: storedAt(a.url, a.headline) }] : [],
       ),
       ...headlines.map((h) => ({ ...h, storedAt: storedAt(h.url, h.headline) })),
       ...stored.map((r) => ({ headline: r.title, source: r.source, url: r.url, at: r.published_at, storedAt: r.created_at })),

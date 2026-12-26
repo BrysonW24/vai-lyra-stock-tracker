@@ -101,9 +101,9 @@ describe('the insider count that follows the page', () => {
 
   it('says the real count, none, or that the read failed', async () => {
     insider.mockResolvedValueOnce(read([sale, sale]));
-    expect((await said()).textContent).toBe('2 sales in the last 90 days');
+    expect((await said()).textContent).toBe('2 sales in the 90 days to 12 Dec 2026');
     insider.mockResolvedValueOnce(read([]));
-    expect((await said()).textContent).toBe('No open-market trades in the last 90 days');
+    expect((await said()).textContent).toBe('No open-market trades in the 90 days to 12 Dec 2026');
     insider.mockResolvedValueOnce({ status: 'unavailable' });
     expect((await said('MU')).textContent).toBe('Did not load');
     insider.mockRejectedValueOnce(new Error('SEC EDGAR refused the read'));
@@ -123,7 +123,7 @@ describe('the insider count that follows the page', () => {
 
       insider.mockResolvedValue(read([sale]));
       vi.setSystemTime(new Date('2026-12-14T10:11:00Z'));
-      expect((await said('INTC')).textContent).toBe('1 sale in the last 90 days');
+      expect((await said('INTC')).textContent).toBe('1 sale in the 90 days to 12 Dec 2026');
       expect(insider).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();

@@ -201,6 +201,7 @@ export const cybersecurity = themeFacts({
     'market-now': {
       tile: 'US$240B to 310B',
       credit: 'Gartner, IDC, ASD, FBI',
+      tileCredit: 'Gartner, IDC',
       blocks: [
         {
           kind: 'card', label: 'Spent on protection, 2026', figure: 'US$240B to 310B', note: ['Two firms.', 'IDC counts more.'], from: ['gartner-2025', 'idc-2026'],
@@ -335,6 +336,7 @@ export const cybersecurity = themeFacts({
     'money-going-in': {
       tile: 'Biggest is not finished',
       credit: 'Company releases, Pinpoint, government pages',
+      tileCredit: 'Company releases',
       blocks: [{
         kind: 'tabs', label: 'Kind of money', tabs: [
           { name: 'Deals', blocks: [
@@ -392,6 +394,7 @@ export const cybersecurity = themeFacts({
     'what-could-go-wrong': {
       tile: '8.5M machines hit at once',
       credit: 'Microsoft, FBI, Lyra research',
+      tileCredit: 'Microsoft',
       blocks: [
         { kind: 'sentence', text: 'Wrong if AI does the work cheaply and budgets stop growing', from: ['lyra'] },
         {

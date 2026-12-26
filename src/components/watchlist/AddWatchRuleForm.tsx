@@ -16,7 +16,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { checkListing } from '@/lib/listing-check';
 import { watchNumber, watchPrice } from '@/lib/watchlist-rule';
 import { requestTickerLookup } from '@/lib/request-quote';
-import { formatCurrency, formatNumber } from '@/lib/format';
+import { formatSharePrice, formatNumber } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
 import { quoteWhen, quotedPriceLine, type QuoteWhen } from '@/lib/price-as-of';
 import { WATCH_FORM_MORE_EVENT } from '@/components/watchlist/WatchlistIntro';
@@ -32,7 +32,7 @@ import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
  */
 export function quoteLine(symbol: string, price: number, quotedCurrency: string | null | undefined, when: QuoteWhen): string {
   const currency = tradeCurrency(symbol, quotedCurrency);
-  return quotedPriceLine(symbol, currency === 'unknown' ? formatNumber(price, 2) : formatCurrency(price, currency), when);
+  return quotedPriceLine(symbol, currency === 'unknown' ? formatNumber(price, 2) : formatSharePrice(price, currency), when);
 }
 
 /** `scored` is Solo's own list of the names its scan scores. Without one, the form says nothing about scoring. */

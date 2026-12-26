@@ -55,7 +55,7 @@ describe('the rows', () => {
 
   it('a contract reads "so far", because the figure is the money committed so far', () => {
     expect(whatIsNew([awarded()])).toEqual([
-      { id: `contract:2026-09-11:${AWARD}`, kind: 'contract', title: 'Department of Defense', short: 'Department of Defense contract', meta: 'Contract · 11 Sep', value: 'US$48m', valueNote: 'so far', href: AWARD, day: '2026-09-11', dated: { kind: 'event', day: '2026-09-11' } },
+      { id: `contract:2026-09-11:${AWARD}`, kind: 'contract', title: 'Department of Defense', short: 'Department of Defense contract', meta: 'Contract · 11 Sep', value: 'US$48m', valueNote: 'so far, read 23 Dec', href: AWARD, day: '2026-09-11', dated: { kind: 'event', day: '2026-09-11' } },
     ]);
   });
 
@@ -78,7 +78,7 @@ describe('the rows', () => {
     const [row] = whatIsNew([awarded({ dateIs: 'started', date: '2026-10-01' })]);
     expect(row!.meta).toBe('Contract · work from 1 Oct');
     expect(row!.dated).toBeNull();
-    expect(sourcedWatchReasons([awarded({ dateIs: 'started', date: '2026-10-01' })])[0]!.long).toBe('Department of Defense contract, work from 1 Oct, US$48m committed so far');
+    expect(sourcedWatchReasons([awarded({ dateIs: 'started', date: '2026-10-01' })])[0]!.long).toBe('Department of Defense contract, work from 1 Oct, US$48m committed so far, read 23 Dec');
   });
 
   it('leaves out a figure the source did not give, and its "so far" with it', () => {
@@ -123,7 +123,7 @@ describe('each row carries what the dot rule needs', () => {
 describe('the reasons added to "Why it is one to watch"', () => {
   it('each carries its amount, the contract first', () => {
     expect(sourcedWatchReasons([bought(), awarded()])).toEqual([
-      { short: 'Department of Defense contract, US$48m so far, signed 11 Sep', long: 'Department of Defense contract, signed 11 Sep, US$48m committed so far', from: 'Award record · 11 Sep' },
+      { short: 'Department of Defense contract, US$48m so far (read 23 Dec), signed 11 Sep', long: 'Department of Defense contract, signed 11 Sep, US$48m committed so far, read 23 Dec', from: 'Award record · 11 Sep' },
       { short: 'An officer bought US$1.0m on 10 Dec', long: 'An officer bought US$1.0m of shares on 10 Dec', from: 'SEC filing · bought 10 Dec' },
     ]);
   });
@@ -133,7 +133,7 @@ describe('the reasons added to "Why it is one to watch"', () => {
       bought({ date: '2026-12-01', valueUsd: 400_000 }), bought({ date: '2026-12-10', valueUsd: 600_000, role: 'director' }),
       awarded({ date: '2026-09-11' }), awarded({ date: '2026-10-02', amountUsd: 7_000_000, agency: 'Department of Energy' }),
     ]);
-    expect(reasons.map((r) => r.short)).toEqual(['Department of Energy contract, US$7.0m so far, signed 2 Oct', 'A director bought US$600k on 10 Dec']);
+    expect(reasons.map((r) => r.short)).toEqual(['Department of Energy contract, US$7.0m so far (read 23 Dec), signed 2 Oct', 'A director bought US$600k on 10 Dec']);
   });
 
   it('says less when the amount is not known, never a zero', () => {

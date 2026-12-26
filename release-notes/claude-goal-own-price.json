@@ -1,0 +1,8 @@
+{
+  "title": "Stocks you added yourself count in your goal message",
+  "highlights": [
+    "The daily goal message now counts a stock you added yourself, at the last closing price saved for you alone.",
+    "When a holding still has no closing price, the message says how many are missing one."
+  ],
+  "bump": "patch"
+}

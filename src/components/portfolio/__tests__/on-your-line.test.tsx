@@ -41,10 +41,10 @@ describe('marks on your line', () => {
     await listed();
     expect([...container.querySelectorAll('[data-pin]')].map((mark) => mark.getAttribute('data-pin'))).toEqual(['buy', 'sell']);
     expect(within(screen.getByRole('list', { name: 'Marks on the line' })).getAllByRole('listitem').map((key) => key.textContent)).toEqual(['Bought', 'Sold']);
-    const mark = screen.getByRole('button', { name: 'Sold · 1 Sep 2026, 4 TSTB at $50.00' });
+    const mark = screen.getByRole('button', { name: 'Sold · 1 Sep 2026, 4 TSTB at US$50.00' });
     expect(container.querySelector('[data-pin-label]')).toBeNull();
     fireEvent.click(mark);
-    expect(container.querySelector('[data-pin-label]')!.textContent).toBe('Sold · 1 Sep 20264 TSTB at $50.00');
+    expect(container.querySelector('[data-pin-label]')!.textContent).toBe('Sold · 1 Sep 20264 TSTB at US$50.00');
     // Another period has marks of its own, so none of them opens already open.
     fireEvent.click(screen.getByRole('radio', { name: '1Y' }));
     expect(container.querySelector('[data-pin-label]')).toBeNull();
@@ -54,7 +54,7 @@ describe('marks on your line', () => {
     const onOpen = vi.fn();
     render(<AgainstIndexCard holdings={[held({})]} account onOpen={onOpen} />);
     const rows = within(await listed()).getAllByRole('listitem');
-    expect(rows.map((row) => row.textContent)).toEqual(['Sold 4 TSTB1 Sep 2026 · $50.00 each', 'Bought TSTA5 Jan 2026 · 10 still held, $100.00 each']);
+    expect(rows.map((row) => row.textContent)).toEqual(['Sold 4 TSTB1 Sep 2026 · US$50.00 each', 'Bought TSTA5 Jan 2026 · 10 still held, US$100.00 each']);
     expect(within(rows[0]!).getByRole('link').getAttribute('href')).toBe('/portfolio/sold');
     fireEvent.click(within(rows[1]!).getByRole('button'));
     expect(onOpen).toHaveBeenCalledWith('TSTA');
@@ -104,8 +104,8 @@ describe('marks on your line', () => {
     const rows = within(await listed()).getAllByRole('listitem').map((row) => row.textContent);
     expect(readSales).toHaveBeenCalled();
     // Each mark keeps the money it was paid in, as the reader's broker records it.
-    expect(rows).toContain('Bought TSTA5 Jan 2026 · 10 still held, $100.00 each');
-    expect(rows).toContain('Sold 4 TSTB1 Sep 2026 · $50.00 each');
+    expect(rows).toContain('Bought TSTA5 Jan 2026 · 10 still held, US$100.00 each');
+    expect(rows).toContain('Sold 4 TSTB1 Sep 2026 · US$50.00 each');
     expect(container.querySelector('[data-pin]')).not.toBeNull();
   });
 

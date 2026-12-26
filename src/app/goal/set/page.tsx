@@ -1,5 +1,5 @@
 import { AppShell } from '@/components/AppShell';
-import { CurrencyNotSet } from '@/components/CurrencyNotSet';
+import { CURRENCY_FOR_GOAL_HREF, CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { DataUnavailable } from '@/components/DataUnavailable';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { GoalSetup } from '@/components/goal/GoalSetup';
@@ -33,7 +33,7 @@ export default async function SetGoalPage() {
         ) : constraints?.unread || moneyUnread(saved, currency) ? (
           <DataUnavailable what="your cash and currency" />
         ) : currency === null ? (
-          <CurrencyNotSet leftOut="Choose it first, so your goal has one." />
+          <CurrencyNotSet leftOut="Choose it first, so your goal has one." href={CURRENCY_FOR_GOAL_HREF} />
         ) : (
           <GoalSetup
             initial={draftFrom({ goal, currency, haveNow, monthly: constraints?.monthlyContribution ?? null, figure: constraints?.goalTargetAmount ?? null })}
@@ -42,6 +42,7 @@ export default async function SetGoalPage() {
             additionDay={goal?.additionDay ?? null}
             saved={goal !== null}
             haveNowNote={haveNow && !haveNow.empty ? haveNow.note : null}
+            haveNowFrom={haveNow && !haveNow.empty ? (haveNow.prices ?? null) : null}
           />
         )}
       </div>

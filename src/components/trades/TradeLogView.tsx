@@ -8,7 +8,7 @@ import { ConfirmSheet, Sheet } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { clockTime, formatCurrency, formatNumber, formatSessionDay, formatShares, formatWholeCurrency } from '@/lib/format';
+import { clockTime, formatNumber, formatSessionDay, formatSharePrice, formatShares, formatWholeMoney } from '@/lib/format';
 import { LoggedWords, LogTradeForm, type LoggedTrade } from '@/components/trades/LogTradeForm';
 import { TradeJournal } from '@/components/trades/TradeJournal';
 import { loggedDay, savedDay, savedDayWords } from '@/components/trades/trade-day';
@@ -61,7 +61,7 @@ interface TradeLog {
   traded_on?: string | null;
   /** A brokerage fee the reader typed; already inside cash_delta. */
   fee?: number;
-  /** What the trade was priced in. Null on rows from before migration 027: the live database holds no account trade logs, so none is read as dollars. */
+  /** What the trade was priced in. An account's comes from /api/trades, 'unknown' where the saved one may have been filled in. */
   currency?: string | null;
   /** Device trades: what the trade moved the saved cash by, in the cash's currency, and the rate used. Null = left alone. */
   cash_moved?: number | null;
@@ -83,7 +83,7 @@ function cashLine(log: TradeLog, currency: string): string | null {
   // The source saved with the trade. A trade logged before it was kept has none: every rate then was read from
   // Yahoo Finance (src/lib/fx.ts), so those say so.
   const from = [log.fx_source || 'Yahoo Finance', formatSessionDay(log.fx_session)].filter(Boolean).join(', ');
-  return `${formatCurrency(Math.abs(log.cash_moved), log.cash_currency)} of your cash, at ${rateWords(log.fx_rate)} ${log.cash_currency} per ${currency} (${from})`;
+  return `${formatSharePrice(Math.abs(log.cash_moved), log.cash_currency)} of your cash, at ${rateWords(log.fx_rate)} ${log.cash_currency} per ${currency} (${from})`;
 }
 
 /** A trade with no saved currency takes its listing's (.AX is AUD, a plain US symbol USD); any other name is 'unknown' and its amounts show as plain numbers. */
@@ -95,14 +95,14 @@ const known = (code: string): boolean => /^[A-Z]{3}$/.test(code);
 
 function tradeAmount(amount: number, code: string): string {
   return known(code)
-    ? formatCurrency(amount, code)
+    ? formatSharePrice(amount, code)
     : `${formatNumber(amount, 2)} (currency unknown)`;
 }
 
-/** Cash as the render writes it, "-$2,404": no ".00" on a whole amount, and the cents kept when there are any (a fee, part shares). */
+/** Cash as the render writes it, "-US$2,404": no ".00" on a whole amount, and the cents kept when there are any (a fee, part shares). */
 function cashAmount(amount: number, code: string): string {
   const whole = Math.round(amount * 100) % 100 === 0;
-  return whole && known(code) ? formatWholeCurrency(amount, code) : tradeAmount(amount, code);
+  return whole && known(code) ? formatWholeMoney(amount, code) : tradeAmount(amount, code);
 }
 
 /**

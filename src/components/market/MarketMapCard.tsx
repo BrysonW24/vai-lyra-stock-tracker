@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { HeatKeys, HeatTiles, type HeatTile } from '@/components/HeatMap';
 import { SectorCredit } from '@/components/market/SectorCredit';
 import { SKELETON } from '@/components/phone/Figure';
@@ -147,10 +148,10 @@ export function MarketMapPending() {
 }
 
 /** The prices could not be read: nothing older is drawn as if it were today's. */
-export function MarketMapFailed({ lastRead }: { lastRead?: string | null }) {
+export function MarketMapFailed({ lastScan }: { /** When Lyra's last scan finished: the map's own prices keep no time. */ lastScan?: ReactNode }) {
   return (
     <div data-market-map-failed className="terminal-panel grid gap-[12px] rounded-panel p-[16px]">
-      <Notice kind="trouble" headline="Today's prices did not load." lines={['Nothing is shown in its place.']} facts={lastRead ? [`Last good read ${lastRead}`] : undefined} />
+      <Notice kind="trouble" headline="Today's prices did not load." lines={['Nothing is shown in its place.']} facts={lastScan ? [<>Last scan {lastScan}</>] : undefined} />
       <TryAgain />
     </div>
   );

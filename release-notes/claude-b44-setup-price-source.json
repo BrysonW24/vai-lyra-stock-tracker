@@ -1,0 +1,7 @@
+{
+  "title": "Setup says where a holding's price came from",
+  "highlights": [
+    "When you add what you own in setup, a line under the list now names who the prices came from."
+  ],
+  "bump": "patch"
+}

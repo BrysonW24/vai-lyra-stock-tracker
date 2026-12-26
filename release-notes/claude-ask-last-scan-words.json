@@ -1,0 +1,7 @@
+{
+  "title": "Ask no longer calls the last scan today's",
+  "highlights": [
+    "Ask now says its answers come from Lyra's last scan, which is true at weekends and on market holidays too."
+  ],
+  "bump": "patch"
+}

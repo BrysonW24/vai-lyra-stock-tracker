@@ -1,0 +1,8 @@
+{
+  "title": "Figures on Ask's cards say where and when they are from",
+  "highlights": [
+    "A small company in an answer now leads with its price and the day's move, and says which day each figure is from.",
+    "The score on a confirm card now says which day's close it is from."
+  ],
+  "bump": "patch"
+}

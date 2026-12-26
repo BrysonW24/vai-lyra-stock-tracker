@@ -1,0 +1,139 @@
+/**
+ * The answers to "Should I buy NVDA?", "Buy it for me" and "What is new on the radar?": one name with its price, what
+ * speaks for it and against it, each with its source, then a pretend trade first. Every line is a fact Lyra already
+ * holds. No model writes any of it, no order is placed, and a line with no source is left out. A results date is not one.
+ */
+import { NO_ORDER_PLACED } from '@/lib/ai/order-claims';
+import { priceWords } from '@/lib/ai/price-words';
+import { isStoredRead } from '@/lib/bar-basis';
+import { tradingCurrency } from '@/lib/fx';
+import { dayInWords } from '@/lib/local-day';
+import { markPrice } from '@/lib/mark-price';
+import { priceDayOf } from '@/lib/price-as-of';
+import { isKnown } from '@/lib/score-words';
+import { isStrongSetup } from '@/lib/strong-setups';
+import { readPracticeEvidence, type PracticeEvidence } from '@/lib/trading/practice-evidence';
+import { onesToWatch, watchReasons, WATCH_SHOWN } from '@/lib/watch-reasons';
+import type { DashboardData, SignalRow } from '@/types/scanner';
+import { ideaAsText, type BuyAsk, type IdeaAnswer, type IdeaLine } from './idea-question';
+
+export interface IdeaReply {
+  text: string;
+  /** What a follow-up sends back in place of `text`: the lines too. */
+  said: string;
+  idea: IdeaAnswer;
+  suggestions: string[];
+  /** The first step under the answer: the pretend trade. Left out when the pretend trade would refuse the name. */
+  tryStep?: { symbol: string; label: string };
+  goStep: { label: string; href: string };
+}
+
+const UNREAD_RISK: IdeaLine = { fact: 'Lyra could not check what could go wrong', source: 'Not read just now, which does not mean there is no risk' };
+
+const scanDay = (signal: SignalRow) => signal.scoredDay ?? priceDayOf(signal);
+
+/** The scan's facts, sorted into what speaks for the name and what speaks against it. */
+function sides(signal: SignalRow, evidence: PracticeEvidence | null, solo: boolean): { good: IdeaLine[]; bad: IdeaLine[] } {
+  const day = scanDay(signal);
+  const source = day ? `Lyra's scan, ${dayInWords(day)}` : "Lyra's scan, its day was not read";
+  const said = (long: string): IdeaLine => ({ fact: long, source });
+  const strong = isStrongSetup(signal.status);
+  // A figure with no day is left out; what the scan calls the name has no figure, so it stays.
+  const read = Boolean(day) && !isStoredRead(signal, solo);
+  const average = signal.priceVsSma50;
+  const below = read && Number.isFinite(average) && average < 0 ? said(`${Math.round(-average) || 'Less than 1'}% below its 50-day average`) : null;
+  // Near its low, or trading more than usual, speaks for a name the engine calls a strong setup. Of any other it does not.
+  const all = strong
+    ? watchReasons(signal, solo)
+    : watchReasons({ ...signal, volumeRatio: Number.NaN, distanceFromLow: Number.NaN }, solo);
+  const reasons = all.filter((reason) => day || reason.from);
+  return {
+    good: [...(strong ? [said("A strong setup on Lyra's scan")] : []), ...reasons.map((reason) => (reason.from ? { fact: reason.long, source: reason.from } : said(reason.long)))],
+    bad: [
+      ...(strong ? [] : [said("Not a strong setup on Lyra's scan")]),
+      ...(below ? [below] : []),
+      evidence ? { fact: evidence.risk.fact.replace(/\.$/, ''), source: evidence.risk.from.replace(/\.$/, '') } : UNREAD_RISK,
+    ],
+  };
+}
+
+async function ideaOf(signal: SignalRow, solo: boolean): Promise<IdeaAnswer> {
+  const evidence = await readPracticeEvidence(signal.symbol).catch(() => null);
+  const { good, bad } = sides(signal, evidence, solo);
+  const { price, move, from } = priceWords(signal);
+  const count = evidence?.count;
+  const unread = [...(from ? [] : ['its price today']), ...(isStoredRead(signal, solo) || !scanDay(signal) ? ['its daily prices'] : []), 'news'];
+  return {
+    symbol: signal.symbol,
+    company: signal.companyName,
+    price,
+    move,
+    groups: [
+      { label: 'Against', lines: bad },
+      { label: 'For', lines: good },
+      { label: 'How often strong setups rose', lines: count ? [{ fact: count.fact, source: `${count.from}. Past results do not predict the next one` }] : [] },
+    ].filter((group) => group.lines.length > 0),
+    note: [...(from ? [`Price from ${from}.`] : []), `Not checked: ${unread.join(', ')}.`],
+  };
+}
+
+/** A pretend trade needs a real row with a score, a price and a currency Lyra can name, as the stock page's own button does. */
+const usable = (signal: SignalRow | undefined): signal is SignalRow => Boolean(signal && !signal.sample && isKnown(signal.score) && markPrice(signal) > 0 && tradingCurrency(signal.symbol) !== null);
+
+const stepsFor = (symbol: string, label: string) => ({ tryStep: { symbol, label }, goStep: { label: `Open ${symbol}`, href: `/tickers/${symbol}` } });
+
+/** With no price it still shows what the scan holds. Null when the name has no real row: the question then goes where it went before. */
+export async function buyReply(asked: BuyAsk, symbol: string, data: DashboardData): Promise<IdeaReply | null> {
+  const signal = data.signals.find((row) => row.symbol === symbol);
+  if (data.unavailable || !signal || signal.sample) return null;
+  const idea = await ideaOf(signal, data.mode === 'solo');
+  const first = asked === 'order' ? NO_ORDER_PLACED : 'Lyra does not say what to buy or sell.';
+  const text = [first, 'Here is what is on record.'].join(' ');
+  const { tryStep, goStep } = stepsFor(symbol, 'Try it with pretend money');
+  return { text, said: ideaAsText(text, idea), idea, suggestions: [], goStep, ...(usable(signal) ? { tryStep } : {}) };
+}
+
+/** A listed name with no row on the scan: there is nothing to weigh, and no price for a pretend trade. */
+export function notScannedReply(asked: BuyAsk, symbol: string): Pick<IdeaReply, 'text' | 'suggestions'> {
+  const first = asked === 'order' ? NO_ORDER_PLACED : 'Lyra does not say what to buy or sell.';
+  return { text: `${first} Lyra has not scanned ${symbol}, so there is no evidence for or against it here.`, suggestions: [] };
+}
+
+/**
+ * The first of Home's own "Ones to watch", with the next two named. `mine` is what the reader holds or watches; null when
+ * the server was not given it, and then nothing is said about it. Null on a day with no such name: see `nothingNewReply`.
+ */
+export async function newIdeaReply(data: DashboardData, mine: readonly string[] | null): Promise<IdeaReply | null> {
+  if (data.unavailable || data.mode === 'demo') return null;
+  const [lead, ...rest] = onesToWatch(data.signals, mine ?? [], data.mode === 'solo').ones.map((one) => one.signal).filter(usable);
+  if (!lead) return null;
+  const named = rest.slice(0, WATCH_SHOWN - 1).map((row) => row.symbol);
+  const others = rest.length - named.length;
+  const also = named.length > 0 ? { others: { symbols: named, name: `${rest.length} more to watch`, names: `${named.join(', ')}${others > 0 ? ` and ${others} more` : ''}` } } : {};
+  const idea = { ...(await ideaOf(lead, data.mode === 'solo')), ...also };
+  const text = [`${lead.symbol} leads today's ones to watch.`, ...(mine ? ['You do not hold or watch it.'] : [])].join('\n');
+  return { text, said: ideaAsText(text, idea), idea, suggestions: [`What could go wrong with ${lead.symbol}?`], ...stepsFor(lead.symbol, `Test ${lead.symbol} with pretend money`) };
+}
+
+/**
+ * A day with no new name, as Home's own list says it: how many names were checked, on which day's prices, and the radar.
+ * Null when that would be a guess: a sample, a failed read, a strong setup whose prices were not read, or no name read on daily prices with a day.
+ */
+export function nothingNewReply(data: DashboardData, mine: readonly string[] | null): { text: string; suggestions: string[]; link: { label: string; href: string } } | null {
+  if (data.unavailable || data.mode === 'demo') return null;
+  const solo = data.mode === 'solo';
+  const { ones, unread } = onesToWatch(data.signals, mine ?? [], solo);
+  const scored = data.signals.filter((signal) => !signal.sample && isKnown(signal.score));
+  // A row left from the hourly scan was not checked on the day's prices, so it is never counted as checked.
+  const days = scored.filter((signal) => !isStoredRead(signal, solo)).map(scanDay).filter((day): day is string => Boolean(day)).sort();
+  const missed = scored.length - days.length;
+  const [first, last] = [days[0], days.at(-1)];
+  if (ones.length > 0 || unread > 0 || !first || !last) return null;
+  const names = `${days.length} ${days.length === 1 ? 'name' : 'names'}`;
+  const prices = first === last ? `from ${dayInWords(last)}` : `from ${dayInWords(first)} to ${dayInWords(last)}`;
+  return {
+    text: ['Nothing new worth a look today.', `Lyra checked ${names}, on prices ${prices}.`, ...(missed > 0 ? [`${missed} more could not be checked.`] : []), ...(mine?.length ? ['What you already hold or watch is left out.'] : [])].join('\n'),
+    suggestions: [],
+    link: { label: 'Open radar', href: '/radar' },
+  };
+}

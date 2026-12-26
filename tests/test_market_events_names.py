@@ -1,14 +1,22 @@
 """Row 333: single-name moves, drawdowns and scheduled events, on real stored row shapes."""
 
+import logging
+import sys
 from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pandas as pd
+import pytest
 
 from workers.market_events import main as job
 from workers.market_events.detect import describe, load_contract
 from workers.market_events.names import daily_closes, detect_name, region_of
 from workers.market_events.scheduled import scheduled_events
+from workers.stock_scanner.splits import YahooSplits
 
 CONTRACT = load_contract()
 RULES = CONTRACT["names"]
+READ_SPLITS = YahooSplits.splits  # the suite swaps it out (conftest.py)
 NOW = datetime(2026, 12, 9, 23, 0, tzinfo=timezone.utc)  # 6pm in New York: Wednesday 9 December is final
 
 
@@ -121,6 +129,7 @@ class Query:
     def gte(self, *_): return self
     def lte(self, *_): return self
     def order(self, *_): return self
+    def limit(self, *_): return self
     def range(self, a, b): self.window = (a, b); return self
     def delete(self): self.deleted = True; self.store.setdefault("deletes", []).append(self.name); return self
     def upsert(self, row, on_conflict=None): self.store.setdefault("written", []).append(row); return self
@@ -146,6 +155,48 @@ def test_the_job_writes_scheduled_rows_and_drops_an_earnings_date_the_company_mo
     assert written == {"scheduled:fomc-decision:2026-12-09", "scheduled:earnings:NVDA:2026-12-10", "scheduled:ex-dividend:KO:2026-12-10"}
     assert client.store["deletes"] == ["market_events"]  # only the earnings subject clears its older future date
     assert ("subject", "earnings:NVDA") in client.store["filters"]
+
+
+@pytest.mark.parametrize(
+    ("now_called", "said"),
+    [
+        ("Coca-Cola Company (The)", True),
+        ("Kestrel Ordnance Limited", False),
+        ("", True),  # the source sent no name
+        (None, True),  # the source did not answer
+    ],
+)
+def test_a_dividend_saved_for_a_ticker_that_is_now_another_company_is_not_announced(monkeypatch, caplog, capsys, now_called, said) -> None:
+    asked = []
+
+    def listing(symbol):
+        asked.append(symbol)
+        days = [] if now_called is None else [0.0]
+        frame = pd.DataFrame({"Stock Splits": days}, index=pd.to_datetime(["2026-12-08"][: len(days)]))
+
+        def history(**_):
+            # It names what it is asked for, as yfinance does.
+            logging.getLogger("yfinance").error("$%s: possibly delisted", symbol)
+            print(f"checking {symbol}")
+            return frame
+
+        return SimpleNamespace(history=history, _price_history=SimpleNamespace(_history_metadata={"longName": now_called}))
+
+    monkeypatch.setattr(YahooSplits, "splits", READ_SPLITS)
+    monkeypatch.setitem(sys.modules, "yfinance", SimpleNamespace(Ticker=listing))
+    tickers = [{"symbol": "KO", "company_name": "Coca-Cola"}, {"symbol": "NVDA", "company_name": "NVIDIA"}]
+    client = Client({"company_events": [EARN], "dividends": [DIV, {**DIV, "symbol": "PRIV"}], "stock_tickers": tickers, "market_events": []})
+    with caplog.at_level(logging.INFO):
+        job.write_scheduled(client, CONTRACT, datetime(2026, 12, 9, 22, 0, tzinfo=timezone.utc))
+    subjects = {row["subject"] for row in client.store["written"]}
+    assert ("ex-dividend:KO" in subjects) is said
+    assert {"fomc-decision", "earnings:NVDA"} <= subjects  # the rest is still written
+    # A notice already saved is never deleted: the readers leave it out while the ticker is refused.
+    assert ("subject", "ex-dividend:KO") not in client.store["filters"]
+    assert asked == ["KO"]  # only a scanned name with a dividend due
+    shown = capsys.readouterr()
+    assert "KO" not in caplog.text + shown.out + shown.err  # the job's log is public
+    assert logging.root.manager.disable == 0
 
 
 def test_only_the_scanned_universe_is_read_for_name_moves() -> None:

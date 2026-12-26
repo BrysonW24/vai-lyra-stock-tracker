@@ -1,0 +1,8 @@
+{
+  "title": "The news job no longer reports a failure when there is nothing new",
+  "highlights": [
+    "On a quiet day Lyra can read the news and find it already has every story. That was reported as a failure. It now passes, and the log says there was nothing new.",
+    "If the news cannot be saved, the job still fails and says why."
+  ],
+  "bump": "patch"
+}

@@ -82,6 +82,10 @@ export interface WatchlistItem {
   currency?: string;
   /** When that price was set by the market (ISO time), so it is never shown undated. */
   priceAsOf?: string;
+  /** Its trading day (YYYY-MM-DD) instead, for a close that came with no time. */
+  priceSessionDate?: string;
+  /** Who the price came from, as the lookup names it. */
+  priceSource?: string;
 }
 
 export interface PortfolioHolding {
@@ -98,6 +102,10 @@ export interface PortfolioHolding {
   currency?: string;
   /** When that price was set by the market (ISO time), so it is never shown undated. */
   priceAsOf?: string;
+  /** Its trading day (YYYY-MM-DD) instead, for a close that came with no time. */
+  priceSessionDate?: string;
+  /** Who the price came from, as the lookup names it. */
+  priceSource?: string;
 }
 
 export interface CapitalContext {
@@ -143,6 +151,8 @@ export interface OnboardingState {
   /** Phone first run. Older resumable questionnaires keep their original step numbers. */
   firstQuestion?: number;
   firstAmounts?: Record<string, { quantity?: string; averageBuyPrice?: string }>;
+  /** Holdings typed in this run. Skip drops one that is not saved yet; one kept on this device before setup stays. */
+  typedHere?: string[];
   path: SetupPath;
   profile?: OperatorProfile;
   marketUniverse?: MarketUniverseSelection;
@@ -386,7 +396,7 @@ export const ONBOARDING_STEPS = [
   {
     id: 11,
     name: 'AI insights',
-    title: 'Add an AI copilot (optional).',
+    title: 'Set up Ask Lyra (optional).',
     skipAvailable: true,
   },
   {

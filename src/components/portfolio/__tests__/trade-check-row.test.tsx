@@ -62,15 +62,17 @@ describe('Check a trade first', () => {
       return (await screen.findByRole('region', { name: 'What this trade would do' })).querySelector('[data-rate-from]')?.textContent ?? null;
     };
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: 1.5, rateSession: '2026-12-23' }))));
-    expect(await check([], 'NVDA')).toBe('Converted at 1.5 AUD per USD (Yahoo Finance, Wed 23 Dec)');
+    expect(await check([], 'NVDA')).toBe('Converted at 1.5 AUD per USD (European Central Bank, Wed 23 Dec)');
+    // The bank's terms ask for this beside its name.
+    expect(screen.getByText('Worked out by Lyra from euro rates')).toBeTruthy();
     cleanup();
     // An Australian buy beside a US holding: the share is worked out through the rate.
-    expect(await check([nvda], 'CBA.AX')).toBe('Converted at 1.5 AUD per USD (Yahoo Finance, Wed 23 Dec)');
+    expect(await check([nvda], 'CBA.AX')).toBe('Converted at 1.5 AUD per USD (European Central Bank, Wed 23 Dec)');
     cleanup();
     expect(await check([], 'CBA.AX')).toBeNull();
     cleanup();
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: 1.5 }))));
-    expect(await check([], 'NVDA')).toBe('Converted at 1.5 AUD per USD (Yahoo Finance)');
+    expect(await check([], 'NVDA')).toBe('Converted at 1.5 AUD per USD (European Central Bank)');
     cleanup();
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: null }))));
     expect(await check([], 'NVDA')).toBeNull();

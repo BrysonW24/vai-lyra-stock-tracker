@@ -1,0 +1,7 @@
+{
+  "title": "Undo in your trade log goes newest first",
+  "highlights": [
+    "Trades on the same name are undone in the order you saved them, newest first."
+  ],
+  "bump": "patch"
+}

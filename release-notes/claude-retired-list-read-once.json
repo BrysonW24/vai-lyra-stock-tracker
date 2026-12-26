@@ -1,0 +1,5 @@
+{
+  "title": "Pages do less work before they open",
+  "highlights": ["Lyra now checks its list of retired companies once for a page, not once for every company on it."],
+  "bump": "patch"
+}

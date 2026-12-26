@@ -21,24 +21,24 @@ describe('the gain under the capital figure', () => {
 
   it('calls a positive figure a gain and says what was put in', () => {
     card(2647.14);
-    const line = screen.getByText(/\+\$1,447\.14 \(\+120\.6%\) gain/);
+    const line = screen.getByText(/\+US\$1,447\.14 \(\+120\.6%\) gain/);
     expect(line.textContent).not.toContain('invested');
-    expect(screen.getByText(/^Up 120\.6% on the \$1,200\.00 you put in\./)).toBeTruthy();
+    expect(screen.getByText(/^Up 120\.6% on the US\$1,200\.00 you put in\./)).toBeTruthy();
     expect(document.body.textContent).not.toContain('on invested capital');
   });
 
   it('calls a negative figure a loss', () => {
     card(900);
-    expect(screen.getByText(/-\$300\.00 \(-25\.0%\) loss/)).toBeTruthy();
-    expect(screen.getByText(/^Down 25\.0% on the \$1,200\.00 you put in\./)).toBeTruthy();
+    expect(screen.getByText(/-US\$300\.00 \(-25\.0%\) loss/)).toBeTruthy();
+    expect(screen.getByText(/^Down 25\.0% on the US\$1,200\.00 you put in\./)).toBeTruthy();
   });
 
   // What portfolio-totals.test.ts "keeps its minus sign" protected, now that the hint says "Down":
   // the figure beside it still carries the minus sign, and nothing on a losing card reads as a gain.
   it('on a losing book the figure keeps its minus sign and the word loss, and nothing says + or gain', () => {
     const { container } = render(<GoalCockpit goal={computeGoalProgress({ equity: 1388.1, investedBasis: 5000, cashAvailable: 0, currency: 'USD' })} actions={[]} canSetTarget={false} />);
-    expect(screen.getByText(/-\$3,611\.90 \(-72\.2%\) loss/)).toBeTruthy();
-    expect(screen.getByText(/^Down 72\.2% on the \$5,000\.00 you put in\./)).toBeTruthy();
+    expect(screen.getByText(/-US\$3,611\.90 \(-72\.2%\) loss/)).toBeTruthy();
+    expect(screen.getByText(/^Down 72\.2% on the US\$5,000\.00 you put in\./)).toBeTruthy();
     const words = container.textContent ?? '';
     expect(words).not.toContain('+');
     expect(words).not.toMatch(/\bgain\b/i);
@@ -47,8 +47,8 @@ describe('the gain under the capital figure', () => {
 
   it('uses the same one-decimal return as Home and Portfolio for a converted book', () => {
     const { container } = render(<GoalCockpit goal={computeGoalProgress({ equity: 4313.10, investedBasis: 3600, currency: 'USD' })} actions={[]} canSetTarget={false} />);
-    expect(container.textContent).toContain('+$713.10 (+19.8%) gain');
-    expect(container.textContent).toContain('Up 19.8% on the $3,600.00 you put in.');
+    expect(container.textContent).toContain('+US$713.10 (+19.8%) gain');
+    expect(container.textContent).toContain('Up 19.8% on the US$3,600.00 you put in.');
     expect(container.textContent).not.toContain('19.81%');
   });
 });

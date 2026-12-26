@@ -1,0 +1,7 @@
+{
+  "title": "Groundwork for scoring more companies",
+  "highlights": [
+    "Lyra can now keep one score a day, read after the close, for companies outside its half-hourly scan. It is switched off, so nothing looks different yet."
+  ],
+  "bump": "patch"
+}

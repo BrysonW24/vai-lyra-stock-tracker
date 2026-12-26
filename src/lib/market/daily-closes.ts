@@ -1,6 +1,7 @@
 /** Public daily closes for one ticker, for the lines Portfolio draws. Share splits are already taken out by the source; dividends are not put back in. */
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { chartAddress } from '@/lib/market/chart-address';
+import { chartIsForAnotherCompany } from '@/lib/market/same-company';
 import { parseChart } from '@/lib/world/fetch';
 import type { DailyBars } from '@/lib/world/compute';
 import type { IndexSeries } from '@/lib/portfolio-frame';
@@ -53,7 +54,7 @@ export function keepSeconds(bars: DailyBars, nowSeconds: number): number {
 }
 
 /**
- * Null when the source did not answer, or had under two closes. A failed read is not kept, so it is tried again.
+ * Null when the source did not answer, answered for another company, or had under two closes. A failed read is not kept, so it is tried again.
  * `now` is the clock in milliseconds, passed in by tests.
  */
 export async function readDailyCloses(symbol: string, range: ClosesRange, fetchImpl: typeof fetch = fetch, now: () => number = Date.now): Promise<DailyCloses | null> {
@@ -66,7 +67,8 @@ export async function readDailyCloses(symbol: string, range: ClosesRange, fetchI
       cache: 'no-store',
       signal: AbortSignal.timeout(6_000),
     });
-    const bars = res.ok ? parseChart(await res.json()) : null;
+    const body: unknown = res.ok ? await res.json() : null;
+    const bars = (await chartIsForAnotherCompany(symbol, body)) ? null : parseChart(body);
     if (!bars || bars.closes.length < 2) return null;
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: bars.timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
     // Four decimal places is finer than any price is quoted, and keeps a book of thirty names small on a phone.

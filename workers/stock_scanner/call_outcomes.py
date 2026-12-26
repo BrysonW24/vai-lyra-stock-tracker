@@ -18,6 +18,7 @@ from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.logger import get_logger
+from workers.stock_scanner.same_company import AnotherCompany, saved_names
 from workers.stock_scanner.splits import YahooSplits, quiet_source
 from workers.stock_scanner.trading_days import trading_day_after
 
@@ -36,19 +37,23 @@ class History(Protocol):
 
 
 class YahooHistory(YahooSplits):
-    """Daily closes, each symbol asked once a run: rows are read oldest first, so the first ask reaches far enough back."""
+    """Daily closes, each symbol asked once a run: rows are read oldest first, so the first ask reaches far enough back.
+    `names` is what Lyra calls each ticker: one the source now gives another company raises AnotherCompany."""
 
-    def __init__(self) -> None:
-        super().__init__()
+    def __init__(self, names: dict[str, str] | None = None) -> None:
+        super().__init__(names)
         self._closes: dict[str, tuple[str, list[tuple[str, float]]]] = {}
 
     def daily_closes(self, symbol: str, after: str) -> list[tuple[str, float]]:
+        self._company.before_read(symbol)
         held = self._closes.get(symbol)
         if held is None or after < held[0]:
             import yfinance as yf
 
             start = date.fromisoformat(after) + timedelta(days=1)
-            frame = yf.Ticker(symbol).history(start=start.isoformat(), auto_adjust=False, actions=False)
+            listing = yf.Ticker(symbol)
+            frame = listing.history(start=start.isoformat(), auto_adjust=False, actions=False)
+            self._company.after_read(symbol, listing)
             closes = [] if frame.empty else [(stamp.date().isoformat(), float(value)) for stamp, value in frame["Close"].items() if value == value and value > 0]
             held = self._closes[symbol] = (after, closes)
         return held[1]
@@ -107,7 +112,7 @@ def label_calls(client: Any, history: History | None = None, now: datetime | Non
     if client is None:
         return 0
     now = now or datetime.now(timezone.utc)
-    history = history or YahooHistory()
+    history = history or YahooHistory(saved_names(client))
     try:
         rows = _open_calls(client)
     except Exception as error:  # noqa: BLE001 - re-raised unless the migration is simply not applied yet
@@ -116,11 +121,14 @@ def label_calls(client: Any, history: History | None = None, now: datetime | Non
             return 0
         raise
 
-    updated = unread = 0
+    updated = unread = another = 0
     for row in rows:
         try:
             with quiet_source():
                 update = outcome_for(row, history, now)
+        except AnotherCompany:
+            another += 1
+            continue
         except Exception:  # noqa: BLE001 - counted; one unreadable name must not stop the rest
             unread += 1
             continue
@@ -128,7 +136,7 @@ def label_calls(client: Any, history: History | None = None, now: datetime | Non
             continue
         client.table(TABLE).update({**update, "outcome_updated_at": now.isoformat()}).eq("id", row["id"]).execute()
         updated += 1
-    LOGGER.info("Call outcomes: open=%s updated=%s history_unread=%s", len(rows), updated, unread)
-    if rows and unread == len(rows):
+    LOGGER.info("Call outcomes: open=%s updated=%s history_unread=%s another_company=%s", len(rows), updated, unread, another)
+    if unread and unread + another == len(rows):
         raise RuntimeError("no price history could be read for any recorded call")
     return updated

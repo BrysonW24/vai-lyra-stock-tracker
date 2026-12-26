@@ -7,6 +7,7 @@ import type { MarketEvent } from '../market-events';
 
 const database = vi.hoisted(() => ({ client: vi.fn(), from: vi.fn(), select: vi.fn(), order: vi.fn(), limit: vi.fn(), returns: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: database.client }));
+const source = vi.hoisted(() => ({ name: null as string | null }));
 vi.mock('@/lib/data', () => ({
   getDashboardData: async () => ({ mode: 'supabase', generatedFrom: 'supabase', signalChanges: [] }),
 }));
@@ -62,6 +63,8 @@ describe('Live Wire market events', () => {
     expect(database.limit).toHaveBeenCalledWith(8);
     expect(marketEvents.getByText('US Federal Reserve rate decision')).toBeTruthy();
     expect(marketEvents.getByText('The S&P 500 -2.3%')).toBeTruthy();
+    // The number is of those shown, never of all that were recorded, and the newest can still be to come.
+    expect(marketEvents.getByText('The latest 2, dated to 11 Dec 2026')).toBeTruthy();
     const source = marketEvents.getByRole('link', { name: /Yahoo Finance daily closes/ });
     expect(source.getAttribute('href')).toBe(event.source_url);
     expect(source.querySelector('time')?.dateTime).toBe(event.read_at);
@@ -74,15 +77,39 @@ describe('Live Wire market events', () => {
     database.returns.mockResolvedValue({ data: [{ ...event, source_name: null, source_url: null, read_at: null }], error: null });
     const marketEvents = await renderMarketEvents();
     expect(marketEvents.getByText('The S&P 500 -2.3%')).toBeTruthy();
+    expect(marketEvents.getByText('The latest one, dated 10 Dec 2026')).toBeTruthy();
     expect(marketEvents.getByText('Source not recorded.')).toBeTruthy();
     expect(marketEvents.getByText('Source read time not recorded.')).toBeTruthy();
     expect(marketEvents.queryByRole('link')).toBeNull();
   });
 
+  it.each([
+    ['refused', 'Harbor Mining Limited', false, false],
+    ['allowed again', 'Broadcom Inc.', true, false],
+    ['not checked', null, true, true],
+  ])('shows an ex-dividend notice only for a ticker that is still the same company: %s', async (_when, name, shown, unsure) => {
+    source.name = name;
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      if (!source.name) throw new Error('timed out');
+      return new Response(JSON.stringify({ chart: { result: [{ meta: { longName: source.name } }] } }));
+    }));
+    // The not-checked case takes another ticker: a pass is kept for an hour.
+    const ticker = name ? 'AVGO' : 'MSFT';
+    database.returns.mockResolvedValue({
+      data: [{ ...event, id: 'x', kind: 'scheduled', subject: `ex-dividend:${ticker}`, move_pct: null, evidence: { title: `${ticker} goes ex-dividend` } }, event],
+      error: null,
+    });
+    const marketEvents = await renderMarketEvents();
+    expect(Boolean(marketEvents.queryByText(`${ticker} goes ex-dividend`))).toBe(shown);
+    expect(Boolean(marketEvents.queryByText('Lyra could not check that this ticker is still the same company.'))).toBe(unsure);
+    expect(marketEvents.getByText('The S&P 500 -2.3%')).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
   it('shows zero records only after a successful read', async () => {
     database.returns.mockResolvedValue({ data: [], error: null });
     const marketEvents = await renderMarketEvents();
-    expect(marketEvents.getByText('No market events have been recorded.')).toBeTruthy();
+    expect(marketEvents.getByText('No market events to show.')).toBeTruthy();
   });
 
   it.each([
@@ -92,7 +119,7 @@ describe('Live Wire market events', () => {
     database.returns.mockResolvedValue(response);
     const marketEvents = await renderMarketEvents();
     expect(marketEvents.getByText(/Market events could not be loaded/)).toBeTruthy();
-    expect(marketEvents.queryByText(/No market events have been recorded/)).toBeNull();
+    expect(marketEvents.queryByText(/No market events to show/)).toBeNull();
   });
 
   it('explains when the source is unconfigured', async () => {

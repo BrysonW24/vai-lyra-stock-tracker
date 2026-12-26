@@ -8,7 +8,7 @@
  * longer be undone stays too, with one line saying why.
  */
 
-import { formatCurrency, formatShares } from '@/lib/format';
+import { formatNumber, formatSharePrice, formatShares } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
 
 export type ChangeKind = 'add_watchlist' | 'add_portfolio' | 'log_trade';
@@ -134,8 +134,11 @@ export function buildChanges({ adds, trades, targets }: {
 
 export const MADE_CHANGES_LIMIT = 100;
 
-/** A price in its listing's currency, written the way the trade log writes it. */
-const money = (change: MadeChange, price: number) => formatCurrency(price, tradeCurrency(change.symbol, change.currency));
+/** A price in its own currency, or a plain number that says it is not known, as the trade log writes it. */
+function money(change: MadeChange, price: number): string {
+  const currency = tradeCurrency(change.symbol, change.currency);
+  return currency === 'unknown' ? `${formatNumber(price, 2)} (currency unknown)` : formatSharePrice(price, currency);
+}
 const shareCount = (shares: number) => formatShares(shares);
 
 /** The row's first line: what changed. */

@@ -12,7 +12,7 @@ export async function AskStock({ symbol, mode, reasons }: { symbol: string; mode
   return <AskAbout ask={askStock({ mode }, symbol, { results: rows.some((row) => row.kind === 'results'), reasons })} />;
 }
 
-/** Holds the row's place, so the question is never swapped for another under a thumb. Only where a row is certain. */
+/** Holds the row's place, so the question is never swapped for another under a thumb. Every scanned stock gets a row. */
 export function AskStockLoading() {
   return <div aria-hidden className="min-h-[52px]" />;
 }

@@ -55,6 +55,7 @@ from workers.stock_scanner.read_meaning import ReadMeaning, names_for, status_wo
 from workers.stock_scanner.supabase_repo import _NO_ECHO, SupabaseRepository
 from workers.stock_scanner.scheduled_send import CAPPED, send_counted
 from workers.stock_scanner.score_label import SCORE_FROM_HOURLY, SCORE_UNTESTED
+from workers.stock_scanner.small_names import has_small, may_be_named, own_symbols
 
 LOGGER = get_logger("stock_scanner.daily_read")
 
@@ -1304,7 +1305,10 @@ def run(now: datetime | None = None) -> int:
         LOGGER.info("The %s session has already been read - nothing sent.", session.isoformat())
         return 0
 
-    facts = build_facts(load_universe(client, timeframe), settings)
+    universe = load_universe(client, timeframe)
+    if has_small(universe):
+        universe = may_be_named(universe, own_symbols(repository, settings.default_user_id))
+    facts = build_facts(universe, settings)
     if facts is None:
         LOGGER.info("No scored tickers - no read.")
         return 0

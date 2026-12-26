@@ -32,12 +32,12 @@ describe('SimulationLab', () => {
     type('Target %', '20');
 
     expect(value('Shares')).toBe('20.00');
-    expect(value('Stop price')).toBe('$45.00');
-    expect(value('Target price')).toBe('$60.00');
-    expect(value('Risk (USD)')).toBe('$111.20');
-    expect(value('Reward (USD)')).toBe('$188.80');
+    expect(value('Stop price')).toBe('US$45.00');
+    expect(value('Target price')).toBe('US$60.00');
+    expect(value('Risk (USD)')).toBe('US$111.20');
+    expect(value('Reward (USD)')).toBe('US$188.80');
     expect(value('R:R ratio')).toBe('1.70');
-    expect(screen.getByText('Every result counts about $11.20 to buy and sell.')).toBeTruthy();
+    expect(screen.getByText('Every result counts about US$11.20 to buy and sell.')).toBeTruthy();
   });
 
   it('keeps invalid numeric drafts visible and uses only accepted values', () => {

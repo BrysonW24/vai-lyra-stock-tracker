@@ -2,6 +2,7 @@ import { LocalTime } from '@/components/LocalTime';
 import { ListCard, PlainRow } from '@/components/ScreenKit';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { SourceLink } from '@/components/SourceLink';
+import { COMPANY_NOT_CHECKED } from '@/lib/stored-subject';
 import contract from '../../../contracts/market-events.json';
 import type { MarketEvent, readMarketEvents } from './market-events';
 
@@ -32,10 +33,13 @@ function eventTitle(event: MarketEvent): string {
 const NOTHING = {
   unconfigured: 'The market event source is unavailable in this mode.',
   unavailable: 'Market events could not be loaded. Try reloading.',
-  empty: 'No market events have been recorded.',
+  empty: 'No market events to show.',
 };
 
-/** Not in explore-wire.html: index, theme and drawdown moves with where each was read, one tap deeper. */
+/**
+ * Not in explore-wire.html: index, theme and drawdown moves with where each was read, one tap deeper. The read stops at
+ * the latest few and can leave some out, so the count is of those shown, and the newest can be a day still to come.
+ */
 export function MarketEvents({ read }: { read: Awaited<ReturnType<typeof readMarketEvents>> }) {
   const events = read.status === 'available' ? read.events : [];
   return (
@@ -43,7 +47,7 @@ export function MarketEvents({ read }: { read: Awaited<ReturnType<typeof readMar
       {events.length === 0 ? (
         <PlainRow tall name="Latest market events" second={NOTHING[read.status === 'available' ? 'empty' : read.status]} />
       ) : (
-        <OpeningRow name="Latest market events" second={`${events.length} recorded, newest ${sessionDate.format(new Date(events[0]!.session_date))}`}>
+        <OpeningRow name="Latest market events" second={`${events.length === 1 ? 'The latest one, dated' : `The latest ${events.length}, dated to`} ${sessionDate.format(new Date(events[0]!.session_date))}`}>
           <ul className="divide-y divide-line">
             {events.map((event) => (
               <li key={event.id} className="space-y-1 break-words py-2">
@@ -53,6 +57,7 @@ export function MarketEvents({ read }: { read: Awaited<ReturnType<typeof readMar
                   <time dateTime={event.session_date}>{sessionDate.format(new Date(event.session_date))}</time>
                   {' · '}Detected <LocalTime iso={event.detected_at} />
                 </p>
+                {event.company_check === 'unread' && <p className="text-xs text-ink-2">{COMPANY_NOT_CHECKED}</p>}
                 {event.source_name
                   ? <SourceLink name={event.source_name} href={event.source_url} readAt={event.read_at} className="max-w-full flex-wrap !text-xs" />
                   : <p className="text-xs text-ink-3">Source not recorded.{event.read_at && <> Read <LocalTime iso={event.read_at} />.</>}</p>}

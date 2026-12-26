@@ -92,6 +92,16 @@ describe('the ticker page, as its render draws it', () => {
     expect(html).not.toContain('Save to your research queue');
   });
 
+  it('puts what could go wrong right under the price, ahead of the buttons, and draws no card when nothing was passed to it', () => {
+    const doc = new DOMParser().parseFromString(page(read, { risks: [{ fact: 'NVDA is 26% of your portfolio', from: 'Above your limit of 20% in one name' }] }), 'text/html');
+    const card = doc.querySelector('[aria-label="What could go wrong"]')!;
+    expect(card.previousElementSibling!.getAttribute('data-testid')).toBe('ticker-price');
+    expect(doc.querySelector('[data-testid="ticker-quote"]')!.contains(card)).toBe(true);
+    expect(card.compareDocumentPosition(doc.querySelector('[data-testid="ticker-actions"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.textContent).toContain('Above your limit of 20% in one name');
+    expect(page(read)).not.toContain('What could go wrong');
+  });
+
   it('is two columns under the name on a laptop: the price and the reading left; the buttons, your book, More about and the source right', () => {
     const html = page(read, { intel: { news: [newsFor('NVDA')], newsSource: 'live', pageMode: 'supabase' } });
     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -306,7 +316,7 @@ describe('trying it with pretend money', () => {
   it('says a buy came from the stock page', async () => {
     const size = { amount: 1000, shares: 3, cost: 850, costOwn: 552, currencyCost: 5.52, cashLeft: 9150, accountShare: 8.5, mostShares: false, token: 't' };
     const offer: PaperTryOffer = {
-      ok: true, id: 'i', symbol: 'NVDA', company: 'NVIDIA Corporation', price: 182.4, priceFrom: 'Yahoo Finance', currency: 'USD', move: { text: '+1.2% today', tone: 'up' }, reasons: [],
+      ok: true, id: 'i', symbol: 'NVDA', company: 'NVIDIA Corporation', price: 182.4, priceFrom: 'Yahoo Finance', priceDay: '2026-12-23', currency: 'USD', move: { text: '+1.2% today', tone: 'up' }, reasons: [],
       risk: { fact: 'Its biggest fall in the past year was 23%.', from: 'US$212.40 on 14 July to US$163.50 on 9 Oct (Yahoo).' },
       account: 'AUD', cash: 10_000, rate: { rate: 1.5385, day: '2026-12-11' }, oneCosts: 283, smallest: 500, sizes: [size],
     };
@@ -332,8 +342,20 @@ describe('trying it with pretend money', () => {
     expect(screen.getByRole('link', { name: 'Log a trade' })).toBeTruthy();
   });
 
+  it('says why in the button\'s place, for no score and for a price from before the last close', () => {
+    const { container, rerender } = render(<TickerDetail signal={{ ...read, score: Number.NaN }} intel={intel} now={NOW} />);
+    const said = () => container.querySelector('[data-cannot-try]')?.textContent;
+    expect(said()).toBe("You can't try this one with pretend money yet, because it has no score.");
+    rerender(<TickerDetail signal={{ ...read, priceDay: '2026-12-10' }} intel={intel} now={NOW} />);
+    expect(said()).toBe("You can't try this one with pretend money yet, because Lyra's latest price for it is from 10 Dec.");
+    expect(screen.queryByRole('button', { name: TRY })).toBeNull();
+    // The sample's days are made up, so there the button stays, and opens on Sign in.
+    rerender(<TickerDetail signal={{ ...read, priceDay: '2026-12-10' }} intel={{ ...intel, pageMode: 'demo' }} now={NOW} />);
+    expect(screen.getByRole('button', { name: TRY })).toBeTruthy();
+  });
+
   it('is there for an Australian share, and for one whose day change is not known', () => {
-    expect(shown({ ...read, symbol: 'BHP.AX', priceChange1d: Number.NaN })).toBeTruthy();
+    expect(shown({ ...read, symbol: 'BHP.AX', priceDay: '2026-12-14', priceChange1d: Number.NaN })).toBeTruthy();
   });
 });
 

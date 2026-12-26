@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Flag } from 'lucide-react';
 import type { GoalProgress } from '@/lib/goal';
 import type { PortfolioAction } from '@/lib/portfolio-actions';
-import { Action, RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
+import { Action, Notice, RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
 import { useDirectCalls } from '@/components/DirectCalls';
 import { useGradientTaken } from '@/components/GradientTaken';
 import { useHomeCards } from '@/components/HomeCard';
@@ -14,12 +14,13 @@ import { HomeRoad } from '@/components/goal/HomeRoad';
 import { GoalColourNote } from '@/components/goal/GoalColourNote';
 import { MonthlyQuestion } from '@/components/goal/MonthlyQuestion';
 import { NoGoalYet } from '@/components/goal/NoGoal';
+import { TryAgain } from '@/components/TryAgain';
 import { PathBar } from '@/components/goal/PathBar';
 import type { GoalCardPlan } from '@/lib/goal-now';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { DataMark } from '@/components/phone/DataLabel';
 import { useGoalTarget } from '@/components/GoalTargetEditor';
-import { formatWholeCurrency } from '@/lib/format';
+import { formatWholeMoney } from '@/lib/format';
 import { currencyWord, moneyNamed } from '@/lib/money-named';
 
 const PROTECT = new Set(['exit', 'urgent']);
@@ -215,6 +216,8 @@ export function SimpleGoal({
   editing = false,
   sample = false,
   plan,
+  goalUnread = false,
+  cashUnread = false,
   next,
 }: {
   goal: GoalProgress;
@@ -245,6 +248,10 @@ export function SimpleGoal({
   editing?: boolean;
   sample?: boolean;
   plan?: GoalCardPlan;
+  /** The goal could not be read: said as that, never as no goal, and no goal can be set over it from here. */
+  goalUnread?: boolean;
+  /** The cash or its currency could not be read: with no holdings, never said as nothing saved. */
+  cashUnread?: boolean;
   /** The card's last part: one idea to try, when Home has one for this reader. */
   next?: React.ReactNode;
 }) {
@@ -257,7 +264,7 @@ export function SimpleGoal({
   const [colour] = useState(() => kept?.colour ?? null);
   const ahead = road !== null && half === 'ahead';
   const otherCurrency = accountCurrency !== null && accountCurrency !== currency;
-  const money = (value: number) => (otherCurrency ? moneyNamed(value, currency) : formatWholeCurrency(value, currency));
+  const money = (value: number) => (otherCurrency ? moneyNamed(value, currency) : formatWholeMoney(value, currency));
   // No goal of the reader's own in play: the milestone ladder is Lyra's rung, so no progress is drawn.
   // A saved goal can still be behind that: no currency set, kept in another currency than the book, or reached.
   const noGoal = goal.targetIsMilestone;
@@ -275,7 +282,7 @@ export function SimpleGoal({
       : goalReached
         ? `Goal of ${money(currentTarget)} reached`
         : noGoal
-          ? kept ? (kept.rate ? `Towards ${kept.rate}` : 'Goal saved') : 'No goal set'
+          ? kept ? (kept.rate ? `Towards ${kept.rate}` : 'Goal saved') : goalUnread ? 'Not read just now' : 'No goal set'
           : `Towards ${money(goal.target)}`;
   const bookLine = uncounted ? (cash > 0 ? `${money(cash)} cash free` : null) : cash > 0 ? `${money(bookValue)} in your book · ${money(cash)} cash free` : `${money(bookValue)} in your book`;
 
@@ -316,11 +323,11 @@ export function SimpleGoal({
             </>
           ) : null}
           {isEmptyState ? (
-            <p className="text-sub text-ink-2">Nothing saved yet.</p>
+            <p className="text-sub text-ink-2">{cashUnread ? 'Your cash could not be read just now.' : 'No holdings or cash saved yet.'}</p>
           ) : bookLine ? (
             <p className="text-sub text-ink-2">{bookLine}</p>
           ) : null}
-          {goalNoCurrency ? <p className="text-xs text-ink-2">Progress shows once your currency is set.</p> : null}
+          {goalNoCurrency && !cashUnread ? <p className="text-xs text-ink-2">Progress shows once your currency is set.</p> : null}
           {goalElsewhere ? (
             <div data-goal-elsewhere className="text-xs text-ink-2">
               <p>Your goal is in {currencyWord(goalCurrency)}{accountCurrency === null || goalCurrency === accountCurrency ? <>, your account&apos;s currency</> : null}.</p>
@@ -344,9 +351,14 @@ export function SimpleGoal({
           ) : null}
           {colour && !isEmptyState ? <GoalColourNote note={colour} /> : null}
           {monthly && !isEmptyState ? <MonthlyQuestion monthly={monthly} /> : null}
-          {canSetTarget ? plan ? <PlanLinks plan={plan} currentTarget={currentTarget} /> : <GoalEditor currentTarget={currentTarget} startOpen={editing} /> : null}
+          {goalUnread ? (
+            <div className="grid gap-[12px] pt-[4px]">
+              <Notice kind="trouble" headline="Your goal could not be read just now." lines={['Nothing you saved has changed.']} />
+              <TryAgain />
+            </div>
+          ) : canSetTarget ? plan ? <PlanLinks plan={plan} currentTarget={currentTarget} /> : <GoalEditor currentTarget={currentTarget} startOpen={editing} /> : null}
           {!canSetTarget && noTarget === 'solo' ? <p data-no-target className="text-xs text-ink-2">Solo keeps no goal.</p> : null}
-          {isEmptyState ? (
+          {isEmptyState && !cashUnread ? (
             // Under "Set a goal": the two 44px taps reach 8px past each link, so 16px and more keeps them apart.
             <div className="mt-[10px]">
               <RowActions>

@@ -42,7 +42,7 @@ function placeIn(view: DoingView, dates: readonly string[], session: string): nu
   return last >= 0 && dates.includes(session) && place >= 0 && place < view.own.length ? place : -1;
 }
 
-/** "11 Sep · US$48m so far": the item's own day, then its amount when the source gave one. */
+/** "11 Sep · US$48m so far, read 24 Dec": the item's own day, then its amount when the source gave one. */
 const detailOf = (item: NewItem) => [dayWords(item.day), item.value ? `${item.value}${item.valueNote ? ` ${item.valueNote}` : ''}` : ''].filter(Boolean).join(' · ');
 
 /** `items` newest first, as `whatIsNew` gives them; `longest` is the longest span the card offers. */

@@ -1,0 +1,7 @@
+{
+  "title": "Ask no longer keeps an unused copy",
+  "highlights": [
+    "Ask no longer keeps an unused copy."
+  ],
+  "bump": "patch"
+}

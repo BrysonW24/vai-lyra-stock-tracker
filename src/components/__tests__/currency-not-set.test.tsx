@@ -2,7 +2,7 @@
 /** A reader with no saved currency is told so and sent to Your money; nothing is drawn in US dollars on their behalf. */
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CURRENCY_SETUP_HREF, CurrencyNotSet } from '@/components/CurrencyNotSet';
+import { CURRENCY_FOR_GOAL_HREF, CURRENCY_SETUP_HREF, CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { SimulationLab } from '@/components/simulation/SimulationLab';
 import { formatCurrency } from '@/lib/format';
 import { bookTotals, bookOf, currencyNotSetLines } from '@/lib/portfolio-totals';
@@ -20,6 +20,11 @@ describe('currency not set', () => {
     expect(CURRENCY_SETUP_HREF).toBe('/onboarding?beat=capital&only=1');
   });
 
+  it('from Set a goal, opens the same step with the way back to the goal', () => {
+    render(<CurrencyNotSet leftOut="Choose it first, so your goal has one." href={CURRENCY_FOR_GOAL_HREF} />);
+    expect(screen.getByRole('link', { name: 'Set it in Your money' }).getAttribute('href')).toBe('/onboarding?beat=capital&only=1&then=goal');
+  });
+
   it('leads a book with no saved currency by the currency the holdings are in, never US dollars', () => {
     expect(bookTotals([aud], null, 0, null).currency).toBe('AUD');
     expect(bookOf({ portfolio: [aud], baseCurrency: null }).currency).toBe('AUD');
@@ -31,7 +36,7 @@ describe('currency not set', () => {
     const mixed = bookTotals([aud, usd], null, 0, fx);
     expect(mixed.currency).toBe('AUD');
     expect(mixed.value).toBe(1000);
-    expect(mixed.note).toContain('$500.00 in USD (no exchange rate applied)');
+    expect(mixed.note).toContain('US$500.00 in USD (no exchange rate applied)');
     expect(bookTotals([], null, 0, fx).currency).toBe('');
     expect(formatCurrency(1234.5, '')).toBe('1,234.5');
   });

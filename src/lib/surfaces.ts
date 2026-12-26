@@ -42,7 +42,7 @@ export const SURFACE_LABELS: Record<string, string> = {
   '/trading': 'Live trading (switched off)',
   '/simulation': 'What-if tests',
   '/strategy-lab': 'Test a rule',
-  '/track-record': 'How past signals did',
+  '/track-record': 'Track Record',
   '/calculators': 'Calculators',
   '/education': 'Guides',
   '/settings': 'Scan list',
@@ -52,6 +52,7 @@ export const SURFACE_LABELS: Record<string, string> = {
   '/goal/set': 'Set a goal',
   '/test-an-idea': 'Test an idea',
   '/goal/why': 'Why you are ahead or behind',
+  '/goal/message': 'Goal message',
   '/whats-new': "What's New",
   '/tickers': 'Ticker detail',
   '/usage': 'Your activity',
@@ -59,6 +60,7 @@ export const SURFACE_LABELS: Record<string, string> = {
   '/welcome': 'Welcome',
   '/account': 'Account',
   '/feedback': 'Your feedback',
+  '/ask': 'Ask Lyra',
 };
 
 /** Collapse a pathname to its top-level surface key: '/' or '/<first-segment>'. */

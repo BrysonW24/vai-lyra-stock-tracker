@@ -1,0 +1,9 @@
+{
+  "title": "Selling on the day a share splits",
+  "highlights": [
+    "Lyra now checks for share splits again at the moment you sell, for pretend trades and for sales logged on your account. A split that morning can no longer be saved as a big loss that never happened.",
+    "If it cannot check, a pretend sale is kept with its result marked not known, and a sale on your account is not logged until it can.",
+    "Did it pay? now says when a share split around the day of the sale, instead of saying its splits could not be read."
+  ],
+  "bump": "patch"
+}

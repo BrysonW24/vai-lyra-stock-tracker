@@ -28,6 +28,28 @@ export function lastTradingDay(day: string, exchange: Exchange): string {
   return at;
 }
 
+/** The hour the exchange opens on its own clock, in minutes: 9:30am in New York, 10am in Sydney. */
+const OPENS: Record<Exchange, number> = { US: 9 * 60 + 30, ASX: 10 * 60 };
+
+function openingOf(day: string, exchange: Exchange): number {
+  const guess = Date.parse(`${day}T00:00:00Z`) + OPENS[exchange] * 60_000;
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: exchange === 'ASX' ? MARKET_DAY_ZONE.au : MARKET_DAY_ZONE.us, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(new Date(guess));
+  const part = (type: string) => Number(parts.find((each) => each.type === type)?.value);
+  // How far that exchange's clock is ahead of UTC on the day.
+  const ahead = Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute')) - guess;
+  return guess - ahead;
+}
+
+/**
+ * The moment the exchange last opened, in milliseconds. A split takes effect at an opening, so a list of splits read
+ * before this one does not know that day's: a share that split 10 for 1 this morning would show a loss of 90%.
+ */
+export function lastOpening(now: Date, exchange: Exchange): number {
+  const day = lastTradingDay(exchangeDay(now, exchange), exchange);
+  const opened = openingOf(day, exchange);
+  return opened <= now.getTime() ? opened : openingOf(lastTradingDay(plusDays(day, -1), exchange), exchange);
+}
+
 /**
  * The day results are counted from, by the same rule as the nightly job (paper_idea_outcomes.py): the day the price
  * paid is from. A buy before Monday's open is at Friday's close, so Monday is its first day. The day of the buy

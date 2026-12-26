@@ -25,6 +25,9 @@ export const didItPayHref = (id: string): string => `/track-record/trade/${encod
 
 export type PretendTradesState = PretendTradesReply | { state: 'loading' };
 
+/** A read that has said nothing for this long has failed, and can be tried again. */
+const READ_WAIT_MS = 20_000;
+
 /** The signed-in person's own read. Not asked for at all when `mine` is false: a visitor has none. */
 export function usePretendTrades(mine: boolean): { read: PretendTradesState; retry: () => void } {
   const [attempt, setAttempt] = useState(0);
@@ -32,7 +35,7 @@ export function usePretendTrades(mine: boolean): { read: PretendTradesState; ret
   useEffect(() => {
     if (!mine) return;
     let alive = true;
-    fetch('/api/trading/pretend-trades', { cache: 'no-store' })
+    fetch('/api/trading/pretend-trades', { cache: 'no-store', signal: AbortSignal.timeout(READ_WAIT_MS) })
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`pretend trades ${response.status}`))))
       .then((reply: PretendTradesReply) => {
         if (!alive) return;
@@ -205,17 +208,18 @@ function IdeaRow({ trade, now }: { trade: PretendTrade; now: Date }) {
 }
 
 /** The closed row's line, kept while it is open. */
-function rowWords(read: Exclude<PretendTradesState, { state: 'signed_out' }>): string {
+function rowWords(read: PretendTradesState): string {
   if (read.state === 'ready') return `${ideas(read.counts.kept)} kept`;
-  return read.state === 'loading' ? 'Reading your trades' : read.state === 'failed' ? 'Could not be read' : 'None kept yet';
+  return read.state === 'loading' ? 'Reading your trades' : read.state === 'failed' ? 'Could not be read' : read.state === 'signed_out' ? 'Sign in to see them' : 'None kept yet';
 }
 
 /**
  * The card. Nothing is drawn for a visitor, or on a site with no accounts: a pretend trade is only kept on an
- * account. A link to its address opens the row and brings it into view, on arrival and when the hash changes.
+ * account. `mine` is for someone who was signed in when the page was drawn: when that has ended since, the card says
+ * so and never just goes. A link to its address opens the row and brings it into view, on arrival and when the hash changes.
  */
-export function PretendTradesCard({ read, onRetry, now = new Date() }: { read: PretendTradesState; onRetry: () => void; now?: Date }) {
-  const drawn = read.state !== 'signed_out';
+export function PretendTradesCard({ read, onRetry, mine = false, now = new Date() }: { read: PretendTradesState; onRetry: () => void; mine?: boolean; now?: Date }) {
+  const drawn = mine || read.state !== 'signed_out';
   useEffect(() => {
     if (!drawn) return;
     const reveal = () => {
@@ -231,7 +235,7 @@ export function PretendTradesCard({ read, onRetry, now = new Date() }: { read: P
     return () => window.removeEventListener('hashchange', reveal);
   }, [drawn]);
 
-  if (read.state === 'signed_out') return null;
+  if (!drawn) return null;
 
   let inside: ReactNode;
   if (read.state === 'ready') {
@@ -265,6 +269,8 @@ export function PretendTradesCard({ read, onRetry, now = new Date() }: { read: P
         action={<Action quiet onClick={onRetry}>Try again</Action>}
       />
     );
+  } else if (read.state === 'signed_out') {
+    inside = <EmptyState line="You are signed out" second="Sign in to see your pretend trades." action={<Action href="/auth/login">Sign in</Action>} />;
   } else {
     inside = (
       <EmptyState

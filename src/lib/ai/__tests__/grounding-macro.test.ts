@@ -33,6 +33,14 @@ describe('buildGrounding - MACRO block', () => {
     expect(text).toContain('Fear&Greed 24 (Extreme Fear)');
   });
 
+  it("gives each market figure its own day, and says so when none was stored", () => {
+    const text = buildGrounding(demoDashboardData, NOW, { ...liveMarket(), yield10y: 4.21, sp500ChangePct: -0.42, nasdaqChangePct: -0.77, days: { vix: '2026-07-17', sp500: '2026-07-16', nasdaq: '2026-07-17' } });
+    expect(text).toContain('VIX 26.4 (+8.10%) on 2026-07-17');
+    expect(text).toContain('10Y 4.21% (day not stored)');
+    expect(text).toContain('S&P500 -0.42% on 2026-07-16');
+    expect(text).toContain('Nasdaq -0.77% on 2026-07-17');
+  });
+
   it('leaves sample figures out of the grounding altogether (row 561)', () => {
     const sample = { ...demoMarketContext, source: 'sample' as const, vixPrice: 17.3, vixChangePct: 2.15, sp500ChangePct: 0.45, nasdaqChangePct: 0.82 };
     const text = buildGrounding(demoDashboardData, NOW, sample);

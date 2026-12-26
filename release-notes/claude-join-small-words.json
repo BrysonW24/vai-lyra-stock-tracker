@@ -1,0 +1,8 @@
+{
+  "title": "Joining says when it is saving",
+  "highlights": [
+    "The button says Saving while your holdings are on their way.",
+    "\"I own nothing yet\" no longer shows beside holdings you brought with you, and one share reads as 1 share."
+  ],
+  "bump": "patch"
+}

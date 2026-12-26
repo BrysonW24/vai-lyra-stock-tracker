@@ -2,6 +2,7 @@ import { missingLine } from '@/lib/reading-words';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
 import type { TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
+import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { ScanDeltaPanel } from '@/components/tickers/ScanDeltaPanel';
 import { MetricHelp } from '@/components/education/MetricHelp';
 import { FigureSource } from '@/components/FigureSource';
@@ -12,7 +13,7 @@ import { STORED_HOURLY_RSI_SOURCE } from '@/lib/figures/sources';
 import { MacdFigureSource } from '@/components/MacdFigureSource';
 import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
-import { figuresShown, macdWord, priceText, scoreText, priceTime } from '@/lib/ticker-screen';
+import { figuresShown, macdWord, priceNote, priceText, scoreText, priceTime } from '@/lib/ticker-screen';
 import { changeText, isKnown } from '@/lib/score-words';
 import { Sentences } from '@/components/Sentences';
 
@@ -111,6 +112,8 @@ export function ScoreFiguresPanel({ signal, mode }: { signal: SignalRow; mode: T
   const shown = figuresShown(signal, mode);
   const score = scoreText(signal, mode);
   const time = priceTime(signal, mode);
+  // The line above dates the score. While a session is open the price is newer, so it says its own day.
+  const priceDay = priceNote(signal, mode);
   return (
     <div className="space-y-3" data-testid="more-score-figures">
       {/* Row 525's link to the original quote page, beside the price it is the source of. */}
@@ -135,6 +138,7 @@ export function ScoreFiguresPanel({ signal, mode }: { signal: SignalRow; mode: T
                     <span className={`text-right ${shown ? toneClass(hasHourlyMove ? signal.priceChange1h : signal.priceChange1d) : 'text-ink-3'}`}>
                       {shown ? `${hasHourlyMove ? `${formatSignedPercent(signal.priceChange1h)} / ` : ''}${formatSignedPercent(signal.priceChange1d)}` : '-'}
                     </span>
+                    {priceDay ? <span className="col-span-2 text-ink-3" data-metrics-price-day>Price and move: {priceDay.charAt(0).toLowerCase() + priceDay.slice(1)}</span> : null}
                     <span className="inline-flex items-center gap-1 text-ink-3">Score <FigureSource id="A04" label="the score" asOf={signal.lastUpdated} sample={signal.sample === true} /></span>
                     <span className="inline-flex items-center justify-end gap-1 text-right text-ink-title">
                       {score === '-' ? '-' : `${score}/100`}
@@ -180,6 +184,7 @@ export function ScoreFiguresPanel({ signal, mode }: { signal: SignalRow; mode: T
               </div>
             </section>
           </div>
+      {score === '-' ? null : <ScoreLabel />}
     </div>
   );
 }

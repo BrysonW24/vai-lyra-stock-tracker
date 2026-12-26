@@ -27,6 +27,13 @@ it('says only what was kept, and nothing when neither was', async () => {
   expect(await shown()).not.toMatch(/Finnhub|[Ss]tored/);
 });
 
+it('says how old the other names are, when the day of every one was kept', async () => {
+  const own = { source: 'Finnhub company profile and metrics', asOf: '2026-12-19' };
+  expect(await shown({ ...own, othersAsOf: { from: '2026-12-14', to: '2026-12-19' } })).toMatch(/Finnhub, stored Sat 19 Dec; the other names stored Mon 14 Dec to Sat 19 Dec$/);
+  cleanup();
+  expect(await shown({ ...own, othersAsOf: { from: '2026-12-19', to: '2026-12-19' } })).toMatch(/; the other names stored Sat 19 Dec$/);
+});
+
 it('draws nothing when the name cannot be compared', async () => {
   mocks.read.mockResolvedValue(null);
   expect(await PriceAgainstOthers({ symbol: 'NVDA' })).toBeNull();

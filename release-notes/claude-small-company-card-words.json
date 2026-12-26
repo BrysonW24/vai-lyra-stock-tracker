@@ -1,0 +1,8 @@
+{
+  "title": "Clearer cards on a small company's page",
+  "highlights": [
+    "The latest close card appears only once small companies are being read each day.",
+    "The list of SEC filings now says exactly which kinds it holds."
+  ],
+  "bump": "patch"
+}

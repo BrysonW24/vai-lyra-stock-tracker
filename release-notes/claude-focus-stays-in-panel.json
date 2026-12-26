@@ -1,0 +1,7 @@
+{
+  "bump": "patch",
+  "title": "Ask stays in use when Back closes the finding under it.",
+  "highlights": [
+    "With a keyboard or a screen reader, your place stays in Ask when the finding under it closes. It used to jump to the page behind."
+  ]
+}

@@ -264,7 +264,7 @@ function BandSheet({ band, days, against, onClose }: { band: FlagBand; days: num
           <p className="text-sub text-ink-3">No flags are listed for this band.</p>
         ) : (
           <>
-            <p className="text-xs text-ink-3">The price when flagged, and its change after {days} trading days, before costs.</p>
+            <p className="text-xs text-ink-3">The price when flagged, from Yahoo Finance, and its change after {days} trading days, before costs.</p>
             <ul aria-label={`Flags scored ${band.label}`}>
               {(all ? flags : flags.slice(0, SHOWN)).map((flag, i) => (
                 // A name can be here twice on one day, where two four-week stretches meet.

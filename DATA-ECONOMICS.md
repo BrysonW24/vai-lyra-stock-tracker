@@ -156,7 +156,7 @@ adversarially verified by an independent agent hunting for longer readers). Resu
 | `stock_signals` | Outcome labelling reads setups 125 days back (`outcome_job.py:41`); everything else reads each symbol's newest 8 rows at most, or 7 days (section 12) | **setups 125 days, other statuses 8 days, each symbol's newest 8 rows kept** | 1,811 rows on 18 Dec (~4.0 MiB), no setups | ~63 MiB steady |
 | `stock_indicators` | The reader context card (`src/lib/ai/context-card.ts`, used by chat): newest close per holding, 5 days old at most | 30 days | ~400 rows (~0.2 MB) | ~1 MB |
 | `stock_signal_scores` | **Audited 2026-12-18: no reader on main.** Only the writer (`supabase_repo.py:306`) touches it; no view, function or foreign key depends on it. The `component_efficacy` rebuild that read it is retired (row 285) | **30 days** (a month for a re-audit or retune) | 41,013 rows, ~39.7 MiB on 18 Dec | ~15 MiB steady |
-| `ticker_news_map` | Tags for the newest 120 `news_items` only (`intelligence-live.ts:143,151`) - under a day of headlines. The nightly fetch reads 7 days (`intelligence_worker/main.py:60`) with ignore-duplicates, so the horizon must be past 7 days | **10 days** on `published_at` | 0 rows on 18 Dec; the 8-11 Dec backfill (~53,200 rows, ~18.7 MiB) passes it by 21-22 Dec | ~4,500 rows, ~1.6 MiB steady |
+| `ticker_news_map` | Tags for the newest 240 `news_items` (`intelligence-live.ts`), a stock page's own stories (`news/company-news.ts`), and which stories the messages may choose (`news/message-news.ts`). Since 26 Dec 2026 every scanned company is tagged, not 15: a guess of 3,300 more rows held at 10 days (about 0.6 MiB of rows, before indexes). The nightly fetch reads 7 days (`intelligence_worker/main.py:60`) with ignore-duplicates, so the horizon must be past 7 days | **10 days** on `published_at` | 0 rows on 18 Dec; the 8-11 Dec backfill (~53,200 rows, ~18.7 MiB) passes it by 21-22 Dec | ~4,500 rows, ~1.6 MiB steady |
 | `signal_outcomes` | Public track record = ALL-TIME aggregate from raw rows; no persisted stand-in exists | **keep** | - | grows ~30 MB/yr |
 | `notification_events` / `deliveries` / `engagements` | Verifier REFUTED a finite horizon: findings/graph project events age-unbounded; portfolio/watchlist dedupe keys are holding-lifetime; held deliveries must live until released; engagements are the behavioral ledger | **keep** (tiny - 0.4 MB) | - | ~2-4 MB/yr |
 | `scout_items` | `/draft-vertical` chain reads the full retained window | **90 days** (already worker-enforced) | 0 (worker prunes nightly) | ~14 MB |
@@ -166,7 +166,7 @@ adversarially verified by an independent agent hunting for longer readers). Resu
 | `ai_runs` | The [AI-SEC-05] audit trail, and since v0.137.0 the content record the nightly review reads back (`content_judge.py`) - what a reader was sent is the evidence for their feedback | **keep** | - | ~12 MB/yr |
 | `content_feedback` | Readers' ratings, reasons and notes per message - the evidence the reviews are calibrated against | **keep** | - | small |
 | `ipos` | The /ipos explorer deliberately shows historical listings (full-table read) | keep | - | small |
-| `news_items` | Read 30 hours back (`send-edition.ts:111`), from the previous US close (`market-story/server-load.ts:30`) and as the newest 120 (`intelligence-live.ts:143`). The nightly fetch reads 7 days with ignore-duplicates | **10 days** on `published_at` | 2,560 rows on 18 Dec (~2.0 MiB) | ~2.4 MiB steady |
+| `news_items` | Read 30 hours back (`send-edition.ts:111`), from the previous US close (`market-story/server-load.ts:30`) and as the newest 240 (`intelligence-live.ts`). The nightly fetch reads 7 days with ignore-duplicates | **10 days** on `published_at` | 2,560 rows on 18 Dec (~2.0 MiB) | ~2.4 MiB steady |
 | `hype_scores` | Zero code readers today (one row per ticker) | budget-guarded only | - | small |
 | `event_risks`, `valuation_metrics` | The /data page shows their newest rows (row 543) | budget-guarded only | - | small |
 
@@ -365,6 +365,15 @@ about 136 MiB under the 120-day rule over every status that this replaces. The 4
 threshold and is left as it is.
 
 ### `news_items`: 10 days on `published_at`
+
+**Before the scanned list grows to 600, news storage needs another look.** On 26 Dec 2026 `news_items` held 2,535 rows in
+7.5 MB (about 3 kB a story with its indexes and some empty space), all naming one of 15 companies. This is the table to
+watch, not `ticker_news_map`, which has empty space to reuse. Tagging all 99 is a guess, not a measurement: about 2,400 more
+stories held at 10 days, which makes about 15 MB of the 20 MB budget. The ceiling is about 5,700 more: Finnhub gave about
+4,020 stories in 7 days for the companies outside the 15, and only those that name a company are kept. About 4,200 more would
+reach the budget, so look at this table's size after the first week. At 600 companies the guess is about 19,000 stories (about
+57 MB), and smaller companies should get fewer. Measure a week of real runs first, then choose fewer days, shorter summaries
+or a larger budget. The nightly read would also take about 11 minutes at Finnhub's free limit.
 
 Readers: `circle/send-edition.ts:111` (30 hours, limit 100), `market-story/server-load.ts:30` (since the
 previous US close less a margin, `market-story/load.ts:101`), `intelligence-live.ts:143` (newest 120). The

@@ -264,7 +264,7 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
                 <p>Under {MIN_SAMPLE_FOR_CONFIDENCE} results, it shows how many rose and no rate.</p>
                 <p>&quot;Measured since&quot; is the day of the first strong setup it counts.</p>
                 <p>Against the market counts each stock once in each four-week stretch and takes off trading costs.</p>
-                <p>To pass, Strong setups must beat both the average scanned stock and the Nasdaq-100, in rising and in falling markets.</p>
+                <p>To pass, Strong setups must beat both the average scanned stock and the Nasdaq-100 fund (QQQ), in rising and in falling markets.</p>
                 <p>
                   A formula you cannot check is just a guess with better manners. So every published number
                   is measured: each setup is labelled with its real forward return at 1, 5, 20 and 60 days
@@ -280,8 +280,8 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
                 <p>The list of every signal keeps the first one of each trading day for a name in a band, so it is shorter than the counts.</p>
                 <p>A day is a trading day on the stock&apos;s own exchange, read at the hour the signal was made.</p>
                 <p>
-                  Against the market compares Strong setups with what the average stock Lyra scans, and a fund that follows
-                  the Nasdaq-100, did over the same hours.
+                  Against the market compares Strong setups with what the average stock Lyra scans, and the
+                  Nasdaq-100 fund (QQQ), did over the same hours.
                 </p>
                 <p>It uses prices only, with no dividends.</p>
                 <p>Setups come in bunches, so each four weeks counts as one stretch, and Lyra gives no verdict on fewer than {MIN_SPELLS}.</p>

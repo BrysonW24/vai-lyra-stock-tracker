@@ -1,0 +1,7 @@
+{
+  "bump": "patch",
+  "title": "Skip to content shows the top of the page",
+  "highlights": [
+    "After Skip to content, a page's heading is in full view. Before, it stopped under the top bar."
+  ]
+}

@@ -22,7 +22,7 @@ export interface CardAsk {
   question: string;
   /** The card's own title, as the reader saw it: "Ones to watch". */
   card: string;
-  /** What the question is about, as it reads after "for": "NWR", "your portfolio". Left out, Ask says it reads today's scan. */
+  /** What the question is about, as it reads after "for": "NWR", "your portfolio". Left out, Ask says it reads Lyra's last scan. */
   about?: string;
   /** Set when the card itself holds the answer. */
   facts?: CardFacts;

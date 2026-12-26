@@ -4,7 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { RankAnswer, SizeRank } from '@/lib/ingestion/size-rank';
 import { WhereItSits, WhereItSitsLoading } from '../WhereItSits';
-import { exchangeWords, industryWords, placeWords, worthWords } from '../where-it-sits';
+import { exchangeWords, industryWords, placeWords, pricesWords, worthWords } from '../where-it-sits';
 
 const read = vi.hoisted(() => ({ company: vi.fn(), rank: vi.fn() }));
 vi.mock('../read-company', () => ({ readCompany: read.company }));
@@ -17,7 +17,7 @@ afterEach(cleanup);
 
 const SEC = 'https://www.sec.gov/cgi-bin/browse-edgar?CIK=7';
 const sits = { town: 'Pittsburgh', state: 'PA', country: 'United States', sourceUrl: SEC, readAt: '2026-12-21T04:00:00Z' };
-const rank: SizeRank = { place: 2, of: 6, withoutSize: 0, industry: 'Industrial Machinery', usd: 9.6e9, sharesOn: '2026-10-30' };
+const rank: SizeRank = { place: 2, of: 6, withoutSize: 0, industry: 'Industrial Machinery', usd: 9.6e9, sharesOn: '2026-10-30', pricesOn: { from: '2026-12-23', to: '2026-12-24' } };
 const show = async (company: object, answer: RankAnswer | 'unread', exchange: string | null = 'NasdaqGS') => {
   read.company.mockResolvedValue(company);
   read.rank.mockResolvedValue(answer);
@@ -31,6 +31,7 @@ it('gives the town, the exchange, the place and the size, with the day and sourc
   expect(card()).toContain('2nd largest of 6 companies Lyra scans in industrial machinery, worth US$9.6bn');
   expect(card()).toContain('Address from SEC, read 21 Dec 2026');
   expect(card()).toContain('the shares it reported on 30 Oct 2026');
+  expect(screen.getByText('Prices compared are from Wed 23 Dec to Thu 24 Dec')).toBeTruthy();
   expect(screen.getByText('Industry named by SEC')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Address from SEC' }).getAttribute('href')).toBe(SEC);
 });
@@ -79,5 +80,7 @@ it('words places, exchanges, industries and sizes as a reader would', () => {
   expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 111].map(placeWords)).toEqual(['Largest', '2nd largest', '3rd largest', '4th largest', '11th largest', '12th largest', '13th largest', '21st largest', '22nd largest', '111th largest']);
   expect(['NASDAQ', 'NasdaqGM', 'NYSE', 'Unknown', '', null].map(exchangeWords)).toEqual(['Nasdaq', 'Nasdaq', 'NYSE', null, null, null]);
   expect(['Services-Prepackaged Software', 'Retail-Eating Places', 'Semiconductors & Related Devices'].map(industryWords)).toEqual(['prepackaged software', 'retail eating places', 'semiconductors & related devices']);
+  expect(pricesWords({ from: '2026-12-24', to: '2026-12-24' })).toBe('Prices compared are from Thu 24 Dec');
+  expect(pricesWords(null)).toBe('The day of some of the prices compared is not known');
   expect([9.6e9, 3.46e12, 9.996e11].map(worthWords)).toEqual(['US$9.6bn', 'US$3.5tn', 'US$1.0tn']);
 });

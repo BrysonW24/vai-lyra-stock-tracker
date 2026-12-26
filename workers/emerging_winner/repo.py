@@ -10,10 +10,13 @@ from __future__ import annotations
 
 import logging
 import os
+from datetime import datetime, timezone
 
 from .engine import EmergingWinnerResult
 
 logger = logging.getLogger("emerging_winner.repo")
+
+MARKING_JOB = "emerging_winner_outcomes"
 
 
 class EmergingWinnerRepo:
@@ -133,6 +136,47 @@ class EmergingWinnerRepo:
              .execute())
             written += len(chunk)
         return written
+
+    # --- the marking job's place in its round (outcome_job), kept in the run log every job writes to ---
+
+    def marking_place(self) -> str:
+        """The last company an earlier marking run dealt with, whether or not that run got to its end; "" for none."""
+        if not self.client:
+            return ""
+        rows = (
+            self.client.table("stock_scanner_runs")
+            .select("payload")
+            .eq("job_name", MARKING_JOB)
+            .not_.is_("payload", "null")
+            .order("started_at", desc=True)
+            .limit(1)
+            .execute()
+        ).data
+        return str((rows[0]["payload"] or {}).get("after") or "") if rows else ""
+
+    def start_marking(self) -> str | None:
+        if not self.client:
+            return None
+        res = (
+            self.client.table("stock_scanner_runs")
+            .insert({"job_name": MARKING_JOB, "timeframe": "1d", "status": "running"})
+            .select("id")
+            .execute()
+        )
+        return str(res.data[0]["id"]) if res.data else None
+
+    def keep_marking_place(self, run_id: str | None, after: str) -> None:
+        self._update_marking(run_id, {"payload": {"after": after}})
+
+    def finish_marking(self, run_id: str | None, status: str) -> None:
+        self._update_marking(run_id, {"status": status, "finished_at": datetime.now(timezone.utc).isoformat()})
+
+    def _update_marking(self, run_id: str | None, values: dict) -> None:
+        if not self.client or not run_id:
+            return
+        from postgrest.types import ReturnMethod
+
+        self.client.table("stock_scanner_runs").update(values, returning=ReturnMethod.minimal).eq("id", run_id).execute()
 
     # --- reads (monitoring + training-dataset assembly) -------------------------------------------
 

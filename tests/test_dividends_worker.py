@@ -34,6 +34,6 @@ def test_one_failed_name_does_not_stop_the_rest_and_no_dividends_is_not_a_failur
         return ([(date(2026, 9, 1), 0.5)] if symbol == "AAA" else []), "USD"
 
     client = _Client()
-    written, failed = record(client, ["AAA", "BAD", "ZERO"], fetch=fetch, now=NOW)
-    assert (written, failed) == (1, ["BAD"])
+    written, failed, another = record(client, ["AAA", "BAD", "ZERO"], fetch=fetch, now=NOW)
+    assert (written, failed, another) == (1, ["BAD"], 0)
     assert client.writes[0][1] == "symbol,ex_date"

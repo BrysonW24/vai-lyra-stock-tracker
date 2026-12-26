@@ -106,3 +106,17 @@ export async function rateLimitShared(
     return rateLimit(identity, opts, nowMs);
   }
 }
+
+/**
+ * Whether a shared window is already full, read without counting anything against it. Null when that is not known: no
+ * shared store, or it did not answer. Nobody is told a day is spent on a guess.
+ */
+export async function windowFull(identity: string, opts: RateLimitOptions, nowMs: number = Date.now()): Promise<boolean | null> {
+  try {
+    const { upstashCommand } = await import('@/lib/cache');
+    const raw = await upstashCommand(['GET', `rl:${opts.scope}:${identity}:${Math.floor(nowMs / opts.windowMs)}`]);
+    return raw === null ? null : Number(raw) >= opts.capacity;
+  } catch {
+    return null;
+  }
+}

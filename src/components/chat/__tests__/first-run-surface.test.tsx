@@ -30,7 +30,7 @@ describe('ChatWidget first-run surface, book kept on the device', () => {
   it('says what the answers come from, discloses the free model, offers only book-free starters', async () => {
     boot(false);
     const { container } = render(<ChatWidget open onClose={() => {}} />);
-    expect(await screen.findByText("Answers come from today's scan")).toBeTruthy();
+    expect(await screen.findByText("Answers come from Lyra's last scan")).toBeTruthy();
     expect(screen.getByText(/A free open-source model answers\./)).toBeTruthy();
     expect(container.textContent).toMatch(/Your book stays on this device unless you tick Include my book/);
     // Book-free starters, none about "my" book.
@@ -55,7 +55,7 @@ describe('ChatWidget first-run surface, book kept on the device', () => {
   it('is announced to a screen reader and the box is labelled', async () => {
     boot(false);
     const { container } = render(<ChatWidget open onClose={() => {}} />);
-    await screen.findByText("Answers come from today's scan");
+    await screen.findByText("Answers come from Lyra's last scan");
     // Not a role query: jsdom throws computing styles for one in this tree.
     expect(container.querySelector('[role="log"]')?.getAttribute('aria-live')).toBe('polite');
     expect(container.querySelector('textarea')?.getAttribute('aria-label')).toBe('Message to Lyra');
@@ -64,8 +64,8 @@ describe('ChatWidget first-run surface, book kept on the device', () => {
   it('keeps no text below the 12px floor in the header or the disclosure', async () => {
     boot(false);
     const { container } = render(<ChatWidget open onClose={() => {}} />);
-    await screen.findByText("Answers come from today's scan");
-    const header = screen.getByText("Answers come from today's scan");
+    await screen.findByText("Answers come from Lyra's last scan");
+    const header = screen.getByText("Answers come from Lyra's last scan");
     expect(header.className).not.toMatch(/text-\[(9|10|11)px\]/);
     expect(container.querySelector('details')?.className ?? '').not.toMatch(/text-\[(9|10|11)px\]/);
   });
@@ -75,7 +75,7 @@ describe('ChatWidget with the book shared', () => {
   it('names the book in the header and offers the book starters', async () => {
     boot(true);
     render(<ChatWidget open onClose={() => {}} />);
-    expect(await screen.findByText("Answers come from today's scan and your book")).toBeTruthy();
+    expect(await screen.findByText("Answers come from Lyra's last scan and your book")).toBeTruthy();
     expect(screen.getByText('Watchlist')).toBeTruthy();
   });
 });

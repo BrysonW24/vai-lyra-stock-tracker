@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { containFocus, focusableWithin, isTopDialog, registerDialog } from '@/lib/focus-trap';
+import { containFocus, focusableWithin, giveFocusBack, holdPageStill, isTopDialog, registerDialog } from '@/lib/focus-trap';
 
 interface ModalDialogOptions {
   /** Whether the dialog is on screen. Everything below runs only while it is. */
@@ -50,10 +50,8 @@ export function useModalDialog({ open, container, initialFocus, onEscape }: Moda
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     (initialFocus?.current ?? (panel ? focusableWithin(panel)[0] : undefined))?.focus();
     const unregister = panel ? registerDialog(panel) : undefined;
-    const { overflow: previousOverflow, paddingRight: previousPadding } = document.body.style;
     // Nothing about the page is read from here until the bar has gone: see `room`.
-    if (room) document.body.style.paddingRight = room;
-    document.body.style.overflow = 'hidden';
+    const letGo = holdPageStill(room);
 
     const onKey = (event: KeyboardEvent) => {
       const current = container.current;
@@ -64,10 +62,9 @@ export function useModalDialog({ open, container, initialFocus, onEscape }: Moda
 
     return () => {
       document.removeEventListener('keydown', onKey);
+      giveFocusBack(panel, opener);
       unregister?.();
-      document.body.style.overflow = previousOverflow;
-      if (room) document.body.style.paddingRight = previousPadding;
-      opener?.focus?.();
+      letGo();
     };
     // The refs are stable; only `open` starts and ends the lifecycle.
     // eslint-disable-next-line react-hooks/exhaustive-deps

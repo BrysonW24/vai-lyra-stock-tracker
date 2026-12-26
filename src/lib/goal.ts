@@ -1,4 +1,4 @@
-import { formatCurrency, formatNumber, formatPercent, formatWholeCurrency } from '@/lib/format';
+import { formatNumber, formatPercent, formatSharePrice, formatWholeMoney } from '@/lib/format';
 /**
  * Goal engine - turns the user's capital, contributions and holdings into a single, visible
  * "where am I against my goal" read. This is the spine of the goal-oriented experience: the app
@@ -99,7 +99,7 @@ export function nextMilestone(value: number): { from: number; to: number } {
  * `fromAnchor` still records the previous milestone for context, but no longer scales the bar.
  */
 export function computeGoalProgress(input: GoalInput): GoalProgress {
-  const fmt = (n: number) => (input.currency ? (input.wholeMoney ? formatWholeCurrency(n, input.currency) : formatCurrency(n, input.currency)) : formatNumber(n, input.wholeMoney ? 0 : undefined));
+  const fmt = (n: number) => (input.currency ? (input.wholeMoney ? formatWholeMoney(n, input.currency) : formatSharePrice(n, input.currency)) : formatNumber(n, input.wholeMoney ? 0 : undefined));
   const equity = Math.max(0, Number.isFinite(input.equity) ? input.equity : 0);
   const investedBasis = Math.max(0, Number.isFinite(input.investedBasis) ? input.investedBasis : 0);
   const monthly = Math.max(0, Number(input.monthlyContribution) || 0);
@@ -400,7 +400,7 @@ const readable = (plan: GoalPlan) =>
  * none, because the growth it needs depends on the day; the lines say so and ask for nothing more.
  */
 function readUndated(plan: GoalPlan): GoalRead {
-  const money = (value: number) => formatWholeCurrency(value, plan.currency);
+  const money = (value: number) => formatWholeMoney(value, plan.currency);
   const read = (status: GoalReadStatus, yearlyPct: number | null, ...lines: string[]): GoalRead => ({ status, yearlyPct, veryHigh: false, highLines: [], endAmount: null, months: null, paidIn: null, fromGrowth: null, lines });
   if (plan.kind === 'amount' && plan.startAmount >= plan.targetValue) {
     return { ...read('already_there', 0, `You already have ${money(plan.targetValue)} or more.`), endAmount: plan.targetValue, fromGrowth: 0 };
@@ -417,7 +417,7 @@ function readUndated(plan: GoalPlan): GoalRead {
 
 /** What the plan would need, or what its stated rate comes to, with the reason when there is no path. */
 export function readGoal(plan: GoalPlan): GoalRead {
-  const money = (value: number) => formatWholeCurrency(value, plan.currency);
+  const money = (value: number) => formatWholeMoney(value, plan.currency);
   if (!readable(plan)) {
     return { status: 'unreadable', yearlyPct: null, veryHigh: false, highLines: [], endAmount: null, months: 0, paidIn: 0, fromGrowth: null, lines: ['This goal could not be read.'] };
   }
@@ -499,7 +499,7 @@ export interface Standing {
 
 /** The reader's figure on a day against the plan's path: ahead or behind, and by how much. */
 export function standingOn(plan: GoalPlan, day: string, currentValue: number): Standing {
-  const money = (value: number) => formatWholeCurrency(value, plan.currency);
+  const money = (value: number) => formatWholeMoney(value, plan.currency);
   const nothing = (status: StandingStatus, lines: string[]): Standing => ({ status, expected: null, difference: null, lines });
   if (!finite(currentValue) || currentValue < 0 || !isDay(day)) return nothing('no_figure', ['There is no figure to compare with the path.']);
 

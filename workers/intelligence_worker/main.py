@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from workers.finnhub_http import skip_without_key
+from workers.intelligence_worker.company_names import MESSAGE_NAMES, SAME_COMPANY, Names, companies_from
 from workers.intelligence_worker.hype_engine import build_hype_map, compute_hype_per_ticker
 from workers.intelligence_worker.news_provider import create_news_provider
 from workers.intelligence_worker.relevance_engine import map_news_to_tickers
@@ -54,11 +55,13 @@ def run_intelligence_worker(settings: Settings, repo: SupabaseRepository) -> dic
 
         # Fetch news for each ticker
         all_news = []
+        answered: list[str] = []
         fetch_errors = 0
         for ticker in tickers:
             try:
                 news_items = provider.fetch_company_news(ticker.symbol, days=7)
                 all_news.extend(news_items)
+                answered.append(ticker.symbol)
                 logger.info(f"Fetched {len(news_items)} news items for {ticker.symbol}")
             except Exception as e:
                 logger.error(f"Failed to fetch news for {ticker.symbol}: {e}")
@@ -84,7 +87,8 @@ def run_intelligence_worker(settings: Settings, repo: SupabaseRepository) -> dic
             return summary
 
         # Score sentiment and relevance
-        scored_items = _score_news_items(all_news)
+        companies = companies_from(tickers)
+        scored_items = _score_news_items(all_news, companies)
 
         # Persist to Supabase ONLY when the source is live (mirror events_worker). The demo
         # provider (used when FINNHUB_API_KEY is unset) returns FABRICATED items; persisting
@@ -94,31 +98,34 @@ def run_intelligence_worker(settings: Settings, repo: SupabaseRepository) -> dic
         persisted_count = 0
         hype_count = 0
         save_failures: list[str] = []
+        # Keep this off for now: with it on, ticker_news_map gets no new tags, so stock pages get no new stories of their own.
         snapshot_enabled = os.getenv("ENABLE_NEWS_TAG_SNAPSHOT") == "true"
         if provider.is_live:
             if snapshot_enabled and fetch_errors:
                 save_failures.append("news tag snapshot kept: provider fetch incomplete")
             else:
-                persisted_count = _persist_news_to_supabase(repo, scored_items, save_failures, snapshot=snapshot_enabled)
-            hype_count = _compute_and_persist_hype(repo, all_news)
+                # The messages read the snapshot whole, so it holds the names they may take news about and no others.
+                to_save = [item for item in scored_items if item["ticker"] in MESSAGE_NAMES] if snapshot_enabled else scored_items
+                persisted_count = _persist_news_to_supabase(repo, to_save, save_failures, snapshot=snapshot_enabled)
+            hype_count = _compute_and_persist_hype(repo, all_news, companies, answered)
         elif repo.enabled:
             logger.info("demo news provider (no FINNHUB_API_KEY) - fetched for shape, NOT persisted to live tables")
         summary["news_items_persisted"] = persisted_count
         summary["hype_scores_computed"] = hype_count
 
-        # A run that fetched news and stored NONE of it has failed, however cleanly the
-        # persist helper "handled" its own error. Same guard as the fundamentals worker
-        # (v0.42.0): this worker kept the pre-fix shape - persist helpers swallow, status
-        # goes success - and could report a green night while writing zero rows. Only holds
-        # for a LIVE provider: a demo run deliberately persists nothing (see above).
+        # Nothing added is a failure when the database refused a write, and a pass when it already has every story
+        # (_check_already_stored): the 23:40 UTC read can come an hour after the nightly one, on a holiday with no news.
+        # Only holds for a LIVE provider: a demo run deliberately persists nothing (see above).
         if repo.enabled and provider.is_live and len(scored_items) > 0 and persisted_count == 0 and not snapshot_enabled:
-            summary["status"] = "failed"
-            summary["error"] = (
-                f"fetched {len(all_news)} news items but persisted 0 - every write was "
-                "rejected (see the warnings above for the database error)"
-            )
-            logger.error(summary["error"])
-            return summary
+            if save_failures:
+                summary["status"] = "failed"
+                summary["error"] = (
+                    f"fetched {len(all_news)} news items but persisted 0 - {len(save_failures)} save step(s) failed: {save_failures[0]}"
+                )
+                logger.error(summary["error"])
+                return summary
+            newest = max(item["published_at"] for item in scored_items)
+            logger.info(f"Nothing new: the database already has every story in this read. The newest was published at {newest}")
 
         # Part of the night saved and part did not: stored either way, but not a success, and the count says how much.
         if save_failures:
@@ -152,6 +159,7 @@ def run_intelligence_worker(settings: Settings, repo: SupabaseRepository) -> dic
 
 def _score_news_items(
     news_items: list,
+    companies: dict[str, Names] | None = None,
 ) -> list[dict[str, Any]]:
     """
     Score each news item: sentiment, relevance, mapping to tickers.
@@ -170,6 +178,7 @@ def _score_news_items(
             summary=item.summary,
             source_domain=item.source_domain,
             published_at=item.published_at,
+            companies=companies,
         )
 
         # Create a record for each ticker match
@@ -213,6 +222,24 @@ def _save_in_chunks(rows: list[dict[str, Any]], save: Any, label: str, failures:
     return saved
 
 
+def _check_already_stored(client: Any, records: list[dict[str, Any]], failures: list[str]) -> None:
+    """
+    Every write was accepted and none added a story. That is what the database answers when it has them all, so the
+    newest story of each write is looked up. One that is not there, or cannot be looked up, adds one line to `failures`.
+    """
+    for start in range(0, len(records), NEWS_UPSERT_CHUNK):
+        newest = max(records[start : start + NEWS_UPSERT_CHUNK], key=lambda record: record["published_at"])
+        try:
+            found = client.table("news_items").select("id").eq("headline", newest["headline"]).eq("source", newest["source"]).limit(1).execute()
+            problem = None if found.data else "the database accepted the stories but does not have them"
+        except Exception as error:  # noqa: BLE001 - not known to be stored is never "nothing new"
+            problem = f"could not check that the stories are already saved ({error})"
+        if problem:
+            failures.append(f"news_items: {problem}")
+            logger.error(failures[-1])
+            return
+
+
 def _persist_news_to_supabase(
     repo: SupabaseRepository,
     scored_items: list[dict[str, Any]],
@@ -232,6 +259,7 @@ def _persist_news_to_supabase(
     try:
         client = repo.client
         if not client:
+            failures.append("news_items: no database connection, so nothing was saved")
             return 0
 
         # Persist news_items table. scored_items has one entry per (article, matched ticker), and
@@ -251,7 +279,9 @@ def _persist_news_to_supabase(
                 "relevance": item["relevance"],
                 "url": item["url"],
             }
-            articles[(item["headline"], item["source"])] = record
+            # A story tagged to a message name keeps the relevance that name gives it, whoever else it names.
+            if (item["headline"], item["source"]) not in articles or item["ticker"] in MESSAGE_NAMES:
+                articles[(item["headline"], item["source"])] = record
         records = list(articles.values())
 
         if snapshot:
@@ -301,6 +331,9 @@ def _persist_news_to_supabase(
                 )
                 logger.info(f"Persisted {tagged} of {len(ticker_rows)} ticker_news_map entries")
 
+            if saved == 0 and not failures:
+                _check_already_stored(client, records, failures)
+
             return saved
         return 0
     except Exception as e:
@@ -312,9 +345,13 @@ def _persist_news_to_supabase(
 def _compute_and_persist_hype(
     repo: SupabaseRepository,
     news_items: list,
+    companies: dict[str, Names] | None = None,
+    answered: list[str] | None = None,
 ) -> int:
     """
     Count each ticker's relevant stories from this read and persist to Supabase (no score, trend or sentiment).
+    A company in `answered` with no story is written as nought, so an old count never stands for this read, and its
+    page can say which days were read.
 
     Returns count of hype scores computed.
     """
@@ -324,18 +361,26 @@ def _compute_and_persist_hype(
     try:
         # Group news by ticker
         ticker_to_items = {}
-        for item in news_items:
+        # A story Finnhub gave for several companies is one story, so it is counted once for each it names.
+        for item in {(item.headline, item.source): item for item in news_items}.values():
             # Map to all relevant tickers
             matches = map_news_to_tickers(
                 headline=item.headline,
                 summary=item.summary,
                 source_domain=item.source_domain,
                 published_at=item.published_at,
+                companies=companies,
             )
             for ticker, relevance, score in matches:
+                if ticker in SAME_COMPANY:
+                    continue  # one company is counted once
                 if ticker not in ticker_to_items:
                     ticker_to_items[ticker] = []
                 ticker_to_items[ticker].append((ticker, relevance, score))
+
+        for symbol in answered or []:
+            if symbol not in SAME_COMPANY:
+                ticker_to_items.setdefault(symbol, [])
 
         # Compute hype per ticker
         hype_map = build_hype_map(ticker_to_items)

@@ -1,0 +1,9 @@
+{
+  "title": "Your goal messages, and what became of each idea",
+  "highlights": [
+    "Being tried by the owner first, so other accounts will not see it yet: a page of past goal messages. Each one opens with its price, its reasons and its risks as they were on the day.",
+    "Every past idea shows what its price did since, from the close the message gave to the last one. A fall is shown at the same size as a rise.",
+    "A picture is drawn only when Lyra has every price for it. Otherwise the message's own words stay."
+  ],
+  "bump": "minor"
+}

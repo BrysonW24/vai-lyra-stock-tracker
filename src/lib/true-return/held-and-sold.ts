@@ -13,6 +13,7 @@ import { isPriced, SHARES_UNCLEAR } from '@/lib/portfolio-totals';
 import { closeDayOf, priceSources, priceStampOf } from '@/lib/price-as-of';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import { dayWords } from '@/lib/track-record';
+import { feeSoldOf } from '@/lib/true-return/account-sales';
 import type { SoldShares } from '@/lib/true-return/sold-shares';
 import { parcelsOf, trueReturnIn, type Parcels, type ReturnCurrency, type ReturnLeftOut, type ReturnMarket, type TrueReturn } from '@/lib/true-return/true-return';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -44,14 +45,15 @@ interface Input {
 const BOTH = 'Return, held and sold';
 
 /** A book in one of the two dollars is given in it, as its worth is. One in both is given in the reader's own. */
-function currencyFor({ parcels }: Parcels, base: string | null): { currency: ReturnCurrency; both: boolean } | null {
+export function currencyFor({ parcels }: Parcels, base: string | null): { currency: ReturnCurrency; both: boolean } | null {
   const usd = parcels.some(({ currency }) => currency === 'USD');
   const aud = parcels.some(({ currency }) => currency === 'AUD');
   if (usd && aud) return { currency: base === 'USD' ? 'USD' : 'AUD', both: true };
   return usd || aud ? { currency: usd ? 'USD' : 'AUD', both: false } : null;
 }
 
-const reasons = (withDividends: boolean): Record<ReturnLeftOut['reason'], string> => ({
+/** Why something is not in the figure, as the end of a sentence. */
+export const reasons = (withDividends: boolean): Record<ReturnLeftOut['reason'], string> => ({
   unclear: SHARES_UNCLEAR,
   price: 'no price',
   checking: 'checking for a split',
@@ -163,7 +165,9 @@ function said(row: TrueReturn, book: Parcels, { holdings, sold, rates, now }: { 
   const part = (gain: number, words: string) => ({ figure: money(gain), tone: toneOf(gain, 0.005), words });
   // A name with shares still held and shares sold, both in the figure.
   const heldNames = new Set(book.parcels.filter((parcel) => !parcel.soldOn).map((parcel) => parcel.symbol));
-  const partSold = hasHeld && hasSold && book.parcels.some((parcel) => parcel.soldOn && heldNames.has(parcel.symbol));
+  const partSold = hasHeld && hasSold && book.parcels.some((parcel) => parcel.soldOn && !parcel.atAverage && heldNames.has(parcel.symbol));
+  // The holding there keeps its whole buying fee; here part of it went with the shares sold.
+  const feeShared = hasHeld && hasSold && holdings.some((holding) => heldNames.has(holding.symbol) && feeSoldOf(holding, sold.feesSold) >= 0.005);
   const noSales = sold.parcels.length === 0 && sold.leftOut.length === 0;
   // A name held as two purchases, one of them left out, still has its price in the figure.
   const counted = inTheFigure(book.parcels, row.leftOut);
@@ -187,6 +191,7 @@ function said(row: TrueReturn, book: Parcels, { holdings, sold, rates, now }: { 
       ...(rates ? [`Of your return, ${money(total.currency)} is from the exchange rate moving.`] : []),
       // Two right figures for one holding can differ, so the reader is told why before they compare them.
       ...(partSold ? ['When you sell part of a holding, your oldest shares count as sold first here, while "Since you bought" uses the average price you paid, so the two can differ.'] : []),
+      ...(feeShared ? ['When you sell part of a holding, part of its buying fee goes with the shares sold here, while "Since you bought" keeps all of it on the shares you hold, so the two can differ.'] : []),
       `It is not a yearly rate${hasSold ? ', and money from a sale that bought something else counts once for each purchase' : ''}.`,
     ],
     facts: [

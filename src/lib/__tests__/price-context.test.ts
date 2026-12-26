@@ -13,7 +13,9 @@ describe('price against the other scanned names', () => {
 
   it("carries the name's own date and source, and not another name's", () => {
     const rows = [{ symbol: 'NVDA', pe: 60, priceToSales: 20, asOf: '2026-12-19', source: 'Finnhub company profile and metrics' }, ...others(21).map((row) => ({ ...row, asOf: '2026-12-14', source: 'Another source' }))];
-    expect(priceContext('NVDA', rows)).toMatchObject({ asOf: '2026-12-19', source: 'Finnhub company profile and metrics' });
+    expect(priceContext('NVDA', rows)).toMatchObject({ asOf: '2026-12-19', source: 'Finnhub company profile and metrics', othersAsOf: { from: '2026-12-14', to: '2026-12-14' } });
+    // One of the others with no day kept: no day is claimed for them.
+    expect('othersAsOf' in priceContext('NVDA', rows.map((row, at) => (at === 1 ? { ...row, asOf: undefined } : row)))!).toBe(false);
     const bare = priceContext('NVDA', [{ symbol: 'NVDA', pe: 60, priceToSales: 20 }, ...rows.slice(1)])!;
     expect('asOf' in bare).toBe(false);
     expect('source' in bare).toBe(false);

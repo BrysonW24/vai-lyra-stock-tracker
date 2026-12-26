@@ -57,6 +57,30 @@ for (let run = 1; run <= 10; run += 1) test(`after Skip to content and a link, B
   expect(await sameLoad(page)).toBe(true);
 });
 
+/** The page has stopped moving: at one place for twenty frames running, the top included. */
+const still = (page: Page) => page.evaluate(() => new Promise<void>((done) => {
+  let last = -1; let same = 0;
+  const look = () => { same = scrollY === last ? same + 1 : 0; last = scrollY; if (same >= 20) done(); else requestAnimationFrame(look); };
+  look();
+}));
+
+// The top bar stays over the page, so a jump to the page's own top left the heading under it.
+for (const width of [320, 375, 1280]) for (const [route, name] of [['/portfolio', 'Portfolio'], ['/radar', "Today's scan"]] as const) {
+  test(`after Skip to content the page's heading is clear of the top bar: ${route} at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await open(page, route);
+    await title(page, name);
+    await page.getByRole('link', { name: 'Skip to content' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('main#main')).toBeFocused();
+    await still(page);
+    const heading = page.getByRole('heading', { level: 1, name });
+    await expect(heading).toBeInViewport();
+    const bar = await page.locator('header').first().evaluate((element) => element.getBoundingClientRect().bottom);
+    expect(await heading.evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThanOrEqual(bar);
+  });
+}
+
 /**
  * What the browser itself does with a contents list, on two plain pages with none of Lyra's code. Privacy had such a
  * list until its text was folded by its headings (legal-page-v3.html); this stays as the measure for any page that has one.

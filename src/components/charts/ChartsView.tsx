@@ -9,7 +9,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { PortfolioDonut } from '@/components/charts/PortfolioDonut';
 import { ChartsTabs } from '@/components/charts/ChartsTabs';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
-import { formatCurrency, formatSignedPercent, toneClass } from '@/lib/format';
+import { formatSharePrice, formatSignedPercent, toneClass } from '@/lib/format';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import {
   loadLocalHoldings,
@@ -179,6 +179,9 @@ export function ChartsView({ data, economy, stored }: { data: DashboardData; eco
   const from = priceSources(activeData.portfolio.filter((h) => Number.isFinite(h.currentPrice)));
   const closeDay = sharedCloseDay(activeData.portfolio.filter((h) => Number.isFinite(h.currentPrice)).map((h) => ({ stamp: h.priceAsOf, symbol: h.symbol, sessionDate: h.priceSessionDate, priceDay: h.priceBarDay, priceFinal: h.priceFinal })));
 
+  // With no holdings the page draws watched names' scores, so the close those count to is the day to name.
+  const scoredDay = sharedCloseDay(watchSignals.map((s) => ({ symbol: s.symbol, stamp: s.lastUpdated, priceDay: s.scoredDay ?? s.priceDay, priceFinal: s.scoredDay ? true : s.priceFinal })));
+
   const portfolio = (
     <div className="space-y-[12px]">
       {noBook && emptyBook}
@@ -188,8 +191,8 @@ export function ChartsView({ data, economy, stored }: { data: DashboardData; eco
             {data.mode === 'demo' && <DataLabel kind="example" phrase="A made-up book, to show what these charts draw" />}
             <HeadlineFigure
               label="Your book"
-              value={formatCurrency(book.value, book.currency)}
-              lines={[Number.isFinite(book.pnl) ? { figure: `${formatCurrency(book.pnl, book.currency)} (${formatSignedPercent(book.pnlPct)})`, tone: pnlTone, words: 'since you bought' } : { figure: book.noGain }]}
+              value={formatSharePrice(book.value, book.currency)}
+              lines={[Number.isFinite(book.pnl) ? { figure: `${formatSharePrice(book.pnl, book.currency)} (${formatSignedPercent(book.pnlPct)})`, tone: pnlTone, words: 'since you bought' } : { figure: book.noGain }]}
               note={`${heldCount} ${heldCount === 1 ? 'holding' : 'holdings'} · ${watchedCount} watched`}
             />
             {(book.note || book.gainNote || book.rateNote) && (
@@ -234,7 +237,7 @@ export function ChartsView({ data, economy, stored }: { data: DashboardData; eco
 
       {/* The demo tour's book is marked as an example at its top. */}
       {data.mode !== 'demo' && (noBook
-        ? watchSignals.length > 0 ? <SourceLine source={watchSignals.some((s) => s.sample) ? undefined : 'Scores: Lyra, on Yahoo Finance prices'} /> : <SourceLine words="Nothing is drawn here until it is real data" />
+        ? watchSignals.length > 0 ? <SourceLine source={watchSignals.some((s) => s.sample) ? undefined : `Scores: Lyra, on Yahoo Finance prices${scoredDay ? ` to the ${scoredDay} close` : ''}`} /> : <SourceLine words="Nothing is drawn here until it is real data" />
         : <SourceLine words={closeDay ? `${lastCloseWords(closeDay, from)}. Gain is before tax.` : from ? `Gain is before tax, on prices from ${from}.` : 'Gain is before tax.'} href={howItWorks('watchlistPortfolio')} />)}
     </div>
   );

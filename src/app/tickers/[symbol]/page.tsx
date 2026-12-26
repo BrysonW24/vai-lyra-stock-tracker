@@ -24,12 +24,16 @@ import { scanReasons } from '@/components/tickers/scan-reasons';
 import { NameFallCard } from '@/components/portfolio/FallCards';
 import { YourPositionCard } from '@/components/tickers/YourPositionCard';
 import { pricePaid } from '@/components/tickers/price-paid';
+import { stockRisks } from '@/components/tickers/stock-risks';
 import { closesOf, yourPosition } from '@/components/tickers/your-position';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
+import { readDailyScores } from '@/lib/daily-scores';
 import { getDashboardData } from '@/lib/data';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
+import { readCompanyNews, withCompanyNews } from '@/lib/news/company-news';
 import { tradingCurrency } from '@/lib/fx';
+import { getAccountLimits } from '@/lib/next-reader';
 import { isRetired } from '@/lib/retired-symbols';
 import { EODHD_ASX_SOURCE } from '@/lib/market/eodhd-asx';
 import { lookupMarketQuote } from '@/lib/market/quote';
@@ -55,9 +59,10 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   if (view === 'setup') redirect(`/tickers/${encodeURIComponent(decodeURIComponent(symbol))}/more?view=setup`);
   // The engine's own year of daily closes for this name, from the same read that scores it: the price card's last month.
   const history: { series?: DailyPriceSeries } = {};
-  const [data, intel] = await Promise.all([
+  const [data, intel, companyNews] = await Promise.all([
     getDashboardData({ symbol: symbol.toUpperCase(), receive: (series) => { history.series = series; } }),
     getIntelligenceLive().catch(() => null),
+    readCompanyNews(symbol.toUpperCase()),
   ]);
   const signal = data.signals.find((candidate) => candidate.symbol.toLowerCase() === symbol.toLowerCase());
 
@@ -68,6 +73,9 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const retired = (data.retiredSymbols?.includes(symbol.toUpperCase()) ?? false) || (await isRetired(symbol));
   if (!signal || retired) {
     const quote = retired ? null : await lookupMarketQuote(symbol).catch(() => null);
+    // Not in the half-hourly scan, but perhaps scored once a day. A failed scan read is not that, so it is not asked.
+    const scores = !retired && data.mode === 'supabase' && !data.unavailable ? await readDailyScores() : [];
+    const daily = scores === null ? 'unread' : scores.find((row) => row.symbol === symbol.toUpperCase());
     const asxClose = quote?.valid && quote.source === EODHD_ASX_SOURCE ? quote : null;
     // Three answers, kept apart: a price; a source that answered it has nothing under this symbol (the page says
     // no listing was found); and a read that did not come back, which the lookup gives as not valid without that
@@ -83,6 +91,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           symbol={symbol}
           retired={retired}
           asxClose={asxClose}
+          daily={daily}
           accountLots={(data.portfolio ?? []).filter((row) => row.symbol.toUpperCase() === symbol.toUpperCase()).map((row) => ({ quantity: row.quantity, averagePrice: row.averagePrice }))}
           priceRead={priceRead}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
@@ -100,6 +109,17 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const position = data.mode === 'supabase' ? yourPosition(held, signal.symbol, { signal, closes: closesOf(history.series, signal) }) : null;
   const bookSentence = <YourBookOnName symbol={signal.symbol} mode={data.mode} lookAround={data.lookAround === true} heldLots={position ? 0 : held.length} watching={Boolean(watch)} />;
 
+  // Read before the page is drawn, so nothing under the price moves. The limits are read only for a name the reader holds.
+  const account = data.mode === 'supabase' && data.lookAround !== true;
+  const limits = account && held.length > 0 ? await getAccountLimits() : null;
+  // A browser with no account reads the same year of closes, so it gets the line on the price; a sample row has none.
+  const risks = data.mode !== 'demo' && signal.sample !== true
+    ? stockRisks({
+        symbol: signal.symbol, holdings: account ? data.portfolio : [], limits, fx: data.fx ?? null, baseCurrency: data.baseCurrency ?? null,
+        unavailable: data.unavailable === true, prices: history.series ?? null, now: new Date(),
+      })
+    : undefined;
+
   // News this week is read before the page is drawn (one small read, kept for the request), so what is below it
   // never moves: a name with nothing counted has no card and no waiting shape. A sample row is not a real name's read.
   const newsUsual = data.mode === 'supabase' && signal.sample !== true && isCounted(signal.symbol) ? await NewsAgainstUsual({ symbol: signal.symbol }) : undefined;
@@ -114,6 +134,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           // Portfolio shows the trade check beside an account's holdings, so the link is offered only when there is one.
           tradeCheck={data.mode === 'supabase' && data.lookAround !== true && data.portfolio.length > 0}
           series={history.series}
+          risks={risks}
           chartLevel={data.mode === 'supabase' && watch && !watch.levelUnchecked ? watch.targetBuyZone ?? undefined : undefined}
           paid={data.mode === 'supabase' ? pricePaid(held, signal.symbol, history.series?.currency) : null}
           // With a position the card says what is held, and the sentence under it is left to the watch rule.
@@ -194,7 +215,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           // The same read again: which question the card can ask depends on whether results are held for this name.
           ask={
             data.mode === 'supabase' && signal.sample !== true ? (
-              <Suspense fallback={scan.length > 0 ? <AskStockLoading /> : null}>
+              <Suspense fallback={<AskStockLoading />}>
                 <AskStock symbol={signal.symbol} mode={data.mode} reasons={scan.length > 0} />
               </Suspense>
             ) : undefined
@@ -208,8 +229,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             ) : undefined
           }
           intel={{
-            news: intel?.feed ?? [],
-            newsSource: intel?.source ?? 'unavailable',
+            // A sample row or a copy with no account is not a real name's read, so it takes the shared feed alone.
+            ...withCompanyNews(signal.symbol, intel, data.mode === 'supabase' && signal.sample !== true ? companyNews : null),
             pageMode: data.mode,
           }}
         />

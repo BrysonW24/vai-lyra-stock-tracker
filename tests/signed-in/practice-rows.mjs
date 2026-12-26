@@ -4,10 +4,11 @@
  * so no other screen's pictures change.
  */
 const ONLY = '00000000-0000-4000-8000-0000000fa11d';
+/** The first costs over US$1,000, the longest price the chart's scale and its words hold; the second is under US$100, so it shows cents. */
 /** 140 stored closes stand for 20 trading days, spread over the 28 days those take. */
 const STEP_MS = (28 * 86_400_000) / 140;
 const NAMES = [
-  { symbol: 'HLBN', company: 'Halden Bio', score: 78, start: 100, drift: 0.09 },
+  { symbol: 'HLBN', company: 'Halden Bio', score: 78, start: 1240, drift: 0.09 },
   { symbol: 'NWRB', company: 'Northwind Robotics', score: 81, start: 42, drift: -0.05 },
 ];
 

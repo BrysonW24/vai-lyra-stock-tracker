@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { CHARTS } from '../../playwright.signed-in.config';
 import { expect, expectNoCrash, test } from '../e2e/support';
+import { ALERT_LEVEL_FRAMES } from './alert-chart-states';
 import { reader, signIn } from './session';
 
 /**
@@ -24,6 +25,8 @@ interface Frame {
   /** The chart on the page. */
   chart: (page: Page) => ReturnType<Page['locator']>;
   user?: typeof charts;
+  /** What shows as the page opens, for a chart that comes only with the press in `open`. */
+  before?: (page: Page) => ReturnType<Page['locator']>;
   open?: (page: Page) => Promise<void>;
   /** A frame that draws no map on purpose. */
   noMap?: boolean;
@@ -98,6 +101,7 @@ const FRAMES: Frame[] = [
   },
   {
     name: 'themes-turning', path: '/themes', chart: (page) => page.locator('[data-turning]:visible'), noMap: true,
+    before: (page) => page.getByRole('radio', { name: 'Turning' }),
     open: (page) => page.getByRole('radio', { name: 'Turning' }).click(),
   },
   { name: 'heat-sectors', path: '/market', chart: (page) => page.locator('main') },
@@ -114,6 +118,8 @@ const FRAMES: Frame[] = [
   { name: 'heat-one-holding', path: '/portfolio', user: reader('one-name-reader@example.test'), chart: (page) => page.getByText('there is nothing to compare yet'), noMap: true },
   { name: 'stock-events', path: '/tickers/PLTR/events', chart: main, noMap: true },
   { name: 'heat-states', path: '/visual-library', chart: (page) => page.locator('[data-heat-states]') },
+  // The alerts sheet with a price level on its chart, in whole dollars and with cents.
+  ...ALERT_LEVEL_FRAMES,
 ];
 
 /** Every tile that takes a press is at least 44 each way with its words whole, and the page does not scroll sideways. */
@@ -198,7 +204,7 @@ for (const [width, height] of [[375, 812], [320, 568]] as const) {
   }
 }
 
-for (const { name, path, chart, user = charts, open, noMap } of FRAMES) {
+for (const { name, path, chart, user = charts, before = chart, open, noMap } of FRAMES) {
   for (const width of WIDTHS) {
     for (const theme of ['light', 'dark'] as const) {
       test(`${name} at ${width} in ${theme}`, async ({ page }) => {
@@ -218,12 +224,13 @@ for (const { name, path, chart, user = charts, open, noMap } of FRAMES) {
         // On a laptop Home draws one column, then moves every card into two once the app starts, which makes each card
         // anew. The two columns are what a laptop reader sees, so they are what is measured and pictured.
         if (path === '/' && width >= 1100) await expect(page.locator('[data-home-wide]')).toBeVisible({ timeout: 30_000 });
-        await expect(chart(page).first()).toBeVisible({ timeout: 30_000 });
+        await expect(before(page).first()).toBeVisible({ timeout: 30_000 });
         if (!noMap) await expect(page.locator(`${MAP}:visible`).first()).toBeVisible();
         await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => undefined);
         // The library keeps a theme of its own, and starts dark whatever the reader chose.
         if (path === '/visual-library') await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: theme }).click();
         await open?.(page);
+        await expect(chart(page).first()).toBeVisible();
         await expectNoCrash(page);
         await expect(page.locator('html[data-theme="light"]'), `the page is not in ${theme}`).toHaveCount(theme === 'light' ? 1 : 0);
         expect(await page.evaluate(faults, 43.9)).toEqual([]);

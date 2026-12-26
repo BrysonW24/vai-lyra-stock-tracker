@@ -1,0 +1,7 @@
+{
+  "title": "Rising names keeps checking how its past picks went",
+  "highlights": [
+    "Lyra checks how past Rising names picks did in turns, a set number of companies a night, so the check always finishes. Each result is worked out the same way as before."
+  ],
+  "bump": "patch"
+}

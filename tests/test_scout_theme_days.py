@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+import logging
 import re
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -34,6 +36,7 @@ def stored(source: str, published: str, created: str, title: str = "A story") ->
 class _Query:
     def __init__(self, client, table):
         self.client, self.table, self.tests, self.keys, self.bounds, self.write = client, table, [], [], None, None
+        self.change = None
 
     def select(self, columns):
         return self
@@ -46,6 +49,14 @@ class _Query:
 
     def gte(self, column, value):
         return self._where(lambda row: row[column] is not None and row[column] >= value)
+
+    def is_(self, column, value):
+        assert value == "null"
+        return self._where(lambda row: row[column] is None)
+
+    def update(self, values, returning=None):
+        self.change = values
+        return self
 
     def in_(self, column, values):
         return self._where(lambda row: row[column] in values)
@@ -84,6 +95,11 @@ class _Query:
                     held.append({"stories": None, "themes": {}, "lists": None, "recounted": False, **row})
                 elif not keep:
                     old.update(row)
+            return SimpleNamespace(data=[])
+        if self.change:
+            for row in held:
+                if all(test(row) for test in self.tests):
+                    row.update(self.change)
             return SimpleNamespace(data=[])
         rows = sorted((r for r in held if all(test(r) for test in self.tests)), key=lambda r: [r[k] for k in self.keys])
         return SimpleNamespace(data=rows[slice(*self.bounds)] if self.bounds else rows)
@@ -159,6 +175,7 @@ def test_the_nightly_run_counts_the_week_by_theme_and_leaves_an_unread_day_missi
         ],
         days=[
             {"day": "2026-12-10", "source_id": NASA, "newest_on": "2026-12-10", **done},
+            {"day": "2026-12-10", "source_id": td.ALL_FEEDS, "newest_on": "2026-12-10", **done},
             {"day": "2026-12-22", "source_id": NASA, "newest_on": "2026-12-22", **done, "stories": 0},
             {"day": "2026-12-23", "source_id": NASA, "newest_on": "2026-12-22", **done, "stories": None, "lists": None},
         ],
@@ -247,6 +264,114 @@ def test_changed_lists_recount_what_is_stored_and_keeps_which_days_were_really_r
     td.record(client, today, NOW, count=True, held_days=90)
     row = client.day("2026-12-01", NASA)
     assert (row["stories"], row["lists"], row["recounted"]) == (1, LISTS, False)
+
+
+def test_a_long_stop_is_made_good_and_a_saved_number_is_never_changed(caplog):
+    caplog.set_level(logging.INFO)
+
+    def row(day, source, stories):
+        return {"day": day, "source_id": source, "newest_on": day, "stories": stories, "themes": {},
+                "lists": None if stories is None else LISTS, "recounted": False}
+
+    client = _Client(
+        stories=[
+            stored(CISA, "2026-12-07", "2026-12-07"),  # its day's total is saved without it
+            stored(ROBOHUB, "2026-12-08", "2026-12-08"),  # its day has a saved row, and Robohub was not marked read
+            stored(NASA, "2026-12-09", "2026-12-09"),  # its day was marked read and never counted
+            stored(NASA, "2026-12-10", "2026-12-10", "NASA awards launch services contract for lunar lander"),
+            stored(NASA, "2026-12-11", "2026-12-12"),  # read on the 12th; nothing says anyone read on the 11th
+            stored(NASA, "2026-09-20", "2026-09-20"),  # further back than stories are kept
+        ],
+        days=[
+            row("2026-12-07", NASA, 5), row("2026-12-07", td.ALL_FEEDS, 5), row("2026-12-07", CISA, None),
+            row("2026-12-08", NASA, 3), row("2026-12-08", td.ALL_FEEDS, 3),
+            row("2026-12-09", NASA, None), {**row("2026-12-09", CISA, None), "newest_on": "2026-12-05"},
+        ],
+    )
+    saved = copy.deepcopy(client.tables[td.TABLE][:5])
+    today = [item(NASA, "2026-12-24T09:00:00+00:00")]
+    client.store(today, "2026-12-24")
+    # Today and its total, the added day and its total, and the empty day's two counts and its total.
+    assert td.record(client, today, NOW, count=True, held_days=90) == 7
+    assert client.tables[td.TABLE][:5] == saved
+    counts = {(r["day"], r["source_id"]): (r["stories"], r["recounted"]) for r in client.tables[td.TABLE][5:] if r["day"] < "2026-12-18"}
+    assert counts == {
+        ("2026-12-09", NASA): (1, False), ("2026-12-09", CISA): (0, False), ("2026-12-09", td.ALL_FEEDS): (1, False),
+        ("2026-12-10", NASA): (1, True), ("2026-12-10", td.ALL_FEEDS): (1, True),
+    }
+    assert client.day("2026-12-10", NASA)["themes"] == {"space-economy": 1}
+    assert client.day("2026-12-09", CISA)["lists"] == LISTS  # the table refuses a count without its lists
+    assert "days added 1 (2026-12-10); empty counts filled 2; days finished with their total 1 (2026-12-09); days left missing 79" in caplog.text
+    assert "empty counts left 1" in caplog.text
+    # The next night finds nothing more to do, and changes nothing.
+    before = copy.deepcopy(client.tables[td.TABLE])
+    assert td.record(client, today, NOW, count=True, held_days=90) == 2
+    assert client.tables[td.TABLE] == before
+
+
+def test_a_saved_nought_is_kept_and_a_day_whose_stories_are_gone_stays_empty(caplog):
+    caplog.set_level(logging.INFO)
+
+    def row(day, source, stories, newest):
+        return {"day": day, "source_id": source, "newest_on": newest, "stories": stories, "themes": {},
+                "lists": None if stories is None else LISTS, "recounted": False}
+
+    client = _Client(
+        stories=[
+            stored(CISA, "2026-12-07", "2026-12-20"),  # turned up after its feed's nought was saved
+            stored(NASA, "2026-12-08", "2026-12-08"),
+            stored(NASA, "2026-12-09", "2026-12-09"),
+        ],
+        days=[
+            row("2026-12-07", CISA, 0, "2026-12-01"), row("2026-12-07", td.ALL_FEEDS, 0, "2026-12-01"),
+            row("2026-12-08", NASA, None, "2026-12-08"), row("2026-12-08", CISA, 0, "2026-12-01"),
+            # CISA had a story on the 9th and none is stored now: NASA's count could be made, the day's total could not.
+            row("2026-12-09", NASA, None, "2026-12-09"), row("2026-12-09", CISA, None, "2026-12-09"),
+            row("2026-09-01", NASA, None, "2026-09-01"),  # its stories were deleted long ago
+        ],
+    )
+    td.add_missed_days(client, date(2026, 12, 24), held_days=90)
+    assert client.day("2026-12-07", CISA)["stories"] == 0 and client.day("2026-12-07", td.ALL_FEEDS)["stories"] == 0
+    assert client.day("2026-12-08", NASA)["stories"] == 1 and client.day("2026-12-08", td.ALL_FEEDS)["stories"] == 1
+    assert client.day("2026-12-08", CISA)["stories"] == 0
+    assert all(client.day(*key)["stories"] is None for key in (("2026-12-09", NASA), ("2026-12-09", CISA), ("2026-09-01", NASA)))
+    assert client.day("2026-12-09", td.ALL_FEEDS) is None
+    assert "empty counts filled 1; days finished with their total 1 (2026-12-08)" in caplog.text and "empty counts left 3" in caplog.text
+
+
+def test_a_fill_cut_short_before_the_total_is_finished_the_next_night(monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
+    empty = {"stories": None, "themes": {}, "lists": None, "recounted": False}
+    client = _Client(
+        stories=[stored(NASA, day, day) for day in ("2026-12-09", "2026-12-10")],
+        days=[{**empty, "day": day, "source_id": NASA, "newest_on": day} for day in ("2026-12-09", "2026-12-10")],
+    )
+    with monkeypatch.context() as broken:
+        broken.setattr(_Query, "upsert", lambda *args, **how: (_ for _ in ()).throw(RuntimeError("cut off")))
+        with pytest.raises(RuntimeError):
+            td.add_missed_days(client, date(2026, 12, 24), held_days=90)
+    assert client.day("2026-12-09", NASA)["stories"] == 1 and client.day("2026-12-09", td.ALL_FEEDS) is None
+    assert td.add_missed_days(client, date(2026, 12, 24), held_days=90) == 2
+    assert [client.day(day, td.ALL_FEEDS)["stories"] for day in ("2026-12-09", "2026-12-10")] == [1, 1]
+    assert [client.day(day, NASA)["stories"] for day in ("2026-12-09", "2026-12-10")] == [1, 1]
+    assert "empty counts filled 0; days finished with their total 2 (2026-12-09, 2026-12-10)" in caplog.text
+
+
+def test_a_count_saved_while_the_empty_ones_are_filled_is_left_as_it_is(monkeypatch):
+    empty = {"newest_on": "2026-12-09", "stories": None, "themes": {}, "lists": None, "recounted": False}
+    client = _Client(
+        stories=[stored(NASA, "2026-12-09", "2026-12-09")],
+        days=[{**empty, "day": "2026-12-09", "source_id": NASA}],
+    )
+    read_stories = td.stored_stories
+
+    def meanwhile(*args):
+        client.day("2026-12-09", NASA).update(stories=8, lists="2-other")
+        return read_stories(*args)
+
+    monkeypatch.setattr(td, "stored_stories", meanwhile)
+    td.add_missed_days(client, date(2026, 12, 24), held_days=90)
+    assert (client.day("2026-12-09", NASA)["stories"], client.day("2026-12-09", NASA)["lists"]) == (8, "2-other")
 
 
 def test_the_version_moves_when_any_list_does(monkeypatch):

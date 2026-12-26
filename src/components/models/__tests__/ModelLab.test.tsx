@@ -11,7 +11,7 @@ import type { EmergingWinnerQueue } from '@/lib/emerging-winner/types';
  * into the honest execution view (which states plainly the classifier is trained on real historical
  * outcomes over a survivor-biased corpus and is not switched on), and the technical catalogue is
  * reachable behind the Models and methods row rather than being the front door. The question is
- * five rows that each open a sheet (learn-model-lab.html).
+ * five rows that each open a sheet (learn-model-lab.html), behind "Change the question".
  */
 
 // The lab's own Back is a button that asks the router to step back.
@@ -62,9 +62,13 @@ function renderLab() {
 /** A row of the question: its button is named by the row's name, then what is chosen ("Model, Emerging Winner"). */
 const row = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name},`) });
 
+/** The five rows wait behind one. */
+const changeQuestion = () => fireEvent.click(screen.getByRole('button', { name: /^Change the question/ }));
+
 describe('ModelLab', () => {
   it('renders the page, the question as five rows and the menu rows', () => {
     renderLab();
+    changeQuestion();
     expect(screen.getByRole('heading', { level: 1, name: 'Model Lab' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'The question' })).toBeTruthy();
     for (const name of ['Model', 'Outcome', 'Theme', 'Universe', 'Data sources']) expect(row(name)).toBeTruthy();
@@ -98,6 +102,7 @@ describe('ModelLab', () => {
 
   it('offers the four runnable models with their true availability in the Model sheet', () => {
     renderLab();
+    changeQuestion();
     fireEvent.click(row('Model'));
     const list = screen.getByRole('listbox', { name: 'Model' });
     for (const name of ['Oversold Recovery', 'Emerging Winner', 'Historical Analogue', 'Risk Gate Review']) {
@@ -109,6 +114,7 @@ describe('ModelLab', () => {
 
   it('shows a Planned outcome but never lets it arm a run', () => {
     renderLab();
+    changeQuestion();
     fireEvent.click(row('Model'));
     fireEvent.click(screen.getByRole('option', { name: /Oversold Recovery/ }));
     fireEvent.click(row('Outcome'));
@@ -127,6 +133,7 @@ describe('ModelLab', () => {
 
   it('keeps every control behind its row: theme chips, universe, ticker, refine and the sources', () => {
     renderLab();
+    changeQuestion();
     fireEvent.click(row('Universe'));
     expect(screen.getByRole('listbox', { name: 'Universe' })).toBeTruthy();
     expect(screen.getByLabelText('Ticker symbol (optional)')).toBeTruthy();

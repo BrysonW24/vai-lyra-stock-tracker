@@ -1,0 +1,8 @@
+{
+  "title": "See where your next alert fires",
+  "highlights": [
+    "The alerts sheet now draws the last 30 days of prices and shades the prices where the next alert fires.",
+    "Only alerts that are really sent are drawn, with their names beside the chart and not over the line."
+  ],
+  "bump": "minor"
+}

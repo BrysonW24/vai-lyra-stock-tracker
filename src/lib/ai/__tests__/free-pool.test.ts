@@ -32,7 +32,7 @@ import MODEL_POOL from '@/lib/ai/model-pool.json';
 import { CircuitOpenError, complete, providerBreakerStatus, reasoningExtras, resetProviderBreakersForTests } from '../gateway';
 import { resetRateLimits } from '@/lib/ratelimit';
 import { loadPoolTally, resetPoolTallyForTests } from '../pool-tally';
-import { chargeFreeCaps, completeFromPool, DEFAULT_POOL, freePoolAvailable, isReasoningModel, parsePool, poolTargets, resetFreePoolForTests } from '../free-pool';
+import { chargeFreeCaps, completeFromPool, DEFAULT_POOL, freeDaySpent, freePoolAvailable, isReasoningModel, parsePool, poolTargets, resetFreePoolForTests } from '../free-pool';
 
 const NOW = Date.parse('2026-11-06T03:00:00Z');
 
@@ -473,6 +473,27 @@ describe('the free caps', () => {
     expect(await chargeFreeCaps('ip:1.1.1.1', NOW)).toEqual({ ok: true });
     expect(await chargeFreeCaps('ip:2.2.2.2', NOW)).toEqual({ ok: true });
     expect(await chargeFreeCaps('ip:3.3.3.3', NOW)).toMatchObject({ ok: false, reason: 'free_pool_exhausted' });
+  });
+
+  it('knows the day is spent without spending any of it, until 00:00 UTC', async () => {
+    vi.stubEnv('LYRA_FREE_GLOBAL_PER_DAY', '2');
+    await chargeFreeCaps('ip:1.1.1.1', NOW);
+    for (let asked = 0; asked < 5; asked += 1) expect(await freeDaySpent(NOW)).toBe(false);
+    expect(await chargeFreeCaps('ip:2.2.2.2', NOW)).toEqual({ ok: true });
+    expect(await freeDaySpent(NOW)).toBe(true);
+    expect(await freeDaySpent(Date.parse('2026-11-06T23:59:59Z'))).toBe(true);
+    expect(await freeDaySpent(Date.parse('2026-11-07T00:00:01Z'))).toBe(false);
+  });
+
+  it('does not say the day is spent for one reader\'s own share, or when the count cannot be read', async () => {
+    vi.stubEnv('LYRA_FREE_PER_DAY', '1');
+    await chargeFreeCaps('user-1', NOW);
+    expect(await chargeFreeCaps('user-1', NOW)).toMatchObject({ ok: false, reason: 'free_limit' });
+    expect(await freeDaySpent(NOW)).toBe(false);
+    vi.stubEnv('LYRA_FREE_GLOBAL_PER_DAY', '1');
+    expect(await freeDaySpent(NOW)).toBe(true);
+    redis.configured = false;
+    expect(await freeDaySpent(NOW)).toBe(false);
   });
 
   it('still caps when Redis is not there, from this instance alone', async () => {

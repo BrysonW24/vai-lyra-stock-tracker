@@ -1,5 +1,5 @@
 import { Sentences } from '@/components/Sentences';
-import { priceFrom, priceLines } from '@/lib/price-context';
+import { othersFrom, priceFrom, priceLines } from '@/lib/price-context';
 import { getPriceContext } from '@/lib/price-context-live';
 
 /** What the price asks of the business, beside the other scanned names. Nothing at all when it cannot be compared. */
@@ -11,7 +11,7 @@ export async function PriceAgainstOthers({ symbol }: { symbol: string }) {
   return (
     <section aria-label="Price against other names" className="mt-3 text-sub text-ink-2" data-testid="price-against-others">
       <Sentences headline={headline} lines={lines} headlineClassName="text-ink" />
-      {from ? <p className="mt-1 text-xs text-ink-3">{from}; the other names as last stored</p> : null}
+      {from ? <p className="mt-1 text-xs text-ink-3">{from}; {othersFrom(context)}</p> : null}
     </section>
   );
 }

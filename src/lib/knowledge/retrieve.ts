@@ -23,6 +23,12 @@ export interface KnowledgeChunk {
   text: string;
 }
 
+/** What a reader is told the guide is called. The file it lives in means nothing to them. */
+const noFileName = (text: string): string => text.replace(/^[\w-]+\.md - /, '');
+/** The title and the section, as an entry's label. A guide's first section is headed by its title, so both are cleaned. */
+export const guideLabel = ({ docTitle, heading }: Pick<KnowledgeChunk, 'docTitle' | 'heading'>): string =>
+  `[${noFileName(docTitle)} - ${noFileName(heading)}]`;
+
 export interface KnowledgeHit extends KnowledgeChunk {
   score: number;
 }
@@ -199,7 +205,7 @@ export function buildKnowledgeBlock(query: string): string {
   if (hits.length === 0) return '';
 
   const lines: string[] = [
-    'KNOWLEDGE (part of your grounded context - facts from Lyra\'s own documentation; use ONLY if relevant to the question, and name the source doc when you draw on it):',
+    'KNOWLEDGE (part of your grounded context - facts from Lyra\'s own documentation; use ONLY if relevant to the question, and when you draw on one name the guide by its title, never a file name or path):',
   ];
   let used = lines[0].length;
   for (const hit of hits) {
@@ -208,7 +214,7 @@ export function buildKnowledgeBlock(query: string): string {
       const cut = text.lastIndexOf(' ', MAX_CHUNK_CHARS);
       text = `${text.slice(0, cut > 0 ? cut : MAX_CHUNK_CHARS)} ...`;
     }
-    const entry = `[${hit.source} - ${hit.heading}] ${text}`;
+    const entry = `${guideLabel(hit)} ${text}`;
     if (used + entry.length > MAX_BLOCK_CHARS) break;
     lines.push(entry);
     used += entry.length;

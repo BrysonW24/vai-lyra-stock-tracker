@@ -123,12 +123,12 @@ test('signed in: the goal card\'s own idea, bought in two taps, and Did it pay n
     // The card offers the trade itself, not a way to the stock page.
     await expect(next.getByRole('link', { name: /to try it with pretend money$/ })).toHaveCount(0);
     await press.scrollIntoViewIfNeeded();
-    await pictures(page, info, 'goal-card-idea', { keepsLayout: true });
+    await pictures(page, info, 'goal-card-idea');
     await started(press);
     await press.click();
     await expect(page).toHaveURL(/\/$/);
     await expect(sheet(page).getByText('What could go wrong')).toBeVisible();
-    await pictures(page, info, 'goal-card-sheet', { keepsLayout: true });
+    await pictures(page, info, 'goal-card-sheet');
   });
 
   await test.step('second tap: bought with pretend money, and kept as started from the goal card', async () => {
@@ -190,7 +190,7 @@ test('Look around: the same idea and its evidence, and a plain ask to sign in be
   expect(await tradesKept(), 'a visitor bought something').toEqual(['NVDA']);
 
   await page.goto('/track-record#pretend-trades');
-  await expect(page.getByRole('heading', { name: 'How past signals did' }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Track Record' }).first()).toBeVisible();
   await page.waitForLoadState('networkidle');
   await expect(page.getByText('Your pretend trades')).toHaveCount(0);
   await expectNoCrash(page);

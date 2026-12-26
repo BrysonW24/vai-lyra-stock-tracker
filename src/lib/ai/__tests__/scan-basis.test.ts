@@ -139,6 +139,11 @@ describe('the chat is given the screen it was opened from', () => {
     expect(cleanScreen('/trades')).toBe('/trades');
     expect(cleanScreen('/tickers/BRK.B')).toBe('/tickers/BRK.B');
     expect(screenLine('/tickers/BRK.B')).toContain('BRK.B');
+    for (const page of ['/tickers/BHP.AX/more', '/tickers/BHP.AX/events', '/emerging-winners/BHP.AX', '/small-caps/bhp.ax', '/ipos/BHP.AX']) {
+      expect(cleanScreen(page)).toBe(page);
+      expect(screenLine(page)).toContain('the page for BHP.AX');
+    }
+    expect(cleanScreen('/tickers/BHP.AX/other')).toBeNull();
     expect(cleanScreen('/trades.x')).toBeNull();
     for (const bad of ['https://evil.example/x', '//evil', '/a b', '/<script>', 42, null, '/' + 'x'.repeat(80)]) expect(cleanScreen(bad)).toBeNull();
     expect(screenLine(null)).toBe('');

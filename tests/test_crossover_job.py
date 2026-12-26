@@ -1,9 +1,13 @@
 """Row 526: the nightly job turns stored rows into readings, the engine finds crossovers, the table is rewritten."""
 from datetime import date, timedelta
 
+import pytest
+
 from workers.crossover.engine import Weight
 from workers.crossover.main import load_readings, record, to_row, window_reading
 from workers.crossover.engine import find_crossovers, Source
+from workers.stock_scanner.same_company import AnotherCompany
+from workers.stock_scanner.splits import YahooSplits
 
 TODAY = date(2026, 12, 11)
 SRC = [Source("Example", "https://example.org/a", "2026-12-10T00:00:00Z")]
@@ -80,6 +84,52 @@ def test_this_weeks_contract_list_does_not_count_an_award_twice():
             return type("R", (), {"data": self.rows})()
 
     award = {"id": "usa-1", "kind": "contract", "tickers": ["LMT"], "award_date": TODAY.isoformat(), "source_url": "https://example.org/a"}
-    client = type("C", (), {"table": lambda _self, name: Rows([award, {**award, "id": "new-1", "kind": "new_contract"}] if name == "gov_awards" else [])})()
+    client = type("C", (), {"table": lambda _self, name: Rows([award, {**award, "id": "new-1", "kind": "new_contract"}, {**award, "id": "small-1", "kind": "small_contract"}] if name == "gov_awards" else [])})()
     _, weights = load_readings(client, TODAY, {})
     assert len(weights["LMT"]) == 1
+
+
+class _Tables:
+    """Each table's own rows, whatever is asked of it."""
+
+    def __init__(self, tables):
+        self.tables = tables
+
+    def table(self, name):
+        class Rows:
+            def __getattr__(_self, _name):
+                return lambda *a, **k: _self
+
+            def execute(_self):
+                return type("R", (), {"data": self.tables.get(name, [])})()
+
+        return Rows()
+
+
+@pytest.mark.parametrize(
+    ("answer", "names", "counted"),
+    [
+        (None, "Coca-Cola", True),  # the same company, or allowed again after a wrong refusal
+        (AnotherCompany("KO"), "Coca-Cola", False),
+        (RuntimeError("timed out"), "Coca-Cola", False),  # not checked, so not counted as sure
+        (None, None, False),  # no saved name to compare with
+    ],
+)
+def test_an_ex_dividend_notice_counts_only_for_a_ticker_known_to_be_the_same_company(monkeypatch, answer, names, counted):
+    asked = []
+
+    def splits(_self, symbol):
+        asked.append(symbol)
+        if answer:
+            raise answer
+        return []
+
+    monkeypatch.setattr(YahooSplits, "splits", splits)
+    row = {"tickers": ["KO"], "source_name": "Example", "source_url": "https://example.org/a", "read_at": "2026-12-10T00:00:00Z"}
+    moves = [{**row, "id": f"m{n}", "subject": "KO", "session_date": day.isoformat()} for n, day in enumerate(days_with_burst(8))]
+    notice = {**row, "id": "x", "subject": "ex-dividend:KO", "session_date": TODAY.isoformat()}
+    old = {**notice, "id": "y", "tickers": ["PEP"], "subject": "ex-dividend:PEP", "session_date": (TODAY - timedelta(days=40)).isoformat()}
+    client = _Tables({"market_events": [*moves, notice, old], "stock_tickers": [{"symbol": "KO", "company_name": names}]})
+    [reading] = [r for r in load_readings(client, TODAY, {})[0] if r.subject == "KO"]
+    assert reading.text == f"{9 if counted else 8} in the last 14 days"  # the moves count either way
+    assert asked == (["KO"] if names else [])  # never an old notice

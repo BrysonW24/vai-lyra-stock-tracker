@@ -5,7 +5,6 @@
 import { describe, expect, it } from 'vitest';
 import vector from '../../../../contracts/updates/personalise-vector.json';
 import { itemFromPayload, type BriefingItem } from '@/lib/briefing';
-import { tierForMarketCapM } from '@/lib/preferences/size';
 import type { CapTier } from '@/lib/preferences/profile';
 import { personalise } from '../personalise';
 
@@ -17,17 +16,6 @@ const small = named('Small one', 'TINY');
 const mid = named('Mid one', 'MIDI');
 const sizes: Record<string, CapTier> = { MEGA: 'mega', TINY: 'small', MIDI: 'mid' };
 const sizeOf = (symbol: string): CapTier | null => sizes[symbol] ?? null;
-
-describe('tierForMarketCapM', () => {
-  it('maps US$ millions onto the chosen tiers and says nothing without a figure', () => {
-    expect(tierForMarketCapM(150)).toBe('micro');
-    expect(tierForMarketCapM(1_000)).toBe('small');
-    expect(tierForMarketCapM(5_000)).toBe('mid');
-    expect(tierForMarketCapM(50_000)).toBe('large');
-    expect(tierForMarketCapM(3_000_000)).toBe('mega');
-    expect([tierForMarketCapM(null), tierForMarketCapM(undefined), tierForMarketCapM(0), tierForMarketCapM(Number.NaN)]).toEqual([null, null, null, null]);
-  });
-});
 
 describe('the briefing orders by the sizes the reader chose', () => {
   const order = [big, small, mid];

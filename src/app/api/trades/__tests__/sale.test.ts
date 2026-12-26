@@ -1,6 +1,7 @@
 /** A sale the reader says they made reaches the database as typed, with its own undo. Nothing here places an order. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NextRequest } from 'next/server';
+import { NextRequest } from 'next/server';
+import { resetRateLimits } from '@/lib/ratelimit';
 
 type Answer = { data: Record<string, unknown> | null; error: { message: string; code: string } | null };
 const rpc = vi.hoisted(() => vi.fn(async (_name: string, _args: Record<string, unknown>): Promise<Answer> => ({ data: { id: 'log-9', side: 'sell' }, error: null })));
@@ -10,6 +11,8 @@ const stored = vi.hoisted(() => ({ side: 'sell' as string | undefined }));
 const book = vi.hoisted(() => ({
   lots: [{ quantity: 10, average_buy_price: 150, purchase_date: '2026-06-01' }] as Array<{ quantity: number; average_buy_price: number | null; purchase_date: string | null }>,
   history: { splits: [], dividends: [], closes: {} } as { splits: Array<{ date: string; factor: number; label: string }>; dividends: never[]; closes: Record<string, number>; splitsKnown?: boolean } | null,
+  /** The moment the split list had to be read from. */
+  from: [] as number[],
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -33,22 +36,27 @@ vi.mock('@/lib/market/quote', () => {
   return { lookupMarketQuote: quote, lookupMarketQuoteUncached: quote };
 });
 vi.mock('@/lib/messaging/next-step', () => ({ countTradeAfterMessage: async () => {} }));
-vi.mock('@/lib/market/corporate-actions', () => ({ readHoldingActions: async () => ({ NVDA: book.history }) }));
+vi.mock('@/lib/market/corporate-actions', () => ({ readHoldingActions: async (_symbols: string[], _now: number, _fetch: unknown, from = 0) => (book.from.push(from), { NVDA: book.history }) }));
 
 import { DELETE, POST } from '../route';
 
+const asked = (body: unknown, method = 'POST') => new NextRequest('http://lyra.test/api/trades', { method, body: JSON.stringify(body) });
+
 type Reply = { ok: boolean; error?: string; code?: string; data?: Record<string, unknown> };
 const send = async (call: typeof POST, body: Record<string, unknown>) => {
-  const res = await call({ json: async () => body } as unknown as NextRequest);
+  const res = await call(asked(body, call === DELETE ? 'DELETE' : 'POST'));
   return { status: res.status, ...((await res.json()) as Reply) };
 };
 const sell = (body: Record<string, unknown> = {}) => send(POST, { side: 'sell', symbol: 'NVDA', shares: 4, price: 180.5, ...body });
+const raw = (route: typeof POST, body: unknown) => route(asked(body, route === DELETE ? 'DELETE' : 'POST'));
 
 beforeEach(() => {
+  resetRateLimits();
   rpc.mockClear();
   stored.side = 'sell';
   book.lots = [{ quantity: 10, average_buy_price: 150, purchase_date: '2026-06-01' }];
   book.history = { splits: [], dividends: [], closes: {} };
+  book.from = [];
 });
 
 describe('POST /api/trades with a sale', () => {
@@ -57,6 +65,14 @@ describe('POST /api/trades with a sale', () => {
     expect(res.ok).toBe(true);
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc.mock.calls[0]).toEqual(['log_sell_trade', { p_symbol: 'NVDA', p_quantity: 4, p_fill_price: 180.5, p_source: 'chat', p_raw_text: null, p_currency: 'USD', p_fee: 9.5, p_traded_on: '2026-12-01' }]);
+  });
+
+  it('checks a list of splits read now, never one kept from earlier in the day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T16:00:00Z'));
+    await sell({ tradedOn: '2026-12-07', timezone: 'America/New_York' });
+    vi.useRealTimers();
+    expect(book.from).toEqual([Date.parse('2026-12-07T16:00:00Z')]);
   });
 
   it("leaves out a fee that was not typed, and sends the reader's own today when no day was", async () => {
@@ -183,5 +199,35 @@ describe('DELETE /api/trades', () => {
     stored.side = undefined;
     await send(DELETE, { id: 'log-2' });
     expect(rpc.mock.calls.map(([name]) => name)).toEqual(['undo_trade_log', 'undo_trade_log']);
+  });
+});
+
+describe('limits on the trade log route', () => {
+  it('lets one person log or undo thirty times a minute, then changes nothing and says when to try again', async () => {
+    for (let i = 0; i < 30; i += 1) expect((await sell()).ok).toBe(true);
+    rpc.mockClear();
+    const over = await raw(POST, { side: 'sell', symbol: 'NVDA', shares: 4, price: 180.5 });
+    expect(over.status).toBe(429);
+    expect(Number(over.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(((await over.json()) as Reply).code).toBe('too_many');
+    expect((await send(DELETE, { id: 'log-9' })).status).toBe(429);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('refuses a body bigger than one trade could be, and one that is not a trade at all, saving nothing', async () => {
+    expect((await sell({ rawText: 'x'.repeat(20_000) })).status).toBe(413);
+    expect((await raw(POST, 'sell everything')).status).toBe(400);
+    expect((await raw(DELETE, null)).status).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('keeps no more than 2,000 characters of the typed sentence and 40 of where it came from', async () => {
+    await sell({ rawText: 'sold '.repeat(600), source: 's'.repeat(90) });
+    const args = rpc.mock.calls[0][1] as { p_raw_text: string; p_source: string };
+    expect(args.p_raw_text).toHaveLength(2000);
+    expect(args.p_source).toBe('s'.repeat(40));
+    rpc.mockClear();
+    await sell({ source: { not: 'text' } });
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_raw_text: null, p_source: 'chat' });
   });
 });

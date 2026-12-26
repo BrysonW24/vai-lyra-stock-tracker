@@ -41,7 +41,8 @@ describe('what Next for you reads', () => {
   it('a failed read is unknown, one by one or all at once', async () => {
     at.setup = { data: null, error: { code: 'x' } };
     at.sent = { status: 'unavailable' };
-    expect(await getNextReader()).toMatchObject({ setupDone: null, failedMessage: null });
+    // The pretend trades cannot be read here either: unknown, and never none.
+    expect(await getNextReader()).toMatchObject({ setupDone: null, failedMessage: null, testResults: null });
     at.broken = true;
     expect(await getNextReader()).toEqual({ reader: 'device', away: ['abc', 'def'], setupDone: null, failedMessage: null, limits: null });
   });

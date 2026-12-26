@@ -23,6 +23,7 @@ vi.mock('@/lib/data', async () => {
   return { getDashboardData: async (history?: { receive?: (read: unknown) => void }) => (mocks.data.series && history?.receive?.(mocks.data.series), { ...demoDashboardData, signals: signals(), ...visitor(), ...(mocks.data.mode === 'solo' ? { mode: 'solo' as const } : {}), latestRun: { ...demoDashboardData.latestRun, coverage: { listed: 62, scored: 9, priceOnly: 0 } } }) };
 });
 vi.mock('@/lib/calendar-live', () => ({ getCalendarEventsLive: async () => ({ events: [], source: 'live', unavailable: false }) }));
+vi.mock('@/lib/local-day-server', () => ({ savedZone: async () => null }));
 vi.mock('@/lib/retired-symbols', () => ({ isRetired: mocks.retired }));
 vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: mocks.quote }));
 vi.mock('@/lib/fundamentals-live', () => ({ getTickerFundamentals: mocks.figures }));
@@ -77,8 +78,8 @@ afterEach(() => {
 describe('More about a name', () => {
   it('names what each company row holds while it is shut, and never asks SEC for a shut row', async () => {
     await open();
-    expect(row('figures').textContent).toContain('Market cap $4.45T · P/E 52.3x');
-    expect(row('insider').textContent).toContain('2 sales in the last 90 days');
+    expect(row('figures').textContent).toContain('Market cap $4.45T · P/E 52.3x · stored 11 Dec 2026');
+    expect(row('insider').textContent).toContain('2 sales in the 90 days to 12 Dec 2026');
     expect(mocks.figures).toHaveBeenCalledOnce();
     expect(mocks.insiderKept).toHaveBeenCalledWith('AMD');
     expect(mocks.insider).not.toHaveBeenCalled();
@@ -98,7 +99,7 @@ describe('More about a name', () => {
   it('says more were not read when the scan cut its insider read short, shut and open', async () => {
     mocks.insiderKept.mockResolvedValue({ ...TWO_SALES, notRead: 3 });
     await open();
-    expect(row('insider').textContent).toContain('2 sales in the last 90 days, more not read');
+    expect(row('insider').textContent).toContain('2 sales in the 90 days to 12 Dec 2026, more not read');
     cleanup();
     mocks.insider.mockResolvedValue({ ...TWO_SALES, notRead: 3 });
     await open({ open: 'insider' });

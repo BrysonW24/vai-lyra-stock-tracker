@@ -1,0 +1,7 @@
+{
+  "title": "The figures behind the market read are kept a little longer",
+  "highlights": [
+    "If Lyra's shared store does not answer, the server keeps the figures it has just worked out for the daily market read for five minutes and uses them again."
+  ],
+  "bump": "patch"
+}

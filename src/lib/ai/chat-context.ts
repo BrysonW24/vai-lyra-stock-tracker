@@ -4,6 +4,8 @@
  * into a compact CONTEXT block for the copilot, and derives a response tone from the user's
  * onboarding profile. The model phrases; it never invents a number or gives advice.
  */
+import { priceDay } from '@/lib/today';
+import { exchangeDayOf } from '@/lib/price-as-of';
 import { currencyOf, isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes, onePerName, uniqueNames } from '@/lib/portfolio-totals';
 import { ipoGrounding } from '@/lib/ai/ipo-facts';
 import { calendarGrounding } from '@/lib/ai/calendar-facts';
@@ -12,7 +14,7 @@ import type { EconomyRead } from '@/lib/economy/types';
 import type { CalendarDataset } from '@/lib/calendar-live';
 import type { IpoDataset } from '@/lib/ipos-live';
 import { tradingCurrency } from '@/lib/fx';
-import type { DashboardData, SignalRow } from '@/types/scanner';
+import type { DashboardData, PortfolioHolding, SignalRow } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { SAMPLE_MACRO_LINE, catalystListLines, scanBasisLine, screenLine } from '@/lib/ai/scan-basis';
 import { dataSourceWords } from '@/lib/data-source-words';
@@ -23,8 +25,12 @@ import type { CloseSetups } from '@/lib/updates/solo-read';
 import { sessionLabel } from '@/lib/updates/view';
 import { derivePrimeSetups } from '@/lib/prime-setups';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
+import { coveredNameLines } from '@/lib/ai/covered-names';
 import { NEAR_LOW_PCT, RSI_BAND, VOLUME_CONFIRMS, rsiBandWord } from '@/lib/reading-words';
 import { formatCurrency, formatNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
+import { notedRisk, riskLine } from '@/lib/ai/small-company-risk';
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
+import { WATCHLIST_UNSEEN } from '@/lib/ai/watchlist-claims';
 import { THEME_COMPANIES, getTheme, getNodesForTheme, quarterEnded, fundStatusWords, type FundFilingsStatus, type StoredFundMove } from '@/lib/world-radar';
 import { buildEmergenceShortlist, LIFECYCLE_LABEL, REAL_BACKING_ONLY } from '@/lib/small-cap-lifecycle';
 import { companyChainPosition } from '@/lib/value-chain';
@@ -97,6 +103,12 @@ export function buildEmergenceGrounding(momentumBySymbol: Record<string, number>
       `- ${c.symbol} (${c.name}): ${LIFECYCLE_LABEL[c.stage]} stage in ${c.themeName}, emergence ${c.emergence.total}/100, ` +
         `backed by ${backers.length ? backers.join(' + ') : noFunds ? 'none disclosed (fund backing unknown)' : 'none disclosed'}${c.backing.heldBy?.length ? `; still held by ${c.backing.heldBy.slice(0, 3).map((h) => `${h.fund} (${quarterEnded(h.periodEnd)})`).join(', ')}, which is not a new buy` : ''}${materials ? `; upstream raw materials: ${materials}` : ''}.`,
     );
+  }
+  // The notes' own month, and what could go wrong with each: an answer that names one says its risk (small-company-risk.ts).
+  lines.push(`These stages and backers are from Lyra's notes of ${RESEARCH_AS_OF}, not from today.`);
+  for (const c of shortlist) {
+    const risk = notedRisk(c);
+    if (risk) lines.push(riskLine(risk));
   }
   return lines.join('\n');
 }
@@ -181,16 +193,8 @@ function inListingCurrency(symbol: string, value: number): string {
   return currency ? formatCurrency(value, currency) : `${value.toLocaleString('en-US', { maximumFractionDigits: 2 })} (exchange currency)`;
 }
 
-/** When a price was read, from its own record. Said plainly when the record carries no time. */
-function priceReadAt(stored: string | undefined): string {
-  const at = new Date(stored ?? '');
-  if (Number.isNaN(at.getTime())) return 'time of reading not stored';
-  const parts = new Intl.DateTimeFormat('en-AU', {
-    timeZone: 'Australia/Sydney', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(at);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
-  return `read ${part('day')} ${part('month')} ${part('year')}, ${part('hour')}:${part('minute')} Sydney time`;
-}
+/** The day behind a price, in the words every holding uses. Said plainly when it is not known. */
+const priceOf = (day: string | null): string => (day ? `price of ${day}` : 'the day of its price is not known');
 
 export type WatchLevel = 'adjusted' | 'before_split' | 'unavailable';
 
@@ -278,7 +282,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
         ? 'may not account for a share split, so no value, '
         : price === null || value === null
         ? 'no current price available, '
-        : `last scanned price ${inListingCurrency(holding.symbol, price)} (${priceReadAt(signal?.lastUpdated)}), value ${inListingCurrency(holding.symbol, value)}, `;
+        : `last scanned price ${inListingCurrency(holding.symbol, price)} (${priceOf(signal ? exchangeDayOf(signal) : null)}), value ${inListingCurrency(holding.symbol, value)}, `;
       lines.push(
         `- ${holding.symbol}: ${holding.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })} shares, ` +
           `${holding.averageBuyPrice > 0 ? `average ${inListingCurrency(holding.symbol, holding.averageBuyPrice)}` : 'no cost saved (so no gain or return is known)'}, ${priced}` +
@@ -344,8 +348,15 @@ function soloMarketLines(close: CloseSetups | null): string[] {
   ];
 }
 
-const signalLine = (s: SignalRow) =>
-  `- ${s.symbol}: ${scorePhrase(s.score, s.scoreDelta)}, RSI ${s.rsi.toFixed(1)} (${rsiBandWord(s.rsi).text}), MACD ${s.macdState}, vol ${formatVolumeRatio(s.volumeRatio)}, ${plainStatus(s.status)}`;
+const signalLine = (s: SignalRow, first = '') =>
+  `- ${s.symbol}: ${first}${scorePhrase(s.score, s.scoreDelta)}, RSI ${s.rsi.toFixed(1)} (${rsiBandWord(s.rsi).text}), MACD ${s.macdState}, vol ${formatVolumeRatio(s.volumeRatio)}, ${plainStatus(s.status)}`;
+
+/** What a holding is worth, its gain, its weight and the day of the price behind them, in the words both HOLDINGS and the line of a name asked about use. */
+function holdingFigures(h: PortfolioHolding, cardOwnsBook: boolean): string {
+  const weight = !cardOwnsBook && Number.isFinite(h.portfolioWeight) ? `, weight ${Math.round(h.portfolioWeight)}%` : '';
+  const gain = hasCost(h) ? `${formatSignedPercent(h.unrealisedPnlPercent)}${splitCaveat(h)}` : NO_COST;
+  return `${cardOwnsBook ? `P/L ${gain}` : `${formatCurrency(h.marketValue, currencyOf(h))} (${gain})`}${weight}, ${priceOf(priceDay(h))}`;
+}
 
 /** The day's move with its day, then the reasons its card shows, from the same function, so Ask and the card agree. */
 function moveAndReasons(s: SignalRow, solo: boolean): string {
@@ -357,17 +368,21 @@ function moveAndReasons(s: SignalRow, solo: boolean): string {
 /**
  * The scan row of each name the question is about. TOP SIGNALS is only the eight highest, so any other scanned
  * name reached the model with no score at all, and it gave another figure about that name as its score.
+ * A name the reader holds starts with their own figures: "How is my holding doing?" was answered from this line with
+ * the score alone. `held` is their saved book, never the sample one; a book kept on the device has its own block.
  */
-function askedNameLines(signals: SignalRow[], asked: string[], solo: boolean): string[] {
+function askedNameLines(signals: SignalRow[], asked: string[], solo: boolean, held: PortfolioHolding[], cardOwnsBook: boolean): string[] {
   const rows = asked.flatMap((symbol) => signals.find((s) => s.symbol === symbol) ?? []);
   if (rows.length === 0) return [];
+  const mine = new Map(onePerName(held).map((h) => [h.symbol, h]));
   return [
     "NAMES ASKED ABOUT, OR WHOSE PAGE IS OPEN (this score is the one on the name's own page and on the card under your answer; no other figure out of 100 is its score):",
     ...rows.map((s) => {
       const parts = buildScoreBreakdown(s.scoreBreakdown).filter((part) => part.value !== null);
-      return `${signalLine(s)}${isKnown(s.score) && parts.length ? `. Points: ${parts.map((part) => `${part.label} ${part.value} of ${part.max}`).join(', ')}` : ''}. ${moveAndReasons(s, solo)}`;
+      const holding = mine.get(s.symbol);
+      return `${signalLine(s, holding ? `the reader holds it, ${holdingFigures(holding, cardOwnsBook)}, ` : '')}${isKnown(s.score) && parts.length ? `. Points: ${parts.map((part) => `${part.label} ${part.value} of ${part.max}`).join(', ')}` : ''}. ${moveAndReasons(s, solo)}`;
     }),
-    "A name with reasons is one to watch: Home's Ones to watch list and its own page show those reasons, so give them when asked why it is there. Lyra does not know why a price moved: give the move, say so, and never say a dated item caused it.",
+    "A name with reasons is one to watch: Home's Ones to watch list and its own page show those reasons, so give them when asked why it is there. Lyra does not know why a price moved: give the move, say so, and never say a dated item caused it or did not.",
   ];
 }
 
@@ -389,6 +404,9 @@ export function buildGrounding(
     economyRead = null,
     deviceNames = [],
     asked = [],
+    signedOut = false,
+    shortlist = true,
+    typed = '',
   }: {
     cardOwnsBook?: boolean;
     screen?: string | null;
@@ -407,6 +425,12 @@ export function buildGrounding(
     deviceNames?: string[];
     /** The scanned names the question is about (askedNames), each given with its own scan row. */
     asked?: string[];
+    /** Accounts are on and nobody is signed in: what the reader holds or watches is not known, which is not the same as none. */
+    signedOut?: boolean;
+    /** False leaves the small-company shortlist out, for a question that has no use for it (shortlistNeeded). */
+    shortlist?: boolean;
+    /** What the reader asked, so the names in it are looked up among every name covered (covered-names.ts). */
+    typed?: string;
     /** Positions from stored SEC filings. Without them the grounding makes no claim about fund backing. */
     fundMoves?: StoredFundMove[];
     /** Whether those filings could be read: 'failed' and 'not-connected' mean fund backing is unknown, not absent. */
@@ -428,13 +452,15 @@ export function buildGrounding(
     lines.push(...(soloMode ? soloMarketLines(closeSetups) : [SAMPLE_MACRO_LINE]));
   } else if (market) {
     const pct = (v: number | null) => (v === null ? null : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
+    // Each figure with its exchange's own day: on a Saturday, or after a US holiday, none of them is today's.
+    const on = (day?: string) => (day ? ` on ${day}` : ' (day not stored)');
     const macroBits = [
       `regime ${market.regime.replace('_', ' ')}`,
-      market.vixPrice !== null ? `VIX ${market.vixPrice.toFixed(1)}${pct(market.vixChangePct) ? ` (${pct(market.vixChangePct)})` : ''}` : null,
+      market.vixPrice !== null ? `VIX ${market.vixPrice.toFixed(1)}${pct(market.vixChangePct) ? ` (${pct(market.vixChangePct)})` : ''}${on(market.days?.vix)}` : null,
       market.fearGreedIndex !== null ? `Crypto Fear&Greed ${market.fearGreedIndex}${market.fearGreedLabel ? ` (${market.fearGreedLabel})` : ''}` : null,
-      market.yield10y !== null ? `10Y ${market.yield10y.toFixed(2)}%` : null,
-      market.sp500ChangePct !== null ? `S&P500 ${pct(market.sp500ChangePct)}` : null,
-      market.nasdaqChangePct !== null ? `Nasdaq ${pct(market.nasdaqChangePct)}` : null,
+      market.yield10y !== null ? `10Y ${market.yield10y.toFixed(2)}%${on(market.days?.yield_10y)}` : null,
+      market.sp500ChangePct !== null ? `S&P500 ${pct(market.sp500ChangePct)}${on(market.days?.sp500)}` : null,
+      market.nasdaqChangePct !== null ? `Nasdaq ${pct(market.nasdaqChangePct)}${on(market.days?.nasdaq)}` : null,
     ].filter(Boolean);
     lines.push(`MACRO (live hourly snapshot): ${macroBits.join(', ')}.`);
   }
@@ -446,6 +472,7 @@ export function buildGrounding(
   const economy = economyGrounding(screen, economyRead);
   if (economy) lines.push(economy);
 
+  const unseen = !soloMode && (signedOut || Boolean(data.lookAround));
   if (data.portfolio.length > 0) {
     const book = totalsByCurrency(data.portfolio)
       .map((t) => `${cardOwnsBook ? '' : `book ${formatCurrency(t.value, t.currency)}, `}P/L ${Number.isFinite(t.pnl) ? formatCurrency(t.pnl, t.currency) : 'not known, no cost saved'}`)
@@ -458,17 +485,16 @@ export function buildGrounding(
     if (noCost) lines.push(`${noCost} Say so when you state a gain.`);
     for (const h of onePerName(data.portfolio).slice(0, 12)) {
       const sig = sigBy.get(h.symbol);
-      const weight = !cardOwnsBook && Number.isFinite(h.portfolioWeight) ? `, weight ${Math.round(h.portfolioWeight)}%` : '';
       const unscanned = h.scanned === false ? ', not scanned (price only)' : '';
-      const gain = hasCost(h) ? `${formatSignedPercent(h.unrealisedPnlPercent)}${splitCaveat(h)}` : NO_COST;
-      const value = cardOwnsBook ? `P/L ${gain}` : `${formatCurrency(h.marketValue, currencyOf(h))} (${gain})`;
-      lines.push(`- ${h.symbol}: ${value}${weight}${unscanned}${sig ? `, ${scorePhrase(sig.score, sig.scoreDelta)}, ${plainStatus(sig.status)}` : ''}`);
+      lines.push(`- ${h.symbol}: ${holdingFigures(h, cardOwnsBook)}${unscanned}${sig ? `, ${scorePhrase(sig.score, sig.scoreDelta)}, ${plainStatus(sig.status)}` : ''}`);
     }
   } else {
-    lines.push('HOLDINGS: none added.');
+    lines.push(unseen ? 'HOLDINGS: not known, because this reader is not signed in and Lyra cannot see an account (never say they hold nothing).' : 'HOLDINGS: none added.');
   }
 
-  if (data.watchlist.length === 0) {
+  if (data.watchlist.length === 0 && unseen) {
+    lines.push(`${WATCHLIST_UNSEEN}, because this reader is not signed in and Lyra cannot see one (the names in TOP SIGNALS are the scan's: never call one a watchlist entry).`);
+  } else if (data.watchlist.length === 0) {
     lines.push("WATCHLIST: none added. The names in TOP SIGNALS are the scan's, not the reader's watchlist: never call one a watchlist entry.");
   } else {
     lines.push('WATCHLIST:');
@@ -489,7 +515,7 @@ export function buildGrounding(
   for (const s of topSignals) {
     lines.push(signalLine(s));
   }
-  lines.push(...askedNameLines(data.signals, asked, soloMode));
+  lines.push(...askedNameLines(data.signals, asked, soloMode, data.mode === 'supabase' && !soloMode ? data.portfolio : [], cardOwnsBook));
 
   // Every name the engine calls a strong setup - the same list and count the Updates page shows. The
   // prime list below is a stricter subset; "which names are strong" is answered from THIS list.
@@ -511,9 +537,8 @@ export function buildGrounding(
     );
   }
 
-  // Every scanned name, so "is NVDA covered?" is answered from the list and never from what fell outside the top eight.
-  const scannedSymbols = [...new Set([...data.signals.map((s) => s.symbol), ...(closeSetups?.covered ?? [])])].sort().slice(0, 200);
-  if (scannedSymbols.length > 0) lines.push(`SCANNED SYMBOLS (${scannedSymbols.length}): ${scannedSymbols.join(', ')}. A name on this list IS on the scan; only a name missing from it is not covered.`);
+  // Whether a name is covered is answered from this, never from what fell outside the top eight.
+  lines.push(...coveredNameLines(data, { closed: closeSetups?.covered, device: deviceNames, asked, typed }));
 
   const prime = derivePrimeSetups(data.signals).prime;
   if (prime.length > 0) {
@@ -549,7 +574,7 @@ export function buildGrounding(
   // /small-caps surface shows, grounded off the live scanner scores, plus the cross-signal
   // convergence intelligence (where multiple independent signals line up right now).
   const momentumBySymbol = knownScores(data.signals);
-  const emergence = buildEmergenceGrounding(momentumBySymbol, fundMoves, fundStatus);
+  const emergence = shortlist ? buildEmergenceGrounding(momentumBySymbol, fundMoves, fundStatus) : '';
   if (emergence) lines.push(emergence);
   const convergence = buildConvergenceGrounding(momentumBySymbol, now.getTime(), fundMoves, fundStatus);
   if (convergence) lines.push(convergence);

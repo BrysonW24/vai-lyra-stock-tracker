@@ -133,13 +133,6 @@ export function haveFromDevice(run: OnboardingState): OnboardingState {
   return { ...run, have, completedSteps: Array.from(new Set([...run.completedSteps, ...have.map((beat) => HAVE_STEP[beat])])) };
 }
 
-/** The markets what is held trades on, in words: "ASX", "US" or "ASX and US". */
-export function marketsHeld(symbols: string[]): string {
-  const asx = symbols.some((symbol) => code(symbol).endsWith('.AX'));
-  const us = symbols.some((symbol) => !code(symbol).endsWith('.AX'));
-  return asx && us ? 'ASX and US' : asx ? 'ASX' : 'US';
-}
-
 /**
  * A setup not yet finished, begun new or on Look around: what this device keeps is added to what is typed so far.
  * Done once a run, so a holding the person takes off the list is not put back when the page is opened again.

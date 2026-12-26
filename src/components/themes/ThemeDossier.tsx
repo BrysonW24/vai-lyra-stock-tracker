@@ -12,6 +12,7 @@ import { ScoreLabel } from '@/components/track-record/ScoreLabel';
 import { TickerLogo } from '@/components/TickerLogo';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { writtenDay } from '@/lib/local-day';
+import { noScoreReading, type NoScore } from '@/lib/no-score';
 import { noTickerPageWords, type TickerPageState } from '@/lib/scan-coverage';
 import {
   EXPOSURE_WORDS,
@@ -44,6 +45,8 @@ interface ThemeDossierProps {
   events: CapitalEvent[];
   /** Whether each company has a stock page to open. A symbol not named here was not read. */
   tickerPages?: Record<string, TickerPageState>;
+  /** The companies the last scan covered and could not score, by symbol. */
+  noScores?: Record<string, NoScore>;
   investors: Investor[];
   /** True when the stored filings could not be read: the hand-typed list is then NOT shown in their place. */
   investorsFailed?: boolean;
@@ -192,7 +195,7 @@ function quarterOf(periodEnd: string | undefined): string | null {
 /** How many companies show before Show all, as the render keeps the list short. */
 const TOP_COMPANIES = 5;
 
-export function ThemeDossier({ theme, backHref = '/themes', nodes, companies, events, tickerPages = {}, investors: allInvestors, investorsFailed = false, filingsConnected = true, scanFailed = false }: ThemeDossierProps) {
+export function ThemeDossier({ theme, backHref = '/themes', nodes, companies, events, tickerPages = {}, noScores = {}, investors: allInvestors, investorsFailed = false, filingsConnected = true, scanFailed = false }: ThemeDossierProps) {
   // Only managers whose filing is stored are shown, each with its quarter. A hand-typed list is never passed off as a filing.
   const investors = allInvestors.filter((i) => i.source === 'sec');
   const [openNode, setOpenNode] = useState<string | null>(null);
@@ -256,6 +259,7 @@ export function ThemeDossier({ theme, backHref = '/themes', nodes, companies, ev
           const open = openCompany === company.symbol;
           const what = nodeName(company);
           const tickerPage = tickerPages[company.symbol] ?? 'unread';
+          const noScore = noScores[company.symbol];
           return (
             <li key={company.symbol} className="border-b border-line last:border-b-0">
               <button
@@ -282,14 +286,14 @@ export function ThemeDossier({ theme, backHref = '/themes', nodes, companies, ev
                   {tickerPage === 'scanned' ? (
                     <Action quiet wide href={`/tickers/${encodeURIComponent(company.symbol)}`} prefetch={false}>Open {company.symbol}</Action>
                   ) : (
-                    <p className="text-sub text-ink-2">{noTickerPageWords(company.symbol, tickerPage)}</p>
+                    <p className="text-sub text-ink-2">{noTickerPageWords(company.symbol, tickerPage, noScore)}</p>
                   )}
                   <DetailBlock label="Why it matters" body={company.whyItMatters} tone="text-pending" />
                   <DetailBlock label="Evidence" body={company.evidenceSummary} tone="text-positive" />
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">The main parts of its score, each out of 100</p>
                     <div className="mt-1 space-y-1 text-sub">
-                      {scoreParts(company.score, scanFailed).map(({ label, value }) => <KeyValueLine key={label} label={label} value={value} />)}
+                      {scoreParts(company.score, scanFailed, noScore && noScoreReading(noScore)).map(({ label, value }) => <KeyValueLine key={label} label={label} value={value} />)}
                     </div>
                     {/* Momentum is the scan's own score, under the name this page gives it. */}
                     {company.score.momentumMeasured && <ScoreLabel />}

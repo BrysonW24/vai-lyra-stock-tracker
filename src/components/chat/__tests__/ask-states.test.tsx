@@ -214,6 +214,40 @@ describe('an answer', () => {
     expect(asked[1]).toEqual(['Which names are strongest today?', said, 'Tell me about the first one']);
   });
 
+  it('draws a small company with its risk in view, keeps the risk of one with no row, and sends the words back whole', async () => {
+    const line = "Risk for AAAA, from Lyra's notes of June 2026: one customer is most of its sales.";
+    const other = "Risk for DDDD, from Lyra's notes of June 2026: launches can slip by years.";
+    const text = `AAAA and DDDD won contracts.\n\n${line}\n${other}`;
+    const companies = [{ symbol: 'AAAA', company: 'Example Works', notScanned: true, reason: { fact: 'Example Agency: US$48m committed so far', source: 'Contract signed 4 Nov, USAspending' }, risk: { fact: 'Risk: one customer is most of its sales.', source: "Lyra's notes of June 2026" }, line }];
+    const asked = boot([{ ok: true, text, companies }, { ok: true, text: 'Noted.' }]);
+    await ask('What small companies stand out?');
+    expect(await screen.findByText('Risk: one customer is most of its sales.')).toBeTruthy();
+    for (const words of ['No price held', 'Not scanned', 'Example Agency: US$48m committed so far', 'Contract signed 4 Nov, USAspending', "Lyra's notes of June 2026"]) expect(screen.getByText(words)).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Risk for AAAA');
+    expect(document.body.textContent).toContain(other);
+    // No score is drawn, so none has a day.
+    expect(document.body.textContent).not.toMatch(/Lyra's scan|day not known/);
+    fireEvent.change(screen.getByLabelText('Message to Lyra'), { target: { value: 'And the first one?' } });
+    fireEvent.click(screen.getByLabelText('Send'));
+    await screen.findByText('Noted.');
+    expect(asked[1]).toEqual(['What small companies stand out?', text, 'And the first one?']);
+  });
+
+  it('says which close its scores are from', async () => {
+    boot([{ ok: true, text: 'ADBE scores 72.', rows: [{ symbol: 'ADBE', company: 'Adobe', score: 72, scoredDay: '2026-12-23' }] }]);
+    await ask('How is ADBE?');
+    expect(await screen.findByText("Score from Lyra's scan, at the Wed 23 Dec close.")).toBeTruthy();
+  });
+
+  it('leads a scanned small company with its price and move, and gives its score, price and risk each a source and day', async () => {
+    const companies = [{ symbol: 'AAAA', company: 'Example Works', score: 72, scoredDay: '2026-12-22', price: { price: 'US$9.10', move: { text: '+1.8% on Wednesday', tone: 'up' }, from: 'Yahoo Finance, Wed 23 Dec' }, risk: { fact: 'Risk: one customer is most of its sales.', source: "Lyra's notes of June 2026" } }];
+    boot([{ ok: true, text: 'AAAA is on the scan.', companies }]);
+    await ask('How is AAAA?');
+    expect(await screen.findByText('US$9.10')).toBeTruthy();
+    for (const words of ['+1.8% on Wednesday', 'Score 72', "Lyra's scan, at the Tue 22 Dec close", 'Price from Yahoo Finance, Wed 23 Dec.', "Lyra's notes of June 2026"]) expect(screen.getByText(words)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\bbuy\b/i);
+  });
+
   it('draws no chart when the reply carries none', async () => {
     boot([{ ok: true, text: 'ADBE scores 72.', rows: [{ symbol: 'ADBE', company: 'Adobe', score: 72 }] }]);
     await ask('How is ADBE?');
@@ -265,13 +299,13 @@ describe('the empty screen', () => {
     boot([], { authenticated: true });
     render(<ChatWidget open onClose={() => {}} />);
     const log = await screen.findByRole('log');
-    await screen.findByText("Answers come from today's scan and your book");
+    await screen.findByText("Answers come from Lyra's last scan and your book");
     expect(log.textContent).not.toMatch(/More questions|What can I do\?/);
     const more = screen.getByText('More questions').closest('details')!;
     expect(log.contains(more)).toBe(false);
     expect(more.open).toBe(false);
     // Behind the dock's source line, the last thing on the sheet: no row of its own (walk 21 Dec).
-    expect(screen.getByText("Answers come from today's scan and your book").closest('details')).toBe(more);
+    expect(screen.getByText("Answers come from Lyra's last scan and your book").closest('details')).toBe(more);
     expect(screen.getByText('More questions').closest('summary')).toBeNull();
     expect(more.nextElementSibling).toBeNull();
     // What can I do comes along, with its Telegram commands.
@@ -285,7 +319,7 @@ describe('the empty screen', () => {
     boot([], { authenticated: true });
     render(<ChatWidget open onClose={() => {}} />);
     const log = await screen.findByRole('log');
-    await screen.findByText("Answers come from today's scan and your book");
+    await screen.findByText("Answers come from Lyra's last scan and your book");
     const how = screen.getByText('How it works').closest('details')!;
     how.open = true;
     // The conversation keeps a floor that holds the box; the dock shrinks and scrolls instead.
@@ -317,7 +351,7 @@ describe('the empty screen', () => {
     render(<ChatWidget open onClose={() => {}} />);
     const link = (await screen.findAllByText('How it works')).pop()!;
     const line = link.parentElement!;
-    expect(line.textContent).toMatch(/^Answers come from today's scan(?: and your book)?\. Research, not advice\. How it works$/);
+    expect(line.textContent).toMatch(/^Answers come from Lyra's last scan(?: and your book)?\. Research, not advice\. How it works$/);
     expect(link.className).toContain('py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)]');
   });
 
@@ -328,7 +362,7 @@ describe('the empty screen', () => {
     });
     render(<ChatWidget open onClose={() => {}} />);
     const line = (await screen.findByText('How it works')).closest('summary')!;
-    expect(line.textContent).toBe("Answers come from today's scan. Research, not advice. How it works");
+    expect(line.textContent).toBe("Answers come from Lyra's last scan. Research, not advice. How it works");
     const link = screen.getByText('How Lyra works').closest('a')!;
     expect(link.getAttribute('href')).toBe('/account/how-it-works');
     expect(line.parentElement!.contains(link)).toBe(true);
@@ -350,11 +384,11 @@ describe('the source line', () => {
   it('names the book for a signed-in reader, whose book goes with the question, and not for a visitor', async () => {
     boot([], { authenticated: true });
     render(<ChatWidget open onClose={() => {}} />);
-    expect(await screen.findByText("Answers come from today's scan and your book")).toBeTruthy();
+    expect(await screen.findByText("Answers come from Lyra's last scan and your book")).toBeTruthy();
     cleanup();
     boot([], { authenticated: false });
     render(<ChatWidget open onClose={() => {}} />);
-    expect(await screen.findByText("Answers come from today's scan")).toBeTruthy();
+    expect(await screen.findByText("Answers come from Lyra's last scan")).toBeTruthy();
   });
 
   it("names an economy page's figures when they loaded, and keeps today's line when they did not or on any other page", async () => {
@@ -364,14 +398,14 @@ describe('the source line', () => {
       render(<ChatWidget open pageFigures={pageFigures} onClose={() => {}} />);
       return (await screen.findByText(/^Answers come from/)).textContent;
     };
-    expect(await line(true, false)).toBe("Answers come from today's scan and this page's figures");
-    expect(await line(false, false)).toBe("Answers come from today's scan");
-    expect(await line(undefined, false)).toBe("Answers come from today's scan");
+    expect(await line(true, false)).toBe("Answers come from Lyra's last scan and this page's figures");
+    expect(await line(false, false)).toBe("Answers come from Lyra's last scan");
+    expect(await line(undefined, false)).toBe("Answers come from Lyra's last scan");
     // A signed-in reader's book still goes, so it is still named.
     boot([], { authenticated: true });
     cleanup();
     render(<ChatWidget open pageFigures onClose={() => {}} />);
-    expect(await screen.findByText("Answers come from today's scan, your book and this page's figures")).toBeTruthy();
+    expect(await screen.findByText("Answers come from Lyra's last scan, your book and this page's figures")).toBeTruthy();
   });
 
   it("goes by the answer once there is one: Ask's own read can miss figures the page got", async () => {
@@ -382,13 +416,13 @@ describe('the source line', () => {
       fireEvent.change(box, { target: { value: words } });
       fireEvent.keyDown(box, { key: 'Enter' });
     };
-    expect(await screen.findByText("Answers come from today's scan and this page's figures")).toBeTruthy();
+    expect(await screen.findByText("Answers come from Lyra's last scan and this page's figures")).toBeTruthy();
     send('What is inflation?');
     await screen.findByText('Those figures did not load.');
-    expect(screen.getByText("Answers come from today's scan")).toBeTruthy();
+    expect(screen.getByText("Answers come from Lyra's last scan")).toBeTruthy();
     send('And now?');
     await screen.findByText('Inflation was 4.3%.');
-    expect(screen.getByText("Answers come from today's scan and this page's figures")).toBeTruthy();
+    expect(screen.getByText("Answers come from Lyra's last scan and this page's figures")).toBeTruthy();
   });
 });
 

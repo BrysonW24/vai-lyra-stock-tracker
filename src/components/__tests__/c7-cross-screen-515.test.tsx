@@ -6,7 +6,7 @@ import { OwnedNotScored } from '@/components/OwnedNotScored';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
 import { TradeLogView } from '@/components/trades/TradeLogView';
 import { demoDashboardData } from '@/lib/demo-data';
-import { formatCurrency, formatShares } from '@/lib/format';
+import { formatSharePrice, formatShares } from '@/lib/format';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
@@ -29,8 +29,8 @@ const gainPct = (currentPrice / averagePrice - 1) * 100;
 
 it.each([['BHP.AX', 'AUD'], ['ZZZZ', 'USD']] as const)('keeps %s shares, cents and gain aligned across three screens', async (symbol, currency) => {
   const shares = formatShares(quantity);
-  const price = formatCurrency(averagePrice, currency);
-  const value = formatCurrency(marketValue, currency);
+  const price = formatSharePrice(averagePrice, currency);
+  const value = formatSharePrice(marketValue, currency);
 
   const name = render(<OwnedNotScored symbol={symbol} accountLots={[{ quantity, averagePrice }]} />);
   await waitFor(() => expect(name.getByTestId('owned-not-scored').textContent).toContain(`worth ${value}`));

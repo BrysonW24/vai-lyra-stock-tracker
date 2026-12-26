@@ -6,7 +6,7 @@ import { UnsizedNames } from '@/components/market/UnsizedNames';
 import { SectorMap } from '@/components/market/SectorMap';
 import { EmptyState, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
-import { clockTime } from '@/lib/format';
+import { LocalTime } from '@/components/LocalTime';
 import { groupName, type HeatMarket } from '@/lib/market/heat-map';
 import type { TurningRead } from '@/lib/market/turning-read';
 import { names as nameCount, sideCount } from '@/lib/market/heat-words';
@@ -17,7 +17,7 @@ type Read = HeatMarket | 'none' | null;
 
 /** No map to draw: Lyra's own scan is not running here, or it could not be read. */
 function NoMap({ read, data }: { read: 'none' | null; data: DashboardData }) {
-  if (read === null) return <MarketMapFailed lastRead={data.latestRun?.finishedAt ? clockTime(data.latestRun.finishedAt) : null} />;
+  if (read === null) return <MarketMapFailed lastScan={data.latestRun?.finishedAt ? <LocalTime iso={data.latestRun.finishedAt} /> : null} />;
   return (
     <div className="terminal-panel rounded-card">
       <EmptyState line="No market map here." second="It is drawn from Lyra's own scan, which needs an account." />
