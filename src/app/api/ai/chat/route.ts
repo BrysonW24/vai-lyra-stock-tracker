@@ -309,7 +309,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // "What is new on the radar?": one name leads, by the rule Home's goal card uses. With none today it says so. The model answers only when neither can be told.
+    // "What is new on the radar?": one name leads, by the rule Home's goal card uses. With none today, or a choice that could not be read, it says so. The model answers only when the scan itself was not read.
     if (last?.role === 'user' && asksForIdeas(last.content)) {
       const data = await getDashboardData().catch(() => null);
       // What the reader holds and watches is known for an account, and for a device that sent its book.

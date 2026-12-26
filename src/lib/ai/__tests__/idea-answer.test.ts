@@ -200,6 +200,6 @@ describe('the idea the shared rule chose, the one Home shows', () => {
     expect(await newIdeaReply(scan, null, { state: 'weekend' })).toBeNull();
     expect(nothingNewReply(scan, null, { state: 'weekend' })?.text).toBe('No new idea at the weekend.\nLyra looks again on Monday.');
     expect(await newIdeaReply(scan, null, { state: 'failed' })).toBeNull();
-    expect(nothingNewReply(scan, null, { state: 'failed' })).toBeNull();
+    expect(nothingNewReply(scan, null, { state: 'failed' })?.text).toBe("Today's idea could not be read just now.");
   });
 });

@@ -95,4 +95,12 @@ describe('an answer about one name', () => {
     expect(mocks.ideas).toHaveBeenCalledWith(false, ['NVDA'], expect.any(Date));
     expect(mocks.answerWith).not.toHaveBeenCalled();
   });
+
+  it('names no company, and asks no model, when that choice could not be read', async () => {
+    mocks.data = { ...(mocks.data as DashboardData), mode: 'supabase' };
+    mocks.ideas.mockResolvedValue({ state: 'failed' });
+    const reply = await ask('What is new on the radar today?');
+    expect(reply.text).toBe("Today's idea could not be read just now.");
+    expect(mocks.answerWith).not.toHaveBeenCalled();
+  });
 });

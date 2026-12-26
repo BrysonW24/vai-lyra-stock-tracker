@@ -186,14 +186,16 @@ function checkedLines({ lookedAt, unchecked, pricesOn }: LookedAt): string[] {
 
 /**
  * A day with no new name, as Home says it: how many were checked, on which day's prices, and the radar. No company is
- * shown at a weekend. Null when that would be a guess: a sample or a failed read, and with no database a strong setup
+ * shown at a weekend, or when the choice could not be read. Null when that would be a guess: a sample or a scan that
+ * could not be read, and with no database a strong setup
  * whose prices were not read, or no name read on daily prices with a day.
  */
 export function nothingNewReply(data: DashboardData, mine: readonly string[] | null, chosen: ChosenIdeas | null): { text: string; suggestions: string[]; link: { label: string; href: string } } | null {
   if (data.unavailable || data.mode === 'demo') return null;
   const leftOut = mine?.length ? ['What you already hold or watch is left out.'] : [];
   if (chosen) {
-    if (chosen.state === 'failed') return null;
+    // Said here and never left to the model: it holds the scan's strong setups, and could name one Home does not show.
+    if (chosen.state === 'failed') return { text: "Today's idea could not be read just now.", ...RADAR };
     if (chosen.state === 'weekend') return { text: ['No new idea at the weekend.', 'Lyra looks again on Monday.'].join('\n'), ...RADAR };
     return { text: ['Nothing new worth a look today.', ...checkedLines(chosen), ...leftOut].join('\n'), ...RADAR };
   }
