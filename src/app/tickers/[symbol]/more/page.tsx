@@ -85,7 +85,7 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
       <AppShell data={data}>
         <div className="mx-auto max-w-2xl space-y-3 px-3 pb-28 pt-2">
           <MoreHead symbol={symbol} sub={retired ? `Lyra no longer covers ${symbol}, so nothing is stored to show.` : company ?? `Lyra does not score ${symbol}, so little is stored.`} />
-          {listedName && !basics ? <p className="text-sub leading-relaxed text-ink-2">Lyra does not know this company&apos;s size, industry or website.</p> : null}
+          {listedName && !asxClose ? <p className="text-sub leading-relaxed text-ink-2">Lyra does not know this company&apos;s size, industry or website.</p> : null}
           {basics ? (
             <ListCard title="The company" titleLook="label">
               {basics.sector ? <PlainRow tall name="Sector" value={basics.sector} /> : null}

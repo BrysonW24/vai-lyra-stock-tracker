@@ -285,6 +285,12 @@ describe('More about a name Lyra does not score', () => {
     await open({}, 'quiet');
     expect(screen.getByText('Quiet Holdings')).toBeTruthy();
     expect(screen.getByText(unknown)).toBeTruthy();
+    cleanup();
+    // An ASX close with no company basics back: they may be known, so nothing is said to be unknown.
+    mocks.quote.mockResolvedValue({ valid: true, symbol: 'QUIET.AX', name: 'Quiet Holdings', price: 1.2, currency: 'AUD', source: 'EODHD · ASX' });
+    await open({}, 'quiet.ax');
+    expect(screen.getByText('Quiet Holdings')).toBeTruthy();
+    expect(screen.queryByText(unknown)).toBeNull();
   });
 
   it('with no company name to give, or a name Lyra stopped covering, says why so little is here', async () => {

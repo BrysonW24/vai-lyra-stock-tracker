@@ -36,6 +36,11 @@ describe('a company the weekly list holds by name alone', () => {
     expect(await listedByNameOnly('QUIET')).toBeNull();
   });
 
+  it('says nothing about a company whose sector Lyra holds in its own list, and does not ask', async () => {
+    expect(await listedByNameOnly('cba.ax')).toBeNull();
+    expect(answer.asked).toEqual([]);
+  });
+
   it('claims nothing for a symbol the list does not hold, or when the read fails', async () => {
     answer.value = { data: [], error: null };
     expect(await listedByNameOnly('ZZZZ')).toBeNull();
