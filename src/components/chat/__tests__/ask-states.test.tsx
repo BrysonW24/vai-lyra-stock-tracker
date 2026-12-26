@@ -90,6 +90,31 @@ describe('when an answer fails', () => {
     expect(screen.getAllByText('Which names are strongest today?')).toHaveLength(1);
   });
 
+  it('leads with the reader having used their own free answers, and says what they can do', async () => {
+    const asked = boot([{ ok: false, reason: 'free_limit' }, { ok: true, text: 'Three names lead.' }]);
+    await ask('Which names are strongest today?');
+    expect(await screen.findByText('You have used your free answers for now')).toBeTruthy();
+    expect(screen.queryByText('Lyra could not answer just now.')).toBeNull();
+    expect(screen.getByText('Use my own AI key').closest('a')!.getAttribute('href')).toBe('/account/ai');
+    expect(screen.getByText("Today's scan").closest('a')!.getAttribute('href')).toBe('/radar');
+    expect(screen.getByText('The day, already written').closest('a')!.getAttribute('href')).toBe('/updates');
+    fireEvent.click(screen.getByText('Try again', { selector: 'button' }));
+    expect(await screen.findByText('Three names lead.')).toBeTruthy();
+    expect(asked[1]).toEqual(['Which names are strongest today?']);
+  });
+
+  it('offers the reader their own AI key under an answer no model wrote, and not under one a model did', async () => {
+    boot([{ ok: true, text: 'NVDA scores 61.', figuresOnly: true }, { ok: true, text: 'Three names lead.' }]);
+    await ask('How is NVDA doing?');
+    await screen.findByText('NVDA scores 61.');
+    expect(await screen.findByText('Use my own AI key')).toBeTruthy();
+    const box = screen.getByLabelText<HTMLTextAreaElement>('Message to Lyra');
+    fireEvent.change(box, { target: { value: 'And the rest?' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await screen.findByText('Three names lead.');
+    expect(screen.queryByText('Use my own AI key')).toBeNull();
+  });
+
   it('keeps a question typed meanwhile when Try again is pressed', async () => {
     boot([{ ok: false, reason: 'provider_unavailable' }, { ok: true, text: 'Three names lead.' }]);
     await ask('Which names are strongest today?');
