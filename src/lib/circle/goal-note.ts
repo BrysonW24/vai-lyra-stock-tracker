@@ -19,7 +19,7 @@ import type { DepositDue } from '@/lib/goal-deposits';
 import { moneyNamed } from '@/lib/money-named';
 import { escapeHtml as esc, visibleText } from '@/lib/notifications/telegram-templates';
 import type { PassMark } from '@/lib/score-test';
-import { SCORE_FROM_HOURLY } from '@/lib/score-words';
+import { SCORE_FROM_HOURLY, STRONG_LIST_UNTESTED } from '@/lib/score-words';
 import { tradeCurrency } from '@/lib/symbols';
 import { UNIVERSE_TICKERS } from '@/lib/universe';
 import { sessionLabel } from '@/lib/world/text';
@@ -505,8 +505,9 @@ export function composeGoalNote(input: GoalNoteInput, app: string, practice: Pra
   const closeOf = (d: Dated | null) => (d && !one ? ` (${esc(d.source.trim())}, ${short(d.on)} close)` : '');
   const top = [head, [`${standing.text}${closeOf(standing.close)}.`, standing.then].filter(Boolean).join(' '), ...(standing.shares ? [standing.shares] : [])];
   const owed = depositLines(input.deposit, date);
-  // The score is the hourly scan's, and its stock page shows one from daily prices.
-  const scores = pick?.why.some((l) => l.text.startsWith('Lyra score ')) ? [SCORE_FROM_HOURLY] : [];
+  // The score is the hourly scan's, and its stock page shows one from daily prices. It is given only where the test's
+  // record is not, and that record says for itself what the score is worth.
+  const scores = pick?.why.some((l) => l.text.startsWith('Lyra score ')) ? [SCORE_FROM_HOURLY, STRONG_LIST_UNTESTED] : [];
   const end = [...scores, ...(one ? [`Prices: ${esc(closes[0]!.source.trim())}, ${dayLabel(closes[0]!.on)} close`] : []), foot];
   if (!pick) {
     // At a weekend nobody looks for one, so it does not say that there was nothing.

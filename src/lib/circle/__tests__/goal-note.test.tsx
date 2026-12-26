@@ -167,6 +167,10 @@ describe('how long it is', () => {
     const hourly = "Scores here are from hourly prices.\nThe app's score uses daily prices, so the two can differ.";
     expect(text(withIdea({ reasons: [reasons[0]!] })).split(hourly)).toHaveLength(2);
     expect(text()).not.toContain(hourly);
+    // And what a score is worth, only where the test's own record is not there to say it.
+    const list = 'A reading list: not yet shown to beat the average stock.';
+    expect(text(withIdea({ reasons: [reasons[0]!] })).split(list)).toHaveLength(2);
+    expect(text()).not.toContain(list);
   });
 
   it('says a shared close once, and each close where it differs', () => {
