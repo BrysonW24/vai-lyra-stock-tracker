@@ -73,6 +73,18 @@ it('names every theme Lyra has today on its tile, in words the tile can hold', (
   expect(shortThemeLabel('Quantum')).toBe('Quantum');
 });
 
+it('opens the page of the one small company turning up, and the list for none, several or a failed read', () => {
+  const opens = (smallCaps: string[] | null) => {
+    render(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps, contracts: 0, themes: [] }} />);
+    const page = tiles()[0]![2];
+    cleanup();
+    return page;
+  };
+  const [one, two] = getSmallCapCompanies().map((company) => company.symbol);
+  expect(opens([one!])).toBe(`/small-caps/${one}`);
+  expect([opens([]), opens([one!, two!]), opens(null)]).toEqual(['/small-caps', '/small-caps', '/small-caps']);
+});
+
 it('opens the page of the one new theme, for every theme Lyra ranks', () => {
   for (const label of Object.values(WORLD_THEMES)) {
     render(<SimpleNewThisWeek week={{ since: '2026-12-11', smallCaps: [], contracts: 0, themes: [label] }} />);

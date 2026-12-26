@@ -111,7 +111,7 @@ describe('Government awards (V4-065)', () => {
     const { container } = render(<GovAwardsView awards={awards} source="mixed" fetchedAt="2026-12-10T00:00:00Z" liveAwardCount={1} />);
     const text = container.textContent ?? '';
     expect(text).toContain('Awards on record');
-    expect(text).toContain('United States, last two years');
+    expect(text).toContain('United States, active in the last two years');
     expect(text).toContain('Live agency');
     expect(text).not.toContain('AU example agency');
     expect(text).not.toContain('US example agency');
