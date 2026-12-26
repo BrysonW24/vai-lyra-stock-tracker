@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { heatMarket, groupName } from '@/lib/market/heat-map';
-import { missingLines, moveTogether, rowDay, shadeOf, sideCount, titled, togetherWords } from '@/lib/market/heat-words';
+import { missingLines, moveTogether, priceFrom, rowDay, shadeOf, sideCount, titled, togetherWords } from '@/lib/market/heat-words';
 import type { ScanListRow } from '@/lib/market/scan-list';
 import type { SignalRow } from '@/types/scanner';
 
@@ -35,6 +35,9 @@ describe('the market as a map', () => {
     const rows = [row('AAPL', 3000, 1), row('MSFT', 1000, -3), row('XOM', 500, null)];
     const market = marketOf(rows, [signal('AAPL'), signal('MSFT', '2026-12-22'), signal('XOM')]);
     expect(market.names.map(({ symbol, move }) => [symbol, move])).toEqual([['AAPL', 1], ['MSFT', null], ['XOM', null]]);
+    // Each price keeps its own day, so one from before the map's day can say so.
+    expect(market.names.map(({ priceDay }) => priceFrom(priceDay))).toEqual(['Price from Wed 23 Dec', 'Price from Tue 22 Dec', 'Price from Wed 23 Dec']);
+    expect(priceFrom(null)).toBe('Day not known');
     expect(sideCount(market.names)).toEqual({ count: 1, of: 1, did: 'rose' });
     expect(market.groups.find((group) => group.key === 'energy')!.move).toBeNull();
     expect(missingLines(market.names, 0)).toEqual(['2 names have no price yet']);

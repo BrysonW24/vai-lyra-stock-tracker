@@ -234,6 +234,7 @@ export function InvestigationGraph({ findings, industries = {} }: {
     if (openedId && !screen.current?.querySelector('[role="dialog"]')) screen.current?.focus({ preventScroll: true });
   }, [openedId]);
 
+  const newestDay = isLive ? newestFindingDay(findings ?? []) : null;
   const example = isLive ? null : <Notice kind="caution" headline="Example map." lines={['Built from example findings.']} />;
   const drawer = <InvestigationDrawerStack finding={graph.merged} stack={titled} onPush={push} onBack={back} onClose={close} mapLink={false} example={!isLive} />;
   /** "Example Orbital Co · Space", or the kind where Lyra holds no industry. */
@@ -295,7 +296,7 @@ export function InvestigationGraph({ findings, industries = {} }: {
             ) : null}
           </ListCard>
         ) : null}
-        <SourceLine words="Each link comes from a finding; open one to see its evidence" />
+        <SourceLine words={['Each link comes from a finding; open one to see its evidence', newestDay ? `Newest finding ${newestDay}` : ''].filter(Boolean).join(' · ')} />
         {drawer}
       </div>
     );
@@ -315,7 +316,7 @@ export function InvestigationGraph({ findings, industries = {} }: {
       <PageHeader title="Connections map" sub="How the names connect" />
       {/* The finding leads (v3 review, money screens, 5). The chips stay above the map: a large map is drawn again at a
           new height when a chip is picked, and chips under it would move from under the finger. */}
-      <MostLinked {...mostLinked(ranked.map((node) => ({ name: node.name, links: linkedTo(node.id, graph.nodes, graph.edges).length })))} example={!isLive} newest={isLive ? newestFindingDay(findings ?? []) : null} />
+      <MostLinked {...mostLinked(ranked.map((node) => ({ name: node.name, links: linkedTo(node.id, graph.nodes, graph.edges).length })))} example={!isLive} newest={newestDay} />
       {example}
       <Chips
         label="Show names by kind"

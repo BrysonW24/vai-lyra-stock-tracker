@@ -98,12 +98,12 @@ describe('where sources agree and what is next', () => {
       source: { name: 'Sample Wire', url: 'https://example.org/a', publishedAt: '2026-12-22T21:30:00Z' },
       moreSources: [{ name: 'Sample Post', url: 'https://example.org/b', publishedAt: '2026-12-22T23:10:00Z' }],
     });
-    const noDay = fact({ id: 'x1', beat: 'agree', kind: 'crossover', text: 'Weaker cloud orders', source: { name: 'Sample Wire', url: 'https://example.org/a' } });
+    const noDay = fact({ id: 'x1', beat: 'agree', kind: 'crossover', text: 'Weaker cloud orders', source: { name: 'Sample Wire', url: 'https://example.org/a', readAt: '2026-12-22T23:30:00Z' } });
     render(<StoryPartsView story={story([reported, noDay], [])} today="2026-12-24" />);
     const rows = [...screen.getByRole('region', { name: 'Where sources agree' }).querySelectorAll('li')].map((row) => row.textContent);
     expect(rows[0]).toContain('Sample Wire, Sample Post · published Wed 23 Dec');
-    // A line whose sources carry no published time claims no day.
-    expect(rows[1]).toContain('Sample Wire');
+    // A line whose sources carry no published time says the day it was read, never that it was published.
+    expect(rows[1]).toContain('Sample Wire · read Wed 23 Dec');
     expect(rows[1]).not.toContain('published');
   });
 

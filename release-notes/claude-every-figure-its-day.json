@@ -1,0 +1,11 @@
+{
+  "title": "More figures say where they are from and which day",
+  "highlights": [
+    "On a market group's page, a price from an earlier day now says which day.",
+    "The theme list names the source of each piece of capital news without a press.",
+    "A company listed under a commodity always says the day of its price.",
+    "World themes on Updates say the day their five-day moves run to.",
+    "The market line in the daily brief names its day and its source."
+  ],
+  "bump": "patch"
+}

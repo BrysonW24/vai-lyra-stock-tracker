@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import { Smartphone, User } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
+import { DataMark } from '@/components/phone/DataLabel';
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { OpensSheet } from './OpensSheet';
 import type { SourceCard, SourceMark } from './landing-facts';
@@ -204,7 +205,10 @@ export function WhatItReads({ cards, wall, soloMode }: { cards: SourceCard[]; wa
                 84
               </text>
             </svg>
-            <b className={OUT_NAME}>Score</b>
+            <span className="grid justify-items-center gap-[4px] lg:justify-items-start">
+              <b className={OUT_NAME}>Score</b>
+              <DataMark kind="example" />
+            </span>
           </li>
           <li className={OUT}>
             {/* Solo cannot send a message, so there the change is shown in the app, with no Telegram mark. */}

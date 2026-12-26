@@ -18,6 +18,7 @@ import {
   scoreWeightsInWords,
   type PartState,
 } from './landing-facts';
+import { writtenDay } from '@/lib/local-day';
 import { GLASS, H2, INK, INK_2, SECTION, SheetLines, Status, STATUS_COLOUR } from './landing-style';
 
 const CARD = `${GLASS} block w-full p-[22px]`;
@@ -179,7 +180,8 @@ export function TheModels({ run }: { run: EngineRunState }) {
             ))}
           </span>
           <span className={`mt-2 block text-center text-[13px] leading-[1.4] ${INK_2}`}>
-            How often a stock doubled in a year, in a backtest of 2024 and 2025.
+            How often a stock doubled in a year, in a backtest of 2024 and 2025
+            <span className="block">Lyra&apos;s own test, {writtenDay(WINNER_TEST.asOf)}</span>
           </span>
         </OpensSheet>
 

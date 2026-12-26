@@ -48,6 +48,8 @@ describe('world board by theme', () => {
   it('lists each theme with its names, their day and move', () => {
     const { container } = render(<WorldThemes snapshot={snapshot(WORLD_INSTRUMENTS)} />);
     expect(screen.getByText('Robotics')).toBeTruthy();
+    // The closed line says the day its average runs to, with nothing pressed.
+    expect(container.querySelector('summary')!.textContent).toMatch(/\d+ of \d+ down, to Mon 16 Nov$/);
     const row = container.querySelector('li')!;
     expect(row.textContent).toMatch(/\d{1,2} [A-Z][a-z]{2}.*-10\.0%/);
   });

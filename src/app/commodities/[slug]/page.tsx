@@ -5,7 +5,8 @@ import { CommoditiesFailed, CommodityOpened, type ExposedRow } from '@/component
 import { commodityBySlug, MONTHLY_SERIES } from '@/lib/commodities';
 import { getDashboardData } from '@/lib/data';
 import { formatListingPrice, formatSignedPercent } from '@/lib/format';
-import { moveDayWords } from '@/lib/home-words';
+import { DAY_NOT_KNOWN, moveDayWords, moveSession } from '@/lib/home-words';
+import { dayLabel } from '@/lib/local-day';
 import { scannedCompaniesExposedTo } from '@/lib/value-chain';
 import { readCommodityPrices } from '@/lib/world/commodity-prices';
 import { readMonthlyPrices } from '@/lib/world/monthly-prices';
@@ -15,6 +16,14 @@ import type { SignalRow } from '@/types/scanner';
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   return { title: commodityBySlug(decodeURIComponent(slug))?.name ?? 'Commodities' };
+}
+
+/** "+2.0% today", or the day of the price alone where there is no move. A real price whose day is not known says so. */
+function moveLine(signal: SignalRow, movePct: number | null): string | undefined {
+  if (signal.sample) return movePct === null ? undefined : `${formatSignedPercent(movePct)} ${moveDayWords([signal])}`;
+  const session = moveSession(signal);
+  if (!session) return DAY_NOT_KNOWN;
+  return movePct === null ? `Price from ${dayLabel(session.day)}` : `${formatSignedPercent(movePct)} ${moveDayWords([signal])}`;
 }
 
 /**
@@ -31,7 +40,7 @@ function exposed(material: string, signals: readonly SignalRow[]): { companies: 
     symbol: company.symbol,
     company: `${company.name} · ${company.link}${mixed && isSample(company.symbol) ? ' · sample price' : ''}`,
     price: formatListingPrice(company.close, company.symbol),
-    move: company.movePct === null ? undefined : `${formatSignedPercent(company.movePct)} ${moveDayWords([signalOf.get(company.symbol)!])}`,
+    move: moveLine(signalOf.get(company.symbol)!, company.movePct),
     tone: company.movePct === null || company.movePct === 0 ? 'flat' : company.movePct > 0 ? 'up' : 'down',
   }));
   if (samples === listed.length) return { companies };
