@@ -1,7 +1,7 @@
 import { after } from 'next/server';
 import { cache } from 'react';
 import { readMoneyOnce } from '@/components/tickers/MoneyOnPage';
-import { filedItems, filedNote, type FiledNote } from '@/components/tickers/filed-items';
+import { filedItems, filedNote } from '@/components/tickers/filed-items';
 import { resultsItem } from '@/components/tickers/results-item';
 import { whatIsNew, type NewItem, type NewReason } from '@/components/tickers/what-is-new';
 import { readSourcedReasons } from '@/lib/ingestion/sourced-reasons';
@@ -49,7 +49,10 @@ const readFiled = cache(async (symbol: string) => {
 });
 
 /** What the card says under its rows about deals and funding. */
-export const readFiledNote = async (symbol: string): Promise<FiledNote | null> => filedNote(await readFiled(symbol), isScanned(symbol));
+export async function readFiledNote(symbol: string): Promise<string[] | null> {
+  const [filed, index] = await Promise.all([readFiled(symbol), keptFilingIndex(symbol).catch(() => null)]);
+  return filedNote(filed, index?.filings ?? null, isScanned(symbol));
+}
 
 /** The rows under What is new, which the source line reads too: the stored items, the latest results, and deals and funding. */
 export const readNewRows = cache(async (symbol: string): Promise<readonly NewItem[]> => {

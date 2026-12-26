@@ -1,8 +1,8 @@
 {
   "title": "Deals and funding on a stock's page",
   "highlights": [
-    "What is new on a US stock's page now lists its SEC filings about deals, material agreements and funding in the last 30 days, each with its day and a link.",
-    "When Lyra has read a company's filings and found none, the page says so."
+    "What is new on a US stock's page now lists its SEC filings about deals, major agreements and funding in the last 30 days, each with its day and a link.",
+    "When Lyra finds none of those filings, the page says so, and that some sales use other forms."
   ],
   "bump": "minor"
 }

@@ -115,50 +115,48 @@ describe('the read behind the card', () => {
 describe('deals and funding, from the filings kept', () => {
   const filing = (filed: string, covers: string) => ({ form: '8-K', filed, covers, url: `https://www.sec.gov/Archives/edgar/data/1/${filed}.htm` });
   const kept = (...filings: ReturnType<typeof filing>[]) => mocks.filed.mockResolvedValue({ readAt: '2026-12-26T00:00:00Z', filings });
-  const draw = async (symbol = 'NWR') => render(await WhatIsNew({ symbol }));
+  /** NVDA is a name Lyra scans, NWR is not. The filings are made up. */
+  const draw = async (symbol = 'NVDA') => render(await WhatIsNew({ symbol }));
+  const card = () => screen.getByTestId('ticker-what-is-new');
 
-  it('joins the other rows by its day, opens the filing and gives no figure', async () => {
-    mocks.read.mockResolvedValue({ NWR: [BUY] });
+  beforeEach(() => {
+    mocks.quarters.mockResolvedValue({ cik: 1, quarters: [], newestEnd: null });
+    mocks.index.mockResolvedValue({ readAt: '2026-12-26T00:00:00Z', cik: 1, filings: [{ form: '10-Q', filed: '2026-11-01' }] });
+    mocks.read.mockResolvedValue({ NVDA: [BUY], NWR: [BUY] });
+  });
+
+  it('joins the other rows by its day, opens the filing, gives no figure and says how far back they go', async () => {
     kept(filing('2026-12-16', 'Current report: acquisition or sale completed'), filing('2026-12-02', 'Current report: new debt'));
     await draw();
-    const rows = within(screen.getByTestId('ticker-what-is-new')).getAllByRole('listitem');
+    const rows = within(card()).getAllByRole('listitem');
     expect(rows.map((row) => row.textContent)).toEqual(['Filed about a dealDeal · 16 Dec', 'An officer bought sharesInsider · 10 DecUS$1.0m', 'Filed about new debtFunding · 2 Dec']);
-    expect(document.body.textContent).toContain('Deals and funding: SEC filings in the last 30 days.');
     expect(within(rows[0]!).getByRole('link').getAttribute('href')).toBe('https://www.sec.gov/Archives/edgar/data/1/2026-12-16.htm');
-    expect(document.body.textContent).not.toContain('No deal or funding');
+    expect(card().textContent).toContain('Deals and funding: SEC filings in the last 30 days.');
   });
 
-  it('says none was found once the filings were read, under the other rows or alone', async () => {
-    const none = /No deal or funding found in the SEC filings Lyra reads\.\s*Filed in the last 30 days, read 26 Dec\./;
+  it('says none of these kinds was filed, under the other rows only', async () => {
     kept(filing('2026-12-10', 'Current report: results of operations'));
-    mocks.read.mockResolvedValue({ NWR: [BUY] });
     await draw();
-    expect(screen.getByTestId('ticker-what-is-new').textContent).toMatch(none);
-    cleanup();
-    mocks.read.mockResolvedValue({});
-    await draw();
-    expect(screen.getByTestId('ticker-what-is-new').textContent).toMatch(none);
-  });
-
-  it('says Lyra does not read them for a company it does not scan, under its other rows only', async () => {
-    mocks.read.mockResolvedValue({ NWR: [BUY] });
-    await draw();
-    expect(screen.getByTestId('ticker-what-is-new').textContent).toContain("Lyra does not read this company's filings for deals or funding.");
+    expect(card().textContent).toContain('No deal or funding filing of the kinds Lyra lists in the last 30 days, read 26 Dec.');
+    expect(card().textContent).toContain('Some share and bond sales are filed on forms not listed here.');
     cleanup();
     mocks.read.mockResolvedValue({});
     expect((await draw()).container.innerHTML).toBe('');
   });
 
-  it('says nothing of them when a scanned company\'s filings were not read, or did not come back', async () => {
-    mocks.quarters.mockResolvedValue({ cik: 1, quarters: [], newestEnd: null });
-    mocks.read.mockResolvedValue({ NVDA: [BUY] });
-    await draw('NVDA');
-    expect(document.body.textContent).not.toContain('No deal or funding');
+  it('says Lyra does not read them for a company it does not scan', async () => {
+    await draw('NWR');
+    expect(card().textContent).toContain("Lyra does not read this company's filings for deals or funding.");
+  });
+
+  it('says nothing of them when the filings were not read, or did not come back', async () => {
+    await draw();
+    expect(card().textContent).not.toMatch(/funding/);
     cleanup();
     mocks.filed.mockRejectedValue(new Error('down'));
-    await draw('NVDA');
-    expect(within(screen.getByTestId('ticker-what-is-new')).getAllByRole('listitem')).toHaveLength(1);
-    expect(document.body.textContent).not.toMatch(/funding/);
+    await draw();
+    expect(within(card()).getAllByRole('listitem')).toHaveLength(1);
+    expect(card().textContent).not.toMatch(/funding/);
   });
 });
 

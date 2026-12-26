@@ -2,10 +2,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { filedItems, filedNote, type KeptFiling } from '@/components/tickers/filed-items';
 import { sourcesOf } from '@/components/tickers/what-is-new';
-import { filingCovers, keptFilingsOf } from '@/lib/sec/filings-live';
+import { filingCovers, keptFilingsOf, readSecFilings } from '@/lib/sec/filings-live';
 
 const store = vi.hoisted(() => new Map<string, unknown>());
-vi.mock('@/lib/cache', () => ({ cacheGet: async (key: string) => store.get(key) ?? null, cacheSet: async () => true }));
+vi.mock('@/lib/cache', () => ({ cacheGet: async (key: string) => store.get(key) ?? null, cacheSet: async (key: string, value: unknown) => { store.set(key, structuredClone(value)); return true; } }));
 beforeEach(() => store.clear());
 
 const URL = 'https://www.sec.gov/Archives/edgar/data/1/filing.htm';
@@ -17,10 +17,10 @@ const row = (...from: Parameters<typeof filing>) => { const [item] = filedItems(
 describe('what each filing says', () => {
   it('a finished deal, an agreement, a debt, a private issue and a registration', () => {
     expect(row('8-K', '2.01,9.01')).toEqual(['Filed about a deal', 'Deal · 16 Dec']);
-    expect(row('8-K', '1.01')).toEqual(['Filed about a material agreement', 'Agreement · 16 Dec']);
+    expect(row('8-K', '1.01')).toEqual(['Filed about a major agreement', 'Agreement · 16 Dec']);
     expect(row('8-K', '2.03')).toEqual(['Filed about new debt', 'Funding · 16 Dec']);
-    expect(row('8-K', '3.02')).toEqual(['Filed about issuing shares', 'Funding · 16 Dec']);
-    for (const form of ['S-1', 'S-3']) expect(row(form)).toEqual(['Filed to register securities', 'Funding · 16 Dec']);
+    expect(row('8-K', '3.02')).toEqual(['Filed about issuing shares', 'Shares · 16 Dec']);
+    for (const form of ['S-1', 'S-3']) expect(row(form)).toEqual(['Filed to register securities for sale', 'Registration · 16 Dec']);
   });
 
   it('one row a filing: a finished deal leads, and an agreement with a debt is the debt', () => {
@@ -47,20 +47,31 @@ describe('what each filing says', () => {
 });
 
 describe('what is said under the rows', () => {
-  it('none found, with how far back and the day it was read, and it can stand alone', () => {
-    const none = { lines: ['No deal or funding found in the SEC filings Lyra reads.', 'Filed in the last 30 days, read 26 Dec.'], alone: true };
-    expect(filedNote(kept(), true)).toEqual(none);
-    expect(filedNote(kept(filing('8-K', '2.02')), true)).toEqual(none);
+  const US = [{ form: '10-Q', filed: '2026-11-01' }, { form: '10-K', filed: '2026-02-01' }];
+
+  it('none of these kinds, with the day it was read and that other forms exist', () => {
+    const none = ['No deal or funding filing of the kinds Lyra lists in the last 30 days, read 26 Dec.', 'Some share and bond sales are filed on forms not listed here.'];
+    expect(filedNote(kept(), US, true)).toEqual(none);
+    expect(filedNote(kept(filing('8-K', '2.02')), US, true)).toEqual(none);
   });
 
   it('how far back the rows go, when there are some', () => {
-    expect(filedNote(kept(filing('S-3')), true)!.lines).toEqual(['Deals and funding: SEC filings in the last 30 days.']);
+    expect(filedNote(kept(filing('S-3')), US, true)).toEqual(['Deals and funding: SEC filings in the last 30 days.']);
   });
 
-  it('never "none" for a list not to hand, a company Lyra does not scan, or one that files abroad', () => {
-    expect(filedNote(null, true)).toBeNull();
-    expect(filedNote(null, false)).toEqual({ lines: ["Lyra does not read this company's filings for deals or funding."], alone: false });
-    expect(filedNote(kept(filing('6-K')), true)!.lines.join(' ')).not.toMatch(/\bno\b|none/i);
+  it('nothing when the list, or what the company files, is not known', () => {
+    expect(filedNote(null, US, true)).toBeNull();
+    expect(filedNote(kept(), null, true)).toBeNull();
+    expect(filedNote(kept(), [], true)).toBeNull();
+  });
+
+  it('never none for a company that files abroad, in a month with no filing too, or one Lyra does not scan', () => {
+    const abroad = ["This company's SEC filings do not say if they are about a deal or funding."];
+    expect(filedNote(kept(filing('6-K')), null, true)).toEqual(abroad);
+    expect(filedNote(kept(), [{ form: '20-F', filed: '2026-03-01' }], true)).toEqual(abroad);
+    // One that has since moved to the US forms is read by its newest report.
+    expect(filedNote(kept(), [...US, { form: '20-F', filed: '2025-03-01' }], true)![0]).toMatch(/^No deal or funding filing/);
+    expect(filedNote(null, null, false)).toEqual(["Lyra does not read this company's filings for deals or funding."]);
   });
 });
 
@@ -80,5 +91,14 @@ describe('the kept list of one company', () => {
     keep({});
     expect(await keptFilingsOf('AMD', NOW)).toBeNull();
     expect(await keptFilingsOf('NWR.AX', NOW)).toBeNull();
+  });
+
+  it('is null after a read in which SEC\'s ticker list did not hold the name, and an empty list for one it did', async () => {
+    const answer = async (url: string | URL | Request) => Response.json(String(url).endsWith('company_tickers.json')
+      ? { 0: { cik_str: 1045810, ticker: 'NVDA' } }
+      : { cik: '0001045810', tickers: ['NVDA'], filings: { recent: { form: [], filingDate: [], accessionNumber: [], primaryDocument: [], items: [] } } });
+    await readSecFilings({ nowMs: NOW, fetchImpl: answer as typeof fetch, spacingMs: 0 });
+    expect(await keptFilingsOf('NVDA', NOW)).toMatchObject({ filings: [] });
+    expect(await keptFilingsOf('AMD', NOW)).toBeNull();
   });
 });

@@ -80,6 +80,8 @@ interface CompanyFilings {
   readAt: string;
   /** SEC's records do not point to one company for the ticker, so no filings are listed. */
   unclear?: true;
+  /** SEC's ticker list does not hold the name, so no list was read for it: its empty list says nothing. */
+  notListed?: true;
   filings: Omit<LiveFiling, 'name'>[];
 }
 
@@ -183,7 +185,7 @@ async function pass({ budgetMs = 6_000, nowMs = Date.now(), fetchImpl = fetch, s
           const company = companyNumber(ciks!, ticker);
           const readAt = new Date(nowMs).toISOString();
           if (company.state !== 'one') {
-            kept[symbol] = { readAt, filings: [], ...(company.state === 'two' ? { unclear: true as const } : {}) };
+            kept[symbol] = { readAt, filings: [], ...(company.state === 'two' ? { unclear: true as const } : { notListed: true as const }) };
             continue;
           }
           const { cik } = company;
@@ -233,13 +235,13 @@ async function pass({ budgetMs = 6_000, nowMs = Date.now(), fetchImpl = fetch, s
 
 /**
  * One scanned company's kept filings of the last 30 days, newest first, and when its list was read. It never asks SEC.
- * Null when its list has not been read, or SEC's records do not tie the ticker to one company: that is not "no filings".
+ * Null when its list has not been read, SEC's ticker list does not hold it, or SEC's records do not tie it to one company: that is not "no filings".
  */
 export async function keptFilingsOf(symbol: string, nowMs: number = Date.now()): Promise<{ readAt: string; filings: Omit<LiveFiling, 'name'>[] } | null> {
   const ticker = symbol.toUpperCase();
   if (!SCANNED_NAMES.some(([scanned]) => scanned === ticker)) return null;
   const company = (await cacheGet<Record<string, CompanyFilings>>(CACHE_KEY))?.[ticker];
-  if (!company || company.unclear) return null;
+  if (!company || company.unclear || company.notListed) return null;
   const start = windowStart(nowMs);
   return { readAt: company.readAt, filings: company.filings.filter((filing) => filing.filed > start) };
 }
