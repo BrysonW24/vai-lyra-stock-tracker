@@ -694,6 +694,13 @@ describe('typed commands', () => {
     expect(await type('flags')).toMatchObject({ ok: true, lines: ['No flags yet.'] });
   });
 
+  it.each(['status', 'positions', 'pnl'])('%s says where the prices are from and which close', async (line) => {
+    db.user = 'reader-a';
+    expect((await type(line)).lines.join()).not.toContain('Prices:');
+    await executeBotRun(order(2), 'reader-a');
+    expect((await type(line)).lines).toContainEqual(expect.stringMatching(/^Prices: Yahoo Finance, .*2 June?'s close$/));
+  });
+
   it('do nothing when the sign-in could not be checked', async () => {
     Object.assign(db, { user: null, signInError: { name: 'AuthRetryableFetchError' } });
     for (const line of ['flags', 'approve', 'execute', `close ${NAME}`]) {
@@ -760,6 +767,14 @@ describe('a saved account that also holds an Australian share', () => {
     fx.rate = { rate: 0.65, from: 'AUD', to: 'USD', session: '2026-12-24' };
     expect(await getPaperAccountSummaryAuthAware()).toMatchObject({ totalInvested: 260, realisedPnl: 65, equity: 5065, currency: 'USD', rates: [{ session: '2026-12-24' }] });
     expect(db.tables).toMatchObject(stored);
+  });
+
+  it("names the exchange rate and its day at the command line, and no price that was not read", async () => {
+    seed();
+    fx.rate = { rate: 0.65, from: 'AUD', to: 'USD', session: '2026-12-24' };
+    const { lines } = await runPaperBotCommand('status', { source: 'none' } as unknown as AiCreds, 'reader-a', 'reader-a');
+    expect(lines).toContain('Exchange rate for AUD: Yahoo Finance, 24 Dec');
+    expect(lines.join()).not.toContain('Prices:');
   });
 
   it('puts no point on the account line while a share cannot be counted, and one when it can', async () => {

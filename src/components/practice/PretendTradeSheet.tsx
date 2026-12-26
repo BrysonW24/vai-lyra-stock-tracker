@@ -375,7 +375,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
       <ul className={`-mt-2 ${NAME_WHOLE}`}>
         <TickerRow symbol={offer.symbol} company={offer.company} value={moneyNamed(offer.price, currency)} sub={breakBeforeDay(offer.move.text)} subTone={offer.move.tone} />
       </ul>
-      <p data-price-from className="text-xs text-ink-3">Price from {offer.priceFrom}.</p>
+      <p data-price-from className="text-xs text-ink-3">Price from {offer.priceFrom}, {dayInWords(offer.priceDay)}.</p>
       <ReasonTags reasons={offer.reasons} />
       <section aria-label="What could go wrong" className="rounded-card bg-well px-[16px] py-[12px]">
         <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">What could go wrong</h3>
@@ -551,6 +551,7 @@ function DollarView({ offer, rate, size, onBack }: { offer: PaperTryOffer; rate:
           <KeyValueRow label="You pay" value={moneyNamed(size.cost, account)} />
         </ListCard>
       </div>
+      <p data-price-from className="text-xs text-ink-3">Price from {offer.priceFrom}, {dayInWords(offer.priceDay)}.</p>
       <p data-rate-used className="text-xs text-ink-3">
         Rate used: {rateWords(offer, rate.rate)}, Yahoo Finance&apos;s rate for {dayInWords(rate.day)}.
       </p>
