@@ -180,14 +180,16 @@ describe('where the prices behind the reader\'s parts came from, and their day',
 
   it('names the source and the close the prices share, never today', () => {
     const [line, ...more] = holdingsPriceLines([held('NVDA', 'USD'), held('MSFT', 'USD')], null, now);
-    expect(line).toMatch(/^Prices: Yahoo Finance, at the .*24 Dec close$/);
-    expect(line).not.toMatch(/today/i);
+    expect(line).toBe("Share prices: Yahoo Finance, Thursday's close");
     expect(more).toEqual([]);
   });
 
-  it('prices from different days are said to be, and a price with no day says the day is not known', () => {
-    expect(holdingsPriceLines([held('NVDA', 'USD'), held('MSFT', 'USD', { priceBarDay: '2026-12-23' })], null, now)).toEqual(['Prices: Yahoo Finance, each at its latest price']);
-    expect(holdingsPriceLines([held('NVDA', 'USD', { priceBarDay: null, priceFinal: undefined })], null, now)).toEqual(['Prices: Yahoo Finance, day not known']);
+  it('names each day where the prices differ, and says when a day was not read', () => {
+    expect(holdingsPriceLines([held('NVDA', 'USD'), held('MSFT', 'USD', { priceBarDay: '2026-12-23' })], null, now)).toEqual(['Share prices: Yahoo Finance, closes from Wednesday to Thursday']);
+    const [exchanges] = holdingsPriceLines([held('NVDA', 'USD'), held('CBA.AX', 'AUD', { priceBarDay: '2026-12-23' })], null, now);
+    expect(exchanges).toContain("US Thursday's close");
+    expect(exchanges).toContain("ASX Wednesday's close");
+    expect(holdingsPriceLines([held('NVDA', 'USD', { priceBarDay: null, priceFinal: undefined })], null, now)).toEqual(['Share prices: Yahoo Finance, the day was not read for every price']);
   });
 
   it('two currencies put together carry the exchange rate\'s day and who published it', () => {

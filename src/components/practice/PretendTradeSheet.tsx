@@ -551,6 +551,7 @@ function DollarView({ offer, rate, size, onBack }: { offer: PaperTryOffer; rate:
           <KeyValueRow label="You pay" value={moneyNamed(size.cost, account)} />
         </ListCard>
       </div>
+      <p data-price-from className="text-xs text-ink-3">Price from {offer.priceFrom}.</p>
       <p data-rate-used className="text-xs text-ink-3">
         Rate used: {rateWords(offer, rate.rate)}, Yahoo Finance&apos;s rate for {dayInWords(rate.day)}.
       </p>
